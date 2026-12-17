@@ -15,5 +15,5 @@
   "observability": { "enabled": true }
   // Production: set the admin token with `wrangler secret put ADMIN_TOKEN`.
   // Razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET, see docs/razorpay.md.
-  // COINS_DEMO (free coins) is passed only by `npm run dev`. Without it or the keys the coin shop is closed.
+  // Coins are sold by UPI until Razorpay keys are set. UPI_ID "off" closes that; `npm run dev` then gives free demo coins.
 }

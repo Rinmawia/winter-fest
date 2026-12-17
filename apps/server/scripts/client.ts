@@ -16,11 +16,11 @@ export class TestPlayer {
   handlers: ((m: ServerMsg) => void)[] = []
   ready: Promise<void>
   name: string
-  constructor(name: string, p: Pos, token: string = crypto.randomUUID()) {
+  constructor(name: string, p: Pos, token: string = crypto.randomUUID(), more: Partial<Extract<ClientMsg, { t: 'hello' }>> = {}) {
     this.name = name
     this.ws = new WebSocket(`ws://${HOST}/parties/${PARTY}/${ROOM}?_pk=${crypto.randomUUID()}`)
     this.ws.binaryType = 'arraybuffer'
-    this.ws.onopen = () => this.send({ t: 'hello', v: PROTOCOL, token, name, look: randomLook(), p })
+    this.ws.onopen = () => this.send({ t: 'hello', v: PROTOCOL, token, name, look: randomLook(), p, ...more })
     this.ws.onmessage = (e) => {
       if (typeof e.data !== 'string') return readFrame(e.data as ArrayBuffer, (s) => void this.shots.push(s), (n, v, at) => void this.at.set(n, unpackPos(v, at)))
       const got = JSON.parse(e.data) as ServerMsg

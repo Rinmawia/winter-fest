@@ -11,12 +11,12 @@ const at = new THREE.Vector3()
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 /** Where the phone is held in a selfie, from the avatar's feet: along its nose, towards its right hand, and up. */
-const HAND = { out: 1.6, side: 0.5, up: 1.82 }
+const HAND = { out: 1.75, side: 0.5, up: 1.82 }
 const SELFIE_FOV = 98
 /** How far the phone can turn in the hand before the body turns with it. */
-const WRIST = 0.42
+const WRIST = 0.25
 /** Turns the lens a little towards the owner, so they stand beside the middle and the fest fills the rest. */
-const TOE_IN = 0.2
+const TOE_IN = 0.03
 
 /**
  * Third person orbit, pulled in by walls, and over the right shoulder while aiming, or

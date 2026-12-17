@@ -1,49 +1,167 @@
-export const SKINS = ['#ffe0c7', '#f3c6a0', '#dda374', '#b97a4e', '#8a5535', '#5b3622'] as const
-export const HAIRS = ['none', 'short', 'spiky', 'bob', 'long', 'bun', 'afro'] as const
-export const HAIR_COLORS = ['#17130f', '#4a2c1a', '#a8622c', '#e8c26a', '#c9ced6', '#d8345f', '#3c7dff', '#2fb58a'] as const
-export const OUTFITS = ['tee', 'hoodie', 'puffer', 'santa', 'dress', 'suit'] as const
+/** Wish baubles and stall colors. */
 export const CLOTH_COLORS = ['#e5383b', '#ff8f3d', '#ffd166', '#1f7a5c', '#2f6fed', '#7b4bd6', '#f2f5f7', '#1d2530'] as const
-export const ACCESSORIES = ['santaHat', 'beanie', 'antlers', 'headphones', 'glasses', 'scarf', 'backpack', 'wings'] as const
 
-export type Accessory = (typeof ACCESSORIES)[number]
-export interface AvatarLook {
-  skin: string
-  hair: (typeof HAIRS)[number]
-  hairColor: string
-  outfit: (typeof OUTFITS)[number]
-  top: string
-  bottom: string
-  accessories: Accessory[]
+export const SKINS = ['#ffe9dc', '#ffdcc4', '#f6c8a4', '#e3ab80', '#c98b5f', '#a86b43', '#7f4c2e', '#573220'] as const
+export const HAIR_COLORS = ['#15131a', '#33211a', '#5f3a22', '#96602f', '#d9a441', '#f1dfb4', '#c9ccd6', '#8f2d33', '#f08bb0', '#7a6fd6', '#4d8fe0', '#2f9e83'] as const
+export const EYE_COLORS = ['#2a1c17', '#6b3f1f', '#b07a2c', '#3d7a4b', '#3f86c9', '#7fb4d8', '#8b62c4', '#c24d5a'] as const
+export const LIP_COLORS = ['#d98a7e', '#c9655f', '#e27a92', '#c8313f', '#8e2740', '#a8593f', '#b48ad8', '#3a2430'] as const
+export const TINTS = [
+  '#1b1c20', '#45474e', '#9a9da5', '#f4f2ec', '#e8d9bd', '#b98e62', '#6b4330', '#3a2620',
+  '#1f2d4d', '#4a6a94', '#8fb4d9', '#26463a', '#6d7544', '#5d2440', '#c83313', '#e2564f',
+  '#f3a0b5', '#b79ae0', '#f2bf2f', '#f07f2e',
+] as const
+export const METALS = ['#d5dae2', '#e6b84f', '#33353c', '#f3ece2', '#e79aa8', '#8fd6ff'] as const
+
+/** One thing to wear. No price means it is free. `tag` is a line for the shop. */
+export interface Piece { name: string; price?: number; tag?: string }
+const P = <T extends Record<string, Piece>>(p: T) => p
+
+/**
+ * Everything an avatar is put together from. The order inside a slot is part of how looks are sent
+ * and saved (see packLook), so add new pieces at the end.
+ */
+export const WARDROBE = {
+  face: P({ plain: { name: 'Clear' }, blush: { name: 'Rosy cheeks' }, freckles: { name: 'Freckles' }, mole: { name: 'Beauty mark' }, cold: { name: 'Cold nose' }, stars: { name: 'Star stickers' }, frost: { name: 'Frost glitter', price: 120, tag: 'Ice crystals under both eyes' } }),
+  brows: P({ soft: { name: 'Soft' }, straight: { name: 'Straight' }, bold: { name: 'Bold' }, arched: { name: 'Arched' }, thin: { name: 'Thin' } }),
+  eyes: P({ round: { name: 'Round' }, almond: { name: 'Almond' }, sleepy: { name: 'Sleepy' }, lashes: { name: 'Long lashes' }, cat: { name: 'Cat eye' }, smile: { name: 'Smiling' }, wink: { name: 'Wink' }, sparkle: { name: 'Starlight', price: 150, tag: 'A star in each pupil' } }),
+  lips: P({ smile: { name: 'Smile' }, calm: { name: 'Calm' }, grin: { name: 'Grin' }, pout: { name: 'Pout' }, sing: { name: 'Singing' }, smirk: { name: 'Smirk' }, tongue: { name: 'Cheeky' } }),
+  hair: P({
+    none: { name: 'Shaved' }, buzz: { name: 'Buzz cut' }, part: { name: 'Side part' }, curtain: { name: 'Curtains' }, messy: { name: 'Messy layers' }, wolf: { name: 'Wolf cut' }, curls: { name: 'Curly top' }, afro: { name: 'Afro' },
+    bob: { name: 'Bob' }, straight: { name: 'Long straight' }, waves: { name: 'Long waves' }, pony: { name: 'Ponytail' }, bun: { name: 'Top knot' }, braids: { name: 'Braids' },
+    buns: { name: 'Space buns', price: 200, tag: 'Two high buns with loose ends' }, ribbon: { name: 'Ribbon lengths', price: 320, tag: 'Waist-long hair with a satin bow' },
+  }),
+  top: P({
+    tank: { name: 'Crop tank' }, tee: { name: 'T-shirt' }, long: { name: 'Long sleeve' }, turtle: { name: 'Turtleneck' }, sweat: { name: 'Sweatshirt' }, hoodie: { name: 'Hoodie' }, knit: { name: 'Chunky knit' }, shirt: { name: 'Shirt and tie' },
+    polo: { name: 'Knit polo' }, shoulder: { name: 'Off-shoulder knit' }, stripe: { name: 'Striped knit' }, dots: { name: 'Polka blouse', price: 150, tag: 'With a black ribbon at the neck' }, sequin: { name: 'Sequin top', price: 380, tag: 'Glitters in the dark' },
+  }),
+  outer: P({
+    none: { name: 'None' }, zip: { name: 'Zip hoodie' }, bomber: { name: 'Bomber' }, leather: { name: 'Leather jacket' }, denim: { name: 'Trucker jacket' }, vest: { name: 'Puffer vest' }, puffer: { name: 'Puffer jacket' }, pea: { name: 'Pea coat' },
+    coat: { name: 'Long coat' }, blazer: { name: 'Blazer' }, cardigan: { name: 'Cardigan' }, varsity: { name: 'Varsity jacket', price: 350, tag: 'Cream sleeves and a Winter Fest patch' }, cocoon: { name: 'Cocoon coat', price: 480, tag: 'Huge round sleeves in soft wool' },
+    fur: { name: 'Plush long coat', price: 750, tag: 'Floor-length, with a glowing sunset collar' }, aurora: { name: 'Aurora puffer', price: 950, tag: 'Lit from inside by the northern lights' },
+  }),
+  bottom: P({
+    wide: { name: 'Wide jeans' }, baggy: { name: 'Baggy trousers' }, pleat: { name: 'Pleated trousers' }, sweats: { name: 'Sweatpants' }, cargo: { name: 'Cargo trousers' }, slim: { name: 'Slim trousers' }, shorts: { name: 'Shorts' }, mini: { name: 'Pleated mini' },
+    maxi: { name: 'Long skirt' }, tartan: { name: 'Tartan skirt', price: 180, tag: 'Two-tone pleats and a silver chain' }, neon: { name: 'Neon track pants', price: 360, tag: 'Light stripes down both sides' },
+  }),
+  legs: P({ none: { name: 'None' }, socks: { name: 'Socks' }, knee: { name: 'Knee socks' }, tights: { name: 'Tights' }, warmers: { name: 'Leg warmers' }, plush: { name: 'Plush warmers', price: 220, tag: 'Big fluffy cuffs' } }),
+  shoes: P({
+    sneaker: { name: 'Sneakers' }, chunky: { name: 'Chunky trainers' }, high: { name: 'High tops' }, loafer: { name: 'Loafers' }, ankle: { name: 'Ankle boots' }, knee: { name: 'Knee boots' }, heel: { name: 'Heeled boots' }, snow: { name: 'Snow boots' },
+    platform: { name: 'Platform boots', price: 240, tag: 'A little taller than everyone' }, glow: { name: 'Light-up trainers', price: 450, tag: 'Soles that glow at night' },
+  }),
+  hat: P({
+    none: { name: 'None' }, cap: { name: 'Cap' }, beanie: { name: 'Beanie' }, pom: { name: 'Pompom beanie' }, bucket: { name: 'Bucket hat' }, wide: { name: 'Wide brim' }, phones: { name: 'Headphones' }, muffs: { name: 'Ear muffs' }, santa: { name: 'Santa hat' },
+    antlers: { name: 'Antlers' }, bow: { name: 'Bow headband', price: 160, tag: 'Dotted band with a satin bow' }, ears: { name: 'Neon cat ears', price: 400, tag: 'Two bright outlines, seen from the back row' }, crown: { name: 'Ice crown', price: 900, tag: 'Glowing shards for the royalty of the pit' },
+  }),
+  glasses: P({ none: { name: 'None' }, round: { name: 'Round' }, square: { name: 'Square' }, shades: { name: 'Shades' }, visor: { name: 'Shield' }, cat: { name: 'Cat eye', price: 140, tag: 'Oversized and pointed' }, star: { name: 'Star glasses', price: 220, tag: 'Two stars, zero subtlety' }, led: { name: 'Light visor', price: 520, tag: 'A bar of light across the eyes' } }),
+  neck: P({ none: { name: 'None' }, scarf: { name: 'Scarf' }, choker: { name: 'Choker' }, chain: { name: 'Chain' }, pearls: { name: 'Pearls' }, tied: { name: 'Tied sweater' }, ice: { name: 'Ice chain', price: 420, tag: 'Choker, chain and a glowing pendant' } }),
+  ears: P({ none: { name: 'None' }, studs: { name: 'Studs' }, hoops: { name: 'Hoops' }, drops: { name: 'Drops' }, flakes: { name: 'Glow flakes', price: 160, tag: 'Tiny lit snowflakes' } }),
+  bag: P({ none: { name: 'None' }, tote: { name: 'Tote' }, shoulder: { name: 'Shoulder bag' }, cross: { name: 'Crossbody' }, pack: { name: 'Backpack' }, bear: { name: 'Bear backpack', price: 340, tag: 'A plush friend who faces backwards' } }),
+  back: P({ none: { name: 'None' }, wings: { name: 'Paper wings' }, cape: { name: 'Starry cape', price: 560, tag: 'A night sky that follows you' }, lantern: { name: 'Lantern buddy', price: 800, tag: 'Floats beside you and lights the way' }, aurora: { name: 'Aurora wings', price: 1200, tag: 'They move, and the whole pit sees them' } }),
+} as const
+export type Slot = keyof typeof WARDROBE
+export type PieceId<S extends Slot = Slot> = Extract<keyof (typeof WARDROBE)[S], string>
+export const SLOTS = Object.keys(WARDROBE) as Slot[]
+export const piecesOf = (s: Slot) => WARDROBE[s] as Record<string, Piece>
+
+/** Which colors a slot comes in. Slots that are not here have none. */
+export const COLORS: Partial<Record<Slot, readonly string[]>> = {
+  eyes: EYE_COLORS, lips: LIP_COLORS, hair: HAIR_COLORS, top: TINTS, outer: TINTS, bottom: TINTS, legs: TINTS, shoes: TINTS, hat: TINTS, glasses: TINTS, neck: [...METALS, ...TINTS], ears: METALS, bag: TINTS, back: TINTS,
 }
-
-/** Only one of these fits on a head at a time. */
-export const HEADWEAR: Accessory[] = ['santaHat', 'beanie', 'antlers', 'headphones']
+export const BUILDS = ['slim', 'regular', 'sturdy'] as const
+export const HEIGHTS = ['short', 'regular', 'tall'] as const
+export type Wear = { [S in Slot]: PieceId<S> }
+export interface AvatarLook extends Wear {
+  skin: string
+  build: (typeof BUILDS)[number]
+  height: (typeof HEIGHTS)[number]
+  /** By slot, for the slots that have colors. */
+  colors: Partial<Record<Slot, string>>
+}
 
 export const DEFAULT_LOOK: AvatarLook = {
-  skin: SKINS[2], hair: 'short', hairColor: HAIR_COLORS[0], outfit: 'puffer', top: CLOTH_COLORS[0], bottom: CLOTH_COLORS[7], accessories: ['scarf'],
+  skin: SKINS[1], build: 'regular', height: 'regular',
+  face: 'blush', brows: 'soft', eyes: 'round', lips: 'smile', hair: 'messy', top: 'tank', outer: 'zip', bottom: 'baggy', legs: 'none', shoes: 'chunky', hat: 'none', glasses: 'none', neck: 'chain', ears: 'hoops', bag: 'none', back: 'none',
+  colors: { eyes: EYE_COLORS[0], lips: LIP_COLORS[0], hair: HAIR_COLORS[0], top: TINTS[0], outer: TINTS[18], bottom: TINTS[0], legs: TINTS[3], shoes: TINTS[3], hat: TINTS[0], glasses: TINTS[0], neck: METALS[0], ears: METALS[0], bag: TINTS[6], back: TINTS[3] },
+}
+/** For a paid piece that is not owned: what goes on in its place. */
+const bare = (s: Slot): string => ('none' in WARDROBE[s] && s !== 'hair' ? 'none' : DEFAULT_LOOK[s])
+
+/** Bought pieces are written as slot.piece, next to the plain ids of bought toys. */
+export const pieceKey = (s: Slot, id: string) => `${s}.${id}`
+export function pieceOf(key: string): { slot: Slot; id: string; piece: Piece } | undefined {
+  const [slot, id] = key.split('.') as [Slot, string]
+  if (!Object.hasOwn(WARDROBE, slot) || !id || !Object.hasOwn(WARDROBE[slot], id)) return
+  return { slot, id, piece: piecesOf(slot)[id] }
+}
+/** Paid pieces in this look that are not in `owned`. */
+export const unpaid = (look: AvatarLook, owned: readonly string[]): string[] =>
+  SLOTS.filter((s) => piecesOf(s)[look[s]].price && !owned.includes(pieceKey(s, look[s]))).map((s) => pieceKey(s, look[s]))
+/** The look without anything that was not paid for. */
+export function wearable(look: AvatarLook, owned: readonly string[]): AvatarLook {
+  const off = unpaid(look, owned)
+  return off.length ? { ...look, ...Object.fromEntries(off.map((k) => pieceOf(k)!.slot).map((s) => [s, bare(s)])) } : look
 }
 
-export function randomLook(): AvatarLook {
-  const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]
+/** A whole outfit that goes together, then a few changes. Only free pieces. */
+const OUTFITS: (Partial<Wear> & { c: Partial<Record<Slot, number>> })[] = [
+  { top: 'tank', outer: 'zip', bottom: 'baggy', shoes: 'chunky', neck: 'chain', c: { top: 0, outer: 18, bottom: 0, shoes: 3 } },
+  { top: 'hoodie', outer: 'coat', bottom: 'sweats', shoes: 'sneaker', hat: 'cap', c: { top: 2, outer: 8, bottom: 2, shoes: 3, hat: 8 } },
+  { top: 'tee', outer: 'leather', bottom: 'wide', shoes: 'sneaker', bag: 'tote', c: { top: 3, outer: 7, bottom: 9, shoes: 3, bag: 0 } },
+  { top: 'shoulder', outer: 'none', bottom: 'mini', legs: 'warmers', shoes: 'heel', bag: 'shoulder', c: { top: 0, bottom: 2, legs: 4, shoes: 0, bag: 7 } },
+  { top: 'polo', outer: 'none', bottom: 'pleat', shoes: 'loafer', glasses: 'round', bag: 'tote', c: { top: 6, bottom: 7, shoes: 0, glasses: 0, bag: 6 } },
+  { top: 'hoodie', outer: 'vest', bottom: 'sweats', shoes: 'chunky', c: { top: 2, outer: 0, bottom: 2, shoes: 3 } },
+  { top: 'turtle', outer: 'pea', bottom: 'mini', legs: 'tights', shoes: 'knee', c: { top: 0, outer: 8, bottom: 1, legs: 0, shoes: 0 } },
+  { top: 'knit', outer: 'none', bottom: 'pleat', shoes: 'loafer', neck: 'tied', c: { top: 6, bottom: 3, shoes: 7, neck: 10 } },
+  { top: 'turtle', outer: 'bomber', bottom: 'baggy', shoes: 'ankle', c: { top: 0, outer: 5, bottom: 0, shoes: 0 } },
+  { top: 'sweat', outer: 'none', bottom: 'shorts', legs: 'socks', shoes: 'chunky', hat: 'pom', neck: 'choker', c: { top: 2, bottom: 1, legs: 3, shoes: 3, hat: 0, neck: 2 } },
+  { top: 'tank', outer: 'blazer', bottom: 'baggy', shoes: 'high', glasses: 'shades', neck: 'choker', c: { top: 0, outer: 0, bottom: 0, shoes: 0, glasses: 0, neck: 2 } },
+  { top: 'knit', outer: 'puffer', bottom: 'cargo', shoes: 'snow', hat: 'beanie', neck: 'scarf', c: { top: 4, outer: 14, bottom: 12, shoes: 5, hat: 4, neck: 10 } },
+  { top: 'stripe', outer: 'denim', bottom: 'maxi', shoes: 'ankle', hat: 'bucket', c: { top: 14, outer: 9, bottom: 4, shoes: 6, hat: 4 } },
+  { top: 'long', outer: 'cardigan', bottom: 'wide', shoes: 'sneaker', hat: 'wide', c: { top: 3, outer: 16, bottom: 10, shoes: 3, hat: 3 } },
+]
+export function randomLook(rnd: () => number = Math.random): AvatarLook {
+  const pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)]
+  const free = (s: Slot) => Object.entries(piecesOf(s)).filter(([, p]) => !p.price).map(([id]) => id)
+  const { c, ...wear } = pick(OUTFITS)
+  const colors: Record<string, string> = {}
+  for (const s of SLOTS) if (COLORS[s]) colors[s] = c[s] !== undefined ? COLORS[s][c[s]] : pick(COLORS[s])
+  // Outfits are only a start: one piece in three comes in another color
+  for (const s of ['top', 'outer', 'bottom', 'shoes', 'hat'] as const) if (rnd() < 0.33) colors[s] = pick(TINTS)
+  // Most hair is a color hair has
+  colors.hair = HAIR_COLORS[Math.floor(rnd() * (rnd() < 0.75 ? 5 : HAIR_COLORS.length))]
   return sanitizeLook({
-    skin: pick(SKINS), hair: pick(HAIRS), hairColor: pick(HAIR_COLORS), outfit: pick(OUTFITS), top: pick(CLOTH_COLORS), bottom: pick(CLOTH_COLORS),
-    accessories: ACCESSORIES.filter(() => Math.random() < 0.25),
+    ...wear, skin: pick(SKINS), build: pick(BUILDS), height: pick(HEIGHTS), colors,
+    ...Object.fromEntries((['face', 'brows', 'eyes', 'lips', 'hair', 'ears'] as const).map((s) => [s, pick(free(s))])),
   })
 }
 
-/** Cookies and the network are both untrusted: anything not on a list falls back to the default. */
+/** Storage and the network are both untrusted: anything not on a list falls back to the default. */
 export function sanitizeLook(input: unknown): AvatarLook {
   const v = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const colors = (v.colors && typeof v.colors === 'object' ? v.colors : {}) as Record<string, unknown>
   const one = <T extends string>(list: readonly T[], x: unknown, d: T): T => (list.includes(x as T) ? (x as T) : d)
-  const accessories = ACCESSORIES.filter((a) => Array.isArray(v.accessories) && v.accessories.includes(a))
-  const firstHead = accessories.find((a) => HEADWEAR.includes(a))
-  return {
-    skin: one(SKINS, v.skin, DEFAULT_LOOK.skin as (typeof SKINS)[number]),
-    hair: one(HAIRS, v.hair, DEFAULT_LOOK.hair),
-    hairColor: one(HAIR_COLORS, v.hairColor, DEFAULT_LOOK.hairColor as (typeof HAIR_COLORS)[number]),
-    outfit: one(OUTFITS, v.outfit, DEFAULT_LOOK.outfit),
-    top: one(CLOTH_COLORS, v.top, DEFAULT_LOOK.top as (typeof CLOTH_COLORS)[number]),
-    bottom: one(CLOTH_COLORS, v.bottom, DEFAULT_LOOK.bottom as (typeof CLOTH_COLORS)[number]),
-    accessories: accessories.filter((a) => !HEADWEAR.includes(a) || a === firstHead),
+  const out = { skin: one<string>(SKINS, v.skin, DEFAULT_LOOK.skin), build: one(BUILDS, v.build, 'regular'), height: one(HEIGHTS, v.height, 'regular'), colors: {} } as Record<string, unknown>
+  for (const s of SLOTS) {
+    // An outfit that leaves a slot out has nothing there
+    out[s] = typeof v[s] === 'string' && Object.hasOwn(WARDROBE[s], v[s]) ? v[s] : Object.keys(v).length ? bare(s) : DEFAULT_LOOK[s]
+    if (COLORS[s]) (out.colors as Record<string, string>)[s] = one(COLORS[s], colors[s], DEFAULT_LOOK.colors[s]!)
   }
+  return out as unknown as AvatarLook
+}
+
+/** A look as 37 characters, so a thousand players fit in one welcome. */
+export function packLook(l: AvatarLook): string {
+  const d = (list: readonly string[], v: string | undefined) => Math.max(0, list.indexOf(v ?? '')).toString(36)
+  return d(SKINS, l.skin) + d(BUILDS, l.build) + d(HEIGHTS, l.height) + SLOTS.map((s) => d(Object.keys(WARDROBE[s]), l[s]) + (COLORS[s] ? d(COLORS[s], l.colors[s]) : '')).join('')
+}
+export function unpackLook(p: string): AvatarLook {
+  let at = 0
+  const next = () => parseInt(p[at++] ?? '', 36)
+  const out: Record<string, unknown> = { skin: SKINS[next()], build: BUILDS[next()], height: HEIGHTS[next()] }
+  const colors: Record<string, string | undefined> = {}
+  for (const s of SLOTS) {
+    out[s] = Object.keys(WARDROBE[s])[next()]
+    if (COLORS[s]) colors[s] = COLORS[s][next()]
+  }
+  return sanitizeLook({ ...out, colors })
 }

@@ -8,14 +8,12 @@ import { currentShot, feed } from './feed.ts'
 import { FONT, fitText, makeCanvas } from './prims.tsx'
 
 type Slot = 'cam' | 'super' | 'ad'
-const SLOT_MS = 14000
-const LEFT: Slot[] = ['ad', 'cam', 'super']
-const RIGHT: Slot[] = ['cam', 'super', 'cam', 'ad']
 const W = 896
 const H = 504
 
+/** Ads on the left, the camera on the right. A super chat borrows the ad screen while it is in the sky. */
 export function SideScreens() {
-  return <><SideScreen side={-1} list={LEFT} /><SideScreen side={1} list={RIGHT} /></>
+  return <><SideScreen side={-1} slot="ad" /><SideScreen side={1} slot="cam" /></>
 }
 const live: Record<string, boolean> = {}
 const inView: Record<string, boolean> = {}
@@ -24,7 +22,7 @@ const to = new THREE.Vector3()
 /** Rough on purpose: near the edge of the view it still counts as seen. */
 const facing = (c: THREE.Camera, p: THREE.Vector3) => c.getWorldDirection(look).dot(to.copy(p).sub(c.position).normalize()) > 0.35
 
-function SideScreen({ side, list }: { side: 1 | -1; list: Slot[] }) {
+function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
   const group = useRef<THREE.Group>(null!)
   const cv = useMemo(() => makeCanvas(W, H), [])
   const card = useRef<THREE.Mesh>(null!)
@@ -36,19 +34,15 @@ function SideScreen({ side, list }: { side: 1 | -1; list: Slot[] }) {
     return () => void feed.hide.delete(g)
   }, [])
   useFrame(({ camera }) => {
-    const n = Math.floor(serverNow() / SLOT_MS)
-    const slot = list[n % list.length]
+    const now = serverNow()
+    const sc = own === 'ad' ? (get().supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000) ?? null) : null
+    const slot: Slot = sc ? 'super' : own
     live[side] = slot === 'cam'
     feed.on = Boolean(live[1] || live[-1])
     inView[side] = slot === 'cam' && facing(camera, group.current.position)
     feed.seen = Boolean(inView[1] || inView[-1])
     cam.current.visible = slot === 'cam'
     // The card is redrawn only when its content changes
-    const supers = get().supers
-    const now = serverNow()
-    // The one in the sky right now goes first, then the latest four take turns
-    const flying = supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000)
-    const sc = flying ?? (supers.length ? supers[supers.length - 1 - (n % Math.min(4, supers.length))] : null)
     const who = slot === 'cam' ? currentShot().name : ''
     const k = slot === 'cam' ? `cam${who}` : slot === 'super' ? `super${sc?.id ?? 0}` : 'ad'
     if (k === drawn.current) return
@@ -74,7 +68,7 @@ function SideScreen({ side, list }: { side: 1 | -1; list: Slot[] }) {
 function draw(g: CanvasRenderingContext2D, slot: Slot, who: string, sc: ReturnType<typeof get>['supers'][number] | null) {
   const bg = (c: string) => { g.fillStyle = c; g.fillRect(0, 0, W, H) }
   if (slot === 'cam') {
-    bg('#e5383b')
+    bg('#c83313')
     g.fillStyle = '#ffffff'
     g.textAlign = 'left'
     g.textBaseline = 'middle'
@@ -94,13 +88,13 @@ function draw(g: CanvasRenderingContext2D, slot: Slot, who: string, sc: ReturnTy
     g.fillRect(40, 100, W - 80, 6)
     fitText(g, sc ? sc.text : 'Put your words in the sky', W / 2, 300, W - 90, 330, 130, 900)
   } else {
-    bg('#0f1d2b')
-    g.strokeStyle = '#ffb84d'
+    bg('#0f372e')
+    g.strokeStyle = '#fff6bd'
     g.lineWidth = 10
     g.setLineDash([34, 22])
     g.strokeRect(22, 22, W - 44, H - 44)
     g.setLineDash([])
-    g.fillStyle = '#ffb84d'
+    g.fillStyle = '#fff6bd'
     fitText(g, AD_HEADLINE, W / 2, 200, W - 130, 250, 120, 900)
     g.fillStyle = '#eef4f7'
     fitText(g, AD_CONTACT, W / 2, 400, W - 130, 80, 56, 600)

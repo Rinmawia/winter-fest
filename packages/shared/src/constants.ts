@@ -35,12 +35,15 @@ export const SUPER_TIERS = [
 export type TierId = (typeof SUPER_TIERS)[number]['id']
 
 /** What the drones fly when no super chat is booked. Everyone sees the same frame, driven by server time. */
-export type DroneFrame = { kind: 'text'; text: string; color: string } | { kind: 'shape'; shape: 'tree' | 'snowflake' | 'heart' | 'star'; color: string }
+export type DroneFrame = { kind: 'text'; text: string; color: string } | { kind: 'shape'; shape: 'church' | 'tree' | 'snowflake' | 'hills' | 'guitar'; color: string }
 export const DRONE_SEQUENCE: DroneFrame[] = [
-  { kind: 'text', text: AD_HEADLINE, color: '#ffb84d' },
+  { kind: 'text', text: AD_HEADLINE, color: '#fff6bd' },
   { kind: 'text', text: AD_CONTACT, color: '#ffffff' },
-  { kind: 'shape', shape: 'tree', color: '#5ff0b0' },
-  { kind: 'shape', shape: 'snowflake', color: '#9fdcff' },
+  { kind: 'shape', shape: 'church', color: '#4f8dff' },
+  { kind: 'shape', shape: 'snowflake', color: '#7fb8ff' },
+  { kind: 'shape', shape: 'tree', color: '#4fe3a0' },
+  { kind: 'shape', shape: 'guitar', color: '#ff7a5a' },
+  { kind: 'shape', shape: 'hills', color: '#8a7bff' },
 ]
 export const DRONE_FRAME_MS = 9000
 

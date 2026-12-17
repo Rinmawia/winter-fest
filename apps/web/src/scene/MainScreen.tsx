@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { capture, detail, me, serverNow } from '../lib/runtime.ts'
+import { lower } from '../lib/gfx.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
@@ -16,8 +17,10 @@ import { FONT, makeCanvas } from './prims.tsx'
 const PX = 1280
 const cssScene = new THREE.Scene()
 const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false, toneMapped: false })
-/** Stands in wherever the video cannot be drawn: random cam, snaps, and when the stream is down. */
+/** On the screen when the stream is down. */
 const cardMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
+/** On the screen in snaps and on the random cam, where the video itself cannot be drawn. */
+const stillMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
 let hole: THREE.Mesh | null = null
 
 interface YTPlayer {
@@ -27,6 +30,9 @@ interface YTPlayer {
   isMuted(): boolean
   getVolume(): number
   setVolume(n: number): void
+  getVideoUrl(): string
+  getCurrentTime(): number
+  getDuration(): number
   seekTo(s: number, ahead: boolean): void
   destroy(): void
 }
@@ -55,6 +61,43 @@ let applied = -1
 let unmutedAt = 0
 /** For tests and the console. */
 export const streamSound = () => (player ? { muted: player.isMuted(), volume: player.getVolume() } : null)
+
+const STILL_W = 1280
+const STILL_H = 720
+const still: { key: string; cv: ReturnType<typeof makeCanvas> | null } = { key: '', cv: null }
+const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => {
+  const i = new Image()
+  i.crossOrigin = 'anonymous'
+  // A missing picture still arrives, as a tiny gray one
+  i.onload = () => done(i.naturalWidth > 120 ? i : null)
+  i.onerror = () => done(null)
+  i.src = url
+})
+/**
+ * A browser never lets a page copy pixels out of a YouTube player, so photos get the nearest picture
+ * YouTube publishes: a frame from a quarter, half or three quarters into the video, else its cover.
+ */
+async function refreshStill() {
+  const id = player?.getVideoUrl?.()?.match(/[?&]v=([\w-]{11})/)?.[1]
+  if (!id) return
+  const part = Math.min(3, Math.max(1, Math.round(((player!.getCurrentTime() || 0) / (player!.getDuration() || 1)) * 4)))
+  const key = `${id}/${part}`
+  if (key === still.key) return
+  const sameVideo = still.key.startsWith(id)
+  still.key = key
+  const at = `https://i.ytimg.com/vi/${id}/`
+  const img = (await picture(`${at}maxres${part}.jpg`)) ?? (sameVideo ? null : ((await picture(`${at}hq720.jpg`)) ?? (await picture(`${at}hqdefault.jpg`))))
+  if (!img || still.key !== key) return
+  still.cv ??= makeCanvas(STILL_W, STILL_H)
+  // Fills the screen, cutting the black bars off the older 4:3 pictures
+  const k = Math.max(STILL_W / img.naturalWidth, STILL_H / img.naturalHeight)
+  const w = img.naturalWidth * k
+  const h = img.naturalHeight * k
+  still.cv.g.drawImage(img, (STILL_W - w) / 2, (STILL_H - h) / 2, w, h)
+  still.cv.tex.needsUpdate = true
+  stillMat.map = still.cv.tex
+  stillMat.needsUpdate = true
+}
 
 /** Called from a tap, which is what browsers want before sound. */
 export function unlockStream() {
@@ -96,7 +139,10 @@ export function MainScreen() {
   useEffect(() => {
     hole = ref.current
     cardMat.map = liveCard()
-    cardMat.needsUpdate = true
+    stillMat.map ??= cardMat.map
+    cardMat.needsUpdate = stillMat.needsUpdate = true
+    const t = setInterval(() => { if (get().streamState === 'playing') void refreshStill() }, 1000)
+    return () => clearInterval(t)
   }, [])
   useEffect(() => { ref.current.material = down ? cardMat : holeMat }, [down])
 
@@ -221,11 +267,11 @@ function liveCard() {
   return tex
 }
 
-/** Run a render with the stand-in card where the video would be. */
-function withCard(fn: () => void) {
+/** Run a render with a still where the video would be. */
+function withStill(fn: () => void) {
   if (!hole) return fn()
   const m = hole.material
-  hole.material = cardMat
+  if (m === holeMat) hole.material = stillMat
   fn()
   hole.material = m
 }
@@ -244,7 +290,7 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
       // Draw once at photo size, whatever the live resolution is
       const was = gl.getPixelRatio()
       gl.setPixelRatio(Math.min(3, SHOT_H / r.height))
-      withCard(() => gl.render(scene, camera))
+      withStill(() => gl.render(scene, camera))
       const src = gl.domElement
       const k = src.width / size.width
       const out = document.createElement('canvas')
@@ -259,7 +305,7 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
   }, [gl, scene, camera, size])
   useFrame(() => {
     if (updateFeed()) {
-      withCard(() => {
+      withStill(() => {
         feed.hide.forEach((o) => { o.visible = false })
         gl.setRenderTarget(feed.target)
         gl.render(scene, feed.camera)
@@ -306,6 +352,9 @@ export function AutoResolution({ max }: { max: number }) {
         s.off = true
         // The processor is what is busy, and full avatars are most of its work
         detail.share = 0.5
+        const { level, quality } = get()
+        // Picked by us and too much for this device: one level down
+        if (level === 'auto' && quality !== 'low') set({ quality: lower(quality) })
         return setDpr(top)
       }
     }

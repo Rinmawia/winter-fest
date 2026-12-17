@@ -1,6 +1,6 @@
 /** End-to-end check of the realtime server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
-import { fromEntry } from '@winter-fest/shared'
+import { WAR, fromEntry } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -56,10 +56,10 @@ b.send({ t: 'take', from: a.id, ok: false, has: true })
 assert.match((await a.wait('notice')).text, /already has/)
 ok('gifts need someone close by who accepts')
 
-a.throw({ p: [30, 1, 0], v: [1, 0, 0], gel: true })
-a.throw({ p: [1, 1, 39], v: [0, 1, 20], gel: true })
+a.throw({ p: [30, 1, 0], v: [1, 0, 0], gel: 'gelBlaster' })
+a.throw({ p: [1, 1, 39], v: [0, 1, 20], gel: 'gelBlaster' })
 await wait(300)
-assert.deepEqual(b.shots, [{ n: a.n, p: [1, 1, 39], v: [0, 1, 20], gel: true }])
+assert.deepEqual(b.shots, [{ n: a.n, p: [1, 1, 39], v: [0, 1, 20], gel: 'gelBlaster' }])
 ok('gel and snowballs only start next to the thrower')
 
 b.send({ t: 'answer', from: a.id, ok: true })
@@ -125,7 +125,7 @@ const before = a.welcome.coins
 a.send({ t: 'super', text: 'too poor', tier: 'aurora' })
 await a.wait('notice', (m) => /more coins/.test(m.text))
 for (const p of [a, b]) {
-  p.send({ t: 'buy', pack: 'c100' })
+  await admin({ action: 'coins', id: p.welcome.wallet, amount: 100 })
   assert.equal((await p.wait('coins')).added, 100)
 }
 a.send({ t: 'super', text: 'hello sky', tier: 'spark' })
@@ -185,7 +185,7 @@ ok('bots join, accept gifts and hands, shoot back and leave')
 
 await act({ action: 'testStall', id: 3 })
 assert.ok((await a.wait('stalls')).stalls.some((x) => x.n === 2 && x.test))
-assert.equal((await act({ action: 'testStall', id: 11 })).ok, false)
+assert.equal((await act({ action: 'testStall', id: 31 })).ok, false)
 await act({ action: 'testStall', id: 3, on: false })
 assert.ok(!(await a.wait('stalls')).stalls.some((x) => x.n === 2))
 await act({ action: 'announce', text: 'doors open' })
@@ -193,6 +193,27 @@ assert.equal((await c.wait('announce')).text, 'doors open')
 await act({ action: 'testSuper', text: 'free one' })
 assert.equal((await c.wait('super', (m) => m.sc.text === 'free one')).sc.name, 'Winter Fest')
 ok('admins can fill stalls, announce and test the drones')
+
+// The one long wait: the line stays open for 20 seconds so others can join
+for (const p of [a, c]) await act({ action: 'coins', id: p.welcome.wallet, amount: 20 })
+const rich = (await a.wait('coins')).coins
+a.log.length = c.log.length = 0
+for (const p of [a, c]) p.send({ t: 'war', on: true })
+const game = (await a.wait('war', (m) => m.war.phase === 'play', 30_000)).war
+assert.equal(game.teams.flat().sort().join(), [a.id, c.id].sort().join())
+assert.equal((await a.wait('coins', (m) => m.why === 'war')).coins, rich - 20)
+a.send({ t: 'hold', item: 'gelBlaster', phone: 0 })
+// Nobody can be hit in the first moments
+await wait(WAR.backMs + 200)
+for (let i = 0; i < 10; i++) { a.send({ t: 'warHit', to: c.id }); await wait(130) }
+assert.equal((await c.wait('war', (m) => m.war.score.includes(1))).war.tally[a.id], 1)
+c.log.length = 0
+a.send({ t: 'warHit', to: c.id })
+await wait(300)
+assert.ok(!c.log.some((m) => m.t === 'warHit'))
+c.send({ t: 'war', on: false })
+assert.equal((await a.wait('war', (m) => m.war.phase === 'over')).war.phase, 'over')
+ok('a match charges tickets, counts ten hits as a point, spares whoever is out, and ends without a rival')
 
 c.log.length = 0
 await act({ action: 'chat', on: false })

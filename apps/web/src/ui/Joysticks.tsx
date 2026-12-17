@@ -13,8 +13,8 @@ function MoveStick() {
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerId !== id.current) return
     const r = e.currentTarget.getBoundingClientRect()
-    let x = (e.clientX - r.left - r.width / 2) / R
-    let y = (e.clientY - r.top - r.height / 2) / R
+    let x = (e.clientX - r.left - r.width / 2) / (r.width * 0.37)
+    let y = (e.clientY - r.top - r.height / 2) / (r.width * 0.37)
     const d = Math.hypot(x, y)
     if (d > 1) { x /= d; y /= d }
     out.x = x
@@ -61,7 +61,7 @@ function UseButton() {
         turn((e.clientX - last.current.x) * 0.005, (e.clientY - last.current.y) * 0.004)
         last.current = { x: e.clientX, y: e.clientY }
       }}
-      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onClick={(e) => e.detail === 0 && useHeld()}><ItemIcon item={hold} size={34} /></button>
+      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onClick={(e) => e.detail === 0 && useHeld()}><ItemIcon item={hold} size={32} /></button>
   )
 }
 
@@ -70,14 +70,14 @@ export function ScopeButton() {
   const on = useStore(aiming)
   const scope = useStore((s) => s.scope)
   const touch = useStore((s) => s.touch)
-  return on ? <button className="round" aria-label="Scope" title="Scope (Z or right click)" aria-pressed={scope} onClick={toggleScope}><Icon n="scope" size={30} />{!touch && <kbd>Z</kbd>}</button> : null
+  return on ? <button className="round" aria-label="Scope" title="Scope (Z or right click)" aria-pressed={scope} onClick={toggleScope}><Icon n="scope" size={28} />{!touch && <kbd>Z</kbd>}</button> : null
 }
 
 /** Bottom right on every screen. */
 export function PhoneButton() {
   const phone = useStore((s) => s.phone)
   const unread = useStore((s) => s.unreadDm + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
-  return <button className="round" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={28} />{unread > 0 && !phone && <em>{unread}</em>}</button>
+  return <button className="round" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}</button>
 }
 
 export function TouchControls() {
@@ -91,7 +91,7 @@ export function TouchControls() {
           {!phone && <ScopeButton />}
           {!phone && <UseButton />}
           <PhoneButton />
-          <button className="round big" aria-label="Jump" onPointerDown={() => { input.jump = true }}><Icon n="jump" size={34} /></button>
+          <button className="round big" aria-label="Jump" onPointerDown={() => { input.jump = true }}><Icon n="jump" size={32} /></button>
         </div>
       )}
     </>

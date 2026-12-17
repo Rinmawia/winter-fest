@@ -1,12 +1,13 @@
 import { useFrame } from '@react-three/fiber'
-import { groundAt, solidAt } from '@winter-fest/shared'
+import { BLASTERS, groundAt, solidAt } from '@winter-fest/shared'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { GEL_GRAVITY, touches } from '../lib/actions.ts'
+import { GEL_GRAVITY, foes, touches } from '../lib/actions.ts'
 import { blip, burstAt } from '../lib/audio.ts'
 import { scoped } from '../lib/actions.ts'
 import { type Ball, type Ent, balls, ents, marks, me } from '../lib/runtime.ts'
-import { GEL_COLORS, get, splat, toast } from '../lib/store.ts'
+import { send } from '../lib/net.ts'
+import { get, splat, toast } from '../lib/store.ts'
 
 const MAX = 320
 let told = -1e9
@@ -16,9 +17,12 @@ interface Puff { p: THREE.Vector3; v: THREE.Vector3; life: number; size: number;
 /** Gel that stuck to something. On a player, `p` and `n` are in the body's own space, so it moves along. */
 interface Blob { on: Ent | null; p: THREE.Vector3; n: THREE.Vector3; born: number; size: number; c: THREE.Color }
 const SNOW = new THREE.Color('#f4fbff')
-const GEL = GEL_COLORS.map((c) => new THREE.Color(c))
-const shade = (b: Ball) => Math.floor(b.born / 140) % GEL.length
-const tint = (b: Ball) => (b.gel ? GEL[shade(b)] : SNOW)
+const GEL = new Map(Object.entries(BLASTERS).map(([id, b]) => [id, b.colors.map((c) => new THREE.Color(c))]))
+const gun = (b: Ball) => BLASTERS[b.gel!]!
+const shade = (b: Ball) => Math.floor(b.born / gun(b).every) % gun(b).colors.length
+const tint = (b: Ball) => (b.gel ? GEL.get(b.gel)![shade(b)] : SNOW)
+/** How much bigger than usual. */
+const size = (b: Ball) => (b.gel ? gun(b).size : 1)
 const UP = new THREE.Vector3(0, 1, 0)
 const Z = new THREE.Vector3(0, 0, 1)
 
@@ -35,8 +39,8 @@ function onBody(e: Ent, hit: THREE.Vector3): Pick<Blob, 'p' | 'n'> {
   const p = hit.clone().sub(e.pos).applyAxisAngle(UP, -e.ry)
   const side = Math.abs(p.x) / 0.36 > Math.abs(p.z) / 0.24
   const n = side ? new THREE.Vector3(Math.sign(p.x) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(p.z) || 1)
-  const head = p.y > 1.42
-  const [w, d] = head ? [0.215, 0.21] : [0.42, 0.2]
+  const head = p.y > 1.3
+  const [w, d] = head ? [0.235, 0.225] : [0.26, 0.16]
   return { p: new THREE.Vector3(side ? n.x * w : THREE.MathUtils.clamp(p.x, -w + 0.06, w - 0.06), THREE.MathUtils.clamp(p.y, 0.3, 1.78), side ? THREE.MathUtils.clamp(p.z, -0.12, 0.12) : n.z * d), n }
 }
 
@@ -71,14 +75,14 @@ export function Snowballs() {
       const c = tint(b)
       const away = b.v.clone().normalize().negate()
       burstAt(b.p.x, b.p.y, b.p.z, b.gel ? 0.09 : 0.14, b.gel ? 700 : 800, body ? 0.9 : 0.5)
-      puffs.push({ p: b.p.clone(), v: new THREE.Vector3(), life: 0.16, size: b.gel ? 16 : 10, c })
-      for (let k = 0; k < (b.gel ? 9 : 7); k++)
+      puffs.push({ p: b.p.clone(), v: new THREE.Vector3(), life: 0.16, size: b.gel ? 16 * size(b) : 10, c })
+      for (let k = 0; k < (b.gel ? Math.round(6 + 3 * size(b)) : 7); k++)
         puffs.push({ p: b.p.clone(), v: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 - 0.1, Math.random() - 0.5).addScaledVector(away, 0.5).multiplyScalar(b.gel ? 4 : 5), life: 0.3 + Math.random() * 0.3, size: 1, c })
       if (b.gel) {
         const floor = groundAt(b.p.x, b.p.z, b.p.y + 0.3)
         const flat = !body && b.p.y - floor < 0.35
         const on = body ? onBody(body, b.p) : flat ? { p: b.p.clone().setY(floor + 0.02), n: UP } : { p: b.p.clone(), n: away }
-        blobs.push({ on: body, ...on, born: now, size: 0.8 + Math.random() * 0.6, c })
+        blobs.push({ on: body, ...on, born: now, size: (0.8 + Math.random() * 0.6) * size(b), c })
         if (blobs.length > MAX_BLOBS) blobs.shift()
       }
       if (!body) continue
@@ -88,9 +92,10 @@ export function Snowballs() {
         if (!b.gel || now - told > 4000) toast(b.gel ? `Splat! ${b.by} got you with gel` : `${b.by} hit you with a snowball!`)
         blip('splat')
         if (b.gel) told = now
-        if (b.gel) splat(GEL_COLORS[shade(b)])
+        if (b.gel) splat(gun(b).colors[shade(b)])
       } else if (b.mine) {
         marks.hit = now
+        if (b.gel && foes(me.id, body.id)) send({ t: 'warHit', to: body.id })
         blip('mark')
       }
     }
@@ -109,7 +114,7 @@ export function Snowballs() {
     for (const b of balls) {
       // A ball just out of the muzzle would fill the scope
       if (near && b.mine && b.p.distanceToSquared(me.pos) < 36) continue
-      put(b.p, b.gel ? 0.75 : 1, tint(b))
+      put(b.p, b.gel ? 0.75 * size(b) : 1, tint(b))
     }
     for (let i = puffs.length - 1; i >= 0; i--) {
       const p = puffs[i]

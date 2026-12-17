@@ -40,7 +40,7 @@ export const newPose = (anim = 0): Pose => ({ anim, hold: null, link: null, kick
 export const ents = new Map<string, Ent>()
 /** The same people by number. */
 export const byNumber: (Ent | undefined)[] = []
-export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 9, 0, SPAWN.z + (Math.random() - 0.5) * 7), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, pose: newPose() }
+export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 5, 0, SPAWN.z + (Math.random() - 0.5) * 3), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, pose: newPose() }
 export function addEnt(id: string, n: number, p: Pos) {
   const e: Ent = { id, n, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, from: p, since: 0, takes: 1, obj: null, pose: newPose(p[4]) }
   ents.set(id, e)
@@ -75,7 +75,7 @@ export function glide(e: Ent, now: number) {
 /** How many people get a full avatar, as a share of the usual. Lowered on devices that cannot keep up. */
 export const detail = { share: 1 }
 
-export const cam = { yaw: 0, pitch: 0.02, dist: 7, photo: false, selfie: false, zoom: 4 }
+export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4 }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */
 export const ride = { on: false, v: 0 }
 /** Movement and trigger input, written by keyboard, mouse, joystick and the item button. */
@@ -88,7 +88,7 @@ export const syncClock = (serverNow: number) => { offset = serverNow - Date.now(
 export const serverNow = () => Date.now() + offset
 
 /** `from` is the thrower's id: their own body never stops their shots. */
-export interface Ball { p: THREE.Vector3; v: THREE.Vector3; born: number; mine: boolean; gel: boolean; by: string; from: string }
+export interface Ball { p: THREE.Vector3; v: THREE.Vector3; born: number; mine: boolean; gel: ItemId | null; by: string; from: string }
 export const balls: Ball[] = []
 /** When one of my gel shots last hit somebody, for the crosshair. */
 export const marks = { hit: 0 }

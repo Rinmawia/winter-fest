@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { burstAt } from '../lib/audio.ts'
 import { serverNow } from '../lib/runtime.ts'
+import { GFX } from '../lib/gfx.ts'
 import { useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
 
@@ -21,12 +22,12 @@ const beamMat = () =>
 
 /** Moving heads: open cones whose tip is the lamp. */
 export function Beams() {
-  const high = useStore((s) => s.quality === 'high')
+  const n = useStore((s) => GFX[s.quality].beams)
   const heads = useMemo(() => {
     const geo = new THREE.CylinderGeometry(0.12, 1.7, 22, 16, 1, true).translate(0, -11, 0)
     const spots: [number, number, number][] = [
-      ...(high ? [-10, -6, -2, 2, 6, 10] : [-9, -3, 3, 9]).map((x): [number, number, number] => [x, 12.7, 3.6]),
-      [-20, 9, 14], [20, 9, 14], [-22, 9, -4.5], [22, 9, -4.5],
+      ...Array.from({ length: n - 2 }, (_, i): [number, number, number] => { const x = ((i + 0.5) / (n - 2) - 0.5) * 32; return [x, 15.6 * Math.sqrt(1 - (x / 20) ** 2), 4.6] }),
+      [-32.4, 10, 22], [32.4, 10, 22],
     ]
     return spots.map((at) => {
       const m = new THREE.Mesh(geo, beamMat())
@@ -34,14 +35,14 @@ export function Beams() {
       m.renderOrder = 3
       return m
     })
-  }, [high])
+  }, [n])
   useFrame(() => {
     const b = beat()
     heads.forEach((m, i) => {
       const u = (m.material as THREE.ShaderMaterial).uniforms
       const a = PALETTE[(Math.floor(b / 2) + i) % PALETTE.length]
       ;(u.c.value as THREE.Color).lerp(a, 0.08)
-      const tower = m.position.y < 10
+      const tower = m.position.z > 10
       m.rotation.x = tower ? Math.sin(b * 1.1 + i) * 0.35 : -0.55 + Math.sin(b * 1.6 + i * 0.7) * 0.4
       m.rotation.z = tower ? Math.sign(m.position.x) * -0.75 + Math.sin(b * 0.9 + i) * 0.3 : Math.sin(b * 0.8 + i * 1.3) * 0.5
       u.k.value = 0.2 + 0.16 * Math.max(0, 1 - (b % 0.25) * 6)
@@ -66,8 +67,8 @@ export function Lasers() {
   })
   return (
     <group ref={fans}>
-      {[-8.4, 8.4].map((x) => (
-        <group key={x} position={[x, 12.2, -6.4]}>
+      {[-13, 13].map((x) => (
+        <group key={x} position={[x, 13.9, -5.2]}>
           {Array.from({ length: 8 }, (_, i) => <mesh key={i} geometry={geo} material={material} renderOrder={3} />)}
         </group>
       ))}
@@ -125,14 +126,13 @@ function Emitter({ at, each, rise, spread, size, life, kind, power }: EmitProps)
   return <primitive object={pts} />
 }
 
-const JETS: [number, number, number][] = [-11, -7.5, -4, 4, 7.5, 11].map((x) => [x, STAGE.h, STAGE.front - 0.3])
-const HAZE: [number, number, number][] = [[-9, STAGE.h + 0.2, 1], [0, STAGE.h + 0.2, -1.5], [9, STAGE.h + 0.2, 1], [-14, 0.3, 8], [14, 0.3, 8]]
-const BRAZIERS: [number, number, number][] = [[-30, 1, 22], [30, 1, 22], [-12, 1, -36], [14, 1, -36]]
+const JETS: [number, number, number][] = [-15, -11.5, -8, 8, 11.5, 15].map((x) => [x, STAGE.h, STAGE.front - 0.3])
+const HAZE: [number, number, number][] = [[-9, STAGE.h + 0.2, 1], [0, STAGE.h + 0.2, -1.5], [9, STAGE.h + 0.2, 1], [-20, 0.3, 9], [20, 0.3, 9]]
 /** A 1.6 s blast every 10 seconds. */
 const blast = (now: number) => (now % 10000 < 1600 ? 1 : 0)
 
 export function Fire() {
-  const high = useStore((s) => s.quality === 'high')
+  const fx = useStore((s) => GFX[s.quality].fx)
   const light = useRef<THREE.PointLight>(null!)
   const was = useRef(0)
   useFrame(() => {
@@ -143,20 +143,19 @@ export function Fire() {
   })
   return (
     <>
-      <Emitter kind="fire" at={JETS} each={high ? 70 : 36} rise={6.5} spread={1.1} size={1.3} life={0.7} power={blast} />
-      <Emitter kind="fire" at={BRAZIERS} each={26} rise={1.8} spread={0.9} size={0.7} life={0.9} />
+      <Emitter kind="fire" at={JETS} each={Math.round(70 * fx)} rise={6.5} spread={1.1} size={1.3} life={0.7} power={blast} />
       <pointLight ref={light} position={[0, 4, 6]} color="#ff7a2a" intensity={0} distance={34} />
     </>
   )
 }
 export function Smoke() {
-  const high = useStore((s) => s.quality === 'high')
-  return <Emitter kind="smoke" at={HAZE} each={high ? 34 : 14} rise={3.2} spread={9} size={5} life={7} />
+  const fx = useStore((s) => GFX[s.quality].fx)
+  return <Emitter kind="smoke" at={HAZE} each={Math.round(34 * fx)} rise={3.2} spread={9} size={5} life={7} />
 }
 
 export function StageLights() {
   // Every lamp is worked out for every pixel on screen, so the smooth setting gets one
-  const high = useStore((s) => s.quality === 'high')
+  const n = useStore((s) => GFX[s.quality].lamps)
   const refs = useRef<(THREE.PointLight | null)[]>([])
   useFrame(() => {
     const b = beat()
@@ -166,14 +165,13 @@ export function StageLights() {
       l.intensity = 190 + 130 * Math.max(0, 1 - (b % 0.25) * 6)
     })
   })
-  return <>{(high ? [[-7, 8, 2], [7, 8, 2], [0, 7, 14]] : [[0, 8, 6]]).map((p, i) => <pointLight key={i} ref={(l) => void (refs.current[i] = l)} position={p as [number, number, number]} distance={30} />)}</>
+  return <>{(n > 1 ? [[-9, 9, 3], [9, 9, 3], [0, 7, 16], [0, 7, 32]].slice(0, n) : [[0, 8, 8]]).map((p, i) => <pointLight key={i} ref={(l) => void (refs.current[i] = l)} position={p as [number, number, number]} distance={34} />)}</>
 }
 
 /** Snow wraps around the camera, so a small box of flakes fills the whole ground. */
 export function Snow() {
-  const high = useStore((s) => s.quality === 'high')
+  const n = useStore((s) => GFX[s.quality].flakes)
   const pts = useMemo(() => {
-    const n = high ? 1800 : 700
     const pos = new Float32Array(n * 3).map(() => Math.random())
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -192,7 +190,7 @@ export function Snow() {
     p.frustumCulled = false
     p.renderOrder = 4
     return p
-  }, [high])
+  }, [n])
   useEffect(() => {
     feed.hide.add(pts)
     return () => void feed.hide.delete(pts)
@@ -204,4 +202,3 @@ export function Snow() {
   })
   return <primitive object={pts} />
 }
-export { BRAZIERS }

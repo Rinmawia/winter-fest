@@ -1,8 +1,9 @@
 import {
-  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem, type Stage,
+  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, DEFAULT_LOOK,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
-import { type Character, loadLocal, saveLocal } from './cookies.ts'
+import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
+import { GFX, type Quality, type Level, detect } from './gfx.ts'
 
 export interface ChatLine { key: number; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string; system?: boolean }
 export type Modal =
@@ -14,16 +15,28 @@ export type Modal =
   /** Hand something over: one of the two is known, the other gets picked. */
   | { k: 'give'; to?: string; item?: ItemId }
   | { k: 'arcade'; game: GameId }
+  /** Create an ID or sign in. `why` is a line about what it is needed for. */
+  | { k: 'account'; why?: string }
+  | { k: 'daily' }
+  | { k: 'store'; tab: 'blasters' | 'outfits' }
+  | { k: 'war' }
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings'
-export type Quality = 'low' | 'high'
+export const UI_SIZES = { small: 0.86, medium: 1, large: 1.16 } as const
+export type UiSize = keyof typeof UI_SIZES
 
 /** What pressing E (or the action button) would do right now. */
 export interface Prompt { label: string; run: () => void; key: string }
 
 interface State {
   phase: 'create' | 'play'
+  /** The avatar editor is open, over the homepage or over the fest. */
+  editing: boolean
   conn: 'connecting' | 'online' | 'offline' | 'full' | 'removed' | 'banned'
   me: Character | null
+  /** What the homepage and the avatar editor are working on. */
+  draft: Character
+  /** Email of whoever is signed in on this browser. */
+  login: string | null
   myId: string
   players: Record<string, PlayerInfo>
   /** How many people are here, you included. */
@@ -57,6 +70,19 @@ interface State {
   /** Short id support can look a wallet up by. */
   wallet: string
   shop: ShopMode
+  account: Account | null
+  /** Goes with a sign-up, see Account. */
+  claim: string
+  /** Paid toys and pieces. */
+  owned: string[]
+  /** Today's free coins are waiting. */
+  daily: boolean
+  topups: TopUp[]
+  payTo: PayTo | null
+  war: War
+  /** My health in a match, and until when I am out of it. */
+  health: number
+  outUntil: number
   buying: 'opening' | 'confirming' | null
   receipt: { coins: number; payment?: string } | null
   /** A video an admin picked. Without one the stage follows the YouTube channel. */
@@ -83,7 +109,10 @@ interface State {
   /** Gel on your own screen. */
   splats: { key: number; x: number; y: number; size: number; color: string }[]
   volume: number
+  /** What was picked in settings. `quality` is what is drawn. */
+  level: Level
   quality: Quality
+  ui: UiSize
   touch: boolean
   blocked: string[]
 }
@@ -94,17 +123,20 @@ const items = loadLocal<unknown[]>('items', STARTER_ITEMS).filter(isItem)
 function linked(): PhoneApp | null {
   const open = new URLSearchParams(location.search).get('open')
   // Email links land here with the sign-in in the hash, which Supabase reads by itself
-  const to = open === 'admin' ? 'admin' : open === 'shop' || /access_token=|error_description=/.test(location.hash) ? 'shop' : null
+  const to = open === 'admin' ? 'admin' : open === 'shop' ? 'shop' : null
   // main.tsx still has to move a www link over, with this in it
   if (open && !location.hostname.startsWith('www.')) history.replaceState(null, '', location.pathname + location.hash)
   return to
 }
 
+const saved = loadLocal<Level>('level', 'auto')
+const level: Level = saved in GFX ? saved : 'auto'
+
 export const useStore = create<State>(() => ({
-  phase: 'create', conn: 'connecting', me: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: !touch, chatTo: null, chatNear: true, asks: [], offers: [],
-  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
+  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: DEFAULT_LOOK }, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, chatNear: true, asks: [], offers: [],
+  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
-  volume: loadLocal('volume', 80), quality: loadLocal<Quality>('quality', touch ? 'low' : 'high'), touch, blocked: [],
+  volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui', 'small') in UI_SIZES ? loadLocal<UiSize>('ui', 'small') : 'small', touch, blocked: [],
 }))
 
 export const get = useStore.getState
@@ -131,7 +163,6 @@ export function announce(text: string) {
   set({ announce: { key: k, text } })
   setTimeout(() => set((s) => (s.announce?.key === k ? { announce: null } : {})), 12_000)
 }
-export const GEL_COLORS = ['#5ff0b0', '#38a3ff', '#ff5dc8']
 /** Near the edges, so you can still see who is shooting. */
 export function splat(color: string) {
   const k = nextKey()
@@ -155,5 +186,5 @@ export function dropItem(item: ItemId) {
 /** True while the keyboard and joystick should not move the avatar. You can walk with the phone out. */
 export const uiBusy = () => {
   const s = get()
-  return s.modal !== null || s.phase !== 'play' || s.phone === 'edit'
+  return s.modal !== null || s.editing || s.phase !== 'play' || s.phone === 'edit'
 }

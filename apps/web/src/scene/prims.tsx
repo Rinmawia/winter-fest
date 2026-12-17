@@ -44,11 +44,13 @@ export const Cone = prim('cone')
 export const Ball = prim('ball')
 
 /** One material for everything baked: color and glow travel with the vertices. */
-const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+export const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
 bakedMat.onBeforeCompile = (s) => {
   s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float glow;\nvarying float vGlow;\nvoid main() {\nvGlow = glow;')
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;\nif (vGlow > .99) diffuseColor.rgb = vec3(0.);')
+    // A soft edge of light, so round shapes read as round
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;')
 }
 
 /**
@@ -74,6 +76,8 @@ export function Bake({ k = '', children }: { k?: string; children: React.ReactNo
         const col = new Float32Array(n * 3)
         for (let i = 0; i < n; i++) c.toArray(col, i * 3)
         g.deleteAttribute('uv')
+        // Merging needs all of them to be of one kind
+        if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
         g.setAttribute('color', new THREE.BufferAttribute(col, 3))
         g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(o.userData.glow as number), 1))
         parts.push(g)
@@ -120,7 +124,55 @@ export function Many({ kind, items, c, glow = 0 }: { kind: keyof typeof GEO; ite
   return <primitive object={mesh} />
 }
 
-export const FONT = '"Rubik Variable", Rubik, system-ui, sans-serif'
+/** A straight bar from one point to another, so thick. */
+export type Bar = [V3, V3, number]
+export function Bars({ items, c }: { items: Bar[]; c: string }) {
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(GEO.box, mat(c), items.length)
+    const o = new THREE.Object3D()
+    const to = new THREE.Vector3()
+    items.forEach(([a, b, t], i) => {
+      o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+      o.lookAt(to.set(...b))
+      o.scale.set(t, t, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))
+      o.updateMatrix()
+      m.setMatrixAt(i, o.matrix)
+    })
+    m.computeBoundingSphere()
+    return m
+  }, [items, c])
+  useEffect(() => () => void mesh.dispose(), [mesh])
+  return <primitive object={mesh} />
+}
+
+const pictures = new Map<string, THREE.Texture>()
+/** A picture with a clear background, such as a logo. `halo` is a soft glow behind it. */
+export function Picture({ url, w, h, at, ry = 0, halo }: { url: string; w: number; h: number; at: V3; ry?: number; halo?: string }) {
+  const [tex, setTex] = useState(pictures.get(url) ?? null)
+  useEffect(() => {
+    if (tex) return
+    let live = true
+    const img = new Image()
+    img.onload = () => {
+      if (!live) return
+      const { canvas, g, tex: t } = makeCanvas(1024, Math.round((1024 * h) / w))
+      g.drawImage(img, 0, 0, canvas.width, canvas.height)
+      t.anisotropy = 4
+      pictures.set(url, t)
+      setTex(t)
+    }
+    img.src = url
+    return () => { live = false }
+  }, [url, tex, w, h])
+  return (
+    <group position={at} rotation-y={ry}>
+      {halo && <sprite scale={[w * 1.7, h * 1.6, 1]} position-z={-0.4} raycast={() => null}><spriteMaterial map={glowDot} color={halo} transparent opacity={0.5} depthWrite={false} fog={false} /></sprite>}
+      {tex && <mesh geometry={GEO.plane} scale={[w, h, 1]}><meshBasicMaterial map={tex} transparent depthWrite={false} side={halo ? THREE.DoubleSide : THREE.FrontSide} /></mesh>}
+    </group>
+  )
+}
+
+export const FONT = '"Inter Variable", Inter, system-ui, sans-serif'
 export function makeCanvas(w: number, h: number, read = false) {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -136,6 +188,16 @@ export const shadowTex = (() => {
   const r = g.createRadialGradient(32, 32, 4, 32, 32, 31)
   r.addColorStop(0, 'rgba(0,0,0,.6)')
   r.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = r
+  g.fillRect(0, 0, 64, 64)
+  return tex
+})()
+export const glowDot = (() => {
+  const { g, tex } = makeCanvas(64, 64)
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  r.addColorStop(0, 'rgba(255,255,255,1)')
+  r.addColorStop(0.4, 'rgba(255,255,255,.35)')
+  r.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = r
   g.fillRect(0, 0, 64, 64)
   return tex

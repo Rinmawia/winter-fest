@@ -28,6 +28,11 @@ const api = createServer(async (req, res) => {
   let raw = ''
   for await (const c of req) raw += c
   const out = (code: number, v: object) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(v))
+  if (req.url === '/auth/v1/user') {
+    const id = req.headers.authorization!.slice(7)
+    return out(200, { id, email: `${id}@example.com`, email_confirmed_at: 'now', user_metadata: {} })
+  }
+  if (req.url!.startsWith('/rest/')) return out(200, [])
   if (down) return out(500, { error: 'down' })
   if (req.headers.authorization !== `Basic ${Buffer.from(`rzp_test_x:${SECRET}`).toString('base64')}`) return out(401, {})
   const [, , what, id, sub] = req.url!.split('/')
@@ -56,7 +61,7 @@ const pay = (order: string, over: Partial<Pay> = {}): Pay => {
 
 // --- The real server, pointed at it
 const dir = mkdtempSync(join(tmpdir(), 'wf-pay-'))
-const vars = { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: HOOK, RAZORPAY_API: `http://127.0.0.1:${API}`, ADMIN_TOKEN: 'dev' }
+const vars = { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: HOOK, RAZORPAY_API: `http://127.0.0.1:${API}`, ADMIN_TOKEN: 'dev', SUPABASE_URL: `http://127.0.0.1:${API}`, SUPABASE_KEY: 'x' }
 const srv = spawn('wrangler', ['dev', '--port', String(PORT), '--inspector-port', '0', '--persist-to', dir, ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { stdio: 'ignore', detached: true })
 const stop = () => {
   try { process.kill(-srv.pid!) } catch { /* already gone */ }
@@ -78,10 +83,15 @@ const admin = (q = '', body?: object) =>
   fetch(`${base}/parties/festival/main${q}`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer dev' }, body: body && JSON.stringify(body) }).then((r) => r.json()) as Promise<Record<string, never>>
 
 const token = randomBytes(16).toString('hex')
-const a = new TestPlayer('Ada', [0, 0, 40, 0, 0], token)
+const a = new TestPlayer('Ada', [0, 0, 40, 0, 0], token, { auth: 'ada' })
 const b = new TestPlayer('Bo', [0, 0, 40, 0, 0])
 await Promise.all([a.ready, b.ready])
-assert.equal(a.welcome.coins, 0)
+assert.equal(a.welcome.coins, 100)
+// The sign-up bonus would be in the way of the sums below
+await admin('', { action: 'coins', id: a.welcome.wallet, amount: -100 })
+assert.equal((await a.wait('coins')).coins, 0)
+b.send({ t: 'buy', pack: 'c100' })
+await b.wait('buyFailed')
 assert.equal(a.welcome.shop, 'test')
 const order = async (p = a, pack: 'c100' | 'c300' = 'c100') => {
   p.send({ t: 'buy', pack })
@@ -136,7 +146,7 @@ const o3 = await order()
 a.close()
 await b.wait('leave')
 pay(o3.order)
-const a2 = new TestPlayer('Ada', [0, 0, 40, 0, 0], token)
+const a2 = new TestPlayer('Ada', [0, 0, 40, 0, 0], token, { auth: 'ada' })
 await a2.ready
 assert.equal(a2.welcome.coins, 400)
 assert.equal((await a2.wait('coins')).coins, 500)

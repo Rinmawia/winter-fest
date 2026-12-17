@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOXES, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { DEFAULT_LOOK, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -16,15 +16,27 @@ test('cleanText flattens and caps', () => {
   assert.equal(cleanText({}, 5), '')
 })
 test('looks from outside are sanitized', () => {
-  const l = sanitizeLook({ skin: 'url(x)', accessories: ['beanie', 'santaHat', 'wings', 'nope'] })
+  const l = sanitizeLook({ skin: 'url(x)', hat: 'constructor', outer: 'fur', top: 'knit', colors: { top: 'red' } })
   assert.match(l.skin, /^#/)
-  assert.equal(l.accessories.length, 2)
+  assert.match(l.colors.top!, /^#/)
+  assert.deepEqual([l.hat, l.outer, l.top], ['none', 'fur', 'knit'])
+  assert.deepEqual(sanitizeLook(null), DEFAULT_LOOK)
+})
+test('pieces that were not paid for come off', () => {
+  const l = sanitizeLook({ ...DEFAULT_LOOK, outer: 'fur', back: 'aurora', hat: 'cap' })
+  assert.deepEqual(unpaid(l, []), ['outer.fur', 'back.aurora'])
+  const w = wearable(l, ['outer.fur'])
+  assert.deepEqual([w.outer, w.back, w.hat], ['fur', 'none', 'cap'])
+  assert.equal(priceOf('outer.fur'), 750)
+  assert.equal(priceOf('gelComet'), 900)
+  for (const k of ['outer.zip', 'outer.nope', 'toString.x', 'outer.constructor', 'cocoa', '']) assert.equal(priceOf(k), undefined, k)
+  for (let i = 0; i < 100; i++) assert.deepEqual(unpaid(randomLook(), []), [])
 })
 test('you can walk up the ramp but not through the stage', () => {
   const p = { x: 0, y: 0, z: RAMP.z1 + 2 }
   for (let i = 0; i < 400; i++) { p.z -= 0.05; collide(p); p.y = groundAt(p.x, p.z, p.y) }
   assert.equal(p.y, STAGE.h)
-  const q = { x: 8, y: 0, z: 10 }
+  const q = { x: 10, y: 0, z: 10 }
   for (let i = 0; i < 400; i++) { q.z -= 0.05; collide(q); q.y = groundAt(q.x, q.z, q.y) }
   assert.equal(q.y, 0)
   assert.ok(q.z >= STAGE.front)
@@ -38,8 +50,19 @@ test('nobody ends up inside a box', () => {
 })
 test('stream is full volume in the pit and faint elsewhere', () => {
   assert.equal(streamGain(0, 22), 1)
-  for (const s of [...STALLS, TREE]) assert.ok(streamGain(s.x, s.z) < 0.1)
+  for (const s of [...STALLS.filter((s) => Math.abs(s.x) > 50), ...CABINETS, TREE]) assert.ok(streamGain(s.x, s.z) < 0.1)
   assert.equal(zoneAt(SPAWN.x, SPAWN.z), 'plaza')
+})
+test('every stall, booth and game can be reached, and nothing sticks out of the ground', () => {
+  for (const s of [...STALLS, ...BOOTHS, ...CABINETS, TICKETS]) {
+    const p = { ...before(s), y: 0 }
+    const q = { ...p }
+    collide(q)
+    assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 0.5, JSON.stringify(s))
+  }
+  for (const b of BOXES) for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z1]]) assert.ok(inWorld(x, z), JSON.stringify(b))
+  for (let i = 0; i < 500; i++) { const s = spot(Math.random); assert.ok(inWorld(s.x, s.z)) }
+  for (const r of [GROUND, ARENA]) assert.ok(r.x0 > -80 && r.z0 > -80 && r.x1 < 83 && r.z1 < 83)
 })
 test('positions, throws and looks survive the trip', () => {
   const v = new DataView(new ArrayBuffer(20))
@@ -51,7 +74,7 @@ test('positions, throws and looks survive the trip', () => {
     assert.equal(q[4], p[4])
   }
   packPos(v, 0, [5, 0, 6, 1, 2])
-  const shot = { n: 700, p: [1.25, 1.5, -3], v: [-39.5, 4, 0.25], gel: true } as Shot
+  const shot = { n: 700, p: [1.25, 1.5, -3], v: [-39.5, 4, 0.25], gel: 'gelComet' } as Shot
   const shots: Shot[] = []
   const moves: [number, Pos][] = []
   const frame = packFrame([shot], [{ n: 999, v, at: 0 }])

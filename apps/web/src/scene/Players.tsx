@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, PLAYER_R, RIDES, STEP, collide, groundAt } from '@winter-fest/shared'
+import { Anim, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, letGo } from '../lib/actions.ts'
 import { blip, updateListener } from '../lib/audio.ts'
+import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride } from '../lib/runtime.ts'
 import { get, set, uiBusy, useStore } from '../lib/store.ts'
@@ -18,7 +19,8 @@ const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Ma
 
 function stepMe(dt: number) {
   const s = get()
-  const busy = uiBusy()
+  // Splatted in a match: stuck until you are back in
+  const busy = uiBusy() || performance.now() < s.outUntil
   let x = 0
   let z = 0
   if (!busy) {
@@ -160,7 +162,7 @@ function Simulation() {
   return null
 }
 
-function Label({ text, y, bubble }: { text: string; y: number; bubble?: boolean }) {
+function Label({ text, y, bubble, bg }: { text: string; y: number; bubble?: boolean; bg?: string }) {
   const { tex, w, h } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = 34
@@ -169,17 +171,17 @@ function Label({ text, y, bubble }: { text: string; y: number; bubble?: boolean 
     const w = Math.ceil(Math.max(...lines.map((l) => probe.measureText(l).width))) + 44
     const h = lines.length * 42 + 22
     const { g, tex } = makeCanvas(w, h)
-    g.fillStyle = bubble ? '#eef4f7' : 'rgba(8,16,26,.62)'
+    g.fillStyle = bubble ? '#f6f5f5' : bg ?? 'rgba(12,33,28,.62)'
     g.beginPath()
     g.roundRect(1, 1, w - 2, h - 2, 18)
     g.fill()
     g.font = `700 ${size}px ${FONT}`
-    g.fillStyle = bubble ? '#0f1d2b' : '#ffffff'
+    g.fillStyle = bubble || bg ? '#0c211c' : '#ffffff'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     lines.forEach((l, i) => g.fillText(l, w / 2, 32 + i * 42, w - 20))
     return { tex, w, h }
-  }, [text, bubble])
+  }, [text, bubble, bg])
   useEffect(() => () => tex.dispose(), [tex])
   const k = 0.0072
   return (
@@ -193,6 +195,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const info = useStore((s) => s.players[id])
   const bubble = useStore((s) => s.bubbles[id])
   const mine = useStore((s) => s.myId === id)
+  const team = useStore((s) => teamOf(s.war, id))
   const ref = useRef<THREE.Group>(null)
   const ent = mine ? me : ents.get(id)
   useEffect(() => {
@@ -229,14 +232,13 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && <Label text={info.name} y={2.2} />}
+      {!mine && <Label text={info.name} y={2.12} bg={team >= 0 ? TEAMS[team].color : undefined} />}
+      {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       {bubble && <Label text={bubble.text} y={2.45} bubble />}
     </group>
   )
 })
 
-/** Full avatars, by graphics setting. Everyone else is part of the crowd. */
-const FULL = { high: 40, low: 20 }
 const FULL_M = 45
 /**
  * Picks who gets a full avatar, a name and speech bubbles: the nearest people, with those in view
@@ -259,7 +261,7 @@ function pickNear(camera: THREE.Camera) {
   }
   list.sort((a, b) => a[1] - b[1])
   let fresh = 4
-  const near = list.slice(0, Math.round(FULL[s.quality] * detail.share)).map(([id]) => id).filter((id) => was.has(id) || fresh-- > 0)
+  const near = list.slice(0, Math.round(GFX[s.quality].avatars * detail.share)).map(([id]) => id).filter((id) => was.has(id) || fresh-- > 0)
   if (near.length !== s.near.length || near.some((id) => !was.has(id))) set({ near })
 }
 const view = new THREE.Vector3()

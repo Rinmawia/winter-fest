@@ -14,7 +14,9 @@ interface Overview {
   wishes: Row[]
   snaps: { id: number; name: string; caption: string; ts: number }[]
   supers: (Row & { tier: string; status: string })[]
+  topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string }[]
 }
+interface Person { wallet: string; name: string | null; email: string | null; seen: number | null; here: boolean; coins: number }
 type Act = (body: object, done?: string) => void
 
 const API = `/parties/${PARTY}/${ROOM}`
@@ -47,11 +49,11 @@ function KeyForm({ use }: { use: (k: string) => void }) {
   )
 }
 
-const TABS = ['Tools', 'Players', 'Posts', 'Shops'] as const
+const TABS = ['Coins', 'Tools', 'Players', 'Posts', 'Shops'] as const
 function Panel({ token, out, reviews }: { token: string; out: () => void; reviews: boolean }) {
   const [o, setO] = useState<Overview | 'denied' | null>(null)
   const [offline, setOffline] = useState(false)
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Tools')
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Coins')
   const { busy, run, note } = useTask()
   const [q, setQ] = useState('')
   const tok = useRef(token)
@@ -86,7 +88,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
-        {tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
+        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>
@@ -134,6 +136,37 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
         <form className="field" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'testSuper', text }, 'The drones will write it next.') }}><span>Free test super chat</span><div className="line"><input name="v" aria-label="Super chat text" maxLength={48} required /><button className="btn primary">Fly it</button></div></form>
       </section>
     </div>
+  )
+}
+
+/** Top-ups waiting for a look at the bank app, and coins for anybody who ever came in. */
+function Coins({ o, act, find }: { o: Overview; act: Act; find: (q: string) => Promise<Person[]> }) {
+  const [q, setQ] = useState('')
+  const [people, setPeople] = useState<Person[] | null>(null)
+  const { run, note } = useTask()
+  const search = () => void run(async () => setPeople(q.trim() ? await find(q.trim()) : null))
+  return (
+    <>
+      <section className="card">
+        <h2>Give coins</h2>
+        <form className="line" onSubmit={(e) => { e.preventDefault(); search() }}><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Email, name or wallet ID" aria-label="Email, name or wallet ID" required /><button className="btn primary">Find</button></form>
+        {note}
+        {people?.length === 0 && <p className="small">Nobody found. People show up here once they have been inside.</p>}
+        <ul className="list">{people?.map((p) => (
+          <li key={p.wallet}><div><b>{p.name ?? 'No name yet'}</b>{p.here && <em className="on">Here now</em>}<small>{p.email ?? 'No ID, plays as a guest'}</small><small>Wallet {p.wallet}, {p.coins.toLocaleString('en-IN')} coins{p.seen ? `, last seen ${when(p.seen)}` : ''}</small></div>
+            <form className="line" onSubmit={(e) => { e.preventDefault(); const n = Number(new FormData(e.currentTarget).get('n')); if (n) { act({ action: 'coins', id: p.wallet, amount: n }, `${n} coins for ${p.name ?? p.wallet}.`); setPeople((l) => l && l.map((x) => (x === p ? { ...p, coins: Math.max(0, p.coins + n) } : x))) } e.currentTarget.reset() }}><input name="n" type="number" step={1} aria-label={`Coins for ${p.name ?? p.wallet}`} placeholder="Coins, minus to take" required /><button className="btn">Give</button></form></li>
+        ))}</ul>
+      </section>
+      <section className="card">
+        <h2>Top-ups to check</h2>
+        <p className="small">Match the code in the WhatsApp message and the amount in your bank app, then approve. Approve only once you can see the money.</p>
+        {!o.topups.length && <p className="small">None waiting.</p>}
+        <ul className="list">{o.topups.map((t) => (
+          <li key={t.id}><div><b>{t.id}, {rupees(t.paise)}</b><small>{t.coins} coins for {t.name ?? 'a player'}, {t.email ?? `wallet ${t.wallet}`}</small><small>{when(t.ts)}</small></div>
+            <div className="acts"><Sure label={`Approve ${t.coins} coins`} ask="Money is in. Add coins" onClick={() => act({ action: 'topup', id: t.id, on: true }, `${t.coins} coins added for ${t.name ?? t.wallet}.`)} /><Sure label="Refuse" ask="Tap to refuse" onClick={() => act({ action: 'topup', id: t.id, on: false }, 'Top-up refused.')} /></div></li>
+        ))}</ul>
+      </section>
+    </>
   )
 }
 
@@ -208,7 +241,7 @@ function Businesses({ o, act, reviews }: { o: Overview; act: Act; reviews: boole
     act({ action: 'refreshStalls' }, `${b.name} is updated.`)
   })
   const taken = new Set(list?.map((b) => b.stall))
-  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My shop app.</p></section>}{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} taken={taken} review={review} />)}</>
+  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My stall app.</p></section>}{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} taken={taken} review={review} />)}</>
 }
 function Review({ b, taken, review }: { b: Full; taken: Set<number | null | undefined>; review: (b: Full, status: string, stall: number | null, note: string) => void }) {
   const [stall, setStall] = useState(b.stall ? String(b.stall) : '')

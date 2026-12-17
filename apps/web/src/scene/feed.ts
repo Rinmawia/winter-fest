@@ -1,6 +1,7 @@
 import { STAGE } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
+import { GFX } from '../lib/gfx.ts'
 import { get } from '../lib/store.ts'
 
 /** The random cam: a second, small camera that wanders the crowd and renders into a texture. */
@@ -38,7 +39,7 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number } {
 export function updateFeed(): boolean {
   if (!feed.on || !feed.seen) return false
   const now = performance.now()
-  if (now - last < (get().quality === 'high' ? 100 : 200)) return false
+  if (now - last < (GFX[get().quality].feedMs)) return false
   last = now
   const { ent, name, slot } = currentShot()
   feed.caption = name

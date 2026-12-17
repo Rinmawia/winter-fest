@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { getServerByName } from 'partyserver'
 import {
-  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, WORLD_R, packFrame, packPos, readFrame, unpackPos, unpackShot,
+  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
 } from '@winter-fest/shared'
 import type { Env } from './index.ts'
 
@@ -32,7 +32,7 @@ interface Client {
   budget: Record<Kind, { n: number; at: number }>
 }
 /** [burst, per second]. Moves are sent five times a second, with room for bunching up on the way. */
-const LIMITS = { move: [12, 7], ball: [8, 2.5], gel: [12, 8], text: [60, 20] } as const
+const LIMITS = { move: [12, 7], ball: [8, 2.5], gel: [14, 13.5], text: [60, 20] } as const
 type Kind = keyof typeof LIMITS
 
 /** How often this shard's own movement goes to the hub. */
@@ -182,7 +182,7 @@ export class Shard extends DurableObject<Env> {
       if (!this.allow(c, 'move')) return
       const v = new DataView(data)
       const [x, , z] = unpackPos(v, 0)
-      if (Math.hypot(x, z) > WORLD_R + 1) return
+      if (!inWorld(x, z)) return
       c.x = x
       c.z = z
       this.put(c.n, v, 0)

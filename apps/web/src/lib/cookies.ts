@@ -1,4 +1,4 @@
-import { type AvatarLook, NAME_MAX, cleanText, sanitizeLook } from '@winter-fest/shared'
+import { type AvatarLook, NAME_MAX, cleanText, packLook, sanitizeLook, unpackLook } from '@winter-fest/shared'
 
 const YEAR = 60 * 60 * 24 * 365
 const read = (k: string) => {
@@ -10,7 +10,7 @@ const write = (k: string, v: string) => {
   document.cookie = `${k}=${encodeURIComponent(v)}; Max-Age=${YEAR}; Path=/; SameSite=Lax${secure}`
 }
 
-/** Random secret that ties scores and private snaps to this browser. There is no account behind it. */
+/** Random secret that ties scores and private snaps to this browser. An account takes over the wallet behind it. */
 export function getToken(): string {
   let t = read('wf_token')
   if (!t) {
@@ -23,19 +23,29 @@ export function getToken(): string {
   return t
 }
 
+/** Signed out: the next visitor of this browser starts with an empty wallet. */
+export const dropToken = () => write('wf_token', '')
+/** What the server calls this browser's wallet. A sign-up carries it, so the email can be opened on another device. */
+export async function walletName(): Promise<string> {
+  // Only over https, like the sign-up itself
+  if (!crypto.subtle) return ''
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(getToken()))
+  return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 export interface Character { name: string; look: AvatarLook }
 export function loadCharacter(): Character | null {
   try {
     const raw = read('wf_character')
     if (!raw) return null
-    const v = JSON.parse(raw) as Character
+    const v = JSON.parse(raw) as { name: string; look: unknown }
     const name = cleanText(v.name, NAME_MAX)
-    return name ? { name, look: sanitizeLook(v.look) } : null
+    return name ? { name, look: typeof v.look === 'string' ? unpackLook(v.look) : sanitizeLook(v.look) } : null
   } catch {
     return null
   }
 }
-export const saveCharacter = (c: Character) => write('wf_character', JSON.stringify(c))
+export const saveCharacter = (c: Character) => write('wf_character', JSON.stringify({ name: c.name, look: packLook(c.look) }))
 
 export function loadLocal<T>(k: string, d: T): T {
   try {

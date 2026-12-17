@@ -1,17 +1,20 @@
-import { ITEMS, RIDES, ZONE_NAMES } from '@winter-fest/shared'
+import { ITEMS, ITEM_PRICE, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { EMOTES, aiming, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { send } from '../lib/net.ts'
-import { cam, marks, me } from '../lib/runtime.ts'
+import { cam, marks, me, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
 import { unlockStream } from '../scene/MainScreen.tsx'
 import { Chat } from './Chat.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
-import { Modals } from './Modals.tsx'
 import { Phone } from './Phone.tsx'
 
+export function Toasts() {
+  const toasts = useStore((s) => s.toasts)
+  return <div className="toasts" role="status">{toasts.map((t) => <p key={t.key}>{t.text}</p>)}</div>
+}
 
 export function Hud() {
   const touch = useStore((s) => s.touch)
@@ -20,10 +23,10 @@ export function Hud() {
   const chatOpen = useStore((s) => s.chatOpen)
   const zone = useStore((s) => s.zone)
   const online = useStore((s) => s.online)
-  const toasts = useStore((s) => s.toasts)
   const bag = useStore((s) => s.bag)
   const needsTap = useStore((s) => s.needsTap)
   const coins = useStore((s) => s.coins)
+  const daily = useStore((s) => s.daily)
   const [emotes, setEmotes] = useState(false)
   return (
     <div className={`hud${touch ? ' touch' : ''}${photo ? ' photo' : ''}`}>
@@ -40,22 +43,22 @@ export function Hud() {
             <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /></button>
             <button className="icon-btn" aria-label="Emotes" title="Emotes" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /></button>
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
+            {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
             <button className="coin-pill" aria-label={`${coins} coins. Open the coin shop`} onClick={() => set({ modal: { k: 'coins' } })}><Icon n="coin" size={20} />{coins.toLocaleString('en-IN')}</button>
             {emotes && <div className="emotes panel">{EMOTES.map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
           </nav>
         </>
       )}
       <Announce />
+      <WarHud />
       <Splats />
       <Crosshair />
       {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><PhoneButton /></div>}
       {!photo && <Bottom touch={touch} />}
       <Asks />
-      <div className="toasts" role="status">{toasts.map((t) => <p key={t.key}>{t.text}</p>)}</div>
       {needsTap && !photo && <button className="btn primary tap-sound" onClick={unlockStream}>Turn on stage sound</button>}
       {bag && <Bag />}
       <Phone />
-      <Modals />
       <Connection />
     </div>
   )
@@ -81,6 +84,40 @@ function Crosshair() {
     return () => cancelAnimationFrame(raf)
   }, [on])
   return on ? <>{scope && <div className="scope" aria-hidden="true"><i /><i /><span ref={power} /></div>}<div ref={ref} className={scope ? 'crosshair in-scope' : 'crosshair'} aria-hidden="true"><i /><i /><i /><i /><b /></div></> : null
+}
+/** The match: score, clock and your health. Waiting in line it is only a small note. */
+function WarHud() {
+  const war = useStore((s) => s.war)
+  const myId = useStore((s) => s.myId)
+  const health = useStore((s) => s.health)
+  const players = useStore((s) => s.players)
+  const out = useStore((s) => s.outUntil)
+  const [, tick] = useState(0)
+  const team = teamOf(war, myId)
+  const inLine = war.queue.includes(myId)
+  const live = team >= 0 || inLine
+  useEffect(() => {
+    if (!live) return
+    const t = setInterval(() => tick((n) => n + 1), 250)
+    return () => clearInterval(t)
+  }, [live])
+  if (!live) return null
+  const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  if (team < 0) return <button className="status war-line" onClick={() => set({ modal: { k: 'war' } })}><Icon n="ticket" size={18} />{war.phase === 'wait' ? `Match starts in ${left}s` : war.phase === 'idle' ? 'Waiting for one more player' : 'You are in the next match'}</button>
+  const [a, b] = war.score
+  const best = Object.entries(war.tally).sort((x, y) => y[1] - x[1])[0]
+  return (
+    <>
+      <div className="war" role="status" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}>
+        <div><span style={{ color: TEAMS[0].color }}>{TEAMS[0].name}</span><b>{a}</b><time>{war.phase === 'play' ? clock : 'End'}</time><b>{b}</b><span style={{ color: TEAMS[1].color }}>{TEAMS[1].name}</span></div>
+        <i><u style={{ width: `${(health / WAR.health) * 100}%` }} /></i>
+        <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
+      </div>
+      {war.phase === 'over' && <div className="result"><b>{a === b ? 'It is a draw' : `Team ${TEAMS[a > b ? 0 : 1].name} wins`}</b><span>{a} to {b}</span>{best && best[1] > 0 && <span>Most splats: {players[best[0]]?.name ?? 'someone who left'}, {best[1]}</span>}</div>}
+      {war.phase === 'play' && out > performance.now() && <div className="result small"><b>Splatted!</b><span>Back in {Math.ceil((out - performance.now()) / 1000)}</span></div>}
+    </>
+  )
 }
 function Announce() {
   const a = useStore((s) => s.announce)
@@ -141,8 +178,8 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
       <ul>{items.map((id) => <li key={id}><button aria-pressed={hold === id} onClick={() => equip(id)}><ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{ITEMS[id].hint}</small></button></li>)}</ul>
       {hold ? (
         <footer>
-          <button className="btn primary grow" onClick={() => { useHeld(); if (!title || RIDES[hold] || hold === 'gelBlaster') onClose() }}>{ITEMS[hold].use}</button>
-          <button className="btn" onClick={() => { onClose(); set({ modal: { k: 'give', item: hold } }) }}><Icon n="give" size={20} />Give</button>
+          <button className="btn primary grow" onClick={() => { useHeld(); if (!title || RIDES[hold] || isBlaster(hold)) onClose() }}>{ITEMS[hold].use}</button>
+          {!ITEM_PRICE[hold] && <button className="btn" onClick={() => { onClose(); set({ modal: { k: 'give', item: hold } }) }}><Icon n="give" size={20} />Give</button>}
         </footer>
       ) : <p className="hint">Pick something to hold. More items are hidden around the ground.</p>}
     </>

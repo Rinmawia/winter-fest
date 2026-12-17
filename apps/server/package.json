@@ -10,6 +10,7 @@
     "bots": "node --experimental-strip-types --no-warnings scripts/bots.ts",
     "load": "node --experimental-strip-types --no-warnings scripts/load.ts",
     "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
+    "test:accounts": "node --experimental-strip-types --no-warnings scripts/account-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
   },
   "dependencies": { "@winter-fest/shared": "*", "partyserver": "^0.5.10" },

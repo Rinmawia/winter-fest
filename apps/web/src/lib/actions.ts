@@ -1,9 +1,9 @@
-import { Anim, ITEMS, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, BLASTERS, ITEMS, type ServerMsg, TEAMS, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
-import { balls, emote, ents, me, ride } from './runtime.ts'
-import { get, set, toast } from './store.ts'
+import { balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
+import { announce, collect, get, set, toast } from './store.ts'
 
 export const EMOTES = [{ label: 'Wave', code: Anim.wave }, { label: 'Dance', code: Anim.dance }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }]
 export function playEmote(code: number, ms = 4000) {
@@ -56,7 +56,7 @@ export function give(to: string, item: ItemId) {
 /** Blaster up: the camera moves over the shoulder, the avatar faces the crosshair, and holding fires. */
 export const aiming = () => {
   const s = get()
-  return s.hold === 'gelBlaster' && !s.phone && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId)
+  return isBlaster(s.hold) && !s.phone && !s.editing && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId)
 }
 export const scoped = () => get().scope && aiming()
 export function toggleScope() {
@@ -65,8 +65,6 @@ export function toggleScope() {
   blip('tap')
 }
 export const GEL_GRAVITY = 7
-const GEL_SPEED = 30
-const GEL_EVERY = 140
 const AIM_RANGE = 60
 const ray = new THREE.Vector3()
 /** What the crosshair is on: the first player or solid thing along the middle of the view. */
@@ -92,22 +90,26 @@ let lastShot = 0
 /** One gel ball from the muzzle to the crosshair. Called every frame while the trigger is held. */
 export function fire(camera: THREE.Camera) {
   const now = performance.now()
-  if (now - lastShot < GEL_EVERY) return
+  const item = get().hold!
+  const gun = BLASTERS[item]
+  if (!gun || now - lastShot < gun.every || now < get().outUntil) return
   lastShot = now
   const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
-  const p = me.pos.clone().addScaledVector(f, 0.95).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.3)).setY(me.pos.y + 1.45 + Math.sin(me.pose.aim) * 0.7)
-  const v = target(camera).sub(p)
-  const time = Math.max(0.02, v.length() / GEL_SPEED)
+  const p = me.pos.clone().addScaledVector(f, 0.95).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.3)).setY(me.pos.y + 1.32 + Math.sin(me.pose.aim) * 0.7)
+  const to = target(camera).sub(p)
+  const time = Math.max(0.02, to.length() / gun.speed)
   // The scope is for long shots, so it holds steadier
-  const loose = scoped() ? 0.12 : 0.5
+  const loose = gun.loose * (scoped() ? 0.3 : 1)
   const spread = () => (Math.random() - 0.5) * loose
-  v.divideScalar(time)
+  to.divideScalar(time)
   // Lift that cancels the drop on the way there
-  v.y += (GEL_GRAVITY * time) / 2
-  v.add(new THREE.Vector3(spread(), spread(), spread())).clampLength(0, 39)
-  balls.push({ p, v, born: now, mine: true, gel: true, by: '', from: me.id })
+  to.y += (GEL_GRAVITY * time) / 2
+  for (let i = 0; i < gun.balls; i++) {
+    const v = to.clone().add(new THREE.Vector3(spread(), spread(), spread())).clampLength(0, 39)
+    balls.push({ p: p.clone(), v, born: now + i, mine: true, gel: item, by: '', from: me.id })
+    sendShot(p, v, item)
+  }
   me.pose.shot = now
-  sendShot(p, v, true)
   blip('gel')
 }
 function throwSnowball() {
@@ -117,16 +119,16 @@ function throwSnowball() {
   const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
   const p = me.pos.clone().addScaledVector(f, 0.5).setY(me.pos.y + 1.45)
   const v = f.multiplyScalar(16).setY(3)
-  balls.push({ p, v, born: now, mine: true, gel: false, by: '', from: me.id })
+  balls.push({ p, v, born: now, mine: true, gel: null, by: '', from: me.id })
   me.pose.kick = now
-  sendShot(p, v, false)
+  sendShot(p, v, null)
   blip('jump')
 }
 export function useHeld() {
   const item = get().hold
   if (!item) return
   // The blaster has a trigger instead, see input.fire
-  if (item === 'gelBlaster') return
+  if (isBlaster(item)) return
   if (item === 'snowball') return throwSnowball()
   if (RIDES[item]) {
     if (get().links.some((l) => l.follower === get().myId)) return
@@ -143,4 +145,62 @@ export function follow(id: string | null) {
 }
 export function letGo() {
   send({ t: 'unlink' })
+}
+
+/** Are these two against each other in a match? */
+export const foes = (a: string, b: string) => {
+  const { war } = get()
+  const x = teamOf(war, a)
+  const y = teamOf(war, b)
+  return war.phase === 'play' && x >= 0 && y >= 0 && x !== y
+}
+
+/** Where a team starts, facing the other one. */
+function toBase(team: number) {
+  const t = TEAMS[team]
+  me.pos.set(t.x, 0, ARENA.z0 + 5 + Math.random() * (ARENA.z1 - ARENA.z0 - 10))
+  me.ry = t.x < 0 ? Math.PI / 2 : -Math.PI / 2
+  cam.yaw = me.ry + Math.PI
+  cam.pitch = 0.12
+}
+/** Nobody stays behind in the arena without a match. */
+export function backInside() {
+  if (inArena(me.pos.z) && teamOf(get().war, me.id) < 0) leaveArena()
+}
+function leaveArena() {
+  me.pos.set(TICKETS.x - 2 + Math.random() * 4, 0, TICKETS.z - 4)
+  me.ry = Math.PI
+  set({ outUntil: 0, scope: false })
+}
+export function warNews(war: War) {
+  const was = get().war
+  const team = teamOf(war, me.id)
+  const before = teamOf(was, me.id)
+  set({ war })
+  if (war.phase === 'play' && (was.phase !== 'play' || was.at !== war.at) && team >= 0) {
+    hopOff()
+    follow(null)
+    set({ modal: null, phone: null, bag: false, editing: false, health: WAR.health, outUntil: 0 })
+    toBase(team)
+    collect('gelBlaster')
+    if (!isBlaster(get().hold)) equip('gelBlaster')
+    announce(`You are on team ${TEAMS[team].name}. Splat the other side!`)
+    blip('good')
+  } else if (before >= 0 && team < 0) backInside()
+  if (war.phase === 'over' && was.phase === 'play' && team >= 0) blip(war.score[team] >= war.score[1 - team] ? 'good' : 'bad')
+}
+export function fought(m: Extract<ServerMsg, { t: 'warHit' }>) {
+  const s = get()
+  const down = m.left <= 0
+  if (m.to !== me.id) {
+    marks.hit = performance.now()
+    if (down) { toast(`You splatted ${s.players[m.to]?.name ?? 'them'}`); blip('good') }
+    return
+  }
+  set({ health: down ? WAR.health : m.left })
+  if (!down) return
+  blip('bad')
+  toast(`${s.players[m.by]?.name ?? 'Someone'} splatted you`)
+  set({ outUntil: performance.now() + WAR.backMs, scope: false })
+  toBase(teamOf(s.war, me.id))
 }

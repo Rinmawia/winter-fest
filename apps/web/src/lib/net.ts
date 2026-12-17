@@ -1,9 +1,10 @@
-import { type ClientMsg, ITEMS, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { type ClientMsg, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
-import { hopOff, syncHands } from './actions.ts'
+import { backInside, fought, hopOff, syncHands, warNews } from './actions.ts'
 import { blip } from './audio.ts'
-import { getToken } from './cookies.ts'
+import { authToken } from './account.ts'
+import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { addLine, announce, dropItem, get, set, toast, useStore } from './store.ts'
@@ -17,7 +18,7 @@ export function send(m: ClientMsg) {
 }
 const r2 = (n: number) => Math.round(n * 100) / 100
 /** Gel and snowballs go out as binary, like positions. */
-export function sendShot(p: THREE.Vector3, v: THREE.Vector3, gel: boolean) {
+export function sendShot(p: THREE.Vector3, v: THREE.Vector3, gel: ItemId | null) {
   if (ws?.readyState !== WebSocket.OPEN) return
   const out = new DataView(new ArrayBuffer(SHOT_BYTES))
   packShot(out, 0, { p: [p.x, p.y, p.z], v: [v.x, v.y, v.z], gel })
@@ -38,6 +39,9 @@ export function sendMove(now: number) {
   ws.send(out.buffer)
 }
 
+/** The login changed: come back in as the new person. */
+export const reconnect = () => ws?.reconnect()
+let opens = 0
 export function connect() {
   if (ws) return
   useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light) syncHands() })
@@ -45,9 +49,14 @@ export function connect() {
   ws.binaryType = 'arraybuffer'
   // Someone who stands still has nothing to say, and silent connections are closed
   setInterval(() => { if (ws?.readyState === WebSocket.OPEN) ws.send(new Uint8Array(1)) }, 25_000)
-  ws.addEventListener('open', () => {
-    const who = get().me!
-    ws!.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who.name, look: who.look, p: myPos() } satisfies ClientMsg))
+  useStore.subscribe((s, was) => { if (s.items !== was.items && s.conn === 'online') send({ t: 'bag', items: s.items.filter((i) => !ITEM_PRICE[i]) }) })
+  ws.addEventListener('open', async () => {
+    const on = ws!
+    const opened = ++opens
+    const auth = await authToken()
+    if (opened !== opens || on.readyState !== WebSocket.OPEN) return
+    const { me: who, items } = get()
+    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', '') } satisfies ClientMsg))
   })
   ws.addEventListener('close', () => {
     if (!['full', 'removed', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
@@ -118,8 +127,15 @@ function handle(m: ServerMsg) {
       const mine = players[m.id]
       set({
         conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
-        me: { name: mine.name, look: mine.look },
+        me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
+        account: m.account, claim: m.claim, owned: m.owned, items: [...m.items, ...m.owned.filter(isItem)], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
       })
+      saveLocal('known', m.account?.id ?? '')
+      saveLocal('owned', m.owned)
+      saveLocal('items', get().items)
+      // Guests without the pieces they tried on, and people who came from another device, look different now
+      if (packLook(mine.look) !== packLook(s.me!.look) || mine.name !== s.me!.name) saveCharacter(get().me!)
+      backInside()
       syncHands()
       return
     }
@@ -246,6 +262,24 @@ function handle(m: ServerMsg) {
       return
     case 'coins':
       return gotCoins(m)
+    case 'owned': {
+      const fresh = m.items.filter((k) => !s.owned.includes(k))
+      set({ owned: m.items, items: [...s.items, ...fresh.filter(isItem)] })
+      saveLocal('owned', m.items)
+      saveLocal('items', get().items)
+      return
+    }
+    case 'topups':
+      for (const t of m.topups) {
+        const was = s.topups.find((x) => x.id === t.id)
+        if (was?.status === 'waiting' && t.status === 'refused') toast(`Top-up ${t.id} was not approved. Message us if that is wrong.`)
+      }
+      set({ topups: m.topups, daily: m.daily })
+      return
+    case 'war':
+      return warNews(m.war)
+    case 'warHit':
+      return fought(m)
     case 'order':
       return void openCheckout(m)
     case 'buyFailed':

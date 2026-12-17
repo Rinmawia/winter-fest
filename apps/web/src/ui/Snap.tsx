@@ -5,7 +5,7 @@ import { blip } from '../lib/audio.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
-import { cam, capture } from '../lib/runtime.ts'
+import { cam, capture, me } from '../lib/runtime.ts'
 import { get, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
@@ -156,6 +156,11 @@ export function Camera() {
     const pitch = cam.pitch
     cam.photo = true
     cam.pitch = 0
+    // Opens as a selfie with whatever you were looking at behind you
+    cam.yaw += Math.PI
+    me.ry = cam.yaw + Math.PI
+    cam.selfie = true
+    set({ selfie: true })
     return () => {
       if (cam.selfie) cam.yaw += Math.PI
       cam.photo = cam.selfie = false
@@ -166,6 +171,7 @@ export function Camera() {
   const flip = () => {
     // Flipping turns the avatar around, so the view you were framing becomes the backdrop
     cam.yaw += Math.PI
+    if (!selfie) me.ry = cam.yaw + Math.PI
     cam.selfie = !selfie
     set({ selfie: !selfie })
   }

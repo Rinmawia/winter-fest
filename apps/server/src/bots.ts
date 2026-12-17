@@ -1,4 +1,4 @@
-import { Anim, type BotMode, type ItemId, PIT_R, RIDES, collide, groundAt } from '@winter-fest/shared'
+import { Anim, type BotMode, type ItemId, PIT, RIDES, collide, groundAt, inside, spot } from '@winter-fest/shared'
 
 /** Test players that live inside the server. The admin page adds them; a server restart clears them. */
 export interface Bot {
@@ -58,14 +58,12 @@ export function stepBot(b: Bot, me: Body, mode: BotMode, foe: Body['p'] | null, 
   } else if (Math.hypot(goal.x - x, goal.z - z) < 0.6) {
     if (b.pause <= 0) {
       b.pause = rnd(4, 12)
-      const a = rnd(0.35, Math.PI - 0.35)
-      const r = mode === 'gather' || Math.random() < 0.6 ? rnd(11, 25) : rnd(30, 58)
-      b.goal = { x: Math.cos(a) * r, z: Math.sin(a) * r }
+      b.goal = spot(Math.random, mode === 'gather' ? 1 : 0.6)
     }
     b.pause -= dt
     if (b.pause > 0) goal = { x, z }
     rest = b.kit.phone === 4 ? Anim.wave : [Anim.idle, Anim.dance, Anim.cheer, Anim.dance][Math.floor(b.goal.x * 10) & 3]
-    if (Math.hypot(x, z) < PIT_R) face = Math.atan2(-x, -z)
+    if (inside(PIT, x, z)) face = Math.atan2(-x, -z)
   }
   const dx = goal.x - x
   const dz = goal.z - z

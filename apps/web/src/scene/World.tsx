@@ -1,10 +1,12 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type * as THREE from 'three'
 import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
 import { cam } from '../lib/runtime.ts'
+import { GFX } from '../lib/gfx.ts'
 import { get, uiBusy, useStore } from '../lib/store.ts'
+import { fine } from './clay.ts'
 import { CameraRig } from './CameraRig.tsx'
 import { Drones } from './Drones.tsx'
 import { Beams, Fire, Lasers, Smoke, Snow, StageLights } from './Effects.tsx'
@@ -13,9 +15,9 @@ import { Players } from './Players.tsx'
 import { SideScreens } from './SideScreens.tsx'
 import { Snowballs } from './Snowballs.tsx'
 import { Stage } from './Stage.tsx'
-import { Arcade, Christmas, Ground, Pickups, Proximity, Stalls } from './Zones.tsx'
+import { Arcade, Arena, Booths, Christmas, Ground, NearLamp, Photobooth, Pickups, Proximity, Stalls } from './Zones.tsx'
 
-const NIGHT = '#0a1626'
+const NIGHT = '#081a1c'
 
 /**
  * Sky and moon. While you frame a photo the moonlight swings round behind the camera, as a fill light
@@ -45,6 +47,9 @@ export function World() {
   const quality = useStore((s) => s.quality)
   const cssHost = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
+  fine.q = GFX[quality].fine
+  // Smooth edges are fixed once the canvas exists. A new canvas would restart the stage video.
+  const [smooth] = useState(() => GFX[quality].aa)
   useControls(surface)
   return (
     <div className="world">
@@ -52,16 +57,16 @@ export function World() {
       <div ref={surface} className="gl-layer">
         <Canvas
           flat
-          gl={{ alpha: true, antialias: quality === 'high', powerPreference: 'high-performance' }}
+          gl={{ alpha: true, antialias: smooth, powerPreference: 'high-performance' }}
           onPointerMissed={(e) => {
             // A plain click on the world uses whatever is in your hand
             if (e.type === 'click' && !uiBusy() && !get().phone && (e as PointerEvent).pointerType !== 'touch') useHeld()
           }}
         >
           <color attach="background" args={[NIGHT]} />
-          <fog attach="fog" args={[NIGHT, 45, 150]} />
+          <fog attach="fog" args={[NIGHT, 55, 175]} />
           <Sky />
-          <mesh position={[-90, 95, -150]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
+          <mesh position={[-110, 120, -190]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
           <Players />
           <CameraRig />
           <Ground />
@@ -70,18 +75,22 @@ export function World() {
           <SideScreens />
           <StageLights />
           <Beams />
-          <Lasers />
+          {GFX[quality].lasers && <Lasers />}
           <Fire />
           <Smoke />
           <Stalls />
           <Arcade />
           <Christmas />
+          <Booths />
+          <Photobooth />
+          <Arena />
+          <NearLamp />
           <Pickups />
           <Snowballs />
           <Snow />
           <Drones />
           <Proximity />
-          <AutoResolution max={quality === 'high' ? 1.5 : 1.1} />
+          <AutoResolution max={GFX[quality].dpr} />
           <RenderLoop cssHost={cssHost} />
         </Canvas>
       </div>

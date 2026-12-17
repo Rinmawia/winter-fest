@@ -1,6 +1,6 @@
 /**
- * Coins are closed-loop on purpose: they only buy effects inside Winter Fest, cannot be sent to
- * other players, won in the arcade or cashed out. Razorpay's terms rule out credits that can be
+ * Coins are closed-loop on purpose: they only buy things inside Winter Fest and cannot be sent to
+ * other players or cashed out. Some are given away, see REWARDS, but nobody pays to play for them. Razorpay's terms rule out credits that can be
  * monetized, resold or leave the virtual world, so keep it that way.
  */
 export const COIN_PAISE = 69
@@ -17,5 +17,18 @@ export type PackId = (typeof COIN_PACKS)[number]['id']
 export const paiseFor = (coins: number) => coins * COIN_PAISE
 export const rupees = (paise: number) => `₹${paise % 100 ? (paise / 100).toFixed(2) : paise / 100}`
 
-/** off: no keys yet. demo: free coins, only under `npm run dev`. test: Razorpay test keys. */
-export type ShopMode = 'off' | 'demo' | 'test' | 'live'
+/** Free coins, for players with an account. Daily ones turn over at midnight in India. */
+export const REWARDS = { signup: 100, daily: 100, record: 100 } as const
+export const indiaDay = (now: number) => Math.floor((now + 5.5 * 3_600_000) / 86_400_000)
+
+/**
+ * Where players send money until Razorpay is on: pay by UPI, then send the screenshot. An admin
+ * checks it and the coins arrive. Top-ups open once `id` is filled in. Anyone who tops up sees these.
+ */
+export const UPI = { id: '8259944141@kotakbank', payee: 'K LALRINMAWIA', phone: '8259944141' }
+export interface TopUp { id: string; coins: number; paise: number; ts: number; status: 'waiting' | 'done' | 'refused' }
+export const upiLink = (to: { id: string; payee: string }, t: Pick<TopUp, 'id' | 'paise'>) =>
+  `upi://pay?${[['pa', to.id], ['pn', to.payee], ['am', (t.paise / 100).toFixed(2)], ['cu', 'INR'], ['tn', `Winter Fest ${t.id}`]].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
+
+/** off: no keys yet. upi: by hand, see UPI. demo: free coins, only under `npm run dev`. test: Razorpay test keys. */
+export type ShopMode = 'off' | 'upi' | 'demo' | 'test' | 'live'

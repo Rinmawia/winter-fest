@@ -1,11 +1,11 @@
-/* My shop and Admin, two phone apps made of forms and lists. Everything sits inside .work. */
+/* My stall and Admin, two phone apps made of forms and lists. Everything sits inside .work. */
 .work { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px 24px; display: flex; flex-direction: column; gap: 14px; line-height: 1.4; }
 .work > * { flex: none; }
 .work small, .work .small { font-size: 14px; color: var(--dim); }
 .work h2 { font-size: 18px; } .work h2, .work h3, .work p { overflow-wrap: anywhere; }
-.work .card { display: grid; gap: 12px; align-content: start; background: var(--ink); border-radius: 16px; padding: 14px; min-width: 0; }
+.work .card { display: grid; gap: 12px; align-content: start; background: #f6f5f512; border: 1px solid #f6f5f51f; border-radius: 20px; padding: 14px; min-width: 0; }
 .work .cols { display: grid; gap: 12px; } .work .bare { display: grid; gap: 12px; border: 0; padding: 0; min-width: 0; }
-.work .inner { display: grid; gap: 12px; width: 100%; padding-bottom: 12px; border-bottom: 2px solid #35506c; }
+.work .inner { display: grid; gap: 12px; width: 100%; padding-bottom: 12px; border-bottom: 1px solid #f6f5f52e; }
 .work .two { display: grid; gap: 12px; }
 .work .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .work .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .work .acts .btn { flex: 1 1 auto; padding: 8px 12px; min-height: 44px; }
@@ -13,27 +13,27 @@
 .work .links { display: flex; flex-wrap: wrap; gap: 0 18px; } .work .links button { color: var(--lamp); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 
 .work .field { min-width: 0; align-content: start; } .work .field i { font-style: normal; font-weight: 400; }
-.work input:not([type='file']), .work textarea, .work select { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 10px; border: 2px solid #35506c; background: var(--night); }
+.work input:not([type='file']), .work textarea, .work select { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 14px; border: 1px solid #f6f5f52e; background: var(--night); }
 .work .num { width: 92px; }
-.work .pic div { display: flex; align-items: center; gap: 12px; } .work .pic img, .work .pic b { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; } .work .pic b { display: grid; place-items: center; border: 2px dashed #35506c; font-size: 24px; color: var(--dim); }
+.work .pic div { display: flex; align-items: center; gap: 12px; } .work .pic img, .work .pic b { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; } .work .pic b { display: grid; place-items: center; border: 1px dashed #f6f5f52e; font-size: 24px; color: var(--dim); }
 .work .pic input { min-width: 0; width: 100%; font-size: 14px; }
 .work .swatches button { box-shadow: inset 0 0 0 1px #fff3; }
 
-.work .note, .work .status { display: block; min-height: 0; padding: 10px 12px; border-radius: 10px; background: #17473a; font-weight: 500; } .work .note.bad, .work .status.rejected, .work .status.suspended { background: #5b2430; } .work .status.pending { background: #5a4216; }
+.work .note, .work .status { display: block; min-height: 0; padding: 10px 12px; border-radius: 10px; background: #2fb58a33; font-weight: 500; } .work .note.bad, .work .status.rejected, .work .status.suspended { background: #c8331352; } .work .status.pending { background: #fff6bd26; }
 .work .status b { background: none; padding: 0; }
 .work span.status { padding: 3px 9px; font-size: 14px; font-weight: 600; } .work span.status::first-letter { text-transform: uppercase; }
 
 .work .products, .work .list { display: grid; gap: 12px; }
-.work .products li, .work .list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; } .work .products > li + li, .work .list li + li { border-top: 1px solid #35506c; padding-top: 12px; }
+.work .products li, .work .list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; } .work .products > li + li, .work .list li + li { border-top: 1px solid #f6f5f52e; padding-top: 12px; }
 .work li > div:not(.acts) { flex: 1; min-width: 110px; overflow-wrap: anywhere; } .work li > .acts { width: 100%; }
 .work li small { display: block; } .work .off > :not(.acts) { opacity: .5; }
 .work li img, .work .noimg, .work .who img { width: 50px; height: 50px; border-radius: 9px; object-fit: cover; flex: none; } .work .noimg { background: var(--raise); }
-.work .list em { font-style: normal; font-size: 13px; font-weight: 600; background: #5b2430; border-radius: 6px; padding: 2px 8px; margin-left: 8px; }
+.work .list em { font-style: normal; font-size: 13px; font-weight: 600; background: #c8331352; border-radius: 6px; padding: 2px 8px; margin-left: 8px; }
 
-.work .tabs { display: flex; border-bottom: 2px solid #35506c; } .work .tabs button { flex: 1; min-height: 44px; font-weight: 600; font-size: 15px; color: var(--dim); margin-bottom: -2px; border-bottom: 3px solid transparent; } .work .tabs [aria-selected='true'] { color: var(--snow); border-color: var(--lamp); }
-.work .seg, .work .stalls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.work .tabs { display: flex; border-bottom: 1px solid #f6f5f52e; } .work .list em.on { background: #2fb58a4d; } .work .tabs button { flex: 1; min-height: 44px; font-weight: 600; font-size: 15px; color: var(--dim); margin-bottom: -2px; border-bottom: 3px solid transparent; } .work .tabs [aria-selected='true'] { color: var(--snow); border-color: var(--lamp); }
+.work .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0; border: 0; background: none; } .work .stalls { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 .work .seg button, .work .stalls button { background: var(--raise); border-radius: 10px; padding: 8px; font-weight: 600; min-height: 46px; min-width: 0; } .work .stalls small { display: block; line-height: 1.2; font-weight: 400; overflow-wrap: anywhere; }
-.work .seg [aria-pressed='true'], .work .stalls [aria-pressed='true'] { background: var(--snow); color: var(--ink); } .work .stalls [aria-pressed='true'] small { color: #41586e; }
+.work .seg [aria-pressed='true'], .work .stalls [aria-pressed='true'] { background: #fff; color: var(--night); } .work .stalls [aria-pressed='true'] small { color: #3c5a51; }
 .work .who { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .work .who div { flex: 1; min-width: 110px; } .work .pre { white-space: pre-line; }
 .work dl { display: grid; gap: 8px; } .work dt { font-size: 14px; color: var(--dim); } .work dd { margin: 0; overflow-wrap: anywhere; }
 .work summary { cursor: pointer; font-weight: 600; min-height: 32px; } .work details .list { margin-top: 10px; }

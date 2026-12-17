@@ -1,11 +1,12 @@
-import { STAGE, STALLS, CABINETS, PIT_R, TREE, WORLD_R, CATWALK, RAMP, ZONE_NAMES } from '@winter-fest/shared'
+import { ARCADE, BOOTHS, CATWALK, GROUND, PHOTO, PIT, RAMP, STAGE, STALLS, TREE, ZONE_NAMES, inArena } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { EMOTES, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { usePeople } from './people.tsx'
-import { type PhoneApp, type Quality, get, set, useStore } from '../lib/store.ts'
+import { GFX, LEVELS, type Level, detect } from '../lib/gfx.ts'
+import { type PhoneApp, UI_SIZES, type UiSize, get, set, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
 import { BagItems } from './Hud.tsx'
@@ -26,7 +27,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My shop"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -57,8 +58,8 @@ function StatusBar() {
   )
 }
 
-function App({ n, label, c, badge, onClick, on }: { n: IconName; label: string; c: string; badge?: number; on?: boolean; onClick: () => void }) {
-  return <button className="app" aria-pressed={on} onClick={onClick}><i style={{ background: c }}><Icon n={n} size={30} />{badge ? <em>{badge}</em> : null}</i><span>{label}</span></button>
+function App({ n, label, badge, onClick, on }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void }) {
+  return <button className="app" aria-pressed={on} onClick={onClick}><i><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}</i><span>{label}</span></button>
 }
 
 function Home() {
@@ -77,20 +78,23 @@ function Home() {
       </div>
       <button className="widget" onClick={() => go('map')}><span><b>{ZONE_NAMES[zone]}</b><small>{online === 1 ? 'Just you here' : `${online} people at the fest`}</small></span><Icon n="map" /></button>
       <div className="apps">
-        <App n="map" label="Map" c="#7fd6ff" onClick={() => go('map')} />
-        <App n="sky" label="Super chat" c="#ff8fdb" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
-        <App n="coin" label="Coins" c="#ffb84d" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
-        <App n="gear" label="Settings" c="#c4d0dc" onClick={() => go('settings')} />
-        <App n="bag" label="Bag" c="#ff9d80" onClick={() => go('bag')} />
-        <App n="smile" label="Poses" c="#ffe08a" onClick={() => go('poses')} />
-        <App n="shop" label="My shop" c="#8fe3a8" onClick={() => go('shop')} />
-        {loadLocal('admin', false) && <App n="shield" label="Admin" c="#b9c6ff" onClick={() => go('admin')} />}
+        <App n="map" label="Map" onClick={() => go('map')} />
+        <App n="sky" label="Super chat" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
+        <App n="coin" label="Coins" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
+        <App n="hanger" label="Avatar" onClick={() => set({ phone: null, editing: true })} />
+        <App n="shop" label="Shop" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'outfits' } })} />
+        <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
+        <App n="gear" label="Settings" onClick={() => go('settings')} />
+        <App n="bag" label="Bag" onClick={() => go('bag')} />
+        <App n="smile" label="Poses" onClick={() => go('poses')} />
+        <App n="bolt" label="My stall" onClick={() => go('shop')} />
+        {loadLocal('admin', false) && <App n="shield" label="Admin" onClick={() => go('admin')} />}
       </div>
       <div className="dock">
-        <App n="camera" label="Camera" c="#ffd166" onClick={() => go('camera')} />
-        <App n="snaps" label="Snaps" c="#ff8f3d" badge={fresh} onClick={() => go('snaps')} />
-        <App n="chat" label="Messages" c="#5ff0b0" badge={unread} onClick={() => go('messages')} />
-        <App n="torch" label="Flash" c={light ? '#ffffff' : '#3b5573'} on={light} onClick={toggleLight} />
+        <App n="camera" label="Camera" onClick={() => go('camera')} />
+        <App n="snaps" label="Snaps" badge={fresh} onClick={() => go('snaps')} />
+        <App n="chat" label="Messages" badge={unread} onClick={() => go('messages')} />
+        <App n="torch" label="Flash" on={light} onClick={toggleLight} />
       </div>
       {light && <button className="btn primary wave" onClick={() => { go(null); waveLight() }}>Wave with the flash</button>}
     </div>
@@ -101,12 +105,13 @@ function Wallpaper() {
   const tree = (x: number, y: number, k: number, c: string) => <path key={x} fill={c} d={`M${x} ${y - 70 * k}l${18 * k} ${26 * k}h${-8 * k}l${16 * k} ${24 * k}h${-9 * k}l${17 * k} ${26 * k}h${-68 * k}l${17 * k} ${-26 * k}h${-9 * k}l${16 * k} ${-24 * k}h${-8 * k}z`} />
   return (
     <svg className="wallpaper" viewBox="0 0 300 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <rect width="300" height="600" fill="#173a5c" />
+      <rect width="300" height="600" fill="#0e2f28" />
       {Array.from({ length: 46 }, (_, i) => <circle key={i} cx={(i * 83) % 300} cy={(i * 137) % 430} r={1 + (i % 3) * 0.7} fill="#fff" opacity={0.3 + (i % 4) * 0.15} />)}
-      <path d="M0 440q80-60 160-20t140-30v210H0z" fill="#24507a" />
-      {[[30, 470, 1], [92, 455, 0.8], [255, 450, 1.1], [205, 462, 0.7]].map(([x, y, k]) => tree(x, y, k, '#12304b'))}
-      <path d="M0 500q90-40 170-8t130-12v120H0z" fill="#dcebf7" />
-      {[[150, 512, 0.9], [276, 528, 0.7], [18, 540, 0.8]].map(([x, y, k]) => tree(x, y, k, '#1f6b50'))}
+      <path d="M-20 250q90-120 170-60t180-70v90q-110 10-180 60t-170 60z" fill="#4fe3a0" opacity=".16" /><path d="M-20 200q90-100 170-50t180-60v50q-110 10-180 50t-170 50z" fill="#8f6bff" opacity=".16" />
+      <path d="M0 440q80-60 160-20t140-30v210H0z" fill="#174a3e" />
+      {[[30, 470, 1], [92, 455, 0.8], [255, 450, 1.1], [205, 462, 0.7]].map(([x, y, k]) => tree(x, y, k, '#0f3a30'))}
+      <path d="M0 500q90-40 170-8t130-12v120H0z" fill="#cfe6dd" />
+      {[[150, 512, 0.9], [276, 528, 0.7], [18, 540, 0.8]].map(([x, y, k]) => tree(x, y, k, '#1d5a47'))}
     </svg>
   )
 }
@@ -173,38 +178,48 @@ function MapApp() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!
-    const S = 560
-    c.width = c.height = S
+    const k = 7
+    const m = 14
+    c.width = (GROUND.x1 - GROUND.x0) * k + m * 2
+    c.height = (GROUND.z1 - GROUND.z0) * k + m * 2
     const g = c.getContext('2d')!
-    const k = S / 2 / (WORLD_R + 3)
-    const X = (v: number) => S / 2 + v * k
-    const dot = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(X(x), X(z), r, 0, 7); g.fill() }
-    const label = (t: string, x: number, z: number) => { g.fillStyle = '#eef4f7'; g.font = '700 24px "Rubik Variable", sans-serif'; g.textAlign = 'center'; g.fillText(t, X(x), X(z)) }
+    const X = (v: number) => (v - GROUND.x0) * k + m
+    const Z = (v: number) => (v - GROUND.z0) * k + m
+    const dot = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill() }
+    const box = (x0: number, z0: number, x1: number, z1: number, f: string, r = 8) => { g.fillStyle = f; g.beginPath(); g.roundRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k, r); g.fill() }
+    const label = (t: string, x: number, z: number, size = 30) => { g.fillStyle = '#f6f5f5'; g.font = `600 ${size}px "Inter Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Z(z)) }
     const draw = () => {
-      g.clearRect(0, 0, S, S)
-      dot(0, 0, WORLD_R * k, '#24405e')
-      dot(0, 0, PIT_R * k, '#375880')
-      g.fillStyle = '#0f1d2b'
-      g.fillRect(X(-STAGE.x), X(STAGE.back), STAGE.x * 2 * k, (STAGE.front - STAGE.back) * k)
-      g.fillRect(X(-CATWALK.x), X(STAGE.front), CATWALK.x * 2 * k, (RAMP.z1 - STAGE.front) * k)
-      for (const s of STALLS) dot(s.x, s.z, 9, '#ff8f3d')
-      for (const s of CABINETS) dot(s.x, s.z, 9, '#b98cff')
-      dot(TREE.x, TREE.z, 22, '#2fb58a')
-      label('Stage', 0, -10); label('Pit', 0, 25); label('Stalls', -52, 40); label('Arcade', 50, -15); label('Wishes', 0, -57); label('Entrance', 0, 60)
-      for (const e of ents.values()) dot(e.pos.x, e.pos.z, 6, '#eef4f7')
-      dot(me.pos.x, me.pos.z, 13, '#ffffff')
-      dot(me.pos.x, me.pos.z, 9, '#e5383b')
+      g.clearRect(0, 0, c.width, c.height)
+      box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 36)
+      box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 12)
+      box(-STAGE.x, STAGE.back, STAGE.x, STAGE.front, '#c83313')
+      box(-CATWALK.x, STAGE.front, CATWALK.x, RAMP.z1, '#c83313', 4)
+      box(PHOTO.x0, PHOTO.z0, PHOTO.x1, PHOTO.z1, '#2f7a66')
+      box(ARCADE.x0, ARCADE.z0, ARCADE.x1, ARCADE.z1, '#4a3a8a')
+      for (const s of STALLS) box(s.x - 2.6, s.z - 2.6, s.x + 2.6, s.z + 2.6, '#f6ead2', 6)
+      for (const s of BOOTHS) box(s.x - 2.8, s.z - 2.8, s.x + 2.8, s.z + 2.8, '#f2bf2f', 6)
+      dot(TREE.x, TREE.z, 34, '#4fc06a')
+      label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Shop', 39, 65.5, 26); label('Entrance', 0, 56, 26)
+      for (const e of ents.values()) if (!inArena(e.pos.z)) dot(e.pos.x, e.pos.z, 5, '#bfe6d8')
+      dot(me.pos.x, me.pos.z, 14, '#ffffff')
+      dot(me.pos.x, me.pos.z, 9, '#c83313')
     }
     draw()
     const t = setInterval(draw, 250)
     return () => clearInterval(t)
   }, [])
-  return <><Bar title="Map" /><canvas ref={ref} className="map" /><p className="hint">You are the red dot.</p></>
+  return <><Bar title="Map" /><canvas ref={ref} className="map" /><p className="hint">You are the red dot. Cream squares are stalls, gold ones are for coins and the shop.</p></>
 }
 
+function Pick<T extends string>({ label, all, now, pick, name }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string }) {
+  return <><span className="label">{label}</span><div className="seg">{all.map((v) => <button key={v} aria-pressed={v === now} onClick={() => pick(v)}>{name(v)}</button>)}</div></>
+}
 function Settings() {
   const volume = useStore((s) => s.volume)
+  const level = useStore((s) => s.level)
   const quality = useStore((s) => s.quality)
+  const ui = useStore((s) => s.ui)
+  const login = useStore((s) => s.login)
   const blocked = useStore((s) => s.blocked)
   const players = useStore((s) => s.players)
   return (
@@ -214,12 +229,12 @@ function Settings() {
         <label className="field"><span>Volume {volume}%</span>
           <input type="range" min={0} max={100} value={volume} onChange={(e) => { const v = Number(e.target.value); set({ volume: v }); setMaster(v); saveLocal('volume', v) }} />
         </label>
-        <span className="label">Graphics</span>
-        <div className="chips">
-          {(['low', 'high'] as Quality[]).map((q) => <button key={q} aria-pressed={q === quality} onClick={() => { set({ quality: q }); saveLocal('quality', q) }}>{q === 'low' ? 'Smooth' : 'Detailed'}</button>)}
-        </div>
-        <button className="btn" onClick={() => set({ phase: 'create', phone: null })}>Change avatar</button>
-        <button className="btn" onClick={() => go('admin')}>Admin sign in</button>
+        <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui', v) }} name={(v) => v[0].toUpperCase() + v.slice(1)} />
+        <Pick label="Graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
+        <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Fewer people in full detail.' : 'Auto picks this for you.'}</p>
+        <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
+        <button className="btn" onClick={() => set({ modal: { k: 'account' }, phone: null })}><Icon n="user" size={18} />{login ? 'Your account' : 'Create ID or sign in'}</button>
+        <button className="btn" onClick={() => go('admin')}>Admin</button>
         {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => set({ blocked: blocked.filter((b) => b !== id) })}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
       </div>
     </>

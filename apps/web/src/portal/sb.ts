@@ -1,6 +1,7 @@
 import { SUPABASE } from '@winter-fest/shared'
 import { type Session, createClient } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
+import { supabase } from '../lib/account.ts'
 
 const url = import.meta.env.VITE_SUPABASE_URL || SUPABASE.url
 const key = import.meta.env.VITE_SUPABASE_KEY || SUPABASE.key
@@ -24,6 +25,8 @@ export function useSession() {
   const [recovering, setRecovering] = useState(arrived.recovering)
   useEffect(() => {
     if (!sb) return
+    // Signing in here has to reach the game as well
+    void supabase()
     const { data } = sb.auth.onAuthStateChange((_, s) => {
       // A refreshed token is the same person, so forms keep what was typed
       setSession((was) => (was && s && was.access_token === s.access_token ? was : (s ?? false)))

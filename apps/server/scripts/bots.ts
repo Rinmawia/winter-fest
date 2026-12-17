@@ -2,7 +2,7 @@
  * Fill the festival with wandering players: `npm run bots -- 12`.
  * Bots say yes to carry, hold hands and gifts, so you can try them on your own.
  */
-import { Anim, type ItemId, PIT_R, type Pos, collide, groundAt } from '@winter-fest/shared'
+import { Anim, type ItemId, PIT, type Pos, collide, groundAt, inside, spot } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const count = Number(process.argv[2] ?? 6)
@@ -48,11 +48,9 @@ for (let i = 0; i < count; i++) {
         if (pause <= 0) {
           pause = rnd(3, 12)
           anim = kit.phone === 4 ? Anim.wave : [Anim.idle, Anim.dance, Anim.dance, Anim.cheer, Anim.wave][Math.floor(rnd(0, 5))]
-          if (Math.hypot(body.x, body.z) < PIT_R) ry = Math.atan2(-body.x, -body.z)
+          if (inside(PIT, body.x, body.z)) ry = Math.atan2(-body.x, -body.z)
         } else if ((pause -= 0.1) <= 0) {
-          const a = rnd(-0.2, Math.PI + 0.2)
-          const r = Math.random() < 0.7 ? rnd(12, 27) : rnd(30, 60)
-          goal = { x: Math.cos(a) * r, z: Math.sin(a) * r }
+          goal = spot(Math.random, 0.7)
         }
       } else {
         const before = { x: body.x, z: body.z }

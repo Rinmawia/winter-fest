@@ -1,5 +1,5 @@
-import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
-import { useEffect, useRef, useState } from 'react'
+import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
@@ -8,11 +8,14 @@ import { send } from '../lib/net.ts'
 import { ents, input, me } from '../lib/runtime.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
+import { Daily, Store, WarDesk } from './Shops.tsx'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 
 const close = () => set({ modal: null })
+// Brings the Supabase client with it
+const Account = lazy(() => import('../portal/Account.tsx'))
 
 export function Modals() {
   const modal = useStore((s) => s.modal)
@@ -24,7 +27,11 @@ export function Modals() {
     case 'stall': return <Stall n={modal.n} />
     case 'wish': return <Wish />
     case 'super': return <Super />
-    case 'coins': return <Sheet title="Coins"><Coins /></Sheet>
+    case 'coins': return <Sheet title="Top up coins"><Coins /></Sheet>
+    case 'account': return <Sheet title="Your ID"><Suspense fallback={<p>Loading…</p>}><Account why={modal.why} /></Suspense></Sheet>
+    case 'daily': return <Sheet title="Daily coins"><Daily /></Sheet>
+    case 'store': return <Sheet title="Shop" wide><Store key={modal.tab} first={modal.tab} /></Sheet>
+    case 'war': return <Sheet title="Gel Blaster War"><WarDesk /></Sheet>
     case 'arcade': return <Arcade key={modal.game} id={modal.game} />
   }
 }
@@ -74,7 +81,7 @@ function Give({ to, item }: { to?: string; item?: ItemId }) {
   if (to) {
     return (
       <Sheet title={`Give ${players[to]?.name ?? 'a friend'} something`}>
-        <ul className="gifts">{items.map((i) => <li key={i}><button onClick={() => done(to, i)}><ItemIcon item={i} size={40} /><b>{ITEMS[i].name}</b><small>{keepsCopy(i) ? 'You keep one too' : 'Leaves your bag'}</small></button></li>)}</ul>
+        <ul className="gifts">{items.filter((i) => !ITEM_PRICE[i]).map((i) => <li key={i}><button onClick={() => done(to, i)}><ItemIcon item={i} size={40} /><b>{ITEMS[i].name}</b><small>{keepsCopy(i) ? 'You keep one too' : 'Leaves your bag'}</small></button></li>)}</ul>
       </Sheet>
     )
   }
@@ -132,7 +139,7 @@ function Wish() {
     setText('')
   }
   return (
-    <Sheet title="Christmas wishes">
+    <Sheet title="Wishing tree">
       <form onSubmit={submit}>
         <label className="field"><span>Your wish</span><textarea rows={2} maxLength={WISH_MAX} value={text} placeholder="Everyone at the fest can read it" onChange={(e) => setText(e.target.value)} /></label>
         <div className="swatches">{CLOTH_COLORS.map((c, i) => <button key={c} type="button" style={{ background: c }} aria-label={`Bauble color ${i + 1}`} aria-pressed={c === color} onClick={() => setColor(c)} />)}</div>
@@ -162,7 +169,7 @@ function Super() {
   return (
     <Sheet title="Super chat">
       <form onSubmit={submit}>
-        <p>The drones write your message across the sky, and it shows on the side screens.</p>
+        <p>The drones write your message across the sky, and it shows on the ad screen beside the stage.</p>
         <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText((draft = e.target.value))} /></label>
         <div className="tiers">
           {SUPER_TIERS.map((t) => (

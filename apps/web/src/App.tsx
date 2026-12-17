@@ -1,18 +1,33 @@
 import { useEffect, useState } from 'react'
-import { useStore } from './lib/store.ts'
+import { GFX } from './lib/gfx.ts'
+import { UI_SIZES, useStore } from './lib/store.ts'
 import { World } from './scene/World.tsx'
-import { Creator } from './ui/Creator.tsx'
-import { Hud } from './ui/Hud.tsx'
+import { Editor } from './ui/Editor.tsx'
+import { Home } from './ui/Home.tsx'
+import { Hud, Toasts } from './ui/Hud.tsx'
+import { Modals } from './ui/Modals.tsx'
 
 export function App() {
   const phase = useStore((s) => s.phase)
+  const editing = useStore((s) => s.editing)
+  const ui = useStore((s) => s.ui)
+  const quality = useStore((s) => s.quality)
   const [entered, setEntered] = useState(false)
   useEffect(() => { if (phase === 'play') setEntered(true) }, [phase])
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--ui', String(UI_SIZES[ui]))
+    // Blurring what is behind every panel is more than small phones can do at full speed
+    root.classList.toggle('clear', GFX[quality].fine < 1)
+  }, [ui, quality])
   return (
     <>
       {/* The world stays up while the avatar is being edited */}
       {(entered || phase === 'play') && <World />}
-      {phase === 'play' ? <Hud /> : <Creator />}
+      {phase === 'play' ? !editing && <Hud /> : <Home />}
+      {editing && <Editor />}
+      <Modals />
+      <Toasts />
     </>
   )
 }

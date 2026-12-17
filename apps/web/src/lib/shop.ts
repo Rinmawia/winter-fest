@@ -1,4 +1,4 @@
-import type { PackId, ServerMsg } from '@winter-fest/shared'
+import { type PackId, type ServerMsg, priceOf } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { send } from './net.ts'
 import { get, set, toast } from './store.ts'
@@ -25,6 +25,16 @@ export function buy(pack: PackId) {
   set({ buying: 'opening' })
   send({ t: 'buy', pack })
 }
+/** A toy, or a piece to wear as slot.piece. */
+export function unlock(key: string) {
+  const { conn, account, coins, shop } = get()
+  if (conn !== 'online') return toast('Go into the fest first, then buy it.')
+  if (coins < (priceOf(key) ?? 0)) {
+    toast(`You need ${(priceOf(key)! - coins).toLocaleString('en-IN')} more coins for that.`)
+    return set({ modal: account || shop === 'demo' ? { k: 'coins' } : { k: 'account', why: 'Sign up and 100 coins are yours right away.' } })
+  }
+  send({ t: 'unlock', item: key })
+}
 export function buyFailed() {
   set({ buying: null })
   toast('Payment could not start. You were not charged. Try again in a minute.')
@@ -37,7 +47,7 @@ export async function openCheckout(o: Extract<ServerMsg, { t: 'order' }>) {
   }
   let done = false
   new window.Razorpay!({
-    key: o.key, order_id: o.order, amount: o.paise, currency: 'INR', name: 'Winter Fest', description: `${o.coins} coins`, theme: { color: '#12263a' },
+    key: o.key, order_id: o.order, amount: o.paise, currency: 'INR', name: 'Winter Fest', description: `${o.coins} coins`, theme: { color: '#0f372e' },
     handler: (r: Result) => {
       done = true
       set({ buying: 'confirming' })
@@ -55,6 +65,11 @@ export async function openCheckout(o: Extract<ServerMsg, { t: 'order' }>) {
 export function gotCoins(m: Extract<ServerMsg, { t: 'coins' }>) {
   set({ coins: m.coins })
   if (!m.added) return
+  const said = m.why === 'daily' ? 'Daily coins claimed' : m.why === 'signup' ? 'Welcome! Your sign-up bonus is here' : m.why === 'record' ? 'New high score' : m.why === 'refund' ? 'Your ticket came back' : m.why === 'admin' ? 'A gift from the organisers' : ''
+  if (said) {
+    blip('good')
+    return toast(`${said}: ${m.added} coins`)
+  }
   set({ buying: null, receipt: { coins: m.added, payment: m.payment } })
   blip('good')
   if (get().modal?.k !== 'coins') toast(`${m.added} coins added`)

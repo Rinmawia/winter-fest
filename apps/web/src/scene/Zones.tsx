@@ -1,17 +1,28 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  AD_CONTACT, AD_HEADLINE, CABINETS, GAMES, ITEMS, type ItemId, PIT_R, STALLS, STALL_R, TREE, WISH_BOARD, WORLD_R, zoneAt,
+  AD_CONTACT, AD_HEADLINE, ARCADE, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, COVERS, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  WAR, WISH_BOARD, before, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import tlangmi from '../assets/tlangmi.svg'
+import logo from '../assets/winterfest.svg'
 import { blip } from '../lib/audio.ts'
-import { cam, ents, me } from '../lib/runtime.ts'
+import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
 import { type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
-import { HeldItem } from './Avatar.tsx'
-import { BRAZIERS } from './Effects.tsx'
-import { Bake, Ball, Box, Cone, Cyl, FONT, Live, Many, type Placed, Sign, fitText, makeCanvas, wrap } from './prims.tsx'
+import { Avatar, HeldItem } from './Avatar.tsx'
+import { Clay, blend } from './clay.ts'
+import { Bake, Ball, type Bar, Bars, Box, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
 
 type V3 = [number, number, number]
+const WARM = '#ffd9a0'
+const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8']
+
+/** A cable of bulbs between two points, sagging in the middle. */
+const garland = (a: V3, b: V3, n: number, sag = 0.7, size = 0.17): Placed[] => Array.from({ length: n }, (_, i) => {
+  const t = (i + 0.5) / n
+  return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t] as V3, s: [size, size, size] as V3, c: BULBS[i % BULBS.length] }
+})
 
 export function Ground() {
   const { pines, trunks, posts, bulbs } = useMemo(() => {
@@ -19,48 +30,70 @@ export function Ground() {
     const trunks: Placed[] = []
     const posts: Placed[] = []
     const bulbs: Placed[] = []
-    for (let i = 0; i < 90; i++) {
-      const a = (i / 90) * Math.PI * 2
-      const r = WORLD_R + 3 + ((i * 37) % 13)
-      const h = 6 + ((i * 53) % 7)
-      const x = Math.cos(a) * r
-      const z = Math.sin(a) * r
+    // A wood all around, outside the fence
+    for (let i = 0; i < 210; i++) {
+      const side = i % 4
+      const t = ((i * 0.618) % 1) * 2 - 1
+      const out = 4 + ((i * 37) % 23)
+      const x = side < 2 ? (side ? 1 : -1) * (GROUND.x1 + out) : t * (GROUND.x1 + 22)
+      const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : -12 - out * 0.5
+      if (side === 3 && (Math.abs(x) < 36 || inArena(z))) continue
+      const h = 6 + ((i * 53) % 8)
       trunks.push({ at: [x, 0.6, z], s: [0.7, 1.4, 0.7] })
-      for (let k = 0; k < 3; k++) pines.push({ at: [x, 1.2 + h * (0.22 + k * 0.26), z], s: [h * (0.62 - k * 0.15), h * 0.5, h * (0.62 - k * 0.15)], c: ['#15463a', '#1b5645', '#2a6b58'][k] })
+      for (let k = 0; k < 3; k++) pines.push({ at: [x, 1.2 + h * (0.22 + k * 0.26), z], s: [h * (0.62 - k * 0.15), h * 0.5, h * (0.62 - k * 0.15)], c: ['#123d31', '#184c3c', '#25604c'][k] })
     }
-    // String lights around the pit
-    const COLORS = ['#ffb84d', '#ff5d5d', '#5ff0b0', '#7fd6ff']
-    const N = 18
-    const at = (i: number) => [Math.cos((i / N) * Math.PI * 2) * (PIT_R + 2), Math.sin((i / N) * Math.PI * 2) * (PIT_R + 2)]
-    for (let i = 0; i < N; i++) {
-      const [x, z] = at(i)
-      const [nx, nz] = at(i + 1)
-      posts.push({ at: [x, 2.1, z], s: [0.14, 4.2, 0.14] })
-      for (let k = 0; k < 8; k++) {
-        const t = k / 8
-        bulbs.push({ at: [x + (nx - x) * t, 4.1 - Math.sin(t * Math.PI) * 0.9, z + (nz - z) * t], s: [0.2, 0.2, 0.2], c: COLORS[(i + k) % 4] })
-      }
+    const pole = (x: number, z: number, h = 5) => { posts.push({ at: [x, h / 2, z], s: [0.14, h, 0.14] }); return [x, h - 0.1, z] as V3 }
+    // Lights across both streets, zigzag over the plaza, and around the wishing tree
+    for (const s of [1, -1]) for (let i = 0; i < 7; i++) {
+      const z = -7 + i * 9.84
+      bulbs.push(...garland([41.8 * s, 5.2, z], [48.2 * s, 5.2, z], 9, 0.5))
+      if (i < 6) bulbs.push(...garland([48.2 * s, 5.2, z], [41.8 * s, 5.2, z + 9.84], 13, 0.6))
+    }
+    const top = [-26, -15.6, -5.2, 5.2, 15.6, 26].map((x) => pole(x, 52.6))
+    const low = [-26, -13.6, -3.4, 7.2, 13.8, 28.6].map((x) => pole(x, 59.4))
+    top.forEach((p, i) => { bulbs.push(...garland(p, low[i], 8, 0.6)); if (top[i + 1]) bulbs.push(...garland(low[i], top[i + 1], 14, 0.9)) })
+    for (let i = 0; i < 10; i++) {
+      const a = ((i + 0.5) / 10) * Math.PI * 2
+      const b = ((i + 1.5) / 10) * Math.PI * 2
+      const r = TREE.ring
+      const p = pole(TREE.x + Math.cos(a) * r, TREE.z + Math.sin(a) * r, 3.4)
+      bulbs.push(...garland(p, [TREE.x + Math.cos(b) * r, 3.3, TREE.z + Math.sin(b) * r], 9, 0.6))
     }
     return { pines, trunks, posts, bulbs }
   }, [])
+  const w = PIT.x1 - PIT.x0
   return (
     <group>
-      <Disc r={WORLD_R + 40} y={-0.02} c="#b9cbe0" />
-      <Disc r={PIT_R} y={0.01} c="#3a4a66" />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.015}><ringGeometry args={[PIT_R - 0.25, PIT_R, 64]} /><meshBasicMaterial color="#ffb84d" /></mesh>
-      {/* Trodden paths: entrance, market, arcade, tree */}
-      <Path x={0} z={44} w={6} d={32} />
-      <Path x={-37} z={0} w={20} d={6} />
-      <Path x={36} z={0} w={18} d={6} />
-      <Path x={0} z={-35} w={6} d={16} />
+      <Flat x={0} z={10} w={320} d={320} y={-0.03} c="#c3d2df" />
+      <Flat x={0} z={(PIT.z0 + PIT.z1) / 2} w={w} d={PIT.z1 - PIT.z0} y={0.01} c="#2b5747" />
+      {[0, 1, 2, 3, 4].map((i) => <Flat key={i} x={0} z={PIT.z0 + 4.56 + i * 9.12} w={w} d={4.56} y={0.014} c="#2f5f4d" />)}
+      {[1, -1].map((s) => <Flat key={s} x={45 * s} z={22} w={7.6} d={61} y={0.005} c="#8d9cae" />)}
+      <Flat x={0} z={56} w={104} d={8} y={0.004} c="#8d9cae" />
+      <Flat x={0} z={47} w={10} d={9} y={0.006} c="#8d9cae" />
+      <Flat x={45} z={66} w={14} d={14} y={0.005} c="#8d9cae" />
+      <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.008, TREE.z]}><circleGeometry args={[TREE.ring, 48]} /><meshLambertMaterial color="#e6eef5" /></mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.012, TREE.z]}><ringGeometry args={[TREE.ring - 0.22, TREE.ring, 64]} /><meshBasicMaterial color="#f0c24b" /></mesh>
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cone" items={pines} c="#1b5645" />
       <Posts at={posts} />
       <Many kind="ball" items={bulbs} c="#ffb84d" glow={1} />
       <Bake>
-      <Gate />
-      {BRAZIERS.map((p, i) => <Cyl key={i} s={[0.9, 1, 0.9]} at={[p[0], 0.5, p[2]]} c="#2a313c" />)}
+        {/* Fence: open to the wood, closed to feet */}
+        {[[0, GROUND.z1 + 0.3, 2 * GROUND.x1, 0.08], [GROUND.x0 - 0.3, 36, 0.08, 90], [GROUND.x1 + 0.3, 36, 0.08, 90]].map(([x, z, fw, fd]) => [0.5, 1.05].map((y) => <Box key={`${x}${z}${y}`} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />))}
+        <Gate />
       </Bake>
+    </group>
+  )
+}
+function Flat({ x, z, w, d, y, c }: { x: number; z: number; w: number; d: number; y: number; c: string }) {
+  return <mesh rotation-x={-Math.PI / 2} position={[x, y, z]}><planeGeometry args={[w, d]} /><meshLambertMaterial color={c} /></mesh>
+}
+/** Over the way into the pit. */
+function Gate() {
+  return (
+    <group position={[0, 0, 51.9]}>
+      {[-5, 5].map((x) => <group key={x}>{Array.from({ length: 9 }, (_, i) => <Cyl key={i} s={[0.62, 0.62, 0.62]} at={[x, 0.31 + i * 0.6, 0]} c={i % 2 ? '#f6f4ee' : '#c83313'} />)}<Ball s={[0.9, 0.9, 0.9]} at={[x, 5.75, 0]} c="#ffe9c2" glow={0.9} /></group>)}
+      {garland([-5, 5.6, 0], [5, 5.6, 0], 13, 0.9, 0.2).map((b, i) => <Ball key={i} s={b.s} at={b.at} c={b.c!} glow={0.9} />)}
     </group>
   )
 }
@@ -88,24 +121,111 @@ function Posts({ at }: { at: Placed[] }) {
   })
   return <primitive object={mesh} />
 }
-function Disc({ r, y, c }: { r: number; y: number; c: string }) {
-  return <mesh rotation-x={-Math.PI / 2} position-y={y}><circleGeometry args={[r, 64]} /><meshLambertMaterial color={c} /></mesh>
-}
-function Path({ x, z, w, d }: { x: number; z: number; w: number; d: number }) {
-  return <mesh rotation-x={-Math.PI / 2} position={[x, 0.005, z]}><planeGeometry args={[w, d]} /><meshLambertMaterial color="#8fa5bf" /></mesh>
-}
-function Gate() {
-  return (
-    <group position={[0, 0, 62]}>
-      {[-5, 5].map((x) => <Box key={x} s={[0.8, 6, 0.8]} at={[x, 3, 0]} c="#c2272f" />)}
-      <Box s={[11.6, 1.9, 0.6]} at={[0, 6.2, 0]} c="#c2272f" />
-      <Sign text="Winter Fest" w={10.4} h={1.6} bg="#c2272f" fg="#ffffff" at={[0, 6.2, -0.31]} ry={Math.PI} />
-      <Sign text="Winter Fest" w={10.4} h={1.6} bg="#c2272f" fg="#ffffff" at={[0, 6.2, 0.31]} />
-    </group>
-  )
-}
 
-const ROOFS = ['#e5383b', '#1f7a5c', '#2f6fed', '#ff8f3d', '#7b4bd6']
+/** The peaked white roof of a market tent: four sides that curve up to a point. */
+const TENT_TOP = (() => {
+  const pos: number[] = []
+  const idx: number[] = []
+  const N = 8
+  const R = STALL_HALF + 0.25
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2
+    const from = pos.length / 3
+    for (let j = 0; j <= N; j++) {
+      const t = j / N
+      const r = R * (1 - t) ** 1.75 + 0.05
+      const y = 3.05 + 4.1 * t
+      for (const s of [-1, 1]) pos.push(Math.cos(a) * r * s + Math.sin(a) * r, y, -Math.sin(a) * r * s + Math.cos(a) * r)
+      if (j < N) { const k = from + j * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+})()
+const ROOFS = ['#c83313', '#0f5a44', '#e9a93a', '#2c6fa8', '#8a3b6b']
+interface Tent { x: number; z: number; ry: number; c: string }
+function Tents({ at }: { at: Tent[] }) {
+  const { roofs, white, color, wood, bulbs } = useMemo(() => {
+    const roofs = new THREE.InstancedMesh(TENT_TOP, new THREE.MeshLambertMaterial({ color: '#f7f1e6', emissive: '#ffdca8', emissiveIntensity: 0.2, side: THREE.DoubleSide }), at.length)
+    const o = new THREE.Object3D()
+    const white: Placed[] = []
+    const color: Placed[] = []
+    const wood: Placed[] = []
+    const bulbs: Placed[] = []
+    const H = STALL_HALF
+    at.forEach((t, i) => {
+      o.position.set(t.x, 0, t.z)
+      o.rotation.set(0, t.ry, 0)
+      o.updateMatrix()
+      roofs.setMatrixAt(i, o.matrix)
+      const put = (list: Placed[], [x, y, z]: V3, s: V3, c?: string) => list.push({ at: [t.x + Math.cos(t.ry) * x + Math.sin(t.ry) * z, y, t.z - Math.sin(t.ry) * x + Math.cos(t.ry) * z], s, ry: t.ry, c })
+      for (const x of [-H, H]) { for (const z of [-H, H]) put(wood, [x, 1.55, z], [0.14, 3.1, 0.14], '#8c929c'); put(white, [x, 1.5, -0.6], [0.06, 3, 2 * H - 1.2]) }
+      put(white, [0, 1.5, -H], [2 * H, 3, 0.06])
+      put(wood, [0, 0.06, 0], [2 * H, 0.12, 2 * H], '#6b5140')
+      // Counter across the front, and a shelf at the back
+      put(wood, [0, 0.55, H - 0.5], [2 * H - 0.5, 1.1, 0.7], '#7d5c45')
+      put(color, [0, 1.14, H - 0.48], [2 * H - 0.3, 0.1, 0.9], t.c)
+      put(color, [0, 0.55, H - 0.13], [2 * H - 0.5, 0.95, 0.04], t.c)
+      for (const s of [1, -1]) { put(color, [0, 2.95, s * (H + 0.22)], [2 * H + 0.5, 0.36, 0.06], t.c); put(color, [s * (H + 0.22), 2.95, 0], [0.06, 0.36, 2 * H + 0.5], t.c) }
+      for (let k = 0; k < 10; k++) put(bulbs, [-H + 0.4 + k * 0.78, 2.68, H + 0.24], [0.13, 0.13, 0.13], '#ffe2a6')
+    })
+    roofs.computeBoundingSphere()
+    return { roofs, white, color, wood, bulbs }
+  }, [at])
+  return <><primitive object={roofs} /><Many kind="box" items={white} c="#efe9dd" glow={0.1} /><Many kind="box" items={color} c="#c83313" glow={0.12} /><Many kind="box" items={wood} c="#6b5140" /><Many kind="ball" items={bulbs} c="#ffe2a6" glow={1} /></>
+}
+const local = (s: { x: number; z: number; ry: number }, x: number, y: number, z: number): V3 => [s.x + Math.cos(s.ry) * x + Math.sin(s.ry) * z, y, s.z - Math.sin(s.ry) * x + Math.cos(s.ry) * z]
+
+/** The sign in every free stall, and the number on the counter of all of them. */
+function Signs({ free }: { free: number[] }) {
+  const { ad, nums } = useMemo(() => {
+    const a = makeCanvas(768, 256)
+    a.g.fillStyle = '#0f372e'
+    a.g.fillRect(0, 0, 768, 256)
+    a.g.fillStyle = '#fff6bd'
+    fitText(a.g, AD_HEADLINE, 384, 104, 690, 120, 84)
+    a.g.fillStyle = '#ffffff'
+    fitText(a.g, AD_CONTACT, 384, 200, 690, 60, 40, 600)
+    const ad = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.7, 1.9), new THREE.MeshBasicMaterial({ map: a.tex }), Math.max(1, free.length))
+    const o = new THREE.Object3D()
+    free.forEach((n, i) => {
+      o.position.set(...local(STALLS[n], 0, 1.95, -STALL_HALF + 0.08))
+      o.rotation.set(0, STALLS[n].ry, 0)
+      o.updateMatrix()
+      ad.setMatrixAt(i, o.matrix)
+    })
+    ad.count = free.length
+    ad.frustumCulled = false
+    const n = makeCanvas(1024, 768)
+    const pos: number[] = []
+    const uv: number[] = []
+    const idx: number[] = []
+    STALLS.forEach((s, i) => {
+      const cx = (i % 6) / 6
+      const cy = Math.floor(i / 6) / 5
+      n.g.fillStyle = '#ffffff'
+      n.g.font = `700 60px ${FONT}`
+      n.g.textAlign = 'center'
+      n.g.textBaseline = 'middle'
+      n.g.fillText(String(i + 1), (cx + 1 / 12) * 1024, (cy + 0.1) * 768)
+      const k = pos.length / 3
+      for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        pos.push(...local(s, x * 0.5, 0.56 + y * 0.45, STALL_HALF - 0.09))
+        uv.push(cx + ((x + 1) / 2) / 6, 1 - cy - ((1 - y) / 2) / 5)
+      }
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3)
+    })
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setIndex(idx)
+    return { ad, nums: new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: n.tex, transparent: true, depthWrite: false })) }
+  }, [free])
+  return <><primitive object={ad} /><primitive object={nums} /></>
+}
 /** A business's logo beside its name. Stays out of the merged mesh, and is simply absent if it fails to load. */
 function Logo({ url }: { url: string }) {
   const [tex, setTex] = useState<THREE.Texture | null>(null)
@@ -119,66 +239,104 @@ function Logo({ url }: { url: string }) {
     return () => { live = false }
   }, [url])
   useEffect(() => () => tex?.dispose(), [tex])
-  return tex && <mesh position={[-1.25, 2, -1.08]}><planeGeometry args={[1.1, 1.1]} /><meshBasicMaterial map={tex} /></mesh>
+  return tex && <mesh position={[-2, 1.95, -STALL_HALF + 0.1]}><planeGeometry args={[1.7, 1.7]} /><meshBasicMaterial map={tex} /></mesh>
 }
+
 
 export function Stalls() {
   const booked = useStore((s) => s.stalls)
+  const tents = useMemo(() => STALLS.map((s, i): Tent => ({ ...s, c: booked.find((b) => b.n === i)?.color ?? ROOFS[i % ROOFS.length] })), [booked])
+  const free = useMemo(() => STALLS.map((_, i) => i).filter((i) => !booked.some((b) => b.n === i)), [booked])
   return (
     <group>
-      <Bake k={booked.map((b) => [b.n, b.color, b.name, b.tagline, b.logo].join()).join('|')}>
-      {STALLS.map((s, i) => {
-        const b = booked.find((x) => x.n === i)
+      <Tents at={tents} />
+      <Signs free={free} />
+      {booked.filter((b) => STALLS[b.n]).map((b) => {
+        const s = STALLS[b.n]
         return (
-        <group key={i} position={[s.x, 0, s.z]} rotation-y={s.ry}>
-          <Box s={[4.2, 0.2, 2.6]} at={[0, 0.1, 0]} c="#5b4636" />
-          <Box s={[4.2, 2.8, 0.15]} at={[0, 1.5, -1.2]} c="#6e5644" />
-          <Box s={[4, 1, 0.7]} at={[0, 0.7, 0.8]} c="#7a604c" />
-          {[-2, 2].map((x) => <Box key={x} s={[0.15, 3, 0.15]} at={[x, 1.6, 1.2]} c="#5b4636" />)}
-          <Box s={[4.7, 0.18, 1.8]} at={[0, 3.3, 0.75]} rotation-x={0.3} c={b?.color ?? ROOFS[i % ROOFS.length]} />
-          <Box s={[4.7, 0.18, 1.8]} at={[0, 3.3, -0.85]} rotation-x={-0.3} c="#eef4f7" />
-          <Box s={[4, 0.06, 0.06]} at={[0, 2.9, 1.5]} c="#ffcf7a" glow={1} />
-          {b ? <Sign text={b.name} sub={b.tagline || `Stall ${i + 1}`} fg="#ffffff" w={b.logo ? 2.5 : 3.8} h={1.5} at={[b.logo ? 0.65 : 0, 2, -1.11]} /> : <Sign text={AD_HEADLINE} sub={AD_CONTACT} w={3.8} h={1.5} at={[0, 2, -1.11]} />}
-          {b?.logo && <Live><Logo url={b.logo} /></Live>}
-          <Sign text={`Stall ${i + 1}`} w={1.5} h={0.5} bg="#eef4f7" fg="#0f1d2b" at={[0, 0.75, 1.16]} />
-        </group>
+          <group key={b.n} position={[s.x, 0, s.z]} rotation-y={s.ry}>
+            <Sign text={b.name} sub={b.tagline || undefined} fg="#ffffff" bg="#0f372e" w={b.logo ? 4.2 : 6} h={2} at={[b.logo ? 1.05 : 0, 1.95, -STALL_HALF + 0.08]} />
+            {b.logo && <Logo url={b.logo} />}
+          </group>
         )
       })}
-      </Bake>
-      <pointLight position={[-STALL_R + 7, 5, 0]} color="#ffc27a" intensity={240} distance={40} />
+    </group>
+  )
+}
+
+/** The four tents of the rewards and recharge station, each with something to tell them apart from afar. */
+const BOOTH_LOOK: Record<BoothId, { c: string; sub: string }> = {
+  daily: { c: '#c83313', sub: '100 free coins a day' }, topup: { c: '#e9a93a', sub: 'Get more coins' }, blasters: { c: '#2c6fa8', sub: 'Three special blasters' }, outfits: { c: '#8a3b6b', sub: 'Exclusive pieces' },
+}
+const SHOW = [
+  sanitizeLook({ ...DEFAULT_LOOK, outer: 'aurora', hat: 'crown', bottom: 'neon', shoes: 'glow' }),
+  sanitizeLook({ ...DEFAULT_LOOK, hair: 'ribbon', outer: 'fur', bottom: 'slim', shoes: 'platform', glasses: 'cat', colors: { ...DEFAULT_LOOK.colors, outer: '#1d3f8f' } }),
+]
+const standing = newPose()
+export function Booths() {
+  const tents = useMemo(() => BOOTHS.map((b): Tent => ({ ...b, c: BOOTH_LOOK[b.id].c })), [])
+  const spin = useRef<THREE.Group[]>([])
+  useFrame((_, dt) => { for (const g of spin.current) if (g) g.rotation.y += dt * 0.7 })
+  const turn = (i: number) => (g: THREE.Group | null) => { if (g) spin.current[i] = g }
+  return (
+    <group>
+      <Tents at={tents} />
+      {BOOTHS.map((b) => (
+        <group key={b.id} position={[b.x, 0, b.z]} rotation-y={b.ry}>
+          <Sign text={b.name} sub={BOOTH_LOOK[b.id].sub} w={5.4} h={1.5} bg={BOOTH_LOOK[b.id].c} fg="#ffffff" at={[0, 4.15, STALL_HALF + 0.3]} />
+          {b.id === 'daily' && <group ref={turn(0)} position={[0, 1.9, 0.6]}><Bake><Box s={[1.5, 1.3, 1.5]} c="#ff5a2a" glow={0.2} /><Box s={[1.6, 0.3, 1.6]} at={[0, 0.72, 0]} c="#ff6d3d" glow={0.2} /><Box s={[0.3, 1.62, 1.62]} at={[0, 0.07, 0]} c="#f6f4ee" /><Box s={[1.62, 1.62, 0.3]} at={[0, 0.07, 0]} c="#f6f4ee" />{[1, -1].map((s) => <Ball key={s} s={[0.75, 0.36, 0.3]} at={[0.33 * s, 1.02, 0]} rotation-z={0.5 * s} c="#f6f4ee" />)}</Bake></group>}
+          {b.id === 'topup' && <group ref={turn(1)} position={[0, 1.2, 0.8]}><Bake>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Cyl key={i} s={[1.1, 0.14, 1.1]} at={[Math.sin(i * 2.1) * 0.05, 0.08 + i * 0.16, Math.cos(i * 1.7) * 0.05]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}{[0, 1, 2].map((i) => <Cyl key={i} s={[0.9, 0.13, 0.9]} at={[1.15, 0.08 + i * 0.15, 0.2]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}<Cyl s={[1.5, 0.2, 1.5]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#ffd76a" glow={0.35} /><Cyl s={[1.15, 0.24, 1.15]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.3} />{[0, 1, 2].map((i) => <Box key={i} s={[0.8, 0.1, 0.28]} at={[0, 2.1, 0]} rotation-z={(i * Math.PI) / 3} c="#fff6d8" glow={0.6} />)}</Bake></group>}
+          {b.id === 'blasters' && (['gelScatter', 'gelRepeater', 'gelComet'] as ItemId[]).map((item, i) => <group key={item} position={[(i - 1) * 2.2, 1.8, 0.8]}><group ref={turn(2 + i)}><group scale={1.9}><HeldItem item={item} /></group></group></group>)}
+          {b.id === 'outfits' && SHOW.map((l, i) => <group key={i} ref={turn(5 + i)} position={[i ? 1.5 : -1.5, 1.15, 0.6]}><Avatar look={l} pose={standing} hold={null} /></group>)}
+        </group>
+      ))}
     </group>
   )
 }
 
 export function Arcade() {
+  const w = ARCADE.x1 - ARCADE.x0
+  const d = ARCADE.z1 - ARCADE.z0
+  const cx = (ARCADE.x0 + ARCADE.x1) / 2
+  const cz = (ARCADE.z0 + ARCADE.z1) / 2
   return (
     <group>
       <Bake>
-      <mesh rotation-x={-Math.PI / 2} position={[46.5, 0.02, 0]}><planeGeometry args={[13, 27]} /><meshLambertMaterial color="#3d2f63" /></mesh>
-      {[[40.5, -13], [40.5, 13], [52.4, -13], [52.4, 13]].map(([x, z]) => <Box key={`${x}${z}`} s={[0.4, 6.4, 0.4]} at={[x, 3.2, z]} c="#7b4bd6" glow={0.3} />)}
-      <Box s={[13, 0.3, 27]} at={[46.5, 6.5, 0]} c="#2a2046" />
-      <Box s={[0.2, 0.12, 27]} at={[40, 6.5, 0]} c="#ff5dc8" glow={1} />
-      <Sign text="Arcade" w={9} h={2} bg="#2a2046" fg="#ff8fdb" at={[39.95, 7.7, 0]} ry={-Math.PI / 2} />
-      <Box s={[0.5, 5.4, 24]} at={[51.3, 2.7, 0]} c="#1d1633" />
-      {GAMES.map((g, i) => {
-        const c = CABINETS[i]
-        return (
-          <group key={g.id}>
-            <group position={[c.x, 0, c.z]} rotation-y={c.ry}>
+        <Box s={[w, 0.06, d]} at={[cx, 0.02, cz]} c="#2a1f4d" />
+        {[ARCADE.x0 + 0.3, 24, ARCADE.x1 - 0.3].map((x) => <Box key={x} s={[0.4, 6, 0.4]} at={[x, 3, ARCADE.z0 + 0.3]} c="#7b4bd6" glow={0.3} />)}
+        <Box s={[w + 0.6, 0.3, d + 0.6]} at={[cx, 6.1, cz]} c="#1d1638" />
+        <Box s={[w + 0.6, 0.12, 0.12]} at={[cx, 6, ARCADE.z0 - 0.3]} c="#ff5dc8" glow={1} />
+        <Box s={[w + 0.6, 0.12, 0.12]} at={[cx, 6.3, ARCADE.z0 - 0.3]} c="#57b8ff" glow={1} />
+        <Box s={[w, 6, 0.4]} at={[cx, 3, ARCADE.z1 - 0.2]} c="#1a1433" />
+        {[ARCADE.x0, ARCADE.x1].map((x) => <Box key={x} s={[0.2, 6, d]} at={[x, 3, cz]} c="#1a1433" />)}
+        {GAMES.map((g, i) => {
+          const c = CABINETS[i]
+          return (
+            <group key={g.id} position={[c.x, 0, c.z]} rotation-y={c.ry}>
               <Box s={[1.5, 1, 1.2]} at={[0, 0.5, 0]} c={g.color} />
               <Box s={[1.5, 0.12, 0.6]} at={[0, 1.05, 0.5]} c="#10161f" />
               <Box s={[1.5, 1.4, 0.8]} at={[0, 1.7, -0.2]} c={g.color} />
-              <Sign text={g.name} w={1.3} h={0.95} bg="#0a1420" fg={g.color} at={[0, 1.65, 0.21]} />
               <Box s={[1.5, 0.35, 0.95]} at={[0, 2.5, -0.1]} c="#ffffff" glow={1} />
               <Ball s={[0.14, 0.14, 0.14]} at={[-0.35, 1.2, 0.55]} c="#e5383b" glow={0.5} />
               <Ball s={[0.12, 0.08, 0.12]} at={[0.3, 1.13, 0.55]} c="#ffd166" glow={0.7} />
             </group>
-            <Board game={i} at={[51, 3, c.z]} />
-          </group>
-        )
-      })}
+          )
+        })}
+        {/* Ticket counter for Gel Blaster War */}
+        <Box s={[9, 1.1, 0.9]} at={[TICKETS.x, 0.55, TICKETS.z]} c="#0f372e" />
+        <Box s={[9.2, 0.12, 1.1]} at={[TICKETS.x, 1.14, TICKETS.z]} c="#4fe3c1" glow={0.5} />
+        {[-4.2, 4.2].map((x) => <Box key={x} s={[0.2, 3.6, 0.2]} at={[TICKETS.x + x, 2.9, TICKETS.z]} c="#0f372e" />)}
       </Bake>
-      <pointLight position={[45, 5, 0]} color="#c48bff" intensity={170} distance={30} />
+      <Sign text="Arcade" w={7} h={1.6} bg="#1d1638" fg="#ff9ade" at={[14.8, 7.1, ARCADE.z0 - 0.2]} ry={Math.PI} />
+      <Sign text="Gel Blaster War" w={9} h={1.6} bg="#0f372e" fg="#9ff5df" at={[TICKETS.x, 7.1, ARCADE.z0 - 0.2]} ry={Math.PI} />
+      {GAMES.map((g, i) => (
+        <group key={g.id}>
+          <group position={[CABINETS[i].x, 0, CABINETS[i].z]} rotation-y={Math.PI}><Sign text={g.name} w={1.3} h={0.95} bg="#0a1420" fg={g.color} at={[0, 1.65, 0.21]} /></group>
+          <Board game={i} at={[CABINETS[i].x, 4.2, ARCADE.z1 - 0.45]} />
+        </group>
+      ))}
+      <WarBoard />
+      {(Object.keys(BLASTERS) as ItemId[]).map((item, i) => <group key={item} position={[TICKETS.x - 3 + i * 2, 1.3, TICKETS.z]} rotation-y={Math.PI / 2}><group scale={1.2} position-x={-0.3}><HeldItem item={item} /></group></group>)}
     </group>
   )
 }
@@ -208,62 +366,95 @@ function Board({ game, at }: { game: number; at: V3 }) {
     })
     return tex
   }, [top, g])
-  return <mesh position={at} rotation-y={-Math.PI / 2}><planeGeometry args={[6.4, 4.2]} /><meshBasicMaterial map={tex} /></mesh>
+  return <mesh position={at} rotation-y={Math.PI}><planeGeometry args={[4.9, 3.2]} /><meshBasicMaterial map={tex} /></mesh>
 }
 
+
+/** What the match is doing right now, behind the ticket counter. */
+function WarBoard() {
+  const cv = useMemo(() => makeCanvas(900, 340), [])
+  const drawn = useRef('')
+  useFrame(() => {
+    const { war } = get()
+    const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
+    const line = war.phase === 'play' ? `${war.score[0]} : ${war.score[1]}` : war.phase === 'over' ? 'Match over' : war.phase === 'wait' ? `Starts in ${left}s` : war.queue.length ? 'Waiting for one more' : 'Open for players'
+    const sub = war.phase === 'play' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left. ${war.queue.length} in line for the next` : `${war.queue.length} of ${WAR.max} in line. A ticket is ${WAR.ticket} coins`
+    if (drawn.current === line + sub) return
+    drawn.current = line + sub
+    const { g } = cv
+    g.fillStyle = '#08201a'
+    g.fillRect(0, 0, 900, 340)
+    g.fillStyle = TEAMS[0].color
+    g.fillRect(0, 0, 450, 14)
+    g.fillStyle = TEAMS[1].color
+    g.fillRect(450, 0, 450, 14)
+    g.fillStyle = '#ffffff'
+    fitText(g, line, 450, 150, 820, 150, 130)
+    g.fillStyle = '#b9d6cc'
+    fitText(g, sub, 450, 280, 820, 60, 40, 600)
+    cv.tex.needsUpdate = true
+  })
+  return <mesh position={[TICKETS.x, 3.9, ARCADE.z1 - 0.45]} rotation-y={Math.PI}><planeGeometry args={[8.2, 3.1]} /><meshBasicMaterial map={cv.tex} /></mesh>
+}
+
+/** The tree from the reference: soft tiers with a wavy hem, garlands of bulbs, and every wish as a bauble. */
+const TIERS: [number, number, number][] = [[15.6, 8.6, 3.1], [11.6, 5.2, 4.3], [8, 1.7, 5.4]]
+/** How wide the tree is at a height. */
+const reach = (y: number) => { for (const [a, b, r] of TIERS) if (y <= a && y >= b + (b > 2 ? 0.6 : 0)) return 0.16 + r * ((a - y) / (a - b)) ** 1.25; return 1 }
 export function Christmas() {
   const wishes = useStore((s) => s.wishes)
-  const spiral = (i: number, n: number): V3 => {
-    const t = i / n
-    const r = (1 - t) * 5.4 + 0.5
-    const a = i * 2.39996
-    return [TREE.x + Math.cos(a) * r, 2.6 + t * 12, TREE.z + Math.sin(a) * r]
+  const tree = useMemo(() => {
+    const c = new Clay()
+    c.turn([[0.7, 2.6], [0.75, 1.2], [0.95, 0]], '#8a5a36', { seg: 14 })
+    for (const [a, b, r] of TIERS) c.surf(40, 12, (u, v) => {
+      const t = u * Math.PI * 2
+      const hem = v > 0.75 ? (v - 0.75) * 4 : 0
+      const k = (0.16 + r * v ** 1.25) * (1 + 0.035 * Math.sin(t * 7 + a) * v)
+      return [Math.sin(t) * k * (1 - 0.06 * hem * hem), a - (a - b) * v - Math.sin(t * 7 + a) * 0.18 * hem + (hem > 0.9 ? 0.1 : 0), Math.cos(t) * k * (1 - 0.06 * hem * hem)]
+    }, (_x, y) => blend('#1d7a43', '#4fc06a', Math.max(0, Math.min(1, (y - b) / (a - b)))), true, { glow: 0.12 })
+    return c.build()!
+  }, [])
+  const spiral = (i: number, n: number, out = 0.05): V3 => {
+    const y = 14.9 - (i / n) * 12.8
+    const a = i * 0.42 + (i / n) * 4
+    const r = reach(y) + out
+    return [TREE.x + Math.cos(a) * r, y, TREE.z + Math.sin(a) * r]
   }
-  const lights = useMemo(() => Array.from({ length: 170 }, (_, i): Placed => ({ at: spiral(i, 170), s: [0.16, 0.16, 0.16], c: ['#ffe9a8', '#ff5d5d', '#7fd6ff', '#5ff0b0'][i % 4] })), [])
+  const lights = useMemo(() => Array.from({ length: 120 }, (_, i): Placed => ({ at: spiral(i, 120), s: [0.26, 0.26, 0.26], c: i % 24 < 16 ? '#ffd93b' : '#f4f4f0' })), [])
   // Every wish hangs on the tree as a bauble
-  const baubles = useMemo(() => wishes.map((w, i): Placed => ({ at: spiral(i + 0.5, Math.max(40, wishes.length)), s: [0.5, 0.5, 0.5], c: w.color })), [wishes])
+  const baubles = useMemo(() => wishes.map((w, i): Placed => {
+    const n = Math.max(40, wishes.length)
+    const y = 13.4 - (i / n) * 11
+    const a = i * 2.39996
+    const r = reach(y) + 0.12
+    return { at: [TREE.x + Math.cos(a) * r, y, TREE.z + Math.sin(a) * r], s: [0.52, 0.52, 0.52], c: w.color }
+  }), [wishes])
   const star = useRef<THREE.Group>(null!)
   useFrame((_, dt) => { star.current.rotation.y += dt * 0.6 })
-  const gifts: [V3, V3, string, string][] = [
-    [[-4.4, 0.5, -44.6], [1, 1, 1], '#e5383b', '#ffd166'], [[-3, 0.35, -43.6], [0.9, 0.7, 0.8], '#2f6fed', '#eef4f7'], [[3, 0.45, -43.9], [1.1, 0.9, 1], '#1f7a5c', '#e5383b'],
-    [[4.6, 0.6, -45], [1, 1.2, 1], '#7b4bd6', '#ffd166'], [[-5.6, 0.4, -47], [0.9, 0.8, 0.9], '#ff8f3d', '#eef4f7'], [[5.8, 0.4, -47.6], [0.8, 0.8, 0.8], '#e5383b', '#eef4f7'],
-  ]
+  const gifts: [V3, V3, string, string][] = [[[3.9, 0.6, 2.4], [1.3, 1.2, 1.3], '#ff5a2a', '#f6f4ee'], [[2.5, 0.4, 4], [0.9, 0.8, 0.8], '#0f5a44', '#f2bf2f'], [[-3.9, 0.5, -2.6], [1.1, 1, 1], '#c83313', '#f2bf2f'], [[-2.4, 0.45, -4.1], [1, 0.9, 1], '#e9a93a', '#f6f4ee'], [[4.3, 0.45, -1.7], [0.9, 0.9, 0.9], '#8a3b6b', '#f6f4ee'], [[-4.4, 0.4, 1.4], [0.8, 0.8, 0.8], '#2c6fa8', '#f6f4ee']]
   return (
     <group>
-      <Bake>
-      <Cyl s={[1.6, 2.4, 1.6]} at={[TREE.x, 1.2, TREE.z]} c="#4a2c1a" />
-      {[[3.6, 11, 5], [6.4, 9, 4.4], [9.2, 6.8, 4], [11.8, 4.6, 3.6], [14, 2.6, 3]].map(([y, w, h]) => <Cone key={y} s={[w, h, w]} at={[TREE.x, y, TREE.z]} c="#1f6b50" glow={0.08} />)}
+      <mesh geometry={tree} material={bakedMat} position={[TREE.x, 0, TREE.z]} />
       <Many kind="ball" items={lights} c="#ffe9a8" glow={1} />
       {baubles.length > 0 && <Many kind="ball" items={baubles} c="#ffffff" glow={0.35} />}
-      <Live>
-        <group ref={star} position={[TREE.x, 16.1, TREE.z]}>
-          <Box s={[1.1, 1.1, 0.3]} c="#ffd166" glow={1} />
-          <Box s={[1.1, 1.1, 0.3]} rotation-z={Math.PI / 4} c="#ffd166" glow={1} />
-        </group>
-      </Live>
-      {gifts.map(([at, s, c, r], i) => (
-        <group key={i} position={at} rotation-y={i}>
-          <Box s={s} c={c} />
-          <Box s={[s[0] * 0.2, s[1] + 0.03, s[2] + 0.03]} c={r} />
-          <Box s={[s[0] + 0.03, s[1] + 0.03, s[2] * 0.2]} c={r} />
-        </group>
-      ))}
-      {/* Snowman */}
-      <group position={[-8, 0, -41]} rotation-y={0.4}>
-        <Ball s={[1.7, 1.5, 1.7]} at={[0, 0.7, 0]} c="#f4fbff" /><Ball s={[1.2, 1.1, 1.2]} at={[0, 1.75, 0]} c="#f4fbff" /><Ball s={[0.8, 0.8, 0.8]} at={[0, 2.55, 0]} c="#f4fbff" />
-        <Cone s={[0.14, 0.5, 0.14]} at={[0, 2.55, 0.6]} rotation-x={Math.PI / 2} c="#ff8f3d" />
-        <Box s={[0.9, 0.08, 0.9]} at={[0, 2.92, 0]} c="#17130f" /><Box s={[0.55, 0.5, 0.55]} at={[0, 3.2, 0]} c="#17130f" />
-        {[0.14, -0.14].map((x) => <Ball key={x} s={[0.09, 0.09, 0.09]} at={[x, 2.68, 0.36]} c="#17130f" />)}
+      <group ref={star} position={[TREE.x, 16.1, TREE.z]}>
+        <Bake>{[0, 1, 2, 3, 4].map((i) => <group key={i} rotation-z={(i * Math.PI * 2) / 5}><Box s={[0.5, 1.1, 0.3]} at={[0, 0.5, 0]} c="#ffd93b" glow={1} /></group>)}<Ball s={[0.9, 0.9, 0.5]} c="#ffd93b" glow={1} /></Bake>
       </group>
-      {[-3.6, 3.6].map((x) => (
-        <group key={x} position={[x, 0, -33]}>
-          {Array.from({ length: 7 }, (_, i) => <Cyl key={i} s={[0.3, 0.5, 0.3]} at={[0, 0.25 + i * 0.5, 0]} c={i % 2 ? '#f2f5f7' : '#e5383b'} glow={0.25} />)}
-          <Box s={[1, 0.3, 0.3]} at={[-Math.sign(x) * 0.36, 3.6, 0]} c="#e5383b" glow={0.25} />
+      <Bake>
+        {gifts.map(([at, s, c, r], i) => (
+          <group key={i} position={[TREE.x + at[0], at[1], TREE.z + at[2]]} rotation-y={i}>
+            <Box s={s} c={c} glow={0.1} /><Box s={[s[0] * 0.2, s[1] + 0.03, s[2] + 0.03]} c={r} /><Box s={[s[0] + 0.03, s[1] + 0.03, s[2] * 0.2]} c={r} />
+            {[1, -1].map((k) => <Ball key={k} s={[0.45, 0.22, 0.2]} at={[0.2 * k, s[1] / 2 + 0.12, 0]} rotation-z={0.5 * k} c={r} />)}
+          </group>
+        ))}
+        <group position={[TREE.x - 7.5, 0, TREE.z - 5.5]} rotation-y={0.9}>
+          <Ball s={[1.7, 1.5, 1.7]} at={[0, 0.7, 0]} c="#f4fbff" /><Ball s={[1.2, 1.1, 1.2]} at={[0, 1.75, 0]} c="#f4fbff" /><Ball s={[0.8, 0.8, 0.8]} at={[0, 2.55, 0]} c="#f4fbff" />
+          <Cyl s={[0.1, 0.5, 0.1]} at={[0, 2.55, 0.6]} rotation-x={Math.PI / 2} c="#ff8f3d" />
+          <Cyl s={[0.9, 0.08, 0.9]} at={[0, 2.92, 0]} c="#17130f" /><Cyl s={[0.55, 0.5, 0.55]} at={[0, 3.2, 0]} c="#17130f" /><Cyl s={[0.58, 0.12, 0.58]} at={[0, 3.04, 0]} c="#c83313" />
+          {[0.14, -0.14].map((x) => <Ball key={x} s={[0.09, 0.09, 0.09]} at={[x, 2.68, 0.36]} c="#17130f" />)}
         </group>
-      ))}
       </Bake>
       <WishBoard />
-      <pointLight position={[TREE.x, 6, TREE.z + 9]} color="#ffd9a0" intensity={260} distance={34} />
     </group>
   )
 }
@@ -283,13 +474,13 @@ function WishBoard() {
     const { g } = cv
     g.fillStyle = '#eef4f7'
     g.fillRect(0, 0, 720, 520)
-    g.fillStyle = '#1f7a5c'
+    g.fillStyle = '#0f5a44'
     g.fillRect(0, 0, 720, 84)
     g.fillStyle = '#ffffff'
     g.textAlign = 'left'
     g.textBaseline = 'middle'
     g.font = `800 46px ${FONT}`
-    g.fillText('Christmas wishes', 28, 44)
+    g.fillText('Wishing tree', 28, 44)
     if (!list.length) {
       g.fillStyle = '#0f1d2b'
       fitText(g, 'Hang the first wish', 360, 300, 600, 200, 64)
@@ -310,7 +501,7 @@ function WishBoard() {
     cv.tex.needsUpdate = true
   })
   return (
-    <group position={[WISH_BOARD.x, 0, WISH_BOARD.z]}>
+    <group position={[WISH_BOARD.x, 0, WISH_BOARD.z]} rotation-y={WISH_BOARD.ry}>
       {[-1.5, 1.5].map((x) => <Box key={x} s={[0.16, 2.2, 0.16]} at={[x, 1, -0.06]} c="#5b4636" />)}
       <Box s={[3.8, 2.8, 0.14]} at={[0, 2.1, -0.02]} c="#5b4636" />
       <mesh position={[0, 2.1, 0.06]}><planeGeometry args={[3.6, 2.6]} /><meshBasicMaterial map={cv.tex} /></mesh>
@@ -318,9 +509,135 @@ function WishBoard() {
   )
 }
 
+
+/** Three walls to pose against: the logo, the northern lights, and a wall of presents. */
+export function Photobooth() {
+  const w = PHOTO.x1 - PHOTO.x0
+  const d = PHOTO.z1 - PHOTO.z0
+  const cx = (PHOTO.x0 + PHOTO.x1) / 2
+  const cz = (PHOTO.z0 + PHOTO.z1) / 2
+  const { lights, gifts, bars } = useMemo(() => {
+    const lights: Placed[] = []
+    const gifts: Placed[] = []
+    const bars: Bar[] = []
+    const zi = PHOTO.z1 - PHOTO.wall
+    for (let i = 0; i <= 40; i++) lights.push({ at: [PHOTO.x0 + (w * i) / 40, PHOTO.h + 0.15, PHOTO.z1 - PHOTO.wall - 0.1], s: [0.26, 0.26, 0.26], c: '#ffe2a6' })
+    for (const x of [PHOTO.x0 + PHOTO.wall + 0.1, PHOTO.x1 - PHOTO.wall - 0.1]) for (let i = 0; i <= 20; i++) lights.push({ at: [x, PHOTO.h + 0.15, PHOTO.z0 + ((d - 1) * i) / 20], s: [0.26, 0.26, 0.26], c: '#ffe2a6' })
+    // Presents stacked up the east wall
+    const C = ['#c83313', '#e9a93a', '#0f5a44', '#f6f4ee', '#2c6fa8', '#8a3b6b']
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) gifts.push({ at: [PHOTO.x1 - PHOTO.wall - 0.25, 0.62 + j * 1.22, PHOTO.z0 + 1 + i * 1.34], s: [0.5, 1.16, 1.28], c: C[(i * 5 + j * 2) % 6] }, { at: [PHOTO.x1 - PHOTO.wall - 0.27, 0.62 + j * 1.22, PHOTO.z0 + 1 + i * 1.34], s: [0.52, 1.18, 0.2], c: C[(i * 5 + j * 2 + 3) % 6] })
+    // A frame of light to stand in
+    const hex = Array.from({ length: 7 }, (_, i): V3 => [cx + Math.sin((i * Math.PI) / 3 + Math.PI / 6) * 2.4, 2.3 + Math.cos((i * Math.PI) / 3 + Math.PI / 6) * 2.4, zi - 3.4])
+    for (let i = 0; i < 6; i++) bars.push([hex[i], hex[i + 1], 0.12])
+    return { lights, gifts, bars }
+  }, [])
+  const sky = useMemo(() => {
+    const { g, tex, canvas } = makeCanvas(1024, 320)
+    const back = g.createLinearGradient(0, 0, 0, 320)
+    back.addColorStop(0, '#07131f')
+    back.addColorStop(1, '#123a44')
+    g.fillStyle = back
+    g.fillRect(0, 0, 1024, 320)
+    for (let x = 0; x < canvas.width; x += 3) {
+      const y = 90 + Math.sin(x * 0.012) * 42 + Math.sin(x * 0.031) * 18
+      const h = 120 + Math.sin(x * 0.05) * 34
+      const k = g.createLinearGradient(0, y, 0, y + h)
+      k.addColorStop(0, 'rgba(120,90,255,0)')
+      k.addColorStop(0.35, 'rgba(150,100,255,.45)')
+      k.addColorStop(0.75, 'rgba(70,240,170,.6)')
+      k.addColorStop(1, 'rgba(70,240,170,0)')
+      g.fillStyle = k
+      g.fillRect(x, y, 3.6, h)
+    }
+    g.fillStyle = '#fff'
+    for (let i = 0; i < 160; i++) g.fillRect((i * 619) % 1024, (i * 311) % 170, 1.6, 1.6)
+    g.fillStyle = '#e8f2f7'
+    g.beginPath()
+    g.moveTo(0, 320)
+    for (let x = 0; x <= 1024; x += 64) g.lineTo(x, 262 + ((x * 7) % 45) - (x % 128 ? 22 : 0))
+    g.lineTo(1024, 320)
+    g.fill()
+    return tex
+  }, [])
+  return (
+    <group>
+      <Bake>
+        <Box s={[w, 0.06, d]} at={[cx, 0.02, cz]} c="#dfe8ee" />
+        <Box s={[PHOTO.wall, PHOTO.h, d]} at={[PHOTO.x0 + PHOTO.wall / 2, PHOTO.h / 2, cz]} c="#0f372e" />
+        <Box s={[PHOTO.wall, PHOTO.h, d]} at={[PHOTO.x1 - PHOTO.wall / 2, PHOTO.h / 2, cz]} c="#0f372e" />
+        <Box s={[w, PHOTO.h, PHOTO.wall]} at={[cx, PHOTO.h / 2, PHOTO.z1 - PHOTO.wall / 2]} c="#b32a10" glow={0.12} />
+        {/* Where to stand */}
+        {[[cx, PHOTO.z1 - 5], [PHOTO.x0 + 4.4, cz], [PHOTO.x1 - 4.4, cz]].map(([x, z]) => <Cyl key={x} s={[2.6, 0.05, 2.6]} at={[x, 0.06, z]} c="#f0c24b" glow={0.4} />)}
+        {[cx - 8.4, cx + 8.4].map((x) => <group key={x}>{Array.from({ length: 8 }, (_, i) => <Cyl key={i} s={[0.5, 0.5, 0.5]} at={[x, 0.25 + i * 0.5, PHOTO.z1 - 2.1]} c={i % 2 ? '#f6f4ee' : '#c83313'} glow={0.15} />)}<Ball s={[1.1, 1.1, 1.1]} at={[x, 4.4, PHOTO.z1 - 2.1]} c="#ffe9c2" glow={0.8} /></group>)}
+      </Bake>
+      <Bars items={bars} c="#fff3cf" />
+      <Many kind="box" items={gifts} c="#c83313" glow={0.12} />
+      <Many kind="ball" items={lights} c="#ffe2a6" glow={1} />
+      <mesh position={[PHOTO.x0 + PHOTO.wall + 0.02, PHOTO.h / 2, cz - 0.5]} rotation-y={Math.PI / 2}><planeGeometry args={[d - 1, PHOTO.h]} /><meshBasicMaterial map={sky} /></mesh>
+      <Picture url={logo} w={5} h={3.75} at={[cx, 2.55, PHOTO.z1 - PHOTO.wall - 0.05]} ry={Math.PI} />
+      {[-11.6, 11.6].map((x) => <Picture key={x} url={tlangmi} w={3.4} h={1.94} at={[cx + x, 2.5, PHOTO.z1 - PHOTO.wall - 0.05]} ry={Math.PI} />)}
+      <Sign text="Photobooth" w={6.4} h={1.3} bg="#0f372e" fg="#fff6bd" at={[cx, 5.9, PHOTO.z1 - 0.5]} ry={Math.PI} />
+    </group>
+  )
+}
+
+/** Gel Blaster War, behind the stage. */
+export function Arena() {
+  const w = ARENA.x1 - ARENA.x0
+  const d = ARENA.z1 - ARENA.z0
+  const cz = (ARENA.z0 + ARENA.z1) / 2
+  const here = useStore((s) => s.zone === 'arena')
+  return (
+    <group visible={here}>
+      <Flat x={0} z={cz} w={w} d={d} y={0} c="#1c3b39" />
+      {TEAMS.map((t) => <Flat key={t.name} x={t.x * 0.88} z={cz} w={11} d={d} y={0.01} c={t.x < 0 ? '#1f5a52' : '#5a3322'} />)}
+      <Flat x={0} z={cz} w={0.3} d={d} y={0.02} c="#dfe8ee" />
+      <Bake>
+        {[[0, ARENA.z0 - 0.3, w + 1.2, 0.6], [0, ARENA.z1 + 0.3, w + 1.2, 0.6]].map(([x, z, bw, bd]) => <Box key={z} s={[bw, 4.4, bd]} at={[x, 2.2, z]} c="#0f372e" />)}
+        {TEAMS.map((t) => <group key={t.name}><Box s={[0.6, 4.4, d]} at={[Math.sign(t.x) * (ARENA.x1 + 0.3), 2.2, cz]} c={blend(t.color, '#0f1d1a', 0.55)} /><Box s={[0.1, 0.18, d]} at={[Math.sign(t.x) * (ARENA.x1 - 0.02), 3.4, cz]} c={t.color} glow={1} /></group>)}
+        {COVERS.map((c, i) => {
+          const side = c.x0 + c.x1 < -1 ? TEAMS[0].color : c.x0 + c.x1 > 1 ? TEAMS[1].color : '#f0c24b'
+          const s: V3 = [c.x1 - c.x0, c.top, c.z1 - c.z0]
+          return <group key={i} position={[(c.x0 + c.x1) / 2, c.top / 2, (c.z0 + c.z1) / 2]}><Box s={s} c={blend(side, '#ffffff', 0.12)} glow={0.06} /><Box s={[s[0] + 0.06, 0.24, s[2] + 0.06]} at={[0, s[1] / 2 - 0.4, 0]} c="#f6f4ee" /></group>
+        })}
+        {[[-24, -65], [24, -65], [-24, -31], [24, -31]].map(([x, z]) => <group key={`${x}${z}`}><Box s={[0.3, 9, 0.3]} at={[x, 4.5, z]} c="#3a475a" /><Box s={[1.8, 0.9, 0.3]} at={[x, 9, z]} c="#f4f8ff" glow={1} /></group>)}
+      </Bake>
+      {TEAMS.map((t) => <Sign key={t.name} text={`Team ${t.name}`} w={9} h={1.7} bg="#0c211c" fg={t.color} at={[Math.sign(t.x) * (ARENA.x1 - 0.05), 2.2, cz]} ry={-Math.sign(t.x) * (Math.PI / 2)} />)}
+      <Picture url={logo} w={4} h={3} at={[0, 2.3, ARENA.z1 - 0.05]} ry={Math.PI} />
+    </group>
+  )
+}
+
+/** One lamp that is always at the warm spot nearest to you. Lamps are worked out for every pixel, so one has to do. */
+const SPOTS: [V3, string, number][] = [
+  ...[0, 20, 40].flatMap((z) => [1, -1].map((s): [V3, string, number] => [[45 * s, 5, z], '#ffc98a', 190])),
+  [[0, 5.5, 56], '#ffd0a0', 170], [[TREE.x + 5, 7, TREE.z - 6], WARM, 260], [[-13.6, 5, 68], '#fff0d8', 260], [[20, 4.6, 71], '#c79bff', 200], [[45, 5, 67], '#ffd79a', 220], [[0, 9, -48], '#e8f4ff', 460],
+]
+export function NearLamp() {
+  const ref = useRef<THREE.PointLight>(null!)
+  const at = useRef(-1)
+  useFrame((_, dt) => {
+    let best = 0
+    let d = Infinity
+    SPOTS.forEach(([p], i) => { const k = Math.hypot(p[0] - me.pos.x, p[2] - me.pos.z); if (k < d) { d = k; best = i } })
+    const l = ref.current
+    const k = 1 - Math.exp(-5 * dt)
+    // Dim, move, and come back up
+    if (best !== at.current) {
+      l.intensity *= 1 - k
+      if (l.intensity > 8) return
+      at.current = best
+      l.position.set(...SPOTS[best][0])
+      l.color.set(SPOTS[best][1])
+    }
+    l.intensity += (SPOTS[best][2] - l.intensity) * k
+  })
+  return <pointLight ref={ref} distance={36} intensity={0} />
+}
+
 const PICKUPS: { item: ItemId; at: V3 }[] = [
-  { item: 'sparkler', at: [-22, 0, 8] }, { item: 'foamHand', at: [22, 0, 8] }, { item: 'candyCane', at: [-5, 0, -38] }, { item: 'gift', at: [4, 0, -40] }, { item: 'guitar', at: [42.5, 0, 12] },
-  { item: 'skateboard', at: [-6, 0, 46] }, { item: 'scooter', at: [6, 0, 46] }, { item: 'gelBlaster', at: [0, 0, 40] },
+  { item: 'sparkler', at: [-28, 0, 30] }, { item: 'foamHand', at: [28, 0, 30] }, { item: 'candyCane', at: [-38, 0, 66] }, { item: 'gift', at: [-47, 0, 60.5] }, { item: 'guitar', at: [24, 0, 72] },
+  { item: 'skateboard', at: [-7, 0, 56] }, { item: 'scooter', at: [7, 0, 56] }, { item: 'gelBlaster', at: [0, 0, 47] },
 ]
 export function Pickups() {
   const items = useStore((s) => s.items)
@@ -370,15 +687,18 @@ export function Proximity() {
         best = { key, label, run }
       }
     }
-    if (!uiBusy() && !cam.photo) {
+    if (!uiBusy() && !cam.photo && zone !== 'arena') {
       const link = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
-        STALLS.forEach((p, n) => offer(p.x, p.z, 4.6, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n })))
+        STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n })) })
+        BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'daily' ? 'Claim daily coins' : p.id === 'topup' ? 'Top up coins' : `Open the ${p.name.toLowerCase()}${p.id === 'outfits' ? ' shop' : ''}`, open(p.id === 'daily' ? { k: 'daily' } : p.id === 'topup' ? { k: 'coins' } : { k: 'store', tab: p.id })) })
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
+        offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
-        offer(TREE.x, TREE.z, 8.5, 'wish', 'Make a wish', open({ k: 'wish' }))
-        for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }))
+        offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }))
+        if (zone === 'photo') offer(x, z, 1, 'photo', 'Take a photo', () => set({ phone: 'camera', bag: false }))
+        for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }))
       }
     }
     const b = best as Prompt | null
