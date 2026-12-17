@@ -2,14 +2,14 @@ import { useFrame } from '@react-three/fiber'
 import {
   AD_CONTACT, AD_HEADLINE, CABINETS, GAMES, ITEMS, type ItemId, PIT_R, STALLS, STALL_R, TREE, WISH_BOARD, WORLD_R, zoneAt,
 } from '@winter-fest/shared'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { blip } from '../lib/audio.ts'
 import { cam, ents, me } from '../lib/runtime.ts'
 import { type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { HeldItem } from './Avatar.tsx'
 import { BRAZIERS } from './Effects.tsx'
-import { Ball, Box, Cone, Cyl, FONT, Many, type Placed, Sign, fitText, makeCanvas, wrap } from './prims.tsx'
+import { Bake, Ball, Box, Cone, Cyl, FONT, Live, Many, type Placed, Sign, fitText, makeCanvas, wrap } from './prims.tsx'
 
 type V3 = [number, number, number]
 
@@ -55,24 +55,38 @@ export function Ground() {
       <Path x={0} z={-35} w={6} d={16} />
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cone" items={pines} c="#1b5645" />
-      {posts.map((p, i) => <Post key={i} x={p.at[0]} z={p.at[2]} />)}
+      <Posts at={posts} />
       <Many kind="ball" items={bulbs} c="#ffb84d" glow={1} />
+      <Bake>
       <Gate />
       {BRAZIERS.map((p, i) => <Cyl key={i} s={[0.9, 1, 0.9]} at={[p[0], 0.5, p[2]]} c="#2a313c" />)}
+      </Bake>
     </group>
   )
 }
-/** A light pole that steps aside when it would stand between the camera and the player. */
-function Post({ x, z }: { x: number; z: number }) {
-  const ref = useRef<THREE.Group>(null!)
+/** Light poles. One that would stand between the camera and the player steps aside. */
+function Posts({ at }: { at: Placed[] }) {
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 4.2, 8), new THREE.MeshLambertMaterial({ color: '#3a475a' }), at.length)
+    m.frustumCulled = false
+    return m
+  }, [at])
+  const o = useMemo(() => new THREE.Object3D(), [])
   useFrame(({ camera }) => {
     const c = camera.position
     const dx = me.pos.x - c.x
     const dz = me.pos.z - c.z
-    const t = THREE.MathUtils.clamp(((x - c.x) * dx + (z - c.z) * dz) / (dx * dx + dz * dz || 1), 0, 1)
-    ref.current.visible = Math.hypot(c.x + dx * t - x, c.z + dz * t - z) > 0.9
+    const len = dx * dx + dz * dz || 1
+    at.forEach(({ at: [x, y, z] }, i) => {
+      const t = THREE.MathUtils.clamp(((x - c.x) * dx + (z - c.z) * dz) / len, 0, 1)
+      o.position.set(x, y, z)
+      o.scale.setScalar(Math.hypot(c.x + dx * t - x, c.z + dz * t - z) > 0.9 ? 1 : 0)
+      o.updateMatrix()
+      mesh.setMatrixAt(i, o.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
   })
-  return <group ref={ref}><Cyl s={[0.14, 4.2, 0.14]} at={[x, 2.1, z]} c="#3a475a" /></group>
+  return <primitive object={mesh} />
 }
 function Disc({ r, y, c }: { r: number; y: number; c: string }) {
   return <mesh rotation-x={-Math.PI / 2} position-y={y}><circleGeometry args={[r, 64]} /><meshLambertMaterial color={c} /></mesh>
@@ -92,22 +106,45 @@ function Gate() {
 }
 
 const ROOFS = ['#e5383b', '#1f7a5c', '#2f6fed', '#ff8f3d', '#7b4bd6']
+/** A business's logo beside its name. Stays out of the merged mesh, and is simply absent if it fails to load. */
+function Logo({ url }: { url: string }) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null)
+  useEffect(() => {
+    let live = true
+    new THREE.TextureLoader().load(url, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace
+      if (live) setTex(t)
+      else t.dispose()
+    })
+    return () => { live = false }
+  }, [url])
+  useEffect(() => () => tex?.dispose(), [tex])
+  return tex && <mesh position={[-1.25, 2, -1.08]}><planeGeometry args={[1.1, 1.1]} /><meshBasicMaterial map={tex} /></mesh>
+}
+
 export function Stalls() {
+  const booked = useStore((s) => s.stalls)
   return (
     <group>
-      {STALLS.map((s, i) => (
+      <Bake k={booked.map((b) => [b.n, b.color, b.name, b.tagline, b.logo].join()).join('|')}>
+      {STALLS.map((s, i) => {
+        const b = booked.find((x) => x.n === i)
+        return (
         <group key={i} position={[s.x, 0, s.z]} rotation-y={s.ry}>
           <Box s={[4.2, 0.2, 2.6]} at={[0, 0.1, 0]} c="#5b4636" />
           <Box s={[4.2, 2.8, 0.15]} at={[0, 1.5, -1.2]} c="#6e5644" />
           <Box s={[4, 1, 0.7]} at={[0, 0.7, 0.8]} c="#7a604c" />
           {[-2, 2].map((x) => <Box key={x} s={[0.15, 3, 0.15]} at={[x, 1.6, 1.2]} c="#5b4636" />)}
-          <Box s={[4.7, 0.18, 1.8]} at={[0, 3.3, 0.75]} rotation-x={0.3} c={ROOFS[i % ROOFS.length]} />
+          <Box s={[4.7, 0.18, 1.8]} at={[0, 3.3, 0.75]} rotation-x={0.3} c={b?.color ?? ROOFS[i % ROOFS.length]} />
           <Box s={[4.7, 0.18, 1.8]} at={[0, 3.3, -0.85]} rotation-x={-0.3} c="#eef4f7" />
           <Box s={[4, 0.06, 0.06]} at={[0, 2.9, 1.5]} c="#ffcf7a" glow={1} />
-          <Sign text={AD_HEADLINE} sub={AD_CONTACT} w={3.8} h={1.5} at={[0, 2, -1.11]} />
+          {b ? <Sign text={b.name} sub={b.tagline || `Stall ${i + 1}`} fg="#ffffff" w={b.logo ? 2.5 : 3.8} h={1.5} at={[b.logo ? 0.65 : 0, 2, -1.11]} /> : <Sign text={AD_HEADLINE} sub={AD_CONTACT} w={3.8} h={1.5} at={[0, 2, -1.11]} />}
+          {b?.logo && <Live><Logo url={b.logo} /></Live>}
           <Sign text={`Stall ${i + 1}`} w={1.5} h={0.5} bg="#eef4f7" fg="#0f1d2b" at={[0, 0.75, 1.16]} />
         </group>
-      ))}
+        )
+      })}
+      </Bake>
       <pointLight position={[-STALL_R + 7, 5, 0]} color="#ffc27a" intensity={240} distance={40} />
     </group>
   )
@@ -116,6 +153,7 @@ export function Stalls() {
 export function Arcade() {
   return (
     <group>
+      <Bake>
       <mesh rotation-x={-Math.PI / 2} position={[46.5, 0.02, 0]}><planeGeometry args={[13, 27]} /><meshLambertMaterial color="#3d2f63" /></mesh>
       {[[40.5, -13], [40.5, 13], [52.4, -13], [52.4, 13]].map(([x, z]) => <Box key={`${x}${z}`} s={[0.4, 6.4, 0.4]} at={[x, 3.2, z]} c="#7b4bd6" glow={0.3} />)}
       <Box s={[13, 0.3, 27]} at={[46.5, 6.5, 0]} c="#2a2046" />
@@ -139,6 +177,7 @@ export function Arcade() {
           </group>
         )
       })}
+      </Bake>
       <pointLight position={[45, 5, 0]} color="#c48bff" intensity={170} distance={30} />
     </group>
   )
@@ -191,14 +230,17 @@ export function Christmas() {
   ]
   return (
     <group>
+      <Bake>
       <Cyl s={[1.6, 2.4, 1.6]} at={[TREE.x, 1.2, TREE.z]} c="#4a2c1a" />
       {[[3.6, 11, 5], [6.4, 9, 4.4], [9.2, 6.8, 4], [11.8, 4.6, 3.6], [14, 2.6, 3]].map(([y, w, h]) => <Cone key={y} s={[w, h, w]} at={[TREE.x, y, TREE.z]} c="#1f6b50" glow={0.08} />)}
       <Many kind="ball" items={lights} c="#ffe9a8" glow={1} />
       {baubles.length > 0 && <Many kind="ball" items={baubles} c="#ffffff" glow={0.35} />}
-      <group ref={star} position={[TREE.x, 16.1, TREE.z]}>
-        <Box s={[1.1, 1.1, 0.3]} c="#ffd166" glow={1} />
-        <Box s={[1.1, 1.1, 0.3]} rotation-z={Math.PI / 4} c="#ffd166" glow={1} />
-      </group>
+      <Live>
+        <group ref={star} position={[TREE.x, 16.1, TREE.z]}>
+          <Box s={[1.1, 1.1, 0.3]} c="#ffd166" glow={1} />
+          <Box s={[1.1, 1.1, 0.3]} rotation-z={Math.PI / 4} c="#ffd166" glow={1} />
+        </group>
+      </Live>
       {gifts.map(([at, s, c, r], i) => (
         <group key={i} position={at} rotation-y={i}>
           <Box s={s} c={c} />
@@ -219,6 +261,7 @@ export function Christmas() {
           <Box s={[1, 0.3, 0.3]} at={[-Math.sign(x) * 0.36, 3.6, 0]} c="#e5383b" glow={0.25} />
         </group>
       ))}
+      </Bake>
       <WishBoard />
       <pointLight position={[TREE.x, 6, TREE.z + 9]} color="#ffd9a0" intensity={260} distance={34} />
     </group>
@@ -277,6 +320,7 @@ function WishBoard() {
 
 const PICKUPS: { item: ItemId; at: V3 }[] = [
   { item: 'sparkler', at: [-22, 0, 8] }, { item: 'foamHand', at: [22, 0, 8] }, { item: 'candyCane', at: [-5, 0, -38] }, { item: 'gift', at: [4, 0, -40] }, { item: 'guitar', at: [42.5, 0, 12] },
+  { item: 'skateboard', at: [-6, 0, 46] }, { item: 'scooter', at: [6, 0, 46] }, { item: 'gelBlaster', at: [0, 0, 40] },
 ]
 export function Pickups() {
   const items = useStore((s) => s.items)
@@ -291,7 +335,7 @@ export function Pickups() {
     <group ref={root}>
       {PICKUPS.filter((p) => !items.includes(p.item)).map((p) => (
         <group key={p.item} position={p.at}>
-          <group scale={1.4}><HeldItem item={p.item} /></group>
+          <group scale={1.3}><HeldItem item={p.item} /></group>
           <mesh rotation-x={-Math.PI / 2} position-y={0.04}><ringGeometry args={[0.6, 0.75, 24]} /><meshBasicMaterial color="#ffd166" /></mesh>
         </group>
       ))}
@@ -329,7 +373,8 @@ export function Proximity() {
     if (!uiBusy() && !cam.photo) {
       const link = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
       if (!link) {
-        STALLS.forEach((p, n) => offer(p.x, p.z, 4.6, `stall${n}`, 'Advertise here', open({ k: 'stall', n })))
+        const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
+        STALLS.forEach((p, n) => offer(p.x, p.z, 4.6, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n })))
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
         offer(TREE.x, TREE.z, 8.5, 'wish', 'Make a wish', open({ k: 'wish' }))

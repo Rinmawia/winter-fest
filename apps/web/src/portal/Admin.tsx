@@ -1,0 +1,228 @@
+import { BOT_MODES, type BotMode, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { saveLocal } from '../lib/cookies.ts'
+import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
+import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.ts'
+
+interface Row { id: number; name: string; text: string; ts: number }
+interface Overview {
+  online: number; shop: string; supabase: boolean; stream: string | null; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  stalls: { n: number; name: string; test: boolean; products: number }[]
+  players: { id: string; name: string; bot: boolean; muted: boolean; wallet: string; coins: number; x: number; z: number }[]
+  bans: { kind: string; name: string; ts: number; wallet: string }[]
+  wishes: Row[]
+  snaps: { id: number; name: string; caption: string; ts: number }[]
+  supers: (Row & { tier: string; status: string })[]
+}
+type Act = (body: object, done?: string) => void
+
+const API = `/parties/${PARTY}/${ROOM}`
+const KEY = 'wf_admin_key'
+const MODES: Record<BotMode, string> = { wander: 'Wander', gather: 'Crowd the stage', still: 'Stand still', fight: 'Gel fight' }
+const when = (ts: number) => new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+
+export default function Admin() {
+  const { session } = useSession()
+  const [key, setKey] = useState(() => sessionStorage.getItem(KEY) ?? '')
+  const token = key || (session ? session.access_token : '')
+  const out = () => {
+    sessionStorage.removeItem(KEY)
+    saveLocal('admin', false)
+    setKey('')
+    if (session) void sb!.auth.signOut()
+  }
+  if (session === null) return <p>Loading…</p>
+  if (token) return <Panel key={key} token={token} out={out} reviews={Boolean(session)} />
+  return <>{sb && <SignIn register={false} />}<KeyForm use={(k) => { sessionStorage.setItem(KEY, k); setKey(k) }} /></>
+}
+
+function KeyForm({ use }: { use: (k: string) => void }) {
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); use(String(new FormData(e.currentTarget).get('key')).trim()) }}>
+      <h2>Use the admin key</h2>
+      <Field label="Admin key" name="key" type="password" autoComplete="off" required hint="The ADMIN_TOKEN set on the server. It is forgotten when you close this tab." />
+      <button className="btn">Continue</button>
+    </form>
+  )
+}
+
+const TABS = ['Tools', 'Players', 'Posts', 'Shops'] as const
+function Panel({ token, out, reviews }: { token: string; out: () => void; reviews: boolean }) {
+  const [o, setO] = useState<Overview | 'denied' | null>(null)
+  const [offline, setOffline] = useState(false)
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Tools')
+  const { busy, run, note } = useTask()
+  const tok = useRef(token)
+  tok.current = token
+  const call = useCallback((path: string, init?: RequestInit) => fetch(API + path, { ...init, headers: { authorization: `Bearer ${tok.current}` } }), [])
+  const load = useCallback(async () => {
+    const r = await call('').catch(() => null)
+    setOffline(!r || (!r.ok && r.status !== 401))
+    if (r?.status === 401) setO('denied')
+    else if (r?.ok) {
+      setO(await r.json() as Overview)
+      saveLocal('admin', true)
+    }
+  }, [call])
+  useEffect(() => {
+    void load()
+    const t = setInterval(() => { if (!document.hidden) void load() }, 4000)
+    return () => clearInterval(t)
+  }, [load])
+  const act: Act = (body, done) => void run(async () => {
+    const r = await call('', { method: 'POST', body: JSON.stringify(body) })
+    const v = await r.json().catch(() => ({})) as { ok?: boolean; error?: string }
+    if (!v.ok) throw new Error(v.error ?? (r.status === 401 ? 'You are signed out.' : 'The server refused that.'))
+    await load()
+    return done
+  })
+  if (o === 'denied') return <><h3>No access</h3><p>{reviews ? 'This account is not an admin. Add it to the admins table in Supabase, as described in the README.' : 'That admin key is not right.'}</p><button className="btn primary" onClick={out}>Try another way</button></>
+  if (!o) return <p>{offline ? 'The game server is not answering. Trying again…' : 'Loading…'}</p>
+  return (
+    <>
+      <p>{o.online} {o.online === 1 ? 'player' : 'players'} here{o.bots > 0 && `, plus ${o.bots} ${o.bots === 1 ? 'bot' : 'bots'}`}.{offline && ' The server stopped answering, so this may be old.'}</p>
+      <Tabs all={TABS} tab={tab} pick={setTab} />
+      {note}
+      <fieldset disabled={busy} className="bare">
+        {tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
+      </fieldset>
+      <button className="btn" onClick={out}>Sign out</button>
+    </>
+  )
+}
+
+function Tools({ o, act }: { o: Overview; act: Act }) {
+  const [n, setN] = useState(8)
+  const line = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const v = String(new FormData(e.currentTarget).get('v')).trim()
+    e.currentTarget.reset()
+    return v
+  }
+  return (
+    <div className="cols">
+      <section className="card">
+        <h2>Bot players</h2>
+        <p className="small">{o.bots} of {MAX_BOTS} here. They say yes to being carried, holding hands and gifts, and they stand still while nobody is in the fest.</p>
+        <div className="acts"><label className="field num"><span>How many</span><input type="number" min={1} max={MAX_BOTS} value={n} onChange={(e) => setN(Number(e.target.value))} /></label>
+          <button className="btn primary" disabled={o.bots >= MAX_BOTS || n < 1} onClick={() => act({ action: 'bots', amount: n }, 'Bots added.')}>Add bots</button>
+          <button className="btn danger" disabled={!o.bots} onClick={() => act({ action: 'clearBots' }, 'Bots removed.')}>Remove all</button></div>
+        <div className="seg" role="group" aria-label="What bots do">{BOT_MODES.map((m) => <button key={m} aria-pressed={o.botMode === m} onClick={() => act({ action: 'botMode', id: m })}>{MODES[m]}</button>)}</div>
+      </section>
+      <section className="card">
+        <h2>Test stalls</h2>
+        <p className="small">Tap a stall to put a sample shop there or take it away. Stalls with a real business are not touched.</p>
+        <div className="stalls">{STALLS.map((_, i) => {
+          const s = o.stalls.find((x) => x.n === i)
+          const on = o.testStalls.includes(i)
+          return <button key={i} aria-pressed={on} disabled={s !== undefined && !s.test} onClick={() => act({ action: 'testStall', id: i + 1, on: !on })}><b>{i + 1}</b><small>{s ? s.name : 'Empty'}</small></button>
+        })}</div>
+        <div className="acts"><button className="btn" onClick={() => act({ action: 'testStall', id: 'all' }, 'Every empty stall has a sample shop.')}>Fill all</button><button className="btn" disabled={!o.testStalls.length} onClick={() => act({ action: 'testStall', id: 'all', on: false }, 'Sample shops removed.')}>Clear all</button></div>
+      </section>
+      <section className="card">
+        <h2>Announce</h2>
+        <form className="line" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'announce', text }, 'Everyone in the fest can see it.') }}><input name="v" aria-label="Announcement" maxLength={200} placeholder="The next set starts in 5 minutes" required /><button className="btn primary">Send</button></form>
+        <div className="row"><p>Public chat is {o.chatOff ? 'paused' : 'on'}.</p><button className="btn" onClick={() => act({ action: 'chat', on: o.chatOff })}>{o.chatOff ? 'Resume chat' : 'Pause chat'}</button></div>
+      </section>
+      <section className="card">
+        <h2>Stage and sky</h2>
+        <form className="field" onSubmit={(e) => { const id = line(e); act({ action: 'stream', id }, 'The stage changed for everyone.') }}><span>YouTube link or video ID {o.stream && <i>now {o.stream}</i>}</span><div className="line"><input name="v" aria-label="YouTube link or video ID" placeholder="https://youtube.com/watch?v=…" required /><button className="btn primary">Play</button></div></form>
+        <form className="field" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'testSuper', text }, 'The drones will write it next.') }}><span>Free test super chat</span><div className="line"><input name="v" aria-label="Super chat text" maxLength={48} required /><button className="btn primary">Fly it</button></div></form>
+      </section>
+    </div>
+  )
+}
+
+function Players({ o, act }: { o: Overview; act: Act }) {
+  const people = o.players.filter((p) => !p.bot)
+  return (
+    <>
+      <section className="card">
+        <h2>In the fest now</h2>
+        {!people.length && <p className="small">Nobody is here. Bots are not listed.</p>}
+        <ul className="list">{people.map((p) => (
+          <li key={p.id}><div><b>{p.name}</b>{p.muted && <em>Muted</em>}<small>Wallet {p.wallet}, {p.coins} coins</small></div>
+            <div className="acts">
+              <button className="btn" onClick={() => act({ action: 'mute', id: p.id, on: !p.muted }, p.muted ? `${p.name} can post again.` : `${p.name} is muted.`)}>{p.muted ? 'Unmute' : 'Mute'}</button>
+              <button className="btn" onClick={() => act({ action: 'kick', id: p.id }, `${p.name} was sent out and can come back.`)}>Kick</button>
+              <Sure label="Ban" ask="Tap to ban" onClick={() => act({ action: 'ban', id: p.id }, `${p.name} is banned.`)} />
+            </div>
+            <form className="line" onSubmit={(e) => { e.preventDefault(); const n = Number(new FormData(e.currentTarget).get('n')); if (n) act({ action: 'coins', id: p.wallet, amount: n }, `${n} coins for ${p.name}.`); e.currentTarget.reset() }}><input name="n" type="number" step={1} aria-label={`Coins for ${p.name}`} placeholder="Coins, minus to take" required /><button className="btn">Give</button></form></li>
+        ))}</ul>
+      </section>
+      <section className="card">
+        <h2>Banned and muted</h2>
+        <p className="small">This works by browser, so someone who clears their cookies can get back in.</p>
+        <ul className="list">{o.bans.map((b) => <li key={b.wallet + b.kind}><div><b>{b.name}</b><em>{b.kind === 'ban' ? 'Banned' : 'Muted'}</em><small>{when(b.ts)}, wallet {b.wallet}</small></div><button className="btn" onClick={() => act({ action: 'unban', id: b.wallet }, `${b.name} is cleared.`)}>Lift</button></li>)}</ul>
+      </section>
+    </>
+  )
+}
+
+function Posts({ o, act, image }: { o: Overview; act: Act; image: (id: number) => Promise<string | null> }) {
+  const supers = o.supers.filter((s) => s.status === 'approved' || s.status === 'pending')
+  return (
+    <div className="cols">
+      <section className="card"><h2>Public snaps</h2><p className="small">Private snaps are not shown here.</p>
+        {!o.snaps.length && <p className="small">None in the last day.</p>}
+        <ul className="list">{o.snaps.map((s) => <li key={s.id}><Thumb id={s.id} image={image} /><div><b>{s.name}</b><small>{s.caption || when(s.ts)}</small></div><button className="btn danger" onClick={() => act({ action: 'removeSnap', id: s.id }, 'Snap removed.')}>Remove</button></li>)}</ul></section>
+      <section className="card"><h2>Super chats</h2>
+        {!supers.length && <p className="small">None yet.</p>}
+        <ul className="list">{supers.map((s) => <li key={s.id}><div><b>{s.text}</b><small>{s.name}, {when(s.ts)}</small></div><Sure label="Remove" ask="Tap to remove" onClick={() => act({ action: 'removeSuper', id: s.id }, 'Super chat removed.')} /></li>)}</ul></section>
+      <section className="card"><h2>Wishes</h2>
+        {!o.wishes.length && <p className="small">None yet.</p>}
+        <ul className="list">{o.wishes.map((w) => <li key={w.id}><div><b>{w.text}</b><small>{w.name}, {when(w.ts)}</small></div><button className="btn danger" onClick={() => act({ action: 'removeWish', id: w.id }, 'Wish removed.')}>Remove</button></li>)}</ul></section>
+    </div>
+  )
+}
+function Thumb({ id, image }: { id: number; image: (id: number) => Promise<string | null> }) {
+  const [src, setSrc] = useState<string | null>(null)
+  const get = useRef(image)
+  useEffect(() => { void get.current(id).then(setSrc, () => {}) }, [id])
+  return src ? <img src={src} alt="" /> : <span className="noimg" />
+}
+
+type Full = Business & { products: ProductRow[] }
+function Businesses({ o, act, reviews }: { o: Overview; act: Act; reviews: boolean }) {
+  const [list, setList] = useState<Full[] | null>(null)
+  const { run, note } = useTask()
+  const load = useCallback(async () => {
+    const r = check(await sb!.from('businesses').select('*, products(*)').order('created_at', { ascending: false }))
+    const order = { pending: 0, approved: 1, suspended: 2, rejected: 3 }
+    setList((r.data as Full[]).sort((a, b) => order[a.status] - order[b.status]))
+  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (reviews) void run(load) }, [reviews, load])
+  if (!sb || !o.supabase) return <section className="card"><h2>Businesses</h2><p>Supabase is not connected yet. The README says how.</p></section>
+  if (!reviews) return <section className="card"><h2>Businesses</h2><p>To review businesses, sign out and sign in with your admin account instead of the key.</p></section>
+  const review = (b: Full, status: string, stall: number | null, text: string) => void run(async () => {
+    const r = await sb!.rpc('review_business', { business_id: b.id, new_status: status, new_stall: stall, new_note: text })
+    if (r.error) throw new Error(r.error.code === '23505' ? `Stall ${stall} is already taken.` : r.error.message)
+    await load()
+    act({ action: 'refreshStalls' }, `${b.name} is updated.`)
+  })
+  const taken = new Set(list?.map((b) => b.stall))
+  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My shop app.</p></section>}{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} taken={taken} review={review} />)}</>
+}
+function Review({ b, taken, review }: { b: Full; taken: Set<number | null | undefined>; review: (b: Full, status: string, stall: number | null, note: string) => void }) {
+  const [stall, setStall] = useState(b.stall ? String(b.stall) : '')
+  const [text, setText] = useState(b.note)
+  const go = (status: string) => () => review(b, status, stall ? Number(stall) : null, text.trim())
+  return (
+    <section className="card">
+      <div className="who">{b.logo_path && <img src={imageUrl(b.logo_path)} alt="" />}<div><h2>{b.name}</h2><small>{b.tagline}</small></div><span className={`status ${b.status}`}>{b.status}{b.stall ? `, stall ${b.stall}` : ''}</span></div>
+      {b.about && <p className="pre">{b.about}</p>}
+      <dl>{([['Contact', b.contact_name], ['Address', b.address], ['Phone', b.phone], ['Email', b.email], ['Website', b.website], ['Instagram', b.instagram], ['Registered', when(Date.parse(b.created_at))]] as const).map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <details><summary>{b.products.length} {b.products.length === 1 ? 'product' : 'products'}</summary><ul className="list">{b.products.map((p) => <li key={p.id}>{p.image_path ? <img src={imageUrl(p.image_path)} alt="" /> : <span className="noimg" />}<div><b>{p.name}</b><small>{[p.price_paise !== null && rupees(p.price_paise), p.about, !p.available && 'Hidden'].filter(Boolean).join(', ')}</small></div></li>)}</ul></details>
+      <div className="two">
+        <label className="field"><span>Stall</span><select value={stall} onChange={(e) => setStall(e.target.value)}><option value="">No stall yet</option>{STALLS.map((_, i) => <option key={i} value={i + 1} disabled={taken.has(i + 1) && b.stall !== i + 1}>Stall {i + 1}{taken.has(i + 1) && b.stall !== i + 1 ? ' (taken)' : ''}</option>)}</select></label>
+        <Field label="Message to the owner" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <div className="acts">
+        <button className="btn primary" onClick={go('approved')}>{b.status === 'approved' ? 'Save' : 'Approve'}</button>
+        {b.status === 'pending' && <button className="btn danger" onClick={go('rejected')}>Reject</button>}
+        {b.status === 'approved' && <button className="btn danger" onClick={go('suspended')}>Suspend</button>}
+      </div>
+    </section>
+  )
+}

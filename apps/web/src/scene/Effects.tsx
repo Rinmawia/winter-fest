@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber'
 import { STAGE } from '@winter-fest/shared'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { burstAt } from '../lib/audio.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
+import { feed } from './feed.ts'
 
 const PALETTE = ['#ff3d6e', '#38a3ff', '#5ff0b0', '#ffb84d', '#a46bff'].map((c) => new THREE.Color(c))
 /** A 2-second bar keeps every client's lights on the same beat. */
@@ -154,6 +155,8 @@ export function Smoke() {
 }
 
 export function StageLights() {
+  // Every lamp is worked out for every pixel on screen, so the smooth setting gets one
+  const high = useStore((s) => s.quality === 'high')
   const refs = useRef<(THREE.PointLight | null)[]>([])
   useFrame(() => {
     const b = beat()
@@ -163,7 +166,7 @@ export function StageLights() {
       l.intensity = 190 + 130 * Math.max(0, 1 - (b % 0.25) * 6)
     })
   })
-  return <>{[[-7, 8, 2], [7, 8, 2], [0, 7, 14]].map((p, i) => <pointLight key={i} ref={(l) => void (refs.current[i] = l)} position={p as [number, number, number]} distance={30} />)}</>
+  return <>{(high ? [[-7, 8, 2], [7, 8, 2], [0, 7, 14]] : [[0, 8, 6]]).map((p, i) => <pointLight key={i} ref={(l) => void (refs.current[i] = l)} position={p as [number, number, number]} distance={30} />)}</>
 }
 
 /** Snow wraps around the camera, so a small box of flakes fills the whole ground. */
@@ -190,6 +193,10 @@ export function Snow() {
     p.renderOrder = 4
     return p
   }, [high])
+  useEffect(() => {
+    feed.hide.add(pts)
+    return () => void feed.hide.delete(pts)
+  }, [pts])
   useFrame(({ clock, camera }) => {
     const u = (pts.material as THREE.ShaderMaterial).uniforms
     u.t.value = clock.elapsedTime

@@ -1,38 +1,141 @@
-import { Anim, type ItemId } from '@winter-fest/shared'
+import { Anim, ITEMS, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send } from './net.ts'
-import { balls, emote, me } from './runtime.ts'
+import { balls, emote, ents, me, ride } from './runtime.ts'
 import { get, set, toast } from './store.ts'
 
+export const EMOTES = [{ label: 'Wave', code: Anim.wave }, { label: 'Dance', code: Anim.dance }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }]
 export function playEmote(code: number, ms = 4000) {
+  hopOff()
   emote.code = code
   emote.until = code === Anim.sit || code === Anim.dance ? Infinity : performance.now() + ms
 }
+export function hopOff() {
+  ride.on = false
+  ride.v = 0
+}
+
+/** Hand position and flash as one number, see PhoneBit. */
+const phoneState = (s: ReturnType<typeof get>) =>
+  (!s.phone ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0)
+/** Tells everyone, and our own avatar, what is in our hands. */
+export function syncHands(force = false) {
+  const s = get()
+  const mine = s.players[s.myId]
+  if (!mine) return
+  const phone = phoneState(s)
+  if (!force && mine.hold === s.hold && mine.phone === phone) return
+  set({ players: { ...s.players, [s.myId]: { ...mine, hold: s.hold, phone } } })
+  send({ t: 'hold', item: s.hold, phone })
+}
+
 export function equip(item: ItemId | null) {
-  const next = get().hold === item ? null : item
-  set({ hold: next })
-  send({ t: 'hold', item: next })
+  hopOff()
+  set({ hold: get().hold === item ? null : item, scope: false })
   blip('tap')
 }
-let lastThrow = 0
+export function toggleLight() {
+  const light = !get().light
+  set({ light })
+  blip('tap')
+  if (light && !get().phone) toast('Flash is on. Wave to light up the crowd.')
+}
+/** The concert wave: flash on, phone up. */
+export function waveLight() {
+  set({ light: true })
+  playEmote(Anim.wave, 12000)
+}
+
+/** Offer an item to someone nearby. It leaves the bag once they say yes. */
+export function give(to: string, item: ItemId) {
+  send({ t: 'give', to, item })
+  toast(`Offered your ${ITEMS[item].name.toLowerCase()} to ${get().players[to]?.name}`)
+}
+
+/** Blaster up: the camera moves over the shoulder, the avatar faces the crosshair, and holding fires. */
+export const aiming = () => {
+  const s = get()
+  return s.hold === 'gelBlaster' && !s.phone && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId)
+}
+export const scoped = () => get().scope && aiming()
+export function toggleScope() {
+  if (!aiming()) return
+  set((s) => ({ scope: !s.scope }))
+  blip('tap')
+}
+export const GEL_GRAVITY = 7
+const GEL_SPEED = 30
+const GEL_EVERY = 140
+const AIM_RANGE = 60
+const ray = new THREE.Vector3()
+/** What the crosshair is on: the first player or solid thing along the middle of the view. */
+function target(camera: THREE.Camera): THREE.Vector3 {
+  camera.getWorldDirection(ray)
+  const p = camera.position.clone()
+  // Start level with the avatar, so nothing between it and the camera counts
+  let d = Math.max(0.5, (me.pos.x - p.x) * ray.x + (me.pos.z - p.z) * ray.z)
+  p.addScaledVector(ray, d)
+  for (; d < AIM_RANGE; d += 0.25) {
+    if (solidAt(p.x, p.y, p.z)) break
+    let hit = false
+    for (const e of ents.values()) if (touches(p, e.pos)) hit = true
+    if (hit) break
+    p.addScaledVector(ray, 0.25)
+  }
+  return p
+}
+/** Is this point inside a player standing at `feet`? */
+export const touches = (p: THREE.Vector3, feet: THREE.Vector3) => Math.hypot(feet.x - p.x, feet.z - p.z) < 0.48 && p.y > feet.y && p.y < feet.y + 1.95
+
+let lastShot = 0
+/** One gel ball from the muzzle to the crosshair. Called every frame while the trigger is held. */
+export function fire(camera: THREE.Camera) {
+  const now = performance.now()
+  if (now - lastShot < GEL_EVERY) return
+  lastShot = now
+  const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
+  const p = me.pos.clone().addScaledVector(f, 0.95).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.3)).setY(me.pos.y + 1.45 + Math.sin(me.pose.aim) * 0.7)
+  const v = target(camera).sub(p)
+  const time = Math.max(0.02, v.length() / GEL_SPEED)
+  // The scope is for long shots, so it holds steadier
+  const loose = scoped() ? 0.12 : 0.5
+  const spread = () => (Math.random() - 0.5) * loose
+  v.divideScalar(time)
+  // Lift that cancels the drop on the way there
+  v.y += (GEL_GRAVITY * time) / 2
+  v.add(new THREE.Vector3(spread(), spread(), spread())).clampLength(0, 39)
+  balls.push({ p, v, born: now, mine: true, gel: true, by: '', from: me.id })
+  me.pose.shot = now
+  send({ t: 'throw', p: p.toArray(), v: v.toArray(), gel: true })
+  blip('gel')
+}
+function throwSnowball() {
+  const now = performance.now()
+  if (now - lastShot < 450) return
+  lastShot = now
+  const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
+  const p = me.pos.clone().addScaledVector(f, 0.5).setY(me.pos.y + 1.45)
+  const v = f.multiplyScalar(16).setY(3)
+  balls.push({ p, v, born: now, mine: true, gel: false, by: '', from: me.id })
+  me.pose.kick = now
+  send({ t: 'throw', p: p.toArray(), v: v.toArray() })
+  blip('jump')
+}
 export function useHeld() {
   const item = get().hold
   if (!item) return
-  if (item === 'snowball') {
-    const now = performance.now()
-    if (now - lastThrow < 450) return
-    lastThrow = now
-    const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
-    const p = me.pos.clone().addScaledVector(f, 0.5).setY(me.pos.y + 1.5)
-    const v = f.multiplyScalar(16).setY(3)
-    balls.push({ p, v, born: now, mine: true })
-    me.pose.kick = now
-    send({ t: 'throw', p: p.toArray(), v: v.toArray() })
-    blip('jump')
-    return
+  // The blaster has a trigger instead, see input.fire
+  if (item === 'gelBlaster') return
+  if (item === 'snowball') return throwSnowball()
+  if (RIDES[item]) {
+    if (get().links.some((l) => l.follower === get().myId)) return
+    ride.on = !ride.on
+    ride.v = 0
+    emote.until = 0
+    return blip(ride.on ? 'good' : 'tap')
   }
-  playEmote(item === 'foamHand' ? Anim.cheer : item === 'guitar' ? Anim.dance : Anim.wave, 2200)
+  playEmote(item === 'cocoa' ? Anim.sip : item === 'foamHand' ? Anim.cheer : item === 'guitar' ? Anim.dance : Anim.wave, 2400)
 }
 export function follow(id: string | null) {
   set({ following: id, modal: null })

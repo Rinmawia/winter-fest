@@ -1,167 +1,117 @@
-import { CAPTION_MAX, SNAP_TTL_MS, STAGE, STALLS, CABINETS, PIT_R, TREE, WORLD_R, CATWALK, RAMP } from '@winter-fest/shared'
-import { useEffect, useRef, useState } from 'react'
-import { blip, setMaster } from '../lib/audio.ts'
-import { saveLocal } from '../lib/cookies.ts'
-import { send } from '../lib/net.ts'
-import { cam, capture, ents, me } from '../lib/runtime.ts'
-import { type PhoneApp, type Quality, get, set, toast, useStore } from '../lib/store.ts'
+import { STAGE, STALLS, CABINETS, PIT_R, TREE, WORLD_R, CATWALK, RAMP, ZONE_NAMES } from '@winter-fest/shared'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { EMOTES, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
+import { setMaster } from '../lib/audio.ts'
+import { loadLocal, saveLocal } from '../lib/cookies.ts'
+import { ents, me } from '../lib/runtime.ts'
+import { type PhoneApp, type Quality, set, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
+import { Face } from './Face.tsx'
+import { BagItems } from './Hud.tsx'
 import { Icon, type IconName } from './Icon.tsx'
+import { Camera, Snaps } from './Snap.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
+// These bring the Supabase client with them, which most players never need
+const Shop = lazy(() => import('../portal/Shop.tsx'))
+const Admin = lazy(() => import('../portal/Admin.tsx'))
 
 export function Phone() {
   const app = useStore((s) => s.phone)
   if (!app) return null
-  if (app === 'camera') return <Camera />
+  if (app === 'camera' || app === 'edit') return <Camera />
   return (
     <section className="phone" aria-label="Phone">
-      <div className="phone-screen">
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : <Settings />}
+      <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
+      <div className={`phone-screen on-${app}`}>
+        <StatusBar />
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My shop"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : <Settings />}
+        <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
-      <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
     </section>
   )
 }
 
-function App({ n, label, c, badge, onClick }: { n: IconName; label: string; c: string; badge?: number; onClick: () => void }) {
-  return <button className="app" onClick={onClick}><i style={{ background: c }}><Icon n={n} size={30} />{badge ? <em>{badge}</em> : null}</i>{label}</button>
-}
-
-function Home() {
-  const unread = useStore((s) => s.unreadDm)
-  const fresh = useStore((s) => s.snaps.filter((x) => !s.seenSnaps.includes(x.id) && x.from !== s.me?.name).length)
+function useClock() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 5000)
     return () => clearInterval(t)
   }, [])
+  return now
+}
+function StatusBar() {
+  const now = useClock()
+  const online = useStore((s) => s.conn === 'online')
+  const light = useStore((s) => s.light)
+  return (
+    <div className="status-bar" aria-hidden="true">
+      <span>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: false })}</span>
+      <i className="island">{light && <Icon n="torch" size={13} />}</i>
+      <svg width="56" height="14" viewBox="0 0 56 14" fill="currentColor">
+        {[4, 7, 10, 13].map((h, i) => <rect key={h} x={i * 5} y={13 - h} width="3.4" height={h} rx="1" opacity={online ? 1 : 0.3} />)}
+        <rect x="27" y="1.5" width="23" height="11" rx="3.4" fill="none" stroke="currentColor" strokeWidth="1.4" opacity=".6" /><rect x="29.4" y="3.9" width="15" height="6.2" rx="1.6" /><rect x="51.6" y="5" width="2" height="4" rx="1" opacity=".6" />
+      </svg>
+    </div>
+  )
+}
+
+function App({ n, label, c, badge, onClick, on }: { n: IconName; label: string; c: string; badge?: number; on?: boolean; onClick: () => void }) {
+  return <button className="app" aria-pressed={on} onClick={onClick}><i style={{ background: c }}><Icon n={n} size={30} />{badge ? <em>{badge}</em> : null}</i><span>{label}</span></button>
+}
+
+function Home() {
+  const unread = useStore((s) => s.unreadDm)
+  const fresh = useStore((s) => s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
+  const light = useStore((s) => s.light)
+  const online = useStore((s) => Object.keys(s.players).length)
+  const zone = useStore((s) => s.zone)
+  const now = useClock()
   return (
     <div className="home">
-      <time>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
-      <p>{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+      <Wallpaper />
+      <div className="lock">
+        <p>{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <time>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: false })}</time>
+      </div>
+      <button className="widget" onClick={() => go('map')}><span><b>{ZONE_NAMES[zone]}</b><small>{online === 1 ? 'Just you here' : `${online} people at the fest`}</small></span><Icon n="map" /></button>
       <div className="apps">
-        <App n="camera" label="Camera" c="#ffd166" onClick={() => go('camera')} />
-        <App n="smile" label="Snaps" c="#ff8f3d" badge={fresh} onClick={() => go('snaps')} />
-        <App n="chat" label="Messages" c="#5ff0b0" badge={unread} onClick={() => go('messages')} />
         <App n="map" label="Map" c="#7fd6ff" onClick={() => go('map')} />
         <App n="sky" label="Super chat" c="#ff8fdb" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
         <App n="coin" label="Coins" c="#ffb84d" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
-        <App n="gear" label="Settings" c="#b9c6d3" onClick={() => go('settings')} />
+        <App n="gear" label="Settings" c="#c4d0dc" onClick={() => go('settings')} />
+        <App n="bag" label="Bag" c="#ff9d80" onClick={() => go('bag')} />
+        <App n="smile" label="Poses" c="#ffe08a" onClick={() => go('poses')} />
+        <App n="shop" label="My shop" c="#8fe3a8" onClick={() => go('shop')} />
+        {loadLocal('admin', false) && <App n="shield" label="Admin" c="#b9c6ff" onClick={() => go('admin')} />}
       </div>
+      <div className="dock">
+        <App n="camera" label="Camera" c="#ffd166" onClick={() => go('camera')} />
+        <App n="snaps" label="Snaps" c="#ff8f3d" badge={fresh} onClick={() => go('snaps')} />
+        <App n="chat" label="Messages" c="#5ff0b0" badge={unread} onClick={() => go('messages')} />
+        <App n="torch" label="Flash" c={light ? '#ffffff' : '#3b5573'} on={light} onClick={toggleLight} />
+      </div>
+      {light && <button className="btn primary wave" onClick={() => { go(null); waveLight() }}>Wave with the flash</button>}
     </div>
+  )
+}
+/** The grove at night. */
+function Wallpaper() {
+  const tree = (x: number, y: number, k: number, c: string) => <path key={x} fill={c} d={`M${x} ${y - 70 * k}l${18 * k} ${26 * k}h${-8 * k}l${16 * k} ${24 * k}h${-9 * k}l${17 * k} ${26 * k}h${-68 * k}l${17 * k} ${-26 * k}h${-9 * k}l${16 * k} ${-24 * k}h${-8 * k}z`} />
+  return (
+    <svg className="wallpaper" viewBox="0 0 300 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="300" height="600" fill="#173a5c" />
+      {Array.from({ length: 46 }, (_, i) => <circle key={i} cx={(i * 83) % 300} cy={(i * 137) % 430} r={1 + (i % 3) * 0.7} fill="#fff" opacity={0.3 + (i % 4) * 0.15} />)}
+      <path d="M0 440q80-60 160-20t140-30v210H0z" fill="#24507a" />
+      {[[30, 470, 1], [92, 455, 0.8], [255, 450, 1.1], [205, 462, 0.7]].map(([x, y, k]) => tree(x, y, k, '#12304b'))}
+      <path d="M0 500q90-40 170-8t130-12v120H0z" fill="#dcebf7" />
+      {[[150, 512, 0.9], [276, 528, 0.7], [18, 540, 0.8]].map(([x, y, k]) => tree(x, y, k, '#1f6b50'))}
+    </svg>
   )
 }
 function Bar({ title, children }: { title: string; children?: React.ReactNode }) {
   return <header className="phone-bar"><button aria-label="Back" onClick={() => go('home')}><Icon n="back" /></button><h2>{title}</h2>{children}</header>
 }
-const ago = (ts: number) => {
-  const m = Math.floor((Date.now() - ts) / 60000)
-  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`
-}
-
-function Snaps() {
-  const snaps = useStore((s) => s.snaps)
-  const seen = useStore((s) => s.seenSnaps)
-  const imgs = useStore((s) => s.snapImgs)
-  const [open, setOpen] = useState<number | null>(null)
-  const live = snaps.filter((s) => Date.now() - s.ts < SNAP_TTL_MS).reverse()
-  const snap = live.find((s) => s.id === open)
-  const view = (id: number) => {
-    setOpen(id)
-    if (!(id in imgs)) send({ t: 'snapGet', id })
-    if (!seen.includes(id)) {
-      const seenSnaps = [...seen, id].slice(-200)
-      set({ seenSnaps })
-      saveLocal('seen', seenSnaps)
-    }
-  }
-  if (snap) {
-    const img = imgs[snap.id]
-    return (
-      <button className="snap-view" onClick={() => setOpen(null)} aria-label="Close snap">
-        {img ? <img src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p>{img === null ? 'This snap is gone.' : 'Opening…'}</p>}
-        <span className="snap-from"><b>{snap.from}</b> {ago(snap.ts)}</span>
-        {snap.caption && <span className="snap-caption">{snap.caption}</span>}
-      </button>
-    )
-  }
-  return (
-    <>
-      <Bar title="Snaps"><button aria-label="New snap" onClick={() => go('camera')}><Icon n="camera" /></button></Bar>
-      <ul className="rows">
-        {!live.length && <li className="empty">No snaps yet. Take one of the stage and post it to everyone. Snaps last 24 hours.</li>}
-        {live.map((s) => (
-          <li key={s.id}>
-            <button onClick={() => view(s.id)}>
-              <i className={seen.includes(s.id) ? 'dot seen' : 'dot'} />
-              <span><b>{s.from}</b><small>{s.everyone ? 'To everyone' : 'Just for you'}, {ago(s.ts)}</small></span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-function Camera() {
-  const [shot, setShot] = useState<string | null>(null)
-  const [selfie, setSelfie] = useState(false)
-  const myId = useStore((s) => s.myId)
-  const players = useStore((s) => s.players)
-  const preset = useRef(get().chatTo)
-  const [caption, setCaption] = useState('')
-  const [to, setTo] = useState<string[] | 'all'>(preset.current ? [preset.current] : 'all')
-  useEffect(() => {
-    const pitch = cam.pitch
-    cam.photo = true
-    cam.pitch = 0
-    return () => {
-      if (cam.selfie) cam.yaw += Math.PI
-      cam.photo = cam.selfie = false
-      cam.pitch = pitch
-    }
-  }, [])
-  // Flipping turns the avatar around, so the view you were framing becomes the backdrop
-  useEffect(() => { cam.selfie = selfie }, [selfie])
-  const others = Object.values(players).filter((p) => p.id !== myId)
-  const pick = (id: string) => setTo((t) => (t === 'all' ? [id] : t.includes(id) ? t.filter((x) => x !== id) : [...t, id]))
-  const chosen = to === 'all' ? 'all' : to.filter((id) => players[id])
-
-  if (shot) {
-    const post = () => {
-      send({ t: 'snap', img: shot, caption, to: chosen })
-      blip('good')
-      if (chosen === 'all') toast('Posted to everyone')
-      go(null)
-    }
-    return (
-      <section className="snap-send panel" aria-label="Send snap">
-        <img src={shot} alt="Your snap" />
-        <div>
-          <label className="field"><span>Caption</span><input value={caption} maxLength={CAPTION_MAX} placeholder="Optional" onChange={(e) => setCaption(e.target.value)} /></label>
-          <span className="label">Send to</span>
-          <div className="chips scroll">
-            <button aria-pressed={to === 'all'} onClick={() => setTo('all')}>Everyone</button>
-            {others.map((p) => <button key={p.id} aria-pressed={to !== 'all' && to.includes(p.id)} onClick={() => pick(p.id)}>{p.name}</button>)}
-          </div>
-          <footer><button className="btn" onClick={() => setShot(null)}>Retake</button><button className="btn primary grow" disabled={!chosen.length} onClick={post}>Send snap</button></footer>
-        </div>
-      </section>
-    )
-  }
-  return (
-    <div className="viewfinder">
-      <div className="frame" />
-      <div className="shutter-row">
-        <button className="round" aria-label="Close camera" onClick={() => go('home')}><Icon n="close" /></button>
-        <button className="shutter" aria-label="Take snap" onClick={() => { blip('shutter'); const img = capture.take?.(); if (img) setShot(img) }} />
-        <button className="round" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={() => { cam.yaw += Math.PI; setSelfie(!selfie) }}><Icon n="flip" /></button>
-      </div>
-    </div>
-  )
-}
-
 function Messages() {
   const [to, setTo] = useState<string | null>(null)
   const players = useStore((s) => s.players)
@@ -189,9 +139,30 @@ function Messages() {
         {!others.length && <li className="empty">Nobody else is here yet.</li>}
         {others.map((p) => {
           const last = dms.findLast((l) => l.id === p.id || l.to === p.id)
-          return <li key={p.id}><button onClick={() => setTo(p.id)}><span><b>{p.name}</b><small>{last?.text ?? 'Start a private chat'}</small></span></button></li>
+          return <li key={p.id}><button onClick={() => setTo(p.id)}><Face name={p.name} look={p.look} size={44} /><span><b>{p.name}</b><small>{last?.text ?? 'Start a private chat'}</small></span></button></li>
         })}
       </ul>
+    </>
+  )
+}
+
+function Work({ title, children }: { title: string; children: React.ReactNode }) {
+  return <><Bar title={title} /><div className="work"><Suspense fallback={<p>Loading…</p>}>{children}</Suspense></div></>
+}
+function BagApp() {
+  return <><Bar title="Bag" /><div className="bag-app"><BagItems onClose={() => go(null)} /></div></>
+}
+function Poses() {
+  const strike = (run: () => void) => () => { go(null); run() }
+  return (
+    <>
+      <Bar title="Poses" />
+      <div className="poses">
+        {EMOTES.map((e) => <button key={e.label} className="btn" onClick={strike(() => playEmote(e.code))}>{e.label}</button>)}
+        <button className="btn" onClick={strike(waveLight)}>Wave phone flash</button>
+        <button className="btn" onClick={() => go('camera')}>Take a selfie</button>
+        <p className="hint">Picking a pose puts the phone away. Walk to stop it.</p>
+      </div>
     </>
   )
 }
@@ -246,6 +217,7 @@ function Settings() {
           {(['low', 'high'] as Quality[]).map((q) => <button key={q} aria-pressed={q === quality} onClick={() => { set({ quality: q }); saveLocal('quality', q) }}>{q === 'low' ? 'Smooth' : 'Detailed'}</button>)}
         </div>
         <button className="btn" onClick={() => set({ phase: 'create', phone: null })}>Change avatar</button>
+        <button className="btn" onClick={() => go('admin')}>Admin sign in</button>
         {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => set({ blocked: blocked.filter((b) => b !== id) })}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
       </div>
     </>

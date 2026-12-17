@@ -2,14 +2,21 @@ import type { AvatarLook } from './avatar.ts'
 import type { PackId, ShopMode } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
 import type { ItemId } from './items.ts'
+import type { StallInfo } from './stalls.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
-export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6 } as const
+export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
+
+/** Last code a client may send; keep in step with Anim. */
+export const ANIM_MAX = Anim.sip
+
+/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */
+export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as const
 
 /** x, y, z, heading, animation */
 export type Pos = [number, number, number, number, number]
-export interface PlayerInfo { id: string; name: string; look: AvatarLook; hold: ItemId | null }
+export interface PlayerInfo { id: string; name: string; look: AvatarLook; hold: ItemId | null; phone: number }
 export type LinkKind = 'carry' | 'hands'
 /** The follower's position is derived from the leader's on every client. */
 export interface Link { kind: LinkKind; leader: string; follower: string }
@@ -17,15 +24,21 @@ export interface Link { kind: LinkKind; leader: string; follower: string }
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
 export type Scores = Record<GameId, Score[]>
-export interface SnapMeta { id: number; from: string; caption: string; everyone: boolean; ts: number }
+export interface SnapMeta { id: number; from: string; caption: string; everyone: boolean; ts: number
+  /** Only on your own snaps: how many people opened it, and who it went to. */
+  mine?: { views: number; to: string }
+}
 export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number }
 
 export type ClientMsg =
   | { t: 'hello'; token: string; name: string; look: AvatarLook; p: Pos }
   | { t: 'm'; p: Pos }
   | { t: 'look'; name: string; look: AvatarLook }
-  | { t: 'hold'; item: ItemId | null }
-  | { t: 'throw'; p: [number, number, number]; v: [number, number, number] }
+  | { t: 'hold'; item: ItemId | null; phone: number }
+  | { t: 'throw'; p: [number, number, number]; v: [number, number, number]; gel?: boolean }
+  | { t: 'give'; to: string; item: ItemId }
+  /** Answer to an offer. `has` means it was turned down only because they own one. */
+  | { t: 'take'; from: string; ok: boolean; has?: boolean }
   | { t: 'chat'; text: string; to?: string }
   | { t: 'ask'; kind: LinkKind; to: string }
   | { t: 'answer'; from: string; ok: boolean }
@@ -40,14 +53,16 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stream: string | null; coins: number; wallet: string; shop: ShopMode }
+  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; coins: number; wallet: string; shop: ShopMode }
   | { t: 'full' }
   | { t: 'join'; player: PlayerInfo & { p: Pos } }
   | { t: 'look'; id: string; name: string; look: AvatarLook }
   | { t: 'leave'; id: string }
   | { t: 's'; p: [string, ...Pos][] }
-  | { t: 'hold'; id: string; item: ItemId | null }
-  | { t: 'throw'; id: string; p: [number, number, number]; v: [number, number, number] }
+  | { t: 'hold'; id: string; item: ItemId | null; phone: number }
+  | { t: 'throw'; id: string; p: [number, number, number]; v: [number, number, number]; gel?: boolean }
+  | { t: 'offer'; from: string; item: ItemId }
+  | { t: 'gave'; to: string; item: ItemId }
   | { t: 'chat'; id: string; name: string; text: string; to?: string; toName?: string }
   | { t: 'ask'; from: string; kind: LinkKind }
   | { t: 'link'; link: Link }
@@ -56,6 +71,8 @@ export type ServerMsg =
   | { t: 'unwish'; id: number }
   | { t: 'scores'; game: GameId; top: Score[] }
   | { t: 'snap'; snap: SnapMeta }
+  | { t: 'unsnap'; id: number }
+  | { t: 'snapViews'; id: number; views: number }
   | { t: 'snapImg'; id: number; img: string | null }
   | { t: 'super'; sc: SuperChat }
   | { t: 'unsuper'; id: number }
@@ -64,4 +81,8 @@ export type ServerMsg =
   | { t: 'order'; order: string; key: string; paise: number; coins: number }
   | { t: 'buyFailed' }
   | { t: 'stream'; id: string }
+  | { t: 'stalls'; stalls: StallInfo[] }
+  /** A moderator sent you out. */
+  | { t: 'removed'; banned: boolean }
+  | { t: 'announce'; text: string }
   | { t: 'notice'; text: string }

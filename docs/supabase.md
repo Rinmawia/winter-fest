@@ -1,0 +1,37 @@
+# Business accounts on Supabase
+
+Supabase holds business sign-ins, profiles, products and pictures. Players never sign in, and everything else (coins, snaps, scores, bans) stays in the game server.
+
+It uses the Winter Fest project (`pxfajbngketspvacskeu`). The migration is applied, and the URL and publishable key are in `packages/shared/src/stalls.ts`. Both are public by design, and the access rules protect the data. Never put the secret or `service_role` key in this project.
+
+## Still to set in the dashboard
+
+Under [Authentication, URL Configuration](https://supabase.com/dashboard/project/pxfajbngketspvacskeu/auth/url-configuration) set the Site URL to `https://tlangmi.co/business`, and add these redirect URLs: `https://tlangmi.co/**`, `https://www.tlangmi.co/**` and `http://localhost:5180/**`. Without this the links in sign-up and password emails open the wrong page.
+
+## Changing the tables
+
+Add a new file to `supabase/migrations`, then run `supabase link --project-ref pxfajbngketspvacskeu` once and `supabase db push`.
+
+## Make yourself an admin
+
+Create your account in the My shop app on the phone in the game with the email you want to use, confirm it, then run this in the SQL Editor with your own email:
+
+```sql
+insert into public.admins select id from auth.users where email = 'you@example.com';
+```
+
+Sign in again in My shop, which then offers Admin, or use Settings, Admin sign in. Remove someone with `delete from public.admins where user_id = …`.
+
+## Before real businesses sign up
+
+Supabase's built-in email only reaches members of your Supabase team, and only 2 messages an hour ([docs](https://supabase.com/docs/guides/auth/auth-smtp)). Other people will not get their confirmation or password reset email until you add an email provider under **Authentication, Emails, SMTP Settings**.
+
+## How it fits together
+
+- A new business is pending. An admin approves it in the Admin app and gives it one of the ten stalls.
+- An owner can edit an approved profile without a second review. Suspend it in the Admin app if needed.
+- The game server reads approved stalls once a minute while people are in the fest, and at once when an admin changes one. If Supabase is down, the last list stays up until the server restarts.
+- The contact person, address and review note are visible only to the owner and admins.
+- One business per account, up to 40 products, pictures shrunk to JPEG in the browser.
+
+To use another project, run the migration there, then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` for the web app, `SUPABASE_URL` and `SUPABASE_KEY` for the worker.

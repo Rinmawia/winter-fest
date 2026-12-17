@@ -12,6 +12,8 @@ export const feed = {
   hide: new Set<THREE.Object3D>(),
   /** Set while a side screen is on the cam slot. */
   on: false,
+  /** Set while a side screen is inside the player's view. */
+  seen: true,
   caption: '',
 }
 let last = 0
@@ -28,9 +30,9 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number } {
 }
 
 export function updateFeed(): boolean {
-  if (!feed.on) return false
+  if (!feed.on || !feed.seen) return false
   const now = performance.now()
-  if (now - last < (get().quality === 'high' ? 66 : 200)) return false
+  if (now - last < (get().quality === 'high' ? 100 : 200)) return false
   last = now
   const { ent, name, slot } = currentShot()
   feed.caption = name

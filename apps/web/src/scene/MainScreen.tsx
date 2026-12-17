@@ -190,26 +190,33 @@ function withCard(fn: () => void) {
   hole.material = m
 }
 
+/** Output size of a photo, before it is shrunk for sending. */
+const SHOT_W = 1080
+const SHOT_H = 1920
+
 /** Owns the frame: random cam feed, then the WebGL scene, then the CSS layer behind it. */
 export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElement | null> }) {
   const { gl, scene, camera, size } = useThree()
   const css = useMemo(() => new CSS3DRenderer({ element: cssHost.current! }), [cssHost])
   useEffect(() => css.setSize(size.width, size.height), [css, size])
   useEffect(() => {
-    capture.take = () => {
+    capture.take = (r) => {
+      // Draw once at photo size, whatever the live resolution is
+      const was = gl.getPixelRatio()
+      gl.setPixelRatio(Math.min(3, SHOT_H / r.height))
       withCard(() => gl.render(scene, camera))
       const src = gl.domElement
+      const k = src.width / size.width
       const out = document.createElement('canvas')
-      out.width = 360
-      out.height = 640
-      // Centre crop to portrait
-      const h = Math.min(src.height, (src.width * 16) / 9)
-      const w = (h * 9) / 16
-      out.getContext('2d')!.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, 360, 640)
-      return out.toDataURL('image/jpeg', 0.72)
+      out.width = SHOT_W
+      out.height = SHOT_H
+      out.getContext('2d')!.drawImage(src, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, SHOT_W, SHOT_H)
+      gl.setPixelRatio(was)
+      gl.render(scene, camera)
+      return out
     }
     return () => { capture.take = null }
-  }, [gl, scene, camera])
+  }, [gl, scene, camera, size])
   useFrame(() => {
     if (updateFeed()) {
       withCard(() => {
@@ -223,5 +230,57 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
     gl.render(scene, camera)
     css.render(cssScene, camera)
   }, 1)
+  return null
+}
+
+/** Sharpness to try, best first. 1 is the quality setting's own limit. */
+const STEPS = [1, 0.85, 0.72, 0.6, 0.5]
+/** Watches the frame rate and trades sharpness for smoothness when a device cannot keep up. */
+export function AutoResolution({ max }: { max: number }) {
+  const setDpr = useThree((s) => s.setDpr)
+  const t = useRef({ frames: 0, ms: 0, step: 0, good: 0, floor: STEPS.length - 1, before: 0, useless: 0, bad: -2, off: false })
+  const top = Math.min(max, devicePixelRatio)
+  useEffect(() => {
+    Object.assign(t.current, { step: 0, good: 0, floor: STEPS.length - 1, useless: 0, bad: -2, off: false, frames: 0, ms: 0 })
+    setDpr(top)
+  }, [setDpr, top])
+  useFrame((_, dt) => {
+    const s = t.current
+    // A long gap is a hidden tab or a loading hitch, not a slow device
+    if (s.off || dt > 0.25) return
+    s.frames++
+    s.ms += dt * 1000
+    if (s.ms < 1500) return
+    const fps = (s.frames * 1000) / s.ms
+    s.frames = s.ms = 0
+    const go = (step: number) => {
+      s.step = step
+      s.before = fps
+      setDpr(Math.max(0.6, top * STEPS[step]))
+    }
+    // Fewer pixels that bring no extra frames mean the limit is elsewhere, so give the sharpness back
+    if (s.before) {
+      s.useless = fps < s.before * 1.08 && fps < 52 ? s.useless + 1 : 0
+      s.before = 0
+      if (s.useless >= 2) {
+        s.off = true
+        return setDpr(top)
+      }
+    }
+    if (fps < 52) {
+      s.good = 0
+      // Loading the scene is rough on any device, so one bad moment is not enough
+      if (++s.bad >= 2 && s.step < STEPS.length - 1) {
+        s.bad = 1
+        s.floor = s.step
+        go(s.step + 1)
+      }
+    } else s.bad = Math.min(s.bad, 0)
+    if (fps > 57 && s.step > 0 && ++s.good > 12 && s.step - 1 > s.floor) {
+      s.good = 0
+      go(s.step - 1)
+      s.before = 0
+    }
+  })
   return null
 }

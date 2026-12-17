@@ -1,12 +1,14 @@
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
+import type * as THREE from 'three'
 import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
-import { uiBusy, useStore } from '../lib/store.ts'
+import { cam } from '../lib/runtime.ts'
+import { get, uiBusy, useStore } from '../lib/store.ts'
 import { CameraRig } from './CameraRig.tsx'
 import { Drones } from './Drones.tsx'
 import { Beams, Fire, Lasers, Smoke, Snow, StageLights } from './Effects.tsx'
-import { MainScreen, RenderLoop } from './MainScreen.tsx'
+import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SideScreens } from './SideScreens.tsx'
 import { Snowballs } from './Snowballs.tsx'
@@ -14,6 +16,30 @@ import { Stage } from './Stage.tsx'
 import { Arcade, Christmas, Ground, Pickups, Proximity, Stalls } from './Zones.tsx'
 
 const NIGHT = '#0a1626'
+
+/**
+ * Sky and moon. While you frame a photo the moonlight swings round behind the camera, as a fill light
+ * for selfies and as the flash, so neither needs an extra lamp.
+ */
+function Sky() {
+  const sky = useRef<THREE.HemisphereLight>(null!)
+  const moon = useRef<THREE.DirectionalLight>(null!)
+  useFrame(({ camera }) => {
+    const flash = cam.photo && get().light
+    const fill = cam.photo && (cam.selfie || flash)
+    sky.current.intensity = flash ? 1.8 : 1.45
+    moon.current.intensity = flash ? 2.6 : fill ? 1.6 : 0.9
+    moon.current.color.set(fill ? '#fff1de' : '#bcd2ff')
+    if (fill) camera.getWorldDirection(moon.current.position).multiplyScalar(-50)
+    else moon.current.position.set(-30, 50, 20)
+  }, -1)
+  return (
+    <>
+      <hemisphereLight ref={sky} args={['#c3d3f2', '#34435c', 1.45]} />
+      <directionalLight ref={moon} />
+    </>
+  )
+}
 
 export function World() {
   const quality = useStore((s) => s.quality)
@@ -26,17 +52,15 @@ export function World() {
       <div ref={surface} className="gl-layer">
         <Canvas
           flat
-          dpr={quality === 'high' ? [1, 1.75] : [0.75, 1.25]}
           gl={{ alpha: true, antialias: quality === 'high', powerPreference: 'high-performance' }}
           onPointerMissed={(e) => {
             // A plain click on the world uses whatever is in your hand
-            if (e.type === 'click' && !uiBusy() && (e as PointerEvent).pointerType !== 'touch') useHeld()
+            if (e.type === 'click' && !uiBusy() && !get().phone && (e as PointerEvent).pointerType !== 'touch') useHeld()
           }}
         >
           <color attach="background" args={[NIGHT]} />
           <fog attach="fog" args={[NIGHT, 45, 150]} />
-          <hemisphereLight args={['#c3d3f2', '#34435c', 1.45]} />
-          <directionalLight position={[-30, 50, 20]} color="#bcd2ff" intensity={0.9} />
+          <Sky />
           <mesh position={[-90, 95, -150]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
           <Players />
           <CameraRig />
@@ -57,6 +81,7 @@ export function World() {
           <Snow />
           <Drones />
           <Proximity />
+          <AutoResolution max={quality === 'high' ? 1.5 : 1.1} />
           <RenderLoop cssHost={cssHost} />
         </Canvas>
       </div>

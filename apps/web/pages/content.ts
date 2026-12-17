@@ -29,11 +29,13 @@ interface Page { title: string; lead: string; body: string; dated?: boolean }
 export const PAGES: Record<string, Page> = {
   about: {
     title: 'About Winter Fest',
-    lead: 'Winter Fest is an online night concert you walk around in. It runs in the browser, with nothing to install and no account to make.',
+    lead: 'Winter Fest is an online night concert you walk around in. It runs in the browser, with nothing to install, and you do not need an account to play.',
     body: `
 <p>You make a blocky avatar and join other people on a 3D festival ground. There is a stage with a live video stream, a light and drone show, arcade games, stalls and a Christmas tree for wishes. You can chat, take in-game photos and hang out with friends.</p>
 <h2>What is free and what is paid</h2>
 <p>Coming in, watching the stream, chatting and playing the arcade are free. The one paid extra is a super chat: a short message that the drones write across the virtual sky and that shows on the side screens. Super chats are paid for with coins, at ${coin} a coin. See <a href="/pricing">pricing</a>.</p>
+<h2>Market stalls</h2>
+<p>Businesses can <a href="/business">register</a> in the My shop app on the phone in the game, and show their products at a stall. You deal with them directly. Winter Fest does not take orders or payments for them.</p>
 <h2>What coins are not</h2>
 <p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, and they buy nothing outside Winter Fest. There is no betting here. The arcade is free to play, and its only reward is a place on the high score list.</p>
 <h2>Who runs it</h2>
@@ -69,14 +71,17 @@ ${supers}
 <p>Anyone can walk around for free. If you are under 18, use Winter Fest with the permission of a parent or guardian. Only adults may buy coins, so a parent or guardian has to make the purchase for a minor.</p>
 <h2>How to behave</h2>
 <p>Do not harass people, post hateful, sexual, threatening or illegal content, share other people's private details, advertise without our agreement, cheat, or try to break or overload the service. This covers names, chat, wishes, photos and super chats.</p>
-<p>A filter stars out many offensive words, but it is not perfect. We may remove content that breaks these rules and block people who post it.</p>
+<p>A filter stars out many offensive words, but it is not perfect. We may remove content that breaks these rules, and mute, remove or ban people who post it.</p>
+<h2>Businesses</h2>
+<p>Only register a business you are allowed to act for, and keep its details, products and prices true and lawful. We review a business before it gets a stall and may refuse, move or suspend it. What you put in your profile and product list is shown publicly, except the parts marked as only for us.</p>
+<p>Sales at a stall are between you and the business. We are not a party to them, and coins cannot be used for them.</p>
 <h2>Coins</h2>
 <ul>
 <li>One coin costs ${coin}. Current packs are on the <a href="/pricing">pricing page</a>.</li>
 <li>Coins are a limited right to use paid features inside Winter Fest. They are not money, a deposit, a prepaid payment instrument or a virtual currency you can trade.</li>
 <li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
 <li>Coins cannot be won. The arcade is free and gives no prizes.</li>
-<li>There are no accounts. Coins are tied to the browser you bought them in through a cookie. If you clear it or change device, <a href="/contact">contact us</a> with your payment ID and we will move unspent coins to your new wallet.</li>
+<li>Players have no accounts. Coins are tied to the browser you bought them in through a cookie. If you clear it or change device, <a href="/contact">contact us</a> with your payment ID and we will move unspent coins to your new wallet.</li>
 </ul>
 <h2>Super chats</h2>
 <p>Super chats are public and fly in the order they are bought. We may take one down if it breaks these rules.</p>
@@ -100,28 +105,31 @@ ${supers}
 <ul>
 <li><b>Your avatar.</b> The name and look you choose are kept in a cookie in your browser and shown to other players. You do not have to use your real name.</li>
 <li><b>A random ID.</b> A cookie holds a random code that links this browser to its coins, scores and private photos. We store a scrambled version of it.</li>
-<li><b>What you post.</b> Wishes, super chats, high scores and in-game photos are stored. Chat messages are passed on to players and not stored by us.</li>
+<li><b>What you post.</b> Wishes, super chats, high scores and in-game photos are stored, and so is a record of which players opened a photo. The sender sees only the number. Chat messages are passed on to players and not stored by us.</li>
 <li><b>Purchases.</b> We store the order number, payment ID, amount, time and your coin history. Razorpay collects your contact and payment details. We never see your full card number, UPI PIN or bank password.</li>
+<li><b>Business accounts.</b> If you register a business we store your sign-in email, a scrambled version of your password, the business profile, your products and pictures, and the contact person and address you give us.</li>
+<li><b>Moderation.</b> If someone is muted or banned, we keep the scrambled ID of their browser, the name they used and the date.</li>
 <li><b>Technical data.</b> Our hosting provider, Cloudflare, processes your IP address and request details to deliver and protect the site.</li>
 </ul>
 <p>In-game photos are pictures of the 3D world. Winter Fest does not use your camera, microphone or location.</p>
 <h2>What we use it for</h2>
-<p>To run the game, remember your avatar, deliver coins, answer support requests, prevent abuse and fraud, and keep the records the law asks for. We do not use it for advertising.</p>
+<p>To run the game, remember your avatar, deliver coins, review businesses and show their stalls, answer support requests, prevent abuse and fraud, and keep the records the law asks for. We do not use it for advertising.</p>
 <h2>Who else receives it</h2>
 <ul>
-<li><b>Other players</b> see your name, avatar, movement, public messages, wishes, scores, super chats and the photos you send them.</li>
+<li><b>Other players</b> see your name, avatar, movement, public messages, wishes, scores, super chats and the photos you send them. They can save those photos to their own device.</li>
 <li><b>Razorpay</b> processes payments. See its <a href="https://razorpay.com/privacy-policy/" rel="noopener">privacy policy</a>.</li>
-<li><b>Cloudflare</b> hosts the site and its database.</li>
+<li><b>Cloudflare</b> hosts the site and the game's database.</li>
+<li><b>Supabase</b> stores business accounts, products and pictures, and handles business sign-in. Approved business profiles are public, except the contact person and address.</li>
 <li><b>YouTube (Google)</b> plays the concert video and may set its own cookies. See <a href="https://policies.google.com/privacy" rel="noopener">Google's privacy policy</a>.</li>
 <li><b>Authorities</b>, when the law requires it.</li>
 </ul>
 <p>These companies may process data outside India.</p>
 <h2>How long we keep it</h2>
-<p>Photos stop being available after ${SNAP_TTL_MS / 3_600_000} hours and are then deleted. Wishes, scores and super chats stay until the event is over or you ask us to remove them. Payment records are kept for as long as tax and accounting law requires. Cookies last up to a year, and you can clear them in your browser at any time, but this also removes access to your coins.</p>
+<p>Photos stop being available after ${SNAP_TTL_MS / 3_600_000} hours and are then deleted. Wishes, scores and super chats stay until the event is over or you ask us to remove them. Business accounts stay until you ask us to delete them. Mutes and bans stay until we lift them. Payment records are kept for as long as tax and accounting law requires. Cookies last up to a year, and you can clear them in your browser at any time, but this also removes access to your coins.</p>
 <h2>Children</h2>
 <p>If you are under 18, ask a parent or guardian before using Winter Fest. If a child has shared personal data without permission, tell us and we will delete it.</p>
 <h2>Your rights</h2>
-<p>You can ask us what we hold about you, have it corrected or deleted, withdraw your consent or make a complaint. Write to ${esc(B.contactName)}, who handles privacy complaints, at ${mail}. Include your wallet ID from the coin shop so we can find your data. If you are not satisfied with our answer, you can complain to the Data Protection Board of India.</p>
+<p>You can ask us what we hold about you, have it corrected or deleted, withdraw your consent or make a complaint. Write to ${esc(B.contactName)}, who handles privacy complaints, at ${mail}. Include your wallet ID from the coin shop, or your business sign-in email, so we can find your data. If you are not satisfied with our answer, you can complain to the Data Protection Board of India.</p>
 <h2>Contact</h2>${contact}`,
   },
   refunds: {

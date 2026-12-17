@@ -18,6 +18,11 @@ export function SideScreens() {
   return <><SideScreen side={-1} list={LEFT} /><SideScreen side={1} list={RIGHT} /></>
 }
 const live: Record<string, boolean> = {}
+const inView: Record<string, boolean> = {}
+const look = new THREE.Vector3()
+const to = new THREE.Vector3()
+/** Rough on purpose: near the edge of the view it still counts as seen. */
+const facing = (c: THREE.Camera, p: THREE.Vector3) => c.getWorldDirection(look).dot(to.copy(p).sub(c.position).normalize()) > 0.35
 
 function SideScreen({ side, list }: { side: 1 | -1; list: Slot[] }) {
   const group = useRef<THREE.Group>(null!)
@@ -30,11 +35,13 @@ function SideScreen({ side, list }: { side: 1 | -1; list: Slot[] }) {
     feed.hide.add(g)
     return () => void feed.hide.delete(g)
   }, [])
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const n = Math.floor(serverNow() / SLOT_MS)
     const slot = list[n % list.length]
     live[side] = slot === 'cam'
     feed.on = Boolean(live[1] || live[-1])
+    inView[side] = slot === 'cam' && facing(camera, group.current.position)
+    feed.seen = Boolean(inView[1] || inView[-1])
     cam.current.visible = slot === 'cam'
     // The card is redrawn only when its content changes
     const supers = get().supers

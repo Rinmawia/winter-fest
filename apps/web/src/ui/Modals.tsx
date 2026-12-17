@@ -1,15 +1,16 @@
-import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, paiseFor, rupees } from '@winter-fest/shared'
+import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { follow } from '../lib/actions.ts'
+import { follow, give } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { focusChat } from '../lib/input.ts'
 import { send } from '../lib/net.ts'
-import { input } from '../lib/runtime.ts'
+import { ents, input, me } from '../lib/runtime.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
-import { Icon } from './Icon.tsx'
+import { Face } from './Face.tsx'
+import { Icon, ItemIcon } from './Icon.tsx'
 
 const close = () => set({ modal: null })
 
@@ -19,6 +20,7 @@ export function Modals() {
   if (!modal) return null
   switch (modal.k) {
     case 'player': return <PlayerMenu id={modal.id} />
+    case 'give': return <Give to={modal.to} item={modal.item} />
     case 'stall': return <Stall n={modal.n} />
     case 'wish': return <Wish />
     case 'super': return <Super />
@@ -53,6 +55,7 @@ function PlayerMenu({ id }: { id: string }) {
     <Sheet title={p.name}>
       <div className="menu">
         <button className="btn" onClick={() => follow(id)}>Follow</button>
+        <button className="btn" onClick={() => set({ modal: { k: 'give', to: id } })}>Give an item</button>
         <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>
         <button className="btn" disabled={busy} onClick={() => ask('carry')}>Ask to carry</button>
         <button className="btn" onClick={() => { set({ chatTo: id, chatOpen: true, modal: null }); focusChat() }}>Whisper</button>
@@ -63,12 +66,55 @@ function PlayerMenu({ id }: { id: string }) {
   )
 }
 
+function Give({ to, item }: { to?: string; item?: ItemId }) {
+  const items = useStore((s) => s.items)
+  const players = useStore((s) => s.players)
+  const blocked = useStore((s) => s.blocked)
+  const done = (id: string, i: ItemId) => { give(id, i); close() }
+  if (to) {
+    return (
+      <Sheet title={`Give ${players[to]?.name ?? 'a friend'} something`}>
+        <ul className="gifts">{items.map((i) => <li key={i}><button onClick={() => done(to, i)}><ItemIcon item={i} size={40} /><b>{ITEMS[i].name}</b><small>{keepsCopy(i) ? 'You keep one too' : 'Leaves your bag'}</small></button></li>)}</ul>
+      </Sheet>
+    )
+  }
+  const near = Object.values(players).filter((p) => !blocked.includes(p.id) && ents.has(p.id) && Math.hypot(ents.get(p.id)!.pos.x - me.pos.x, ents.get(p.id)!.pos.z - me.pos.z) < 7.5)
+  return (
+    <Sheet title={`Give your ${ITEMS[item!].name.toLowerCase()}`}>
+      <p>{near.length ? (keepsCopy(item!) ? 'You always have plenty of these, so you keep one too.' : 'It leaves your bag when they take it. You can find another where you got this one.') : 'Nobody is close enough. Walk up to someone and try again.'}</p>
+      {near.length > 0 && <ul className="near">{near.map((p) => <li key={p.id}><button className="btn" onClick={() => done(p.id, item!)}><Face name={p.name} look={p.look} size={32} />{p.name}</button></li>)}</ul>}
+    </Sheet>
+  )
+}
+
 function Stall({ n }: { n: number }) {
+  const s = useStore((x) => x.stalls.find((y) => y.n === n))
+  if (s) {
+    return (
+      <Sheet title={s.name} wide>
+        <div className="stall-top">{s.logo && <img src={s.logo} alt="" />}<p>{s.tagline || `Stall ${n + 1}`}</p></div>
+        {s.about && <p className="stall-about">{s.about}</p>}
+        {s.products.length > 0 && (
+          <ul className="goods">{s.products.map((p) => (
+            <li key={p.id}>{p.img && <img src={p.img} alt="" loading="lazy" />}<div><b>{p.name}</b>{p.about && <small>{p.about}</small>}</div>{p.paise !== null && <b>{rupees(p.paise)}</b>}</li>
+          ))}</ul>
+        )}
+        <div className="reach">
+          {s.phone && <a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, '')}`}>Call</a>}
+          {s.email && <a className="btn" href={`mailto:${s.email}`}>Email</a>}
+          {s.instagram && <a className="btn" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noopener nofollow">Instagram</a>}
+          {s.website && <a className="btn" href={s.website} target="_blank" rel="noopener nofollow">Website</a>}
+        </div>
+        <p className="hint">You deal with the business directly. Winter Fest does not take orders or payments for it.</p>
+      </Sheet>
+    )
+  }
   return (
     <Sheet title={AD_HEADLINE}>
       <p>Stall {n + 1} is open. Put your brand on the sign, hand out items, or run a game here. Drone show and side screen slots are available too.</p>
       <p className="contact">{AD_CONTACT}</p>
       <button className="btn primary" onClick={() => { void navigator.clipboard?.writeText(CONTACT); toast('Contact copied'); close() }}>Copy contact</button>
+      <button className="btn" onClick={() => set({ modal: null, phone: 'shop' })}>Register your business</button>
     </Sheet>
   )
 }

@@ -1,60 +1,165 @@
 import { useFrame } from '@react-three/fiber'
-import { solidAt } from '@winter-fest/shared'
+import { groundAt, solidAt } from '@winter-fest/shared'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { burstAt } from '../lib/audio.ts'
-import { balls, ents, me } from '../lib/runtime.ts'
-import { toast } from '../lib/store.ts'
+import { GEL_GRAVITY, touches } from '../lib/actions.ts'
+import { blip, burstAt } from '../lib/audio.ts'
+import { scoped } from '../lib/actions.ts'
+import { type Ball, type Ent, balls, ents, marks, me } from '../lib/runtime.ts'
+import { GEL_COLORS, get, splat, toast } from '../lib/store.ts'
 
-const MAX = 60
-interface Puff { p: THREE.Vector3; v: THREE.Vector3; life: number }
+const MAX = 320
+let told = -1e9
+const MAX_BLOBS = 140
+const BLOB_MS = 7000
+interface Puff { p: THREE.Vector3; v: THREE.Vector3; life: number; size: number; c: THREE.Color }
+/** Gel that stuck to something. On a player, `p` and `n` are in the body's own space, so it moves along. */
+interface Blob { on: Ent | null; p: THREE.Vector3; n: THREE.Vector3; born: number; size: number; c: THREE.Color }
+const SNOW = new THREE.Color('#f4fbff')
+const GEL = GEL_COLORS.map((c) => new THREE.Color(c))
+const shade = (b: Ball) => Math.floor(b.born / 140) % GEL.length
+const tint = (b: Ball) => (b.gel ? GEL[shade(b)] : SNOW)
+const UP = new THREE.Vector3(0, 1, 0)
+const Z = new THREE.Vector3(0, 0, 1)
 
+function instanced(geo: THREE.BufferGeometry, max: number) {
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), max)
+  for (let i = 0; i < max; i++) m.setColorAt(i, SNOW)
+  m.frustumCulled = false
+  m.count = 0
+  return m
+}
+
+/** Puts a hit on the nearest face of the boxy body. */
+function onBody(e: Ent, hit: THREE.Vector3): Pick<Blob, 'p' | 'n'> {
+  const p = hit.clone().sub(e.pos).applyAxisAngle(UP, -e.ry)
+  const side = Math.abs(p.x) / 0.36 > Math.abs(p.z) / 0.24
+  const n = side ? new THREE.Vector3(Math.sign(p.x) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(p.z) || 1)
+  const head = p.y > 1.42
+  const [w, d] = head ? [0.215, 0.21] : [0.42, 0.2]
+  return { p: new THREE.Vector3(side ? n.x * w : THREE.MathUtils.clamp(p.x, -w + 0.06, w - 0.06), THREE.MathUtils.clamp(p.y, 0.3, 1.78), side ? THREE.MathUtils.clamp(p.z, -0.12, 0.12) : n.z * d), n }
+}
+
+/** Everything in the air: snowballs and gel, where they land, and what they leave behind. */
 export function Snowballs() {
-  const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#f4fbff' }), MAX * 3)
-    m.frustumCulled = false
-    m.count = 0
-    return m
-  }, [])
+  const mesh = useMemo(() => instanced(new THREE.SphereGeometry(0.12, 8, 6), MAX), [])
+  const stuck = useMemo(() => instanced(new THREE.SphereGeometry(0.12, 10, 6), MAX_BLOBS), [])
   const puffs = useMemo<Puff[]>(() => [], [])
+  const blobs = useMemo<Blob[]>(() => [], [])
   const o = useMemo(() => new THREE.Object3D(), [])
+
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
+    const now = performance.now()
+    const { blocked } = get()
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i]
-      b.v.y -= 14 * dt
-      b.p.addScaledVector(b.v, dt)
-      let hit = solidAt(b.p.x, b.p.y, b.p.z) || performance.now() - b.born > 4000
-      const near = (p: THREE.Vector3) => Math.hypot(p.x - b.p.x, p.z - b.p.z) < 0.5 && b.p.y > p.y && b.p.y < p.y + 2
-      if (b.mine) { for (const e of ents.values()) if (near(e.pos)) hit = true }
-      else if (near(me.pos)) {
-        hit = true
-        if (performance.now() - b.born > 60) toast('You got hit by a snowball!')
+      // Short steps, so a fast ball cannot jump past a player between two frames
+      const steps = Math.max(1, Math.ceil((b.v.length() * dt) / 0.25))
+      const h = dt / steps
+      let body: Ent | null = null
+      let wall = now - b.born > 4000
+      for (let k = 0; k < steps && !body && !wall; k++) {
+        b.v.y -= (b.gel ? GEL_GRAVITY : 14) * h
+        b.p.addScaledVector(b.v, h)
+        if (b.from !== me.id && touches(b.p, me.pos)) body = me
+        for (const e of ents.values()) if (e.id !== b.from && !blocked.includes(e.id) && touches(b.p, e.pos)) body = e
+        wall = solidAt(b.p.x, b.p.y, b.p.z)
       }
-      if (!hit) continue
-      burstAt(b.p.x, b.p.y, b.p.z, 0.14, 800, 0.8)
-      for (let k = 0; k < 7; k++) puffs.push({ p: b.p.clone(), v: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(5), life: 0.5 })
+      if (!body && !wall) continue
       balls.splice(i, 1)
+      const c = tint(b)
+      const away = b.v.clone().normalize().negate()
+      burstAt(b.p.x, b.p.y, b.p.z, b.gel ? 0.09 : 0.14, b.gel ? 700 : 800, body ? 0.9 : 0.5)
+      puffs.push({ p: b.p.clone(), v: new THREE.Vector3(), life: 0.16, size: b.gel ? 16 : 10, c })
+      for (let k = 0; k < (b.gel ? 9 : 7); k++)
+        puffs.push({ p: b.p.clone(), v: new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 - 0.1, Math.random() - 0.5).addScaledVector(away, 0.5).multiplyScalar(b.gel ? 4 : 5), life: 0.3 + Math.random() * 0.3, size: 1, c })
+      if (b.gel) {
+        const floor = groundAt(b.p.x, b.p.z, b.p.y + 0.3)
+        const flat = !body && b.p.y - floor < 0.35
+        const on = body ? onBody(body, b.p) : flat ? { p: b.p.clone().setY(floor + 0.02), n: UP } : { p: b.p.clone(), n: away }
+        blobs.push({ on: body, ...on, born: now, size: 0.8 + Math.random() * 0.6, c })
+        if (blobs.length > MAX_BLOBS) blobs.shift()
+      }
+      if (!body) continue
+      body.pose.hit = now
+      if (body === me) {
+        // A burst says it once
+        if (!b.gel || now - told > 4000) toast(b.gel ? `Splat! ${b.by} got you with gel` : `${b.by} hit you with a snowball!`)
+        blip('splat')
+        if (b.gel) told = now
+        if (b.gel) splat(GEL_COLORS[shade(b)])
+      } else if (b.mine) {
+        marks.hit = now
+        blip('mark')
+      }
     }
+
     let n = 0
-    const put = (p: THREE.Vector3, s: number) => {
-      if (n >= MAX * 3) return
+    const put = (p: THREE.Vector3, s: number, c: THREE.Color) => {
+      if (n >= MAX) return
+      mesh.setColorAt(n, c)
       o.position.copy(p)
+      o.quaternion.identity()
       o.scale.setScalar(s)
       o.updateMatrix()
       mesh.setMatrixAt(n++, o.matrix)
     }
-    for (const b of balls) put(b.p, 1)
+    const near = scoped()
+    for (const b of balls) {
+      // A ball just out of the muzzle would fill the scope
+      if (near && b.mine && b.p.distanceToSquared(me.pos) < 36) continue
+      put(b.p, b.gel ? 0.75 : 1, tint(b))
+    }
     for (let i = puffs.length - 1; i >= 0; i--) {
       const p = puffs[i]
       p.life -= dt
-      p.v.y -= 12 * dt
-      p.p.addScaledVector(p.v, dt)
-      if (p.life <= 0) puffs.splice(i, 1)
-      else put(p.p, p.life)
+      if (p.life <= 0) {
+        puffs.splice(i, 1)
+        continue
+      }
+      // The flash swells and is gone in a blink; the drops fall
+      if (p.size > 1) put(p.p, (0.16 - p.life) * p.size, p.c)
+      else {
+        p.v.y -= 12 * dt
+        p.p.addScaledVector(p.v, dt)
+        put(p.p, p.life * 1.1, p.c)
+      }
     }
     mesh.count = n
-    mesh.instanceMatrix.needsUpdate = true
+    if (n) {
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor!.needsUpdate = true
+    }
+
+    let k = 0
+    for (let i = blobs.length - 1; i >= 0; i--) {
+      const b = blobs[i]
+      const age = now - b.born
+      if (age > BLOB_MS || (b.on && b.on !== me && !ents.has(b.on.id))) {
+        blobs.splice(i, 1)
+        continue
+      }
+      if (b.on && !b.on.obj?.visible) continue
+      const s = b.size * Math.min(1, 0.5 + age / 90) * Math.min(1, (BLOB_MS - age) / 1500)
+      o.position.copy(b.p)
+      o.quaternion.setFromUnitVectors(Z, b.n)
+      if (b.on) {
+        o.position.applyAxisAngle(UP, b.on.ry).add(b.on.pos)
+        o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, b.on.ry))
+        // Gel slides down a little before it lets go
+        o.position.y -= (age / BLOB_MS) * 0.12
+      }
+      o.scale.set(s, s * (b.on ? 1 + age / BLOB_MS : 1), s * 0.28)
+      o.updateMatrix()
+      stuck.setColorAt(k, b.c)
+      stuck.setMatrixAt(k++, o.matrix)
+    }
+    stuck.count = k
+    if (k) {
+      stuck.instanceMatrix.needsUpdate = true
+      stuck.instanceColor!.needsUpdate = true
+    }
   })
-  return <primitive object={mesh} />
+  return <><primitive object={mesh} /><primitive object={stuck} /></>
 }

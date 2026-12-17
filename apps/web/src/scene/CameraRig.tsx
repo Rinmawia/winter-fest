@@ -1,53 +1,88 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { solidAt } from '@winter-fest/shared'
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import * as THREE from 'three'
+import { aiming, scoped } from '../lib/actions.ts'
 import { cam, me } from '../lib/runtime.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
+const at = new THREE.Vector3()
+const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
-/** Third person orbit, pulled in by walls. Photo mode is first person or a selfie stick. */
+/** Where the phone is held in a selfie, from the avatar's feet: along its nose, towards its right hand, and up. */
+const HAND = { out: 1.6, side: 0.5, up: 1.82 }
+const SELFIE_FOV = 98
+/** How far the phone can turn in the hand before the body turns with it. */
+const WRIST = 0.42
+/** Turns the lens a little towards the owner, so they stand beside the middle and the fest fills the rest. */
+const TOE_IN = 0.2
+
+/**
+ * Third person orbit, pulled in by walls, and over the right shoulder while aiming, or
+ * from the eye through the scope. Photo mode is
+ * first person, or a selfie that swings around the hand holding the phone.
+ */
 export function CameraRig() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const size = useThree((s) => s.size)
   const dist = useRef(cam.dist)
-  useEffect(() => {
-    // Keep a useful horizontal view on tall phones
-    camera.fov = size.width < size.height ? 72 : 58
-    camera.near = 0.1
-    camera.far = 400
-    camera.updateProjectionMatrix()
-  }, [camera, size])
+  const aim = useRef(0)
+  const scope = useRef(0)
   useFrame((_, dt) => {
+    // Keep a useful horizontal view on tall phones
+    const base = size.width < size.height ? 72 : 58
+    const to = scoped() && !cam.photo ? 1 : 0
+    scope.current += (to - scope.current) * (1 - Math.exp(-18 * dt))
+    if (Math.abs(to - scope.current) < 0.004) scope.current = to
+    const fov = cam.photo && cam.selfie ? SELFIE_FOV : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
+    if (camera.fov !== fov || camera.near !== 0.1) {
+      camera.fov = fov
+      camera.near = 0.1
+      camera.far = 400
+      camera.updateProjectionMatrix()
+    }
     const cp = Math.cos(cam.pitch)
     dir.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp)
     eye.set(me.pos.x, me.pos.y + 1.65, me.pos.z)
+    aim.current += ((aiming() && !cam.photo ? 1 : 0) - aim.current) * (1 - Math.exp(-12 * dt))
     if (cam.photo) {
       if (cam.selfie) {
-        // In front of the avatar, looking back at it
-        camera.position.copy(eye).addScaledVector(dir, -2.3)
-        camera.position.y = Math.max(0.4, camera.position.y)
-        me.ry = cam.yaw + Math.PI
-        camera.lookAt(eye)
+        cam.pitch = Math.max(-0.5, Math.min(0.6, cam.pitch))
+        const off = angle(cam.yaw + Math.PI - me.ry)
+        if (Math.abs(off) > WRIST) me.ry += off - Math.sign(off) * WRIST
+        const sin = Math.sin(me.ry)
+        const cos = Math.cos(me.ry)
+        camera.position.set(me.pos.x + sin * HAND.out - cos * HAND.side, me.pos.y + HAND.up + cam.pitch * 0.4, me.pos.z + cos * HAND.out + sin * HAND.side)
+        const yaw = cam.yaw - TOE_IN
+        const pitch = cam.pitch + 0.14
+        at.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(camera.position)
+        camera.lookAt(at)
       } else {
         camera.position.copy(eye)
         camera.lookAt(eye.sub(dir))
       }
       return
     }
-    let free = cam.dist
-    for (let d = 0.6; d <= cam.dist; d += 0.35) {
+    // Over the shoulder, so the avatar does not stand on the crosshair
+    eye.x += Math.cos(cam.yaw) * 0.72 * aim.current
+    eye.z -= Math.sin(cam.yaw) * 0.72 * aim.current
+    eye.y += 0.12 * aim.current
+    const want = cam.dist + (Math.min(cam.dist, 3.1) - cam.dist) * aim.current
+    let free = want
+    for (let d = 0.6; d <= want; d += 0.35) {
       if (solidAt(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d)) {
         free = Math.max(0.6, d - 0.4)
         break
       }
     }
     // Snap in, ease out
-    dist.current = free < dist.current ? free : dist.current + (free - dist.current) * (1 - Math.exp(-6 * dt))
+    dist.current = free < dist.current ? free + (dist.current - free) * (aim.current > 0.01 ? Math.exp(-14 * dt) : 0) : dist.current + (free - dist.current) * (1 - Math.exp(-6 * dt))
     camera.position.copy(eye).addScaledVector(dir, dist.current)
+    // Through the scope the view is from the avatar's own eye
+    camera.position.lerp(at.set(me.pos.x, me.pos.y + 1.65, me.pos.z), scope.current)
     camera.position.y = Math.max(0.25, camera.position.y)
-    camera.lookAt(eye)
+    camera.lookAt(at.copy(camera.position).sub(dir))
   }, -2)
   return null
 }

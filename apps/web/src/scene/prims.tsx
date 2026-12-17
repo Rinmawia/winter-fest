@@ -1,6 +1,7 @@
 import type { ThreeElements } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /** Blocking kit: every primitive shares one geometry and materials are cached by look. */
 const GEO = {
@@ -30,14 +31,71 @@ export interface PrimProps extends Omit<ThreeElements['mesh'], 'scale' | 'args'>
   /** 0 is lit by the scene, 1 ignores light entirely. */
   glow?: number
 }
+/** True inside a <Bake> whose primitives are already part of its merged mesh. */
+const Baked = createContext(false)
 const prim = (geo: keyof typeof GEO) =>
   function Prim({ s, at, c, glow, ...rest }: PrimProps) {
-    return <mesh geometry={GEO[geo]} material={mat(c, glow)} scale={s} position={at} {...rest} />
+    if (useContext(Baked)) return null
+    return <mesh userData={{ c, glow: glow ?? 0 }} geometry={GEO[geo]} material={mat(c, glow)} scale={s} position={at} {...rest} />
   }
 export const Box = prim('box')
 export const Cyl = prim('cyl')
 export const Cone = prim('cone')
 export const Ball = prim('ball')
+
+/** One material for everything baked: color and glow travel with the vertices. */
+const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+bakedMat.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float glow;\nvarying float vGlow;\nvoid main() {\nvGlow = glow;')
+  s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;\nif (vGlow > .99) diffuseColor.rgb = vec3(0.);')
+}
+
+/**
+ * Merges every primitive inside into a single mesh, so a whole avatar limb or a row of stalls costs
+ * one draw call. Things that move on their own go in a <Live> or a nested <Bake>. Change `k` when the
+ * contents change.
+ */
+export function Bake({ k = '', children }: { k?: string; children: React.ReactNode }) {
+  const root = useRef<THREE.Group>(null!)
+  const [done, setDone] = useState<{ k: string; geo: THREE.BufferGeometry } | null>(null)
+  const ready = done?.k === k
+  useLayoutEffect(() => {
+    if (ready) return
+    root.current.updateWorldMatrix(true, true)
+    const inv = root.current.matrixWorld.clone().invert()
+    const parts: THREE.BufferGeometry[] = []
+    const visit = (o: THREE.Object3D) => {
+      if (o !== root.current && o.userData.live) return
+      if (o instanceof THREE.Mesh && 'c' in o.userData) {
+        const g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld.clone().premultiply(inv))
+        const n = g.attributes.position.count
+        const c = new THREE.Color(o.userData.c as string)
+        const col = new Float32Array(n * 3)
+        for (let i = 0; i < n; i++) c.toArray(col, i * 3)
+        g.deleteAttribute('uv')
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+        g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(o.userData.glow as number), 1))
+        parts.push(g)
+      }
+      o.children.forEach(visit)
+    }
+    visit(root.current)
+    const geo = parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry()
+    parts.forEach((p) => p.dispose())
+    setDone({ k, geo })
+  }, [k, ready])
+  useEffect(() => () => done?.geo.dispose(), [done])
+  return (
+    <group ref={root} userData={{ live: true }}>
+      {ready && done.geo.attributes.position && <mesh geometry={done.geo} material={bakedMat} />}
+      <Baked.Provider value={ready}>{children}</Baked.Provider>
+    </group>
+  )
+}
+export function Live({ children }: { children: React.ReactNode }) {
+  return <group userData={{ live: true }}><Baked.Provider value={false}>{children}</Baked.Provider></group>
+}
 
 export interface Placed { at: V3; s: V3; ry?: number; c?: string }
 /** Many copies of one primitive in a single draw call. */
@@ -100,8 +158,13 @@ export function fitText(g: CanvasRenderingContext2D, text: string, x: number, y:
   lines.forEach((l, i) => g.fillText(l, x, y + (i - (lines.length - 1) / 2) * size * 1.15))
 }
 
+const signs = new Map<string, THREE.Texture>()
 export function Sign({ text, w, h, bg = '#0f1d2b', fg = '#ffb84d', at, ry = 0, sub }: { text: string; sub?: string; w: number; h: number; bg?: string; fg?: string; at: V3; ry?: number }) {
+  // Ten stalls carry the same sign, so they share one picture
   const tex = useMemo(() => {
+    const key = [text, sub, w, h, bg, fg].join('|')
+    const old = signs.get(key)
+    if (old) return old
     const px = 512
     const ph = Math.round((px * h) / w)
     const { g, tex } = makeCanvas(px, ph)
@@ -113,9 +176,9 @@ export function Sign({ text, w, h, bg = '#0f1d2b', fg = '#ffb84d', at, ry = 0, s
       g.fillStyle = '#eef4f7'
       fitText(g, sub, px / 2, ph * 0.82, px * 0.9, ph * 0.26, ph * 0.2, 600)
     }
+    signs.set(key, tex)
     return tex
   }, [text, sub, w, h, bg, fg])
-  useEffect(() => () => tex.dispose(), [tex])
   return (
     <mesh geometry={GEO.plane} position={at} rotation-y={ry} scale={[w, h, 1]}>
       <meshBasicMaterial map={tex} />

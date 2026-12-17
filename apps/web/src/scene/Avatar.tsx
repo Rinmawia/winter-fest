@@ -1,28 +1,33 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, type ItemId } from '@winter-fest/shared'
+import { Anim, type AvatarLook, type ItemId, PhoneBit, RIDES } from '@winter-fest/shared'
 import { useRef } from 'react'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { Pose } from '../lib/runtime.ts'
-import { Ball, Box, Cone, Cyl } from './prims.tsx'
+import { Bake, Ball, Box, Cone, Cyl, Live, makeCanvas } from './prims.tsx'
 
 /** Extra animation codes that only the band uses. */
 export const Band = { guitar: 20, drums: 21, sing: 22, keys: 23 } as const
 
 /** Blocky figure, 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hold: ItemId | null }) {
+export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number }) {
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
   const armL = useRef<THREE.Group>(null!)
   const armR = useRef<THREE.Group>(null!)
   const legL = useRef<THREE.Group>(null!)
   const legR = useRef<THREE.Group>(null!)
+  const hand = useRef<THREE.Group>(null!)
+  const item = useRef<THREE.Group>(null)
+  const mobile = useRef<THREE.Group>(null)
+  const wheels = useRef<THREE.Group>(null)
+  const peace = useRef<THREE.Group>(null!)
   const seed = useRef(Math.random() * 10)
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime + seed.current
     const a = pose.anim
     const s = Math.sin
-    // [armL.x, armR.x, armL.z, armR.z, legL.x, legR.x, body.y, body.yaw, head.x]
+    // [armL.x, armR.x, armL.z, armR.z, legL.x, legR.x, body.y, body.yaw, head.x, head.yaw, head.tilt, leg spread]
     let p = [s(t * 1.6) * 0.04, -s(t * 1.6) * 0.04, 0.06, -0.06, 0, 0, 0, 0, s(t * 0.9) * 0.04]
     if (a === Anim.walk) {
       const w = s(t * 10)
@@ -39,13 +44,42 @@ export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hol
     else if (a === Band.sing) p = [-0.4 + s(t * 2) * 0.6, -2.0, 0.4, 0.35, s(t * 3) * 0.1, -s(t * 3) * 0.1, Math.abs(s(t * 3)) * 0.04, s(t * 1.2) * 0.35, -0.1]
     else if (a === Band.keys) p = [-1.25 + s(t * 9) * 0.12, -1.25 + s(t * 7 + 1) * 0.12, -0.1, 0.1, 0, 0, 0, 0, 0.2 + s(t * 4) * 0.1]
 
-    if (pose.hold && a !== Anim.wave && a !== Anim.cheer && a < 20) p[1] = -1.1 + p[1] * 0.2
+    else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
+    else if (a === Anim.ride && pose.hold === 'skateboard') p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, 0.12 + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16]
+    else if (a === Anim.ride) p = [-0.68, -0.68, -0.1, 0.1, -0.08, 0.28 + s(t * 2) * 0.05, 0.12, 0, 0]
+
+    const riding = a === Anim.ride
+    const ph = pose.phone & 3
+    const light = (pose.phone & PhoneBit.light) !== 0
+    const free = a === Anim.idle || a === Anim.walk || a === Anim.sit || a === Anim.jump
+    if (pose.phone) {
+      // The phone takes the right hand, whatever else is going on
+      if (ph === PhoneBit.selfie) {
+        p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
+        p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
+      } else if (ph === PhoneBit.shoot) { p[0] = p[1] = -1.62; p[2] = -0.42; p[3] = 0.42; p[8] = 0 }
+      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free) { p[0] = -1.05; p[2] = -0.42 } }
+      else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
+      else if (light && free) { p[1] = -1.35; p[3] = -0.05 }
+    } else if (pose.hold && !riding && (free || a === Anim.dance)) {
+      if (pose.hold === 'gelBlaster') {
+        // Both hands on it, cheek to the sights, following the crosshair up and down
+        p[0] = -1.42 - pose.aim; p[1] = -1.5 - pose.aim; p[2] = -0.68; p[3] = 0.2
+        p[7] = a === Anim.dance ? p[7] : 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
+      }
+      else if (pose.hold === 'skateboard') { p[1] = p[1] * 0.3 - 0.12; p[3] = -0.3 }
+      else if (pose.hold === 'scooter') { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
+      else p[1] = -1.1 + p[1] * 0.2
+    }
     if (pose.link === 'carrier') { p[0] = p[1] = -0.35; p[2] = -0.2; p[3] = 0.2 }
     else if (pose.link === 'carried') p = [-1.3, -1.3, -0.1, 0.1, -1.1, -1.1, 0, 0, 0]
     else if (pose.link === 'handL') { p[0] = -0.15; p[2] = 0.5 }
     else if (pose.link === 'handR') { p[1] = -0.15; p[3] = -0.5 }
     const since = performance.now() - pose.kick
     if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
+    const recoil = Math.max(0, 1 - (performance.now() - pose.shot) / 110)
+    const flinch = Math.max(0, 1 - (performance.now() - pose.hit) / 320)
+    p[8] -= flinch * 0.35
 
     const k = 1 - Math.exp(-16 * dt)
     const ease = (cur: number, to: number) => cur + (to - cur) * k
@@ -58,9 +92,26 @@ export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hol
     body.current.position.y = ease(body.current.position.y, p[6])
     body.current.rotation.y = ease(body.current.rotation.y, p[7])
     head.current.rotation.x = ease(head.current.rotation.x, p[8])
+    head.current.rotation.y = ease(head.current.rotation.y, p[9] ?? 0)
+    head.current.rotation.z = ease(head.current.rotation.z, p[10] ?? 0)
+    legL.current.rotation.z = ease(legL.current.rotation.z, p[11] ?? 0)
+    legR.current.rotation.z = ease(legR.current.rotation.z, -(p[11] ?? 0))
+    // Whatever the arm does, the thing in the hand stays upright
+    const aimed = pose.hold === 'gelBlaster' && !pose.phone
+    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
+    hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
+    body.current.rotation.x = -flinch * 0.16
+    // In your own selfie the arm reaches all the way to the lens
+    armR.current.scale.set(pose.hidePhone ? 0.72 : 1, pose.hidePhone ? 2.5 : 1, pose.hidePhone ? 0.72 : 1)
+    if (pose.hidePhone) armR.current.rotation.set(-1.78, 0, -0.2)
+    if (item.current) item.current.visible = !pose.phone && !riding
+    if (mobile.current) mobile.current.visible = !pose.hidePhone
+    if (wheels.current) wheels.current.visible = riding
+    peace.current.visible = ph === PhoneBit.selfie
   })
 
   const { skin, top, bottom, hairColor, outfit } = look
+  const k = JSON.stringify(look)
   const has = (a: string) => look.accessories.includes(a as never)
   const coat = outfit === 'santa' ? '#c81e2b' : top
   const trouser = outfit === 'santa' ? '#c81e2b' : outfit === 'suit' ? '#1b2230' : outfit === 'dress' ? skin : bottom
@@ -82,10 +133,13 @@ export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hol
     </>
   )
   return (
+    <>
+    {hold && RIDES[hold] && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
     <group ref={body}>
-      <group ref={legL} position={[0.13, 0.72, 0]}>{leg}</group>
-      <group ref={legR} position={[-0.13, 0.72, 0]}>{leg}</group>
+      <group ref={legL} position={[0.13, 0.72, 0]}><Bake k={k}>{leg}</Bake></group>
+      <group ref={legR} position={[-0.13, 0.72, 0]}><Bake k={k}>{leg}</Bake></group>
 
+      <Bake k={k}>
       <Box s={[0.52 + bulk, 0.66, 0.3 + bulk]} at={[0, 1.05, 0]} c={outfit === 'suit' ? '#1b2230' : coat} />
       {outfit === 'puffer' && [0.86, 1.05, 1.24].map((y) => <Box key={y} s={[0.63, 0.14, 0.41]} at={[0, y, 0]} c={coat} />)}
       {outfit === 'hoodie' && (<><Box s={[0.46, 0.2, 0.16]} at={[0, 1.34, -0.2]} c={coat} /><Box s={[0.34, 0.16, 0.04]} at={[0, 0.9, 0.175]} c={bottom} /></>)}
@@ -101,13 +155,24 @@ export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hol
         </group>
       ))}
 
-      <group ref={armL} position={[0.35 + bulk / 2, 1.34, 0]}>{arm}</group>
+      </Bake>
+      <group ref={armL} position={[0.35 + bulk / 2, 1.34, 0]}>
+        <Bake k={k}>{arm}</Bake>
+        <group ref={peace} visible={false} position={[0, -0.6, 0]}>
+          <Box s={[0.05, 0.17, 0.06]} at={[0.045, -0.06, 0]} rotation-z={0.25} c={skin} />
+          <Box s={[0.05, 0.17, 0.06]} at={[-0.045, -0.06, 0]} rotation-z={-0.25} c={skin} />
+        </group>
+      </group>
       <group ref={armR} position={[-0.35 - bulk / 2, 1.34, 0]}>
-        {arm}
-        {hold && <group position={[0, -0.56, 0.06]} rotation-x={Math.PI / 2}><HeldItem item={hold} /></group>}
+        <Bake k={k}>{arm}</Bake>
+        <group ref={hand} position={[0, -0.55, 0.02]}>
+          {hold && <group ref={item}><HeldItem item={hold} /></group>}
+          {phone > 0 && <group ref={mobile}><Mobile light={(phone & PhoneBit.light) !== 0} /></group>}
+        </group>
       </group>
 
       <group ref={head} position={[0, 1.4, 0]}>
+        <Bake k={k}>
         <Box s={[0.42, 0.42, 0.4]} at={[0, 0.22, 0]} c={skin} />
         {[0.1, -0.1].map((x) => <Box key={x} s={[0.06, 0.09, 0.02]} at={[x, 0.25, 0.205]} c="#12161c" glow={1} />)}
         <Box s={[0.14, 0.03, 0.02]} at={[0, 0.12, 0.205]} c="#7c2b2b" />
@@ -128,8 +193,10 @@ export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hol
           </group>
         ))}
         {has('headphones') && (<><Box s={[0.48, 0.05, 0.08]} at={[0, 0.46, 0]} c="#1d2530" />{[1, -1].map((x) => <Cyl key={x} s={[0.2, 0.08, 0.2]} at={[x * 0.24, 0.24, 0]} rotation-z={Math.PI / 2} c={top} glow={0.3} />)}</>)}
+        </Bake>
       </group>
     </group>
+    </>
   )
 }
 
@@ -148,17 +215,98 @@ function Hair({ kind, c }: { kind: AvatarLook['hair']; c: string }) {
   }
 }
 
-/** Origin is the grip; +y points away from the arm. */
+const glowTex = (() => {
+  const { g, tex } = makeCanvas(128, 128)
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  r.addColorStop(0, 'rgba(255,255,255,1)')
+  r.addColorStop(0.12, 'rgba(240,248,255,.85)')
+  r.addColorStop(0.4, 'rgba(190,220,255,.22)')
+  r.addColorStop(1, 'rgba(190,220,255,0)')
+  g.fillStyle = r
+  g.fillRect(0, 0, 128, 128)
+  return tex
+})()
+const glowMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+const rayMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(.8, .9, 1., v * v * .16); }',
+})
+const rayGeo = new THREE.CylinderGeometry(0.03, 0.75, 3.2, 14, 1, true).translate(0, -1.6, 0).rotateX(-Math.PI / 2)
+
+/** A phone, held upright. The screen faces its owner (-z) and the flash faces away. */
+function Mobile({ light }: { light: boolean }) {
+  return (
+    <group position={[0, 0.1, 0.04]}>
+      <Bake k="phone">
+        <Box s={[0.2, 0.38, 0.035]} c="#11161e" />
+        <Box s={[0.175, 0.345, 0.01]} at={[0, 0, -0.016]} c="#9fdcff" glow={1} />
+        <Box s={[0.07, 0.07, 0.02]} at={[0.05, 0.12, 0.02]} c="#39465a" />
+        <Box s={[0.03, 0.03, 0.02]} at={[0.05, 0.135, 0.028]} c="#ffffff" glow={1} />
+      </Bake>
+      {light && (
+        <group position={[0.05, 0.135, 0.05]}>
+          <sprite material={glowMat} scale={1} raycast={() => null} renderOrder={6} />
+          <mesh geometry={rayGeo} material={rayMat} raycast={() => null} renderOrder={5} />
+        </group>
+      )}
+    </group>
+  )
+}
+
+/** Wheels on the ground, pointing along +z. */
+function Vehicle({ item }: { item: ItemId }) {
+  const wheel = (x: number, z: number, d: number, w: number) => <Cyl key={`${x}${z}`} s={[d, w, d]} at={[x, d / 2, z]} rotation-z={Math.PI / 2} c="#f2f5f7" />
+  if (item === 'skateboard')
+    return (
+      <>
+        <Box s={[0.3, 0.04, 0.8]} at={[0, 0.115, 0]} c="#e5383b" />
+        <Box s={[0.28, 0.02, 0.78]} at={[0, 0.14, 0]} c="#17202c" />
+        {[1, -1].map((k) => <Box key={k} s={[0.3, 0.04, 0.2]} at={[0, 0.145, k * 0.48]} rotation-x={-k * 0.35} c="#e5383b" />)}
+        {[-0.11, 0.11].flatMap((x) => [-0.28, 0.28].map((z) => wheel(x, z, 0.1, 0.06)))}
+      </>
+    )
+  return (
+    <>
+      <Box s={[0.2, 0.05, 0.85]} at={[0, 0.11, -0.05]} c="#2f6fed" />
+      <Box s={[0.18, 0.02, 0.7]} at={[0, 0.14, -0.08]} c="#17202c" />
+      <Cyl s={[0.05, 0.9, 0.05]} at={[0, 0.55, 0.42]} rotation-x={-0.12} c="#dfe7ee" />
+      <Box s={[0.62, 0.05, 0.05]} at={[0, 1, 0.37]} c="#17202c" />
+      {[1, -1].map((x) => <Box key={x} s={[0.14, 0.07, 0.07]} at={[x * 0.27, 1, 0.37]} c="#ff5dc8" />)}
+      <Box s={[0.1, 0.08, 0.06]} at={[0, 0.86, 0.43]} c="#ffe9a8" glow={1} />
+      {wheel(0, 0.46, 0.18, 0.05)}{wheel(0, -0.45, 0.18, 0.05)}
+    </>
+  )
+}
+
+/** Origin is the grip, +y is up and +z is forward. */
 export function HeldItem({ item }: { item: ItemId }) {
+  return <Bake k={item}><Thing item={item} /></Bake>
+}
+function Thing({ item }: { item: ItemId }) {
   switch (item) {
     case 'glowstick': return <Cyl s={[0.06, 0.6, 0.06]} at={[0, 0.25, 0]} c="#5ff0b0" glow={1} />
     case 'snowball': return <Ball s={[0.2, 0.2, 0.2]} at={[0, 0.06, 0]} c="#f4fbff" glow={0.4} />
     case 'cocoa': return <><Cyl s={[0.15, 0.2, 0.15]} at={[0, 0.06, 0]} c="#d4202e" /><Cyl s={[0.13, 0.02, 0.13]} at={[0, 0.17, 0]} c="#5b3622" /><Ball s={[0.07, 0.05, 0.07]} at={[0.02, 0.19, 0]} c="#ffffff" /></>
-    case 'sparkler': return <><Cyl s={[0.02, 0.5, 0.02]} at={[0, 0.22, 0]} c="#9aa6b2" /><Spark /></>
+    case 'sparkler': return <><Cyl s={[0.02, 0.5, 0.02]} at={[0, 0.22, 0]} c="#9aa6b2" /><Live><Spark /></Live></>
     case 'foamHand': return <><Box s={[0.34, 0.36, 0.14]} at={[0, 0.2, 0]} c="#ffb84d" glow={0.25} /><Box s={[0.1, 0.34, 0.12]} at={[0.06, 0.52, 0]} c="#ffb84d" glow={0.25} /></>
     case 'candyCane': return <>{[0, 1, 2, 3, 4].map((i) => <Cyl key={i} s={[0.07, 0.11, 0.07]} at={[0, i * 0.11, 0]} c={i % 2 ? '#f2f5f7' : '#e5383b'} glow={0.2} />)}<Box s={[0.2, 0.07, 0.07]} at={[0.07, 0.52, 0]} c="#e5383b" glow={0.2} /></>
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
+    case 'gelBlaster': return (
+      <>
+        <Box s={[0.07, 0.2, 0.09]} at={[0, -0.02, 0]} rotation-x={0.25} c="#17202c" />
+        <Box s={[0.11, 0.14, 0.46]} at={[0, 0.13, 0.16]} c="#2f6fed" />
+        <Box s={[0.06, 0.06, 0.3]} at={[0, 0.14, 0.52]} c="#ffb84d" />
+        <Box s={[0.07, 0.15, 0.08]} at={[0, 0.02, 0.32]} c="#17202c" />
+        <Ball s={[0.19, 0.19, 0.19]} at={[0, 0.27, 0.12]} c="#5ff0b0" glow={0.6} />
+        <Box s={[0.09, 0.1, 0.16]} at={[0, 0.12, -0.14]} c="#ffb84d" />
+      </>
+    )
+    // Carried on edge, deck against the leg
+    case 'skateboard': return <group rotation-z={Math.PI / 2} position={[0.02, 0.02, 0.05]}><group position-y={-0.12}><Vehicle item={item} /></group></group>
+    // Wheeled along by its handlebar
+    case 'scooter': return <group position={[0.14, -0.84, -0.32]} scale={0.84}><Vehicle item={item} /></group>
   }
 }
 function Spark() {

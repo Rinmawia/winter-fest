@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, PLAYER_R, STEP, collide, groundAt } from '@winter-fest/shared'
+import { Anim, PLAYER_R, RIDES, STEP, collide, groundAt } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { follow, letGo } from '../lib/actions.ts'
+import { aiming, fire, follow, letGo } from '../lib/actions.ts'
 import { blip, updateListener } from '../lib/audio.ts'
 import { sendMove } from '../lib/net.ts'
-import { type Ent, cam, emote, ents, input, me } from '../lib/runtime.ts'
+import { type Ent, cam, emote, ents, input, me, ride } from '../lib/runtime.ts'
 import { get, set, uiBusy, useStore } from '../lib/store.ts'
 import { Avatar } from './Avatar.tsx'
 import { FONT, makeCanvas, wrap } from './prims.tsx'
@@ -23,10 +23,6 @@ function stepMe(dt: number) {
     const k = input.keys
     x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.stick.x
     z = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) + input.stick.y
-    if (input.look.x || input.look.y) {
-      cam.yaw -= input.look.x * 2.6 * dt
-      cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + input.look.y * 1.7 * dt))
-    }
   }
   const jump = !busy && (input.jump || input.keys.has('Space'))
   input.jump = false
@@ -63,10 +59,23 @@ function stepMe(dt: number) {
     }
   }
   const moving = mag > 0.08
-  if (moving) {
+  // Facing is spoken for while aiming or framing a selfie, so walking turns into sidestepping
+  const aim = aiming()
+  const strafe = aim || (cam.photo && cam.selfie)
+  if (aim) me.ry += angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-22 * dt))
+  me.pose.aim = aim ? -cam.pitch : 0
+  const top = ride.on && s.hold ? RIDES[s.hold] : undefined
+  if (top) {
+    // Wheels roll: they take a moment to get going, carve round corners and coast to a stop
+    const to = moving ? top * mag : 0
+    ride.v += (to - ride.v) * (1 - Math.exp(-(to > ride.v ? 1.9 : 1.5) * dt))
+    if (moving) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-5.5 * dt))
+    me.pos.x += Math.sin(me.ry) * ride.v * dt
+    me.pos.z += Math.cos(me.ry) * ride.v * dt
+  } else if (moving) {
     me.pos.x += Math.sin(dir) * speed * dt
     me.pos.z += Math.cos(dir) * speed * dt
-    me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
+    if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
   }
   if (jump && grounded) {
     vy = 7.6
@@ -74,7 +83,11 @@ function stepMe(dt: number) {
     emote.until = 0
     blip('jump')
   }
+  const wantX = me.pos.x
+  const wantZ = me.pos.z
   collide(me.pos, PLAYER_R)
+  // Running into something kills the speed
+  if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
   vy -= 22 * dt
   me.pos.y += vy * dt
   const floor = groundAt(me.pos.x, me.pos.z, me.pos.y)
@@ -84,7 +97,7 @@ function stepMe(dt: number) {
     vy = 0
     grounded = true
   } else grounded = false
-  me.anim = !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? Anim.walk : Anim.idle
+  me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? Anim.walk : Anim.idle
 }
 
 /** One loop moves everybody: me, then remote players, then whoever is being carried or led. */
@@ -94,6 +107,7 @@ function Simulation() {
     const dt = Math.min(raw, 0.05)
     const { links, players, myId, blocked } = get()
     stepMe(dt)
+    if (input.fire && aiming()) fire(camera)
     const k = 1 - Math.exp(-11 * dt)
     for (const e of ents.values()) {
       const [x, y, z, r, a] = e.to
@@ -130,6 +144,8 @@ function Simulation() {
     for (const e of [me, ...ents.values()]) {
       e.pose.anim = e.anim
       e.pose.hold = players[e.id]?.hold ?? null
+      e.pose.phone = players[e.id]?.phone ?? 0
+      if (e === me) e.pose.hidePhone = cam.photo && cam.selfie
       if (!e.obj) continue
       e.obj.position.copy(e.pos)
       e.obj.rotation.y = e.ry
@@ -205,7 +221,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   if (!info || !ent) return null
   return (
     <group ref={ref}>
-      <Avatar look={info.look} pose={ent.pose} hold={info.hold} />
+      <Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} />
       <mesh rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3} raycast={() => null}>
         <planeGeometry />
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />
@@ -215,7 +231,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           position-y={1}
           visible={false}
           onClick={(e) => {
-            if (e.delta > 8 || uiBusy() || cam.photo) return
+            if (e.delta > 8 || uiBusy() || cam.photo || aiming()) return
             e.stopPropagation()
             set({ modal: { k: 'player', id } })
           }}

@@ -3,10 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview", "typecheck": "tsc -p ." },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p ."
+  },
   "dependencies": {
     "@fontsource-variable/rubik": "^5.0.0",
     "@react-three/fiber": "^9.8.2",
+    "@supabase/supabase-js": "^2.120.1",
     "@winter-fest/shared": "*",
     "partysocket": "^1.3.0",
     "react": "^19.3.1",

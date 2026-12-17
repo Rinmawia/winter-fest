@@ -39,7 +39,7 @@ export function Creator() {
     saveCharacter(me)
     // This tap is the user gesture that lets audio start
     startAudio()
-    set({ me, phase: 'play' })
+    set({ me, phase: 'play', ...(get().wants && { phone: get().wants, wants: null }) })
     if (editing) send({ t: 'look', name: clean, look })
     else connect()
   }
@@ -51,6 +51,7 @@ export function Creator() {
         <header>
           <h1>Winter Fest</h1>
           <p>{editing ? 'Change your look, then head back in.' : saved ? `Welcome back, ${saved.name}. Your avatar is how you left it.` : 'Tonight, live. Make your avatar and come in.'}</p>
+          {get().wants && <p className="note">Go in and your phone opens {get().wants === 'admin' ? 'Admin' : 'My shop'}.</p>}
         </header>
         <div className="creator-scroll">
           <label className="field">

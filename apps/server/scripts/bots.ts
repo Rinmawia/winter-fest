@@ -1,13 +1,17 @@
 /**
  * Fill the festival with wandering players: `npm run bots -- 12`.
- * Bots say yes to carry and hold hands, so you can try both on your own.
+ * Bots say yes to carry, hold hands and gifts, so you can try them on your own.
  */
-import { Anim, PIT_R, type Pos, collide, groundAt } from '@winter-fest/shared'
+import { Anim, type ItemId, PIT_R, type Pos, collide, groundAt } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const count = Number(process.argv[2] ?? 6)
 const NAMES = ['Aspen', 'Juniper', 'Noel', 'Pip', 'Frost', 'Maple', 'Rudy', 'Clove', 'Wren', 'Basil', 'Ivy', 'Kit', 'Sleet', 'Marlow', 'Tansy', 'Bram']
 const LINES = ['this song!!', 'anyone want cocoa?', 'meet me at the tree', 'the drones are so good', 'who is winning at the arcade?', 'merry christmas everyone', 'snowball fight at the plaza', 'louder!!']
+const KITS: { item: ItemId | null; phone: number }[] = [
+  { item: null, phone: 0 }, { item: 'glowstick', phone: 0 }, { item: null, phone: 4 }, { item: 'skateboard', phone: 0 },
+  { item: null, phone: 1 }, { item: 'scooter', phone: 0 }, { item: 'gelBlaster', phone: 0 }, { item: 'sparkler', phone: 0 },
+]
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 for (let i = 0; i < count; i++) {
@@ -21,12 +25,18 @@ for (let i = 0; i < count; i++) {
   bot.handlers.push((m) => {
     bot.log.length = 0
     if (m.t === 'ask') setTimeout(() => bot.send({ t: 'answer', from: m.from, ok: true }), 900)
+    if (m.t === 'offer') setTimeout(() => {
+      bot.send({ t: 'take', from: m.from, ok: true })
+      bot.send({ t: 'hold', item: m.item, phone: 0 })
+    }, 900)
     if (m.t === 'link' && m.link.follower === bot.id) linked = true
     if (m.t === 'unlink' && m.follower === bot.id) linked = false
     if (m.t === 'chat' && m.to === bot.id && m.id !== bot.id) setTimeout(() => bot.send({ t: 'chat', text: 'hey! come find me by the stage', to: m.id }), 1200)
   })
   bot.ready.then(() => {
-    if (i % 2) bot.send({ t: 'hold', item: i % 4 === 1 ? 'glowstick' : 'sparkler' })
+    const kit = KITS[i % KITS.length]
+    if (kit.item || kit.phone) bot.send({ t: 'hold', item: kit.item, phone: kit.phone })
+    const rides = kit.item === 'skateboard' || kit.item === 'scooter'
     setInterval(() => {
       if (linked) return
       const dx = goal.x - body.x
@@ -35,7 +45,7 @@ for (let i = 0; i < count; i++) {
       if (d < 0.5 || pause > 0) {
         if (pause <= 0) {
           pause = rnd(3, 12)
-          anim = [Anim.idle, Anim.dance, Anim.dance, Anim.cheer, Anim.wave][Math.floor(rnd(0, 5))]
+          anim = kit.phone === 4 ? Anim.wave : [Anim.idle, Anim.dance, Anim.dance, Anim.cheer, Anim.wave][Math.floor(rnd(0, 5))]
           if (Math.hypot(body.x, body.z) < PIT_R) ry = Math.atan2(-body.x, -body.z)
         } else if ((pause -= 0.1) <= 0) {
           const a = rnd(-0.2, Math.PI + 0.2)
@@ -44,12 +54,13 @@ for (let i = 0; i < count; i++) {
         }
       } else {
         const before = { x: body.x, z: body.z }
-        body.x += (dx / d) * 0.45
-        body.z += (dz / d) * 0.45
+        const step = Math.min(d, rides ? 0.9 : 0.45)
+        body.x += (dx / d) * step
+        body.z += (dz / d) * step
         collide(body)
         body.y = groundAt(body.x, body.z, body.y)
         ry = Math.atan2(dx, dz)
-        anim = Anim.walk
+        anim = rides ? Anim.ride : Anim.walk
         if (Math.hypot(body.x - before.x, body.z - before.z) < 0.1) goal = { x: body.x, z: body.z }
       }
       bot.send({ t: 'm', p: [body.x, body.y, body.z, ry, anim] as Pos })

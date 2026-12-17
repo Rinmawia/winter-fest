@@ -5,7 +5,7 @@ import type * as THREE from 'three'
 import { ExtrudeGeometry, Shape } from 'three'
 import { newPose } from '../lib/runtime.ts'
 import { Avatar, Band, Guitar } from './Avatar.tsx'
-import { Ball, Box, Cyl, Many, type Placed } from './prims.tsx'
+import { Bake, Ball, Box, Cyl, Live, Many, type Placed } from './prims.tsx'
 
 const DECK = '#1a2433'
 const STEEL = '#3a475a'
@@ -18,6 +18,7 @@ export function Stage() {
   const slope = Math.atan2(STAGE.h, rampLen)
   return (
     <group>
+      <Bake>
       <Box s={[w, STAGE.h, d]} at={[0, STAGE.h / 2, (STAGE.front + STAGE.back) / 2]} c={DECK} />
       <Box s={[w, 0.08, 0.1]} at={[0, STAGE.h - 0.02, STAGE.front + 0.02]} c={EDGE} glow={1} />
       {/* Catwalk into the pit, then the ramp down to the ground */}
@@ -41,6 +42,7 @@ export function Stage() {
           <Box s={[0.35, SIDE_SCREEN.y, 0.35]} at={[x * 2.6, SIDE_SCREEN.y / 2, -0.5]} c={STEEL} />
         </group>
       ))}
+      </Bake>
       <Truss />
       <Speakers />
       <Performers />
@@ -107,11 +109,13 @@ const BAND: { at: [number, number, number]; ry?: number; anim: number; look: Ava
 function Performers() {
   return (
     <group position-y={STAGE.h}>
+      <Bake>
       <Box s={[4.4, 0.6, 3.4]} at={[0, 0.3, -3.4]} c="#26354d" />
-      {BAND.map((b, i) => <Performer key={i} {...b} />)}
       {[-2.6, 2.6].map((x) => <Box key={x} s={[1.2, 0.5, 0.7]} at={[x, 0.25, 3.2]} rotation-x={-0.5} c="#10161f" />)}
       <Box s={[1.5, 1.3, 0.8]} at={[-5.6, 0.65, -1.2]} c="#10161f" />
       <Box s={[1.5, 1.3, 0.8]} at={[6, 0.65, -1.2]} c="#10161f" />
+      </Bake>
+      {BAND.map((b, i) => <Performer key={i} {...b} />)}
     </group>
   )
 }
@@ -121,10 +125,12 @@ function Performer({ at, ry = 0, anim, look, kit }: (typeof BAND)[number]) {
   return (
     <group position={at} rotation-y={ry}>
       <Avatar look={look} pose={pose} hold={null} />
+      <Bake>
       {kit === 'mic' && (<><Cyl s={[0.05, 1.5, 0.05]} at={[0, 0.75, 0.5]} c={STEEL} /><Cyl s={[0.5, 0.05, 0.5]} at={[0, 0.03, 0.5]} c={STEEL} /><Ball s={[0.13, 0.13, 0.13]} at={[0, 1.54, 0.46]} c="#9aa6b2" /></>)}
       {(kit === 'guitar' || kit === 'bass') && <group position={[-0.08, 1, 0.26]} rotation-z={-1.15}><Guitar c={kit === 'guitar' ? '#e5383b' : '#38a3ff'} /></group>}
       {kit === 'drums' && <Drums />}
       {kit === 'keys' && (<><Box s={[1.7, 0.12, 0.5]} at={[0, 0.98, 0.55]} c="#10161f" /><Box s={[1.55, 0.05, 0.28]} at={[0, 1.06, 0.48]} c="#eef4f7" /><Box s={[0.08, 0.95, 0.3]} at={[0.7, 0.48, 0.55]} c={STEEL} /><Box s={[0.08, 0.95, 0.3]} at={[-0.7, 0.48, 0.55]} c={STEEL} /></>)}
+      </Bake>
     </group>
   )
 }
@@ -139,9 +145,9 @@ function Drums() {
       <Cyl s={[1, 0.6, 1]} at={[0, 0.5, 0.25]} rotation-x={Math.PI / 2} c="#e5383b" />
       <Cyl s={[0.9, 0.02, 0.9]} at={[0, 0.5, 0.56]} rotation-x={Math.PI / 2} c="#eef4f7" />
       {[[-0.32, 1.1, 0.2], [0.32, 1.1, 0.2], [-0.75, 0.75, -0.2], [0.8, 0.7, -0.2]].map((p, i) => <Cyl key={i} s={[0.5, 0.32, 0.5]} at={p as [number, number, number]} c="#c2272f" />)}
-      <group ref={cymbals}>
+      <Live><group ref={cymbals}>
         {[[-1, 1.5, 0.2], [1, 1.5, 0.2]].map((p, i) => <Cyl key={i} s={[0.8, 0.03, 0.8]} at={p as [number, number, number]} c="#ffd166" glow={0.3} />)}
-      </group>
+      </group></Live>
       {[-1, 1].map((x) => <Cyl key={x} s={[0.05, 1.5, 0.05]} at={[x, 0.75, 0.2]} c={STEEL} />)}
       <Cyl s={[0.5, 0.5, 0.5]} at={[0, 0.25, -0.75]} c="#10161f" />
     </group>

@@ -6,6 +6,7 @@ A multiplayer night concert in the browser. Walk around as a blocky avatar, watc
 apps/web         React Three Fiber client (Vite)
 apps/server      PartyServer worker, one Cloudflare Durable Object per room
 packages/shared  Message types, constants, world layout and collisions, word filter
+supabase         Tables and access rules for business accounts
 ```
 
 ## Run it
@@ -17,7 +18,7 @@ npm run bots -- 8    # optional, in a second terminal: fills the ground with pla
 npm run dev:lan      # same as dev, and reachable from phones on your Wi-Fi
 ```
 
-Open two tabs to try multiplayer. Bots accept every carry and hold hands request.
+Open two tabs to try multiplayer. Bots accept every carry and hold hands request. The Admin app on the phone can add bots without a second terminal.
 
 Checks: `npm run typecheck`, `npm test`, `npm run test:pay`, and `npm run test:server` while `npm run dev` is running.
 
@@ -25,18 +26,36 @@ Checks: `npm run typecheck`, `npm test`, `npm run test:pay`, and `npm run test:s
 
 | | Desktop | Touch |
 |---|---|---|
-| Move | WASD or arrows, Shift to run | Left joystick |
-| Look | Drag, wheel to zoom | Right joystick, or drag; pinch to zoom |
+| Move | WASD or arrows, Shift to run | Joystick |
+| Look | Drag, wheel to zoom | Drag; pinch to zoom |
 | Jump | Space | Jump button |
 | Interact | E, or click a player | Prompt button, or tap a player |
-| Items | 1 to 5, then F or click to use | Bag, then the item button |
-| Phone, bag, chat | P, B, Enter | Top buttons |
+| Items | 1 to 9, then F or click to use | Bag, then the item button |
+| Gel blaster | Hold the left button or F to fire, drag to aim | Hold the item button or the screen to fire, drag to aim |
+| Blaster scope | Z, right click or the scope button, wheel to zoom | Scope button, pinch to zoom |
+| Skateboard, scooter | F to hop on and off | Item button |
+| Give an item | Click a player, or Give in the bag | Tap a player, or Give in the bag |
+| Phone | P, or the button at the bottom right | Button beside jump |
+| Phone flash | L, or Flash on the phone | Flash on the phone |
+| Bag, chat | B, Enter | Top buttons |
+| Bag and poses on the phone | Bag and Poses apps | Same |
+
+You can keep walking while the phone is open.
+
+## Items and gifts
+
+Items are free toys kept in each player's browser. Glow stick, snowball and cocoa never run out, so giving one shares a copy. Anything else leaves the giver's bag when the other player accepts, and shows up again where it was first found. Coins can never be given.
+
+## Performance
+
+Scenery and avatars are merged into few meshes by `<Bake>` in `apps/web/src/scene/prims.tsx`; wrap anything that moves on its own in `<Live>`. The game lowers its sharpness by itself when the frame rate drops. Phone, Settings, Graphics, Smooth also turns off some lights and snow.
 
 ## Things to change before launch
 
 | What | Where |
 |---|---|
 | Business details on the policy pages | `packages/shared/src/business.ts` |
+| Supabase project | `packages/shared/src/stalls.ts`, see [docs/supabase.md](docs/supabase.md) |
 | Ad contact and text, super chat tiers and coin costs | `packages/shared/src/constants.ts` |
 | Coin price and packs | `packages/shared/src/coins.ts` |
 | Policy page text | `apps/web/pages/content.ts` |
@@ -55,9 +74,24 @@ Coins must stay inside the game: no cash-out, transfers or prizes. Razorpay's te
 
 A paid super chat flies without review, after the word filter. Take one down with `removeSuper`, which also returns its coins.
 
+## Businesses and stalls
+
+Businesses register in the My shop app on the phone in the game, where they also fill in a profile and manage their products. Once approved in the Admin app they get a market stall that players can open. [docs/supabase.md](docs/supabase.md) has the setup steps.
+
 ## Admin
 
-All calls go to `/parties/festival/main` with `Authorization: Bearer <ADMIN_TOKEN>` (the token is `dev` locally).
+Open the phone in the game, then Settings, Admin sign in. Use an admin account from Supabase, or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser.
+
+`/business` and `/admin` are short links: they open the game, and the phone opens that app once you are in. Sign-up and password emails use `/business`.
+
+- **Tools:** up to 40 bot players (wander, crowd the stage, stand still, gel fight), sample shops on any stall, announcements, pausing public chat, the stage video, a free super chat.
+- **Players:** give or take coins, mute, kick, ban. Bans go by browser, so clearing cookies gets around one.
+- **Posts:** remove public snaps, super chats and wishes.
+- **Shops:** approve, reject, suspend, pick a stall. This needs an admin account, not the key.
+
+Bots live in the server's memory and disappear when it restarts. They do not count towards the player limit.
+
+The same things work as calls. They go to `/parties/festival/main` with `Authorization: Bearer <ADMIN_TOKEN>` (the token is `dev` locally).
 
 ```bash
 curl -H "Authorization: Bearer dev" localhost:8790/parties/festival/main
@@ -67,7 +101,7 @@ curl -H "Authorization: Bearer dev" -d '{"action":"coins","id":"WALLET_ID","amou
 curl -H "Authorization: Bearer dev" -d '{"action":"stream","id":"YOUTUBE_ID"}' localhost:8790/parties/festival/main
 ```
 
-Actions: `removeSuper`, `coins` (adds or removes), `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
+Actions, as `{action, id, amount, text, on}`: `bots`, `clearBots`, `botMode`, `testStall`, `refreshStalls`, `testSuper`, `announce`, `chat`, `kick`, `ban`, `unban`, `mute`, `removeSuper`, `coins` (adds or removes), `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
 
 ## Deploy
 
