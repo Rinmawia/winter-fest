@@ -56,7 +56,7 @@ function handle(m: ServerMsg) {
       // The server may have censored the name. Show what others see.
       const mine = players[m.id]
       set({
-        conn: 'online', myId: m.id, players, links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, coins: m.coins, wallet: m.wallet, shop: m.shop,
+        conn: 'online', myId: m.id, players, links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look },
       })
       syncHands()
@@ -197,7 +197,10 @@ function handle(m: ServerMsg) {
     case 'buyFailed':
       return buyFailed()
     case 'stream':
-      set({ stream: m.id, streamState: 'loading' })
+      set({ stream: m.id })
+      return
+    case 'stage':
+      set({ stage: m.stage })
       return
     case 'notice':
       toast(m.text)

@@ -59,12 +59,12 @@ Scenery and avatars are merged into few meshes by `<Bake>` in `apps/web/src/scen
 | Ad contact and text, super chat tiers and coin costs | `packages/shared/src/constants.ts` |
 | Coin price and packs | `packages/shared/src/coins.ts` |
 | Policy page text | `apps/web/pages/content.ts` |
-| Live stream | `VITE_YOUTUBE_ID` in `apps/web/.env`, or live with the admin call below |
+| YouTube channel on the stage | `CHANNEL` in `packages/shared/src/stage.ts` |
 | Drone sequence | `DRONE_SEQUENCE` in `packages/shared/src/constants.ts` |
 | Blocked words | `BLOCKED` in `packages/shared/src/censor.ts` |
 | Stage, stalls and zone positions | `packages/shared/src/world.ts` |
 
-The stream must allow embedding. If it cannot play, the stage shows a Winter Fest card.
+The stage plays the channel's live stream. While it is offline the five latest videos take turns, in step for everyone. The server looks once a minute while people are here, by reading the channel's public pages, so there is no API key. An admin can play any other video and go back to the channel. Videos must allow embedding; if nothing can play, the stage shows a Winter Fest card.
 
 ## Coins and payment
 

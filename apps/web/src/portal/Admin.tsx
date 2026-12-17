@@ -6,7 +6,7 @@ import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.t
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; shop: string; supabase: boolean; stream: string | null; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   players: { id: string; name: string; bot: boolean; muted: boolean; wallet: string; coins: number; x: number; z: number }[]
   bans: { kind: string; name: string; ts: number; wallet: string }[]
@@ -126,7 +126,9 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
       </section>
       <section className="card">
         <h2>Stage and sky</h2>
-        <form className="field" onSubmit={(e) => { const id = line(e); act({ action: 'stream', id }, 'The stage changed for everyone.') }}><span>YouTube link or video ID {o.stream && <i>now {o.stream}</i>}</span><div className="line"><input name="v" aria-label="YouTube link or video ID" placeholder="https://youtube.com/watch?v=…" required /><button className="btn primary">Play</button></div></form>
+        <p>{o.stream ? `Playing a video you picked (${o.stream}).` : o.live ? 'Showing the Mark Events live stream.' : 'Mark Events is not live, so its latest videos are playing.'}</p>
+        {o.stream && <button className="btn" onClick={() => act({ action: 'stream' }, 'The stage follows the channel again.')}>Back to the channel</button>}
+        <form className="field" onSubmit={(e) => { const id = line(e); act({ action: 'stream', id }, 'The stage changed for everyone.') }}><span>Play another YouTube link or video ID</span><div className="line"><input name="v" aria-label="YouTube link or video ID" placeholder="https://youtube.com/watch?v=…" required /><button className="btn primary">Play</button></div></form>
         <form className="field" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'testSuper', text }, 'The drones will write it next.') }}><span>Free test super chat</span><div className="line"><input name="v" aria-label="Super chat text" maxLength={48} required /><button className="btn primary">Fly it</button></div></form>
       </section>
     </div>

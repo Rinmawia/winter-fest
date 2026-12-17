@@ -3,6 +3,7 @@ import type { PackId, ShopMode } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
 import type { ItemId } from './items.ts'
 import type { StallInfo } from './stalls.ts'
+import type { Stage } from './stage.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8 } as const
@@ -53,7 +54,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; coins: number; wallet: string; shop: ShopMode }
+  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode }
   | { t: 'full' }
   | { t: 'join'; player: PlayerInfo & { p: Pos } }
   | { t: 'look'; id: string; name: string; look: AvatarLook }
@@ -80,7 +81,9 @@ export type ServerMsg =
   | { t: 'coins'; coins: number; added?: number; payment?: string }
   | { t: 'order'; order: string; key: string; paise: number; coins: number }
   | { t: 'buyFailed' }
-  | { t: 'stream'; id: string }
+  /** A video an admin picked, or null to go back to the channel. */
+  | { t: 'stream'; id: string | null }
+  | { t: 'stage'; stage: Stage }
   | { t: 'stalls'; stalls: StallInfo[] }
   /** A moderator sent you out. */
   | { t: 'removed'; banned: boolean }

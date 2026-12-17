@@ -1,5 +1,5 @@
 import {
-  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem,
+  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem, type Stage,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadLocal, saveLocal } from './cookies.ts'
@@ -50,7 +50,9 @@ interface State {
   shop: ShopMode
   buying: 'opening' | 'confirming' | null
   receipt: { coins: number; payment?: string } | null
+  /** A video an admin picked. Without one the stage follows the YouTube channel. */
   stream: string | null
+  stage: Stage | null
   streamState: 'loading' | 'playing' | 'error'
   needsTap: boolean
   modal: Modal | null
@@ -91,7 +93,7 @@ function linked(): PhoneApp | null {
 
 export const useStore = create<State>(() => ({
   phase: 'create', conn: 'connecting', me: null, myId: '', players: {}, links: [], lines: [], bubbles: {}, unreadDm: 0, chatOpen: !touch, chatTo: null, asks: [], offers: [],
-  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', buying: null, receipt: null, stream: null, streamState: 'loading', needsTap: false,
+  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), quality: loadLocal<Quality>('quality', touch ? 'low' : 'high'), touch, blocked: [],
 }))

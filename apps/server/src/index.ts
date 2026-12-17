@@ -2,14 +2,15 @@ import { type Connection, type ConnectionContext, Server, type WSMessage, getSer
 import {
   ANIM_MAX, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type GameId, type Link, MAX_PLAYERS, NAME_MAX, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS,
   SPAWN, SUPER_MAX, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, WORLD_R, type Wish,
-  BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook,
+  type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type SupabaseEnv, isAdmin, loadStalls, supabase, testStall } from './stalls.ts'
+import { type YoutubeEnv, loadStage } from './youtube.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 
-interface Env extends RazorpayEnv, SupabaseEnv {
+interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv {
   Festival: DurableObjectNamespace<Festival>
   ADMIN_TOKEN?: string
   /** "true" gives out free coins while there are no Razorpay keys. Only `npm run dev` sets it. */
@@ -39,6 +40,10 @@ const ASK_RANGE = 8
 /** How often stalls are read again while people are here. Admins can do it at once. */
 const STALLS_MS = 60_000
 const ADMIN_MS = 60_000
+/** How often we look whether the YouTube channel went live, while people are here. */
+const STAGE_MS = 60_000
+/** How long a live stream stays up when YouTube stops telling us about it. */
+const STAGE_KEEP_MS = 5 * 60_000
 /** How long after checkout opened we still look for a payment we were not told about. */
 const ORDER_CHECK_MS = 3 * 24 * 60 * 60 * 1000
 
@@ -60,6 +65,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   booked: StallInfo[] = []
   stallsAt = 0
   shownStalls = '[]'
+  /** What the YouTube channel has on. Kept in kv, so the first visitor after a restart has a picture too. */
+  stage: Stage | null = null
+  stageAt = 0
+  liveSeen = 0
   adminOk = new Map<string, number>()
 
   onStart() {
@@ -77,6 +86,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS bans (uid TEXT, kind TEXT, name TEXT, ts INTEGER, PRIMARY KEY (uid, kind))`)
     this.shownStalls = JSON.stringify(this.stalls())
+    this.stage = JSON.parse(this.kv('stage') ?? 'null') as Stage | null
   }
 
   send(c: Connection, m: ServerMsg) {
@@ -120,6 +130,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   tick() {
     this.stepBots()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
+    if (Date.now() - this.stageAt > STAGE_MS) void this.refreshStage()
     const p: [string, ...Pos][] = []
     for (const pl of this.players.values()) {
       if (!pl.dirty) continue
@@ -376,6 +387,22 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return list !== null
   }
 
+  async refreshStage() {
+    this.stageAt = Date.now()
+    const got = await loadStage(this.env)
+    if (!got) return console.error('YouTube did not answer')
+    const { stage, sure } = got
+    if (stage.live) this.liveSeen = Date.now()
+    else if (!sure && this.stage?.live && Date.now() - this.liveSeen < STAGE_KEEP_MS) stage.live = this.stage.live
+    // A failed feed is no reason to forget the videos we know
+    if (!stage.videos.length && this.stage) stage.videos = this.stage.videos
+    const s = JSON.stringify(stage)
+    if (s === JSON.stringify(this.stage)) return
+    this.stage = stage
+    this.put('stage', s)
+    this.all({ t: 'stage', stage })
+  }
+
   async hello(c: Connection, m: Extract<ClientMsg, { t: 'hello' }>) {
     const token = typeof m.token === 'string' && m.token.length >= 16 && m.token.length <= 64 ? m.token : crypto.randomUUID()
     const uid = await hash(token)
@@ -410,7 +437,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '' } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
-      stalls: this.stalls(), stream: this.kv('stream'),
+      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
     })
     this.all({ t: 'join', player: publicPlayer(me) }, me.id)
@@ -593,7 +620,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   overview() {
     return {
-      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream'), chatOff: this.kv('chatOff') !== null,
+      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
       players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, bot: p.bot !== undefined, muted: p.muted, wallet: p.bot ? '' : walletId(p.uid), coins: p.bot ? 0 : this.coins(p.uid), x: p.p[0], z: p.p[2] })),
       bans: this.sql<{ uid: string; kind: string; name: string; ts: number }>`SELECT uid, kind, name, ts FROM bans ORDER BY ts DESC LIMIT 200`.map(({ uid, ...b }) => ({ ...b, wallet: walletId(uid) })),
@@ -652,10 +679,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.all({ t: 'unsnap', id })
         return Response.json({ ok: true })
       case 'stream': {
+        // Without an id the stage goes back to the channel
         const v = String(body.id ?? '')
-        if (!/^[\w-]{11}$/.test(v)) return Response.json({ ok: false, error: 'id must be an 11 character YouTube video id' }, { status: 400 })
+        if (v && !/^[\w-]{11}$/.test(v)) return Response.json({ ok: false, error: 'id must be an 11 character YouTube video id' }, { status: 400 })
         this.put('stream', v)
-        this.all({ t: 'stream', id: v })
+        this.all({ t: 'stream', id: v || null })
         return done
       }
       case 'bots':

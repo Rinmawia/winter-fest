@@ -19,8 +19,6 @@ export const SNAP_TTL_MS = 24 * 60 * 60 * 1000
 export const CONTACT = 'XXXXXXXXXX'
 export const AD_HEADLINE = 'Want to advertise here?'
 export const AD_CONTACT = `Contact ${CONTACT}`
-/** Placeholder stream. Overridden by VITE_YOUTUBE_ID, or live with the admin "stream" action. */
-export const DEFAULT_YOUTUBE_ID = '4xDzrJKXOOY'
 
 /** Suggested prices, in coins. */
 export const SUPER_TIERS = [

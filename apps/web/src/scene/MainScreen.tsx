@@ -1,9 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { DEFAULT_YOUTUBE_ID, MAIN_SCREEN, streamGain } from '@winter-fest/shared'
-import { useEffect, useMemo, useRef } from 'react'
+import { CHANNEL, MAIN_SCREEN, stageNow, streamGain } from '@winter-fest/shared'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
-import { capture, me } from '../lib/runtime.ts'
+import { capture, me, serverNow } from '../lib/runtime.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
@@ -27,6 +27,7 @@ interface YTPlayer {
   isMuted(): boolean
   getVolume(): number
   setVolume(n: number): void
+  seekTo(s: number, ahead: boolean): void
   destroy(): void
 }
 interface YTApi {
@@ -65,10 +66,31 @@ export function unlockStream() {
   if (streamGain(me.pos.x, me.pos.z) < 0.2) toast('Sound is on. Walk up to the stage to hear it.')
 }
 
+/** An admin's pick, else whatever the channel has on now. Checked every second, as recorded videos take turns. */
+function useProgramme(broken: string[]) {
+  const pick = useStore((s) => s.stream)
+  const stage = useStore((s) => s.stage)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+  if (pick) return { id: pick, live: true }
+  const now = stageNow(stage, serverNow(), broken)
+  return now && { id: now.id, live: now.at === null }
+}
+
 export function MainScreen() {
-  const override = useStore((s) => s.stream)
+  const [broken, setBroken] = useState<string[]>([])
+  const [retry, setRetry] = useState(0)
+  const fails = useRef({ id: null as string | null, n: 0, at: 0 })
+  const on = useProgramme(broken)
+  const onAir = useStore((s) => s.stage?.live)
+  // A new stream is a new chance for videos that failed
+  useEffect(() => setBroken([]), [onAir])
   const down = useStore((s) => s.streamState !== 'playing')
-  const id = override ?? (import.meta.env.VITE_YOUTUBE_ID || DEFAULT_YOUTUBE_ID)
+  const id = on?.id ?? null
+  const live = on?.live ?? true
   const ref = useRef<THREE.Mesh>(null!)
 
   useEffect(() => {
@@ -88,7 +110,9 @@ export function MainScreen() {
     frame.title = 'Live stream'
     frame.tabIndex = -1
     frame.style.border = '0'
-    frame.src = `https://www.youtube.com/embed/${id}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&origin=${encodeURIComponent(location.origin)}`
+    // Before the server knows the channel, YouTube's own list of its uploads will do
+    const at = live ? null : stageNow(get().stage, serverNow(), broken)?.at
+    frame.src = `https://www.youtube.com/embed/${id ?? 'videoseries'}?${id ? '' : `list=UU${CHANNEL.id.slice(2)}&`}${at ? `start=${at}&` : ''}enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&origin=${encodeURIComponent(location.origin)}`
     const obj = new CSS3DObject(frame)
     obj.position.set(0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.02)
     obj.scale.setScalar(MAIN_SCREEN.w / PX)
@@ -97,6 +121,18 @@ export function MainScreen() {
     let mine: YTPlayer | null = null
     unmutedAt = 0
     const fail = (why: unknown) => { if (gone) return; console.warn("Stream unavailable", id, why); set({ streamState: 'error' }) }
+    /** 5 is a hiccup in YouTube's player, so try again, then rest the video for a minute. Other codes mean it cannot be shown here. */
+    const trouble = (code: number) => {
+      if (gone) return
+      fail(code)
+      const f = fails.current
+      if (f.id !== id || Date.now() - f.at > 60_000) Object.assign(f, { id, n: 0 })
+      f.at = Date.now()
+      if (code === 5 && f.n++ < 3) return void setTimeout(() => { if (!gone) setRetry((n) => n + 1) }, 2000)
+      if (!id) return
+      setBroken((b) => [...b, id])
+      if (code === 5) setTimeout(() => setBroken((b) => b.filter((x) => x !== id)), 60_000)
+    }
     loadApi().then((YT) => {
       if (gone) return
       mine = new YT.Player(frame, {
@@ -116,13 +152,17 @@ export function MainScreen() {
               unmutedAt = Date.now()
               applied = -1
               player?.unMute()
+            } else if (data === 0 && (get().stream || !live)) {
+              // The same video again: from the top, or wherever the shared clock is
+              player?.seekTo((get().stream ? 0 : stageNow(get().stage, serverNow(), broken)?.at) ?? 0, true)
+              player?.playVideo()
             } else if (data === 2 && Date.now() - unmutedAt < 2500) {
               player?.mute()
               player?.playVideo()
               set({ needsTap: true })
             }
           },
-          onError: (e) => fail(e.data),
+          onError: (e) => trouble(e.data),
         },
       })
     }, fail)
@@ -133,7 +173,7 @@ export function MainScreen() {
       frame.remove()
       cssScene.remove(obj)
     }
-  }, [id])
+  }, [id, live, retry])
 
   const acc = useRef(0)
   useFrame(({ camera }, dt) => {
