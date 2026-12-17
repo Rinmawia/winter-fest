@@ -1,5 +1,6 @@
 /** End-to-end check of the realtime server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
+import { fromEntry } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -9,23 +10,29 @@ const admin = (body?: object, token = 'dev') =>
   fetch(`http://${HOST}/parties/festival/main`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) })
 
 const tokenB = crypto.randomUUID()
-const a = new TestPlayer('Ada', [0, 0, 40, 0, 0])
+const tokenA = crypto.randomUUID()
+const a = new TestPlayer('Ada', [0, 0, 40, 0, 0], tokenA)
 await a.ready
 const b = new TestPlayer('Shit Bo', [2, 0, 40, 0, 0], tokenB)
 await b.ready
 const c = new TestPlayer('Cy', [40, 0, 40, 0, 0])
 await c.ready
-assert.equal((await a.wait('join', (m) => m.player.id === b.id)).player.name, '**** Bo')
+assert.equal((await a.wait('join', (m) => m.p[1] === b.id)).p[2], '**** Bo')
 ok('join is announced and names are censored')
 
-a.send({ t: 'm', p: [1, 0, 39, 0.5, 1] })
-const s = await b.wait('s', (m) => m.p.some((p) => p[0] === a.id))
-assert.deepEqual(s.p.find((p) => p[0] === a.id), [a.id, 1, 0, 39, 0.5, 1])
-a.send({ t: 'm', p: [9999, 0, 0, 0, 0] })
-ok('positions are broadcast')
+a.move([1, 0, 39, 0.5, 1])
+await wait(300)
+const [x, y, z, , anim] = b.at.get(a.n)!
+assert.deepEqual([x, z, anim], [1, 39, 1])
+assert.ok(Math.abs(y) < 0.02)
+a.move([80, 0, 0, 0, 0])
+await wait(300)
+assert.equal(b.at.get(a.n)![0], 1)
+ok('positions are broadcast, and stay on the ground')
 
 a.send({ t: 'chat', text: 'oh fuck  hello' })
 assert.equal((await c.wait('chat')).text, 'oh **** hello')
+await wait(1000)
 a.send({ t: 'chat', text: 'secret', to: b.id })
 assert.equal((await b.wait('chat', (m) => !!m.to)).text, 'secret')
 await wait(200)
@@ -49,10 +56,10 @@ b.send({ t: 'take', from: a.id, ok: false, has: true })
 assert.match((await a.wait('notice')).text, /already has/)
 ok('gifts need someone close by who accepts')
 
-a.send({ t: 'throw', p: [30, 1, 0], v: [1, 0, 0], gel: true })
-a.send({ t: 'throw', p: [1, 1, 39], v: [0, 1, 20], gel: true })
-const shot = await b.wait('throw')
-assert.deepEqual([shot.p[0], shot.gel], [1, true])
+a.throw({ p: [30, 1, 0], v: [1, 0, 0], gel: true })
+a.throw({ p: [1, 1, 39], v: [0, 1, 20], gel: true })
+await wait(300)
+assert.deepEqual(b.shots, [{ n: a.n, p: [1, 1, 39], v: [0, 1, 20], gel: true }])
 ok('gel and snowballs only start next to the thrower')
 
 b.send({ t: 'answer', from: a.id, ok: true })
@@ -77,7 +84,7 @@ a.send({ t: 'snap', img, caption: 'just us', to: [b.id] })
 const snap = (await b.wait('snap')).snap
 c.send({ t: 'snapGet', id: snap.id })
 assert.equal((await c.wait('snapImg')).img, null)
-assert.deepEqual((await a.wait('snap')).snap.mine, { views: 0, to: b.welcome.players.find((p) => p.id === b.id)!.name })
+assert.deepEqual((await a.wait('snap')).snap.mine, { views: 0, to: '**** Bo', replies: [] })
 for (let i = 0; i < 2; i++) {
   b.send({ t: 'snapGet', id: snap.id })
   assert.equal((await b.wait('snapImg')).img, img)
@@ -90,6 +97,16 @@ a.send({ t: 'snap', img: 'data:text/html;base64,AAAA', caption: '', to: 'all' })
 await wait(150)
 assert.ok(!c.log.some((m) => m.t === 'snap'))
 ok('private snaps only open for their recipients, and views count each person once')
+
+b.send({ t: 'snapReply', id: snap.id, text: 'love this shit' })
+const answer = await a.wait('snapReply')
+assert.deepEqual([answer.id, answer.reply.from, answer.reply.text, answer.reply.pid], [snap.id, '**** Bo', 'love this ****', b.id])
+c.send({ t: 'snapReply', id: snap.id, text: 'let me in' })
+assert.match((await c.wait('notice')).text, /gone/)
+a.send({ t: 'snapReply', id: snap.id, text: 'my own' })
+await a.wait('notice', (m) => /gone/.test(m.text))
+assert.ok(!c.log.some((m) => m.t === 'snapReply'))
+ok('replies to a snap reach only the person who posted it')
 
 a.send({ t: 'wish', text: 'snow tomorrow', color: '#ffd166' })
 const wish = (await b.wait('wish')).wish
@@ -132,19 +149,24 @@ const b2 = new TestPlayer('Bo', [0, 0, 40, 0, 0], tokenB)
 await b2.ready
 assert.ok(b2.welcome.snaps.some((x) => x.id === snap.id))
 ok('a returning player still has their private snaps')
+const a2 = new TestPlayer('Ada', [0, 0, 40, 0, 0], tokenA)
+await a2.ready
+assert.deepEqual(a2.welcome.snaps.find((x) => x.id === snap.id)!.mine!.replies.map((r) => [r.text, r.pid]), [['love this ****', b2.id]])
+a2.close()
+ok('replies are still there after coming back')
 
 const act = async (body: object) => (await (await admin(body)).json()) as { ok: boolean }
-interface Seen { bots: number; players: { id: string; name: string; bot: boolean; muted: boolean; wallet: string }[]; bans: { wallet: string }[] }
+interface Seen { bots: number; players: { id: string; name: string; muted: boolean; wallet: string }[]; bans: { wallet: string }[] }
 const look = async () => (await (await admin()).json()) as Seen
 await act({ action: 'clearBots' })
 await wait(100)
 a.log.length = 0
 await act({ action: 'botMode', id: 'still' })
 await act({ action: 'bots', amount: 3 })
-const bot = (await a.wait('join')).player
+const { info: bot, p: botAt } = fromEntry((await a.wait('join')).p)
 assert.equal((await look()).bots, 3)
-a.send({ t: 'm', p: [...bot.p.slice(0, 3), 0, 0] as [number, number, number, number, number] })
-await wait(100)
+a.move([botAt[0], botAt[1], botAt[2], 0, 0])
+await wait(250)
 a.send({ t: 'give', to: bot.id, item: 'cocoa' })
 assert.equal((await a.wait('gave')).to, bot.id)
 a.send({ t: 'ask', kind: 'hands', to: bot.id })
@@ -152,7 +174,9 @@ assert.equal((await a.wait('link')).link.follower, bot.id)
 a.send({ t: 'unlink' })
 await a.wait('unlink')
 await act({ action: 'botMode', id: 'fight' })
-assert.equal((await a.wait('throw')).gel, true)
+a.shots.length = 0
+await wait(3000)
+assert.ok(a.shots.some((s) => s.n === bot.n && s.gel))
 await act({ action: 'botMode', id: 'wander' })
 await act({ action: 'clearBots' })
 await a.wait('leave', (m) => m.id === bot.id)
@@ -172,16 +196,19 @@ ok('admins can fill stalls, announce and test the drones')
 
 c.log.length = 0
 await act({ action: 'chat', on: false })
+await wait(1000)
 a.send({ t: 'chat', text: 'anyone there' })
 await a.wait('notice', (m) => /paused/.test(m.text))
 await act({ action: 'chat', on: true })
 await act({ action: 'mute', id: a.id })
+await wait(1000)
 a.send({ t: 'chat', text: 'muted words' })
 await a.wait('notice', (m) => /muted/.test(m.text))
 a.send({ t: 'wish', text: 'muted wish', color: '#ffd166' })
 await wait(150)
 assert.ok(!c.log.some((m) => m.t === 'chat' || m.t === 'wish'))
 await act({ action: 'mute', id: a.id, on: false })
+await wait(1000)
 a.send({ t: 'chat', text: 'back again' })
 assert.equal((await c.wait('chat')).text, 'back again')
 ok('chat can be paused and players muted')

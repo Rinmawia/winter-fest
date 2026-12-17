@@ -6,9 +6,10 @@ import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.t
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; shards: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
-  players: { id: string; name: string; bot: boolean; muted: boolean; wallet: string; coins: number; x: number; z: number }[]
+  /** The first hundred that match the search. */
+  players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
   bans: { kind: string; name: string; ts: number; wallet: string }[]
   wishes: Row[]
   snaps: { id: number; name: string; caption: string; ts: number }[]
@@ -52,18 +53,19 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
   const [offline, setOffline] = useState(false)
   const [tab, setTab] = useState<(typeof TABS)[number]>('Tools')
   const { busy, run, note } = useTask()
+  const [q, setQ] = useState('')
   const tok = useRef(token)
   tok.current = token
   const call = useCallback((path: string, init?: RequestInit) => fetch(API + path, { ...init, headers: { authorization: `Bearer ${tok.current}` } }), [])
   const load = useCallback(async () => {
-    const r = await call('').catch(() => null)
+    const r = await call(q ? `?q=${encodeURIComponent(q)}` : '').catch(() => null)
     setOffline(!r || (!r.ok && r.status !== 401))
     if (r?.status === 401) setO('denied')
     else if (r?.ok) {
       setO(await r.json() as Overview)
       saveLocal('admin', true)
     }
-  }, [call])
+  }, [call, q])
   useEffect(() => {
     void load()
     const t = setInterval(() => { if (!document.hidden) void load() }, 4000)
@@ -80,11 +82,11 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
   if (!o) return <p>{offline ? 'The game server is not answering. Trying again…' : 'Loading…'}</p>
   return (
     <>
-      <p>{o.online} {o.online === 1 ? 'player' : 'players'} here{o.bots > 0 && `, plus ${o.bots} ${o.bots === 1 ? 'bot' : 'bots'}`}.{offline && ' The server stopped answering, so this may be old.'}</p>
+      <p>{o.online} {o.online === 1 ? 'player' : 'players'} here, room for {o.places.toLocaleString('en-IN')}{o.bots > 0 && `, plus ${o.bots} ${o.bots === 1 ? 'bot' : 'bots'}`}.{offline && ' The server stopped answering, so this may be old.'}</p>
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
-        {tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
+        {tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>
@@ -135,13 +137,15 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
   )
 }
 
-function Players({ o, act }: { o: Overview; act: Act }) {
-  const people = o.players.filter((p) => !p.bot)
+function Players({ o, act, q, setQ }: { o: Overview; act: Act; q: string; setQ: (q: string) => void }) {
+  const people = o.players
   return (
     <>
       <section className="card">
         <h2>In the fest now</h2>
-        {!people.length && <p className="small">Nobody is here. Bots are not listed.</p>}
+        {(o.online > 8 || q) && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" aria-label="Search players by name" />}
+        {!people.length && <p className="small">{q ? 'Nobody here has that name.' : 'Nobody is here. Bots are not listed.'}</p>}
+        {o.found > people.length && <p className="small">Showing {people.length} of {o.found}. Search to find someone.</p>}
         <ul className="list">{people.map((p) => (
           <li key={p.id}><div><b>{p.name}</b>{p.muted && <em>Muted</em>}<small>Wallet {p.wallet}, {p.coins} coins</small></div>
             <div className="acts">

@@ -130,6 +130,16 @@ export function makeCanvas(w: number, h: number, read = false) {
   tex.colorSpace = THREE.SRGBColorSpace
   return { canvas, g, tex }
 }
+/** The soft spot under everybody's feet. */
+export const shadowTex = (() => {
+  const { g, tex } = makeCanvas(64, 64)
+  const r = g.createRadialGradient(32, 32, 4, 32, 32, 31)
+  r.addColorStop(0, 'rgba(0,0,0,.6)')
+  r.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = r
+  g.fillRect(0, 0, 64, 64)
+  return tex
+})()
 /** Word-wrap for the current font. */
 export function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] {
   const lines: string[] = []

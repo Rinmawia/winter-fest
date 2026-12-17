@@ -1,10 +1,10 @@
-import { type ClientMsg, ITEMS, PARTY, type Pos, ROOM, type ServerMsg, keepsCopy } from '@winter-fest/shared'
+import { type ClientMsg, ITEMS, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
 import { hopOff, syncHands } from './actions.ts'
 import { blip } from './audio.ts'
 import { getToken } from './cookies.ts'
-import { balls, ents, makeEnt, me, syncClock } from './runtime.ts'
+import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { addLine, announce, dropItem, get, set, toast, useStore } from './store.ts'
 
@@ -16,31 +16,87 @@ export function send(m: ClientMsg) {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
 }
 const r2 = (n: number) => Math.round(n * 100) / 100
+/** Gel and snowballs go out as binary, like positions. */
+export function sendShot(p: THREE.Vector3, v: THREE.Vector3, gel: boolean) {
+  if (ws?.readyState !== WebSocket.OPEN) return
+  const out = new DataView(new ArrayBuffer(SHOT_BYTES))
+  packShot(out, 0, { p: [p.x, p.y, p.z], v: [v.x, v.y, v.z], gel })
+  ws.send(out.buffer)
+}
 const myPos = (): Pos => [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.ry), me.anim]
 
-/** Called every frame; sends at most 12 times a second, and only when something changed. */
+/** Called every frame; sends at most five times a second, and only when something changed. */
 export function sendMove(now: number) {
-  if (now - lastAt < 80) return
+  if (now - lastAt < MOVE_MS || ws?.readyState !== WebSocket.OPEN) return
   const p = myPos()
   const k = p.join()
   if (k === lastSent) return
   lastAt = now
   lastSent = k
-  send({ t: 'm', p })
+  const out = new DataView(new ArrayBuffer(POS_BYTES))
+  packPos(out, 0, p)
+  ws.send(out.buffer)
 }
 
 export function connect() {
   if (ws) return
   useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light) syncHands() })
   ws = new PartySocket({ host: import.meta.env.VITE_PARTY_HOST || location.host, party: PARTY, room: ROOM, maxEnqueuedMessages: 0 })
+  ws.binaryType = 'arraybuffer'
+  // Someone who stands still has nothing to say, and silent connections are closed
+  setInterval(() => { if (ws?.readyState === WebSocket.OPEN) ws.send(new Uint8Array(1)) }, 25_000)
   ws.addEventListener('open', () => {
     const who = get().me!
-    ws!.send(JSON.stringify({ t: 'hello', token: getToken(), name: who.name, look: who.look, p: myPos() } satisfies ClientMsg))
+    ws!.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who.name, look: who.look, p: myPos() } satisfies ClientMsg))
   })
   ws.addEventListener('close', () => {
     if (!['full', 'removed', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
   })
-  ws.addEventListener('message', (e) => handle(JSON.parse(e.data as string) as ServerMsg))
+  ws.addEventListener('message', (e) => {
+    if (typeof e.data !== 'string') return moved(e.data as ArrayBuffer)
+    const m = JSON.parse(e.data) as ServerMsg
+    for (const x of m.t === 'b' ? m.m : [m]) handle(x)
+    // People come, go and change hands all the time in a crowd, so the list is updated once per message
+    if (people) {
+      // What is in our own hands is decided here, and may have changed while reading
+      const { myId, players } = get()
+      const mine = players[myId]
+      if (mine && people[myId]) people[myId] = { ...people[myId], hold: mine.hold, phone: mine.phone }
+      set({ players: people, online: Object.keys(people).length })
+    }
+    people = null
+  })
+}
+
+function moved(buf: ArrayBuffer) {
+  const now = performance.now()
+  readFrame(buf, thrown, (n, v, at) => {
+    const e = byNumber[n]
+    if (e) heard(e, unpackPos(v, at), now)
+  })
+}
+function thrown({ n, p, v, gel }: Shot) {
+  const e = byNumber[n]
+  const s = get()
+  if (!e || s.blocked.includes(e.id)) return
+  balls.push({ p: new THREE.Vector3(...p), v: new THREE.Vector3(...v), born: performance.now(), mine: false, gel, by: s.players[e.id]?.name ?? 'Someone', from: e.id })
+  if (gel) {
+    e.pose.shot = performance.now()
+    // Their view angle is not sent, but the shot shows it
+    e.pose.aim = Math.atan2(v[1], Math.hypot(v[0], v[2]))
+  } else e.pose.kick = performance.now()
+}
+
+/** The changed list of players while a message is being read. */
+let people: Record<string, PlayerInfo> | null = null
+const edit = () => (people ??= { ...get().players })
+/** Speech bubbles are only drawn close by, so others are not kept. */
+const BUBBLE_M = 45
+function bubble(id: string, text: string) {
+  const e = id === me.id ? me : ents.get(id)
+  if (!e || Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) > BUBBLE_M) return
+  const now = Date.now()
+  set((s) => ({ bubbles: { ...Object.fromEntries(Object.entries(s.bubbles).filter(([, b]) => b.until > now)), [id]: { text, until: now + 6500 } } }))
 }
 
 function handle(m: ServerMsg) {
@@ -49,14 +105,19 @@ function handle(m: ServerMsg) {
     case 'welcome': {
       syncClock(m.now)
       ents.clear()
+      byNumber.length = 0
       me.id = m.id
-      const players = Object.fromEntries(m.players.map(({ p: _p, ...info }) => [info.id, info]))
-      for (const p of m.players) if (p.id !== m.id) ents.set(p.id, makeEnt(p.id, p.p))
+      const players: Record<string, PlayerInfo> = {}
+      for (const { info, p } of m.players.map(fromEntry)) {
+        players[info.id] = info
+        if (info.id !== m.id) addEnt(info.id, info.n, p)
+        else me.n = info.n
+      }
       lastSent = ''
       // The server may have censored the name. Show what others see.
       const mine = players[m.id]
       set({
-        conn: 'online', myId: m.id, players, links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
+        conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look },
       })
       syncHands()
@@ -68,7 +129,8 @@ function handle(m: ServerMsg) {
       return
     case 'removed':
       ents.clear()
-      set({ conn: m.banned ? 'banned' : 'removed', players: {}, links: [], asks: [], offers: [], modal: null, phone: null })
+      byNumber.length = 0
+      set({ conn: m.banned ? 'banned' : 'removed', players: {}, near: [], links: [], asks: [], offers: [], modal: null, phone: null })
       ws?.close()
       return
     case 'stalls':
@@ -80,46 +142,33 @@ function handle(m: ServerMsg) {
       addLine({ id: '', name: '', text: m.text, system: true })
       return
     case 'join': {
-      const { p, ...info } = m.player
-      ents.set(info.id, makeEnt(info.id, p))
-      set({ players: { ...s.players, [info.id]: info } })
-      addLine({ id: '', name: '', text: `${info.name} joined the fest`, system: true })
+      const { info, p } = fromEntry(m.p)
+      addEnt(info.id, info.n, p)
+      edit()[info.id] = info
+      // With many people here this would be all the chat says
+      if (s.online <= SMALL_CROWD) addLine({ id: '', name: '', text: `${info.name} joined the fest`, system: true })
       return
     }
     case 'leave': {
-      const { [m.id]: gone, ...players } = s.players
-      ents.delete(m.id)
-      set({
-        players, asks: s.asks.filter((a) => a.from !== m.id), offers: s.offers.filter((a) => a.from !== m.id), following: s.following === m.id ? null : s.following, chatTo: s.chatTo === m.id ? null : s.chatTo,
+      const all = edit()
+      const gone = all[m.id]
+      delete all[m.id]
+      dropEnt(m.id)
+      if (s.near.includes(m.id)) set({ near: s.near.filter((id) => id !== m.id) })
+      if (s.asks.length || s.offers.length || [s.following, s.chatTo, s.modal?.k === 'player' && s.modal.id].includes(m.id)) set({
+        asks: s.asks.filter((a) => a.from !== m.id), offers: s.offers.filter((a) => a.from !== m.id), following: s.following === m.id ? null : s.following, chatTo: s.chatTo === m.id ? null : s.chatTo,
         modal: s.modal?.k === 'player' && s.modal.id === m.id ? null : s.modal,
       })
-      if (gone) addLine({ id: '', name: '', text: `${gone.name} left`, system: true })
+      if (gone && s.online <= SMALL_CROWD) addLine({ id: '', name: '', text: `${gone.name} left`, system: true })
       return
     }
     case 'look':
-      if (s.players[m.id]) set({ players: { ...s.players, [m.id]: { ...s.players[m.id], name: m.name, look: m.look } } })
-      if (m.id === s.myId) set({ me: { name: m.name, look: m.look } })
-      return
-    case 's':
-      for (const [id, ...p] of m.p) {
-        const e = ents.get(id)
-        if (e) e.to = p
-      }
+      if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], name: m.name, look: unpackLook(m.look) }
+      if (m.id === s.myId) set({ me: { name: m.name, look: unpackLook(m.look) } })
       return
     case 'hold':
-      if (s.players[m.id]) set({ players: { ...s.players, [m.id]: { ...s.players[m.id], hold: m.item, phone: m.phone } } })
+      if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], hold: m.item, phone: m.phone }
       return
-    case 'throw': {
-      if (s.blocked.includes(m.id)) return
-      balls.push({ p: new THREE.Vector3(...m.p), v: new THREE.Vector3(...m.v), born: performance.now(), mine: false, gel: Boolean(m.gel), by: s.players[m.id]?.name ?? 'Someone', from: m.id })
-      const pose = ents.get(m.id)?.pose
-      if (pose && m.gel) {
-        pose.shot = performance.now()
-        // Their view angle is not sent, but the shot shows it
-        pose.aim = Math.atan2(m.v[1], Math.hypot(m.v[0], m.v[2]))
-      } else if (pose) pose.kick = performance.now()
-      return
-    }
     case 'offer':
       if (s.blocked.includes(m.from)) return send({ t: 'take', from: m.from, ok: false })
       if (s.items.includes(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
@@ -138,7 +187,7 @@ function handle(m: ServerMsg) {
       if (s.blocked.includes(m.id)) return
       const { t: _t, ...line } = m
       addLine(line)
-      if (!m.to) set((x) => ({ bubbles: { ...x.bubbles, [m.id]: { text: m.text, until: Date.now() + 6500 } } }))
+      if (!m.to) bubble(m.id, m.text)
       else if (m.id !== s.myId) {
         blip('ping')
         if (s.phone !== 'messages') set({ unreadDm: s.unreadDm + 1 })
@@ -179,6 +228,11 @@ function handle(m: ServerMsg) {
       return
     case 'snapViews':
       set({ snaps: s.snaps.map((x) => (x.id === m.id && x.mine ? { ...x, mine: { ...x.mine, views: m.views } } : x)) })
+      return
+    case 'snapReply':
+      blip('ping')
+      toast(`${m.reply.from} replied to your snap`)
+      set({ snaps: s.snaps.map((x) => (x.id === m.id && x.mine ? { ...x, mine: { ...x.mine, replies: [...x.mine.replies, m.reply].slice(-50) } } : x)), freshReplies: [...new Set([...s.freshReplies, m.id])] })
       return
     case 'snapImg':
       set({ snapImgs: { ...s.snapImgs, [m.id]: m.img } })

@@ -2,15 +2,21 @@
 export const PARTY = 'festival'
 export const ROOM = 'main'
 
-export const MAX_PLAYERS = 80
-/** The server batches every moved player into one snapshot per tick. */
+/** How often everyone gets one message with whoever moved. */
 export const TICK_MS = 100
+/** How often a moving player sends where they are. */
+export const MOVE_MS = 200
+/** How far you can hear someone who talks to people nearby, in metres. */
+export const NEAR_M = 20
+/** With this many people or fewer, talking to people nearby reaches the whole ground. */
+export const SMALL_CROWD = 40
 
 export const NAME_MAX = 16
 export const CHAT_MAX = 160
 export const WISH_MAX = 90
 export const SUPER_MAX = 48
 export const CAPTION_MAX = 60
+export const REPLY_MAX = 120
 /** Data-URL length, not bytes. A 360x640 JPEG at q0.7 is roughly 40-70k. */
 export const SNAP_IMG_MAX = 200_000
 export const SNAP_TTL_MS = 24 * 60 * 60 * 1000

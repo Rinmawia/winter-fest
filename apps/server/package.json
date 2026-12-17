@@ -8,6 +8,7 @@
     "deploy": "wrangler deploy --assets ../web/dist",
     "typecheck": "tsc -p .",
     "bots": "node --experimental-strip-types --no-warnings scripts/bots.ts",
+    "load": "node --experimental-strip-types --no-warnings scripts/load.ts",
     "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
   },

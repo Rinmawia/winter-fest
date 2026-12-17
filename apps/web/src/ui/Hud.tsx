@@ -19,7 +19,7 @@ export function Hud() {
   const phone = useStore((s) => s.phone)
   const chatOpen = useStore((s) => s.chatOpen)
   const zone = useStore((s) => s.zone)
-  const online = useStore((s) => Object.keys(s.players).length)
+  const online = useStore((s) => s.online)
   const toasts = useStore((s) => s.toasts)
   const bag = useStore((s) => s.bag)
   const needsTap = useStore((s) => s.needsTap)

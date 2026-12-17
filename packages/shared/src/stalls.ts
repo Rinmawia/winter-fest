@@ -25,4 +25,4 @@ export interface StallInfo {
 
 export const BOT_MODES = ['wander', 'gather', 'still', 'fight'] as const
 export type BotMode = (typeof BOT_MODES)[number]
-export const MAX_BOTS = 40
+export const MAX_BOTS = 300

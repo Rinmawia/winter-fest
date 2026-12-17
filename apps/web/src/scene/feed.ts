@@ -18,14 +18,20 @@ export const feed = {
 }
 let last = 0
 
+let shot = { slot: -1, id: null as string | null }
+/** Who the random cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
+export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
 /** Same slot and same sorted player list give everyone the same shot. */
 export function currentShot(): { ent: Ent | null; name: string; slot: number } {
   const slot = Math.floor(serverNow() / SHOT_MS)
   const s = get()
-  const ids = Object.keys(s.players).filter((id) => !s.blocked.includes(id)).sort()
-  const h = Math.abs(Math.imul(slot, 2654435761) >> 8)
-  if (!ids.length || h % 5 === 0) return { ent: null, name: 'Live from the pit', slot }
-  const id = ids[h % ids.length]
+  if (shot.slot !== slot || (shot.id && !s.players[shot.id])) {
+    const ids = Object.keys(s.players).filter((id) => !s.blocked.includes(id)).sort()
+    const h = Math.abs(Math.imul(slot, 2654435761) >> 8)
+    shot = { slot, id: !ids.length || h % 5 === 0 ? null : ids[h % ids.length] }
+  }
+  const { id } = shot
+  if (!id) return { ent: null, name: 'Live from the pit', slot }
   return { ent: id === s.myId ? me : (ents.get(id) ?? null), name: s.players[id].name, slot }
 }
 

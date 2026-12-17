@@ -109,6 +109,8 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
 .dm { background: #ffb84d22; border-radius: 6px; padding: 3px 7px; }
 .dm small { color: var(--lamp); font-weight: 600; margin-right: 5px; }
 .chat-peek { pointer-events: none !important; display: grid; gap: 4px; text-shadow: 0 1px 3px #000, 0 0 8px #0008; }
+.chat li small.all { color: #8fd6ff; font-weight: 600; margin-right: 5px; }
+.chat-peek small.all { color: #8fd6ff; font-weight: 600; margin-right: 5px; }
 .chat-to label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
 .chat-to select { flex: 1; min-width: 0; background: var(--night); border: 0; border-radius: 8px; padding: 7px 8px; font-size: 15px; color: var(--snow); }
 .chat-box { display: flex; gap: 6px; }
@@ -313,6 +315,8 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
   .hud.touch:has(.phone) .bottom { display: none; }
   .phone-close { left: auto; right: 0; top: -56px; }
 }
+/* Short phones: camera, snaps and messages matter more than the widget */
+@media (max-height: 760px) and (min-height: 501px) and (max-width: 560px) { .home .widget { display: none; } .home { gap: 12px; } .lock time { font-size: 50px; } }
 @media (max-height: 500px) {
   .phone { height: calc(100dvh - 16px); bottom: 8px; border-radius: 34px; }
   .phone-screen { border-radius: 26px; }
@@ -390,7 +394,15 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
 .story header small { font-size: 12.5px; }
 .story header button { pointer-events: auto; width: 44px; height: 44px; display: grid; place-items: center; filter: drop-shadow(0 1px 3px #000); }
 .story footer { position: absolute; left: 12px; right: 12px; bottom: 30px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
-.story footer button { pointer-events: auto; }
+.story footer button, .story footer form { pointer-events: auto; }
+.story footer { align-items: center; }
+.story footer .tool { width: 46px; height: 46px; padding: 0; flex: none; border-radius: 50%; }
+.story.paused .story-bars b { animation-play-state: paused; }
+.reply { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 46px; padding: 0 5px 0 16px; border-radius: 23px; background: #0f1d2bd9; }
+.reply input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: none; color: #fff; font-size: 16px; outline: none; }
+.reply:focus-within { box-shadow: 0 0 0 2px #ffd84d; }
+.reply input::placeholder { color: #dfe7ee; opacity: 1; }
+.reply button { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #ffd84d; color: #16202b; }
 .cap { position: absolute; left: 0; right: 0; top: 66%; width: 100%; padding: 9px 14px; background: #0009; color: #fff; text-align: center; line-height: 1.3; overflow-wrap: anywhere; pointer-events: none; }
 input.cap { border: 0; outline: none; pointer-events: auto; font-weight: 500; }
 input.cap::placeholder { color: #fffb; }
@@ -432,6 +444,15 @@ input.cap::placeholder { color: #fffb; }
 .send-to .ring { width: 40px; height: 40px; padding: 0; border-radius: 12px; }
 .send-to small { color: #56636f; }
 .send-to i { width: 26px; height: 26px; flex: none; border-radius: 50%; border: 3px solid #c9c3b2; }
+.send-to.replies { z-index: 2; }
+.replies header { position: static; gap: 0; text-shadow: none; pointer-events: auto; }
+.replies header button { filter: none; }
+.replies li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #16202b1a; }
+.replies li p { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; }
+.replies li p span { grid-column: 1 / -1; overflow-wrap: anywhere; line-height: 1.35; }
+.replies li .pill { width: auto; min-height: 38px; padding: 0 14px; border: 0; background: #16202b; color: #fff8e8; }
+.find { margin: 8px 12px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--night); color: var(--snow); font-size: 16px; flex: none; }
+.send-to .find { margin: 4px 0; background: #16202b14; color: #16202b; }
 .send-to [aria-pressed='true'] i { border: 8px solid #2f6fed; }
 @media (orientation: landscape) and (max-height: 500px) {
   .hud.touch .cam:not(.edit) .cam-row { bottom: 12px; gap: 14px; }

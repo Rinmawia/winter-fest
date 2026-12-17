@@ -22,6 +22,8 @@ for (let i = 0; i < count; i++) {
   let pause = 0
   let anim: number = Anim.idle
   let linked = false
+  let sent = ''
+  let beat = 0
   bot.handlers.push((m) => {
     bot.log.length = 0
     if (m.t === 'ask') setTimeout(() => bot.send({ t: 'answer', from: m.from, ok: true }), 900)
@@ -63,9 +65,14 @@ for (let i = 0; i < count; i++) {
         anim = rides ? Anim.ride : Anim.walk
         if (Math.hypot(body.x - before.x, body.z - before.z) < 0.1) goal = { x: body.x, z: body.z }
       }
-      bot.send({ t: 'm', p: [body.x, body.y, body.z, ry, anim] as Pos })
+      if (++beat % 2) return
+      const p = [body.x, body.y, body.z, ry, anim] as Pos
+      if (p.join() === sent) return
+      sent = p.join()
+      bot.move(p)
     }, 100)
-    setInterval(() => Math.random() < 0.3 && bot.send({ t: 'chat', text: LINES[Math.floor(rnd(0, LINES.length))] }), rnd(15000, 30000))
+    setInterval(() => bot.ws.send(new Uint8Array(1)), 20_000)
+    setInterval(() => Math.random() < 0.3 && bot.send({ t: 'chat', text: LINES[Math.floor(rnd(0, LINES.length))], near: true }), rnd(15000, 30000))
   }, (e) => console.error(e.message))
 }
 console.log(`${count} bots joining. Ctrl+C to send them home.`)

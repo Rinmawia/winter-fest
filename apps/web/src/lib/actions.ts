@@ -1,7 +1,7 @@
 import { Anim, ITEMS, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
-import { send } from './net.ts'
+import { send, sendShot } from './net.ts'
 import { balls, emote, ents, me, ride } from './runtime.ts'
 import { get, set, toast } from './store.ts'
 
@@ -107,7 +107,7 @@ export function fire(camera: THREE.Camera) {
   v.add(new THREE.Vector3(spread(), spread(), spread())).clampLength(0, 39)
   balls.push({ p, v, born: now, mine: true, gel: true, by: '', from: me.id })
   me.pose.shot = now
-  send({ t: 'throw', p: p.toArray(), v: v.toArray(), gel: true })
+  sendShot(p, v, true)
   blip('gel')
 }
 function throwSnowball() {
@@ -119,7 +119,7 @@ function throwSnowball() {
   const v = f.multiplyScalar(16).setY(3)
   balls.push({ p, v, born: now, mine: true, gel: false, by: '', from: me.id })
   me.pose.kick = now
-  send({ t: 'throw', p: p.toArray(), v: v.toArray() })
+  sendShot(p, v, false)
   blip('jump')
 }
 export function useHeld() {

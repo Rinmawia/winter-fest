@@ -9,6 +9,7 @@ const lengths = new Map<string, number>()
 
 const page = async (url: string): Promise<string | null> => {
   const r = await fetch(url, { headers: { 'accept-language': 'en' }, signal: AbortSignal.timeout(10_000) }).catch(() => null)
+  if (!r?.ok) console.error('YouTube said', r ? r.status : 'nothing', new URL(url).pathname)
   return r?.ok ? r.text().catch(() => null) : null
 }
 

@@ -1,4 +1,4 @@
-import { Anim, type ItemId, type Pos, SPAWN } from '@winter-fest/shared'
+import { Anim, type ItemId, MOVE_MS, type Pos, SPAWN } from '@winter-fest/shared'
 import * as THREE from 'three'
 
 /** Per-frame state. It changes 60 times a second, so it lives outside React and the store. */
@@ -7,8 +7,14 @@ export interface Ent {
   pos: THREE.Vector3
   ry: number
   anim: number
-  /** Last position from the network; the rendered one eases towards it. */
+  /** Their number, see PlayerInfo. */
+  n: number
+  /** Last position from the network, and the steady walk towards it: where from, since when, how long. */
   to: Pos
+  from: Pos
+  since: number
+  takes: number
+  /** Set while a full avatar is drawn for them. Everyone else is part of the crowd, see Crowd.tsx. */
   obj: THREE.Group | null
   /** What the limbs should do, read by <Avatar>. */
   pose: Pose
@@ -32,10 +38,42 @@ export interface Pose {
 export const newPose = (anim = 0): Pose => ({ anim, hold: null, link: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false })
 
 export const ents = new Map<string, Ent>()
-export const me: Ent = { id: '', pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 9, 0, SPAWN.z + (Math.random() - 0.5) * 7), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, pose: newPose() }
-export function makeEnt(id: string, p: Pos): Ent {
-  return { id, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, obj: null, pose: newPose(p[4]) }
+/** The same people by number. */
+export const byNumber: (Ent | undefined)[] = []
+export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 9, 0, SPAWN.z + (Math.random() - 0.5) * 7), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, pose: newPose() }
+export function addEnt(id: string, n: number, p: Pos) {
+  const e: Ent = { id, n, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, from: p, since: 0, takes: 1, obj: null, pose: newPose(p[4]) }
+  ents.set(id, e)
+  byNumber[n] = e
 }
+export function dropEnt(id: string) {
+  const e = ents.get(id)
+  if (!e) return
+  ents.delete(id)
+  if (byNumber[e.n] === e) byNumber[e.n] = undefined
+}
+const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+/** News of where somebody is. People far away are heard of less often, so each one gets there just as the next news is due. */
+export function heard(e: Ent, to: Pos, now: number) {
+  // The same place again, sent in case we missed it
+  if (to[0] === e.to[0] && to[1] === e.to[1] && to[2] === e.to[2] && to[3] === e.to[3]) return void (e.to = to)
+  const gap = now - e.since
+  e.from = [e.pos.x, e.pos.y, e.pos.z, e.ry, 0]
+  e.to = to
+  e.since = now
+  e.takes = gap < 1400 ? Math.max(MOVE_MS / 2, gap) * 1.1 : MOVE_MS * 1.2
+}
+export function glide(e: Ent, now: number) {
+  const [x, y, z, r, a] = e.to
+  const k = Math.min(1, (now - e.since) / e.takes)
+  // Too far to glide: they were set down somewhere else
+  if (Math.hypot(x - e.from[0], z - e.from[2]) > 14) e.pos.set(x, y, z)
+  else e.pos.set(e.from[0] + (x - e.from[0]) * k, e.from[1] + (y - e.from[1]) * k, e.from[2] + (z - e.from[2]) * k)
+  e.ry = e.from[3] + turnTo(e.from[3], r) * Math.min(1, k * 1.6)
+  e.anim = a
+}
+/** How many people get a full avatar, as a share of the usual. Lowered on devices that cannot keep up. */
+export const detail = { share: 1 }
 
 export const cam = { yaw: 0, pitch: 0.02, dist: 7, photo: false, selfie: false, zoom: 4 }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */

@@ -3,7 +3,7 @@ import { CHANNEL, MAIN_SCREEN, stageNow, streamGain } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
-import { capture, me, serverNow } from '../lib/runtime.ts'
+import { capture, detail, me, serverNow } from '../lib/runtime.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
@@ -304,6 +304,8 @@ export function AutoResolution({ max }: { max: number }) {
       s.before = 0
       if (s.useless >= 2) {
         s.off = true
+        // The processor is what is busy, and full avatars are most of its work
+        detail.share = 0.5
         return setDpr(top)
       }
     }

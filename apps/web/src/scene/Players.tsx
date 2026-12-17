@@ -5,10 +5,12 @@ import * as THREE from 'three'
 import { aiming, fire, follow, letGo } from '../lib/actions.ts'
 import { blip, updateListener } from '../lib/audio.ts'
 import { sendMove } from '../lib/net.ts'
-import { type Ent, cam, emote, ents, input, me, ride } from '../lib/runtime.ts'
+import { type Ent, cam, detail, emote, ents, glide, input, me, ride } from '../lib/runtime.ts'
 import { get, set, uiBusy, useStore } from '../lib/store.ts'
 import { Avatar } from './Avatar.tsx'
-import { FONT, makeCanvas, wrap } from './prims.tsx'
+import { Crowd } from './Crowd.tsx'
+import { shotOf } from './feed.ts'
+import { FONT, makeCanvas, shadowTex, wrap } from './prims.tsx'
 
 let vy = 0
 let grounded = true
@@ -103,21 +105,19 @@ function stepMe(dt: number) {
 /** One loop moves everybody: me, then remote players, then whoever is being carried or led. */
 function Simulation() {
   const fwd = useMemo(() => new THREE.Vector3(), [])
+  const pickAt = useRef(0)
   useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.05)
     const { links, players, myId, blocked } = get()
     stepMe(dt)
+    if (performance.now() > pickAt.current) {
+      pickAt.current = performance.now() + 250
+      pickNear(camera)
+    }
     if (input.fire && aiming()) fire(camera)
-    const k = 1 - Math.exp(-11 * dt)
+    const now = performance.now()
     for (const e of ents.values()) {
-      const [x, y, z, r, a] = e.to
-      // Too far to glide: they respawned or were set down somewhere else
-      if (Math.hypot(x - e.pos.x, z - e.pos.z) > 9) e.pos.set(x, y, z)
-      e.pos.x += (x - e.pos.x) * k
-      e.pos.y += (y - e.pos.y) * k
-      e.pos.z += (z - e.pos.z) * k
-      e.ry += angleTo(e.ry, r) * k
-      e.anim = a
+      glide(e, now)
       e.pose.link = null
     }
     me.pose.link = null
@@ -159,16 +159,6 @@ function Simulation() {
   }, -3)
   return null
 }
-
-const shadowTex = (() => {
-  const { g, tex } = makeCanvas(64, 64)
-  const r = g.createRadialGradient(32, 32, 4, 32, 32, 31)
-  r.addColorStop(0, 'rgba(0,0,0,.6)')
-  r.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = r
-  g.fillRect(0, 0, 64, 64)
-  return tex
-})()
 
 function Label({ text, y, bubble }: { text: string; y: number; bubble?: boolean }) {
   const { tex, w, h } = useMemo(() => {
@@ -245,12 +235,44 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   )
 })
 
+/** Full avatars, by graphics setting. Everyone else is part of the crowd. */
+const FULL = { high: 40, low: 20 }
+const FULL_M = 45
+/**
+ * Picks who gets a full avatar, a name and speech bubbles: the nearest people, with those in view
+ * first. Building one takes a moment, so only a few join at a time and nobody swaps in and out.
+ */
+function pickNear(camera: THREE.Camera) {
+  const s = get()
+  const was = new Set(s.near)
+  camera.getWorldDirection(view)
+  const must = new Set([s.following, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
+  const list: [string, number][] = []
+  for (const e of ents.values()) {
+    if (!s.players[e.id] || s.blocked.includes(e.id)) continue
+    const dx = e.pos.x - camera.position.x
+    const dz = e.pos.z - camera.position.z
+    const d = Math.hypot(dx, dz)
+    if (must.has(e.id)) list.push([e.id, -1])
+    // Through the scope, far people fill the screen
+    else if (d < FULL_M || (s.scope && d < FULL_M * 2)) list.push([e.id, d * (dx * view.x + dz * view.z < d * (s.scope ? 0.9 : 0.3) && d > 4 ? (s.scope ? 5 : 2) : 1) * (was.has(e.id) ? 0.8 : 1)])
+  }
+  list.sort((a, b) => a[1] - b[1])
+  let fresh = 4
+  const near = list.slice(0, Math.round(FULL[s.quality] * detail.share)).map(([id]) => id).filter((id) => was.has(id) || fresh-- > 0)
+  if (near.length !== s.near.length || near.some((id) => !was.has(id))) set({ near })
+}
+const view = new THREE.Vector3()
+
 export function Players() {
-  const ids = useStore((s) => Object.keys(s.players).join())
+  const near = useStore((s) => s.near)
+  const myId = useStore((s) => s.myId)
   return (
     <>
       <Simulation />
-      {ids && ids.split(',').map((id) => <PlayerView key={id} id={id} />)}
+      <Crowd />
+      {myId && <PlayerView key={myId} id={myId} />}
+      {near.map((id) => <PlayerView key={id} id={id} />)}
     </>
   )
 }

@@ -4,7 +4,7 @@ A multiplayer night concert in the browser. Walk around as a blocky avatar, watc
 
 ```
 apps/web         React Three Fiber client (Vite)
-apps/server      PartyServer worker, one Cloudflare Durable Object per room
+apps/server      The worker and its Cloudflare Durable Objects: one hub and ten shards
 packages/shared  Message types, constants, world layout and collisions, word filter
 supabase         Tables and access rules for business accounts
 ```
@@ -20,7 +20,7 @@ npm run dev:lan      # same as dev, and reachable from phones on your Wi-Fi
 
 Open two tabs to try multiplayer. Bots accept every carry and hold hands request. The Admin app on the phone can add bots without a second terminal.
 
-Checks: `npm run typecheck`, `npm test`, `npm run test:pay`, and `npm run test:server` while `npm run dev` is running.
+Checks: `npm run typecheck`, `npm test`, `npm run test:pay`, and `npm run test:server` while `npm run dev` is running. `npm run load -- 1000 20` sends in a thousand players for twenty seconds and reports traffic and delay; leave some room for yourself.
 
 ## Controls
 
@@ -113,10 +113,26 @@ npm run deploy
 cd apps/server && npx wrangler secret put ADMIN_TOKEN
 ```
 
+## How it scales
+
+```
+players ── shard 0 (about 100) ──┐
+players ── shard 1 ──────────────┼── hub (Festival): rules, storage, coins, chat
+players ── shard 9 ──────────────┘
+```
+
+- **Shards** (`apps/server/src/shard.ts`) hold the connections. The worker asks the hub for a place and passes the player on. A new shard opens when the open ones are three quarters full, because a running shard costs money; until then players go to the least full one.
+- **The hub** (`Festival` in `apps/server/src/index.ts`) owns everything that is stored. Shards send it their players' movement every 50 ms, and it sends every shard one merged frame every 100 ms.
+- **Positions** are 8 bytes a player (`packages/shared/src/crowd.ts`). Clients send theirs at most five times a second and only when it changed. The nearest 100 people reach you on every frame, the next 300 about three times a second and the rest once a second.
+- **Chat** reaches people within 20 m, or the whole ground while 40 or fewer are here. Messages to everyone are limited per player and in total. One message a second each.
+- **The browser** gives the nearest 40 people a full avatar, a name and speech bubbles (20 on the Smooth setting). Everybody else is drawn in two draw calls by `apps/web/src/scene/Crowd.tsx`.
+
+`SHARD_COUNT`, `SHARD_SIZE` and `SHARD_REGION` are in `apps/server/wrangler.jsonc`. Values set in the Cloudflare dashboard are replaced by these on the next deploy. Changing them moves nobody's data.
+
 ## Good to know
 
 - YouTube runs in a cross-origin iframe, so its sound cannot go through Web Audio. Its volume follows your distance from the stage instead. iOS ignores volume changes, so there it is on near the stage and muted further away.
 - The iframe cannot be captured either, so snaps and the random cam show a card on the main screen.
-- A room holds 80 players (`MAX_PLAYERS`).
+- The ground holds `SHARD_COUNT` x `SHARD_SIZE` players, see [How it scales](#how-it-scales).
 - Wrangler needs a newer Node than some machines have, so the project installs its own copy as a dev dependency.
 - Arcade games run in the browser. The server rejects impossible scores, but that is not real anti-cheat.

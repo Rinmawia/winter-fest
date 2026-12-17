@@ -1,4 +1,4 @@
-import { CAPTION_MAX, SNAP_TTL_MS, type SnapMeta } from '@winter-fest/shared'
+import { CAPTION_MAX, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { toggleLight } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -6,9 +6,10 @@ import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
 import { cam, capture } from '../lib/runtime.ts'
-import { get, set, toast, useStore } from '../lib/store.ts'
+import { get, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
+import { usePeople } from './people.tsx'
 
 export const ago = (ts: number) => {
   const m = Math.floor((Date.now() - ts) / 60000)
@@ -19,6 +20,7 @@ const left = (ts: number) => {
   return h >= 1 ? `${Math.floor(h)}h left` : `${Math.ceil(h * 60)}m left`
 }
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
+const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
 
 /** A run of snaps played one after the other, like a story. */
 function Viewer({ list, onClose }: { list: SnapMeta[]; onClose: () => void }) {
@@ -26,7 +28,11 @@ function Viewer({ list, onClose }: { list: SnapMeta[]; onClose: () => void }) {
   const snap = list[Math.min(i, list.length - 1)]
   const img = useStore((s) => s.snapImgs[snap.id])
   const live = useStore((s) => s.snaps.find((x) => x.id === snap.id)) ?? snap
-  const sender = useStore((s) => Object.values(s.players).find((p) => p.name === snap.from && p.id !== s.myId))
+  const sender = useStore((s) => { const p = snap.mine ? undefined : named(snap.from); return p?.id === s.myId ? undefined : p })
+  const fresh = useStore((s) => s.freshReplies.includes(snap.id))
+  const [typing, setTyping] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [text, setText] = useState('')
   useEffect(() => {
     const { snapImgs, seenSnaps: seen } = get()
     if (!(snap.id in snapImgs)) send({ t: 'snapGet', id: snap.id })
@@ -37,7 +43,7 @@ function Viewer({ list, onClose }: { list: SnapMeta[]; onClose: () => void }) {
   }, [snap.id])
   const next = () => (i + 1 < list.length ? setI(i + 1) : onClose())
   return (
-    <div className="story">
+    <div className={typing || text || reading ? 'story paused' : 'story'}>
       <div className="story-pic">
         {img ? <img key={snap.id} src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img === null ? 'This snap is gone.' : 'Opening…'}</p>}
         {snap.caption && <p className="cap">{snap.caption}</p>}
@@ -49,17 +55,51 @@ function Viewer({ list, onClose }: { list: SnapMeta[]; onClose: () => void }) {
       </div>
       <header><Face name={snap.from} size={36} /><p><b>{snap.mine ? 'Your snap' : snap.from}</b><small>{ago(snap.ts)}, {left(snap.ts)}</small></p><button aria-label="Close snap" onClick={onClose}><Icon n="close" /></button></header>
       <footer>
-        {live.mine ? <span className="pill"><Icon n="eye" size={18} />{people(live.mine.views)}</span>
-          : sender ? <button className="pill" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={18} />Snap back</button> : <span />}
-        {img && <button className="pill" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={18} />Save</button>}
+        {live.mine ? (
+          <>
+            <span className="pill"><Icon n="eye" size={18} />{people(live.mine.views)}</span>
+            {live.mine.replies.length > 0 && <button className={fresh ? 'pill go' : 'pill'} onClick={() => { setReading(true); set((s) => ({ freshReplies: s.freshReplies.filter((id) => id !== snap.id) })) }}><Icon n="chat" size={18} />{answers(live.mine.replies.length)}</button>}
+          </>
+        ) : img && (
+          <form className="reply" onSubmit={(e) => {
+            e.preventDefault()
+            if (!text.trim()) return
+            send({ t: 'snapReply', id: snap.id, text })
+            setText('')
+            ;(document.activeElement as HTMLElement)?.blur()
+          }}>
+            <input value={text} maxLength={REPLY_MAX} autoComplete="off" enterKeyHint="send" placeholder={`Reply to ${snap.from}`} aria-label={`Reply to ${snap.from}`} onChange={(e) => setText(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} />
+            {(typing || text) && <button aria-label="Send reply"><Icon n="send" size={18} /></button>}
+          </form>
+        )}
+        {!typing && !text && sender && <button className="pill tool" aria-label="Snap back" title="Snap back" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={20} /></button>}
+        {!typing && !text && img && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
       </footer>
+      {reading && live.mine && <Replies list={live.mine.replies} onClose={() => setReading(false)} />}
     </div>
+  )
+}
+
+function Replies({ list, onClose }: { list: SnapReply[]; onClose: () => void }) {
+  const players = useStore((s) => s.players)
+  return (
+    <section className="send-to replies" aria-label="Replies">
+      <header><button aria-label="Back to your snap" onClick={onClose}><Icon n="back" /></button><h2>{answers(list.length)}</h2></header>
+      <ul>{[...list].reverse().map((r) => (
+        <li key={r.id}>
+          <Face name={r.from} size={40} />
+          <p><b>{r.from}</b><small>{ago(r.ts)}</small><span>{r.text}</span></p>
+          {r.pid && players[r.pid] && <button className="pill" onClick={() => set({ dmWith: r.pid!, phone: 'messages' })}>Message</button>}
+        </li>
+      ))}</ul>
+    </section>
   )
 }
 
 export function Snaps() {
   const snaps = useStore((s) => s.snaps)
   const seen = useStore((s) => s.seenSnaps)
+  const freshReplies = useStore((s) => s.freshReplies)
   const mine = useStore((s) => s.me!)
   const [open, setOpen] = useState<SnapMeta[] | null>(null)
   if (open) return <Viewer list={open} onClose={() => setOpen(null)} />
@@ -71,6 +111,7 @@ export function Snaps() {
   const stories = [...by.values()].reverse().sort((a, b) => Number(b.some(isNew)) - Number(a.some(isNew)))
   const own = live.filter((s) => s.mine && s.everyone)
   const direct = live.filter((s) => !s.everyone).reverse()
+  const answered = own.some((s) => freshReplies.includes(s.id))
   const views = live.reduce((n, s) => n + (s.mine?.views ?? 0), 0)
   return (
     <>
@@ -83,7 +124,7 @@ export function Snaps() {
         <div className="me-card"><Face name={mine.name} size={48} /><p><b>{mine.name}</b><small>{live.filter((s) => s.mine).length} sent today, {people(views)}</small></p></div>
         <h3>Stories</h3>
         <ul className="stories">
-          <li><button onClick={() => (own.length ? setOpen(own) : set({ phone: 'camera', chatTo: null }))}><span className={own.length ? 'ring seen' : 'ring add'}><Face name={mine.name} size={54} />{!own.length && <em>+</em>}</span>{own.length ? 'Your story' : 'Add story'}</button></li>
+          <li><button onClick={() => (own.length ? setOpen([...own.filter((s) => freshReplies.includes(s.id)), ...own.filter((s) => !freshReplies.includes(s.id))]) : set({ phone: 'camera', chatTo: null }))}><span className={answered ? 'ring' : own.length ? 'ring seen' : 'ring add'}><Face name={mine.name} size={54} />{!own.length && <em>+</em>}</span>{answered ? 'New reply' : own.length ? 'Your story' : 'Add story'}</button></li>
           {stories.map((l) => <li key={l[0].from}><button onClick={() => setOpen([...l.filter(isNew), ...l.filter((s) => !isNew(s))])}><span className={l.some(isNew) ? 'ring' : 'ring seen'}><Face name={l[0].from} size={54} /></span>{l[0].from}</button></li>)}
         </ul>
         <h3>Direct snaps</h3>
@@ -93,7 +134,7 @@ export function Snaps() {
             <li key={s.id}>
               <button onClick={() => setOpen([s])}>
                 <Face name={s.mine ? s.mine.to : s.from} size={44} />
-                <span><b>{s.mine ? s.mine.to : s.from}</b><small className={isNew(s) ? 'new' : ''}><i className={s.mine ? 'sent' : ''} />{s.mine ? (s.mine.views ? 'Opened' : 'Delivered') : isNew(s) ? 'New snap' : 'Viewed'}, {ago(s.ts)}</small></span>
+                <span><b>{s.mine ? s.mine.to : s.from}</b><small className={isNew(s) || freshReplies.includes(s.id) ? 'new' : ''}><i className={s.mine ? 'sent' : ''} />{s.mine ? (s.mine.replies.length ? answers(s.mine.replies.length) : s.mine.views ? 'Opened' : 'Delivered') : isNew(s) ? 'New snap' : 'Viewed'}, {ago(s.ts)}</small></span>
               </button>
             </li>
           ))}
@@ -109,7 +150,7 @@ export function Camera() {
   const [blink, setBlink] = useState(false)
   const selfie = useStore((s) => s.selfie)
   const light = useStore((s) => s.light)
-  const fresh = useStore((s) => s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
+  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
   const glass = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const pitch = cam.pitch
@@ -165,8 +206,8 @@ export function Camera() {
 
 /** The photo before it goes anywhere: caption, save, pick people, send. */
 function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onBack: () => void }) {
-  const myId = useStore((s) => s.myId)
   const players = useStore((s) => s.players)
+  const { list, search } = usePeople()
   const preset = useRef(get().chatTo).current
   const [caption, setCaption] = useState('')
   const [typing, setTyping] = useState(false)
@@ -175,7 +216,8 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
   const [story, setStory] = useState(false)
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => { if (typing) box.current?.focus() }, [typing])
-  const others = Object.values(players).filter((p) => p.id !== myId)
+  // People you picked stay on the list while you search for more
+  const others = [...new Set([...to.map((id) => players[id]).filter(Boolean), ...list])]
   const chosen = to.filter((id) => players[id])
   const post = (target: 'all' | string[]) => {
     send({ t: 'snap', img, caption, to: target })
@@ -210,6 +252,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
           {picking && (
             <section className="send-to" aria-label="Send to">
               <header><button aria-label="Back to photo" onClick={() => setPicking(false)}><Icon n="back" /></button><h2>Send to</h2></header>
+              {search}
               <ul>
                 <li><button aria-pressed={story} onClick={() => setStory(!story)}><span className="ring"><Icon n="snaps" /></span><span><b>Your story</b><small>Everyone at the fest</small></span><i /></button></li>
                 {others.map((p) => <li key={p.id}><button aria-pressed={to.includes(p.id)} onClick={() => setTo((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}><Face name={p.name} look={p.look} size={40} /><span><b>{p.name}</b><small>Only they can open it</small></span><i /></button></li>)}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOXES, RAMP, SPAWN, STAGE, STALLS, TREE, censor, cleanText, collide, groundAt, sanitizeLook, streamGain, zoneAt } from '../src/index.ts'
+import { BOXES, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -40,4 +40,27 @@ test('stream is full volume in the pit and faint elsewhere', () => {
   assert.equal(streamGain(0, 22), 1)
   for (const s of [...STALLS, TREE]) assert.ok(streamGain(s.x, s.z) < 0.1)
   assert.equal(zoneAt(SPAWN.x, SPAWN.z), 'plaza')
+})
+test('positions, throws and looks survive the trip', () => {
+  const v = new DataView(new ArrayBuffer(20))
+  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1]] as Pos[]) {
+    packPos(v, 3, p)
+    const q = unpackPos(v, 3)
+    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= 0.02 && Math.abs(p[2] - q[2]) <= 0.011, `${p} ${q}`)
+    assert.ok(Math.abs(Math.sin((p[3] - q[3]) / 2)) < 0.01)
+    assert.equal(q[4], p[4])
+  }
+  packPos(v, 0, [5, 0, 6, 1, 2])
+  const shot = { n: 700, p: [1.25, 1.5, -3], v: [-39.5, 4, 0.25], gel: true } as Shot
+  const shots: Shot[] = []
+  const moves: [number, Pos][] = []
+  const frame = packFrame([shot], [{ n: 999, v, at: 0 }])
+  assert.equal(frame.byteLength, 1 + 15 + 8)
+  readFrame(frame, (s) => shots.push(s), (n, w, at) => moves.push([n, unpackPos(w, at)]))
+  assert.deepEqual(shots, [shot])
+  assert.deepEqual([moves[0][0], moves[0][1][0], moves[0][1][2], moves[0][1][4]], [999, 5, 6, 2])
+  for (let i = 0; i < 200; i++) {
+    const l = randomLook()
+    assert.deepEqual(unpackLook(packLook(l)), l)
+  }
 })

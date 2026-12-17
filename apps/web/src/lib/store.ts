@@ -4,7 +4,7 @@ import {
 import { create } from 'zustand'
 import { type Character, loadLocal, saveLocal } from './cookies.ts'
 
-export interface ChatLine { key: number; id: string; name: string; text: string; to?: string; toName?: string; system?: boolean }
+export interface ChatLine { key: number; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string; system?: boolean }
 export type Modal =
   | { k: 'player'; id: string }
   | { k: 'stall'; n: number }
@@ -26,19 +26,28 @@ interface State {
   me: Character | null
   myId: string
   players: Record<string, PlayerInfo>
+  /** How many people are here, you included. */
+  online: number
+  /** Who is drawn with a full avatar, a name and speech bubbles. */
+  near: string[]
   links: Link[]
   lines: ChatLine[]
   bubbles: Record<string, { text: string; until: number }>
   unreadDm: number
+  /** Whom Messages should open with. */
+  dmWith: string | null
   chatOpen: boolean
-  /** Player id the chat box is whispering to; null is global. */
+  /** Player id the chat box is whispering to. Without one, `chatNear` says whether people nearby hear it or everyone. */
   chatTo: string | null
+  chatNear: boolean
   offers: { from: string; item: ItemId; until: number }[]
   asks: { from: string; kind: LinkKind; until: number }[]
   wishes: Wish[]
   scores: Scores
   snaps: SnapMeta[]
   seenSnaps: number[]
+  /** Your snaps with answers you have not read. */
+  freshReplies: number[]
   snapImgs: Record<number, string | null>
   supers: SuperChat[]
   stalls: StallInfo[]
@@ -92,14 +101,22 @@ function linked(): PhoneApp | null {
 }
 
 export const useStore = create<State>(() => ({
-  phase: 'create', conn: 'connecting', me: null, myId: '', players: {}, links: [], lines: [], bubbles: {}, unreadDm: 0, chatOpen: !touch, chatTo: null, asks: [], offers: [],
-  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
+  phase: 'create', conn: 'connecting', me: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: !touch, chatTo: null, chatNear: true, asks: [], offers: [],
+  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), quality: loadLocal<Quality>('quality', touch ? 'low' : 'high'), touch, blocked: [],
 }))
 
 export const get = useStore.getState
 export const set = useStore.setState
+
+let looks: { of: unknown; by: Map<string, PlayerInfo> } = { of: null, by: new Map() }
+/** Somebody here with this name. The list is built once for each change of players. */
+export function named(name: string): PlayerInfo | undefined {
+  const { players } = get()
+  if (looks.of !== players) looks = { of: players, by: new Map(Object.values(players).map((p) => [p.name, p])) }
+  return looks.by.get(name)
+}
 
 let key = 0
 export const nextKey = () => ++key

@@ -4,7 +4,8 @@ import { EMOTES, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { ents, me } from '../lib/runtime.ts'
-import { type PhoneApp, type Quality, set, useStore } from '../lib/store.ts'
+import { usePeople } from './people.tsx'
+import { type PhoneApp, type Quality, get, set, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
 import { BagItems } from './Hud.tsx'
@@ -62,9 +63,9 @@ function App({ n, label, c, badge, onClick, on }: { n: IconName; label: string; 
 
 function Home() {
   const unread = useStore((s) => s.unreadDm)
-  const fresh = useStore((s) => s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
+  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
   const light = useStore((s) => s.light)
-  const online = useStore((s) => Object.keys(s.players).length)
+  const online = useStore((s) => s.online)
   const zone = useStore((s) => s.zone)
   const now = useClock()
   return (
@@ -113,31 +114,32 @@ function Bar({ title, children }: { title: string; children?: React.ReactNode })
   return <header className="phone-bar"><button aria-label="Back" onClick={() => go('home')}><Icon n="back" /></button><h2>{title}</h2>{children}</header>
 }
 function Messages() {
-  const [to, setTo] = useState<string | null>(null)
-  const players = useStore((s) => s.players)
-  const myId = useStore((s) => s.myId)
+  // A reply to a snap opens the conversation with whoever wrote it
+  const [to, setTo] = useState<string | null>(get().dmWith)
+  const name = useStore((s) => (to ? s.players[to]?.name : undefined))
+  const { list, search } = usePeople()
   const lines = useStore((s) => s.lines)
   const end = useRef<HTMLLIElement>(null)
-  useEffect(() => { set({ unreadDm: 0 }) }, [])
+  useEffect(() => { set({ unreadDm: 0, dmWith: null }) }, [])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [lines, to])
   const dms = lines.filter((l) => l.to)
   if (to) {
     const thread = dms.filter((l) => l.id === to || l.to === to)
     return (
       <>
-        <header className="phone-bar"><button aria-label="Back" onClick={() => setTo(null)}><Icon n="back" /></button><h2>{players[to]?.name ?? 'Left the fest'}</h2></header>
+        <header className="phone-bar"><button aria-label="Back" onClick={() => setTo(null)}><Icon n="back" /></button><h2>{name ?? 'Left the fest'}</h2></header>
         <ul className="rows thread">{!thread.length && <li className="empty">Only the two of you can read this.</li>}{thread.map((l) => <ChatLineView key={l.key} l={l} />)}<li ref={end} /></ul>
-        {players[to] && <ChatBox to={to} onSent={() => {}} />}
+        {name !== undefined && <ChatBox to={to} onSent={() => {}} />}
       </>
     )
   }
-  const others = Object.values(players).filter((p) => p.id !== myId)
   return (
     <>
       <Bar title="Messages" />
+      {search}
       <ul className="rows">
-        {!others.length && <li className="empty">Nobody else is here yet.</li>}
-        {others.map((p) => {
+        {!list.length && <li className="empty">{search ? 'Nobody here has that name.' : 'Nobody else is here yet.'}</li>}
+        {list.map((p) => {
           const last = dms.findLast((l) => l.id === p.id || l.to === p.id)
           return <li key={p.id}><button onClick={() => setTo(p.id)}><Face name={p.name} look={p.look} size={44} /><span><b>{p.name}</b><small>{last?.text ?? 'Start a private chat'}</small></span></button></li>
         })}

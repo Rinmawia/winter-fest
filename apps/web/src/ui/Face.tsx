@@ -1,11 +1,11 @@
 import type { AvatarLook } from '@winter-fest/shared'
-import { useStore } from '../lib/store.ts'
+import { named, useStore } from '../lib/store.ts'
 
 const BACK = ['#ff8f3d', '#5ff0b0', '#7fd6ff', '#ff8fdb', '#b98cff', '#ffd166']
 
 /** Little blocky portrait, drawn from the avatar if they are still here, or an initial if they left. */
 export function Face({ name, look, size }: { name: string; look?: AvatarLook; size: number }) {
-  const here = useStore((s) => look ?? Object.values(s.players).find((p) => p.name === name)?.look)
+  const here = useStore(() => look ?? named(name)?.look)
   const bg = BACK[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % BACK.length]
   return (
     <svg className="face" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">

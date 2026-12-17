@@ -1,4 +1,5 @@
 import type { AvatarLook } from './avatar.ts'
+import type { Entry } from './crowd.ts'
 import type { PackId, ShopMode } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
 import type { ItemId } from './items.ts'
@@ -17,7 +18,10 @@ export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as c
 
 /** x, y, z, heading, animation */
 export type Pos = [number, number, number, number, number]
-export interface PlayerInfo { id: string; name: string; look: AvatarLook; hold: ItemId | null; phone: number }
+/** `n` is the player's number while they are here. Positions and throws use it in place of the id. */
+export interface PlayerInfo { n: number; id: string; name: string; look: AvatarLook; hold: ItemId | null; phone: number }
+/** A thrown snowball or gel ball. */
+export interface Shot { n: number; p: [number, number, number]; v: [number, number, number]; gel: boolean }
 export type LinkKind = 'carry' | 'hands'
 /** The follower's position is derived from the leader's on every client. */
 export interface Link { kind: LinkKind; leader: string; follower: string }
@@ -27,20 +31,25 @@ export interface Score { name: string; score: number }
 export type Scores = Record<GameId, Score[]>
 export interface SnapMeta { id: number; from: string; caption: string; everyone: boolean; ts: number
   /** Only on your own snaps: how many people opened it, and who it went to. */
-  mine?: { views: number; to: string }
+  mine?: { views: number; to: string; replies: SnapReply[] }
 }
+/** An answer to a snap, seen only by the person who posted it. `pid` is who wrote it, while they are here. */
+export interface SnapReply { id: number; from: string; text: string; ts: number; pid?: string }
 export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number }
 
+/** Goes up when older pages can no longer talk to the server. They are asked to reload. */
+export const PROTOCOL = 2
+
+/** Positions and throws are not in here: they are binary, see crowd.ts. */
 export type ClientMsg =
-  | { t: 'hello'; token: string; name: string; look: AvatarLook; p: Pos }
-  | { t: 'm'; p: Pos }
+  | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos }
   | { t: 'look'; name: string; look: AvatarLook }
   | { t: 'hold'; item: ItemId | null; phone: number }
-  | { t: 'throw'; p: [number, number, number]; v: [number, number, number]; gel?: boolean }
   | { t: 'give'; to: string; item: ItemId }
   /** Answer to an offer. `has` means it was turned down only because they own one. */
   | { t: 'take'; from: string; ok: boolean; has?: boolean }
-  | { t: 'chat'; text: string; to?: string }
+  /** To one person, to people nearby, or to everyone. */
+  | { t: 'chat'; text: string; to?: string; near?: boolean }
   | { t: 'ask'; kind: LinkKind; to: string }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
@@ -49,22 +58,24 @@ export type ClientMsg =
   | { t: 'score'; game: GameId; score: number }
   | { t: 'snap'; img: string; caption: string; to: 'all' | string[] }
   | { t: 'snapGet'; id: number }
+  | { t: 'snapReply'; id: number; text: string }
   | { t: 'super'; text: string; tier: TierId }
   | { t: 'buy'; pack: PackId }
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode }
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode }
   | { t: 'full' }
-  | { t: 'join'; player: PlayerInfo & { p: Pos } }
-  | { t: 'look'; id: string; name: string; look: AvatarLook }
+  /** Everything that happened for everyone since the last one. */
+  | { t: 'b'; m: ServerMsg[] }
+  | { t: 'join'; p: Entry }
+  /** `look` is packed, see packLook. */
+  | { t: 'look'; id: string; name: string; look: string }
   | { t: 'leave'; id: string }
-  | { t: 's'; p: [string, ...Pos][] }
   | { t: 'hold'; id: string; item: ItemId | null; phone: number }
-  | { t: 'throw'; id: string; p: [number, number, number]; v: [number, number, number]; gel?: boolean }
   | { t: 'offer'; from: string; item: ItemId }
   | { t: 'gave'; to: string; item: ItemId }
-  | { t: 'chat'; id: string; name: string; text: string; to?: string; toName?: string }
+  | { t: 'chat'; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string }
   | { t: 'ask'; from: string; kind: LinkKind }
   | { t: 'link'; link: Link }
   | { t: 'unlink'; follower: string }
@@ -74,6 +85,8 @@ export type ServerMsg =
   | { t: 'snap'; snap: SnapMeta }
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }
+  /** Someone answered your snap. */
+  | { t: 'snapReply'; id: number; reply: SnapReply }
   | { t: 'snapImg'; id: number; img: string | null }
   | { t: 'super'; sc: SuperChat }
   | { t: 'unsuper'; id: number }
