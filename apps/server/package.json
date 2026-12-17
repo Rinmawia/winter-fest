@@ -1,0 +1,15 @@
+{
+  "name": "@winter-fest/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8790 --var SUPERCHAT_DEMO:true --var ADMIN_TOKEN:dev",
+    "deploy": "wrangler deploy --assets ../web/dist",
+    "typecheck": "tsc -p .",
+    "bots": "node --experimental-strip-types --no-warnings scripts/bots.ts",
+    "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
+  },
+  "dependencies": { "@winter-fest/shared": "*", "partyserver": "^0.5.10" },
+  "devDependencies": { "@cloudflare/workers-types": "^5.20261216.1", "@types/node": "^22.0.0", "wrangler": "^4.175.0" }
+}

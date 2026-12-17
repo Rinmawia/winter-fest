@@ -1,0 +1,181 @@
+import { useFrame } from '@react-three/fiber'
+import { Anim, type AvatarLook, type ItemId } from '@winter-fest/shared'
+import { useRef } from 'react'
+import type * as THREE from 'three'
+import type { Pose } from '../lib/runtime.ts'
+import { Ball, Box, Cone, Cyl } from './prims.tsx'
+
+/** Extra animation codes that only the band uses. */
+export const Band = { guitar: 20, drums: 21, sing: 22, keys: 23 } as const
+
+/** Blocky figure, 1.8 m tall, feet at the origin, facing +z. */
+export function Avatar({ look, pose, hold }: { look: AvatarLook; pose: Pose; hold: ItemId | null }) {
+  const body = useRef<THREE.Group>(null!)
+  const head = useRef<THREE.Group>(null!)
+  const armL = useRef<THREE.Group>(null!)
+  const armR = useRef<THREE.Group>(null!)
+  const legL = useRef<THREE.Group>(null!)
+  const legR = useRef<THREE.Group>(null!)
+  const seed = useRef(Math.random() * 10)
+
+  useFrame(({ clock }, dt) => {
+    const t = clock.elapsedTime + seed.current
+    const a = pose.anim
+    const s = Math.sin
+    // [armL.x, armR.x, armL.z, armR.z, legL.x, legR.x, body.y, body.yaw, head.x]
+    let p = [s(t * 1.6) * 0.04, -s(t * 1.6) * 0.04, 0.06, -0.06, 0, 0, 0, 0, s(t * 0.9) * 0.04]
+    if (a === Anim.walk) {
+      const w = s(t * 10)
+      p = [w * 0.8, -w * 0.8, 0.05, -0.05, -w * 0.8, w * 0.8, Math.abs(Math.cos(t * 10)) * 0.05, 0, 0]
+    } else if (a === Anim.jump) p = [-2.7, -2.7, 0.3, -0.3, 0.4, -0.3, 0, 0, -0.15]
+    else if (a === Anim.wave) p = [0, -2.8, 0.08, -0.35 + s(t * 9) * 0.35, 0, 0, 0, 0, 0]
+    else if (a === Anim.cheer) p = [-2.8 + s(t * 11) * 0.25, -2.8 - s(t * 11) * 0.25, 0.25, -0.25, 0, 0, Math.abs(s(t * 7)) * 0.22, 0, -0.2]
+    else if (a === Anim.dance) {
+      const b = s(t * 7)
+      p = [-1.2 + b * 0.7, -1.2 - b * 0.7, 0.3, -0.3, b * 0.3, -b * 0.3, Math.abs(b) * 0.1, s(t * 3.5) * 0.5, b * 0.12]
+    } else if (a === Anim.sit) p = [-0.5, -0.5, 0.1, -0.1, -1.5, -1.5, -0.62, 0, 0]
+    else if (a === Band.guitar) p = [-0.95, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12]
+    else if (a === Band.drums) p = [-1.2 + s(t * 13) * 0.45, -1.2 - s(t * 13) * 0.45, -0.15, 0.15, -1.3, -1.3, -0.25, 0, s(t * 6.5) * 0.15]
+    else if (a === Band.sing) p = [-0.4 + s(t * 2) * 0.6, -2.0, 0.4, 0.35, s(t * 3) * 0.1, -s(t * 3) * 0.1, Math.abs(s(t * 3)) * 0.04, s(t * 1.2) * 0.35, -0.1]
+    else if (a === Band.keys) p = [-1.25 + s(t * 9) * 0.12, -1.25 + s(t * 7 + 1) * 0.12, -0.1, 0.1, 0, 0, 0, 0, 0.2 + s(t * 4) * 0.1]
+
+    if (pose.hold && a !== Anim.wave && a !== Anim.cheer && a < 20) p[1] = -1.1 + p[1] * 0.2
+    if (pose.link === 'carrier') { p[0] = p[1] = -0.35; p[2] = -0.2; p[3] = 0.2 }
+    else if (pose.link === 'carried') p = [-1.3, -1.3, -0.1, 0.1, -1.1, -1.1, 0, 0, 0]
+    else if (pose.link === 'handL') { p[0] = -0.15; p[2] = 0.5 }
+    else if (pose.link === 'handR') { p[1] = -0.15; p[3] = -0.5 }
+    const since = performance.now() - pose.kick
+    if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
+
+    const k = 1 - Math.exp(-16 * dt)
+    const ease = (cur: number, to: number) => cur + (to - cur) * k
+    armL.current.rotation.x = ease(armL.current.rotation.x, p[0])
+    armR.current.rotation.x = ease(armR.current.rotation.x, p[1])
+    armL.current.rotation.z = ease(armL.current.rotation.z, p[2])
+    armR.current.rotation.z = ease(armR.current.rotation.z, p[3])
+    legL.current.rotation.x = ease(legL.current.rotation.x, p[4])
+    legR.current.rotation.x = ease(legR.current.rotation.x, p[5])
+    body.current.position.y = ease(body.current.position.y, p[6])
+    body.current.rotation.y = ease(body.current.rotation.y, p[7])
+    head.current.rotation.x = ease(head.current.rotation.x, p[8])
+  })
+
+  const { skin, top, bottom, hairColor, outfit } = look
+  const has = (a: string) => look.accessories.includes(a as never)
+  const coat = outfit === 'santa' ? '#c81e2b' : top
+  const trouser = outfit === 'santa' ? '#c81e2b' : outfit === 'suit' ? '#1b2230' : outfit === 'dress' ? skin : bottom
+  const sleeve = outfit === 'tee' || outfit === 'dress' ? skin : outfit === 'suit' ? '#1b2230' : coat
+  const bulk = outfit === 'puffer' ? 0.08 : outfit === 'hoodie' ? 0.03 : 0
+
+  const arm = (
+    <>
+      <Box s={[0.18 + bulk / 2, 0.46, 0.22 + bulk / 2]} at={[0, -0.2, 0]} c={sleeve} />
+      {(outfit === 'tee' || outfit === 'dress') && <Box s={[0.2, 0.18, 0.24]} at={[0, -0.05, 0]} c={coat} />}
+      {outfit === 'santa' && <Box s={[0.22, 0.08, 0.26]} at={[0, -0.4, 0]} c="#f2f5f7" />}
+      <Box s={[0.16, 0.16, 0.19]} at={[0, -0.51, 0]} c={skin} />
+    </>
+  )
+  const leg = (
+    <>
+      <Box s={[0.23, 0.6, 0.26]} at={[0, -0.3, 0]} c={trouser} />
+      <Box s={[0.24, 0.13, 0.34]} at={[0, -0.655, 0.03]} c={outfit === 'santa' || outfit === 'suit' ? '#11161e' : '#2a313c'} />
+    </>
+  )
+  return (
+    <group ref={body}>
+      <group ref={legL} position={[0.13, 0.72, 0]}>{leg}</group>
+      <group ref={legR} position={[-0.13, 0.72, 0]}>{leg}</group>
+
+      <Box s={[0.52 + bulk, 0.66, 0.3 + bulk]} at={[0, 1.05, 0]} c={outfit === 'suit' ? '#1b2230' : coat} />
+      {outfit === 'puffer' && [0.86, 1.05, 1.24].map((y) => <Box key={y} s={[0.63, 0.14, 0.41]} at={[0, y, 0]} c={coat} />)}
+      {outfit === 'hoodie' && (<><Box s={[0.46, 0.2, 0.16]} at={[0, 1.34, -0.2]} c={coat} /><Box s={[0.34, 0.16, 0.04]} at={[0, 0.9, 0.175]} c={bottom} /></>)}
+      {outfit === 'santa' && (<><Box s={[0.55, 0.09, 0.33]} at={[0, 0.88, 0]} c="#11161e" /><Box s={[0.12, 0.12, 0.35]} at={[0, 0.88, 0]} c="#ffd166" /><Box s={[0.1, 0.6, 0.32]} at={[0, 1.06, 0]} c="#f2f5f7" /></>)}
+      {outfit === 'suit' && (<><Box s={[0.16, 0.5, 0.31]} at={[0, 1.13, 0]} c="#f2f5f7" /><Box s={[0.06, 0.4, 0.33]} at={[0, 1.1, 0]} c={top} /></>)}
+      {outfit === 'dress' && (<><Box s={[0.66, 0.2, 0.44]} at={[0, 0.7, 0]} c={coat} /><Box s={[0.74, 0.14, 0.52]} at={[0, 0.55, 0]} c={coat} /></>)}
+      {has('scarf') && (<><Box s={[0.48, 0.12, 0.4]} at={[0, 1.4, 0]} c={bottom === top ? '#f2f5f7' : bottom} /><Box s={[0.13, 0.38, 0.06]} at={[0.14, 1.2, 0.2]} c={bottom === top ? '#f2f5f7' : bottom} /></>)}
+      {has('backpack') && (<><Box s={[0.42, 0.5, 0.22]} at={[0, 1.08, -0.3]} c={bottom} /><Box s={[0.3, 0.2, 0.1]} at={[0, 0.98, -0.44]} c={top} /></>)}
+      {has('wings') && [1, -1].map((x) => (
+        <group key={x} position={[x * 0.12, 1.2, -0.2]} rotation={[0, x * 0.5, x * 0.35]}>
+          <Box s={[0.6, 0.34, 0.04]} at={[x * 0.34, 0.12, 0]} c="#dff3ff" glow={0.5} />
+          <Box s={[0.4, 0.24, 0.04]} at={[x * 0.26, -0.16, 0]} c="#b9e2ff" glow={0.5} />
+        </group>
+      ))}
+
+      <group ref={armL} position={[0.35 + bulk / 2, 1.34, 0]}>{arm}</group>
+      <group ref={armR} position={[-0.35 - bulk / 2, 1.34, 0]}>
+        {arm}
+        {hold && <group position={[0, -0.56, 0.06]} rotation-x={Math.PI / 2}><HeldItem item={hold} /></group>}
+      </group>
+
+      <group ref={head} position={[0, 1.4, 0]}>
+        <Box s={[0.42, 0.42, 0.4]} at={[0, 0.22, 0]} c={skin} />
+        {[0.1, -0.1].map((x) => <Box key={x} s={[0.06, 0.09, 0.02]} at={[x, 0.25, 0.205]} c="#12161c" glow={1} />)}
+        <Box s={[0.14, 0.03, 0.02]} at={[0, 0.12, 0.205]} c="#7c2b2b" />
+        <Hair kind={look.hair} c={hairColor} />
+        {has('glasses') && (<><Box s={[0.17, 0.12, 0.03]} at={[0.11, 0.25, 0.22]} c="#12161c" /><Box s={[0.17, 0.12, 0.03]} at={[-0.11, 0.25, 0.22]} c="#12161c" /><Box s={[0.44, 0.03, 0.03]} at={[0, 0.28, 0.215]} c="#12161c" /></>)}
+        {has('santaHat') && (
+          <>
+            <Box s={[0.5, 0.1, 0.48]} at={[0, 0.42, 0]} c="#f2f5f7" />
+            <Cone s={[0.46, 0.42, 0.46]} at={[0, 0.65, -0.03]} rotation-x={-0.25} c="#d4202e" />
+            <Ball s={[0.14, 0.14, 0.14]} at={[0, 0.85, -0.1]} c="#f2f5f7" />
+          </>
+        )}
+        {has('beanie') && (<><Box s={[0.47, 0.2, 0.45]} at={[0, 0.45, 0]} c={top} /><Box s={[0.49, 0.08, 0.47]} at={[0, 0.37, 0]} c={bottom} /><Ball s={[0.16, 0.16, 0.16]} at={[0, 0.6, 0]} c={bottom} /></>)}
+        {has('antlers') && [1, -1].map((x) => (
+          <group key={x} position={[x * 0.13, 0.44, 0]} rotation-z={-x * 0.35}>
+            <Box s={[0.05, 0.36, 0.05]} at={[0, 0.16, 0]} c="#8a5535" />
+            <Box s={[0.18, 0.05, 0.05]} at={[x * 0.08, 0.18, 0]} c="#8a5535" />
+          </group>
+        ))}
+        {has('headphones') && (<><Box s={[0.48, 0.05, 0.08]} at={[0, 0.46, 0]} c="#1d2530" />{[1, -1].map((x) => <Cyl key={x} s={[0.2, 0.08, 0.2]} at={[x * 0.24, 0.24, 0]} rotation-z={Math.PI / 2} c={top} glow={0.3} />)}</>)}
+      </group>
+    </group>
+  )
+}
+
+function Hair({ kind, c }: { kind: AvatarLook['hair']; c: string }) {
+  if (kind === 'none') return null
+  const cap = <Box s={[0.46, 0.12, 0.44]} at={[0, 0.43, -0.01]} c={c} />
+  const back = (h: number) => <Box s={[0.46, h, 0.1]} at={[0, 0.46 - h / 2, -0.19]} c={c} />
+  const sides = (h: number) => [0.215, -0.215].map((x) => <Box key={x} s={[0.06, h, 0.3]} at={[x, 0.46 - h / 2, -0.06]} c={c} />)
+  switch (kind) {
+    case 'short': return <>{cap}{back(0.26)}{sides(0.16)}</>
+    case 'spiky': return <>{cap}{back(0.2)}{[-0.14, 0, 0.14].flatMap((x) => [-0.1, 0.08].map((z) => <Cone key={`${x}${z}`} s={[0.16, 0.24, 0.16]} at={[x, 0.56, z]} rotation={[z, 0, -x]} c={c} />))}</>
+    case 'bob': return <>{cap}{back(0.42)}{sides(0.4)}<Box s={[0.44, 0.1, 0.05]} at={[0, 0.39, 0.2]} c={c} /></>
+    case 'long': return <>{cap}{back(0.78)}{sides(0.5)}</>
+    case 'bun': return <>{cap}{back(0.24)}{sides(0.12)}<Ball s={[0.26, 0.26, 0.26]} at={[0, 0.56, -0.14]} c={c} /></>
+    case 'afro': return <><Ball s={[0.72, 0.6, 0.66]} at={[0, 0.46, -0.08]} c={c} /></>
+  }
+}
+
+/** Origin is the grip; +y points away from the arm. */
+export function HeldItem({ item }: { item: ItemId }) {
+  switch (item) {
+    case 'glowstick': return <Cyl s={[0.06, 0.6, 0.06]} at={[0, 0.25, 0]} c="#5ff0b0" glow={1} />
+    case 'snowball': return <Ball s={[0.2, 0.2, 0.2]} at={[0, 0.06, 0]} c="#f4fbff" glow={0.4} />
+    case 'cocoa': return <><Cyl s={[0.15, 0.2, 0.15]} at={[0, 0.06, 0]} c="#d4202e" /><Cyl s={[0.13, 0.02, 0.13]} at={[0, 0.17, 0]} c="#5b3622" /><Ball s={[0.07, 0.05, 0.07]} at={[0.02, 0.19, 0]} c="#ffffff" /></>
+    case 'sparkler': return <><Cyl s={[0.02, 0.5, 0.02]} at={[0, 0.22, 0]} c="#9aa6b2" /><Spark /></>
+    case 'foamHand': return <><Box s={[0.34, 0.36, 0.14]} at={[0, 0.2, 0]} c="#ffb84d" glow={0.25} /><Box s={[0.1, 0.34, 0.12]} at={[0.06, 0.52, 0]} c="#ffb84d" glow={0.25} /></>
+    case 'candyCane': return <>{[0, 1, 2, 3, 4].map((i) => <Cyl key={i} s={[0.07, 0.11, 0.07]} at={[0, i * 0.11, 0]} c={i % 2 ? '#f2f5f7' : '#e5383b'} glow={0.2} />)}<Box s={[0.2, 0.07, 0.07]} at={[0.07, 0.52, 0]} c="#e5383b" glow={0.2} /></>
+    case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
+    case 'guitar': return <Guitar c="#e5383b" />
+  }
+}
+function Spark() {
+  const g = useRef<THREE.Group>(null!)
+  useFrame(() => {
+    g.current.rotation.set(Math.random() * 6, Math.random() * 6, 0)
+    g.current.scale.setScalar(0.7 + Math.random() * 0.8)
+  })
+  return <group ref={g} position={[0, 0.5, 0]}>{[[0.3, 0.02, 0.02], [0.02, 0.3, 0.02], [0.02, 0.02, 0.3]].map((s, i) => <Box key={i} s={s as [number, number, number]} c="#ffe9a8" glow={1} />)}</group>
+}
+export function Guitar({ c }: { c: string }) {
+  return (
+    <>
+      <Box s={[0.34, 0.4, 0.09]} at={[0, 0, 0]} c={c} />
+      <Box s={[0.24, 0.16, 0.09]} at={[0, 0.26, 0]} c={c} />
+      <Box s={[0.07, 0.7, 0.05]} at={[0, 0.62, 0.02]} c="#4a2c1a" />
+      <Box s={[0.12, 0.16, 0.05]} at={[0, 1.02, 0.02]} c="#17130f" />
+    </>
+  )
+}

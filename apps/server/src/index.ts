@@ -1,0 +1,348 @@
+import { type Connection, type ConnectionContext, Server, type WSMessage, routePartykitRequest } from 'partyserver'
+import {
+  CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type GameId, type Link, MAX_PLAYERS, NAME_MAX, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS,
+  SPAWN, SUPER_MAX, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, WORLD_R, type Wish,
+  CLOTH_COLORS, cleanAndCensor, isItem, sanitizeLook,
+} from '@winter-fest/shared'
+
+interface Env {
+  Festival: DurableObjectNamespace<Festival>
+  ADMIN_TOKEN?: string
+  /** "true" makes super chats fly without payment. Only `npm run dev` sets it. */
+  SUPERCHAT_DEMO?: string
+}
+
+interface Player extends PlayerInfo {
+  /** Stable across visits and secret-derived; never sent to other players. */
+  uid: string
+  p: Pos
+  dirty: boolean
+  budget: Map<string, { n: number; at: number }>
+  asks: Map<string, { kind: Link['kind']; at: number }>
+  game?: { id: GameId; at: number }
+}
+
+/** [burst, refill seconds per action] */
+const LIMITS = {
+  m: [40, 0.04], chat: [6, 1.5], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], super: [2, 20], ask: [4, 4], throw: [8, 0.4], look: [4, 3], other: [20, 0.25],
+} as const
+const ASK_TTL = 20_000
+const ASK_RANGE = 8
+
+const hash = async (s: string) => {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * One room of the festival. It stays in memory (no hibernation) because live positions
+ * change ten times a second; everything worth keeping is in the object's SQLite.
+ */
+export class Festival extends Server<Env & Cloudflare.Env> {
+  players = new Map<string, Player>()
+  links: Link[] = []
+  timer: ReturnType<typeof setInterval> | null = null
+
+  onStart() {
+    const sql = this.ctx.storage.sql
+    sql.exec(`CREATE TABLE IF NOT EXISTS wishes (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, color TEXT, ts INTEGER)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS supers (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, tier TEXT, status TEXT, start_at INTEGER, ts INTEGER)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`)
+  }
+
+  send(c: Connection, m: ServerMsg) {
+    c.send(JSON.stringify(m))
+  }
+  sendTo(id: string, m: ServerMsg) {
+    const c = this.getConnection(id)
+    if (c) this.send(c, m)
+  }
+  /** Only to people who have said hello, so nobody sees the room before their welcome. */
+  all(m: ServerMsg, without?: string) {
+    const s = JSON.stringify(m)
+    for (const id of this.players.keys()) if (id !== without) this.getConnection(id)?.send(s)
+  }
+
+  onConnect(_c: Connection, _ctx: ConnectionContext) {}
+
+  onClose(c: Connection) {
+    this.drop(c.id)
+  }
+  onError(c: Connection) {
+    this.drop(c.id)
+  }
+  drop(id: string) {
+    if (!this.players.delete(id)) return
+    this.unlink(id)
+    this.all({ t: 'leave', id })
+    if (!this.players.size && this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+  }
+
+  tick() {
+    const p: [string, ...Pos][] = []
+    for (const pl of this.players.values()) {
+      if (!pl.dirty) continue
+      pl.dirty = false
+      p.push([pl.id, ...pl.p])
+    }
+    if (p.length) this.all({ t: 's', p })
+  }
+
+  allow(p: Player, key: keyof typeof LIMITS): boolean {
+    const [burst, refill] = LIMITS[key]
+    const now = Date.now()
+    const b = p.budget.get(key) ?? { n: burst, at: now }
+    b.n = Math.min(burst, b.n + (now - b.at) / 1000 / refill)
+    b.at = now
+    p.budget.set(key, b)
+    if (b.n < 1) return false
+    b.n -= 1
+    return true
+  }
+
+  async onMessage(c: Connection, raw: WSMessage) {
+    if (typeof raw !== 'string' || raw.length > SNAP_IMG_MAX + 4000) return
+    let m: ClientMsg
+    try {
+      m = JSON.parse(raw)
+    } catch {
+      return
+    }
+    if (!m || typeof m !== 'object') return
+    if (m.t === 'hello') return this.hello(c, m)
+    const me = this.players.get(c.id)
+    if (!me) return
+    const key = m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other'
+    if (!this.allow(me, key)) {
+      if (key !== 'm' && key !== 'throw') this.send(c, { t: 'notice', text: 'Slow down a little.' })
+      return
+    }
+    switch (m.t) {
+      case 'm': {
+        const p = cleanPos(m.p)
+        if (!p) return
+        me.p = p
+        me.dirty = true
+        return
+      }
+      case 'look':
+        me.name = cleanAndCensor(m.name, NAME_MAX) || me.name
+        me.look = sanitizeLook(m.look)
+        return this.all({ t: 'look', id: me.id, name: me.name, look: me.look })
+      case 'hold':
+        me.hold = isItem(m.item) ? m.item : null
+        return this.all({ t: 'hold', id: me.id, item: me.hold }, me.id)
+      case 'throw': {
+        if (!isVec(m.p) || !isVec(m.v) || Math.hypot(...m.v) > 40) return
+        return this.all({ t: 'throw', id: me.id, p: m.p, v: m.v }, me.id)
+      }
+      case 'chat': {
+        const text = cleanAndCensor(m.text, CHAT_MAX)
+        if (!text) return
+        if (m.to === undefined) return this.all({ t: 'chat', id: me.id, name: me.name, text })
+        const to = this.players.get(String(m.to))
+        if (!to) return this.send(c, { t: 'notice', text: 'That player has left.' })
+        const out: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, to: to.id, toName: to.name }
+        this.sendTo(to.id, out)
+        if (to.id !== me.id) this.send(c, out)
+        return
+      }
+      case 'ask': {
+        const to = this.players.get(String(m.to))
+        if (!to || to.id === me.id || (m.kind !== 'carry' && m.kind !== 'hands')) return
+        if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > ASK_RANGE) return this.send(c, { t: 'notice', text: `Get closer to ${to.name} first.` })
+        if (this.linked(me.id) || this.linked(to.id)) return this.send(c, { t: 'notice', text: 'One of you is already holding on to someone.' })
+        to.asks.set(me.id, { kind: m.kind, at: Date.now() })
+        return this.sendTo(to.id, { t: 'ask', from: me.id, kind: m.kind })
+      }
+      case 'answer': {
+        const from = this.players.get(String(m.from))
+        const ask = me.asks.get(String(m.from))
+        me.asks.delete(String(m.from))
+        // Consent is checked here: no link without a live request that this player accepted.
+        if (!from || !ask || Date.now() - ask.at > ASK_TTL) return
+        if (m.ok !== true) return this.sendTo(from.id, { t: 'notice', text: `${me.name} said no thanks.` })
+        if (this.linked(me.id) || this.linked(from.id)) return
+        const link: Link = { kind: ask.kind, leader: from.id, follower: me.id }
+        this.links.push(link)
+        return this.all({ t: 'link', link })
+      }
+      case 'unlink':
+        return this.unlink(me.id)
+      case 'wish': {
+        const text = cleanAndCensor(m.text, WISH_MAX)
+        if (!text) return
+        const color = (CLOTH_COLORS as readonly string[]).includes(m.color) ? m.color : CLOTH_COLORS[0]
+        const row = this.sql<{ id: number }>`INSERT INTO wishes (uid, name, text, color, ts) VALUES (${me.uid}, ${me.name}, ${text}, ${color}, ${Date.now()}) RETURNING id`[0]
+        return this.all({ t: 'wish', wish: { id: row.id, name: me.name, text, color } })
+      }
+      case 'gameStart':
+        if (GAMES.some((g) => g.id === m.game)) me.game = { id: m.game, at: Date.now() }
+        return
+      case 'score':
+        return this.score(me, m.game, m.score)
+      case 'snap':
+        return this.snap(me, c, m)
+      case 'snapGet': {
+        const row = this.sql<{ img: string; aud: string; uid: string }>`SELECT img, aud, uid FROM snaps WHERE id = ${Number(m.id) || 0} AND ts > ${Date.now() - SNAP_TTL_MS}`[0]
+        const ok = row && (row.aud === 'all' || row.uid === me.uid || (JSON.parse(row.aud) as string[]).includes(me.uid))
+        return this.send(c, { t: 'snapImg', id: Number(m.id) || 0, img: ok ? row.img : null })
+      }
+      case 'super': {
+        const text = cleanAndCensor(m.text, SUPER_MAX)
+        const tier = SUPER_TIERS.find((t) => t.id === m.tier)
+        if (!text || !tier) return
+        const { id } = this.sql<{ id: number }>`INSERT INTO supers (uid, name, text, tier, status, start_at, ts) VALUES (${me.uid}, ${me.name}, ${text}, ${tier.id}, ${'pending'}, ${0}, ${Date.now()}) RETURNING id`[0]
+        if (this.env.SUPERCHAT_DEMO === 'true') this.approve(id)
+        else this.send(c, { t: 'notice', text: `Super chat #${id} is saved. It flies once payment is confirmed.` })
+        return
+      }
+    }
+  }
+
+  async hello(c: Connection, m: Extract<ClientMsg, { t: 'hello' }>) {
+    const token = typeof m.token === 'string' && m.token.length >= 16 && m.token.length <= 64 ? m.token : crypto.randomUUID()
+    const uid = await hash(token)
+    if (this.players.has(c.id)) return
+    if (this.players.size >= MAX_PLAYERS) {
+      this.send(c, { t: 'full' })
+      c.close(4001, 'full')
+      return
+    }
+    const me: Player = {
+      id: c.id, uid, name: cleanAndCensor(m.name, NAME_MAX) || 'Guest', look: sanitizeLook(m.look), hold: null,
+      p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], dirty: false, budget: new Map(), asks: new Map(),
+    }
+    this.players.set(me.id, me)
+    this.timer ??= setInterval(() => this.tick(), TICK_MS)
+    const now = Date.now()
+    this.send(c, {
+      t: 'welcome', id: me.id, now,
+      players: [...this.players.values()].map(publicPlayer),
+      links: this.links,
+      wishes: this.sql<Wish & Record<string, string | number>>`SELECT id, name, text, color FROM wishes ORDER BY id DESC LIMIT 150`.reverse(),
+      scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
+      snaps: this.sql<{ id: number; name: string; caption: string; aud: string; ts: number }>`SELECT id, name, caption, aud, ts FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
+        .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts })),
+      supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
+        .reverse().map(toSuper),
+      stream: this.sql<{ v: string }>`SELECT v FROM kv WHERE k = 'stream'`[0]?.v ?? null,
+    })
+    this.all({ t: 'join', player: publicPlayer(me) }, me.id)
+  }
+
+  linked = (id: string) => this.links.some((l) => l.leader === id || l.follower === id)
+  unlink(id: string) {
+    for (const l of this.links.filter((l) => l.leader === id || l.follower === id)) this.all({ t: 'unlink', follower: l.follower })
+    this.links = this.links.filter((l) => l.leader !== id && l.follower !== id)
+  }
+
+  top = (game: GameId) => this.sql<Score & Record<string, string | number>>`SELECT name, score FROM scores WHERE game = ${game} ORDER BY score DESC, ts ASC LIMIT 8`
+  score(me: Player, game: GameId, score: number) {
+    const g = GAMES.find((x) => x.id === game)
+    const run = me.game
+    me.game = undefined
+    if (!g || !run || run.id !== game || !Number.isInteger(score) || score <= 0) return
+    // The games run in the browser, so this is a sanity check on pace, not real anti-cheat.
+    if (score > ((Date.now() - run.at) / 1000 + 2) * g.maxPerSec) return
+    this.sql`INSERT INTO scores (game, uid, name, score, ts) VALUES (${game}, ${me.uid}, ${me.name}, ${score}, ${Date.now()})
+      ON CONFLICT (game, uid) DO UPDATE SET score = excluded.score, name = excluded.name, ts = excluded.ts WHERE excluded.score > scores.score`
+    this.all({ t: 'scores', game, top: this.top(game) })
+  }
+
+  snap(me: Player, c: Connection, m: Extract<ClientMsg, { t: 'snap' }>) {
+    if (typeof m.img !== 'string' || m.img.length > SNAP_IMG_MAX || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.img)) return
+    const now = Date.now()
+    const everyone = m.to === 'all'
+    const to = Array.isArray(m.to) ? [...new Set(m.to)].map((id) => this.players.get(String(id))).filter((p) => p !== undefined) : []
+    if (!everyone && !to.length) return this.send(c, { t: 'notice', text: 'Those players have left.' })
+    const caption = cleanAndCensor(m.caption, CAPTION_MAX)
+    this.sql`DELETE FROM snaps WHERE ts < ${now - SNAP_TTL_MS} OR id <= (SELECT COALESCE(MAX(id), 0) - 400 FROM snaps)`
+    const aud = everyone ? 'all' : JSON.stringify(to.map((p) => p.uid))
+    const { id } = this.sql<{ id: number }>`INSERT INTO snaps (uid, name, caption, img, aud, ts) VALUES (${me.uid}, ${me.name}, ${caption}, ${m.img}, ${aud}, ${now}) RETURNING id`[0]
+    const out: ServerMsg = { t: 'snap', snap: { id, from: me.name, caption, everyone, ts: now } }
+    if (everyone) this.all(out)
+    else for (const p of to) this.sendTo(p.id, out)
+    if (!everyone) this.send(c, { t: 'notice', text: `Snap sent to ${to.length === 1 ? to[0].name : `${to.length} players`}.` })
+  }
+
+  /** Puts a paid super chat at the end of the drone queue. */
+  approve(id: number): boolean {
+    const row = this.sql<{ id: number; name: string; text: string; tier: string }>`SELECT id, name, text, tier FROM supers WHERE id = ${id} AND status = 'pending'`[0]
+    if (!row) return false
+    const last = this.sql<{ tier: string; start_at: number }>`SELECT tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 1`[0]
+    const free = last ? last.start_at + toSuper({ ...row, ...last }).seconds * 1000 + 1500 : 0
+    const start_at = Math.max(Date.now() + 1500, free)
+    this.sql`UPDATE supers SET status = 'approved', start_at = ${start_at} WHERE id = ${id}`
+    this.all({ t: 'super', sc: toSuper({ ...row, start_at }) })
+    return true
+  }
+
+  /**
+   * Admin API, see README. GET lists pending super chats; POST takes
+   * {action: approve | reject | removeWish | removeSnap | stream, id}.
+   */
+  async onRequest(req: Request): Promise<Response> {
+    const token = this.env.ADMIN_TOKEN
+    if (!token || req.headers.get('authorization') !== `Bearer ${token}`) return new Response('Unauthorized', { status: 401 })
+    if (req.method === 'GET')
+      return Response.json({ online: this.players.size, pending: this.sql`SELECT id, name, text, tier, ts FROM supers WHERE status = 'pending' ORDER BY id` })
+    if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number }
+    const id = Number(body.id)
+    switch (body.action) {
+      case 'approve':
+        return Response.json({ ok: this.approve(id) })
+      case 'reject':
+        this.sql`UPDATE supers SET status = 'rejected' WHERE id = ${id} AND status = 'pending'`
+        return Response.json({ ok: true })
+      case 'removeWish':
+        this.sql`DELETE FROM wishes WHERE id = ${id}`
+        this.all({ t: 'unwish', id })
+        return Response.json({ ok: true })
+      case 'removeSnap':
+        this.sql`DELETE FROM snaps WHERE id = ${id}`
+        return Response.json({ ok: true })
+      case 'stream': {
+        const v = String(body.id ?? '')
+        if (!/^[\w-]{11}$/.test(v)) return Response.json({ ok: false, error: 'id must be an 11 character YouTube video id' }, { status: 400 })
+        this.sql`INSERT INTO kv (k, v) VALUES ('stream', ${v}) ON CONFLICT (k) DO UPDATE SET v = excluded.v`
+        this.all({ t: 'stream', id: v })
+        return Response.json({ ok: true })
+      }
+    }
+    return Response.json({ ok: false, error: 'unknown action' }, { status: 400 })
+  }
+}
+
+const publicPlayer = (p: Player) => ({ id: p.id, name: p.name, look: p.look, hold: p.hold, p: p.p })
+const toSuper = (r: { id: number; name: string; text: string; tier: string; start_at: number }): SuperChat => {
+  const tier = SUPER_TIERS.find((t) => t.id === r.tier) ?? SUPER_TIERS[0]
+  return { id: r.id, name: r.name, text: r.text, tier: tier.id, startAt: r.start_at, seconds: tier.seconds }
+}
+const isVec = (v: unknown): v is [number, number, number] => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n) && Math.abs(n) < 200)
+const r2 = (n: number) => Math.round(n * 100) / 100
+function cleanPos(p: unknown): Pos | null {
+  if (!Array.isArray(p) || p.length !== 5 || !p.every((n) => Number.isFinite(n))) return null
+  const [x, y, z, r, a] = p as Pos
+  if (Math.hypot(x, z) > WORLD_R + 1 || y < -1 || y > 30) return null
+  return [r2(x), r2(y), r2(z), r2(r), a >= 0 && a <= 6 ? Math.floor(a) : 0]
+}
+
+export default {
+  async fetch(request, env) {
+    return (await routePartykitRequest(request, env as never, {
+      // Connection ids double as public player ids, so the client does not get to pick one.
+      onBeforeConnect: (req) => {
+        const url = new URL(req.url)
+        url.searchParams.set('_pk', crypto.randomUUID())
+        return new Request(url, req)
+      },
+    })) ?? new Response('Not found', { status: 404 })
+  },
+} satisfies ExportedHandler<Env>

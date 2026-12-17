@@ -1,0 +1,135 @@
+import { CABINETS, TREE, streamGain } from '@winter-fest/shared'
+import type * as THREE from 'three'
+import { get } from './store.ts'
+
+/**
+ * Everything except the YouTube stream is synthesised here and placed in the world with
+ * PannerNodes. The stream lives in a cross-origin iframe that Web Audio cannot reach, so
+ * its volume is set by distance instead (see scene/MainScreen.tsx).
+ */
+let ctx: AudioContext | null = null
+let master: GainNode
+let crowd: GainNode
+let noise: AudioBuffer
+
+export function startAudio() {
+  if (ctx) return void ctx.resume()
+  ctx = new AudioContext()
+  master = ctx.createGain()
+  master.connect(ctx.destination)
+  setMaster(get().volume)
+
+  noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+  const d = noise.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+
+  // Crowd murmur: slow-breathing band of noise, loudest in the pit
+  const src = ctx.createBufferSource()
+  src.buffer = noise
+  src.loop = true
+  const band = ctx.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 520
+  band.Q.value = 0.7
+  crowd = ctx.createGain()
+  crowd.gain.value = 0
+  src.connect(band).connect(crowd).connect(master)
+  src.start()
+
+  loopAt(TREE.x, 5, TREE.z, musicBox, 4800)
+  CABINETS.forEach((c, i) => loopAt(c.x, 1.5, c.z, (out, t) => arcadeJingle(out, t, i), 5200 + i * 900))
+}
+
+export function setMaster(v: number) {
+  if (ctx) master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05)
+}
+
+function panner(x: number, y: number, z: number, ref = 5) {
+  const p = ctx!.createPanner()
+  p.panningModel = 'equalpower'
+  p.distanceModel = 'exponential'
+  p.refDistance = ref
+  p.rolloffFactor = 1.6
+  p.positionX.value = x
+  p.positionY.value = y
+  p.positionZ.value = z
+  p.connect(master)
+  return p
+}
+function loopAt(x: number, y: number, z: number, play: (out: AudioNode, t: number) => void, every: number) {
+  const p = panner(x, y, z)
+  const go = () => {
+    if (ctx!.state === 'running' && !document.hidden) play(p, ctx!.currentTime + 0.05)
+  }
+  go()
+  setInterval(go, every)
+}
+function note(out: AudioNode, t: number, hz: number, len: number, vol: number, type: OscillatorType = 'sine') {
+  const o = ctx!.createOscillator()
+  const g = ctx!.createGain()
+  o.type = type
+  o.frequency.value = hz
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(vol, t + 0.01)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  o.connect(g).connect(out)
+  o.start(t)
+  o.stop(t + len + 0.05)
+}
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]
+const hz = (semi: number) => 523.25 * 2 ** (semi / 12)
+function musicBox(out: AudioNode, t: number) {
+  for (let i = 0; i < 12; i++) if (Math.random() < 0.8) note(out, t + i * 0.4, hz(SCALE[Math.floor(Math.random() * SCALE.length)]), 1.6, 0.16)
+}
+function arcadeJingle(out: AudioNode, t: number, i: number) {
+  for (let n = 0; n < 8; n++) note(out, t + n * 0.11, hz(SCALE[(n * (i + 2)) % SCALE.length] - 12), 0.1, 0.07, 'square')
+}
+
+export type Blip = 'ping' | 'good' | 'bad' | 'tap' | 'shutter' | 'pop' | 'jump'
+export function blip(kind: Blip) {
+  if (!ctx) return
+  const t = ctx.currentTime
+  if (kind === 'ping') { note(master, t, 880, 0.18, 0.12); note(master, t + 0.09, 1320, 0.25, 0.1) }
+  else if (kind === 'good') { note(master, t, 660, 0.1, 0.12, 'triangle'); note(master, t + 0.06, 990, 0.14, 0.12, 'triangle') }
+  else if (kind === 'bad') note(master, t, 110, 0.4, 0.18, 'sawtooth')
+  else if (kind === 'tap') note(master, t, 520, 0.06, 0.08, 'triangle')
+  else if (kind === 'jump') note(master, t, 300, 0.1, 0.05, 'triangle')
+  else if (kind === 'shutter') { burst(master, t, 0.05, 3000, 0.3); burst(master, t + 0.09, 0.05, 2200, 0.25) }
+  else burst(master, t, 0.12, 900, 0.3)
+}
+function burst(out: AudioNode, t: number, len: number, freq: number, vol: number) {
+  const s = ctx!.createBufferSource()
+  s.buffer = noise
+  const f = ctx!.createBiquadFilter()
+  f.type = 'bandpass'
+  f.frequency.value = freq
+  const g = ctx!.createGain()
+  g.gain.setValueAtTime(vol, t)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  s.connect(f).connect(g).connect(out)
+  s.start(t, Math.random() * 2, len + 0.02)
+}
+/** A one-shot at a place in the world: snowball hits, flame jets. */
+export function burstAt(x: number, y: number, z: number, len: number, freq: number, vol: number) {
+  if (ctx?.state === 'running') burst(panner(x, y, z, 6), ctx.currentTime, len, freq, vol)
+}
+
+/** Ears follow the avatar, facing follows the camera. */
+export function updateListener(pos: THREE.Vector3, fwd: THREE.Vector3) {
+  if (!ctx) return
+  const l = ctx.listener
+  if (l.positionX) {
+    l.positionX.value = pos.x
+    l.positionY.value = pos.y + 1.6
+    l.positionZ.value = pos.z
+    l.forwardX.value = fwd.x
+    l.forwardY.value = 0
+    l.forwardZ.value = fwd.z
+  } else {
+    // Firefox and older Safari
+    l.setPosition(pos.x, pos.y + 1.6, pos.z)
+    l.setOrientation(fwd.x, 0, fwd.z, 0, 1, 0)
+  }
+  const breathe = 0.8 + 0.2 * Math.sin(ctx.currentTime * 0.7)
+  crowd.gain.setTargetAtTime(0.05 * streamGain(pos.x, pos.z) * breathe, ctx.currentTime, 0.3)
+}

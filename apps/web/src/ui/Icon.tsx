@@ -1,0 +1,34 @@
+import type { ItemId } from '@winter-fest/shared'
+
+const P = {
+  chat: <path d="M4 5h16v11H10l-5 4v-4H4z" />,
+  phone: <><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10.5 18.5h3" stroke="var(--ink)" /></>,
+  bag: <><path d="M4 8h16l-1 13H5z" /><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4" fill="none" /></>,
+  smile: <><circle cx="12" cy="12" r="9" /><path d="M8 14c1 2.4 7 2.4 8 0M9 9.5v.5M15 9.5v.5" stroke="var(--ink)" fill="none" /></>,
+  sky: <path d="M12 2l2.6 6.6L21 9.5l-5 4.4 1.6 7.1L12 17l-5.6 4L8 13.9 3 9.5l6.4-.9z" />,
+  close: <path d="M6 6l12 12M18 6L6 18" fill="none" />,
+  back: <path d="M15 5l-7 7 7 7" fill="none" />,
+  camera: <><path d="M3 7h4l2-3h6l2 3h4v13H3z" /><circle cx="12" cy="13" r="3.8" fill="var(--ink)" stroke="none" /></>,
+  flip: <path d="M4 10a8 8 0 0 1 14-4l2 2M20 3v5h-5M20 14a8 8 0 0 1-14 4l-2-2M4 21v-5h5" fill="none" />,
+  map: <><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" /><path d="M9 3v15M15 6v15" stroke="var(--ink)" /></>,
+  gear: <><circle cx="12" cy="12" r="5.5" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19" fill="none" /></>,
+  jump: <path d="M12 4l7 8h-4v7H9v-7H5z" />,
+  send: <path d="M3 4l18 8-18 8 3-8z" />,
+  dice: <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 8h.01M16 16h.01M12 12h.01M16 8h.01M8 16h.01" stroke="var(--ink)" strokeWidth="3" /></>,
+} as const
+export type IconName = keyof typeof P
+export function Icon({ n, size = 22 }: { n: IconName; size?: number }) {
+  return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{P[n]}</svg>
+}
+
+const I: Record<ItemId, React.ReactNode> = {
+  glowstick: <rect x="10" y="3" width="4" height="18" rx="2" fill="#5ff0b0" transform="rotate(30 12 12)" />,
+  snowball: <circle cx="12" cy="12" r="8" fill="#f4fbff" />,
+  cocoa: <><rect x="5" y="8" width="11" height="12" rx="2" fill="#e5383b" /><path d="M16 11h3v5h-3" fill="none" stroke="#e5383b" strokeWidth="2" /><rect x="6.5" y="6" width="8" height="4" rx="2" fill="#f4fbff" /></>,
+  sparkler: <><path d="M6 21L14 10" stroke="#9aa6b2" strokeWidth="2" /><path d="M15 2v12M9 8h12M11 4l8 8M19 4l-8 8" stroke="#ffe9a8" strokeWidth="1.8" /></>,
+  foamHand: <><rect x="6" y="10" width="12" height="11" rx="2" fill="#ffb84d" /><rect x="12" y="2" width="4" height="11" rx="2" fill="#ffb84d" /></>,
+  candyCane: <path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#e5383b" strokeWidth="4" strokeDasharray="4 2.5" />,
+  gift: <><rect x="4" y="8" width="16" height="13" rx="1.5" fill="#2fb58a" /><path d="M12 8v13M4 13h16M12 8C8 8 7 3 10 3s2 5 2 5 0-5 3-5 1 5-3 5" stroke="#ffd166" strokeWidth="2.4" fill="none" /></>,
+  guitar: <><circle cx="9" cy="16" r="5.5" fill="#e5383b" /><path d="M11 14L20 4" stroke="#b97a4e" strokeWidth="3" /><circle cx="9" cy="16" r="1.6" fill="#0f1d2b" /></>,
+}
+export const ItemIcon = ({ item, size = 30 }: { item: ItemId; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{I[item]}</svg>

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "winter-fest",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "Festival", "class_name": "Festival" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Festival"] }],
+  "observability": { "enabled": true }
+  // Production: set the admin token with `wrangler secret put ADMIN_TOKEN`.
+  // SUPERCHAT_DEMO is passed only by `npm run dev`. Without it a super chat stays
+  // pending until an admin approves it (after payment).
+}

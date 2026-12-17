@@ -1,0 +1,50 @@
+import { type AvatarLook, NAME_MAX, cleanText, sanitizeLook } from '@winter-fest/shared'
+
+const YEAR = 60 * 60 * 24 * 365
+const read = (k: string) => {
+  const hit = document.cookie.split('; ').find((c) => c.startsWith(`${k}=`))
+  return hit ? decodeURIComponent(hit.slice(k.length + 1)) : null
+}
+const write = (k: string, v: string) => {
+  const secure = location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `${k}=${encodeURIComponent(v)}; Max-Age=${YEAR}; Path=/; SameSite=Lax${secure}`
+}
+
+/** Random secret that ties scores and private snaps to this browser. There is no account behind it. */
+export function getToken(): string {
+  let t = read('wf_token')
+  if (!t) {
+    // randomUUID needs a secure context; LAN testing over http does not have one.
+    t = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+    write('wf_token', t)
+  }
+  return t
+}
+
+export interface Character { name: string; look: AvatarLook }
+export function loadCharacter(): Character | null {
+  try {
+    const raw = read('wf_character')
+    if (!raw) return null
+    const v = JSON.parse(raw) as Character
+    const name = cleanText(v.name, NAME_MAX)
+    return name ? { name, look: sanitizeLook(v.look) } : null
+  } catch {
+    return null
+  }
+}
+export const saveCharacter = (c: Character) => write('wf_character', JSON.stringify(c))
+
+export function loadLocal<T>(k: string, d: T): T {
+  try {
+    const v = localStorage.getItem(`wf_${k}`)
+    return v === null ? d : (JSON.parse(v) as T)
+  } catch {
+    return d
+  }
+}
+export function saveLocal(k: string, v: unknown) {
+  try {
+    localStorage.setItem(`wf_${k}`, JSON.stringify(v))
+  } catch { /* private mode */ }
+}

@@ -1,0 +1,208 @@
+import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX } from '@winter-fest/shared'
+import { useEffect, useRef, useState } from 'react'
+import { follow } from '../lib/actions.ts'
+import { blip } from '../lib/audio.ts'
+import { loadLocal, saveLocal } from '../lib/cookies.ts'
+import { focusChat } from '../lib/input.ts'
+import { send } from '../lib/net.ts'
+import { input } from '../lib/runtime.ts'
+import { set, toast, useStore } from '../lib/store.ts'
+import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
+import { Icon } from './Icon.tsx'
+
+const close = () => set({ modal: null })
+
+export function Modals() {
+  const modal = useStore((s) => s.modal)
+  useEffect(() => { if (modal) input.keys.clear() }, [modal])
+  if (!modal) return null
+  switch (modal.k) {
+    case 'player': return <PlayerMenu id={modal.id} />
+    case 'stall': return <Stall n={modal.n} />
+    case 'wish': return <Wish />
+    case 'super': return <Super />
+    case 'arcade': return <Arcade key={modal.game} id={modal.game} />
+  }
+}
+
+function Sheet({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => { ref.current?.focus() }, [])
+  return (
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <section ref={ref} tabIndex={-1} className={wide ? 'sheet panel wide' : 'sheet panel'} role="dialog" aria-modal="true" aria-label={title}>
+        <header><h2>{title}</h2><button className="icon-btn" aria-label="Close" onClick={close}><Icon n="close" /></button></header>
+        {children}
+      </section>
+    </div>
+  )
+}
+
+function PlayerMenu({ id }: { id: string }) {
+  const p = useStore((s) => s.players[id])
+  const busy = useStore((s) => s.links.some((l) => [l.leader, l.follower].some((x) => x === id || x === s.myId)))
+  if (!p) return null
+  const ask = (kind: 'carry' | 'hands') => {
+    send({ t: 'ask', kind, to: id })
+    toast(`Asked ${p.name}. Waiting for a yes.`)
+    close()
+  }
+  return (
+    <Sheet title={p.name}>
+      <div className="menu">
+        <button className="btn" onClick={() => follow(id)}>Follow</button>
+        <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>
+        <button className="btn" disabled={busy} onClick={() => ask('carry')}>Ask to carry</button>
+        <button className="btn" onClick={() => { set({ chatTo: id, chatOpen: true, modal: null }); focusChat() }}>Whisper</button>
+        <button className="btn" onClick={() => set({ chatTo: id, phone: 'camera', modal: null })}>Send a snap</button>
+        <button className="btn danger" onClick={() => { set((s) => ({ blocked: [...s.blocked, id], modal: null, chatTo: null })); send({ t: 'unlink' }); toast(`${p.name} is blocked. Undo it in phone settings.`) }}>Block</button>
+      </div>
+    </Sheet>
+  )
+}
+
+function Stall({ n }: { n: number }) {
+  return (
+    <Sheet title={AD_HEADLINE}>
+      <p>Stall {n + 1} is open. Put your brand on the sign, hand out items, or run a game here. Drone show and side screen slots are available too.</p>
+      <p className="contact">{AD_CONTACT}</p>
+      <button className="btn primary" onClick={() => { void navigator.clipboard?.writeText(CONTACT); toast('Contact copied'); close() }}>Copy contact</button>
+    </Sheet>
+  )
+}
+
+function Wish() {
+  const wishes = useStore((s) => s.wishes)
+  const [text, setText] = useState('')
+  const [color, setColor] = useState<string>(CLOTH_COLORS[0])
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    send({ t: 'wish', text, color })
+    blip('good')
+    toast('Your wish is on the tree')
+    setText('')
+  }
+  return (
+    <Sheet title="Christmas wishes">
+      <form onSubmit={submit}>
+        <label className="field"><span>Your wish</span><textarea rows={2} maxLength={WISH_MAX} value={text} placeholder="Everyone at the fest can read it" onChange={(e) => setText(e.target.value)} /></label>
+        <div className="swatches">{CLOTH_COLORS.map((c, i) => <button key={c} type="button" style={{ background: c }} aria-label={`Bauble color ${i + 1}`} aria-pressed={c === color} onClick={() => setColor(c)} />)}</div>
+        <button className="btn primary" disabled={!text.trim()}>Hang it on the tree</button>
+      </form>
+      <ul className="wishes">{[...wishes].reverse().slice(0, 40).map((w) => <li key={w.id}><i style={{ background: w.color }} /><span>{w.text}<small>{w.name}</small></span></li>)}</ul>
+    </Sheet>
+  )
+}
+
+function Super() {
+  const [text, setText] = useState('')
+  const [tier, setTier] = useState<TierId>('spark')
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    send({ t: 'super', text, tier })
+    close()
+  }
+  return (
+    <Sheet title="Super chat">
+      <form onSubmit={submit}>
+        <p>The drones write your message across the sky, and it shows on the side screens.</p>
+        <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText(e.target.value)} /></label>
+        <div className="tiers">
+          {SUPER_TIERS.map((t) => (
+            <button key={t.id} type="button" aria-pressed={t.id === tier} style={{ '--c': t.color } as React.CSSProperties} onClick={() => setTier(t.id)}><b>{t.label}</b><span>{t.seconds} seconds</span><span>Price {t.price}</span></button>
+          ))}
+        </div>
+        <p className="hint">Online payment is not set up yet. To pay, {AD_CONTACT.toLowerCase().replace(CONTACT.toLowerCase(), CONTACT)}.</p>
+        <button className="btn primary" disabled={!text.trim()}>Request super chat</button>
+      </form>
+    </Sheet>
+  )
+}
+
+function Arcade({ id }: { id: GameId }) {
+  const info = GAMES.find((g) => g.id === id)!
+  const top = useStore((s) => s.scores[id])
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [state, setState] = useState<'ready' | 'on' | 'over'>('ready')
+  const [score, setScore] = useState(0)
+  const [best, setBest] = useState(() => loadLocal(`best_${id}`, 0))
+
+  useEffect(() => {
+    const c = canvas.current!
+    const dpr = Math.min(2, devicePixelRatio)
+    c.width = GW * dpr
+    c.height = GH * dpr
+    const g = c.getContext('2d')!
+    g.scale(dpr, dpr)
+    const game: Game = MAKE[id]()
+    game.draw(g)
+    if (state !== 'on') return
+    send({ t: 'gameStart', game: id })
+    const pad: Pad = { x: null, left: false, right: false, tap: false }
+    const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); pad.x = ((e.clientX - r.left) / r.width) * GW }
+    const pd = (e: PointerEvent) => { pad.tap = true; at(e) }
+    const key = (down: boolean) => (e: KeyboardEvent) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { pad.left = down; pad.x = null }
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') { pad.right = down; pad.x = null }
+      else if (e.code === 'Space') { if (down && !e.repeat) pad.tap = true }
+      else return
+      e.preventDefault()
+    }
+    const kd = key(true)
+    const ku = key(false)
+    c.addEventListener('pointerdown', pd)
+    c.addEventListener('pointermove', at)
+    addEventListener('keydown', kd)
+    addEventListener('keyup', ku)
+    let raf = 0
+    let last = performance.now()
+    let shown = 0
+    const loop = (now: number) => {
+      const dt = Math.min(0.04, (now - last) / 1000)
+      last = now
+      const alive = game.step(dt, pad)
+      pad.tap = false
+      game.draw(g)
+      if (game.sound) { blip(game.sound); game.sound = null }
+      if (game.score !== shown) setScore((shown = game.score))
+      if (alive) raf = requestAnimationFrame(loop)
+      else {
+        send({ t: 'score', game: id, score: game.score })
+        setBest((b) => { const n = Math.max(b, game.score); saveLocal(`best_${id}`, n); return n })
+        setState('over')
+      }
+    }
+    raf = requestAnimationFrame(loop)
+    return () => {
+      cancelAnimationFrame(raf)
+      c.removeEventListener('pointerdown', pd)
+      c.removeEventListener('pointermove', at)
+      removeEventListener('keydown', kd)
+      removeEventListener('keyup', ku)
+    }
+  }, [state, id])
+
+  return (
+    <Sheet title={info.name} wide>
+      <div className="arcade">
+        <div className="cabinet">
+          <canvas ref={canvas} />
+          {state !== 'on' && (
+            <div className="cabinet-over">
+              {state === 'over' ? <><b>{score}</b><span>{score > 0 && score >= best ? 'New personal best' : `Your best is ${best}`}</span></> : <span>{info.blurb}</span>}
+              <button className="btn primary" onClick={() => { setScore(0); setState('on') }}>{state === 'over' ? 'Play again' : 'Play'}</button>
+            </div>
+          )}
+        </div>
+        <div className="scores">
+          <p className="now">Score <b>{score}</b></p>
+          <p className="hint">{HOWTO[id]}</p>
+          <h3>High scores</h3>
+          <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet. Be first!</li>}</ol>
+        </div>
+      </div>
+    </Sheet>
+  )
+}

@@ -1,0 +1,47 @@
+/** PartyServer routes /parties/<party>/<room>; the party is the kebab-cased Durable Object binding. */
+export const PARTY = 'festival'
+export const ROOM = 'main'
+
+export const MAX_PLAYERS = 80
+/** The server batches every moved player into one snapshot per tick. */
+export const TICK_MS = 100
+
+export const NAME_MAX = 16
+export const CHAT_MAX = 160
+export const WISH_MAX = 90
+export const SUPER_MAX = 48
+export const CAPTION_MAX = 60
+/** Data-URL length, not bytes. A 360x640 JPEG at q0.7 is roughly 40-70k. */
+export const SNAP_IMG_MAX = 200_000
+export const SNAP_TTL_MS = 24 * 60 * 60 * 1000
+
+/** Replace these placeholders before launch. */
+export const CONTACT = 'XXXXXXXXXX'
+export const AD_HEADLINE = 'Want to advertise here?'
+export const AD_CONTACT = `Contact ${CONTACT}`
+/** Placeholder stream. Overridden by VITE_YOUTUBE_ID, or live with the admin "stream" action. */
+export const DEFAULT_YOUTUBE_ID = '4xDzrJKXOOY'
+
+export const SUPER_TIERS = [
+  { id: 'spark', label: 'Spark', seconds: 10, price: 'XXX', color: '#7fd6ff' },
+  { id: 'blaze', label: 'Blaze', seconds: 20, price: 'XXX', color: '#ffb84d' },
+  { id: 'aurora', label: 'Aurora', seconds: 30, price: 'XXX', color: '#5ff0b0' },
+] as const
+export type TierId = (typeof SUPER_TIERS)[number]['id']
+
+/** What the drones fly when no super chat is booked. Everyone sees the same frame, driven by server time. */
+export type DroneFrame = { kind: 'text'; text: string; color: string } | { kind: 'shape'; shape: 'tree' | 'snowflake' | 'heart' | 'star'; color: string }
+export const DRONE_SEQUENCE: DroneFrame[] = [
+  { kind: 'text', text: AD_HEADLINE, color: '#ffb84d' },
+  { kind: 'text', text: AD_CONTACT, color: '#ffffff' },
+  { kind: 'shape', shape: 'tree', color: '#5ff0b0' },
+  { kind: 'shape', shape: 'snowflake', color: '#9fdcff' },
+]
+export const DRONE_FRAME_MS = 9000
+
+export const GAMES = [
+  { id: 'gifts', name: 'Gift Grab', blurb: 'Catch the presents, dodge the coal.', maxPerSec: 12, color: '#e5383b' },
+  { id: 'sled', name: 'Sled Dash', blurb: 'Swerve down the hill. One crash ends it.', maxPerSec: 12, color: '#38a3ff' },
+  { id: 'stack', name: 'Snow Stack', blurb: 'Drop each block square on the last.', maxPerSec: 8, color: '#5ff0b0' },
+] as const
+export type GameId = (typeof GAMES)[number]['id']
