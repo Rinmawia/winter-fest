@@ -75,7 +75,15 @@ a.send({ t: 'score', game: 'gifts', score: 7 })
 await b.wait('scores', (m) => m.game === 'gifts')
 ok('wishes and plausible scores are stored and shared')
 
+const before = a.welcome.coins
+a.send({ t: 'super', text: 'too poor', tier: 'aurora' })
+await a.wait('notice', (m) => /more coins/.test(m.text))
+for (const p of [a, b]) {
+  p.send({ t: 'buy', pack: 'c100' })
+  assert.equal((await p.wait('coins')).added, 100)
+}
 a.send({ t: 'super', text: 'hello sky', tier: 'spark' })
+assert.equal((await a.wait('coins')).coins, before)
 b.send({ t: 'super', text: 'second in line', tier: 'spark' })
 const s1 = (await c.wait('super')).sc
 const s2 = (await c.wait('super')).sc

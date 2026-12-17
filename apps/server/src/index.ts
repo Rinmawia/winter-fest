@@ -1,15 +1,16 @@
-import { type Connection, type ConnectionContext, Server, type WSMessage, routePartykitRequest } from 'partyserver'
+import { type Connection, type ConnectionContext, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type GameId, type Link, MAX_PLAYERS, NAME_MAX, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS,
   SPAWN, SUPER_MAX, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, WORLD_R, type Wish,
-  CLOTH_COLORS, cleanAndCensor, isItem, sanitizeLook,
+  CLOTH_COLORS, COIN_PACKS, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
 } from '@winter-fest/shared'
+import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 
-interface Env {
+interface Env extends RazorpayEnv {
   Festival: DurableObjectNamespace<Festival>
   ADMIN_TOKEN?: string
-  /** "true" makes super chats fly without payment. Only `npm run dev` sets it. */
-  SUPERCHAT_DEMO?: string
+  /** "true" gives out free coins while there are no Razorpay keys. Only `npm run dev` sets it. */
+  COINS_DEMO?: string
 }
 
 interface Player extends PlayerInfo {
@@ -24,10 +25,12 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  m: [40, 0.04], chat: [6, 1.5], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], super: [2, 20], ask: [4, 4], throw: [8, 0.4], look: [4, 3], other: [20, 0.25],
+  m: [40, 0.04], chat: [6, 1.5], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], throw: [8, 0.4], look: [4, 3], other: [20, 0.25],
 } as const
 const ASK_TTL = 20_000
 const ASK_RANGE = 8
+/** How long after checkout opened we still look for a payment we were not told about. */
+const ORDER_CHECK_MS = 3 * 24 * 60 * 60 * 1000
 
 const hash = async (s: string) => {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
@@ -49,6 +52,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS supers (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, tier TEXT, status TEXT, start_at INTEGER, ts INTEGER)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, uid TEXT, coins INTEGER, paise INTEGER, payment TEXT, ts INTEGER)`)
+    // A balance is the sum of its ledger rows. (kind, ref) is unique, so nothing is ever credited or charged twice.
+    sql.exec(`CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, delta INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, ts INTEGER NOT NULL, UNIQUE (kind, ref))`)
+    sql.exec(`CREATE INDEX IF NOT EXISTS ledger_uid ON ledger (uid)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`)
   }
 
@@ -197,9 +204,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const text = cleanAndCensor(m.text, SUPER_MAX)
         const tier = SUPER_TIERS.find((t) => t.id === m.tier)
         if (!text || !tier) return
+        if (this.coins(me.uid) < tier.coins) return this.send(c, { t: 'notice', text: 'You need more coins for that.' })
+        // No await between the balance check and the charge, so two messages cannot spend the same coins
         const { id } = this.sql<{ id: number }>`INSERT INTO supers (uid, name, text, tier, status, start_at, ts) VALUES (${me.uid}, ${me.name}, ${text}, ${tier.id}, ${'pending'}, ${0}, ${Date.now()}) RETURNING id`[0]
-        if (this.env.SUPERCHAT_DEMO === 'true') this.approve(id)
-        else this.send(c, { t: 'notice', text: `Super chat #${id} is saved. It flies once payment is confirmed.` })
+        this.book(me.uid, -tier.coins, 'super', String(id))
+        this.approve(id)
+        return
+      }
+      case 'buy':
+        return this.buy(me, c, m.pack)
+      case 'paid': {
+        const order = String(m.order)
+        if (!this.rzp || !(await this.rzp.checkoutOk(order, String(m.payment), String(m.sig)))) return
+        await this.settle(order)
         return
       }
     }
@@ -221,6 +238,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.players.set(me.id, me)
     this.timer ??= setInterval(() => this.tick(), TICK_MS)
     const now = Date.now()
+    this.sql`DELETE FROM snaps WHERE ts < ${now - SNAP_TTL_MS}`
     this.send(c, {
       t: 'welcome', id: me.id, now,
       players: [...this.players.values()].map(publicPlayer),
@@ -232,8 +250,21 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
       stream: this.sql<{ v: string }>`SELECT v FROM kv WHERE k = 'stream'`[0]?.v ?? null,
+      coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
     })
     this.all({ t: 'join', player: publicPlayer(me) }, me.id)
+    // Paying in a UPI app can drop the connection before the result reaches us, so look for it on the way back in
+    if (this.rzp)
+      for (const o of this.sql<{ id: string }>`SELECT id FROM orders WHERE uid = ${uid} AND payment IS NULL AND ts > ${now - ORDER_CHECK_MS} ORDER BY ts DESC LIMIT 5`) await this.settle(o.id)
+  }
+
+  /** Wallet id as shown to the player, or a Razorpay payment id. Wallets are known once they have connected with or held coins. */
+  findWallet(q: string): string | undefined {
+    if (/^pay_\w+$/.test(q)) return this.sql<{ uid: string }>`SELECT uid FROM orders WHERE payment = ${q}`[0]?.uid
+    const hex = q.toLowerCase().replace(/[^0-9a-f]/g, '')
+    if (hex.length !== WALLET_LEN) return
+    const here = [...this.players.values()].find((p) => p.uid.startsWith(hex))
+    return here?.uid ?? this.sql<{ uid: string }>`SELECT uid FROM ledger WHERE substr(uid, 1, ${WALLET_LEN}) = ${hex} LIMIT 1`[0]?.uid
   }
 
   linked = (id: string) => this.links.some((l) => l.leader === id || l.follower === id)
@@ -271,6 +302,89 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!everyone) this.send(c, { t: 'notice', text: `Snap sent to ${to.length === 1 ? to[0].name : `${to.length} players`}.` })
   }
 
+  get rzp() {
+    return Razorpay.from(this.env)
+  }
+  get shop(): ShopMode {
+    return this.rzp?.mode ?? (this.env.COINS_DEMO === 'true' ? 'demo' : 'off')
+  }
+  coins = (uid: string) => this.sql<{ n: number }>`SELECT COALESCE(SUM(delta), 0) AS n FROM ledger WHERE uid = ${uid}`[0].n
+  /** Adds one ledger row and tells the player. False if this (kind, ref) was already booked. */
+  book(uid: string, delta: number, kind: 'buy' | 'super' | 'superBack' | 'refund' | 'admin', ref: string, payment?: string): boolean {
+    const done = this.sql`INSERT INTO ledger (uid, delta, kind, ref, ts) VALUES (${uid}, ${delta}, ${kind}, ${ref}, ${Date.now()}) ON CONFLICT DO NOTHING RETURNING id`.length > 0
+    if (done) for (const p of this.players.values()) if (p.uid === uid) this.sendTo(p.id, { t: 'coins', coins: this.coins(uid), ...(kind === 'buy' && { added: delta, payment }) })
+    return done
+  }
+
+  async buy(me: Player, c: Connection, packId: string) {
+    const pack = COIN_PACKS.find((p) => p.id === packId)
+    const fail = () => { if (this.players.has(me.id)) this.send(c, { t: 'buyFailed' }) }
+    if (!pack || this.shop === 'off') return fail()
+    if (!this.rzp) return void this.book(me.uid, pack.coins, 'buy', `demo_${crypto.randomUUID()}`)
+    const paise = paiseFor(pack.coins)
+    try {
+      const id = await this.rzp.createOrder(paise, { coins: String(pack.coins), wallet: walletId(me.uid) })
+      this.sql`INSERT INTO orders (id, uid, coins, paise, ts) VALUES (${id}, ${me.uid}, ${pack.coins}, ${paise}, ${Date.now()})`
+      if (this.players.has(me.id)) this.send(c, { t: 'order', order: id, key: this.rzp.key, paise, coins: pack.coins })
+    } catch (e) {
+      console.error('razorpay order failed', e)
+      fail()
+    }
+  }
+
+  /** The only way bought coins are credited: ask Razorpay what was really paid for one of our orders. */
+  async settle(orderId: string): Promise<boolean> {
+    const order = this.sql<{ uid: string; coins: number; paise: number; payment: string | null }>`SELECT uid, coins, paise, payment FROM orders WHERE id = ${orderId}`[0]
+    if (!order || !this.rzp) return false
+    if (order.payment) return true
+    try {
+      const good = (p: Payment) => p.order_id === orderId && p.amount === order.paise && p.currency === 'INR'
+      const list = (await this.rzp.payments(orderId)).filter(good)
+      if (list.some((p) => p.status === 'refunded')) return true
+      // Razorpay refunds payments that stay authorized, so capture here in case auto-capture is off
+      let paid = list.find((p) => p.status === 'captured')
+      const held = list.find((p) => p.status === 'authorized')
+      if (!paid && held) paid = await this.rzp.capture(held)
+      if (!paid || !good(paid) || paid.status !== 'captured') return false
+      this.sql`UPDATE orders SET payment = ${paid.id} WHERE id = ${orderId}`
+      this.book(order.uid, order.coins, 'buy', orderId, paid.id)
+      return true
+    } catch (e) {
+      console.error('razorpay settle failed', orderId, e)
+      return false
+    }
+  }
+
+  /** Takes back the coins a refund paid for, as far as they are still unspent. */
+  refunded(r: Refund) {
+    const order = this.sql<{ uid: string }>`SELECT uid FROM orders WHERE payment = ${r.payment_id}`[0]
+    if (!order) return
+    const back = Math.max(0, Math.min(this.coins(order.uid), Math.round(r.amount / COIN_PAISE)))
+    this.book(order.uid, -back, 'refund', r.id)
+  }
+
+  async webhook(req: Request): Promise<Response> {
+    const raw = await req.text()
+    if (!(await Razorpay.webhookOk(this.env, raw, req.headers.get('x-razorpay-signature')))) return new Response('Bad signature', { status: 401 })
+    const { event, payload } = JSON.parse(raw) as { event: string; payload: { payment?: { entity: Payment }; refund?: { entity: Refund } } }
+    if (event === 'refund.processed' && payload.refund) this.refunded(payload.refund.entity)
+    const order = payload.payment?.entity.order_id
+    const ours = order && this.sql`SELECT id FROM orders WHERE id = ${order}`.length > 0
+    // Razorpay sends the event again later when it gets an error back
+    if ((event === 'payment.captured' || event === 'order.paid') && ours && !(await this.settle(order))) return new Response('Try again', { status: 503 })
+    return Response.json({ ok: true })
+  }
+
+  /** Takes a super chat out of the sky and returns its coins. */
+  removeSuper(id: number): boolean {
+    const row = this.sql<{ uid: string }>`UPDATE supers SET status = 'rejected' WHERE id = ${id} AND status != 'rejected' RETURNING uid`[0]
+    if (!row) return false
+    const paid = this.sql<{ delta: number }>`SELECT delta FROM ledger WHERE kind = 'super' AND ref = ${String(id)}`[0]
+    if (paid) this.book(row.uid, -paid.delta, 'superBack', String(id))
+    this.all({ t: 'unsuper', id })
+    return true
+  }
+
   /** Puts a paid super chat at the end of the drone queue. */
   approve(id: number): boolean {
     const row = this.sql<{ id: number; name: string; text: string; tier: string }>`SELECT id, name, text, tier FROM supers WHERE id = ${id} AND status = 'pending'`[0]
@@ -284,23 +398,42 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
 
   /**
-   * Admin API, see README. GET lists pending super chats; POST takes
-   * {action: approve | reject | removeWish | removeSnap | stream, id}.
+   * Razorpay's webhook, and the admin API (see README). GET lists recent super chats, or with
+   * ?find=<wallet or payment id> one wallet; POST takes
+   * {action: removeSuper | coins | approve | removeWish | removeSnap | stream, id}.
    */
   async onRequest(req: Request): Promise<Response> {
+    const url = new URL(req.url)
+    if (req.method === 'POST' && url.pathname.endsWith('/razorpay')) return this.webhook(req)
     const token = this.env.ADMIN_TOKEN
     if (!token || req.headers.get('authorization') !== `Bearer ${token}`) return new Response('Unauthorized', { status: 401 })
-    if (req.method === 'GET')
-      return Response.json({ online: this.players.size, pending: this.sql`SELECT id, name, text, tier, ts FROM supers WHERE status = 'pending' ORDER BY id` })
+    if (req.method === 'GET') {
+      const find = url.searchParams.get('find')
+      if (!find)
+        return Response.json({ online: this.players.size, shop: this.shop, supers: this.sql`SELECT id, name, text, tier, status, ts FROM supers ORDER BY id DESC LIMIT 50` })
+      const uid = this.findWallet(find)
+      if (!uid) return Response.json({ ok: false, error: 'no wallet found' }, { status: 404 })
+      return Response.json({
+        wallet: walletId(uid), coins: this.coins(uid),
+        orders: this.sql`SELECT id, payment, coins, paise, ts FROM orders WHERE uid = ${uid} ORDER BY ts DESC LIMIT 50`,
+        ledger: this.sql`SELECT delta, kind, ref, ts FROM ledger WHERE uid = ${uid} ORDER BY id DESC LIMIT 50`,
+      })
+    }
     if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
-    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number }
+    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number }
     const id = Number(body.id)
     switch (body.action) {
       case 'approve':
         return Response.json({ ok: this.approve(id) })
-      case 'reject':
-        this.sql`UPDATE supers SET status = 'rejected' WHERE id = ${id} AND status = 'pending'`
-        return Response.json({ ok: true })
+      case 'removeSuper':
+        return Response.json({ ok: this.removeSuper(id) })
+      case 'coins': {
+        const uid = this.findWallet(String(body.id ?? ''))
+        const n = Number(body.amount)
+        if (!uid || !Number.isInteger(n) || !n || this.coins(uid) + n < 0) return Response.json({ ok: false, error: 'needs a known wallet and an amount it can cover' }, { status: 400 })
+        this.book(uid, n, 'admin', crypto.randomUUID())
+        return Response.json({ ok: true, coins: this.coins(uid) })
+      }
       case 'removeWish':
         this.sql`DELETE FROM wishes WHERE id = ${id}`
         this.all({ t: 'unwish', id })
@@ -320,6 +453,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
 }
 
+const WALLET_LEN = 12
+const walletId = (uid: string) => uid.slice(0, WALLET_LEN).toUpperCase().replace(/(.{4})(?=.)/g, '$1-')
 const publicPlayer = (p: Player) => ({ id: p.id, name: p.name, look: p.look, hold: p.hold, p: p.p })
 const toSuper = (r: { id: number; name: string; text: string; tier: string; start_at: number }): SuperChat => {
   const tier = SUPER_TIERS.find((t) => t.id === r.tier) ?? SUPER_TIERS[0]
@@ -336,6 +471,17 @@ function cleanPos(p: unknown): Pos | null {
 
 export default {
   async fetch(request, env) {
+    const { pathname } = new URL(request.url)
+    if (pathname === '/api/razorpay') {
+      const room = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub
+      return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))
+    }
+    if (pathname === '/api/keep') {
+      // Safari drops cookies written by scripts after a week. Sent back by the server, the one holding the coins lasts a year.
+      const token = request.headers.get('cookie')?.match(/(?:^|; )wf_token=([0-9a-f]{32})(?:;|$)/)?.[1]
+      const secure = request.url.startsWith('https:') ? '; Secure' : ''
+      return new Response(null, { status: 204, headers: token ? { 'set-cookie': `wf_token=${token}; Max-Age=31536000; Path=/; SameSite=Lax${secure}` } : {} })
+    }
     return (await routePartykitRequest(request, env as never, {
       // Connection ids double as public player ids, so the client does not get to pick one.
       onBeforeConnect: (req) => {

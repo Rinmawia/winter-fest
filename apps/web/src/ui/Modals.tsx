@@ -1,4 +1,4 @@
-import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX } from '@winter-fest/shared'
+import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, paiseFor, rupees } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { follow } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -7,6 +7,7 @@ import { focusChat } from '../lib/input.ts'
 import { send } from '../lib/net.ts'
 import { input } from '../lib/runtime.ts'
 import { set, toast, useStore } from '../lib/store.ts'
+import { Coins } from './Coins.tsx'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Icon } from './Icon.tsx'
 
@@ -21,6 +22,7 @@ export function Modals() {
     case 'stall': return <Stall n={modal.n} />
     case 'wish': return <Wish />
     case 'super': return <Super />
+    case 'coins': return <Sheet title="Coins"><Coins /></Sheet>
     case 'arcade': return <Arcade key={modal.game} id={modal.game} />
   }
 }
@@ -95,27 +97,34 @@ function Wish() {
   )
 }
 
+/** Kept while someone leaves to buy coins. */
+let draft = ''
 function Super() {
-  const [text, setText] = useState('')
+  const coins = useStore((s) => s.coins)
+  const [text, setText] = useState(draft)
   const [tier, setTier] = useState<TierId>('spark')
+  const cost = SUPER_TIERS.find((t) => t.id === tier)!.coins
+  const short = coins < cost
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
+    if (short) return set({ modal: { k: 'coins' } })
     send({ t: 'super', text, tier })
+    draft = ''
     close()
   }
   return (
     <Sheet title="Super chat">
       <form onSubmit={submit}>
         <p>The drones write your message across the sky, and it shows on the side screens.</p>
-        <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText(e.target.value)} /></label>
+        <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText((draft = e.target.value))} /></label>
         <div className="tiers">
           {SUPER_TIERS.map((t) => (
-            <button key={t.id} type="button" aria-pressed={t.id === tier} style={{ '--c': t.color } as React.CSSProperties} onClick={() => setTier(t.id)}><b>{t.label}</b><span>{t.seconds} seconds</span><span>Price {t.price}</span></button>
+            <button key={t.id} type="button" aria-pressed={t.id === tier} style={{ '--c': t.color } as React.CSSProperties} onClick={() => setTier(t.id)}><b>{t.label}</b><span>{t.seconds} seconds</span><span>{t.coins} coins</span><small>{rupees(paiseFor(t.coins))}</small></button>
           ))}
         </div>
-        <p className="hint">Online payment is not set up yet. To pay, {AD_CONTACT.toLowerCase().replace(CONTACT.toLowerCase(), CONTACT)}.</p>
-        <button className="btn primary" disabled={!text.trim()}>Request super chat</button>
+        <p className="hint">You have {coins.toLocaleString('en-IN')} coins. Everyone can read your message, and blocked words are starred out.</p>
+        <button className="btn primary" disabled={!text.trim()}>{short ? 'Get coins to send it' : `Send for ${cost} coins`}</button>
       </form>
     </Sheet>
   )

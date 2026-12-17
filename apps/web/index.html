@@ -6,10 +6,18 @@
     <meta name="theme-color" content="#0a1420" />
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230a1420'/><path d='M8 2l4 5h-2l3 4H9v3H7v-3H3l3-4H4z' fill='%23ffb84d'/></svg>" />
+    <meta name="description" content="A live night concert you walk around in with friends, in your browser. Free to enter." />
     <title>Winter Fest</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the game loads, and to anyone reading without JavaScript -->
+      <main style="padding: 32px 24px; line-height: 1.6">
+        <h1>Winter Fest</h1>
+        <p>A live night concert you walk around in with friends, in your browser. Free to enter.</p>
+        <nav><a href="/about">About</a> <a href="/pricing">Pricing</a> <a href="/contact">Contact</a> <a href="/terms">Terms</a> <a href="/privacy">Privacy</a> <a href="/refunds">Refunds</a> <a href="/delivery">Delivery</a></nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

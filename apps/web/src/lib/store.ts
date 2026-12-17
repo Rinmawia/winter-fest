@@ -1,5 +1,5 @@
 import {
-  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type SnapMeta, type SuperChat, type Wish, type Zone, isItem,
+  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type SuperChat, type Wish, type Zone, isItem,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadLocal, saveLocal } from './cookies.ts'
@@ -10,6 +10,7 @@ export type Modal =
   | { k: 'stall'; n: number }
   | { k: 'wish' }
   | { k: 'super' }
+  | { k: 'coins' }
   | { k: 'arcade'; game: GameId }
 export type PhoneApp = 'home' | 'snaps' | 'camera' | 'messages' | 'map' | 'settings'
 export type Quality = 'low' | 'high'
@@ -37,6 +38,12 @@ interface State {
   seenSnaps: number[]
   snapImgs: Record<number, string | null>
   supers: SuperChat[]
+  coins: number
+  /** Short id support can look a wallet up by. */
+  wallet: string
+  shop: ShopMode
+  buying: 'opening' | 'confirming' | null
+  receipt: { coins: number; payment?: string } | null
   stream: string | null
   streamState: 'loading' | 'playing' | 'error'
   needsTap: boolean
@@ -60,7 +67,7 @@ const items = loadLocal<unknown[]>('items', STARTER_ITEMS).filter(isItem)
 
 export const useStore = create<State>(() => ({
   phase: 'create', conn: 'connecting', me: null, myId: '', players: {}, links: [], lines: [], bubbles: {}, unreadDm: 0, chatOpen: !touch, chatTo: null, asks: [],
-  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), snapImgs: {}, supers: [], stream: null, streamState: 'loading', needsTap: false,
+  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), snapImgs: {}, supers: [], coins: 0, wallet: '', shop: 'off', buying: null, receipt: null, stream: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, following: null, prompt: null, zone: 'plaza', toasts: [],
   volume: loadLocal('volume', 80), quality: loadLocal<Quality>('quality', touch ? 'low' : 'high'), touch, blocked: [],
 }))

@@ -22,10 +22,11 @@ export const AD_CONTACT = `Contact ${CONTACT}`
 /** Placeholder stream. Overridden by VITE_YOUTUBE_ID, or live with the admin "stream" action. */
 export const DEFAULT_YOUTUBE_ID = '4xDzrJKXOOY'
 
+/** Suggested prices, in coins. */
 export const SUPER_TIERS = [
-  { id: 'spark', label: 'Spark', seconds: 10, price: 'XXX', color: '#7fd6ff' },
-  { id: 'blaze', label: 'Blaze', seconds: 20, price: 'XXX', color: '#ffb84d' },
-  { id: 'aurora', label: 'Aurora', seconds: 30, price: 'XXX', color: '#5ff0b0' },
+  { id: 'spark', label: 'Spark', seconds: 10, coins: 100, color: '#7fd6ff' },
+  { id: 'blaze', label: 'Blaze', seconds: 20, coins: 200, color: '#ffb84d' },
+  { id: 'aurora', label: 'Aurora', seconds: 30, coins: 300, color: '#5ff0b0' },
 ] as const
 export type TierId = (typeof SUPER_TIERS)[number]['id']
 

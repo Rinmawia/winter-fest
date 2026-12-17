@@ -31,6 +31,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 h1, h2, h3 { line-height: 1.1; text-wrap: balance; }
 kbd { font: 700 12px/1 'Rubik Variable', sans-serif; background: var(--ink); color: var(--snow); border-radius: 5px; padding: 4px 6px; }
 
+a { color: var(--lamp); }
+
 .world, .css-layer, .gl-layer { position: fixed; inset: 0; overflow: hidden; }
 .css-layer { pointer-events: none; background: var(--night); }
 .gl-layer { touch-action: none; cursor: grab; }
@@ -82,6 +84,7 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
   .creator h1 { font-size: 24px; }
   .creator header p { display: none; }
   .creator footer .btn { min-height: 44px; font-size: 16px; }
+  .creator .links { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
 }
 
 /* HUD: only its children take pointers */
@@ -94,7 +97,8 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
 .place b { font-size: 17px; }
 .place span { font-size: 13px; color: #d4e0ea; font-variant-numeric: tabular-nums; }
 .top-right { position: absolute; top: calc(12px + var(--t)); right: calc(12px + var(--r)); display: flex; gap: 8px; }
-.emotes { position: absolute; top: 54px; right: 0; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.coin-pill { position: absolute; top: 54px; right: 0; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 14px 4px 8px; border-radius: 12px; background: var(--panel); color: var(--lamp); font-weight: 700; font-variant-numeric: tabular-nums; }
+.emotes { z-index: 1; position: absolute; top: 54px; right: 0; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 .chat { display: flex; flex-direction: column; max-height: min(300px, 40dvh); padding: 10px; gap: 8px; }
 .chat ul { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
@@ -152,7 +156,7 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
 .asks .panel { pointer-events: auto; padding: 16px; display: grid; gap: 12px; background: var(--ink); }
 .asks p { font-size: 17px; line-height: 1.35; }
 .asks .panel > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tap-sound { position: absolute; top: calc(72px + var(--t)); right: calc(12px + var(--r)); }
+.tap-sound { position: absolute; top: calc(112px + var(--t)); right: calc(12px + var(--r)); }
 @media (max-width: 560px) { .tap-sound { top: calc(150px + var(--t)); } }
 .conn { position: absolute; top: 45%; left: 50%; transform: translateX(-50%); background: var(--ink); padding: 14px 22px; border-radius: 12px; font-weight: 600; width: max-content; max-width: 90vw; }
 
@@ -174,6 +178,18 @@ fieldset .swatches, fieldset .chips { margin-top: 8px; }
 .wishes small { display: block; color: var(--dim); }
 .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tiers button { display: grid; gap: 2px; padding: 12px 6px; border-radius: 10px; background: var(--raise); border: 3px solid transparent; font-size: 14px; }
+.tiers small { color: var(--dim); }
+.packs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.packs button { display: grid; gap: 2px; justify-items: center; padding: 14px 8px; border-radius: 10px; background: var(--raise); border: 3px solid transparent; }
+.packs b { display: flex; align-items: center; gap: 6px; font-size: 22px; color: var(--lamp); font-variant-numeric: tabular-nums; }
+.packs button[aria-pressed='true'] { border-color: var(--lamp); }
+.balance { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.balance b { font-size: 30px; color: var(--lamp); font-variant-numeric: tabular-nums; }
+.note { background: #2fb58a2e; border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
+.note.warn { background: #ffb84d26; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--dim); }
+.links a { color: inherit; padding: 4px 0; }
+.wallet { user-select: text; -webkit-user-select: text; font-variant-numeric: tabular-nums; }
 .tiers b { color: var(--c); font-size: 18px; }
 .tiers button[aria-pressed='true'] { border-color: var(--c); }
 .arcade { display: grid; grid-template-columns: auto 1fr; gap: 20px; min-height: 0; }

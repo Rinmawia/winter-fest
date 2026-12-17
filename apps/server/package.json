@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8790 --var SUPERCHAT_DEMO:true --var ADMIN_TOKEN:dev",
+    "dev": "wrangler dev --port 8790 --var COINS_DEMO:true --var ADMIN_TOKEN:dev",
     "deploy": "wrangler deploy --assets ../web/dist",
     "typecheck": "tsc -p .",
     "bots": "node --experimental-strip-types --no-warnings scripts/bots.ts",
+    "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
   },
   "dependencies": { "@winter-fest/shared": "*", "partyserver": "^0.5.10" },

@@ -23,6 +23,7 @@ export function Hud() {
   const toasts = useStore((s) => s.toasts)
   const bag = useStore((s) => s.bag)
   const needsTap = useStore((s) => s.needsTap)
+  const coins = useStore((s) => s.coins)
   const [emotes, setEmotes] = useState(false)
   return (
     <div className={`hud${touch ? ' touch' : ''}${photo ? ' photo' : ''}`}>
@@ -40,6 +41,7 @@ export function Hud() {
             <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /></button>
             <button className="icon-btn" aria-label="Emotes" title="Emotes" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /></button>
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
+            <button className="coin-pill" aria-label={`${coins} coins. Open the coin shop`} onClick={() => set({ modal: { k: 'coins' } })}><Icon n="coin" size={20} />{coins.toLocaleString('en-IN')}</button>
             {emotes && <div className="emotes panel">{EMOTES.map(([label, code]) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}</div>}
           </nav>
         </>

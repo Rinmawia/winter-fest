@@ -10,6 +10,7 @@ import { get, set } from '../lib/store.ts'
 import { Avatar } from '../scene/Avatar.tsx'
 import { Box, Cone, Cyl } from '../scene/prims.tsx'
 import { Icon } from './Icon.tsx'
+import { PolicyLinks } from './Coins.tsx'
 
 const LABEL: Record<string, string> = {
   none: 'None', short: 'Short', spiky: 'Spiky', bob: 'Bob', long: 'Long', bun: 'Bun', afro: 'Afro', tee: 'Tee', hoodie: 'Hoodie', puffer: 'Puffer', santa: 'Santa', dress: 'Dress', suit: 'Suit',
@@ -70,6 +71,7 @@ export function Creator() {
           <button type="button" className="btn" onClick={() => setLook(randomLook())}><Icon n="dice" />Surprise me</button>
           <button type="submit" className="btn primary grow">{editing ? 'Save avatar' : 'Enter the fest'}</button>
         </footer>
+        <PolicyLinks />
       </div>
     </form>
   )

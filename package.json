@@ -17,6 +17,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test -w @winter-fest/shared",
     "test:server": "npm run test:live -w @winter-fest/server",
+    "test:pay": "npm run test:pay -w @winter-fest/server",
     "deploy": "npm run build && npm run deploy -w @winter-fest/server"
   },
   "devDependencies": {

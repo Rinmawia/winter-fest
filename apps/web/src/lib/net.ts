@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { getToken } from './cookies.ts'
 import { balls, ents, makeEnt, me, syncClock } from './runtime.ts'
+import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { addLine, get, set, toast } from './store.ts'
 
 let ws: PartySocket | null = null
@@ -35,7 +36,7 @@ export function connect() {
     ws!.send(JSON.stringify({ t: 'hello', token: getToken(), name: who.name, look: who.look, p: myPos() } satisfies ClientMsg))
   })
   ws.addEventListener('close', () => {
-    if (get().conn !== 'full') set({ conn: 'offline', links: [], asks: [] })
+    if (get().conn !== 'full') set((s) => ({ conn: 'offline', links: [], asks: [], buying: s.buying === 'opening' ? null : s.buying }))
   })
   ws.addEventListener('message', (e) => handle(JSON.parse(e.data as string) as ServerMsg))
 }
@@ -53,7 +54,7 @@ function handle(m: ServerMsg) {
       // The server may have censored the name. Show what others see.
       const mine = players[m.id]
       set({
-        conn: 'online', myId: m.id, players, links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stream: m.stream,
+        conn: 'online', myId: m.id, players, links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stream: m.stream, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look },
       })
       if (s.hold) send({ t: 'hold', item: s.hold })
@@ -142,6 +143,15 @@ function handle(m: ServerMsg) {
       set({ supers: [...s.supers, m.sc].slice(-12) })
       addLine({ id: '', name: '', text: `${m.sc.name} sent a super chat: ${m.sc.text}`, system: true })
       return
+    case 'unsuper':
+      set({ supers: s.supers.filter((x) => x.id !== m.id) })
+      return
+    case 'coins':
+      return gotCoins(m)
+    case 'order':
+      return void openCheckout(m)
+    case 'buyFailed':
+      return buyFailed()
     case 'stream':
       set({ stream: m.id, streamState: 'loading' })
       return

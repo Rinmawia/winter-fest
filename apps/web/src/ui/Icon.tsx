@@ -6,6 +6,7 @@ const P = {
   bag: <><path d="M4 8h16l-1 13H5z" /><path d="M8.5 10V6a3.5 3.5 0 0 1 7 0v4" fill="none" /></>,
   smile: <><circle cx="12" cy="12" r="9" /><path d="M8 14c1 2.4 7 2.4 8 0M9 9.5v.5M15 9.5v.5" stroke="var(--ink)" fill="none" /></>,
   sky: <path d="M12 2l2.6 6.6L21 9.5l-5 4.4 1.6 7.1L12 17l-5.6 4L8 13.9 3 9.5l6.4-.9z" />,
+  coin: <><circle cx="12" cy="12" r="9" /><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke="var(--ink)" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" fill="none" />,
   back: <path d="M15 5l-7 7 7 7" fill="none" />,
   camera: <><path d="M3 7h4l2-3h6l2 3h4v13H3z" /><circle cx="12" cy="13" r="3.8" fill="var(--ink)" stroke="none" /></>,

@@ -46,6 +46,7 @@ function Home() {
         <App n="chat" label="Messages" c="#5ff0b0" badge={unread} onClick={() => go('messages')} />
         <App n="map" label="Map" c="#7fd6ff" onClick={() => go('map')} />
         <App n="sky" label="Super chat" c="#ff8fdb" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
+        <App n="coin" label="Coins" c="#ffb84d" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
         <App n="gear" label="Settings" c="#b9c6d3" onClick={() => go('settings')} />
       </div>
     </div>

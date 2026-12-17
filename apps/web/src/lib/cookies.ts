@@ -18,6 +18,8 @@ export function getToken(): string {
     t = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
     write('wf_token', t)
   }
+  // Have the server set it again: Safari drops script-written cookies after a week, and this one holds paid coins
+  void fetch('/api/keep', { method: 'POST' }).catch(() => {})
   return t
 }
 

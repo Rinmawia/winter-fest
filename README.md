@@ -19,7 +19,7 @@ npm run dev:lan      # same as dev, and reachable from phones on your Wi-Fi
 
 Open two tabs to try multiplayer. Bots accept every carry and hold hands request.
 
-Checks: `npm run typecheck`, `npm test`, and `npm run test:server` while `npm run dev` is running.
+Checks: `npm run typecheck`, `npm test`, `npm run test:pay`, and `npm run test:server` while `npm run dev` is running.
 
 ## Controls
 
@@ -36,7 +36,10 @@ Checks: `npm run typecheck`, `npm test`, and `npm run test:server` while `npm ru
 
 | What | Where |
 |---|---|
-| Contact details, ad text, super chat tiers and prices | `packages/shared/src/constants.ts` |
+| Business details on the policy pages | `packages/shared/src/business.ts` |
+| Ad contact and text, super chat tiers and coin costs | `packages/shared/src/constants.ts` |
+| Coin price and packs | `packages/shared/src/coins.ts` |
+| Policy page text | `apps/web/pages/content.ts` |
 | Live stream | `VITE_YOUTUBE_ID` in `apps/web/.env`, or live with the admin call below |
 | Drone sequence | `DRONE_SEQUENCE` in `packages/shared/src/constants.ts` |
 | Blocked words | `BLOCKED` in `packages/shared/src/censor.ts` |
@@ -44,9 +47,13 @@ Checks: `npm run typecheck`, `npm test`, and `npm run test:server` while `npm ru
 
 The stream must allow embedding. If it cannot play, the stage shows a Winter Fest card.
 
-## Super chats and payment
+## Coins and payment
 
-There is no payment yet. In `npm run dev` every super chat flies at once. In production it is saved as pending until an admin approves it.
+One coin is ₹0.69 and super chats are paid in coins. `npm run dev` gives out free demo coins. The deployed site keeps the shop closed until it has Razorpay keys. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
+
+Coins must stay inside the game: no cash-out, transfers or prizes. Razorpay's terms depend on it.
+
+A paid super chat flies without review, after the word filter. Take one down with `removeSuper`, which also returns its coins.
 
 ## Admin
 
@@ -54,11 +61,13 @@ All calls go to `/parties/festival/main` with `Authorization: Bearer <ADMIN_TOKE
 
 ```bash
 curl -H "Authorization: Bearer dev" localhost:8790/parties/festival/main
-curl -H "Authorization: Bearer dev" -d '{"action":"approve","id":3}' localhost:8790/parties/festival/main
+curl -H "Authorization: Bearer dev" -d '{"action":"removeSuper","id":3}' localhost:8790/parties/festival/main
+curl -H "Authorization: Bearer dev" "localhost:8790/parties/festival/main?find=PAYMENT_OR_WALLET_ID"
+curl -H "Authorization: Bearer dev" -d '{"action":"coins","id":"WALLET_ID","amount":-100}' localhost:8790/parties/festival/main
 curl -H "Authorization: Bearer dev" -d '{"action":"stream","id":"YOUTUBE_ID"}' localhost:8790/parties/festival/main
 ```
 
-Actions: `approve`, `reject`, `removeWish`, `removeSnap`, `stream`.
+Actions: `removeSuper`, `coins` (adds or removes), `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
 
 ## Deploy
 

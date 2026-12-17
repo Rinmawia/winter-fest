@@ -1,4 +1,5 @@
 import type { AvatarLook } from './avatar.ts'
+import type { PackId, ShopMode } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
 import type { ItemId } from './items.ts'
 
@@ -35,9 +36,11 @@ export type ClientMsg =
   | { t: 'snap'; img: string; caption: string; to: 'all' | string[] }
   | { t: 'snapGet'; id: number }
   | { t: 'super'; text: string; tier: TierId }
+  | { t: 'buy'; pack: PackId }
+  | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stream: string | null }
+  | { t: 'welcome'; id: string; now: number; players: (PlayerInfo & { p: Pos })[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stream: string | null; coins: number; wallet: string; shop: ShopMode }
   | { t: 'full' }
   | { t: 'join'; player: PlayerInfo & { p: Pos } }
   | { t: 'look'; id: string; name: string; look: AvatarLook }
@@ -55,5 +58,10 @@ export type ServerMsg =
   | { t: 'snap'; snap: SnapMeta }
   | { t: 'snapImg'; id: number; img: string | null }
   | { t: 'super'; sc: SuperChat }
+  | { t: 'unsuper'; id: number }
+  /** New balance. `added` is set when a purchase lands, `payment` is its Razorpay id. */
+  | { t: 'coins'; coins: number; added?: number; payment?: string }
+  | { t: 'order'; order: string; key: string; paise: number; coins: number }
+  | { t: 'buyFailed' }
   | { t: 'stream'; id: string }
   | { t: 'notice'; text: string }
