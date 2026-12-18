@@ -2,7 +2,7 @@
 
 Supabase holds sign-ins for players and businesses, and business profiles, products and pictures. Everything else (coins, items, avatars, snaps, scores, bans) stays in the game server, which asks Supabase who a token belongs to.
 
-It uses the Winter Fest project (`pxfajbngketspvacskeu`). The first migration (`20261217000000_business.sql`) is applied. `20261218000000_thirty_stalls.sql` still has to be run once, or admins can only give out stalls 1 to 10: paste it into the [SQL editor](https://supabase.com/dashboard/project/pxfajbngketspvacskeu/sql/new). The URL and publishable key are in `packages/shared/src/stalls.ts`. Both are public by design, and the access rules protect the data. Never put the secret or `service_role` key in this project.
+It uses the Winter Fest project (`pxfajbngketspvacskeu`). The first migration (`20261217000000_business.sql`) is applied. `20261218120000_any_stall.sql` still has to be run once: paste it into the [SQL editor](https://supabase.com/dashboard/project/pxfajbngketspvacskeu/sql/new). Until then, giving a business a stall above 10 fails with a stall check error, and ads and decorations cannot find whose stall is whose. It also covers `20261218000000_thirty_stalls.sql`, so that one can be skipped. The URL and publishable key are in `packages/shared/src/stalls.ts`. Both are public by design, and the access rules protect the data. Never put the secret or `service_role` key in this project.
 
 ## Still to set in the dashboard
 
@@ -28,7 +28,7 @@ Sign in again in My stall, which then offers Admin, or use Settings, Admin sign 
 
 ## How it fits together
 
-- A new business is pending. An admin approves it in the Admin app and gives it one of the 30 stalls.
+- A new business is pending. It pays the stall fee in the game, which the game server keeps track of. An admin approves it in the Admin window and gives it any free one of the 30 stalls, in any order.
 - An owner can edit an approved profile without a second review. Suspend it in the Admin app if needed.
 - The game server reads approved stalls once a minute while people are in the fest, and at once when an admin changes one. If Supabase is down, the last list stays up until the server restarts.
 - The contact person, address and review note are visible only to the owner and admins.

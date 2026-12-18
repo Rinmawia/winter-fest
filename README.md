@@ -90,11 +90,19 @@ Guests can play at once; their wallet hangs on a cookie. Create ID signs up with
 
 ## Businesses and stalls
 
-Businesses register in the My stall app on the phone in the game, where they also fill in a profile and manage their products. Once approved in the Admin app they get a market stall that players can open. [docs/supabase.md](docs/supabase.md) has the setup steps.
+Businesses register in My stall (the phone, or walk up to a free stall and pick Rent). It opens in a big window, not on the phone. They fill in a profile with a square logo, manage their products, and ask for a stall by paying `STALL_FEE` (1000 coins). Walking up to a free stall picks that stall. Approving in the Admin window, Shops, uses the fee up; rejecting gives it back.
+
+Once live, the tent gets a banner with the logo and name on top, and the owner can buy decorations (`DECOR`) and daily ads (`AD_TIERS`): basic for 500 coins runs on the two small screens beside the stage, pro for 1000 coins also flies in the drone show. Ads take turns between the camera and super chats for 24 hours. Prices and placements are in `packages/shared/src/biz.ts`; the server side is `apps/server/src/biz.ts`.
+
+Super chats have three tiers: text, picture and text, and picture with the message read out to everyone. The drones draw pictures with their lights.
+
+Near the recharge tents, two banners give 200 coins once each for opening the Discord invite and for sharing the link (players with an ID only; there is no way to check that they really joined or shared). East of where players arrive stand a stats board (people here, visitors, wishing tree) and a charity booth with a UPI QR. Admins set the Discord link, the charity UPI ID and the totals raised in the Admin window, Fest.
+
+Check it with `node --experimental-strip-types --no-warnings scripts/biz-test.ts` in `apps/server` while `npm run dev` is running.
 
 ## Admin
 
-Open the phone in the game, then Settings, Admin sign in. Use an admin account from Supabase, or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser.
+Open the phone in the game, then Settings, Admin sign in. Admin opens in a big window. Use an admin account from Supabase, or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser.
 
 `/business` and `/admin` are short links: they open the game, and the phone opens that app once you are in. Sign-up and password emails use `/business`.
 
@@ -102,7 +110,8 @@ Open the phone in the game, then Settings, Admin sign in. Use an admin account f
 - **Coins:** find anybody by email, name or wallet ID and give or take coins; approve UPI top-ups.
 - **Players:** give or take coins, mute, kick, ban. Bans go by browser, so clearing cookies gets around one.
 - **Posts:** remove public snaps, super chats and wishes.
-- **Shops:** approve, reject, suspend, pick a stall. This needs an admin account, not the key.
+- **Shops:** approve, reject, suspend, pick a stall, with the stall fee each business paid. This needs an admin account, not the key.
+- **Fest:** the numbers on the stats board, the charity booth, the Discord link, running ads (take one down and refund the hours left) and stall fees.
 
 Bots live in the server's memory and disappear when it restarts. They do not count towards the player limit.
 
@@ -116,7 +125,7 @@ curl -H "Authorization: Bearer dev" -d '{"action":"coins","id":"WALLET_ID","amou
 curl -H "Authorization: Bearer dev" -d '{"action":"stream","id":"YOUTUBE_ID"}' localhost:8790/parties/festival/main
 ```
 
-Actions, as `{action, id, amount, text, on}`: `bots`, `clearBots`, `botMode`, `testStall`, `refreshStalls`, `testSuper`, `announce`, `chat`, `kick`, `ban`, `unban`, `mute`, `removeSuper`, `coins` (adds or removes), `topup` (approves or refuses),  `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
+Actions, as `{action, id, amount, text, on}`: `bots`, `clearBots`, `botMode`, `testStall`, `refreshStalls`, `testSuper`, `announce`, `chat`, `kick`, `ban`, `unban`, `mute`, `removeSuper`, `coins` (adds or removes), `topup` (approves or refuses),  `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed, `stallFee`, `removeAd`, `discord` and `donation`. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
 
 ## Deploy
 
