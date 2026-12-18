@@ -828,10 +828,14 @@ input.cap::placeholder { color: #fffb; }
 /* Photobooth: the booth camera's live view, a frame over it, and the controls below */
 .cam.booth { pointer-events: none; grid-template-rows: 1fr auto; place-items: center; padding: 10px 10px calc(10px + var(--b)); gap: 10px; }
 .cam.booth .cam-body { --h: min(100dvh - 250px, (100vw - 24px) * 16 / 9); padding: 6px; border-radius: 30px; }
+/* No dark scrim or phone bezel here: the world stays clear, and the window is exactly the photo */
+.cam.booth .cam-body, .hud.touch .cam.booth .cam-body { box-shadow: 0 0 0 2px #ffffffcc, 0 6px 30px #0006; padding: 0; border-radius: 8px; }
+.cam.booth .cam-body::before { border-width: 0; }
+.cam.booth .glass { border-radius: 8px; }
 .cam.booth .cam-body.polaroid { --h: min(100dvh - 250px, 100vw - 28px, 560px); }
 .cam.booth .cam-body.polaroid .glass { aspect-ratio: 1; border-radius: 6px; }
 .cam.booth .cam-body.polaroid::before { border-width: 14px 14px 40px; border-color: #fbf8f1; border-radius: 8px; inset: -8px -8px -34px; }
-.hud.touch .cam.booth .cam-body { --h: min(100dvh - 250px, 100vw * 16 / 9); padding: 6px; box-shadow: 0 0 0 100vmax #071410c7; }
+.hud.touch .cam.booth .cam-body { --h: min(100dvh - 250px, 100vw * 16 / 9); }
 .hud.touch .cam.booth .cam-body.polaroid { --h: min(100dvh - 260px, 100vw - 40px); }
 .hud.touch .cam.booth .cam-body.polaroid::before { display: block; }
 .cam.booth .cam-body.strip { --h: min(100dvh - 250px, (100vw - 28px) * 3 / 4, 400px); }
