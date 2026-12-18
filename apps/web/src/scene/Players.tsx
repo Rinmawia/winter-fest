@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, BOUNCE, hill, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, BOUNCE, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
@@ -195,11 +195,14 @@ function Simulation() {
         b.ry = a.ry + Math.PI
         continue
       } else {
-        // Close enough that the two hands meet between them
+        // Close enough that the two hands meet between them. The follower walks on the leader's left,
+        // unless only the follower is taking a selfie: then sides swap, so their right hand is free for it
         const gap = 0.74 * (k + sizeOf(players[b.id]?.look.tall)) / 2
-        b.pos.set(a.pos.x + cos * gap, a.pos.y, a.pos.z - sin * gap)
-        a.pose.link = 'handL'
-        b.pose.link = 'handR'
+        const selfie = (id: string) => ((players[id]?.phone ?? 0) & 3) === PhoneBit.selfie
+        const swap = selfie(b.id) && !selfie(a.id) ? -1 : 1
+        b.pos.set(a.pos.x + cos * gap * swap, a.pos.y, a.pos.z - sin * gap * swap)
+        a.pose.link = swap > 0 ? 'handL' : 'handR'
+        b.pose.link = swap > 0 ? 'handR' : 'handL'
         b.anim = a.anim
       }
       b.ry = a.ry

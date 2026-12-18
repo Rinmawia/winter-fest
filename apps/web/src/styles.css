@@ -612,6 +612,10 @@ input.cap::placeholder { color: #fffb; }
 .cam-btn.tl { position: absolute; top: 14px; left: 14px; }
 .cam-mode { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font-weight: 700; text-shadow: 0 1px 5px #000; }
 .cam-tools { position: absolute; top: 14px; right: 14px; display: grid; gap: 10px; }
+.cam-zoom { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 26px; background: #07141055; }
+.cam-zoom .cam-btn { width: 36px; height: 36px; font: 700 20px/1 'Inter Variable', sans-serif; }
+.cam-zoom .cam-btn:disabled { opacity: 0.4; }
+.cam-zoom span { min-width: 38px; text-align: center; font-weight: 700; font-size: 13px; text-shadow: 0 1px 4px #000; }
 .cam-row { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; align-items: center; justify-content: center; gap: 26px; }
 .cam.edit { pointer-events: auto !important; z-index: 30; background: #071410; }
 .cam.edit .cam-row { justify-content: space-between; gap: 8px; }

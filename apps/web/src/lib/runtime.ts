@@ -79,7 +79,15 @@ export function glide(e: Ent, now: number) {
 /** How many people get a full avatar, as a share of the usual. Lowered on devices that cannot keep up. */
 export const detail = { share: 1 }
 
-export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4, booth: false }
+export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4, booth: false, lens: 1 }
+/** How far the phone camera zooms, out and in. */
+export const LENS_RANGE = [0.8, 2] as const
+/**
+ * Where your own phone is held in a selfie, from the feet: along the nose, towards the right hand,
+ * and up. CameraRig moves it to fit whoever is in the picture with you; the arm reaches for it, unless
+ * `reach` is off because the phone is held out of sight, as while dancing with a partner.
+ */
+export const selfieHold = { out: 1.75, side: 0.5, up: 1.82, reach: true }
 /** Where the photobooth's window sits on screen, in CSS pixels, so its camera frames the platform inside it. `zoom` and `pan` vary each strip shot. */
 export const boothView = { cy: 0, h: 0, zoom: 1, pan: { x: 0, y: 0 } }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */

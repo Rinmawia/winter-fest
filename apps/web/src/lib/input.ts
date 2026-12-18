@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
 import { leaveSeat, seat } from './fun.ts'
 import { leavePod, onPod } from './pods.ts'
-import { cam, input } from './runtime.ts'
+import { LENS_RANGE, cam, input } from './runtime.ts'
 import { get, set, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
 
@@ -25,7 +25,9 @@ export function turn(dx: number, dy: number) {
   cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + dy))
 }
 export const zoom = (f: number) => {
-  if (scoped()) cam.zoom = Math.max(1.5, Math.min(gunNow()?.scope ?? 2, cam.zoom / f))
+  // The phone camera zooms a little, in and out
+  if (cam.photo) cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], cam.lens / f))
+  else if (scoped()) cam.zoom = Math.max(1.5, Math.min(gunNow()?.scope ?? 2, cam.zoom / f))
   else cam.dist = Math.max(2, Math.min(16, cam.dist * f))
 }
 

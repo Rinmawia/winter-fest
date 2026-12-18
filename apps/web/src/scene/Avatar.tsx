@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, DANCES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { type Pose, cam } from '../lib/runtime.ts'
+import { type Pose, cam, selfieHold } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 import { shade } from './clay.ts'
 import { OPEN, SHUT, faceOf } from './face.ts'
@@ -15,8 +15,7 @@ export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
 
 const DANCE_SET = new Set(DANCES)
 
-/** Where the selfie lens is, from the feet, as CameraRig puts it. */
-const LENS = { out: 1.75, side: 0.5, up: 1.82 }
+/** Where the selfie lens is, from the feet, is wherever CameraRig puts it: see selfieHold. */
 const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
 const lens = new THREE.Vector3()
 
@@ -124,7 +123,11 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     const busy = a === Anim.pullup || a === Anim.lift || a === Anim.pushup || a === Anim.swing || a === Anim.slide
     if (pose.phone && !busy) {
       // The phone takes the right hand, whatever else is going on
-      if (ph === PhoneBit.selfie) {
+      if (ph === PhoneBit.selfie && (DANCE_SET.has(a) || a === Anim.twirl || a === Anim.dip)) {
+        // Dancing in a selfie: keep the moves, only the phone hand stays up, and the body turns less
+        p[1] = -1.72; p[3] = -0.12
+        p[7] = Math.sin(p[7]) * 0.3
+      } else if (ph === PhoneBit.selfie) {
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
         p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
       } else if (ph === PhoneBit.shoot) { p[0] = p[1] = -1.62; p[2] = -0.42; p[3] = 0.42; p[8] = 0 }
@@ -182,11 +185,12 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     const squash = Math.max(0, 1 - (performance.now() - pose.land) / 180)
     body.current.scale.set(1 + squash * 0.05, 1 - squash * 0.09, 1 + squash * 0.05)
     // In your own selfie the arm reaches all the way to the lens
-    if (pose.hidePhone) {
+    if (pose.hidePhone && selfieHold.reach) {
       const k = sizeOf(look.tall)
       // The hand grips the phone below and outside the lens, nearly level with it, so it holds the
       // camera from the third-person view but stays just out of the selfie's own frame
-      lens.set((-LENS.side - GRIP.side) / k - armR.current.position.x, (LENS.up - GRIP.down + cam.pitch * 0.4) / k - RAISE - JOINT.shoulder, (LENS.out - GRIP.back) / k)
+      const L = selfieHold
+      lens.set((-L.side - GRIP.side) / k - armR.current.position.x, (L.up - GRIP.down + cam.pitch * 0.4) / k - RAISE - JOINT.shoulder, (L.out - GRIP.back) / k)
       const len = lens.length()
       lens.divideScalar(len)
       armR.current.rotation.set(Math.atan2(-lens.z, -lens.y), 0, Math.asin(Math.max(-1, Math.min(1, lens.x))))

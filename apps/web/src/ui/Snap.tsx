@@ -7,7 +7,7 @@ import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
 import { checkImage } from '../lib/nsfw.ts'
-import { cam, capture, me } from '../lib/runtime.ts'
+import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
 import { get, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
@@ -157,6 +157,7 @@ export function Camera() {
   useEffect(() => {
     const pitch = cam.pitch
     cam.photo = true
+    cam.lens = 1
     cam.pitch = 0
     // Opens as a selfie with whatever you were looking at behind you
     cam.yaw += Math.PI
@@ -166,6 +167,7 @@ export function Camera() {
     return () => {
       if (cam.selfie) cam.yaw += Math.PI
       cam.photo = cam.selfie = false
+      cam.lens = 1
       cam.pitch = pitch
       set({ selfie: false })
     }
@@ -177,6 +179,16 @@ export function Camera() {
     cam.selfie = !selfie
     set({ selfie: !selfie })
   }
+  const [lens, setLens] = useState(1)
+  const zoomTo = (k: number) => { cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], Math.round(k * 10) / 10)); setLens(cam.lens) }
+  // The wheel and a pinch zoom the world's camera too; keep the label in step with them
+  useEffect(() => {
+    const t = setInterval(() => setLens((v) => (v === cam.lens ? v : cam.lens)), 200)
+    const el = glass.current
+    const wheel = (e: WheelEvent) => { e.preventDefault(); zoomTo(cam.lens * Math.exp(-e.deltaY * 0.001)) }
+    el?.addEventListener('wheel', wheel, { passive: false })
+    return () => { clearInterval(t); el?.removeEventListener('wheel', wheel) }
+  }, [])
   const snap = async () => {
     const full = capture.take?.(glass.current!.getBoundingClientRect())
     if (!full) return
@@ -202,6 +214,11 @@ export function Camera() {
           <div className="cam-tools">
             <button className="cam-btn" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={flip}><Icon n="flip" /></button>
             <button className="cam-btn" aria-label={light ? 'Flash off' : 'Flash on'} aria-pressed={light} onClick={toggleLight}><Icon n="bolt" /></button>
+          </div>
+          <div className="cam-zoom" role="group" aria-label="Zoom">
+            <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS_RANGE[0]} onClick={() => zoomTo(lens - 0.2)}>−</button>
+            <span>{lens.toFixed(1)}x</span>
+            <button className="cam-btn" aria-label="Zoom in" disabled={lens >= LENS_RANGE[1]} onClick={() => zoomTo(lens + 0.2)}>+</button>
           </div>
           <div className="cam-row">
             <button className="cam-btn" aria-label="Open snaps" onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>

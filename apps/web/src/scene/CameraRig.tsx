@@ -3,7 +3,7 @@ import { Anim, BOOTH_CAM, BOOTH_SPOT, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
-import { boothView, cam, ents, me } from '../lib/runtime.ts'
+import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
 import { get } from '../lib/store.ts'
 
 const eye = new THREE.Vector3()
@@ -14,6 +14,10 @@ const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** Where the phone is held in a selfie, from the avatar's feet: along its nose, towards its right hand, and up. */
 const HAND = { out: 1.75, side: 0.5, up: 1.82 }
 const SELFIE_FOV = 98
+/** A follower faces where their partner leads, so the selfie can only swing this far round them. */
+const FOLLOW_SWING = 0.6
+/** The phone camera's zoom, as a field of view. */
+const zoomed = (fov: number) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / cam.lens) * 180) / Math.PI
 /** How much the photobooth window takes in, top to bottom. */
 const BOOTH_FOV = 36
 /** How far the phone can turn in the hand before the body turns with it. */
@@ -57,7 +61,7 @@ export function CameraRig() {
       return
     }
     if (camera.view?.enabled) camera.clearViewOffset()
-    const fov = cam.photo && cam.selfie ? SELFIE_FOV : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
+    const fov = cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : base) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     if (camera.fov !== fov || camera.near !== 0.1) {
       camera.fov = fov
       camera.near = 0.1
@@ -71,14 +75,39 @@ export function CameraRig() {
     if (cam.photo) {
       if (cam.selfie) {
         cam.pitch = Math.max(-0.5, Math.min(0.6, cam.pitch))
-        const off = angle(cam.yaw + Math.PI - me.ry)
-        if (Math.abs(off) > WRIST) me.ry += off - Math.sign(off) * WRIST
+        const s = get()
+        const link = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
+        const partner = link && ents.get(link.leader === s.myId ? link.follower : link.leader)
+        if (link?.kind === 'dance' && partner) {
+          // Dancing face to face: the phone goes round the pair, so both are in their moves side by side
+          selfieHold.reach = false
+          const mx = (me.pos.x + partner.pos.x) / 2
+          const mz = (me.pos.z + partner.pos.z) / 2
+          const r = 2.5
+          camera.position.set(mx - Math.sin(cam.yaw) * r, me.pos.y + 1.7 + cam.pitch * 0.8, mz - Math.cos(cam.yaw) * r)
+          camera.lookAt(mx, me.pos.y + 1.3, mz)
+          return
+        }
+        selfieHold.reach = true
+        let off = angle(cam.yaw + Math.PI - me.ry)
+        // Someone who follows cannot turn on their own, so the phone swings round them instead
+        if (link?.follower === s.myId) {
+          if (Math.abs(off) > FOLLOW_SWING) cam.yaw -= off - Math.sign(off) * FOLLOW_SWING
+          off = angle(cam.yaw + Math.PI - me.ry)
+        } else if (Math.abs(off) > WRIST) me.ry += off - Math.sign(off) * WRIST
         const sin = Math.sin(me.ry)
         const cos = Math.cos(me.ry)
         // Sitting, the hand is lower and nearer: under a ride's roof, and in front of the body
         const sat = me.anim === Anim.seat || me.anim === Anim.sit
-        const out = sat ? HAND.out * 0.8 : HAND.out
-        camera.position.set(me.pos.x + sin * out - cos * HAND.side, me.pos.y + (sat ? HAND.up - 0.5 : HAND.up) + cam.pitch * 0.4, me.pos.z + cos * out + sin * HAND.side)
+        // Whoever is with you has to fit too: a carried friend is above and behind, a hand held is to the left
+        const pose = me.pose.link
+        Object.assign(selfieHold, HAND)
+        if (sat) Object.assign(selfieHold, { out: HAND.out * 0.8, up: HAND.up - 0.5 })
+        else if (pose === 'carrier') Object.assign(selfieHold, { out: 2.15, side: 0.3, up: 2.3 })
+        else if (pose === 'carried') Object.assign(selfieHold, { out: 1.95, side: 0.35, up: 1.6 })
+        else if (pose === 'handL') Object.assign(selfieHold, { out: 2, side: 0.1 })
+        const { out, side, up } = selfieHold
+        camera.position.set(me.pos.x + sin * out - cos * side, me.pos.y + up + cam.pitch * 0.4, me.pos.z + cos * out + sin * side)
         const yaw = cam.yaw - TOE_IN
         const pitch = cam.pitch + 0.14
         at.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(camera.position)
