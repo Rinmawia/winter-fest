@@ -135,6 +135,8 @@ export type ClientMsg =
   | { t: 'score'; game: GameId; score: number }
   | { t: 'snap'; img: string; caption: string; to: 'all' | string[] }
   | { t: 'snapGet'; id: number }
+  /** Take down your own snap, for everyone. */
+  | { t: 'unsnap'; id: number }
   /** Hang a booth photo on the photobooth wall, and fetch one that is up there. */
   | { t: 'hang'; img: string }
   | { t: 'wallGet'; id: number }

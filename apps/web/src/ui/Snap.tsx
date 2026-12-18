@@ -20,13 +20,28 @@ const left = (ts: number) => {
   const h = Math.max(0, (ts + SNAP_TTL_MS - Date.now()) / 3_600_000)
   return h >= 1 ? `${Math.floor(h)}h left` : `${Math.ceil(h * 60)}m left`
 }
+/** Your own snap goes for everyone; one sent to you is hidden on this device. */
+function deleteSnap(s: SnapMeta) {
+  if (s.mine) send({ t: 'unsnap', id: s.id })
+  else {
+    const hiddenSnaps = [...get().hiddenSnaps, s.id].slice(-300)
+    saveLocal('hiddenSnaps', hiddenSnaps)
+    set({ hiddenSnaps })
+  }
+  set((st) => ({ snaps: st.snaps.filter((x) => x.id !== s.id) }))
+  toast(s.mine ? 'Snap deleted for everyone' : 'Snap deleted')
+}
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
 const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
 
 /** A run of snaps played one after the other, like a story. */
-function Viewer({ list, onClose }: { list: SnapMeta[]; onClose: () => void }) {
+function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void }) {
   const [i, setI] = useState(0)
-  const snap = list[Math.min(i, list.length - 1)]
+  // Deleted snaps drop out of the run
+  const ids = useStore((s) => s.snaps.map((x) => x.id).join())
+  const list = all.filter((x) => ids.split(',').includes(String(x.id)))
+  useEffect(() => { if (!list.length) onClose() }, [list.length, onClose])
+  const snap = list[Math.min(i, list.length - 1)] ?? all[0]
   const img = useStore((s) => s.snapImgs[snap.id])
   const live = useStore((s) => s.snaps.find((x) => x.id === snap.id)) ?? snap
   const sender = useStore((s) => { const p = snap.mine ? undefined : named(snap.from); return p?.id === s.myId ? undefined : p })
@@ -74,6 +89,7 @@ function Viewer({ list, onClose }: { list: SnapMeta[]; onClose: () => void }) {
           </form>
         )}
         {!typing && !text && sender && <button className="pill tool" aria-label="Snap back" title="Snap back" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={20} /></button>}
+        {!typing && !text && <button className="pill tool" aria-label="Delete snap" title={snap.mine ? 'Delete for everyone' : 'Delete'} onClick={() => deleteSnap(snap)}><Icon n="trash" size={20} /></button>}
         {!typing && !text && img && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
       </footer>
       {reading && live.mine && <Replies list={live.mine.replies} onClose={() => setReading(false)} />}
@@ -101,10 +117,11 @@ export function Snaps() {
   const snaps = useStore((s) => s.snaps)
   const seen = useStore((s) => s.seenSnaps)
   const freshReplies = useStore((s) => s.freshReplies)
+  const hidden = useStore((s) => s.hiddenSnaps)
   const mine = useStore((s) => s.me!)
   const [open, setOpen] = useState<SnapMeta[] | null>(null)
   if (open) return <Viewer list={open} onClose={() => setOpen(null)} />
-  const live = snaps.filter((s) => Date.now() - s.ts < SNAP_TTL_MS)
+  const live = snaps.filter((s) => Date.now() - s.ts < SNAP_TTL_MS && !hidden.includes(s.id))
   const isNew = (s: SnapMeta) => !s.mine && !seen.includes(s.id)
   // Public snaps become one story per person
   const by = new Map<string, SnapMeta[]>()
