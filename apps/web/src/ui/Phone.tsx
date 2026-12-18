@@ -70,9 +70,10 @@ const TINT: Partial<Record<IconName, [string, string]>> = {
   bag: ['#ffd36e', '#c7841a'], smile: ['#ffe27a', '#ff9f43'], bolt: ['#ffef7a', '#ff7a2f'], shield: ['#ff7a7a', '#a8233a'], camera: ['#7d8bff', '#3341c9'],
   snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'],
 }
-function App({ n, label, badge, onClick, on }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void }) {
+function App({ n, label, badge, onClick, on, k }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void; k?: string }) {
   const [a, z] = TINT[n] ?? ['#f6f5f540', '#f6f5f51a']
-  return <button className="app" aria-pressed={on} onClick={onClick}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}</i><span>{label}</span></button>
+  const touch = useStore((s) => s.touch)
+  return <button className="app" aria-pressed={on} onClick={onClick} title={k && !touch ? `${label} (${k})` : undefined}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}{k && !touch && <kbd className="k">{k}</kbd>}</i><span>{label}</span></button>
 }
 
 function Home() {
@@ -92,27 +93,27 @@ function Home() {
       </div>
       <button className="widget" onClick={() => go('map')}><span><b>{ZONE_NAMES[zone]}</b><small>{online === 1 ? 'Just you here' : `${online} people at the fest`}</small></span><Icon n="map" /></button>
       <div className="apps">
-        <App n="map" label="Map" onClick={() => go('map')} />
+        <App n="map" label="Map" k="M" onClick={() => go('map')} />
         <App n="sky" label="Super chat" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
         <App n="coin" label="Coins" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
-        <App n="pencil" label="Avatar" onClick={() => set({ phone: null, editing: true })} />
+        <App n="pencil" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
         <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
-        <App n="contacts" label="Contacts" onClick={() => go('contacts')} />
-        <App n="hanger" label="Outfits" onClick={openOutfits} />
+        <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />
+        <App n="hanger" label="Outfits" k="O" onClick={openOutfits} />
         <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
         <App n="gear" label="Settings" onClick={() => go('settings')} />
-        <App n="bag" label="Inventory" onClick={() => go('bag')} />
+        <App n="bag" label="Inventory" k="B" onClick={() => go('bag')} />
         <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
         {loadLocal('admin', false) && <App n="shield" label="Admin" badge={waiting ? waiting.topups + waiting.stalls : 0} onClick={() => go('admin')} />}
       </div>
       <div className="dock">
-        <App n="camera" label="Camera" onClick={() => go('camera')} />
+        <App n="camera" label="Camera" k="C" onClick={() => go('camera')} />
         <App n="snaps" label="Snaps" badge={fresh} onClick={() => go('snaps')} />
-        <App n="chat" label="Messages" badge={unread} onClick={() => go('messages')} />
-        <App n="torch" label="Flash" on={light} onClick={toggleLight} />
+        <App n="chat" label="Messages" k="N" badge={unread} onClick={() => go('messages')} />
+        <App n="torch" label="Flash" k="L" on={light} onClick={toggleLight} />
       </div>
       {light && <button className="btn primary wave" onClick={() => { go(null); waveLight() }}>Wave with the flash</button>}
     </div>

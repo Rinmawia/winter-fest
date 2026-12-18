@@ -84,7 +84,8 @@ export function ScopeButton() {
 export function PhoneButton() {
   const phone = useStore((s) => s.phone)
   const unread = useStore((s) => s.unreadDm + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
-  return <button className="round" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}</button>
+  const touch = useStore((s) => s.touch)
+  return <button className="round" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}{!touch && <kbd>P</kbd>}</button>
 }
 
 /**

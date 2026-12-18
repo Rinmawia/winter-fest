@@ -938,3 +938,7 @@ input.cap::placeholder { color: #fffb; }
 .wall-big { display: grid; gap: 10px; justify-items: center; }
 .wall-big img { max-width: 100%; max-height: calc(100dvh - 260px); border-radius: 6px; box-shadow: 0 6px 24px #0007; }
 .wall-big .row { display: flex; gap: 8px; }
+
+/* Desktop shortcut letters, in the corner of a button */
+.icon-btn { position: relative; }
+.icon-btn kbd.k, .app kbd.k { position: absolute; right: -4px; bottom: -4px; padding: 2px 4px; min-width: 16px; text-align: center; font-size: 10px; font-weight: 700; line-height: 1; border-radius: 4px; background: #0b1d19; color: #f6f5f5; border: 1px solid var(--edge); pointer-events: none; }
