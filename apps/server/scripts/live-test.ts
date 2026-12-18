@@ -224,42 +224,43 @@ await act({ action: 'testSuper', text: 'free one' })
 assert.equal((await c.wait('super', (m) => m.sc.text === 'free one')).sc.name, 'Winter Fest')
 ok('admins can fill stalls, announce and test the drones')
 
-// The first to join hosts, the whole fest hears about it, and the host can start early
+// The first to sit down hosts, the whole fest hears about it, and only the host starts early
 a.log.length = c.log.length = 0
-a.send({ t: 'war', on: true, pod: 1 })
-assert.match((await c.wait('announce', (m) => m.text.startsWith('Gel Blaster match'))).text, /starts in 45 seconds/)
-c.send({ t: 'war', on: true, pod: 1 })
-const line = (await a.wait('war', (m) => m.war.queue.length === 2)).war
-assert.equal(line.host, a.id)
-assert.equal(line.party[a.id], line.party[c.id])
-c.send({ t: 'war', on: false })
-c.send({ t: 'war', on: true })
+a.send({ t: 'war', on: true, pod: 0, side: 0 })
+assert.match((await c.wait('announce', (m) => m.text.includes('Gel Blaster'))).text, /is hosting a 2v2 Gel Blaster match/)
+c.send({ t: 'war', on: true, pod: 0, side: 1 })
+const pod = (await a.wait('war', (m) => m.war.lobbies[0].sides[1].includes(c.id))).war.lobbies[0]
+assert.equal(pod.host, a.id)
+assert.deepEqual(pod.sides[0], [a.id])
 c.send({ t: 'warVote', map: 2 })
-await a.wait('war', (m) => m.war.votes[c.id] === 2)
+await a.wait('war', (m) => m.war.lobbies[0].votes[c.id] === 2)
 c.send({ t: 'warGo' })
 await wait(300)
-const last = a.log.filter((m) => m.t === 'war').at(-1) as { war: { at: number } }
-assert.ok(last.war.at - Date.now() > 20_000, 'only the host starts early')
+const last = a.log.filter((m) => m.t === 'war').at(-1) as { war: { lobbies: { startAt: number }[] } }
+assert.equal(last.war.lobbies[0].startAt, 0, 'only the host starts early')
 a.send({ t: 'warGo' })
 const game = (await a.wait('war', (m) => m.war.phase === 'play', 15_000)).war
-assert.equal(game.teams.flat().sort().join(), [a.id, c.id].sort().join())
+assert.deepEqual(game.teams, [[a.id], [c.id]])
 assert.equal(game.map, 2)
+assert.match((await c.wait('announce', (m) => m.text.startsWith('Gel Blaster match'))).text, /\(2v2\) is on/)
 // Free to enter: nobody is charged
 assert.ok(!a.log.some((m) => m.t === 'coins'))
 a.send({ t: 'hold', item: 'gelBlaster', phone: 0 })
-// Nobody can be hit in the first moments
-await wait(WAR.backMs + 200)
-for (let i = 0; i < 15; i++) { a.send({ t: 'warHit', to: c.id }); await wait(130) }
-assert.equal((await c.wait('war', (m) => m.war.score.includes(1))).war.tally[a.id], 1)
+// Nobody can be hit before the round starts
+await a.wait('war', (m) => m.war.stage === 'fight', WAR.readyMs + 3000)
+for (let i = 0; i < 15 && !c.log.some((m) => m.t === 'warHit' && m.left === 0); i++) { a.send({ t: 'warHit', to: c.id }); await wait(130) }
+const round = (await c.wait('war', (m) => m.war.phase === 'play' && m.war.score[0] === 1)).war
+assert.equal(round.tally[a.id], 1)
 c.log.length = 0
 a.send({ t: 'warHit', to: c.id })
 await wait(300)
-assert.ok(!c.log.some((m) => m.t === 'warHit'))
+assert.ok(!c.log.some((m) => m.t === 'warHit'), 'a splatted player is out until the next round')
 c.send({ t: 'war', on: false })
-assert.equal((await a.wait('war', (m) => m.war.phase === 'over')).war.phase, 'over')
+assert.equal((await a.wait('war', (m) => m.war.phase === 'over')).war.roundWin, 0)
+assert.match((await a.wait('announce', (m) => m.text.startsWith('Team A won'))).text, /the other team left/)
 await wait(300)
 assert.ok(!a.log.some((m) => m.t === 'coins'))
-ok('the first in line hosts and is announced, pods keep friends together, maps are voted, a match is free, pays nothing when the rival walks off, counts a splat as a point, spares whoever is out, and ends without a rival')
+ok('the first on a pod hosts and is announced, maps are voted, only the host starts early, a match is free, counts a splat as a round, spares whoever is out, and pays nothing when the rival walks off')
 
 c.log.length = 0
 await act({ action: 'chat', on: false })
