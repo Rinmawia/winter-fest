@@ -9,6 +9,7 @@ import { blip } from '../lib/audio.ts'
 import { unlockStream } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
 import { GiftAsks } from './Inventory.tsx'
+import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
@@ -50,7 +51,7 @@ export function Hud() {
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
-            <button className="coin-pill" aria-label={`${coins} coins. Open the coin shop`} onClick={() => set({ modal: { k: 'coins' } })}><Icon n="coin" size={20} />{coins.toLocaleString('en-IN')}</button>
+            <PlayerMenu coins={coins} />
             {emotes && !touch && <div className="emotes panel">{EMOTES.map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
           </nav>
         </>
@@ -224,6 +225,43 @@ function Bottom({ touch }: { touch: boolean }) {
           {items.slice(0, 9).map((id, i) => (
             <button key={id} aria-pressed={hold === id} title={ITEMS[id].name} aria-label={ITEMS[id].name} onClick={() => equip(id)}><kbd>{i + 1}</kbd><ItemIcon item={id} /></button>
           ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Top right: your avatar, name and wallet balance. Opens a short menu for the wallet and your things. */
+function PlayerMenu({ coins }: { coins: number }) {
+  const name = useStore((s) => s.me?.name ?? s.draft.name)
+  const look = useStore((s) => s.me?.look ?? s.draft.look)
+  const verified = useStore((s) => s.account !== null)
+  const wallet = useStore((s) => s.wallet)
+  const daily = useStore((s) => s.daily)
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    addEventListener('pointerdown', off)
+    return () => removeEventListener('pointerdown', off)
+  }, [open])
+  const go = (v: Partial<ReturnType<typeof get>>) => { setOpen(false); set(v) }
+  return (
+    <div className="me-menu" ref={box}>
+      <button className="me-pill" aria-expanded={open} aria-label={`${name}, ${coins} coins. Open your menu`} onClick={() => setOpen(!open)}>
+        <Face name={name} look={look} size={32} />
+        <span><b>{name}{verified && <i className="star" title="Signed in"> ★</i>}</b><small><Icon n="coin" size={14} />{coins.toLocaleString('en-IN')}</small></span>
+      </button>
+      {open && (
+        <div className="me-drop panel" role="menu">
+          <p className="me-head"><b>{name}{verified && <i className="star"> ★</i>}</b><small>{verified ? 'Signed in' : 'Guest'}{wallet && ` · Wallet ${wallet}`}</small></p>
+          <p className="me-coins"><Icon n="coin" size={22} /><b>{coins.toLocaleString('en-IN')}</b> coins</p>
+          <button role="menuitem" className="btn primary" onClick={() => go({ modal: { k: 'coins' } })}>Top up coins</button>
+          {daily && <button role="menuitem" className="btn" onClick={() => go({ modal: { k: 'daily' } })}>Claim today's coins</button>}
+          <button role="menuitem" className="btn" onClick={() => go({ phone: 'bag', bag: false })}>Inventory</button>
+          <button role="menuitem" className="btn" onClick={() => go({ editing: true, phone: null })}>Edit avatar</button>
+          <button role="menuitem" className="btn" onClick={() => go({ modal: { k: 'account' } })}>{verified ? 'Your account' : 'Create ID or sign in'}</button>
         </div>
       )}
     </div>
