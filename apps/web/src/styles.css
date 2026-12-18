@@ -972,3 +972,7 @@ input.cap::placeholder { color: #fffb; }
 .outfit-ask { display: grid; gap: 8px; }
 .outfit-list > .btn { width: 100%; }
 @media (max-width: 640px) { .outfit-view { grid-template-columns: 1fr; } .outfit-view .model { height: 34dvh; } }
+
+/* More chat on phones: seven lines, a little smaller, the oldest fading */
+.hud.touch .chat-peek { gap: 2px; max-height: 34dvh; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28%); mask-image: linear-gradient(to bottom, transparent, #000 28%); }
+.hud.touch .chat-peek li { font-size: 13px; line-height: 1.3; }
