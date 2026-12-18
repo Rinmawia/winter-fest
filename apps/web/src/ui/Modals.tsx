@@ -1,4 +1,4 @@
-import { STALL_FEE, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { stallFee, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
@@ -150,7 +150,7 @@ function Stall({ n }: { n: number }) {
   }
   return (
     <Sheet title={AD_HEADLINE}>
-      <p>Stall {n + 1} is free. Put your brand on the banner, show your products, and run ads on the stage screens and the drone show. A stall is {STALL_FEE.toLocaleString('en-IN')} coins, given back if we cannot take you.</p>
+      <p>Stall {n + 1} is free. Put your brand on the banner, show your products, and run ads on the stage screens and the drone show. This one is {stallFee(n + 1).toLocaleString('en-IN')} coins, given back if we cannot take you.</p>
       <button className="btn primary" onClick={() => set({ modal: { k: 'biz', slot: n + 1 }, phone: null })}>Rent stall {n + 1}</button>
       <p className="hint">Rent it from the My stall app on your phone.</p>
     </Sheet>

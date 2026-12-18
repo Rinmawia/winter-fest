@@ -1,6 +1,6 @@
 import {
   AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
-  SOCIAL_REWARD, STALL_FEE, type SocialKind, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
+  SOCIAL_REWARD, type SocialKind, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
 } from '@winter-fest/shared'
 import { owners } from './stalls.ts'
 
@@ -168,20 +168,28 @@ export class Biz {
       if (holder && holder !== sub) return tell(`Stall ${m.slot} is taken. Pick a free one.`)
       if (this.stallOf(sub) !== null) return tell('You already have a stall. Ask us if you want to move.')
       const old = this.request(sub)
+      const fee = stallFee(m.slot)
       if (old?.status === 'paid') {
-        this.h.sql`UPDATE stall_requests SET slot = ${m.slot} WHERE sub = ${sub}`
-        tell(`You asked for stall ${m.slot} instead.`)
+        // Moving the request settles the difference: pay more for a dearer stall, get some back for a cheaper one
+        const diff = fee - old.paid
+        const at = Date.now()
+        if (diff > 0) {
+          if (this.h.coins(me.uid) < diff) return tell(`Stall ${m.slot} is ${fee.toLocaleString('en-IN')} coins, ${diff.toLocaleString('en-IN')} more than you paid. Top up first.`)
+          if (!this.h.book(me.uid, -diff, 'stall', `fee:${sub}:${old.ts}:+${at}`)) return
+        } else if (diff < 0) this.h.book(me.uid, -diff, 'stallBack', `fee:${sub}:${old.ts}:-${at}`)
+        this.h.sql`UPDATE stall_requests SET slot = ${m.slot}, paid = ${fee} WHERE sub = ${sub}`
+        tell(`You asked for stall ${m.slot} instead.${diff > 0 ? ` ${diff.toLocaleString('en-IN')} more coins paid.` : diff < 0 ? ` ${(-diff).toLocaleString('en-IN')} coins back.` : ''}`)
         return mine()
       }
-      if (this.h.coins(me.uid) < STALL_FEE) return tell(`The stall fee is ${STALL_FEE} coins. Top up first.`)
+      if (this.h.coins(me.uid) < fee) return tell(`Stall ${m.slot} is ${fee.toLocaleString('en-IN')} coins. Top up first.`)
       const now = Date.now()
       const ref = `fee:${sub}:${now}`
-      if (!this.h.book(me.uid, -STALL_FEE, 'stall', ref)) return
-      this.h.sql`INSERT INTO stall_requests (sub, uid, slot, paid, ref, status, ts) VALUES (${sub}, ${me.uid}, ${m.slot}, ${STALL_FEE}, ${ref}, 'paid', ${now})
+      if (!this.h.book(me.uid, -fee, 'stall', ref)) return
+      this.h.sql`INSERT INTO stall_requests (sub, uid, slot, paid, ref, status, ts) VALUES (${sub}, ${me.uid}, ${m.slot}, ${fee}, ${ref}, 'paid', ${now})
         ON CONFLICT (sub) DO UPDATE SET uid = excluded.uid, slot = excluded.slot, paid = excluded.paid, ref = excluded.ref, status = 'paid', ts = excluded.ts`
       tell(`Paid. We will look at your request for stall ${m.slot} soon.`)
       const email = this.h.sql<{ email: string | null }>`SELECT email FROM accounts WHERE sub = ${sub}`[0]?.email
-      this.h.notify(`Stall request: ${email ?? sub} paid ${STALL_FEE} coins for stall ${m.slot}. Review it in Admin → Shops.`)
+      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for stall ${m.slot}. Review it in Admin → Shops.`)
       return mine()
     }
     const n = this.stallOf(sub)

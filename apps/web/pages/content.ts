@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { AD_TIERS, DECOR, STALL_FEE, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { AD_TIERS, DECOR, STALL_FEE_MAX, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -30,7 +30,7 @@ const items = `<table><thead><tr><th>Item</th><th>Cost</th><th>In rupees</th></t
 ${(Object.entries(ITEM_PRICE) as [ItemId, number][]).map(([i, c]) => row(`${ITEMS[i].name} (${BLASTERS[i] ? 'gel blaster' : 'ride'})`, c)).join('\n')}
 ${PET_IDS.filter((p) => (PETS[p] as PetKind).price).map((p) => row(`${PETS[p].name} (pet)`, (PETS[p] as PetKind).price!)).join('\n')}
 ${SLOTS.flatMap((s) => Object.values(piecesOf(s))).filter((p) => p.price).map((p) => row(p.name, p.price!)).join('\n')}
-${row('Market stall for a business, once (returned if not approved)', STALL_FEE)}
+${row(`Market stall for a business, once (returned if not approved): ${STALL_FEE_MIN.toLocaleString('en-IN')} far from the entrance up to`, STALL_FEE_MAX)}
 ${AD_TIERS.map((t) => row(`${t.label} ad for a business, 24 hours (${t.where.toLowerCase()})`, t.coins)).join('\n')}
 ${Object.values(DECOR).map((d) => row(`${d.name} (stall decoration)`, d.coins)).join('\n')}
 </tbody></table>`

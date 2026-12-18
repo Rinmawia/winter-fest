@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink } from '@winter-fest/shared'
+import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink, stallFee } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -67,7 +67,7 @@ function Banner({ s, n }: { s: StallInfo | null; n: number }) {
         g.fillStyle = '#fff6bd'
         fitText(g, `Stall ${n + 1} is free`, x, 112, w, 130, 120)
         g.fillStyle = '#ffffff'
-        fitText(g, 'Walk up and press interact to rent it', x, 222, w, 56, 46, 600)
+        fitText(g, `${stallFee(n + 1).toLocaleString('en-IN')} coins. Walk up to rent it`, x, 222, w, 56, 46, 600)
       }
       cv.tex.needsUpdate = true
     }

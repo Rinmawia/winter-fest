@@ -1,5 +1,6 @@
 /** Checks the business, ads, stats and charity parts of the server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
+import { stallFee } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -78,6 +79,23 @@ if (g.welcome.account) {
   ok('an approved charity gift is announced, counted on the booth and pays coins once')
 } else console.log('skip: no Supabase login here, charity gifts need an ID')
 g.ws.close()
+
+const nb = new TestPlayer('Newbiz', [0, 0, 40, 0, 0], undefined, { auth: 'tok-new' })
+await nb.ready
+if (nb.welcome.account) {
+  const fees = [stallFee(15), stallFee(25)]
+  assert.ok(fees[0] === 5000 && fees[1] === 1000, `fees ${fees}`)
+  await admin({ action: 'coins', id: nb.welcome.wallet, amount: 6000 })
+  const start = (await nb.wait('coins', (m) => m.coins >= 6000)).coins
+  nb.send({ t: 'biz', do: 'request', slot: 15 })
+  assert.equal((await nb.wait('coins', (m) => m.coins === start - 5000)).coins, start - 5000)
+  nb.send({ t: 'biz', do: 'request', slot: 25 })
+  assert.equal((await nb.wait('coins', (m) => m.coins === start - 1000)).coins, start - 1000)
+  assert.equal((await admin({ action: 'stallFee', id: 'u-new', on: false })).ok, true)
+  assert.equal((await nb.wait('coins', (m) => m.coins === start)).coins, start)
+  ok('stalls cost more near the entrance, moving a request settles the difference, and a refusal pays it all back')
+} else console.log('skip: no Supabase login here, stall fees need an ID')
+nb.ws.close()
 
 a.ws.close()
 await wait(100)

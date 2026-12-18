@@ -3,10 +3,23 @@
  * booth. Coins for all of these go through the game server's ledger, like everything else.
  */
 import { COIN_PAISE, UPI } from './coins.ts'
-import { BOXES, STALLS } from './world.ts'
+import { BOXES, SPAWN, STALLS, before } from './world.ts'
 
-/** What a business pays, in coins, when it asks for a stall. Given back if the request is turned down. */
-export const STALL_FEE = 1000
+/**
+ * What a business pays, in coins, when it asks for a stall, given back if the request is turned down.
+ * Stalls near where players arrive cost the most and the farthest the least, in steps of 250.
+ */
+export const STALL_FEE_MAX = 5000
+export const STALL_FEE_MIN = 1000
+/** By stall index: straight-line distance from the arrival point to the front of each tent, mapped onto the range. */
+export const STALL_FEES: number[] = (() => {
+  const d = STALLS.map((p) => { const f = before(p); return Math.hypot(f.x - SPAWN.x, f.z - SPAWN.z) })
+  const lo = Math.min(...d)
+  const hi = Math.max(...d)
+  return d.map((x) => Math.round((STALL_FEE_MAX - ((STALL_FEE_MAX - STALL_FEE_MIN) * (x - lo)) / (hi - lo)) / 250) * 250)
+})()
+/** The fee for a stall, counting from 1 like the signs. */
+export const stallFee = (slot: number) => STALL_FEES[slot - 1] ?? STALL_FEE_MAX
 
 /** Daily ads. Basic runs on the two small screens beside the stage; pro adds the drone show. */
 export const AD_TIERS = [

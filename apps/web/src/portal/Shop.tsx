@@ -1,4 +1,4 @@
-import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE, rupees } from '@winter-fest/shared'
+import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE_MAX, STALL_FEE_MIN, STALL_FEES, stallFee, rupees } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -13,7 +13,7 @@ export default function Shop({ slot }: { slot?: number }) {
   if (session === null) return <p>Loading…</p>
   if (recovering && session) return <NewPassword done={recovered} />
   if (session) return <Dashboard key={session.user.id} uid={session.user.id} email={session.user.email ?? ''} slot={slot} />
-  return <><p>Register your business, add your products, and get a market stall that players can walk up to.{slot ? ` Stall ${slot} is free right now.` : ''} A stall costs {STALL_FEE} coins, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
+  return <><p>Register your business, add your products, and get a market stall that players can walk up to.{slot ? ` Stall ${slot} is free right now.` : ''} A stall costs {STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins depending on how close it is to where players arrive, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
 }
 
 const TABS = ['Profile', 'Products', 'Stall and ads'] as const
@@ -248,6 +248,7 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
   const first = [slot, req?.status === 'paid' ? req.slot : undefined].find((n) => n && !taken.has(n)) ?? STALLS.findIndex((_, i) => !taken.has(i + 1)) + 1
   const [pick, setPick] = useState(first)
   const [sure, setSure] = useState(false)
+  const fee = stallFee(pick)
   const paid = req?.status === 'paid'
   const go = () => {
     if (!paid && !sure) return setSure(true)
@@ -260,16 +261,16 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
       {b.status === 'rejected' || b.status === 'suspended' ? <p>Your business is {b.status}. Message us before asking again.</p> : null}
       {paid ? <p className="note" role="status">You paid {req.paid.toLocaleString('en-IN')} coins for stall {req.slot} on {new Date(req.ts).toLocaleDateString([], { dateStyle: 'medium' })}. We approve requests by hand, usually within a day.</p>
         : req?.status === 'refunded' ? <p className="note bad" role="status">Your last request was not accepted and the {req.paid.toLocaleString('en-IN')} coins went back to your wallet.</p>
-        : <p>A stall costs <b>{STALL_FEE.toLocaleString('en-IN')} coins</b>, paid now. If we cannot take you, every coin goes back. Pick the stall you want: walk up to a free one in the market, or choose here.</p>}
+        : <p>Stalls cost <b>{STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins</b>: the closer to where players arrive, the more it costs. You pay now, and if we cannot take you, every coin goes back. Pick the stall you want: walk up to a free one in the market, or choose here.</p>}
       <div className="stall-grid" role="group" aria-label="Pick a stall">
         {STALLS.map((_, i) => {
           const n = i + 1
-          return <button key={n} type="button" aria-pressed={pick === n} disabled={taken.has(n)} onClick={() => { setPick(n); setSure(false) }}><b>{n}</b><small>{taken.has(n) ? 'Taken' : i < 12 ? 'Market street' : i < 18 ? 'By the pit' : 'Outer street'}</small></button>
+          return <button key={n} type="button" aria-pressed={pick === n} disabled={taken.has(n)} onClick={() => { setPick(n); setSure(false) }}><b>{n}</b><small>{taken.has(n) ? 'Taken' : `${STALL_FEES[i].toLocaleString('en-IN')} coins`}</small></button>
         })}
       </div>
-      {paid ? <button className="btn primary" disabled={pick === req.slot} onClick={go}>{pick === req.slot ? `Asked for stall ${pick}` : `Ask for stall ${pick} instead`}</button>
-        : coins < STALL_FEE ? <button className="btn primary" onClick={() => set({ modal: { k: 'coins' } })}>Top up: you have {coins.toLocaleString('en-IN')} of {STALL_FEE.toLocaleString('en-IN')} coins</button>
-        : <button className="btn primary" onClick={go}>{sure ? `Pay ${STALL_FEE.toLocaleString('en-IN')} coins for stall ${pick}?` : `Request stall ${pick}`}</button>}
+      {paid ? <button className="btn primary" disabled={pick === req.slot} onClick={go}>{pick === req.slot ? `Asked for stall ${pick}` : fee > req.paid ? `Ask for stall ${pick} instead, ${(fee - req.paid).toLocaleString('en-IN')} more coins` : fee < req.paid ? `Ask for stall ${pick} instead, ${(req.paid - fee).toLocaleString('en-IN')} coins back` : `Ask for stall ${pick} instead`}</button>
+        : coins < fee ? <button className="btn primary" onClick={() => set({ modal: { k: 'coins' } })}>Top up: you have {coins.toLocaleString('en-IN')} of {fee.toLocaleString('en-IN')} coins</button>
+        : <button className="btn primary" onClick={go}>{sure ? `Pay ${fee.toLocaleString('en-IN')} coins for stall ${pick}?` : `Request stall ${pick}, ${fee.toLocaleString('en-IN')} coins`}</button>}
     </section>
   )
 }
