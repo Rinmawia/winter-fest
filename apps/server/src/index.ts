@@ -915,9 +915,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       return this.tellWar()
     }
     if (w.phase === 'over' && now >= w.at) {
-      w.phase = 'idle'
-      w.teams = [[], []]
-      w.out = []
+      // Back to an empty arena: no teams, score, rounds or splats from the last match. The pods stay as they are
+      Object.assign(w, { ...noWar(), n: w.n, lobbies: w.lobbies })
     }
     if (w.phase !== 'idle') return
     // The arena is free: the pod whose countdown ended first plays
