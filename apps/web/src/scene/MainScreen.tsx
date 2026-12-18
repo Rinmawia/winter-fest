@@ -33,6 +33,7 @@ interface YTPlayer {
   getVideoUrl(): string
   getCurrentTime(): number
   getDuration(): number
+  getPlayerState(): number
   seekTo(s: number, ahead: boolean): void
   destroy(): void
 }
@@ -52,6 +53,13 @@ const loadApi = () =>
     s.onerror = () => { api = null; reject(new Error('YouTube API blocked')) }
     document.head.append(s)
   }))
+
+/** How soon a live stream that failed is tried again, and how long it may stall before it is reloaded. */
+const LIVE_RETRY_MS = 20_000
+const LIVE_STUCK_MS = 8000
+const VIDEO_STUCK_MS = 20_000
+/** Seconds behind the live edge before the player jumps back to it. */
+const LIVE_BEHIND_S = 40
 
 /** iOS ignores setVolume on web video, so there the stream is simply muted once you are far away. */
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -178,8 +186,37 @@ export function MainScreen() {
       if (code === 5 && f.n++ < 3) return void setTimeout(() => { if (!gone) setRetry((n) => n + 1) }, 2000)
       if (!id) return
       setBroken((b) => [...b, id])
-      if (code === 5) setTimeout(() => setBroken((b) => b.filter((x) => x !== id)), 60_000)
+      // A live stream that drops out usually comes back, so it is tried again soon. A recorded video
+      // that hiccuped gets a minute off; one that cannot be embedded stays out.
+      if (live || code === 5) setTimeout(() => setBroken((b) => b.filter((x) => x !== id)), live ? LIVE_RETRY_MS : 60_000)
     }
+    /**
+     * Keeps an eye on the player the whole time, as YouTube does not always say when a stream stalls.
+     * A live stream that has ended, errored or buffered for a while is loaded again, which lands it back
+     * on the live edge, and one that fell behind after a stall skips ahead to live.
+     */
+    let stuckSince = 0
+    const watch = setInterval(() => {
+      if (gone || !player?.getPlayerState || get().needsTap) { stuckSince = 0; return }
+      const state = player.getPlayerState()
+      const ok = state === 1 || (state === 2 && !live)
+      if (ok) {
+        stuckSince = 0
+        // Only a real live stream has an edge to catch up with; an admin's pick may be a recorded video
+        if (live && get().stage?.live?.id === id && get().streamState === 'playing') {
+          const behind = player.getDuration() - player.getCurrentTime()
+          if (behind > LIVE_BEHIND_S) player.seekTo(player.getDuration(), true)
+        }
+        return
+      }
+      stuckSince ||= Date.now()
+      // Ended is final for a live stream; buffering may sort itself out, so it gets longer
+      const wait = live ? (state === 0 ? 2000 : LIVE_STUCK_MS) : VIDEO_STUCK_MS
+      if (Date.now() - stuckSince < wait) return
+      console.warn('Stream stalled, loading it again', id, state)
+      stuckSince = 0
+      setRetry((n) => n + 1)
+    }, 2000)
     loadApi().then((YT) => {
       if (gone) return
       mine = new YT.Player(frame, {
@@ -215,6 +252,7 @@ export function MainScreen() {
     }, fail)
     return () => {
       gone = true
+      clearInterval(watch)
       player = null
       mine?.destroy?.()
       frame.remove()

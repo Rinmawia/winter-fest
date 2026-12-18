@@ -71,6 +71,14 @@ const STALLS_MS = 60_000
 const ADMIN_MS = 60_000
 /** How often we look whether the YouTube channel went live, while people are here. */
 const STAGE_MS = 60_000
+/**
+ * While a stream is on, or dropped out in the last few minutes, we look much more often, so a
+ * stream that hiccups is back on the screens within seconds rather than a minute.
+ */
+const STAGE_LIVE_MS = 15_000
+const STAGE_WATCH_MS = 10 * 60_000
+/** How long YouTube may say the stream is off before the screens believe it. */
+const STAGE_GRACE_MS = 45_000
 /** How long a live stream stays up when YouTube stops telling us about it. */
 const STAGE_KEEP_MS = 5 * 60_000
 /** How long after checkout opened we still look for a payment we were not told about. */
@@ -288,7 +296,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepWar()
     this.biz.tick()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
-    if (Date.now() - this.stageAt > STAGE_MS) void this.refreshStage()
+    const watching = this.stage?.live || Date.now() - this.liveSeen < STAGE_WATCH_MS
+    if (Date.now() - this.stageAt > (watching ? STAGE_LIVE_MS : STAGE_MS)) void this.refreshStage()
     // Sent even when nothing moved: shards talk to their players when it arrives
     const frame = packFrame(this.shots, [...this.moved].map(([n, b]) => ({ n, v: new DataView(b), at: 0 })))
     this.moved.clear()
@@ -698,7 +707,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!got) return console.error('YouTube did not answer')
     const { stage, sure } = got
     if (stage.live) this.liveSeen = Date.now()
-    else if (!sure && this.stage?.live && Date.now() - this.liveSeen < STAGE_KEEP_MS) stage.live = this.stage.live
+    // A stream that blips off for a moment keeps its place, so screens do not flip to old videos and back
+    else if (this.stage?.live && Date.now() - this.liveSeen < (sure ? STAGE_GRACE_MS : STAGE_KEEP_MS)) stage.live = this.stage.live
     // The stream's start time stays from the first time we saw it, not every scrape's guess
     if (stage.live && this.stage?.live && stage.live.id === this.stage.live.id) stage.live.at = this.stage.live.at
     // A failed feed is no reason to forget the videos we know
