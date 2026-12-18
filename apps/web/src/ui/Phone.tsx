@@ -260,7 +260,7 @@ function MapApp() {
       dot(ZIP.x, ZIP.z, 14, '#c98bff')
       for (const l of ZIP.lines) dot(l.x, l.z, 12, '#c98bff')
       label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Store', 39, 65.5, 26); label('Entrance', 0, 56, 26)
-      label('Snowpine Park', (PARK.x0 + PARK.x1) / 2, 26, 32); label('Open gym', -82, 41, 24); label('Fountain', -74, 76, 24)
+      label('Ngei Ngei Park', (PARK.x0 + PARK.x1) / 2, 26, 32); label('Open gym', -82, 41, 24); label('Fountain', -74, 76, 24)
       label('Games', -130, 4, 28); label('Shops', (SHOPS.x0 + SHOPS.x1) / 2, (SHOPS.z0 + SHOPS.z1) / 2, 24); label('Ferris wheel', FERRIS.x, FERRIS.z + 14, 24); label('Kids', (KIDS.x0 + KIDS.x1) / 2, (KIDS.z0 + KIDS.z1) / 2, 26); label('Roller coaster', -130, 68, 28); label('Station', COASTER.station.x, COASTER.station.z - 3, 20)
       label('Restrooms', (RESTROOMS.x0 + RESTROOMS.x1) / 2, (RESTROOMS.z0 + RESTROOMS.z1) / 2, 20); label('Cosmos garden', -19, -16.4, 24); label('Zip line', ZIP.x, ZIP.z - 5, 22)
       const s = get()

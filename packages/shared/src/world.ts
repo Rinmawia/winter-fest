@@ -78,7 +78,7 @@ export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
 export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Snowpine Park', carnival: 'Carnival', backyard: 'Cosmos garden' }
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden' }
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
   if (x < CARNIVAL.x1) return 'carnival'

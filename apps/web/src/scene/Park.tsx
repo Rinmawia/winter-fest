@@ -22,7 +22,7 @@ const PIGEONS = 6
 /** When the flock was scared off, or called over to be fed. Long ago at first: `performance.now()` starts near 0, so a 0 here had every flock in the park fly to the spawn point for the first seconds. */
 const flock = PIGEON_SPOTS.map(() => ({ scared: 0, fed: -1e9 }))
 
-/** Everything in Snowpine Park you can walk up to. */
+/** Everything in Ngei Ngei Park you can walk up to. */
 export function parkOffers(offer: Offer, x: number, z: number) {
   if (x > FEST.x0 + 2 || x < PARK.x0 - 2 || seat.on) return
   BENCHES.forEach((b, i) => offer(b.x, b.z, 1.8, `bench${i}`, 'Sit on the bench', () => sitBench(i)))
@@ -154,8 +154,8 @@ export function Park() {
         <Arch x={PARK.x0} z={(GATES.carnival[0][0] + GATES.carnival[0][1]) / 2} c="#c83313" />
         <Arch x={PARK.x0} z={(GATES.carnival[1][0] + GATES.carnival[1][1]) / 2} c="#c83313" />
       </Bake>
-      <Sign text="Snowpine Park" sub="Benches, open gym and the fountain" w={4.4} h={1.2} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[0][0] + GATES.fest[0][1]) / 2]} ry={Math.PI / 2} />
-      <Sign text="Snowpine Park" w={4.4} h={1} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[1][0] + GATES.fest[1][1]) / 2]} ry={Math.PI / 2} />
+      <Sign text="Ngei Ngei Park" sub="Benches, open gym and the fountain" w={4.4} h={1.2} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[0][0] + GATES.fest[0][1]) / 2]} ry={Math.PI / 2} />
+      <Sign text="Ngei Ngei Park" w={4.4} h={1} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[1][0] + GATES.fest[1][1]) / 2]} ry={Math.PI / 2} />
       {GATES.carnival.map(([a, b], i) => <Sign key={i} text="Carnival" sub={i ? 'Roller coaster and kids play area' : 'Games, ferris wheel and shops'} w={4.4} h={1.2} bg="#c83313" fg="#ffffff" at={[PARK.x0 + 0.2, HILL + 4.3, (a + b) / 2]} ry={Math.PI / 2} />)}
       <Deer />
       <Squirrels />
