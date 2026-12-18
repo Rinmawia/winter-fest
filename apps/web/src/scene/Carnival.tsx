@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { boardCoaster, boardFerris, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
-import { Bake, Ball, Bars, Box, Cone, Cyl, Sign, glowDot } from './prims.tsx'
+import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Sign, glowDot, makeCanvas } from './prims.tsx'
 import type { Offer, V3 } from './Park.tsx'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
@@ -68,6 +68,7 @@ export function Carnival() {
       <Glows />
       <Beams />
       <Haze />
+      <Departures />
       <mesh rotation-x={-Math.PI / 2} position={[(CARNIVAL.x0 + CARNIVAL.x1) / 2, 0.003, (CARNIVAL.z0 + CARNIVAL.z1) / 2]}><planeGeometry args={[CARNIVAL.x1 - CARNIVAL.x0, CARNIVAL.z1 - CARNIVAL.z0]} /><meshLambertMaterial color="#b9c3cf" /></mesh>
       {/* Kids area gets a soft floor */}
       <mesh rotation-x={-Math.PI / 2} position={[(KIDS.x0 + KIDS.x1) / 2, 0.006, (KIDS.z0 + KIDS.z1) / 2]}><planeGeometry args={[KIDS.x1 - KIDS.x0, KIDS.z1 - KIDS.z0]} /><meshLambertMaterial color="#6fb38f" /></mesh>
@@ -224,10 +225,53 @@ function Station() {
       </group>
       <group position={[COASTER.station.x, 0, COASTER.station.z]}>
         {[-6.2, 6.2].map((x) => [-0.9, 3.2].map((z) => <Cyl key={`${x}${z}`} s={[0.2, 4.4, 0.2]} at={[x, 2.2, z]} c="#2c6fa8" />))}
+        {/* Posts that carry the departures board over the platform */}
+        {[-2.3, 2.3].map((x) => <Cyl key={`bp${x}`} s={[0.12, 2.1, 0.12]} at={[x, 5.45, -0.9]} c="#2b2f36" />)}
+        <Box s={[5, 1.6, 0.14]} at={[0, 6.85, -0.9]} c="#1b1c20" />
         <Box s={[13.2, 0.3, 4.8]} at={[0, 4.3, 1.1]} c="#2c6fa8" />
         {Array.from({ length: 12 }, (_, k) => <Cone key={k} s={[1.1, 0.5, 0.3]} at={[-6 + k * 1.1, 3.95, -1.25]} rotation-z={Math.PI} c={k % 2 ? '#ffffff' : '#c83313'} />)}
         {Array.from({ length: 26 }, (_, k) => <Ball key={`b${k}`} s={[0.16, 0.16, 0.16]} at={[-6.5 + k * 0.52, 4.1, -1.3]} c={BULBS[k % BULBS.length]} glow={1} />)}
       </group>
+    </>
+  )
+}
+
+/**
+ * The departures board over the coaster platform: how long until the train leaves while it waits,
+ * and how long until the next ride while it is out on the track. One face each way.
+ */
+function Departures() {
+  const { g, tex } = useMemo(() => makeCanvas(512, 160), [])
+  const last = useRef('')
+  useFrame(() => {
+    const t = trainAt(serverNow())
+    const secs = Math.max(0, Math.ceil((t.moving ? t.leaveIn - COASTER.dwellMs : t.leaveIn) / 1000))
+    const head = t.moving ? `Next ride in ${secs}s` : secs <= 3 ? 'Departing now' : `Departs in ${secs}s`
+    const sub = t.moving ? 'The train is out on the track' : 'Board on a pad by a car'
+    const k = `${head}|${sub}`
+    if (k === last.current) return
+    last.current = k
+    g.fillStyle = '#101317'
+    g.fillRect(0, 0, 512, 160)
+    g.fillStyle = t.moving ? '#5fd3ff' : secs <= 3 ? '#ff5d6b' : '#ffd166'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = `800 64px ${FONT}`
+    g.fillText(head, 256, 66)
+    g.fillStyle = '#c9d3de'
+    g.font = `600 28px ${FONT}`
+    g.fillText(sub, 256, 128)
+    tex.needsUpdate = true
+  })
+  const at = (side: 1 | -1) => [COASTER.station.x, 6.85, COASTER.station.z - 0.9 + side * 0.08] as V3
+  return (
+    <>
+      {([1, -1] as const).map((s) => (
+        <mesh key={s} position={at(s)} rotation-y={s > 0 ? 0 : Math.PI}>
+          <planeGeometry args={[4.8, 1.5]} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        </mesh>
+      ))}
     </>
   )
 }
