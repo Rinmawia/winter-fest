@@ -408,7 +408,8 @@ function Settings() {
         <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Fewer people in full detail.' : 'Auto picks this for you.'}</p>
         <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
         <button className="btn" onClick={() => set({ modal: { k: 'account' }, phone: null })}><Icon n="user" size={18} />{login ? 'Your account' : 'Create ID or sign in'}</button>
-        <button className="btn" onClick={() => go('admin')}>Admin</button>
+        {/* Only on a device that has signed in to Admin once (the /admin page sets this) */}
+        {loadLocal('admin', false) && <button className="btn" onClick={() => go('admin')}>Admin</button>}
         {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => set({ blocked: blocked.filter((b) => b !== id) })}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
       </div>
     </>
