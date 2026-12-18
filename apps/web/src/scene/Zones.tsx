@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  sizeOf, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
+  sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -177,21 +177,22 @@ function Tents({ at }: { at: Tent[] }) {
     const wood: Placed[] = []
     const bulbs: Placed[] = []
     const H = STALL_HALF
+    const L = TENT_LIFT
     at.forEach((t, i) => {
-      o.position.set(t.x, 0, t.z)
+      o.position.set(t.x, L, t.z)
       o.rotation.set(0, t.ry, 0)
       o.updateMatrix()
       roofs.setMatrixAt(i, o.matrix)
       const put = (list: Placed[], [x, y, z]: V3, s: V3, c?: string) => list.push({ at: [t.x + Math.cos(t.ry) * x + Math.sin(t.ry) * z, y, t.z - Math.sin(t.ry) * x + Math.cos(t.ry) * z], s, ry: t.ry, c })
-      for (const x of [-H, H]) { for (const z of [-H, H]) put(wood, [x, 1.55, z], [0.14, 3.1, 0.14], '#8c929c'); put(white, [x, 1.5, -0.6], [0.06, 3, 2 * H - 1.2]) }
-      put(white, [0, 1.5, -H], [2 * H, 3, 0.06])
+      for (const x of [-H, H]) { for (const z of [-H, H]) put(wood, [x, (3.1 + L) / 2, z], [0.14, 3.1 + L, 0.14], '#8c929c'); put(white, [x, (3 + L) / 2, -0.6], [0.06, 3 + L, 2 * H - 1.2]) }
+      put(white, [0, (3 + L) / 2, -H], [2 * H, 3 + L, 0.06])
       put(wood, [0, 0.06, 0], [2 * H, 0.12, 2 * H], '#6b5140')
       // Counter across the front, and a shelf at the back
       put(wood, [0, 0.55, H - 0.5], [2 * H - 0.5, 1.1, 0.7], '#7d5c45')
       put(color, [0, 1.14, H - 0.48], [2 * H - 0.3, 0.1, 0.9], t.c)
       put(color, [0, 0.55, H - 0.13], [2 * H - 0.5, 0.95, 0.04], t.c)
-      for (const s of [1, -1]) { put(color, [0, 2.95, s * (H + 0.22)], [2 * H + 0.5, 0.36, 0.06], t.c); put(color, [s * (H + 0.22), 2.95, 0], [0.06, 0.36, 2 * H + 0.5], t.c) }
-      for (let k = 0; k < 10; k++) put(bulbs, [-H + 0.4 + k * 0.78, 2.68, H + 0.24], [0.13, 0.13, 0.13], '#ffe2a6')
+      for (const s of [1, -1]) { put(color, [0, 2.95 + L, s * (H + 0.22)], [2 * H + 0.5, 0.36, 0.06], t.c); put(color, [s * (H + 0.22), 2.95 + L, 0], [0.06, 0.36, 2 * H + 0.5], t.c) }
+      for (let k = 0; k < 10; k++) put(bulbs, [-H + 0.4 + k * 0.78, 2.68 + L, H + 0.24], [0.13, 0.13, 0.13], '#ffe2a6')
     })
     roofs.computeBoundingSphere()
     return { roofs, white, color, wood, bulbs }
@@ -320,7 +321,7 @@ export function Booths() {
       <Tents at={tents} />
       {BOOTHS.map((b) => (
         <group key={b.id} position={[b.x, 0, b.z]} rotation-y={b.ry}>
-          <Sign text={b.name} sub={BOOTH_LOOK[b.id].sub} w={5.4} h={1.5} bg={BOOTH_LOOK[b.id].c} fg="#ffffff" at={[0, 4.15, STALL_HALF + 0.3]} />
+          <Sign text={b.name} sub={BOOTH_LOOK[b.id].sub} w={5.4} h={1.5} bg={BOOTH_LOOK[b.id].c} fg="#ffffff" at={[0, 4.15 + TENT_LIFT, STALL_HALF + 0.3]} />
           {b.id === 'recharge' && <group ref={turn(1)} position={[-1.2, 1.2, 0.8]}><Bake>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Cyl key={i} s={[1.1, 0.14, 1.1]} at={[Math.sin(i * 2.1) * 0.05, 0.08 + i * 0.16, Math.cos(i * 1.7) * 0.05]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}<Cyl s={[1.5, 0.2, 1.5]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#ffd76a" glow={0.35} /><Cyl s={[1.15, 0.24, 1.15]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.3} /></Bake></group>}
           {b.id === 'recharge' && <group ref={turn(0)} position={[1.4, 1.6, 0.6]}><Bake><Box s={[1.2, 1.05, 1.2]} c="#ff5a2a" glow={0.2} /><Box s={[1.3, 0.26, 1.3]} at={[0, 0.6, 0]} c="#ff6d3d" glow={0.2} /><Box s={[0.26, 1.32, 1.32]} at={[0, 0.06, 0]} c="#f6f4ee" /><Box s={[1.32, 1.32, 0.26]} at={[0, 0.06, 0]} c="#f6f4ee" />{[1, -1].map((s) => <Ball key={s} s={[0.6, 0.3, 0.26]} at={[0.27 * s, 0.85, 0]} rotation-z={0.5 * s} c="#f6f4ee" />)}</Bake></group>}
           {b.id === 'store' && (['gelScatter', 'skates', 'gelComet'] as ItemId[]).map((item, i) => <group key={item} position={[(i - 1) * 2.4, i === 1 ? 2.6 : 1.8, 0.8]}><group ref={turn(2 + i)}><group scale={1.7}><HeldItem item={item} /></group></group></group>)}

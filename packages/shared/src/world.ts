@@ -45,6 +45,8 @@ export const WISH_BOARD = { x: -36.4, z: 62.4, ry: 0.75 * Math.PI }
 
 /** Half the width of a tent. */
 export const STALL_HALF = 3.9
+/** How much higher the tents' walls and roofs stand than they first did (eaves at 3.05 + this). */
+export const TENT_LIFT = 0.8
 const at = (x: number, z: number, ry: number) => ({ x, z, ry })
 const WEST = -Math.PI / 2
 const EAST = Math.PI / 2
@@ -103,7 +105,7 @@ export function streamGain(x: number, z: number): number {
 export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number }
 export interface Disc { x: number; z: number; r: number; top: number }
 
-const tent = (p: { x: number; z: number }, top = 3.4): Box => ({ x0: p.x - STALL_HALF, x1: p.x + STALL_HALF, z0: p.z - STALL_HALF, z1: p.z + STALL_HALF, top })
+const tent = (p: { x: number; z: number }, top = 3.4 + TENT_LIFT): Box => ({ x0: p.x - STALL_HALF, x1: p.x + STALL_HALF, z0: p.z - STALL_HALF, z1: p.z + STALL_HALF, top })
 export const TEAMS = [
   { name: 'Aurora', color: '#4fe3c1', x: -22, ry: EAST },
   { name: 'Ember', color: '#ff7a3d', x: 22, ry: WEST },

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, type SocialKind, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink, stallFee } from '@winter-fest/shared'
+import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, type SocialKind, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, TENT_LIFT, donateLink, stallFee } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -9,6 +9,7 @@ import { Bake, Ball, Box, Cone, Cyl, FONT, fitText, makeCanvas } from './prims.t
 
 type V3 = [number, number, number]
 const H = STALL_HALF
+const L = TENT_LIFT
 const BULBS = ['#ffd166', '#ff6b5d', '#7fe0b8', '#7fb8ff', '#ff8fd0']
 
 /** Pictures from Supabase storage, loaded once and shared by the banner, the screens and the drones. */
@@ -77,7 +78,7 @@ function Banner({ s, n }: { s: StallInfo | null; n: number }) {
   }, [cv, s, n])
   useEffect(() => () => cv.tex.dispose(), [cv])
   return (
-    <group position={[0, 4.35, H + 0.34]}>
+    <group position={[0, 4.35 + L, H + 0.34]}>
       <mesh scale={[5.6, 1.55, 1]}><planeGeometry /><meshBasicMaterial map={cv.tex} toneMapped={false} /></mesh>
       <mesh position={[0, 0, -0.04]} scale={[5.75, 1.7, 0.05]}><boxGeometry /><meshLambertMaterial color="#2a2f38" /></mesh>
     </group>
@@ -88,16 +89,16 @@ function Banner({ s, n }: { s: StallInfo | null; n: number }) {
 function Decor({ items, c }: { items: DecorId[]; c: string }) {
   const has = (d: DecorId) => items.includes(d)
   const ring: V3[] = []
-  for (let k = 0; k <= 12; k++) { const t = -H + (k / 12) * 2 * H; ring.push([t, 3.12, H + 0.26], [t, 3.12, -H - 0.26], [H + 0.26, 3.12, t], [-H - 0.26, 3.12, t]) }
+  for (let k = 0; k <= 12; k++) { const t = -H + (k / 12) * 2 * H; ring.push([t, 3.12 + L, H + 0.26], [t, 3.12 + L, -H - 0.26], [H + 0.26, 3.12 + L, t], [-H - 0.26, 3.12 + L, t]) }
   return (
     <Bake k={items.join(',') + c}>
       {has('lights') && ring.map((p, i) => <Ball key={`l${i}`} s={[0.16, 0.16, 0.16]} at={p} c={BULBS[i % BULBS.length]} glow={1} />)}
-      {has('bunting') && Array.from({ length: 11 }, (_, i) => { const t = (i + 0.5) / 11; return <Cone key={`b${i}`} s={[0.42, 0.5, 0.05]} at={[-H + t * 2 * H, 2.72 - Math.sin(t * Math.PI) * 0.35, H + 0.3]} rotation-z={Math.PI} c={i % 2 ? '#ffffff' : c} glow={0.15} /> })}
-      {has('lanterns') && [-2.5, 0, 2.5].map((x) => <group key={`n${x}`}><Cyl s={[0.03, 0.5, 0.03]} at={[x, 2.75, H + 0.3]} c="#3a2a1e" /><Ball s={[0.5, 0.62, 0.5]} at={[x, 2.25, H + 0.3]} c={x ? '#ff5a3c' : '#ffb84d'} glow={0.9} /><Cyl s={[0.32, 0.06, 0.32]} at={[x, 2.55, H + 0.3]} c="#3a2a1e" /></group>)}
+      {has('bunting') && Array.from({ length: 11 }, (_, i) => { const t = (i + 0.5) / 11; return <Cone key={`b${i}`} s={[0.42, 0.5, 0.05]} at={[-H + t * 2 * H, 2.72 + L - Math.sin(t * Math.PI) * 0.35, H + 0.3]} rotation-z={Math.PI} c={i % 2 ? '#ffffff' : c} glow={0.15} /> })}
+      {has('lanterns') && [-2.5, 0, 2.5].map((x) => <group key={`n${x}`}><Cyl s={[0.03, 0.5, 0.03]} at={[x, 2.75 + L, H + 0.3]} c="#3a2a1e" /><Ball s={[0.5, 0.62, 0.5]} at={[x, 2.25 + L, H + 0.3]} c={x ? '#ff5a3c' : '#ffb84d'} glow={0.9} /><Cyl s={[0.32, 0.06, 0.32]} at={[x, 2.55 + L, H + 0.3]} c="#3a2a1e" /></group>)}
       {has('plants') && [-1, 1].map((sx) => <group key={`p${sx}`}><Cyl s={[0.6, 0.55, 0.6]} at={[sx * (H + 0.55), 0.28, H + 0.55]} c="#8a4b2e" /><Cone s={[1, 1.5, 1]} at={[sx * (H + 0.55), 1.25, H + 0.55]} c="#2f7a4f" /><Cone s={[0.75, 1.1, 0.75]} at={[sx * (H + 0.55), 1.9, H + 0.55]} c="#3b9460" /><Ball s={[0.14, 0.14, 0.14]} at={[sx * (H + 0.55), 2.5, H + 0.55]} c="#ffd166" glow={1} /></group>)}
       {has('snowman') && <group><Ball s={[0.9, 0.85, 0.9]} at={[H + 0.9, 0.42, H - 1]} c="#f4f8ff" /><Ball s={[0.64, 0.62, 0.64]} at={[H + 0.9, 1.08, H - 1]} c="#f4f8ff" /><Ball s={[0.44, 0.44, 0.44]} at={[H + 0.9, 1.56, H - 1]} c="#f4f8ff" /><Cone s={[0.07, 0.24, 0.07]} at={[H + 0.9, 1.56, H - 0.72]} rotation-x={Math.PI / 2} c="#ff7a2a" /><Cyl s={[0.36, 0.3, 0.36]} at={[H + 0.9, 1.86, H - 1]} c="#1d2230" /><Box s={[0.5, 0.1, 0.5]} at={[H + 0.9, 1.27, H - 1]} c={c} /></group>}
-      {has('balloons') && [[0, 4.4, 0], [0.35, 4.1, 0.2], [-0.3, 4.15, 0.25], [0.15, 4.65, -0.2], [-0.2, 4.55, -0.25]].map(([x, y, z], i) => <group key={`a${i}`}><Ball s={[0.5, 0.6, 0.5]} at={[-H - 0.3 + x, y, H + 0.3 + z]} c={BULBS[(i + 1) % BULBS.length]} glow={0.25} /><Cyl s={[0.015, y - 3.1, 0.015]} at={[-H - 0.3 + x / 2, (y + 3.1) / 2 - 0.2, H + 0.3 + z / 2]} c="#eeeeee" /></group>)}
-      {has('neon') && <group>{([[0, 5.18, 5.9, 0.09], [0, 3.52, 5.9, 0.09], [-2.93, 4.35, 0.09, 1.75], [2.93, 4.35, 0.09, 1.75]] as const).map(([x, y, w, h], i) => <Box key={`e${i}`} s={[w, h, 0.08]} at={[x, y, H + 0.4]} c={c} glow={1} />)}</group>}
+      {has('balloons') && [[0, 4.4 + L, 0], [0.35, 4.1 + L, 0.2], [-0.3, 4.15 + L, 0.25], [0.15, 4.65 + L, -0.2], [-0.2, 4.55 + L, -0.25]].map(([x, y, z], i) => <group key={`a${i}`}><Ball s={[0.5, 0.6, 0.5]} at={[-H - 0.3 + x, y, H + 0.3 + z]} c={BULBS[(i + 1) % BULBS.length]} glow={0.25} /><Cyl s={[0.015, y - 3.1 - L, 0.015]} at={[-H - 0.3 + x / 2, (y + 3.1 + L) / 2 - 0.2, H + 0.3 + z / 2]} c="#eeeeee" /></group>)}
+      {has('neon') && <group>{([[0, 5.18 + L, 5.9, 0.09], [0, 3.52 + L, 5.9, 0.09], [-2.93, 4.35 + L, 0.09, 1.75], [2.93, 4.35 + L, 0.09, 1.75]] as const).map(([x, y, w, h], i) => <Box key={`e${i}`} s={[w, h, 0.08]} at={[x, y, H + 0.4]} c={c} glow={1} />)}</group>}
     </Bake>
   )
 }
