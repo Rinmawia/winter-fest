@@ -912,3 +912,16 @@ input.cap::placeholder { color: #fffb; }
 .map-go .btn.icon { padding: 0; width: 34px; }
 .gifts { display: grid; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--dim); }
 .gifts b { color: #fff; margin-right: 6px; }
+
+/* The player list: names and coins, richest first */
+.roster { position: absolute; top: 54px; right: 0; z-index: 2; width: min(300px, calc(var(--vw) - 24px)); max-height: min(70vh, calc(var(--vh) - 90px)); display: grid; grid-template-rows: auto 1fr; padding: 10px 6px 8px; }
+.roster header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 10px 6px; border-bottom: 1px solid var(--edge); }
+.roster header small { color: var(--dim); font-size: 13px; }
+.roster ol { list-style: none; margin: 0; padding: 4px 0 0; overflow-y: auto; }
+.roster li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 10px; font-size: 14px; }
+.roster li.me { background: #f6f5f51f; }
+.roster li em { font-style: normal; color: var(--dim); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.roster li button { display: flex; min-width: 0; text-align: left; font-weight: 600; }
+.roster li .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster .star { font-style: normal; color: #ffd166; flex: none; }
+.roster li > b { display: flex; align-items: center; gap: 4px; color: #ffe08a; font-variant-numeric: tabular-nums; font-size: 13.5px; }

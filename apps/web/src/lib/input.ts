@@ -46,6 +46,12 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         return set({ modal: null, phone: null, bag: false })
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      // Tab shows and hides the player list, instead of moving focus around the page
+      if (e.code === 'Tab' && get().phase === 'play' && !get().modal && !get().editing) {
+        e.preventDefault()
+        if (!e.repeat) set({ roster: !get().roster })
+        return
+      }
       if (uiBusy()) return
       // Space and Enter on a focused button should press the button
       if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return

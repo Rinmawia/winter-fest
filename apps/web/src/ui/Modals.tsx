@@ -53,7 +53,7 @@ export function Modals() {
 
 const KEYS: [string, string][] = [
   ['W A S D or arrows', 'Walk'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold for higher'], ['E', 'Interact with what is near'], ['F or click', 'Use what you hold'], ['1 to 9', 'Hold an item'], ['X', 'Put the item away'],
-  ['Z or right click', 'Scope with a blaster'], ['B', 'Bag'], ['G', 'Emotes'], ['P', 'Phone'], ['C', 'Camera'], ['M', 'Map'], ['N', 'Messages'], ['K', 'Contacts'], ['O', 'Outfits'], ['V', 'Edit avatar'],
+  ['Z or right click', 'Scope with a blaster'], ['B', 'Bag'], ['G', 'Emotes'], ['P', 'Phone'], ['C', 'Camera'], ['M', 'Map'], ['N', 'Messages'], ['K', 'Contacts'], ['O', 'Outfits'], ['V', 'Edit avatar'], ['Tab', 'Player list'],
   ['L', 'Phone flash'], ['Enter, T or /', 'Chat'], ['Esc', 'Close'], ['H', 'This list'],
 ]
 function Keys() {

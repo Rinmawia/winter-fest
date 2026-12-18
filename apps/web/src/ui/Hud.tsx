@@ -32,6 +32,7 @@ export function Hud() {
   const coins = useStore((s) => s.coins)
   const daily = useStore((s) => s.daily)
   const emotes = useStore((s) => s.emotes)
+  const roster = useStore((s) => s.roster)
   const setEmotes = (v: boolean) => set({ emotes: v })
   const war = useStore(inMatch)
   return (
@@ -51,7 +52,9 @@ export function Hud() {
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
+            <button className="icon-btn" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" /></button>
             <PlayerMenu coins={coins} />
+            {roster && <Roster />}
             {emotes && !touch && <div className="emotes panel">{EMOTES.map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
           </nav>
         </>
@@ -228,6 +231,34 @@ function Bottom({ touch }: { touch: boolean }) {
         </div>
       )}
     </div>
+  )
+}
+
+/** Everyone here, richest first, with their coins, like a game's player list. Tab on desktop. */
+function Roster() {
+  const players = useStore((s) => s.players)
+  const rich = useStore((s) => s.rich)
+  const myId = useStore((s) => s.myId)
+  const online = useStore((s) => s.online)
+  const listed = new Set(rich.map(([id]) => id))
+  // The richest come from the server; anyone past them is listed by name after
+  const rows: [string, number | null][] = [...rich.filter(([id]) => players[id]), ...Object.keys(players).filter((id) => !listed.has(id)).sort((a, b) => players[a].name.localeCompare(players[b].name)).map((id): [string, null] => [id, null])].slice(0, 300) as [string, number | null][]
+  return (
+    <section className="roster panel" aria-label="Players">
+      <header><b>Players</b><small>{online} here</small></header>
+      <ol>
+        {rows.map(([id, coins], i) => {
+          const p = players[id]
+          return (
+            <li key={id} className={id === myId ? 'me' : undefined}>
+              <em>{coins === null ? '' : i + 1}</em>
+              <button onClick={() => id !== myId && set({ modal: { k: 'player', id }, roster: false })}><span className="cut">{p.name}</span>{p.hasId && <i className="star"> ★</i>}</button>
+              <b>{coins === null ? '–' : <><Icon n="coin" size={14} />{coins.toLocaleString('en-IN')}</>}</b>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
   )
 }
 

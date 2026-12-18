@@ -218,6 +218,9 @@ function handle(m: ServerMsg) {
       blip('ping')
       set({ gifts: [...s.gifts.filter((a) => a.from !== m.from), { from: m.from, key: m.key, until: Date.now() + 18000 }].slice(-3) })
       return
+    case 'rich':
+      set({ rich: m.list })
+      return
     case 'gifted':
       blip('good')
       toast(`${s.players[m.to]?.name ?? 'They'} took your ${nameOf(m.key).toLowerCase()}. It is theirs now.`)

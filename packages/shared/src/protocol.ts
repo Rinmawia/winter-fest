@@ -72,6 +72,8 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 }
 
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
+/** Most players the player list shows with their coins. */
+export const RICH_MAX = 200
 export const PROTOCOL = 5
 
 export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
@@ -196,4 +198,6 @@ export type ServerMsg =
   /** Sent to the two people it is about. `left` is the health of `to`. */
   | { t: 'warHit'; to: string; by: string; left: number }
   | { t: 'notice'; text: string }
+  /** The richest players here, [player id, coins], richest first, at most RICH_MAX. For the player list. */
+  | { t: 'rich'; list: [string, number][] }
   | BizMsg

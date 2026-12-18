@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  ANIM_MAX, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -68,6 +68,8 @@ const ASK_TTL = 20_000
 const ASK_RANGE = 8
 /** How often stalls are read again while people are here. Admins can do it at once. */
 const STALLS_MS = 60_000
+/** How often the player list's coin counts are worked out again. */
+const RICH_MS = 5000
 const ADMIN_MS = 60_000
 /** How often we look whether the YouTube channel went live, while people are here. */
 const STAGE_MS = 60_000
@@ -117,6 +119,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   /** From Supabase; test stalls fill in around them. */
   booked: StallInfo[] = []
   stallsAt = 0
+  /** The player list's coin counts, as last sent, and when they were worked out. */
+  rich = { json: '[]', at: 0 }
   shownStalls = '[]'
   shownOwners = '{}'
   /** What the YouTube channel has on. Kept in kv, so the first visitor after a restart has a picture too. */
@@ -297,6 +301,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepWar()
     this.biz.tick()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
+    if (Date.now() - this.rich.at > RICH_MS) this.sendRich()
     const watching = this.stage?.live || Date.now() - this.liveSeen < STAGE_WATCH_MS
     if (Date.now() - this.stageAt > (watching ? STAGE_LIVE_MS : STAGE_MS)) void this.refreshStage()
     // Sent even when nothing moved: shards talk to their players when it arrives
@@ -777,10 +782,25 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
+    this.sendTo(me.id, { t: 'rich', list: JSON.parse(this.rich.json) as [string, number][] })
+    // Show the newcomer in everyone's list soon
+    this.rich.at = Math.min(this.rich.at, Date.now() - RICH_MS + 1000)
     if (m.auth && !who) this.sendTo(me.id, { t: 'notice', text: login === 'down' ? 'Your account could not be reached, so you are here as a guest. Reload to try again.' : login ? 'Confirm your email first, then sign in.' : 'You were signed out. Sign in again to see your coins.' })
     // Paying in a UPI app can drop the connection before the result reaches us, so look for it on the way back in
     if (this.rzp)
       for (const o of this.sql<{ id: string }>`SELECT id FROM orders WHERE uid = ${uid} AND payment IS NULL AND ts > ${now - ORDER_CHECK_MS} ORDER BY ts DESC LIMIT 5`) await this.settle(o.id)
+  }
+
+  /** Coins of everyone here, in one query, for the player list. Sent only when something changed. */
+  sendRich() {
+    this.rich.at = Date.now()
+    const uids = [...new Set([...this.players.values()].map((p) => p.uid))]
+    const by = new Map(this.sql<{ uid: string; n: number }>`SELECT uid, COALESCE(SUM(delta), 0) AS n FROM ledger WHERE uid IN (SELECT value FROM json_each(${JSON.stringify(uids)})) GROUP BY uid`.map((r) => [r.uid, r.n]))
+    const list = [...this.players.values()].map((p): [string, number] => [p.id, by.get(p.uid) ?? 0]).sort((a, b) => b[1] - a[1]).slice(0, RICH_MAX)
+    const json = JSON.stringify(list)
+    if (json === this.rich.json) return
+    this.rich.json = json
+    this.all({ t: 'rich', list })
   }
 
   /** Wallet id as shown to the player, or a Razorpay payment id. Wallets are known once they have connected with or held coins. */
