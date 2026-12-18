@@ -43,7 +43,7 @@ export function OutfitView({ id }: { id: string }) {
   }, [waiting, owned, p, mine])
   useEffect(() => {
     if (!waiting) return
-    const t = setTimeout(() => { setWaiting(null); toast('The purchase did not go through. Nothing was charged for what did not arrive.') }, 12000)
+    const t = setTimeout(() => { setWaiting(null); toast('Not everything arrived. Check your coins and try again; nothing is charged twice.') }, 10000 + Math.max(0, waiting.length - 4) * 2100)
     return () => clearTimeout(t)
   }, [waiting])
   if (!p || !mine) return <p>They have left.</p>
@@ -62,7 +62,8 @@ export function OutfitView({ id }: { id: string }) {
   }
   const buyAll = () => {
     if (get().coins < total) { toast(`You need ${coins(total - get().coins)} more for all of it.`); return set({ modal: { k: 'coins' } }) }
-    for (const k of missing) unlock(k)
+    // The server takes a few purchases at once, then one every two seconds
+    missing.forEach((k, i) => (i < 4 ? unlock(k) : setTimeout(() => unlock(k), (i - 3) * 2100)))
     setWaiting(missing)
   }
   const tag = (price: number, key: string) => (!price ? 'Free' : owned.includes(key) ? 'Yours' : coins(price))
