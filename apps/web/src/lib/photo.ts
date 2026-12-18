@@ -35,13 +35,14 @@ export async function watermark(c: HTMLCanvasElement) {
   const x0 = 70
   const y1 = BASE + 40
   const y0 = y1 - fh - pad * 2
-  const chipW = fw + tw + pad * 3
-  g.fillStyle = 'rgba(255,255,255,.94)'
-  g.beginPath()
-  g.roundRect(x0 - pad, y0 - pad, chipW + pad * 2, fh + pad * 2, 28)
-  g.fill()
+  // The logos are white, straight on the photo: only a soft shadow keeps them readable on snow
+  g.save()
+  g.shadowColor = 'rgba(0,0,0,.55)'
+  g.shadowBlur = 18
+  g.shadowOffsetY = 2
   g.drawImage(fest, x0, y0, fw, fh)
   g.drawImage(tlang, x0 + fw + pad, y0 + (fh - th) / 2, tw, th)
+  g.restore()
   g.textAlign = 'left'
   g.textBaseline = 'alphabetic'
   g.fillStyle = '#ffffff'
