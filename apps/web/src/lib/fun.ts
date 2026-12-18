@@ -213,7 +213,8 @@ export function rideZip(line: number) {
     at: () => {
       const p = zipAt(line, (performance.now() - start) / 1000)
       if (p?.moving) Object.assign(exit, l.exit)
-      return p && { x: p.x, y: p.y, z: p.z, ry: p.ry, anim: p.moving ? Anim.pullup : Anim.idle }
+      // Sat in the harness, hands up on the straps
+      return p && { x: p.x, y: p.y, z: p.z, ry: p.ry, anim: p.moving ? Anim.swing : Anim.idle }
     },
   })
   toast(`Hold on! Zipping over the stage to ${l.name}.`)

@@ -1,10 +1,13 @@
 import { BACKYARD, COSMOS, RESTROOMS, ZIP, hill } from '@winter-fest/shared'
-import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
 import { blip } from '../lib/audio.ts'
 import { rideZip, seat } from '../lib/fun.ts'
+import { ents, me } from '../lib/runtime.ts'
 import { toast } from '../lib/store.ts'
 import type { Offer, V3 } from './Park.tsx'
-import { Bake, Bars, type Bar, Box, Cyl, Many, type Placed, Sign } from './prims.tsx'
+import { Bake, Bars, type Bar, Box, Cone, Cyl, Many, type Placed, Sign } from './prims.tsx'
 
 /**
  * The spots added from the plan: the zip line from the park over the stage, the restrooms in the back
@@ -29,8 +32,11 @@ export function Backyard() {
         <Restrooms />
         <Fence />
         <Towers />
+        <Bunting />
       </Bake>
+      {TOWERS.map((t) => <TowerBanners key={t.k} {...t} />)}
       <Cables />
+      <Harnesses />
       <Cosmos />
       {COSMOS.slice(0, 2).map((f, i) => <Sign key={i} text="Cosmos garden" sub="Planted for the fest" w={3.2} h={0.9} bg="#7a4a2b" fg="#ffe9f3" at={[i ? f.x0 - 0.2 : f.x1 + 0.2, 1.3, f.z1 + 0.4]} />)}
       <Sign text="Restrooms" w={4} h={0.9} bg="#1d3f8a" fg="#ffffff" at={[RESTROOMS.x1 + 0.72, RESTROOMS.h + 0.72, (RESTROOMS.z0 + RESTROOMS.z1) / 2]} ry={Math.PI / 2} />
@@ -110,6 +116,111 @@ function Towers() {
     <>
       <Bars items={bars} c="#4b5160" />
       {boxes}
+    </>
+  )
+}
+
+/** Every tower: where it stands, its deck height and what its banners say. */
+const TOWERS = [
+  { k: 'start', x: ZIP.x, z: ZIP.z, y0: hill(ZIP.x), top: ZIP.y, sub: 'Over the stage' },
+  ...ZIP.lines.map((l, i) => ({ k: `end${i}`, x: l.x, z: l.z, y0: 0, top: l.y, sub: 'Landing' })),
+]
+const SIDES = [0, Math.PI / 2, Math.PI, -Math.PI / 2]
+/** A banner round each tower's rail, and a tall drop banner down the side that faces the festival. */
+function TowerBanners({ x, z, y0, top, sub, k }: (typeof TOWERS)[number]) {
+  const r = ZIP.half + 0.36
+  const east = k === 'start'
+  return (
+    <>
+      {SIDES.map((ry) => <Sign key={ry} text="ZIP LINE" sub={sub} w={3} h={0.8} bg="#6a3fb0" fg="#ffffff" at={[x + Math.sin(ry) * r, top + 0.6, z + Math.cos(ry) * r]} ry={ry} />)}
+      {/* A long banner hanging down the tower, under the deck */}
+      <Sign text="Winter Fest" sub="Zip line" w={1.6} h={3.2} bg="#c8417a" fg="#ffffff" at={[x + (east ? r : 0), top - 2.4, z + (east ? 0 : r)]} ry={east ? Math.PI / 2 : 0} />
+      <Sign text="Hold on tight" w={1.6} h={1.1} bg="#2c6fa8" fg="#ffffff" at={[x + (east ? r : 0), Math.max(y0 + 3, top - 5.6), z + (east ? 0 : r)]} ry={east ? Math.PI / 2 : 0} />
+    </>
+  )
+}
+/** Pennant strings from each canopy corner down to the ground, and a flag on top. */
+function Bunting() {
+  const out: React.ReactNode[] = []
+  const lines: Bar[] = []
+  const colors = ['#ff5d8f', '#ffd166', '#5fd3ff', '#7fe0b8', '#c98bff']
+  for (const t of TOWERS) {
+    const h = ZIP.half + 0.5
+    const roof = t.top + 2.7
+    out.push(<Cyl key={`${t.k}pole`} s={[0.08, 2.2, 0.08]} at={[t.x, roof + 1.1, t.z]} c="#2b2f36" />)
+    out.push(<Box key={`${t.k}flag`} s={[0.05, 0.8, 1.3]} at={[t.x, roof + 1.75, t.z + 0.68]} c="#ffd166" glow={0.4} />)
+    ;[[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz], c) => {
+      const a: V3 = [t.x + sx * h, roof, t.z + sz * h]
+      const b: V3 = [t.x + sx * (h + 7), t.y0 + 0.1, t.z + sz * (h + 7)]
+      // The line itself, then flags along it
+      const n = 18
+      for (let i = 0; i < n; i++) {
+        const k = (i + 0.5) / n
+        out.push(<Cone key={`${t.k}${c}f${i}`} s={[0.42, 0.55, 0.05]} at={[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - 0.3, a[2] + (b[2] - a[2]) * k]} rotation-y={Math.atan2(sx, sz) + Math.PI / 2} rotation-z={Math.PI} c={colors[(i + c) % colors.length]} />)
+      }
+      lines.push([a, b, 0.025])
+    })
+  }
+  return <>{out}<Bars items={lines} c="#2b2f36" /></>
+}
+
+/**
+ * A trolley on the cable, two straps down to a harness round the waist, for everyone riding the
+ * zip line. Riders are found by where they are, so other players get theirs too.
+ */
+const RIGS = 8
+const HANG = 2.05
+function onZip(x: number, y: number, z: number): { tx: number; ty: number; tz: number; ry: number; lift: boolean } | null {
+  for (const l of ZIP.lines) {
+    const dx = l.x - ZIP.x
+    const dz = l.z - ZIP.z
+    const k = ((x - ZIP.x) * dx + (z - ZIP.z) * dz) / (dx * dx + dz * dz)
+    if (k <= 0.003 || k >= 0.997) continue
+    const off = Math.abs((x - ZIP.x) * dz - (z - ZIP.z) * dx) / Math.hypot(dx, dz)
+    const cable = ZIP.y + (l.y - ZIP.y) * k - Math.sin(k * Math.PI) * 1.6
+    if (off < 0.4 && Math.abs(y + HANG - cable) < 0.5) return { tx: ZIP.x + dx * k, ty: cable + 0.05, tz: ZIP.z + dz * k, ry: Math.atan2(dx, dz), lift: false }
+  }
+  // Going up or down a tower's lift
+  for (const t of TOWERS) if (Math.hypot(x - t.x, z - t.z) < 0.3 && y > t.y0 + 0.4) return { tx: t.x, ty: y + HANG + 0.05, tz: t.z, ry: 0, lift: true }
+  return null
+}
+function Harnesses() {
+  const refs = useRef<(THREE.Group | null)[]>([])
+  useFrame(() => {
+    let i = 0
+    for (const e of [me, ...ents.values()]) {
+      if (i >= RIGS) break
+      if (!e.obj?.visible && e !== me) continue
+      const at = onZip(e.pos.x, e.pos.y, e.pos.z)
+      if (!at) continue
+      const g = refs.current[i++]
+      if (!g) continue
+      g.visible = true
+      g.position.set(e.pos.x, e.pos.y, e.pos.z)
+      g.rotation.y = e.ry
+      // The trolley sits on the cable straight above; straps run from it to the harness
+      const trolley = g.children[0]
+      trolley.position.set(0, at.ty - e.pos.y, 0)
+      trolley.rotation.y = at.ry - e.ry
+      trolley.visible = !at.lift
+    }
+    for (; i < RIGS; i++) { const g = refs.current[i]; if (g) g.visible = false }
+  })
+  return (
+    <>
+      {Array.from({ length: RIGS }, (_, i) => (
+        <group key={i} ref={(g) => { refs.current[i] = g }} visible={false}>
+          <group>
+            <Box s={[0.22, 0.2, 0.42]} at={[0, 0.08, 0]} c="#c98bff" />
+            {[-0.13, 0.13].map((z) => <Cyl key={z} s={[0.14, 0.05, 0.14]} at={[0, 0.02, z]} rotation-z={Math.PI / 2} c="#2b2f36" />)}
+          </group>
+          {/* Sat in the harness: two straps from the hands up to the trolley, a seat belt and leg loops */}
+          {[-0.16, 0.16].map((x) => <Cyl key={x} s={[0.025, HANG - 1.45, 0.025]} at={[x, 1.45 + (HANG - 1.45) / 2, 0]} c="#ff8f3d" />)}
+          <Cyl s={[0.44, 0.09, 0.34]} at={[0, 0.5, 0.02]} c="#ff8f3d" />
+          <Box s={[0.36, 0.06, 0.42]} at={[0, 0.3, 0.12]} c="#1b1c20" />
+          {[-0.12, 0.12].map((x) => <Box key={`s${x}`} s={[0.05, 0.42, 0.04]} at={[x, 0.75, 0.13]} c="#ff8f3d" />)}
+        </group>
+      ))}
     </>
   )
 }
