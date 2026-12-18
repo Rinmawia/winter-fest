@@ -34,6 +34,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
   const wheels = useRef<THREE.Group>(null)
   const peace = useRef<THREE.Group>(null!)
   const bar = useRef<THREE.Group>(null!)
+  const strap = useRef<THREE.Group>(null)
   const skates = useRef<(THREE.Group | null)[]>([])
   const face = useRef<THREE.Mesh>(null!)
   const q = useStore((s) => s.quality)
@@ -110,6 +111,9 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     else if (a === Band.sing) p = [-0.4 + s(t * 2) * 0.6, -2.0, 0.4, 0.35, s(t * 3) * 0.1, -s(t * 3) * 0.1, Math.abs(s(t * 3)) * 0.04, s(t * 1.2) * 0.35, -0.1]
     else if (a === Band.keys) p = [-1.25 + s(t * 9) * 0.12, -1.25 + s(t * 7 + 1) * 0.12, -0.1, 0.1, 0, 0, 0, 0, 0.2 + s(t * 4) * 0.1]
 
+    else if (a === Anim.strum) p = [-0.95 + s(t * 1.3) * 0.05, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12, 0, s(t * 4) * 0.08]
+    else if (a === Anim.hug) p = [-1.3, -1.3, -0.62, 0.62, 0, 0, 0, s(t * 2.4) * 0.25, 0.12, 0, s(t * 2.4) * 0.12, 0, 0.04]
+    else if (a === Anim.offer) p = [0.05, -1.45, 0.08, 0.05, 0, 0, 0, 0, 0.14, 0, 0.06, 0, 0.12]
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
     else if (a === Anim.ride && pose.hold === 'skates') {
@@ -145,6 +149,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
       else if (pose.hold === 'skates') { p[1] = -0.3 + p[1] * 0.2; p[3] = -0.12 }
       else if (pose.hold === 'balloon') { p[1] = -2.2 + p[1] * 0.1; p[3] = -0.25 }
       else if (pose.hold === 'scooter') { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
+      else if (pose.hold === 'guitar' && free) { p[0] = -0.95; p[1] = -0.75; p[2] = -0.35; p[3] = 0.45 }
       else p[1] = -1.1 + p[1] * 0.2
     }
     let reachTo = BODY.arm
@@ -222,7 +227,9 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
     // A blink every few seconds
     face.current.geometry = ((t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
-    if (item.current) item.current.visible = !pose.phone && !riding && !busy
+    if (item.current) item.current.visible = !pose.phone && !riding && !busy && pose.hold !== 'guitar'
+    // The guitar hangs on its strap across the body, so it can be played
+    if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = !pose.hidePhone
     if (wheels.current) wheels.current.visible = riding
     peace.current.visible = ph === PhoneBit.selfie
@@ -242,6 +249,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
         <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
         <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
         <group scale={[bulk, 1, bulk ** 1.15]}>{limb('torso')}</group>
+        {hold === 'guitar' && <group ref={strap} position={[-0.06, 0.92 - RAISE, 0.12 + 0.15 * bulk]} rotation-z={-1.15}><Bake k="guitar"><Guitar c="#e5383b" /></Bake></group>}
         <group ref={bar} visible={false}><Bake k="barbell"><Cyl s={[0.035, 1.5, 0.035]} rotation-z={Math.PI / 2} c="#9aa6b2" />{[1, -1].map((k) => <Cyl key={k} s={[0.34, 0.07, 0.34]} at={[k * 0.62, 0, 0]} rotation-z={Math.PI / 2} c="#1b1c20" />)}</Bake></group>
         {look.back === 'lantern' && <Lantern />}
         {look.back === 'aurora' && <AuroraWings />}

@@ -172,7 +172,10 @@ export function useHeld() {
     emote.until = 0
     return blip(ride.on ? 'good' : 'tap')
   }
-  playEmote(item === 'cocoa' ? Anim.sip : item === 'foamHand' ? Anim.cheer : item === 'guitar' ? Anim.dance : Anim.wave, 2400)
+  // Each thing is used the way it is meant to be: the guitar is played, food goes to the mouth, a gift is held out
+  if (item === 'guitar') return playEmote(Anim.strum, 6000)
+  const USE: Partial<Record<ItemId, number>> = { cocoa: Anim.sip, popcorn: Anim.sip, cottonCandy: Anim.sip, pinwheel: Anim.sip, foamHand: Anim.cheer, plush: Anim.hug, gift: Anim.offer }
+  playEmote(USE[item] ?? Anim.wave, 2400)
 }
 export function follow(id: string | null) {
   set({ following: id, modal: null })

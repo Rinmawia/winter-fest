@@ -13,11 +13,13 @@ import type { PetId } from './pets.ts'
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
   /** Dance emotes, then the moves for dancing with a partner. `duet` is the slow sway two partners do together. */
-  shuffle: 16, robot: 17, disco: 18, bounce: 19, twirl: 20, dip: 21, duet: 22, salsa: 23 } as const
+  shuffle: 16, robot: 17, disco: 18, bounce: 19, twirl: 20, dip: 21, duet: 22, salsa: 23,
+  /** Using a held item: strum the guitar on its strap, hug the teddy, hold a gift out. */
+  strum: 24, hug: 25, offer: 26 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.salsa
+export const ANIM_MAX = Anim.offer
 /** Emotes that keep going until you walk. */
 export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet]
 
