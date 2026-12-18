@@ -7,6 +7,7 @@ import { blip, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
+import { lockedHint } from '../lib/pods.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
@@ -51,7 +52,8 @@ function stepMe(dt: number) {
   let mag = Math.min(1, Math.hypot(x, z))
   if (seat.on) {
     const on = seat.on
-    const off = tapped || (on.walkOff && mag > 0.35 && now - on.since > 400)
+    const off = !on.lock && (tapped || (on.walkOff && mag > 0.35 && now - on.since > 400))
+    if (on.lock && tapped) lockedHint()
     const at = off && leaveSeat() ? null : on.at(serverNow())
     if (seat.on && !at) leaveSeat(true)
     if (at) {

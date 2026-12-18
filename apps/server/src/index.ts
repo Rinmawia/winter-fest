@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, ARENA_MAPS, splitTeams, pickMap,
+  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, podCrew, podKey, podOf, ARENA_MAPS, splitTeams, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -673,17 +673,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   // Gel Blaster War, see war.ts in shared
   joinWar(me: Player, pod: number) {
     const w = this.war
-    if (w.queue.includes(me.id) || teamOf(w, me.id) >= 0) return
+    if (teamOf(w, me.id) >= 0) return
+    const onPod = pod >= 0 && pod < POD_SIZES.length
+    // A pod holds as many as it has seats, and nobody more
+    if (onPod && podOf(w, me.id) !== pod && podCrew(w, pod).length >= POD_SIZES[pod]) return this.sendTo(me.id, { t: 'notice', text: `The ${POD_NAMES[pod].toLowerCase()} is full. Try another pod.` })
+    if (w.queue.includes(me.id)) {
+      // Already in line: stepping on a pod keeps your place
+      if (onPod) w.party[me.id] = podKey(pod)
+      return this.tellWar()
+    }
     if (w.queue.some((id) => this.players.get(id)?.uid === me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'You are already in line in another tab.' })
     w.queue.push(me.id)
-    // Friends on the same pod share a party, as many as the pod holds
-    if (pod >= 0 && pod < POD_SIZES.length) {
-      const size = POD_SIZES[pod]
-      const count = (k: string) => w.queue.filter((id) => w.party[id] === k).length
-      let k = 0
-      while (count(`${pod}:${k}`) >= size) k++
-      w.party[me.id] = `${pod}:${k}`
-    }
+    // Friends on the same pod share a party
+    if (onPod) w.party[me.id] = podKey(pod)
     if (!w.host || !w.queue.includes(w.host)) w.host = me.id
     if (w.phase === 'idle') this.countdown(WAR.waitMs, true)
     this.tellWar()

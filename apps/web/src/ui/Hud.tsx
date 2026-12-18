@@ -10,6 +10,7 @@ import { Chat, TouchChat } from './Chat.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
+import { WarLobby } from './WarLobby.tsx'
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
@@ -111,29 +112,25 @@ function WarHud() {
   if (!live) return null
   const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-  if (team < 0) {
-    const host = war.host === myId
-    const mine = war.votes[myId]
-    return (
-      <div className="status war-line" role="status">
-        <button className="war-line-top" onClick={() => set({ modal: { k: 'war' } })}><Icon n="ticket" size={18} /><span><b>Match {war.n || 1}</b>{war.phase === 'wait' ? ` starts in ${left}s` : ' is next'}. {war.queue.length} in line{host ? ', you host' : ''}</span></button>
-        {war.phase === 'wait' && <div className="votes" aria-label="Vote for a map">{ARENA_MAPS.map((m, i) => <button key={m.name} aria-pressed={mine === i} onClick={() => send({ t: 'warVote', map: i })}>{m.name}<em>{Object.values(war.votes).filter((v) => v === i).length}</em></button>)}</div>}
-        {host && war.phase === 'wait' && war.queue.length >= WAR.min && left > WAR.quickMs / 1000 && <button className="btn primary small" onClick={() => send({ t: 'warGo' })}>Start now</button>}
-      </div>
-    )
-  }
+  if (team < 0) return <WarLobby left={left} />
   const [a, b] = war.score
   const best = Object.entries(war.tally).sort((x, y) => y[1] - x[1])[0]
   return (
     <>
       <div className="war" role="status" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}>
-        <div><span style={{ color: TEAMS[0].color }}>{TEAMS[0].name}</span><b>{a}</b><time>{war.phase === 'play' ? clock : 'End'}</time><b>{b}</b><span style={{ color: TEAMS[1].color }}>{TEAMS[1].name}</span></div>
-        <i><u style={{ width: `${(health / WAR.health) * 100}%` }} /></i>
-        <small>{ARENA_MAPS[war.map]?.name}</small>
-        <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
+        <div className="war-score">
+          <span style={{ '--c': TEAMS[0].color } as React.CSSProperties} className={team === 0 ? 'mine' : ''}><small>{TEAMS[0].name}</small><b>{a}</b></span>
+          <time>{war.phase === 'play' ? clock : 'End'}<small>{ARENA_MAPS[war.map]?.name}</small></time>
+          <span style={{ '--c': TEAMS[1].color } as React.CSSProperties} className={team === 1 ? 'mine' : ''}><b>{b}</b><small>{TEAMS[1].name}</small></span>
+        </div>
+        <div className="war-me">
+          <small>Team {TEAMS[team].name}</small>
+          <i aria-label={`Health ${health} of ${WAR.health}`}><u style={{ width: `${(health / WAR.health) * 100}%` }} /></i>
+          <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
+        </div>
       </div>
       {war.phase === 'play' && <Guns />}
-      {war.phase === 'over' && <div className="result"><b>{a === b ? 'It is a draw' : `Team ${TEAMS[a > b ? 0 : 1].name} wins`}</b><span>{a} to {b}</span>{best && best[1] > 0 && <span>Most splats: {players[best[0]]?.name ?? 'someone who left'}, {best[1]}</span>}</div>}
+      {war.phase === 'over' && <div className="result" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}><small>{a === b ? 'Draw' : (a > b) === (team === 0) ? 'Your team won' : 'Your team lost'}</small><b>{a === b ? 'It is a draw' : `Team ${TEAMS[a > b ? 0 : 1].name} wins`}</b><span>{a} to {b}</span>{best && best[1] > 0 && <span>Most splats: {players[best[0]]?.name ?? 'someone who left'}, {best[1]}</span>}</div>}
       {war.phase === 'play' && out > performance.now() && <div className="result small"><b>Splatted!</b><span>Back in {Math.ceil((out - performance.now()) / 1000)}</span></div>}
     </>
   )

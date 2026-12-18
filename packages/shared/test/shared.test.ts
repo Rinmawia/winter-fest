@@ -102,6 +102,12 @@ test('war keeps pod parties together, picks the most voted map, and every map ca
     assert.ok(Math.abs(x.length - y.length) <= 1)
     assert.equal(x.length + y.length, 8)
   }
+  const { podCrew, podKey, podOf } = await import('../src/index.ts')
+  const w = { queue: ['a', 'b', 'c', 'd'], party: { a: podKey(3), c: podKey(3), d: podKey(0) } as Record<string, string> }
+  assert.deepEqual(podCrew(w, 3), ['a', 'c'])
+  assert.equal(podOf(w, 'c'), 3)
+  assert.equal(podOf(w, 'b'), -1)
+  assert.equal(podOf(w, 'd'), 0)
   assert.equal(pickMap({ a: 1, b: 1, c: 2 }, 3), 1)
   assert.ok([0, 1, 2].includes(pickMap({}, 3)))
   for (let m = 0; m < ARENA_MAPS.length; m++) {
