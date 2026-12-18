@@ -5,7 +5,7 @@ import { GFX } from '../lib/gfx.ts'
 import { get, toast } from '../lib/store.ts'
 import { DRONES, droneFace } from './Drones.tsx'
 
-/** The random cam: a second, small camera that wanders the crowd and renders into a texture. */
+/** The stage cam: a second, small camera that wanders the crowd and renders into a texture. */
 export const SHOT_MS = 7000
 export const feed = {
   target: new THREE.WebGLRenderTarget(448, 252, { samples: 0 }),
@@ -22,7 +22,7 @@ let last = 0
 
 type Kind = 'pit' | 'carnival' | 'player' | 'drones'
 let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '' }
-/** Who the random cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
+/** Who the stage cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
 export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
 /** The last shot in which I was featured, so the toast comes at most once per shot and not too often. */
 let lastFeat = -100
@@ -71,7 +71,7 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
   // A little wave to whoever the cam is on, when the cam slot is actually on a screen
   if (feed.on && shot.kind === 'player' && shot.id === s.myId && slot - lastFeat >= 2) {
     lastFeat = slot
-    toast('You are on the random cam!')
+    toast('You are featured on stage cam!')
   }
   const { id, kind, caption } = shot
   if (!id) return { ent: null, name: caption, slot, kind }

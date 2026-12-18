@@ -19,7 +19,7 @@ const cssScene = new THREE.Scene()
 const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false, toneMapped: false })
 /** On the screen when the stream is down. */
 const cardMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
-/** On the screen in snaps and on the random cam, where the video itself cannot be drawn. */
+/** On the screen in snaps and on the stage cam, where the video itself cannot be drawn. */
 const stillMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
 let hole: THREE.Mesh | null = null
 
@@ -351,7 +351,7 @@ function withStill(fn: () => void) {
 /** Output size of a photo, before it is shrunk for sending. */
 const SHOT_W = 1080
 
-/** Owns the frame: random cam feed, then the WebGL scene, then the CSS layer behind it. */
+/** Owns the frame: stage cam feed, then the WebGL scene, then the CSS layer behind it. */
 export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElement | null> }) {
   const { gl, scene, camera, size } = useThree()
   const css = useMemo(() => new CSS3DRenderer({ element: cssHost.current! }), [cssHost])

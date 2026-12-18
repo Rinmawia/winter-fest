@@ -126,7 +126,7 @@ function draw(g: CanvasRenderingContext2D, slot: Slot, who: string, sc: ReturnTy
     g.textAlign = 'left'
     g.textBaseline = 'middle'
     g.font = `800 42px ${FONT}`
-    g.fillText('Random cam', 28, H - 36)
+    g.fillText('Stage cam', 28, H - 36)
     g.textAlign = 'right'
     g.font = `600 42px ${FONT}`
     g.fillText(who, W - 28, H - 36, W / 2)

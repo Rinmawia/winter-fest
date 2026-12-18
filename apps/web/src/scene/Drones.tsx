@@ -16,7 +16,7 @@ const K = CW / 360
 const SCALE = 0.06
 /** Above the west row of stalls, between the stage and the park gate. */
 export const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
-/** The way the show faces right now, so the random cam can film it from the front. */
+/** The way the show faces right now, so the stage cam can film it from the front. */
 export const droneFace = { ry: 0 }
 /** How many drones fly, by graphics level. More drones make finer letters and pictures. */
 const FLEET = { low: 4500, mid: 7500, high: 11000, super: 15000 } as const
