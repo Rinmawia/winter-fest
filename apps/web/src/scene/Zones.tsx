@@ -9,7 +9,7 @@ import tlangmi from '../assets/tlangmi.svg'
 import logo from '../assets/winterfest.svg'
 import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
-import { type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
+import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
@@ -383,7 +383,7 @@ export function Arcade() {
 }
 function Board({ game, at }: { game: number; at: V3 }) {
   const g = GAMES[game]
-  const top = useStore((s) => s.scores[g.id])
+  const top = useStore((s) => s.scores[g.id]) ?? NO_SCORES
   const tex = useMemo(() => {
     const { g: c, tex } = makeCanvas(640, 420)
     c.fillStyle = '#0a1420'

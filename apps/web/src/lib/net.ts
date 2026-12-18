@@ -1,4 +1,4 @@
-import { type ClientMsg, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
 import { backInside, fought, hopOff, syncHands, warNews } from './actions.ts'
@@ -128,7 +128,7 @@ function handle(m: ServerMsg) {
       // The server may have censored the name. Show what others see.
       const mine = players[m.id]
       set({
-        conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
+        conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
         contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [],
@@ -261,7 +261,7 @@ function handle(m: ServerMsg) {
       set({ wishes: s.wishes.filter((w) => w.id !== m.id) })
       return
     case 'scores':
-      set({ scores: { ...s.scores, [m.game]: m.top } })
+      set({ scores: { ...s.scores, [m.game]: m.top ?? [] } })
       return
     case 'snap':
       set({ snaps: [...s.snaps, m.snap].slice(-60) })

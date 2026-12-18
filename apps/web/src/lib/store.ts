@@ -182,6 +182,8 @@ export const useStore = create<State>(() => ({
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,
 }))
 /** Is this player saved to my contacts? */
+/** A board with no scores yet. Old saved data or an older server can leave a game out. */
+export const NO_SCORES: Scores[GameId] = []
 export const isContact = (s: { contacts: Contact[] }, tag: string | undefined) => tag !== undefined && tag !== '' && s.contacts.some((c) => c.tag === tag)
 /** A color of its own for each contact, the same on every visit. */
 export const NAME_HUES = ['#ff8f8f', '#ffc27a', '#ffe08a', '#8ff0c4', '#8fd6ff', '#b7b0ff', '#ff9fd6', '#9ff08f']

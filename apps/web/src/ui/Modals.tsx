@@ -6,7 +6,7 @@ import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { ents, input, me } from '../lib/runtime.ts'
-import { set, toast, useStore } from '../lib/store.ts'
+import { NO_SCORES, set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
 import { Daily, Store, WarDesk } from './Shops.tsx'
 import { CarnivalPlay, CoupleStore, PetShop, Spin } from './Fun.tsx'
@@ -221,7 +221,7 @@ function Super() {
 
 function Arcade({ id }: { id: GameId }) {
   const info = GAMES.find((g) => g.id === id)!
-  const top = useStore((s) => s.scores[id])
+  const top = useStore((s) => s.scores[id]) ?? NO_SCORES
   const canvas = useRef<HTMLCanvasElement>(null)
   const [state, setState] = useState<'ready' | 'on' | 'over'>('ready')
   const [score, setScore] = useState(0)
