@@ -410,7 +410,7 @@ function Board({ game, at }: { game: number; at: V3 }) {
     })
     return tex
   }, [top, g])
-  return <mesh position={at} rotation-y={Math.PI}><planeGeometry args={[3.8, 2.5]} /><meshBasicMaterial map={tex} /></mesh>
+  return <mesh position={at} rotation-y={Math.PI}><planeGeometry args={[4.4, 2.9]} /><meshBasicMaterial map={tex} /></mesh>
 }
 
 
