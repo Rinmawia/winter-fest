@@ -4,7 +4,8 @@ const dot = (x: number, y: number) => <circle key={`${x}${y}`} cx={x} cy={y} r="
 const P = {
   chat: <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />,
   phone: <><rect x="6.5" y="2.5" width="11" height="19" rx="2.8" /><path d="M10.5 18.5h3" /></>,
-  bag: <><path d="M5 8h14l1 11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z" /><path d="M8.5 10.5V6.5a3.5 3.5 0 0 1 7 0v4" /></>,
+  // A rucksack: top loop, rounded body, flap and a front pocket
+  bag: <><path d="M10 4.5V3.8a2 2 0 0 1 4 0v.7" /><path d="M6 20V10a5.5 5.5 0 0 1 12 0v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" /><path d="M6.3 10.5c3.6 1.4 7.8 1.4 11.4 0" /><path d="M8.5 21v-4.5a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5V21" /><path d="M12 12.2v1.6" /></>,
   smile: <><circle cx="12" cy="12" r="9" /><path d="M8 14.2c1.6 2.4 6.4 2.4 8 0" />{dot(9, 10)}{dot(15, 10)}</>,
   sky: <path d="M12 3l2.5 5.7 6.2.6-4.7 4.1 1.4 6.1L12 16.3l-5.4 3.2L8 13.4 3.3 9.3l6.2-.6z" />,
   coin: <><circle cx="12" cy="12" r="9.2" fill="#f2bf2f" stroke="none" /><circle cx="12" cy="12" r="6.8" fill="none" stroke="#b97a12" strokeWidth="1.3" /><path d="M12 7.8v8.4M8.4 9.9l7.2 4.2M15.6 9.9l-7.2 4.2" stroke="#fffbe8" strokeWidth="1.7" /></>,
