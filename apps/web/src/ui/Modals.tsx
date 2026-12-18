@@ -125,6 +125,7 @@ function Give({ to, item }: { to?: string; item?: ItemId }) {
 function Stall({ n }: { n: number }) {
   const s = useStore((x) => x.stalls.find((y) => y.n === n))
   const [all, setAll] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
   if (s) {
     const shown = all ? s.products : s.products.slice(0, 6)
     return (
@@ -133,9 +134,18 @@ function Stall({ n }: { n: number }) {
         {s.about && <p className="stall-about">{s.about}</p>}
         {s.products.length > 0 && (
           <>
-            <ul className="goods">{shown.map((p) => (
-              <li key={p.id}>{p.img && <img src={p.img} alt="" loading="lazy" />}<div><b>{p.name}</b>{p.about && <small>{p.about}</small>}</div>{p.paise !== null && <b>{rupees(p.paise)}</b>}</li>
-            ))}</ul>
+            {/* Two columns of cards. Tapping one opens it across both columns with the whole description */}
+            <ul className="goods">{shown.map((p) => {
+              const on = open === p.id
+              return (
+                <li key={p.id} className={on ? 'on' : undefined}>
+                  <button aria-expanded={on} onClick={() => setOpen(on ? null : p.id)}>
+                    {p.img ? <img src={p.img} alt="" loading="lazy" /> : <span className="noimg" aria-hidden="true">{p.name.slice(0, 1)}</span>}
+                    <span className="goods-text"><b>{p.name}</b>{p.paise !== null && <em>{rupees(p.paise)}</em>}{p.about && <small>{p.about}</small>}</span>
+                  </button>
+                </li>
+              )
+            })}</ul>
             {s.products.length > 6 && <button className="btn ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer products' : `Show all ${s.products.length} products`}</button>}
           </>
         )}

@@ -355,11 +355,19 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .stall-top { display: flex; gap: 14px; align-items: center; }
 .stall-top img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; flex: none; }
 .stall-about { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-.goods { display: grid; gap: 8px; }
-.goods li { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; background: var(--raise); }
-.goods img { width: 64px; height: 64px; object-fit: cover; border-radius: 9px; flex: none; }
-.goods div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .goods small { display: block; color: var(--dim); font-size: 14px; line-height: 1.35; }
-.goods b { white-space: nowrap; } .goods div b { white-space: normal; }
+.goods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.goods li { border-radius: 16px; background: var(--raise); overflow: hidden; }
+.goods li.on { grid-column: 1 / -1; }
+.goods button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; height: 100%; cursor: pointer; }
+.goods button:focus-visible { outline: 2px solid var(--snow); outline-offset: -2px; border-radius: 16px; }
+.goods img, .goods .noimg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.goods .noimg { display: grid; place-items: center; font-size: 40px; font-weight: 800; color: var(--dim); background: #ffffff0d; }
+.goods li.on img { aspect-ratio: auto; max-height: 340px; object-fit: contain; background: #0000002e; }
+.goods-text { display: grid; gap: 3px; padding: 10px 12px 12px; min-width: 0; overflow-wrap: anywhere; }
+.goods-text b { font-size: 15px; line-height: 1.3; }
+.goods-text em { font-style: normal; font-weight: 700; color: #ffd166; font-size: 14px; }
+.goods small { color: var(--dim); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.goods li.on small { display: block; font-size: 14px; }
 .reach { display: flex; flex-wrap: wrap; gap: 8px; } .reach a { text-decoration: none; color: var(--snow); }
 .splats { position: absolute; inset: 0; overflow: hidden; pointer-events: none !important; }
 .splats svg { position: absolute; translate: -50% -50%; animation: splat 1.8s ease-in forwards; }
