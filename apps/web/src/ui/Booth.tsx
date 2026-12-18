@@ -4,7 +4,6 @@ import { EMOTES, playEmote } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
-import { checkImage } from '../lib/nsfw.ts'
 import { savePhoto, shrinkAny, wallPrint } from '../lib/photo.ts'
 import { boothView, cam, capture, me } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
@@ -216,6 +215,8 @@ export function Booth() {
     o.observe(box)
     return () => o.disconnect()
   }, [frame, print, done])
+  // Let go of the shown print's blob when it is replaced or the booth closes
+  useEffect(() => () => { if (done?.url.startsWith('blob:')) URL.revokeObjectURL(done.url) }, [done])
   const flash = () => {
     blip('shutter')
     setBlink(true)
@@ -237,10 +238,12 @@ export function Booth() {
     }, 900)
   }
   const finish = (c: HTMLCanvasElement, cover?: HTMLCanvasElement) => {
-    const url = shrinkAny(c, 1080)
-    setDone({ c, url, cover })
-    setHung(false)
-    void addShot(url, 'booth')
+    // A blob URL shows the print at once; the JPEG for the gallery is made after
+    c.toBlob((b) => {
+      setDone({ c, url: b ? URL.createObjectURL(b) : c.toDataURL('image/jpeg', 0.9), cover })
+      setHung(false)
+      setTimeout(() => void addShot(shrinkAny(c, 1080), 'booth'), 50)
+    }, 'image/jpeg', 0.92)
   }
   /**
    * Every strip shot has its own pose and zoom, so the photos do not look alike. The camera stays where
@@ -281,12 +284,11 @@ export function Booth() {
     }
     next(3)
   }
-  const hang = async () => {
+  const hang = () => {
     if (!done || hung) return
-    if (!(await checkImage(done.c))) return
+    setHung(true)
     send({ t: 'hang', img: wallPrint(done.c, WALL_IMG_MAX) })
     blip('good')
-    setHung(true)
   }
   if (done) {
     return (

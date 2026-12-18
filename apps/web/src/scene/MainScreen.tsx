@@ -362,7 +362,10 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
       const was = gl.getPixelRatio()
       // Always 1080 wide; the height follows the frame, so a square polaroid stays square
       const outH = Math.round((SHOT_W * r.height) / r.width)
-      gl.setPixelRatio(Math.min(3, SHOT_W / r.width))
+      // Resizing the drawing buffer is the slow part, so only do it when the screen is well short of photo size
+      const want = Math.min(3, SHOT_W / r.width)
+      const bump = was < want * 0.8
+      if (bump) gl.setPixelRatio(want)
       withStill(() => gl.render(scene, camera))
       const src = gl.domElement
       const k = src.width / size.width
@@ -370,8 +373,10 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
       out.width = SHOT_W
       out.height = outH
       out.getContext('2d')!.drawImage(src, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, SHOT_W, outH)
-      gl.setPixelRatio(was)
-      gl.render(scene, camera)
+      if (bump) {
+        gl.setPixelRatio(was)
+        gl.render(scene, camera)
+      }
       return out
     }
     return () => { capture.take = null }

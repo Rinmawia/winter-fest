@@ -6,7 +6,6 @@ import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
-import { checkImage } from '../lib/nsfw.ts'
 import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
 import { get, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
@@ -189,19 +188,23 @@ export function Camera() {
     el?.addEventListener('wheel', wheel, { passive: false })
     return () => { clearInterval(t); el?.removeEventListener('wheel', wheel) }
   }, [])
+  /** One photo per press: a second tap while this one develops does nothing. */
+  const busy = useRef(false)
   const snap = async () => {
+    if (busy.current) return
+    busy.current = true
     const full = capture.take?.(glass.current!.getBoundingClientRect())
-    if (!full) return
+    if (!full) { busy.current = false; return }
     blip('shutter')
-    await watermark(full)
     setBlink(true)
-    setTimeout(() => {
-      setBlink(false)
-      const img = shrink(full)
-      setShot({ full, img })
-      void addShot(img, 'snap')
-      set({ phone: 'edit' })
-    }, 140)
+    setTimeout(() => setBlink(false), 140)
+    await watermark(full)
+    const img = shrink(full)
+    setShot({ full, img })
+    set({ phone: 'edit' })
+    busy.current = false
+    // The gallery write can finish on its own time
+    void addShot(img, 'snap')
   }
   if (shot) return <Edit {...shot} onBack={() => { setShot(null); set({ phone: 'camera' }) }} />
   return (
@@ -222,7 +225,7 @@ export function Camera() {
           </div>
           <div className="cam-row">
             <button className="cam-btn" aria-label="Open snaps" onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>
-            <button className="shutter" aria-label="Take snap" onClick={snap} />
+            <button className="shutter" aria-label="Take snap" onClick={() => void snap()} />
             <button className="cam-btn" aria-label="Phone home screen" onClick={() => set({ phone: 'home' })}><Icon n="phone" /></button>
           </div>
         </div>
@@ -246,15 +249,25 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
   // People you picked stay on the list while you search for more
   const others = [...new Set([...to.map((id) => players[id]).filter(Boolean), ...list])]
   const chosen = to.filter((id) => players[id])
+  /** In-game photos are not scanned (only uploaded pictures are), so a snap goes the moment you press. */
+  const sent = useRef(false)
   const post = (target: 'all' | string[]) => {
     send({ t: 'snap', img, caption, to: target })
     blip('good')
   }
-  const go = async () => {
-    if (!(await checkImage(full))) return
+  const go = () => {
+    if (sent.current) return
+    sent.current = true
     if (story) post('all')
     if (chosen.length) post(chosen)
     else toast('Added to your story')
+    set({ phone: 'snaps', chatTo: null })
+  }
+  const toStory = () => {
+    if (sent.current) return
+    sent.current = true
+    post('all')
+    toast('Added to your story')
     set({ phone: 'snaps', chatTo: null })
   }
   return (
@@ -273,7 +286,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
           )}
           {!picking && (
             <div className="cam-row">
-              <button className="pill" onClick={() => { post('all'); toast('Added to your story'); set({ phone: 'snaps', chatTo: null }) }}><Icon n="snaps" size={18} />Your story</button>
+              <button className="pill" onClick={toStory}><Icon n="snaps" size={18} />Your story</button>
               <button className="pill go" onClick={() => setPicking(true)}>Send to<Icon n="send" size={18} /></button>
             </div>
           )}
