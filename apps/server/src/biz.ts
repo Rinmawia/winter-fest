@@ -1,6 +1,6 @@
 import {
   AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
-  SOCIAL_REWARD, type SocialKind, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
+  SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
 } from '@winter-fest/shared'
 import { owners } from './stalls.ts'
 
@@ -69,7 +69,7 @@ export class Biz {
     return { ...DONATION_DEFAULT, ...(JSON.parse(this.h.kv('donation') ?? '{}') as Partial<Donation>) }
   }
   discord = () => this.h.kv('discord') ?? ''
-  claimed = (uid: string): SocialKind[] => this.h.sql<{ ref: string }>`SELECT ref FROM ledger WHERE kind = 'social' AND ref IN (${`discord:${uid}`}, ${`share:${uid}`})`.map((r) => r.ref.split(':')[0] as SocialKind)
+  claimed = (uid: string): SocialKind[] => this.h.sql<{ ref: string }>`SELECT ref FROM ledger WHERE kind = 'social' AND uid = ${uid}`.map((r) => r.ref.split(':')[0] as SocialKind).filter((k) => SOCIAL_KINDS.includes(k))
   request(sub: string): StallRequest | null {
     const r = this.h.sql<{ slot: number; paid: number; status: string; ts: number }>`SELECT slot, paid, status, ts FROM stall_requests WHERE sub = ${sub}`[0]
     return r ? { slot: r.slot, paid: r.paid, status: r.status as StallRequest['status'], ts: r.ts } : null
@@ -137,7 +137,7 @@ export class Biz {
     const tell = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
     const sub = me.account
     if (m.do === 'social') {
-      const kind = m.kind === 'discord' || m.kind === 'share' ? m.kind : null
+      const kind = isSocial(m.kind) ? m.kind : null
       if (!kind) return
       if (!sub) return tell(`Create an ID to collect ${SOCIAL_REWARD} coins.`)
       if (kind === 'discord' && !this.discord()) return

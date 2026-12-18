@@ -1,11 +1,11 @@
-import { DONATE_MAX, DONATE_MIN, DONATION_BOOTH, donationCoins, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_BOARD, SUPER_IMG_MAX, SUPER_IMG_PX, TREE_STATS, type SocialKind, before, donateLink } from '@winter-fest/shared'
+import { DONATE_MAX, DONATE_MIN, DONATION_BOOTH, donationCoins, INSTAGRAM_URL, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_BOARD, SUPER_IMG_MAX, SUPER_IMG_PX, TREE_STATS, type SocialKind, before, donateLink } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { checkImage } from '../lib/nsfw.ts'
 import { type Modal, set, toast, useStore } from '../lib/store.ts'
 
-/** The Discord and share banners: 200 coins, once each, for anyone with an ID. */
+/** The Discord, share and Instagram banners: SOCIAL_REWARD coins, once each, for anyone with an ID. */
 export function Social({ kind }: { kind: SocialKind }) {
   const account = useStore((s) => s.account)
   const discord = useBiz((s) => s.discord)
@@ -20,6 +20,15 @@ export function Social({ kind }: { kind: SocialKind }) {
         <p>Meet the crowd, hear about the next shows first, and tell us what to build next.</p>
         {reward}
         {discord ? <a className="btn primary" href={discord} target="_blank" rel="noopener" onClick={claim}>Open the Discord invite</a> : <p className="hint">The server opens soon. Come back to this banner later.</p>}
+      </>
+    )
+  }
+  if (kind === 'instagram') {
+    return (
+      <>
+        <p>Follow tlangmi on Instagram for photos from the fest, show news and giveaways.</p>
+        {reward}
+        <a className="btn primary" href={INSTAGRAM_URL} target="_blank" rel="noopener" onClick={claim}>Follow @tlangmi.co</a>
       </>
     )
   }
@@ -158,13 +167,14 @@ export function SuperPicture({ img, setImg }: { img: string | null; setImg: (s: 
 
 type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void) => void
 const open = (modal: Modal) => () => set({ modal })
+const OFFER_TEXT: Record<SocialKind, string> = { discord: 'Join our Discord', share: 'Share Winter Fest', instagram: 'Follow tlangmi on Instagram' }
 const SPOTS = [...SOCIAL_SPOTS, STATS_BOARD, DONATION_BOOTH, TREE_STATS]
-/** What can be opened by walking up: the two banners, the stats board and the charity booth. */
+/** What can be opened by walking up: the three banners, the stats board and the charity booth. */
 export function bizOffers(offer: Offer, x: number, z: number) {
   if (!SPOTS.some((p) => Math.abs(x - p.x) < 9 && Math.abs(z - p.z) < 9)) return
   for (const s of SOCIAL_SPOTS) {
     const f = before(s, 1.6)
-    offer(f.x, f.z, 2.6, `social-${s.id}`, s.id === 'discord' ? `Join our Discord, ${SOCIAL_REWARD} coins` : `Share Winter Fest, ${SOCIAL_REWARD} coins`, open({ k: 'social', kind: s.id }))
+    offer(f.x, f.z, 2.6, `social-${s.id}`, `${OFFER_TEXT[s.id]}, ${SOCIAL_REWARD} coins`, open({ k: 'social', kind: s.id }))
   }
   const b = before(STATS_BOARD, 2)
   offer(b.x, b.z, 3.6, 'stats', 'See the fest in numbers', open({ k: 'stats' }))

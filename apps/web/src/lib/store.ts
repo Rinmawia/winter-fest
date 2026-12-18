@@ -1,5 +1,5 @@
 import {
-  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type Gender, defaultLook,
+  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -31,7 +31,7 @@ export type Modal =
   | { k: 'biz'; slot?: number }
   | { k: 'admin' }
   /** The Discord and share banners, the stats board and the charity booth. */
-  | { k: 'social'; kind: 'discord' | 'share' }
+  | { k: 'social'; kind: SocialKind }
   | { k: 'stats' }
   | { k: 'donate' }
   /** Everyone's photos on the photobooth wall, big enough to look at. */

@@ -45,7 +45,7 @@ export function Modals() {
     case 'arcade': return <Arcade key={modal.game} id={modal.game} />
     case 'biz': return <Sheet title="My stall" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Shop slot={modal.slot} /></Suspense></div></Sheet>
     case 'admin': return <Sheet title="Admin" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Admin /></Suspense></div></Sheet>
-    case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
+    case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : modal.kind === 'instagram' ? 'Follow us on Instagram' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
     case 'stats': return <Sheet title="Winter Fest right now" wide><Stats /></Sheet>
     case 'donate': return <Sheet title="Charity booth"><Donate /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>

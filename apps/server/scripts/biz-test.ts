@@ -1,6 +1,6 @@
 /** Checks the business, ads, stats and charity parts of the server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
-import { stallFee } from '@winter-fest/shared'
+import { SOCIAL_REWARD, stallFee } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -78,6 +78,19 @@ if (g.welcome.account) {
   assert.equal((await admin({ action: 'donate', id, on: true })).ok, false)
   ok('an approved charity gift is announced, counted on the booth and pays coins once')
 } else console.log('skip: no Supabase login here, charity gifts need an ID')
+if (g.welcome.account) {
+  // Each banner pays once: a second claim, or a claim on a later run, adds nothing
+  const had = g.welcome.biz!.claimed.includes('instagram')
+  g.log.length = 0
+  g.send({ t: 'biz', do: 'social', kind: 'instagram' })
+  assert.ok((await g.wait('biz', (m) => !!m.claimed)).claimed!.includes('instagram'))
+  assert.equal(g.log.some((m) => m.t === 'notice' && m.text === `${SOCIAL_REWARD} coins added. Thank you!`), !had)
+  g.log.length = 0
+  g.send({ t: 'biz', do: 'social', kind: 'instagram' })
+  await g.wait('biz', (m) => !!m.claimed)
+  assert.ok(!g.log.some((m) => m.t === 'notice' && /coins added/.test(m.text)))
+  ok(`following on Instagram pays ${SOCIAL_REWARD} coins once`)
+}
 g.ws.close()
 
 const nb = new TestPlayer('Newbiz', [0, 0, 40, 0, 0], undefined, { auth: 'tok-new' })

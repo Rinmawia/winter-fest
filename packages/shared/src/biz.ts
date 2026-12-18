@@ -49,16 +49,20 @@ export type DecorId = keyof typeof DECOR
 export const DECOR_IDS = Object.keys(DECOR) as DecorId[]
 export const isDecor = (x: unknown): x is DecorId => typeof x === 'string' && x in DECOR
 
-/** Coins for joining the Discord server or sharing the fest, once each per ID. */
-export const SOCIAL_REWARD = 200
-export type SocialKind = 'discord' | 'share'
+/** Coins for joining the Discord server, sharing the fest or following on Instagram, once each per ID. */
+export const SOCIAL_REWARD = 100
+export const SOCIAL_KINDS = ['discord', 'share', 'instagram'] as const
+export type SocialKind = (typeof SOCIAL_KINDS)[number]
+export const isSocial = (x: unknown): x is SocialKind => SOCIAL_KINDS.includes(x as SocialKind)
+export const INSTAGRAM_URL = 'https://instagram.com/tlangmi.co'
 export const SHARE_URL = 'https://tlangmi.co'
 export const SHARE_TEXT = 'Come to Winter Fest with me, a live 3D festival in the browser.'
 
-/** Two banners in the open corner behind the Store tent, by the back fence, turned toward the fest. */
+/** Three banners in the open corner behind the Store tent, by the back fence, turned toward the fest. */
 export const SOCIAL_SPOTS: { id: SocialKind; x: number; z: number; ry: number }[] = [
-  { id: 'discord', x: 49.6, z: 76.4, ry: -2.75 },
-  { id: 'share', x: 54.4, z: 76.4, ry: -2.85 },
+  { id: 'discord', x: 47.4, z: 76.4, ry: -2.7 },
+  { id: 'share', x: 51.4, z: 76.4, ry: -2.8 },
+  { id: 'instagram', x: 55.4, z: 76.4, ry: -2.9 },
 ]
 /** The stats board, on top of the gate into the pit (see Gate in Zones.tsx), facing the walk by the entrance. */
 export const STATS_BOARD = { x: 0, z: 51.9, ry: 0, w: 9.6, h: 5.4, y: 9.1 }

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink, stallFee } from '@winter-fest/shared'
+import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, type SocialKind, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink, stallFee } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -138,11 +138,17 @@ function useBoard(w: number, h: number, key: string, draw: (g: CanvasRenderingCo
 const SOCIAL_LOOK = {
   discord: { bg: '#5865f2', title: 'Join our Discord', sub: 'Chat with the crowd' },
   share: { bg: '#c83313', title: 'Share Winter Fest', sub: 'Bring your friends' },
+  instagram: { bg: '#d62976', title: 'Follow tlangmi', sub: '@tlangmi.co on Instagram' },
 }
-function SocialBanner({ id }: { id: 'discord' | 'share' }) {
+function SocialBanner({ id }: { id: SocialKind }) {
   const look = SOCIAL_LOOK[id]
   const tex = useBoard(512, 600, id, (g) => {
-    g.fillStyle = look.bg
+    if (id === 'instagram') {
+      // Instagram's own warm gradient
+      const grad = g.createLinearGradient(0, 600, 512, 0)
+      for (const [t, c] of [[0, '#feda75'], [0.3, '#fa7e1e'], [0.6, '#d62976'], [1, '#4f5bd5']] as const) grad.addColorStop(t, c)
+      g.fillStyle = grad
+    } else g.fillStyle = look.bg
     g.fillRect(0, 0, 512, 600)
     g.fillStyle = '#ffffff'
     fitText(g, look.title, 256, 170, 440, 230, 110)
@@ -308,7 +314,7 @@ function DonationBooth() {
   )
 }
 
-/** The social banners, the stats board on the pit gate, the charity booth in the photobooth and the tree's own numbers. Placed in shared/biz.ts. */
+/** The three social banners, the stats board on the pit gate, the charity booth in the photobooth and the tree's own numbers. Placed in shared/biz.ts. */
 export function FestInfo() {
   return (
     <group>
