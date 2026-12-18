@@ -91,8 +91,8 @@ let hinted = 0
 export function lockedHint() {
   if (performance.now() - hinted < 2500) return
   hinted = performance.now()
-  const ride = seat.on?.kind === 'ferris' || seat.on?.kind === 'coaster'
-  const label = ride ? 'Leave ride' : 'Leave pod'
+  const ride = seat.on?.kind === 'ferris' || seat.on?.kind === 'coaster' || seat.on?.kind === 'zip'
+  const label = ride ? 'Emergency exit' : 'Leave pod'
   toast(get().touch ? `Tap ${label} at the top to step off` : `Press ${label} at the top, or Esc, to step off`)
 }
 /** How far you are from side `side` of pod `i`. */

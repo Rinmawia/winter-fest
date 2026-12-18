@@ -83,6 +83,20 @@ export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
   toast('Enjoy the view. Take a selfie: the stage is behind you. Press Esc to get off at the bottom.')
   return true
 }
+/** Rides you can bail out of mid-air with the emergency exit, which asks first. */
+export const EXIT_RIDES: readonly Seat['kind'][] = ['ferris', 'coaster', 'zip']
+export const exitAsk = { at: 0 }
+export const EXIT_ASK_MS = 6000
+/** Esc or the button asks; only a second yes gets you off. The ask lapses after a few seconds. */
+export const askExit = () => { exitAsk.at = performance.now() }
+export function emergencyExit() {
+  exitAsk.at = 0
+  if (!seat.on) return
+  leaveSeat(true)
+  blip('tap')
+  toast('Emergency exit. Staff walked you down safely.')
+}
+
 /**
  * A ride you said yes to on its pad: you board the moment the cabin or the train is in. Stepping off
  * the pad, or saying no, takes you out of the queue, so nobody gets carried off by just walking past.

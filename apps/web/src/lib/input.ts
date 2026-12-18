@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
-import { leaveSeat, seat } from './fun.ts'
+import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { leavePod, onPod } from './pods.ts'
 import { LENS_RANGE, cam, input } from './runtime.ts'
 import { get, set, uiBusy } from './store.ts'
@@ -39,8 +39,10 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         const s = get()
         // With nothing open, Esc steps off a Gel Blaster pod, or a locked ride seat
-        if (!s.modal && !s.phone && !s.bag && seat.on?.lock) {
+        if (!s.modal && !s.phone && !s.bag && seat.on && (seat.on.lock || EXIT_RIDES.includes(seat.on.kind))) {
           if (onPod()) return leavePod()
+          // A ride asks first; Esc again says yes
+          if (EXIT_RIDES.includes(seat.on.kind)) return performance.now() - exitAsk.at < EXIT_ASK_MS ? emergencyExit() : askExit()
           return void leaveSeat(true)
         }
         return set({ modal: null, phone: null, bag: false })

@@ -1,7 +1,7 @@
 import { ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
-import { leaveSeat, seat } from '../lib/fun.ts'
+import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
@@ -192,19 +192,32 @@ function PromptTag({ touch }: { touch: boolean }) {
   )
 }
 
-/** A locked ride seat (ferris or coaster) shows how to get off, like the war pods do. */
+const RIDE_NAMES: Record<string, string> = { ferris: 'Ferris wheel', coaster: 'Roller coaster', zip: 'Zip line' }
+/** On a ride, an emergency exit at the top of the screen. It asks before it lets you off. */
 function RideSeat() {
   const [, tick] = useState(0)
+  const on = seat.on && EXIT_RIDES.includes(seat.on.kind) ? seat.on.kind : null
   useEffect(() => {
-    if (!seat.on || (seat.on.kind !== 'ferris' && seat.on.kind !== 'coaster')) return
+    // Polled, as seats live outside the store
     const t = setInterval(() => tick((n) => n + 1), 300)
     return () => clearInterval(t)
-  })
-  if (!seat.on || (seat.on.kind !== 'ferris' && seat.on.kind !== 'coaster')) return null
+  }, [])
+  if (!on) return null
+  const asking = performance.now() - exitAsk.at < EXIT_ASK_MS
   return (
-    <div className="ride-seat">
-      <span>{seat.on.kind === 'ferris' ? 'Ferris wheel' : 'Roller coaster'}</span>
-      <button className="btn" onClick={() => leaveSeat(true)}>Leave ride</button>
+    <div className={`ride-seat${asking ? ' asking' : ''}`} role={asking ? 'alertdialog' : undefined} aria-label={asking ? 'Leave the ride now?' : undefined}>
+      {asking ? (
+        <>
+          <span>Get off the {RIDE_NAMES[on].toLowerCase()} now?</span>
+          <button className="btn exit" onClick={emergencyExit}>Yes, get off</button>
+          <button className="btn" onClick={() => { exitAsk.at = 0; tick((n) => n + 1) }}>Stay on</button>
+        </>
+      ) : (
+        <>
+          <span>{RIDE_NAMES[on]}</span>
+          <button className="btn exit" onClick={() => { askExit(); tick((n) => n + 1) }}>Emergency exit</button>
+        </>
+      )}
     </div>
   )
 }
