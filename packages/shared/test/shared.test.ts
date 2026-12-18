@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEFAULT_LOOK, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { hill, HILL, DEFAULT_LOOK, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -43,7 +43,9 @@ test('you can walk up the ramp but not through the stage', () => {
 })
 test('nobody ends up inside a box', () => {
   for (const b of BOXES) {
-    const p = { x: (b.x0 + b.x1) / 2, y: 0, z: (b.z0 + b.z1) / 2 }
+    // Low decks are there to step onto
+    if (b.top - hill((b.x0 + b.x1) / 2) <= 0.35) continue
+    const p = { x: (b.x0 + b.x1) / 2, y: hill((b.x0 + b.x1) / 2), z: (b.z0 + b.z1) / 2 }
     for (let i = 0; i < 5; i++) collide(p)
     assert.ok(p.x <= b.x0 || p.x >= b.x1 || p.z <= b.z0 || p.z >= b.z1)
   }
@@ -87,4 +89,48 @@ test('positions, throws and looks survive the trip', () => {
     const l = randomLook()
     assert.deepEqual(unpackLook(packLook(l)), l)
   }
+})
+
+test('war keeps pod parties together, picks the most voted map, and every map can be walked', async () => {
+  const { splitTeams, pickMap, ARENA_MAPS, setArenaMap, TEAMS, PLAYER_R } = await import('../src/index.ts')
+  for (let r = 0; r < 50; r++) {
+    const party = { a: '4:0', b: '4:0', c: '4:0', d: '1:0', e: '1:0' }
+    const [x, y] = splitTeams(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], party)
+    const side = (id: string) => (x.includes(id) ? 0 : 1)
+    assert.ok(side('a') === side('b') && side('b') === side('c'))
+    assert.equal(side('d'), side('e'))
+    assert.ok(Math.abs(x.length - y.length) <= 1)
+    assert.equal(x.length + y.length, 8)
+  }
+  assert.equal(pickMap({ a: 1, b: 1, c: 2 }, 3), 1)
+  assert.ok([0, 1, 2].includes(pickMap({}, 3)))
+  for (let m = 0; m < ARENA_MAPS.length; m++) {
+    setArenaMap(m)
+    // Both team bases are open ground, and every step can be climbed from the one below
+    for (const t of TEAMS) for (let z = ARENA.z0 + 5; z <= ARENA.z1 - 5; z += 1) {
+      const p = { x: t.x, y: 0, z }
+      collide(p, PLAYER_R)
+      assert.ok(Math.abs(p.x - t.x) < 1e-6 && Math.abs(p.z - z) < 1e-6, `${ARENA_MAPS[m].name} base at z ${z}`)
+    }
+    const steps = ARENA_MAPS[m].covers.filter((c) => c.kind === 'step')
+    for (const s of steps) {
+      const below = Math.round((s.top - 0.3) * 100) / 100
+      assert.ok(below < 0.01 || ARENA_MAPS[m].covers.some((c) => Math.abs(c.top - below) < 0.01 && (c.kind === 'step')), `${ARENA_MAPS[m].name} step at ${s.top}`)
+    }
+  }
+  setArenaMap(0)
+})
+
+test('the park climbs gently to the carnival, and you can walk up it', () => {
+  assert.equal(hill(0), 0)
+  assert.equal(hill(-130), HILL)
+  const p = { x: -96, y: hill(-96), z: 50.5 }
+  for (let i = 0; i < 400 && p.x > -110; i++) {
+    p.x -= 0.15
+    collide(p)
+    const g = groundAt(p.x, p.z, p.y)
+    assert.ok(g - p.y < 0.35, `step at x ${p.x}`)
+    p.y = g
+  }
+  assert.ok(p.x < -105 && Math.abs(p.y - HILL) < 0.01)
 })

@@ -10,6 +10,21 @@ if (location.hostname === 'www.tlangmi.co') location.replace(location.href.repla
 // Whoever is signed in, or comes from a sign-up or password email
 else void wake()
 
+// The on-screen keyboard covers the bottom of the page on iOS, and on Android browsers that ignore
+// interactive-widget. --kb is how much it covers, so a chat box can sit right above it.
+const vv = window.visualViewport
+if (vv) {
+  const fit = () => {
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+    document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`)
+    // iOS scrolls the whole fixed page up to show the box; keep it in place
+    if (kb > 0 && window.scrollY) window.scrollTo(0, 0)
+  }
+  vv.addEventListener('resize', fit)
+  vv.addEventListener('scroll', fit)
+  fit()
+}
+
 // Signs and name tags are drawn to canvases, which need the font up front
 void Promise.race([document.fonts.load('800 40px "Inter Variable"'), new Promise((r) => setTimeout(r, 2500))]).finally(() => {
   createRoot(document.getElementById('root')!).render(<App />)

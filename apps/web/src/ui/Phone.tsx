@@ -12,7 +12,10 @@ import { Face } from './Face.tsx'
 import { BagItems } from './Hud.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { Camera, Snaps } from './Snap.tsx'
-import { ContactsApp, OutfitsApp, PetsApp } from './Fun.tsx'
+import { ContactsApp, PetsApp } from './Fun.tsx'
+import { openOutfits } from './Editor.tsx'
+import { Booth } from './Booth.tsx'
+import { GalleryApp } from './Gallery.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 // These bring the Supabase client with them, which most players never need
@@ -23,12 +26,13 @@ export function Phone() {
   const app = useStore((s) => s.phone)
   if (!app) return null
   if (app === 'camera' || app === 'edit') return <Camera />
+  if (app === 'booth') return <Booth />
   return (
     <section className="phone" aria-label="Phone">
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'outfits' ? <OutfitsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -59,8 +63,16 @@ function StatusBar() {
   )
 }
 
+/** Each app has its own colors, so they are easy to find at a glance. */
+const TINT: Partial<Record<IconName, [string, string]>> = {
+  map: ['#4fc3f7', '#1e6fd9'], sky: ['#ffb84d', '#ff5d8f'], coin: ['#ffe066', '#f29f05'], pencil: ['#b388ff', '#6a3de8'], shop: ['#ff8a65', '#e0402a'],
+  contacts: ['#64e0b4', '#16967a'], hanger: ['#ff8fc8', '#c2337a'], paw: ['#ffcf7a', '#d9822b'], user: ['#9fb4ff', '#4b5fd1'], gear: ['#c9d3dc', '#6b7a88'],
+  bag: ['#ffd36e', '#c7841a'], smile: ['#ffe27a', '#ff9f43'], bolt: ['#ffef7a', '#ff7a2f'], shield: ['#ff7a7a', '#a8233a'], camera: ['#7d8bff', '#3341c9'],
+  snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'],
+}
 function App({ n, label, badge, onClick, on }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void }) {
-  return <button className="app" aria-pressed={on} onClick={onClick}><i><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}</i><span>{label}</span></button>
+  const [a, z] = TINT[n] ?? ['#f6f5f540', '#f6f5f51a']
+  return <button className="app" aria-pressed={on} onClick={onClick}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}</i><span>{label}</span></button>
 }
 
 function Home() {
@@ -85,11 +97,12 @@ function Home() {
         <App n="pencil" label="Avatar" onClick={() => set({ phone: null, editing: true })} />
         <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
         <App n="contacts" label="Contacts" onClick={() => go('contacts')} />
-        <App n="hanger" label="Outfits" onClick={() => go('outfits')} />
+        <App n="hanger" label="Outfits" onClick={openOutfits} />
         <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
         <App n="gear" label="Settings" onClick={() => go('settings')} />
         <App n="bag" label="Bag" onClick={() => go('bag')} />
+        <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
         {loadLocal('admin', false) && <App n="shield" label="Admin" onClick={() => go('admin')} />}

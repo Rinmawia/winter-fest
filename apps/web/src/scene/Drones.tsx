@@ -11,7 +11,7 @@ const CH = 200
 /** Canvas pixels to metres. */
 const SCALE = 0.12
 /** Above the west row of stalls, between the stage and the park gate. */
-const DRONES = { x: -46, y: 19, z: 24, k: 0.85 }
+const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
 const pad = makeCanvas(CW, CH, true)
 
 function paint(f: DroneFrame) {
@@ -31,7 +31,7 @@ function paint(f: DroneFrame) {
     g.textBaseline = 'middle'
     lines.forEach((l, i) => g.fillText(l, CW / 2, CH / 2 + (i - (lines.length - 1) / 2) * size))
     // Small letters need drones closer together to stay readable
-    return Math.max(3, Math.min(7, Math.round(size / 9.5)))
+    return Math.max(3, Math.min(6, Math.round(size / 11)))
   }
   return 0
 }
@@ -90,7 +90,7 @@ function formation(f: DroneFrame, n: number): { at: Float32Array; hue: Float32Ar
   let on: number[] = []
   if (f.kind === 'shape') {
     const lines = SHAPES[f.shape]()
-    for (let step = 5.6; ; step += 0.4) if ((on = along(lines, step)).length / 3 <= n) break
+    for (let step = 4.2; ; step += 0.3) if ((on = along(lines, step)).length / 3 <= n) break
   } else {
     let step = paint(f)
     const { data } = pad.g.getImageData(0, 0, CW, CH)
@@ -121,13 +121,13 @@ export function currentFrame(now: number): { key: string; frame: DroneFrame } {
 }
 
 export function Drones() {
-  const n = 620
+  const n = 960
   const key = useRef('')
   const goal = useRef<ReturnType<typeof formation> | null>(null)
   const color = useMemo(() => new THREE.Color('#ffb84d'), [])
   const pts = useMemo(() => {
     const pos = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) pos.set([((i % 50) - 25) * 0.8, -14, (Math.floor(i / 50) - 10) * 0.8], i * 3)
+    for (let i = 0; i < n; i++) pos.set([((i % 60) - 30) * 0.7, -20, (Math.floor(i / 60) - 8) * 0.7], i * 3)
     const seed = new Float32Array(n).map(() => Math.random())
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -137,8 +137,8 @@ export function Drones() {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffb84d') }, t: { value: 0 }, px: { value: 1 } },
       vertexShader: `attribute float seed, on, hue; uniform float t, px; varying float k, w; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(640. / -mv.z, 4., 18.) * px * step(.02, on); w = hue; k = (.8 + .2 * sin(t * 5. + seed * 40.)) * on; }`,
-      fragmentShader: 'uniform vec3 c; varying float k, w; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(mix(vec3(.86, .94, 1.), c, w), vec3(1.), smoothstep(.45, 0., d)), smoothstep(1., .1, d) * k); }',
+        gl_PointSize = clamp(380. / -mv.z, 2.5, 10.) * px * step(.02, on); w = hue; k = (.8 + .2 * sin(t * 5. + seed * 40.)) * on; }`,
+      fragmentShader: 'uniform vec3 c; varying float k, w; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(mix(vec3(.86, .94, 1.), c, w), vec3(1.), smoothstep(.25, 0., d) * .6), smoothstep(.85, .35, d) * k * .85); }',
     })
     const p = new THREE.Points(g, m)
     p.frustumCulled = false

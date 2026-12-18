@@ -1,12 +1,12 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS,
+  ANIM_MAX, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, SUPER_MAX, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS,
-  CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf,
+  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, ARENA_MAPS, splitTeams, pickMap,
+  CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -52,7 +52,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -121,6 +121,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
     if (!sql.exec(`PRAGMA table_info(snaps)`).toArray().some((c) => c.name === 'names')) sql.exec(`ALTER TABLE snaps ADD COLUMN names TEXT`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, img TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snap_views (snap INTEGER, uid TEXT, PRIMARY KEY (snap, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snap_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, snap INTEGER, uid TEXT, name TEXT, text TEXT, ts INTEGER)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS snap_replies_snap ON snap_replies (snap)`)
@@ -374,6 +375,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'snapReply':
         return this.reply(me, Number(m.id) || 0, m.text)
+      case 'hang': {
+        if (this.hushed(me) || typeof m.img !== 'string' || !m.img.startsWith('data:image/jpeg;base64,') || m.img.length > WALL_IMG_MAX) return
+        const now = Date.now()
+        this.sql`INSERT INTO wall (uid, name, img, ts) VALUES (${me.uid}, ${me.name}, ${m.img}, ${now})`
+        this.sql`DELETE FROM wall WHERE ts < ${now - WALL_TTL_MS} OR id <= (SELECT COALESCE(MAX(id), 0) - ${WALL_MAX} FROM wall)`
+        this.all({ t: 'wall', items: this.wall() })
+        return this.sendTo(me.id, { t: 'notice', text: 'Your photo is up on the photobooth wall.' })
+      }
+      case 'wallGet':
+        return this.sendTo(me.id, { t: 'wallImg', id: Number(m.id) || 0, img: this.sql<{ img: string }>`SELECT img FROM wall WHERE id = ${Number(m.id) || 0}`[0]?.img ?? null })
       case 'super': {
         const text = cleanAndCensor(m.text, SUPER_MAX)
         const tier = SUPER_TIERS.find((t) => t.id === m.tier)
@@ -445,7 +456,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'topup':
         return this.topup(me, m.pack)
       case 'war':
-        return m.on === true ? this.joinWar(me) : this.quitWar(me.id)
+        return m.on === true ? this.joinWar(me, typeof m.pod === 'number' ? m.pod : -1) : this.quitWar(me.id)
+      case 'warVote':
+        return this.voteWar(me, Number(m.map))
+      case 'warGo':
+        return this.goWar(me)
       case 'warHit':
         return this.warHit(me, String(m.to))
       case 'buy':
@@ -637,7 +652,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
-      contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid),
+      contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     if (m.auth && !who) this.sendTo(me.id, { t: 'notice', text: login === 'down' ? 'Your account could not be reached, so you are here as a guest. Reload to try again.' : login ? 'Confirm your email first, then sign in.' : 'You were signed out. Sign in again to see your coins.' })
@@ -656,12 +671,21 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
 
   // Gel Blaster War, see war.ts in shared
-  joinWar(me: Player) {
+  joinWar(me: Player, pod: number) {
     const w = this.war
     if (w.queue.includes(me.id) || teamOf(w, me.id) >= 0) return
     if (w.queue.some((id) => this.players.get(id)?.uid === me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'You are already in line in another tab.' })
     w.queue.push(me.id)
-    this.lineUp()
+    // Friends on the same pod share a party, as many as the pod holds
+    if (pod >= 0 && pod < POD_SIZES.length) {
+      const size = POD_SIZES[pod]
+      const count = (k: string) => w.queue.filter((id) => w.party[id] === k).length
+      let k = 0
+      while (count(`${pod}:${k}`) >= size) k++
+      w.party[me.id] = `${pod}:${k}`
+    }
+    if (!w.host || !w.queue.includes(w.host)) w.host = me.id
+    if (w.phase === 'idle') this.countdown(WAR.waitMs, true)
     this.tellWar()
   }
   quitWar(id: string) {
@@ -669,18 +693,41 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const t = teamOf(w, id)
     if (!w.queue.includes(id) && t < 0) return
     w.queue = w.queue.filter((x) => x !== id)
+    delete w.party[id]
+    delete w.votes[id]
+    if (w.host === id) w.host = w.queue[0] ?? ''
     if (t >= 0) w.teams = w.teams.map((x) => x.filter((y) => y !== id)) as typeof w.teams
     const p = this.players.get(id)
     if (p) p.fight = undefined
     if (w.phase === 'play' && w.teams.some((x) => !x.length)) this.endWar()
-    this.lineUp()
+    if (w.phase === 'wait' && !w.queue.length) Object.assign(w, { phase: 'idle', at: 0, host: '', votes: {}, party: {} })
     this.tellWar()
   }
-  /** Starts or stops the countdown, depending on how many are in line. */
-  lineUp() {
+  warTries = 0
+  warCount = 0
+  /** Starts the countdown, and tells the whole fest a match is coming. */
+  countdown(ms: number, fresh: boolean) {
     const w = this.war
-    if (w.phase === 'idle' && w.queue.length >= WAR.min) Object.assign(w, { phase: 'wait', at: Date.now() + WAR.waitMs })
-    else if (w.phase === 'wait' && w.queue.length < WAR.min) Object.assign(w, { phase: 'idle', at: 0 })
+    if (fresh) {
+      this.warTries = 0
+      w.n = ++this.warCount
+    }
+    Object.assign(w, { phase: 'wait', at: Date.now() + ms })
+    const host = this.players.get(w.host)?.name ?? 'Someone'
+    this.all({ t: 'announce', text: `Gel Blaster match ${w.n} starts in ${Math.round(ms / 1000)} seconds. ${fresh ? `${host} is hosting. ` : ''}Join at the pods by the arcade.` })
+  }
+  voteWar(me: Player, map: number) {
+    const w = this.war
+    if (!w.queue.includes(me.id) || !Number.isInteger(map) || map < 0 || map >= ARENA_MAPS.length) return
+    w.votes[me.id] = map
+    this.tellWar()
+  }
+  /** The host can skip the wait once enough are in line. */
+  goWar(me: Player) {
+    const w = this.war
+    if (w.phase !== 'wait' || w.host !== me.id || w.queue.length < WAR.min || w.at - Date.now() <= WAR.quickMs) return
+    w.at = Date.now() + WAR.quickMs
+    this.tellWar()
   }
   /** Scores change all the time, so most of the ground hears of them every few seconds only. */
   tellWar(playing = false) {
@@ -698,8 +745,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (w.phase === 'idle' || now < w.at) return
     if (w.phase === 'play') this.endWar()
     else if (w.phase === 'over') {
-      this.war = { ...noWar(), queue: w.queue }
-      this.lineUp()
+      const queue = w.queue
+      this.war = { ...noWar(), n: w.n, queue, host: queue[0] ?? '', party: Object.fromEntries(queue.filter((id) => w.party[id]).map((id) => [id, w.party[id]])) }
+      if (queue.length) this.countdown(WAR.waitMs, true)
     } else {
       // One place in a match for each wallet, however many tabs it has open
       const seen = new Set<string>()
@@ -707,12 +755,21 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const ready = w.queue.filter(can)
       const go = ready.slice(0, WAR.max)
       if (go.length < WAR.min) {
-        Object.assign(w, { phase: 'idle', at: 0, queue: ready })
+        // Not enough yet: wait a little longer, then give up
+        w.queue = ready
+        if (ready.length && this.warTries++ < WAR.retries) return this.countdown(30_000, false), this.tellWar()
+        for (const id of ready) this.sendTo(id, { t: 'notice', text: 'Nobody else joined, so the match was called off. Try again any time.' })
+        this.war = { ...noWar(), n: w.n }
         return this.tellWar()
       }
       this.warId = crypto.randomUUID().slice(0, 8)
-      const mixed = go.map((id) => ({ id, k: Math.random() })).sort((a, b) => a.k - b.k).map((x) => x.id)
-      this.war = { ...noWar(), phase: 'play', at: now + WAR.playMs, queue: ready.slice(WAR.max), teams: [mixed.filter((_, i) => i % 2 === 0), mixed.filter((_, i) => i % 2 === 1)], tally: Object.fromEntries(go.map((id) => [id, 0])) }
+      const map = pickMap(Object.fromEntries(go.filter((id) => id in w.votes).map((id) => [id, w.votes[id]])), ARENA_MAPS.length)
+      const rest = ready.slice(WAR.max)
+      this.war = {
+        ...noWar(), n: w.n, host: w.host, map, phase: 'play', at: now + WAR.playMs, queue: rest,
+        party: Object.fromEntries(rest.filter((id) => w.party[id]).map((id) => [id, w.party[id]])),
+        teams: splitTeams(go, w.party), tally: Object.fromEntries(go.map((id) => [id, 0])),
+      }
       for (const id of go) {
         const p = this.players.get(id)!
         this.unlink(id)
@@ -740,8 +797,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const f = me.fight
     f.gel = Math.min(12, f.gel + ((now - f.at) / 1000) * 9)
     f.at = now
-    if (f.gel < gun.power) return
-    f.gel -= gun.power
+    if (f.gel < gun.cost / gun.balls) return
+    f.gel -= gun.cost / gun.balls
     it.fight.health -= gun.power
     const left = Math.max(0, it.fight.health)
     if (left < 0.05) {
@@ -874,6 +931,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return this.sql<{ tag: string; name: string; ts: number }>`SELECT tag, name, ts FROM contacts WHERE uid = ${uid} ORDER BY ts DESC LIMIT ${CONTACTS_MAX}`.map((c) => ({ tag: c.tag, name: here.get(c.tag) ?? c.name, ts: c.ts }))
   }
   outfits = (uid: string): Outfit[] => this.sql<{ slot: number; name: string; look: string }>`SELECT slot, name, look FROM outfits WHERE uid = ${uid} ORDER BY slot`.map((o) => ({ slot: o.slot, name: o.name, look: sanitizeLook(JSON.parse(o.look)) }))
+  wall = (): WallPhoto[] => this.sql<WallPhoto & Record<string, number | string>>`SELECT id, name, ts FROM wall WHERE ts > ${Date.now() - WALL_TTL_MS} ORDER BY id DESC LIMIT ${WALL_MAX}`.map((w) => ({ id: w.id, name: w.name, ts: w.ts }))
   spinAt = (uid: string) => (this.sql<{ at: number }>`SELECT at FROM spins WHERE uid = ${uid}`[0]?.at ?? 0) + SPIN_MS
   /** The free wheel. The prize is picked here, never in the browser. */
   spin(me: Player) {
@@ -894,6 +952,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const pet = PRIZE_PETS.find((x) => !mine.includes(petKey(x)))
       if (pet) { this.give(me.uid, petKey(pet)); out.pet = pet }
       else { this.book(me.uid, 50, 'spin', `${me.uid}:${now}`); out.coins = 50 }
+    } else if (p.kind === 'rarePet') {
+      const mine = this.owned(me.uid)
+      const left = PET_IDS.filter((x) => (PETS[x] as { price?: number }).price && !mine.includes(petKey(x)))
+      const pet = left[Math.floor(Math.random() * left.length)]
+      if (pet) { this.give(me.uid, petKey(pet)); out.pet = pet }
+      else { this.book(me.uid, 150, 'spin', `${me.uid}:${now}`); out.coins = 150 }
+    } else if (p.kind === 'piece') {
+      // A paid piece of clothing or an accessory they do not have yet
+      const mine = this.owned(me.uid)
+      const left = SLOTS.flatMap((slot) => Object.entries(piecesOf(slot)).filter(([id, x]) => x.price && !mine.includes(pieceKey(slot, id))).map(([id]) => pieceKey(slot, id)))
+      const key = left[Math.floor(Math.random() * left.length)]
+      if (key) { this.give(me.uid, key); out.piece = key }
+      else { this.book(me.uid, 100, 'spin', `${me.uid}:${now}`); out.coins = 100 }
     } else out.item = PRIZE_ITEMS[Math.floor(Math.random() * PRIZE_ITEMS.length)]
     this.sendTo(me.id, out)
   }
@@ -1099,6 +1170,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       bans: this.sql<{ uid: string; kind: string; name: string; ts: number }>`SELECT uid, kind, name, ts FROM bans ORDER BY ts DESC LIMIT 200`.map(({ uid, ...b }) => ({ ...b, wallet: walletId(uid) })),
       wishes: this.sql`SELECT id, name, text, ts FROM wishes ORDER BY id DESC LIMIT 60`,
       snaps: this.sql`SELECT id, name, caption, ts FROM snaps WHERE aud = 'all' AND ts > ${Date.now() - SNAP_TTL_MS} ORDER BY id DESC LIMIT 40`,
+      wall: this.wall(),
       supers: this.sql`SELECT id, name, text, tier, status, ts FROM supers ORDER BY id DESC LIMIT 50`,
       topups: this.sql<{ id: string; uid: string; coins: number; paise: number; ts: number; name: string | null; email: string | null }>`SELECT t.id, t.uid, t.coins, t.paise, t.ts, p.name, a.email FROM topups t LEFT JOIN people p ON p.uid = t.uid LEFT JOIN accounts a ON a.uid = t.uid WHERE t.status = 'waiting' ORDER BY t.ts LIMIT 100`.map(({ uid, ...t }) => ({ ...t, wallet: walletId(uid) })),
     }
@@ -1119,6 +1191,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       if (people) return Response.json({ people: this.search(people) })
       // Private snaps stay private, from admins too
       if (snap) return Response.json({ img: this.sql<{ img: string }>`SELECT img FROM snaps WHERE id = ${Number(snap) || 0} AND aud = 'all'`[0]?.img ?? null })
+      const hung = url.searchParams.get('wall')
+      if (hung) return Response.json({ img: this.sql<{ img: string }>`SELECT img FROM wall WHERE id = ${Number(hung) || 0}`[0]?.img ?? null })
       if (!find) return Response.json(this.overview(url.searchParams.get('q') ?? ''))
       const uid = this.findWallet(find)
       if (!uid) return Response.json({ ok: false, error: 'no wallet found' }, { status: 404 })
@@ -1152,6 +1226,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'removeWish':
         this.sql`DELETE FROM wishes WHERE id = ${id}`
         this.all({ t: 'unwish', id })
+        return Response.json({ ok: true })
+      case 'removeWall':
+        this.sql`DELETE FROM wall WHERE id = ${id}`
+        this.all({ t: 'wall', items: this.wall() })
         return Response.json({ ok: true })
       case 'removeSnap':
         this.sql`DELETE FROM snaps WHERE id = ${id}`

@@ -4,15 +4,15 @@
  * small numbers, so x has to stay between -160 and 61 and z between -80 and 83, see packPos. The park
  * and the carnival are west of the festival, see park.ts.
  */
-import { BENCHES, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, FOUNTAIN, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
+import { ARENA, arenaCovers } from './arena.ts'
+import { BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, FOUNTAIN, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** The festival itself. */
 export const FEST: Rect = { x0: -58, x1: 58, z0: -8.5, z1: 81 }
 /** Festival, park and carnival together. */
 export const GROUND: Rect = { x0: -156, x1: 58, z0: -8.5, z1: 81 }
-/** Gel Blaster War is played behind the stage. The only way in is through the counter at the arcade. */
-export const ARENA: Rect = { x0: -25, x1: 25, z0: -66, z1: -30 }
+/** Gel Blaster War is played behind the stage, see arena.ts. The only way in is through the pods at the arcade. */
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
 export const inArena = (z: number) => z < -20
 /** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
@@ -57,6 +57,11 @@ export const BOOTHS: { id: BoothId; name: string; x: number; z: number; ry: numb
 ]
 /** Three walls around an open front that looks north. */
 export const PHOTO = { x0: -30.3, x1: 3.1, z0: 60.3, z1: 78, wall: 1, h: 5 }
+/** The official photo platform, in front of the logo wall, and where the booth camera stands. */
+export const BOOTH_SPOT = { x: (PHOTO.x0 + PHOTO.x1) / 2, z: PHOTO.z1 - 5, r: 1.7 }
+export const BOOTH_CAM = { x: BOOTH_SPOT.x, y: 1.75, z: BOOTH_SPOT.z - 6.8 }
+/** Hung photos go on the east wall, in a grid of 8 by 3, starting from the south end. */
+export const PHOTO_WALL = { x: PHOTO.x1 - PHOTO.wall - 0.6, z0: PHOTO.z0 + 2.2, z1: PHOTO.z1 - 3, y0: 1.75, y1: 4.35, cols: 8, rows: 3 }
 export const ARCADE = { x0: 5.2, x1: 36.7, z0: 69.4, z1: 78 }
 /** Cabinets in the arcade, facing north. Index matches GAMES. */
 export const CABINETS = [9.2, 14.8, 20.4].map((x) => at(x, 75.2, Math.PI))
@@ -89,9 +94,6 @@ export interface Box { x0: number; x1: number; z0: number; z1: number; top: numb
 export interface Disc { x: number; z: number; r: number; top: number }
 
 const tent = (p: { x: number; z: number }, top = 3.4): Box => ({ x0: p.x - STALL_HALF, x1: p.x + STALL_HALF, z0: p.z - STALL_HALF, z1: p.z + STALL_HALF, top })
-/** Cover in the arena, the same for both teams: mirrored left to right. */
-const COVER: [number, number, number, number, number][] = [[0, -48, 2, 5, 2.6], [-7, -40, 4, 1.2, 1.5], [-7, -56, 4, 1.2, 1.5], [-13, -48, 1.2, 5, 1.5], [-16, -37, 2.4, 2.4, 2.4], [-16, -59, 2.4, 2.4, 2.4]]
-export const COVERS: Box[] = COVER.flatMap(([x, z, w, d, top]) => [...new Set([x, -x])].map((c) => ({ x0: c - w / 2, x1: c + w / 2, z0: z - d / 2, z1: z + d / 2, top })))
 export const TEAMS = [
   { name: 'Aurora', color: '#4fe3c1', x: -22, ry: EAST },
   { name: 'Ember', color: '#ff7a3d', x: 22, ry: WEST },
@@ -121,7 +123,6 @@ export const BOXES: Box[] = [
   ...CABINETS.map((c) => ({ x0: c.x - 0.8, x1: c.x + 0.8, z0: c.z - 0.6, z1: c.z + 0.8, top: 2.4 })),
   { x0: TICKETS.x - 4.5, x1: TICKETS.x + 4.5, z0: TICKETS.z - 0.6, z1: ARCADE.z1, top: 1.2 },
   { x0: ARCADE.x0, x1: ARCADE.x1, z0: 77.4, z1: ARCADE.z1, top: 5.5 },
-  ...COVERS,
   // A hedge between the festival and the park, and another before the carnival, each with gates
   ...hedge(FEST.x0, GATES.fest), ...hedge(PARK.x0, GATES.carnival),
   ...BENCHES.map((b) => around(b.x, b.z, b.ry, 1.1, 0.35, 0.9)),
@@ -137,6 +138,8 @@ export const BOXES: Box[] = [
   // Under the roller coaster, behind its fence, and the track through the station
   { x0: -153.5, x1: -106, z0: 58.4, z1: 79.5, top: 1.2 },
   { x0: -147, x1: -118, z0: 54.6, z1: 56.6, top: 0.7 },
+  // Low decks to wait on at the station and the ferris wheel
+  { ...STATION_DECK }, { ...FERRIS_DECK },
 ]
 /** A thin wall along x, except in the gaps. */
 function hedge(x: number, gaps: readonly (readonly [number, number])[]): Box[] {
@@ -164,16 +167,29 @@ export const DISCS: Disc[] = [
   ...[[-20.8, 5], [20.8, 5], [-32.4, 22], [32.4, 22]].map(([x, z]) => ({ x, z, r: 0.5, top: 9 })),
   ...PARK_TREES.map((t) => ({ x: t.x, z: t.z, r: TRUNK_R, top: t.h })),
   { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r, top: 0.8 },
+  { x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.r, top: 6 },
   // Legs of the ferris wheel
   ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * 2.2, z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
 ]
+
+// Everything west of the festival stands on the hill, so its heights are measured from there
+for (const b of BOXES) {
+  const h = hill((b.x0 + b.x1) / 2)
+  if (!h) continue
+  b.top += h
+  b.bottom = (b.bottom ?? 0) + h
+}
+for (const d of DISCS) d.top += hill(d.x)
+
+/** What there is to bump into: the arena has its own, depending on the map. */
+const solids = (z: number): readonly Box[] => (inArena(z) ? arenaCovers() : BOXES)
 
 const rampHeight = (z: number) => STAGE.h * Math.min(1, Math.max(0, (RAMP.z1 - z) / (RAMP.z1 - RAMP.z0)))
 
 /** Highest surface the feet could rest on, given how high they already are. */
 export function groundAt(x: number, z: number, y: number): number {
-  let g = 0
-  for (const b of BOXES) if (b.top <= y + STEP && b.top > g && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) g = b.top
+  let g = hill(x)
+  for (const b of solids(z)) if (b.top <= y + STEP && b.top > g && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) g = b.top
   if (Math.abs(x) < RAMP.x && z >= RAMP.z0 && z <= RAMP.z1) {
     const h = rampHeight(z)
     if (h <= y + STEP && h > g) g = h
@@ -204,7 +220,7 @@ export function collide(p: Body, r = PLAYER_R): void {
     else if (i === 2) p.z = b.z0 - r
     else p.z = b.z1 + r
   }
-  for (const b of BOXES) push(b)
+  for (const b of solids(p.z)) push(b)
   // The ramp is a box whose top depends on where along it you stand.
   if (p.z > RAMP.z0 && p.z < RAMP.z1) push({ x0: -RAMP.x, x1: RAMP.x, z0: RAMP.z0, z1: RAMP.z1, top: rampHeight(p.z) })
   for (const d of DISCS) {
@@ -236,8 +252,8 @@ export function spot(rnd: () => number, pit = 0.6): { x: number; z: number } {
 
 /** Is this point inside something solid? Used to keep the camera out of walls. */
 export function solidAt(x: number, y: number, z: number): boolean {
-  if (y < 0.15) return true
-  for (const b of BOXES) if (y < b.top + 0.1 && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2) return true
+  if (y < hill(x) + 0.15) return true
+  for (const b of solids(z)) if (y < b.top + 0.1 && y > (b.bottom ?? -1) - 0.1 && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2) return true
   for (const d of DISCS) if (d.r > 1.5 && y < Math.min(d.top, 9) && Math.hypot(x - d.x, z - d.z) < d.r) return true
   return false
 }

@@ -21,15 +21,22 @@ export const rupees = (paise: number) => `₹${paise % 100 ? (paise / 100).toFix
 export const REWARDS = { signup: 100, daily: 100, record: 100 } as const
 /** A free spin of the wheel at the rewards corner, this often. */
 export const SPIN_MS = 4 * 60 * 60 * 1000
-/** What the wheel can land on, by weight. Coins, a carnival prize, or now and then a prize pet. */
+/**
+ * What the wheel can land on, by weight. Mostly small coins and carnival prizes; now and then a piece
+ * of clothing or a pet, and very rarely a big pile of coins. The rare ones are drawn in gold.
+ */
 export const SPIN_PRIZES = [
-  { kind: 'coins', coins: 10, weight: 30, label: '10 coins', color: '#ffd166' },
-  { kind: 'item', weight: 20, label: 'A prize', color: '#ff5d8f' },
-  { kind: 'coins', coins: 25, weight: 20, label: '25 coins', color: '#5fd3ff' },
-  { kind: 'coins', coins: 5, weight: 14, label: '5 coins', color: '#8a7bff' },
+  { kind: 'coins', coins: 10, weight: 25, label: '10 coins', color: '#ffd166' },
+  { kind: 'item', weight: 18, label: 'A prize', color: '#ff5d8f' },
+  { kind: 'coins', coins: 25, weight: 18, label: '25 coins', color: '#5fd3ff' },
+  { kind: 'piece', weight: 6, label: 'Outfit piece', color: '#c77dff', rare: true },
+  { kind: 'coins', coins: 5, weight: 12, label: '5 coins', color: '#8a7bff' },
+  { kind: 'coins', coins: 500, weight: 1, label: '500 coins', color: '#f2bf2f', rare: true },
   { kind: 'coins', coins: 50, weight: 9, label: '50 coins', color: '#5ff0b0' },
-  { kind: 'pet', weight: 4, label: 'A pet', color: '#ff8f3d' },
-  { kind: 'coins', coins: 100, weight: 3, label: '100 coins', color: '#f2bf2f' },
+  { kind: 'pet', weight: 3, label: 'A pet', color: '#ff8f3d', rare: true },
+  { kind: 'coins', coins: 100, weight: 4, label: '100 coins', color: '#7ee0ff' },
+  { kind: 'rarePet', weight: 1.2, label: 'Rare pet', color: '#ff6bd0', rare: true },
+  { kind: 'coins', coins: 1000, weight: 0.3, label: 'Jackpot 1000', color: '#ffb800', rare: true },
 ] as const
 export type SpinPrize = (typeof SPIN_PRIZES)[number]
 export const indiaDay = (now: number) => Math.floor((now + 5.5 * 3_600_000) / 86_400_000)

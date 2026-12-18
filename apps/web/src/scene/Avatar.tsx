@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, type ItemId, PhoneBit, RIDES, isBlaster } from '@winter-fest/shared'
+import { Anim, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam } from '../lib/runtime.ts'
@@ -157,7 +157,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
       armR.current.rotation.set(Math.atan2(-lens.z, -lens.y), 0, Math.asin(Math.max(-1, Math.min(1, lens.x))))
       const reach = len / (-JOINT.hand + 0.03)
       armR.current.scale.set(BODY.limb * 0.9, reach, BODY.limb * 0.9)
-    } else armR.current.scale.set(BODY.limb, BODY.arm, BODY.limb)
+    } else { const lb = bulkOf(look.wide) ** 0.75; armR.current.scale.set(BODY.limb * lb, BODY.arm, BODY.limb * lb) }
     bar.current.visible = a === Anim.lift
     if (a === Anim.lift) bar.current.position.set(0, JOINT.shoulder - Math.cos(armL.current.rotation.x) * 0.52 * BODY.arm, -Math.sin(armL.current.rotation.x) * 0.52 * BODY.arm)
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
@@ -170,20 +170,23 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
   })
 
   const limb = (l: keyof typeof geo) => geo[l] && <mesh geometry={geo[l]} material={bakedMat} />
-  const x = JOINT.shoulderX * girthOf(look.wide) + (look.outer === 'none' ? 0 : 0.016)
-  const legScale: [number, number, number] = [0.96, BODY.leg, 0.96]
+  // Past what the clothes are cut for, the whole figure is stretched wider or thinner
+  const bulk = bulkOf(look.wide)
+  const limbBulk = bulk ** 0.75
+  const x = (JOINT.shoulderX * girthOf(look.wide) + (look.outer === 'none' ? 0 : 0.016)) * bulk
+  const legScale: [number, number, number] = [0.96 * limbBulk, BODY.leg, 0.96 * limbBulk]
   const skate = (i: number) => (g: THREE.Group | null) => { skates.current[i] = g }
   return (
     <group scale={sizeOf(look.tall)}>
       {hold && RIDES[hold] && hold !== 'skates' && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
       <group ref={body}>
-        <group ref={legL} position={[JOINT.hipX, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
-        <group ref={legR} position={[-JOINT.hipX, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
-        {limb('torso')}
+        <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group scale={[bulk, 1, bulk ** 1.15]}>{limb('torso')}</group>
         <group ref={bar} visible={false}><Bake k="barbell"><Cyl s={[0.035, 1.5, 0.035]} rotation-z={Math.PI / 2} c="#9aa6b2" />{[1, -1].map((k) => <Cyl key={k} s={[0.34, 0.07, 0.34]} at={[k * 0.62, 0, 0]} rotation-z={Math.PI / 2} c="#1b1c20" />)}</Bake></group>
         {look.back === 'lantern' && <Lantern />}
         {look.back === 'aurora' && <AuroraWings />}
-        <group ref={armL} position={[x, JOINT.shoulder, 0]} scale={[BODY.limb, BODY.arm, BODY.limb]}>
+        <group ref={armL} position={[x, JOINT.shoulder, 0]} scale={[BODY.limb * limbBulk, BODY.arm, BODY.limb * limbBulk]}>
           {limb('armL')}
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
             {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
@@ -196,7 +199,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
             {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} /></group>}
           </group>
         </group>
-        <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head}>
+        <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
           {limb('head')}
           <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
         </group>
@@ -356,6 +359,10 @@ function Thing({ item }: { item: ItemId }) {
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
     case 'gelBlaster': return <Blaster c="#2f6fed" trim="#ffb84d" tank="#5ff0b0" />
+    case 'gelPistol': return <group scale={0.68} position-z={-0.06}><Blaster c="#c8742a" trim="#ffd166" tank="#ff9f43" /></group>
+    case 'gelViper': return <group scale={0.72} position-z={-0.05}><Blaster c="#1d2330" trim="#ff5d5d" tank="#ffb3b3"><Box s={[0.07, 0.06, 0.1]} at={[0, 0.27, 0.12]} c="#2a2f3a" /><Box s={[0.05, 0.03, 0.02]} at={[0, 0.27, 0.18]} c="#ff3b3b" glow={1} /></Blaster></group>
+    case 'gelLongshot': return <Blaster c="#6b7a88" trim="#f4fbff" tank="#9fdcff"><Cyl s={[0.06, 0.9, 0.06]} at={[0, 0.14, 0.78]} rotation-x={Math.PI / 2} c="#dfe7ee" /></Blaster>
+    case 'gelFrost': return <Blaster c="#16324a" trim="#bfefff" tank="#5fc8ff"><Cyl s={[0.07, 1.05, 0.07]} at={[0, 0.14, 0.84]} rotation-x={Math.PI / 2} c="#bfefff" glow={0.2} /><Cyl s={[0.09, 0.4, 0.09]} at={[0, 0.3, 0.18]} rotation-x={Math.PI / 2} c="#0d1b2a" /><Cyl s={[0.1, 0.02, 0.1]} at={[0, 0.3, 0.39]} rotation-x={Math.PI / 2} c="#5fc8ff" glow={1} />{[1, -1].map((x) => <Cyl key={x} s={[0.02, 0.3, 0.02]} at={[x * 0.08, 0, 1.05]} rotation-z={x * 0.3} c="#16324a" />)}</Blaster>
     case 'gelRepeater': return <Blaster c="#26463a" trim="#f4f2ec" tank="#8a7bff"><Cyl s={[0.13, 0.22, 0.13]} at={[0, 0.14, 0.46]} rotation-x={Math.PI / 2} c="#f4f2ec" />{[0, 1, 2, 3, 4, 5].map((i) => <Cyl key={i} s={[0.03, 0.34, 0.03]} at={[Math.cos(i * 1.047) * 0.045, 0.14 + Math.sin(i * 1.047) * 0.045, 0.6]} rotation-x={Math.PI / 2} c={['#5ff0b0', '#4fd8e8', '#8a7bff'][i % 3]} glow={0.9} />)}</Blaster>
     case 'gelScatter': return <Blaster c="#eef6fb" trim="#7fb8ff" tank="#cfeeff">{[0.045, -0.045].map((x) => <Cyl key={x} s={[0.085, 0.42, 0.085]} at={[x, 0.145, 0.5]} rotation-x={Math.PI / 2} c="#9fdcff" glow={0.2} />)}<Cone s={[0.26, 0.16, 0.2]} at={[0, 0.145, 0.7]} rotation-x={-Math.PI / 2} c="#f4fbff" /></Blaster>
     case 'gelComet': return <Blaster c="#3a2620" trim="#f2bf2f" tank="#ff7a3d"><Cyl s={[0.24, 0.62, 0.24]} at={[0, 0.2, 0.4]} rotation-x={Math.PI / 2} c="#c83313" />{[0.16, 0.4, 0.68].map((z) => <Cyl key={z} s={[0.27, 0.04, 0.27]} at={[0, 0.2, z]} rotation-x={Math.PI / 2} c="#f2bf2f" />)}<Cyl s={[0.18, 0.02, 0.18]} at={[0, 0.2, 0.715]} rotation-x={Math.PI / 2} c="#ffcf7a" glow={1} /></Blaster>

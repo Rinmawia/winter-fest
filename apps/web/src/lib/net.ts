@@ -130,7 +130,7 @@ function handle(m: ServerMsg) {
         conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
-        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt,
+        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [],
       })
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
@@ -265,6 +265,12 @@ function handle(m: ServerMsg) {
       blip('ping')
       toast(`${m.reply.from} replied to your snap`)
       set({ snaps: s.snaps.map((x) => (x.id === m.id && x.mine ? { ...x, mine: { ...x.mine, replies: [...x.mine.replies, m.reply].slice(-50) } } : x)), freshReplies: [...new Set([...s.freshReplies, m.id])] })
+      return
+    case 'wall':
+      set({ wall: m.items })
+      return
+    case 'wallImg':
+      set({ wallImgs: { ...s.wallImgs, [m.id]: m.img } })
       return
     case 'snapImg':
       set({ snapImgs: { ...s.snapImgs, [m.id]: m.img } })

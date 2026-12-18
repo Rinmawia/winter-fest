@@ -48,6 +48,8 @@ export interface SnapMeta { id: number; from: string; caption: string; everyone:
   /** Only on your own snaps: how many people opened it, and who it went to. */
   mine?: { views: number; to: string; replies: SnapReply[] }
 }
+/** A photo on the photobooth wall. The picture itself is fetched with wallGet. */
+export interface WallPhoto { id: number; name: string; ts: number }
 /** An answer to a snap, seen only by the person who posted it. `pid` is who wrote it, while they are here. */
 export interface SnapReply { id: number; from: string; text: string; ts: number; pid?: string }
 export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number }
@@ -88,8 +90,12 @@ export type ClientMsg =
   | { t: 'ask'; kind: LinkKind; to: string }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
-  /** In line for a match, or out of it. */
-  | { t: 'war'; on: boolean }
+  /** In line for a match, or out of it. `pod` is the sign-up pod you stand on, see POD_SIZES. */
+  | { t: 'war'; on: boolean; pod?: number }
+  /** The map I want for the next match. */
+  | { t: 'warVote'; map: number }
+  /** The host starts the countdown's last few seconds now. */
+  | { t: 'warGo' }
   /** My gel landed on this player in a match. */
   | { t: 'warHit'; to: string }
   | { t: 'wish'; text: string; color: string }
@@ -97,6 +103,9 @@ export type ClientMsg =
   | { t: 'score'; game: GameId; score: number }
   | { t: 'snap'; img: string; caption: string; to: 'all' | string[] }
   | { t: 'snapGet'; id: number }
+  /** Hang a booth photo on the photobooth wall, and fetch one that is up there. */
+  | { t: 'hang'; img: string }
+  | { t: 'wallGet'; id: number }
   | { t: 'snapReply'; id: number; text: string }
   | { t: 'super'; text: string; tier: TierId }
   | { t: 'buy'; pack: PackId }
@@ -105,7 +114,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[] }
   | { t: 'full' }
   /** Everything that happened for everyone since the last one. */
   | { t: 'b'; m: ServerMsg[] }
@@ -121,7 +130,7 @@ export type ServerMsg =
   | { t: 'outfits'; outfits: Outfit[] }
   | { t: 'pets'; id: string; pets: PetId[] }
   /** Where the wheel stopped, and when it can be spun again. `item` or `pet` is set when that was the prize. */
-  | { t: 'spun'; prize: number; coins?: number; item?: ItemId; pet?: PetId; next: number }
+  | { t: 'spun'; prize: number; coins?: number; item?: ItemId; pet?: PetId; piece?: string; next: number }
   | { t: 'prize'; game: CarnivalGame; item?: ItemId; pet?: PetId }
   | { t: 'ask'; from: string; kind: LinkKind }
   | { t: 'link'; link: Link }
@@ -132,6 +141,8 @@ export type ServerMsg =
   | { t: 'snap'; snap: SnapMeta }
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }
+  | { t: 'wall'; items: WallPhoto[] }
+  | { t: 'wallImg'; id: number; img: string | null }
   /** Someone answered your snap. */
   | { t: 'snapReply'; id: number; reply: SnapReply }
   | { t: 'snapImg'; id: number; img: string | null }

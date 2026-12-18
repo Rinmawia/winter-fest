@@ -1,6 +1,6 @@
-import { ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
+import { ARENA_MAPS, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { EMOTES, aiming, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { send } from '../lib/net.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
@@ -18,7 +18,7 @@ export function Toasts() {
 
 export function Hud() {
   const touch = useStore((s) => s.touch)
-  const photo = useStore((s) => s.phone === 'camera' || s.phone === 'edit')
+  const photo = useStore((s) => s.phone === 'camera' || s.phone === 'edit' || s.phone === 'booth')
   const phone = useStore((s) => s.phone)
   const chatOpen = useStore((s) => s.chatOpen)
   const zone = useStore((s) => s.zone)
@@ -29,6 +29,7 @@ export function Hud() {
   const daily = useStore((s) => s.daily)
   const emotes = useStore((s) => s.emotes)
   const setEmotes = (v: boolean) => set({ emotes: v })
+  const war = useStore(inMatch)
   return (
     <div className={`hud${touch ? ' touch' : ''}${photo ? ' photo' : ''}`}>
       {!photo && (
@@ -41,8 +42,8 @@ export function Hud() {
             <Chat />
           </div>
           <nav className="top-right" aria-label="Menu">
-            {!touch && <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /></button>}
-            {!touch && <button className="icon-btn" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /></button>}
+            {!touch && !war && <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /></button>}
+            {!touch && !war && <button className="icon-btn" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /></button>}
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
@@ -80,7 +81,9 @@ function Crosshair() {
     const draw = () => {
       raf = requestAnimationFrame(draw)
       const now = performance.now()
-      ref.current!.style.setProperty('--gap', `${5 + 7 * Math.max(0, 1 - (now - me.pose.shot) / 180)}px`)
+      // Looser guns show a wider cross, so you can see how far a shot may wander
+      const loose = (gunNow()?.loose ?? 0.5) * (scoped() ? 0.3 : 1)
+      ref.current!.style.setProperty('--gap', `${3 + loose * 6 + 7 * Math.max(0, 1 - (now - me.pose.shot) / 180)}px`)
       ref.current!.classList.toggle('hit', now - marks.hit < 170)
       if (power.current) power.current.textContent = `${cam.zoom.toFixed(1)}x`
     }
@@ -108,7 +111,17 @@ function WarHud() {
   if (!live) return null
   const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-  if (team < 0) return <button className="status war-line" onClick={() => set({ modal: { k: 'war' } })}><Icon n="ticket" size={18} />{war.phase === 'wait' ? `Match starts in ${left}s` : war.phase === 'idle' ? 'Waiting for one more player' : 'You are in the next match'}</button>
+  if (team < 0) {
+    const host = war.host === myId
+    const mine = war.votes[myId]
+    return (
+      <div className="status war-line" role="status">
+        <button className="war-line-top" onClick={() => set({ modal: { k: 'war' } })}><Icon n="ticket" size={18} /><span><b>Match {war.n || 1}</b>{war.phase === 'wait' ? ` starts in ${left}s` : ' is next'}. {war.queue.length} in line{host ? ', you host' : ''}</span></button>
+        {war.phase === 'wait' && <div className="votes" aria-label="Vote for a map">{ARENA_MAPS.map((m, i) => <button key={m.name} aria-pressed={mine === i} onClick={() => send({ t: 'warVote', map: i })}>{m.name}<em>{Object.values(war.votes).filter((v) => v === i).length}</em></button>)}</div>}
+        {host && war.phase === 'wait' && war.queue.length >= WAR.min && left > WAR.quickMs / 1000 && <button className="btn primary small" onClick={() => send({ t: 'warGo' })}>Start now</button>}
+      </div>
+    )
+  }
   const [a, b] = war.score
   const best = Object.entries(war.tally).sort((x, y) => y[1] - x[1])[0]
   return (
@@ -116,11 +129,26 @@ function WarHud() {
       <div className="war" role="status" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}>
         <div><span style={{ color: TEAMS[0].color }}>{TEAMS[0].name}</span><b>{a}</b><time>{war.phase === 'play' ? clock : 'End'}</time><b>{b}</b><span style={{ color: TEAMS[1].color }}>{TEAMS[1].name}</span></div>
         <i><u style={{ width: `${(health / WAR.health) * 100}%` }} /></i>
+        <small>{ARENA_MAPS[war.map]?.name}</small>
         <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
       </div>
+      {war.phase === 'play' && <Guns />}
       {war.phase === 'over' && <div className="result"><b>{a === b ? 'It is a draw' : `Team ${TEAMS[a > b ? 0 : 1].name} wins`}</b><span>{a} to {b}</span>{best && best[1] > 0 && <span>Most splats: {players[best[0]]?.name ?? 'someone who left'}, {best[1]}</span>}</div>}
       {war.phase === 'play' && out > performance.now() && <div className="result small"><b>Splatted!</b><span>Back in {Math.ceil((out - performance.now()) / 1000)}</span></div>}
     </>
+  )
+}
+/** The guns you carry in a match: tap to switch, or press Q. Free ones have no scope. */
+function Guns() {
+  const items = useStore((s) => s.items)
+  const hold = useStore((s) => s.hold)
+  const touch = useStore((s) => s.touch)
+  const guns = items.filter((i) => isBlaster(i))
+  return (
+    <div className="guns-bar" aria-label="Guns">
+      {guns.map((g) => <button key={g} aria-pressed={hold === g} aria-label={ITEMS[g].name} onClick={() => hold !== g && equip(g)}><ItemIcon item={g} size={touch ? 26 : 30} />{!touch && <small>{ITEMS[g].name}</small>}{BLASTERS[g]!.scope ? <em>{BLASTERS[g]!.scope}x</em> : null}</button>)}
+      {!touch && <kbd>Q</kbd>}
+    </div>
   )
 }
 function Announce() {

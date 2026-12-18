@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, BOUNCE, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, BOUNCE, hill, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, letGo } from '../lib/actions.ts'
@@ -133,7 +133,7 @@ function stepMe(dt: number) {
     vy = 0
     grounded = true
     // Bouncy castle and trampolines throw you back up, higher if you jump as you land
-    const b = floor === 0 && BOUNCE.find((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r)
+    const b = floor - hill(me.pos.x) < 0.01 && BOUNCE.find((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r)
     if (b && (fell < -1 || held || now - pressAt < JUMP.buffer)) {
       vy = b.kick + (held ? 3.5 : 0)
       grounded = false

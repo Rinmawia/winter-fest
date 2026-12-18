@@ -19,6 +19,10 @@ export const CAPTION_MAX = 60
 export const REPLY_MAX = 120
 /** Data-URL length, not bytes. A 360x640 JPEG at q0.7 is roughly 40-70k. */
 export const SNAP_IMG_MAX = 200_000
+/** Photos hung on the photobooth wall: how many stay up, how big each small print can be, and for how long. */
+export const WALL_MAX = 24
+export const WALL_IMG_MAX = 60_000
+export const WALL_TTL_MS = 3 * 24 * 60 * 60 * 1000
 export const SNAP_TTL_MS = 24 * 60 * 60 * 1000
 
 /** Replace these placeholders before launch. */

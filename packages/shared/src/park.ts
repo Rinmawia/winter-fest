@@ -7,6 +7,18 @@
 import type { Rect } from './world.ts'
 
 export const PARK: Rect = { x0: -104, x1: -58, z0: -8.5, z1: 81 }
+/**
+ * The land rises gently through the park, so the carnival sits on a rise that the festival can see.
+ * Height only depends on x: flat in the festival, a smooth climb across the park, flat again on top.
+ */
+export const HILL = 4
+const RISE = { from: -62, to: -100 }
+export function hill(x: number): number {
+  if (x >= RISE.from) return 0
+  if (x <= RISE.to) return HILL
+  const t = (RISE.from - x) / (RISE.from - RISE.to)
+  return HILL * t * t * (3 - 2 * t)
+}
 export const CARNIVAL: Rect = { x0: -156, x1: -104, z0: -8.5, z1: 81 }
 /** Openings in the hedge between the festival and the park, and between the park and the carnival. */
 export const GATES = { fest: [[53.5, 58.5], [75.5, 80.5]], carnival: [[1, 7], [47.5, 53.5]] } as const
@@ -59,8 +71,9 @@ function rng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
-export interface ParkTree { x: number; z: number; h: number; kind: 0 | 1 | 2 }
-/** A dense wood around the paths and clearings: pines, round trees and birches. */
+/** 0 pine, 1 round snowy tree, 2 birch, 3 bare tree wrapped in fairy lights. */
+export interface ParkTree { x: number; z: number; h: number; kind: 0 | 1 | 2 | 3 }
+/** An open wood around the paths and clearings: mostly low round trees and birches, a few pines, and lit trees along the paths. Low enough to see the carnival over. */
 export const PARK_TREES: ParkTree[] = (() => {
   const r = rng(41)
   const out: ParkTree[] = []
@@ -71,7 +84,11 @@ export const PARK_TREES: ParkTree[] = (() => {
       const free = toPath(tx, tz) > PATH_W / 2 + 1.1 && CLEARINGS.every((c) => Math.hypot(tx - c.x, tz - c.z) > c.r + 1.2)
       // Room to walk in from either gate
       const gate = [...GATES.fest.map(([a, b]) => [PARK.x1, (a + b) / 2]), ...GATES.carnival.map(([a, b]) => [PARK.x0, (a + b) / 2])].some(([gx, gz]) => Math.hypot(tx - gx, tz - gz) < 5)
-      if (free && !gate && r() < 0.78) out.push({ x: tx, z: tz, h: 5 + r() * 5, kind: r() < 0.5 ? 0 : r() < 0.6 ? 1 : 2 })
+      if (!free || gate || r() > 0.52) continue
+      const k = r()
+      const near = toPath(tx, tz) < PATH_W / 2 + 2.6
+      const kind = near && k < 0.4 ? 3 : k < 0.18 ? 0 : k < 0.62 ? 1 : 2
+      out.push({ x: tx, z: tz, h: kind === 0 ? 5 + r() * 3.5 : kind === 3 ? 3.2 + r() * 1.3 : 3.6 + r() * 2.6, kind })
     }
   return out
 })()
@@ -97,10 +114,10 @@ export const FOUNTAIN = { x: -74, z: 69.5, r: 2.2 }
 /** Carnival games along the top of the carnival, open to the south. Index matches CARNIVAL_GAMES. */
 export const GAME_BOOTHS = [-146, -135, -124, -113].map((x) => ({ x, z: -3.6, ry: 0 }))
 export const CARNIVAL_GAMES = [
-  { id: 'rings', name: 'Ring Toss', blurb: 'Land three rings on the bottles.', color: '#ff5d8f' },
-  { id: 'ducks', name: 'Duck Shoot', blurb: 'Splat the ducks before they swim off.', color: '#ffd166' },
-  { id: 'darts', name: 'Balloon Pop', blurb: 'Pop eight balloons with ten darts.', color: '#5fd3ff' },
-  { id: 'strike', name: 'High Striker', blurb: 'Hit the bell with perfect timing.', color: '#ff8f3d' },
+  { id: 'rings', name: 'Ring Toss', blurb: 'Flick rings over the bottle necks. Mind the wind.', color: '#ff5d8f' },
+  { id: 'ducks', name: 'Duck Shoot', blurb: 'Three lanes of ducks. Gold ones count triple, spare the penguins.', color: '#ffd166' },
+  { id: 'darts', name: 'Balloon Pop', blurb: 'Hold your breath to steady the aim. Star balloons pop their neighbours.', color: '#5fd3ff' },
+  { id: 'strike', name: 'High Striker', blurb: 'A clean hit and fast taps ring the bell.', color: '#ff8f3d' },
 ] as const
 export type CarnivalGame = (typeof CARNIVAL_GAMES)[number]['id']
 export const BOOTH_HALF = { x: 3.6, z: 2.6 }
@@ -132,9 +149,14 @@ export function ferrisNext(now: number): { i: number; ms: number } {
 
 /** The roller coaster: a closed loop through these points (x, y, z), starting at the station. */
 const TRACK_PTS: [number, number, number][] = [
-  [-136, 1, 55.6], [-124, 1, 55.6], [-114.5, 3.2, 56.4], [-108.6, 12, 61.5], [-109.6, 3.4, 70.5], [-115, 6.5, 77], [-126, 2.4, 76], [-136, 8, 70], [-146, 4, 76.5], [-151.5, 6.5, 68.5], [-149, 2.2, 59], [-142.5, 1, 55.6],
+  // Station, then the chain lift up to the first hill
+  [-136, 1, 55.6], [-124, 1, 55.6], [-116.5, 4, 56.4], [-110, 15, 59.6],
+  // Over the top and the big drop, a camelback and a bunny hop
+  [-108.6, 15.4, 63.4], [-110.2, 2.2, 70.2], [-114.5, 1.3, 75], [-120.5, 10.5, 77.6], [-127, 2.2, 77.2], [-132, 6.5, 75], [-137, 1.8, 72.4],
+  // A helix that winds down round itself, then home
+  [-141, 7.2, 66.2], [-145, 6.6, 62.2], [-150, 5.6, 63.6], [-151.4, 4.6, 68.6], [-148.2, 3.6, 73.2], [-143, 3, 72.6], [-141.6, 2.4, 67.8], [-145.2, 1.9, 63.2], [-149.6, 1.4, 58.8], [-143, 1, 55.6],
 ]
-export const COASTER = { carGap: 2.7, cars: 3, dwellMs: 14_000, station: { x: -130, z: 53.6 }, seat: 0.38, lift: [1, 3] as const }
+export const COASTER = { carGap: 2.7, cars: 3, dwellMs: 16_000, station: { x: -130, z: 53.6 }, seat: 0.38, lift: [1, 3] as const }
 function catmull(p: [number, number, number][], t: number): [number, number, number] {
   const n = p.length
   const f = ((t % 1) + 1) % 1 * n
@@ -196,6 +218,29 @@ export function trainAt(now: number): { d: number; moving: boolean; leaveIn: num
   // Runs from the station round to the station
   return { d: wait + TRACK.s[lo] + (TRACK.s[lo + 1] - TRACK.s[lo]) * k, moving: true, leaveIn: cycle - c + COASTER.dwellMs }
 }
+
+/**
+ * Duo waiting pads: two places each, so a couple can stand together and board the same cabin or car
+ * the moment it arrives. Each place is a half of the pad, `PAD_SPOT` either side of its middle.
+ */
+export const PAD_SPOT = 0.45
+export const FERRIS_PADS = [{ x: -140.2, z: 26.1 }, { x: -140.2, z: 27.9 }]
+export const FERRIS_DECK = { x0: -143.6, x1: -138, z0: 25, z1: 29, top: 0.3 }
+/** One pad beside each car of the waiting train. */
+export const COASTER_PADS = Array.from({ length: COASTER.cars }, (_, n) => ({ x: trackAt(trainAt(0).d - n * COASTER.carGap).p[0], z: COASTER.station.z }))
+export const STATION_DECK = { x0: -136.5, x1: -123.5, z0: 52.4, z1: 54.6, top: 0.3 }
+/** Which pad and which half of it a point is on, if any. */
+export function padAt(pads: readonly { x: number; z: number }[], x: number, z: number, along: 'x' | 'z'): { pad: number; spot: 0 | 1 } | null {
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i]
+    const u = along === 'x' ? x - p.x : z - p.z
+    const v = along === 'x' ? z - p.z : x - p.x
+    if (Math.abs(u) < PAD_SPOT * 2 && Math.abs(v) < 0.55) return { pad: i, spot: u < 0 ? 0 : 1 }
+  }
+  return null
+}
+/** A carousel between the games and the ferris wheel. It turns on server time, so its horses bob in step for everyone. */
+export const CAROUSEL = { x: -134, z: 12.5, r: 4.2, periodMs: 24_000 }
 
 /** Kids play area, inside a low fence that is open to the west. */
 export const KIDS = { x0: -125.5, x1: -106.5, z0: 24, z1: 48 }

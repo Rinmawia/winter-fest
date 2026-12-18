@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import type { AvatarLook } from '@winter-fest/shared'
+import { type AvatarLook, sizeOf } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { newPose } from '../lib/runtime.ts'
@@ -28,8 +28,10 @@ function Turntable({ look, on }: { look: AvatarLook; on: keyof typeof VIEW }) {
     ref.current.rotation.y = drag.current.yaw
     const k = 1 - Math.exp(-7 * dt)
     // A narrow frame needs the camera further away, so wide sleeves stay in the picture
-    const far = VIEW[on][1] * Math.max(1, 0.62 / (size.width / size.height))
-    at.current[0] += (VIEW[on][0] - at.current[0]) * k
+    // Taller or shorter avatars move the camera with them
+    const tall = sizeOf(look.tall)
+    const far = VIEW[on][1] * Math.max(1, 0.62 / (size.width / size.height)) * (on === 'legs' ? 1 : Math.max(1, tall))
+    at.current[0] += (VIEW[on][0] * (on === 'legs' ? 1 : tall) - at.current[0]) * k
     at.current[1] += (far - at.current[1]) * k
     camera.position.set(0, at.current[0] + 0.12, at.current[1])
     camera.lookAt(0, at.current[0], 0)

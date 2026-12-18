@@ -13,6 +13,7 @@ interface Overview {
   bans: { kind: string; name: string; ts: number; wallet: string }[]
   wishes: Row[]
   snaps: { id: number; name: string; caption: string; ts: number }[]
+  wall?: { id: number; name: string; ts: number }[]
   supers: (Row & { tier: string; status: string })[]
   topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string }[]
 }
@@ -88,7 +89,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
-        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
+        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>
@@ -198,13 +199,16 @@ function Players({ o, act, q, setQ }: { o: Overview; act: Act; q: string; setQ: 
   )
 }
 
-function Posts({ o, act, image }: { o: Overview; act: Act; image: (id: number) => Promise<string | null> }) {
+function Posts({ o, act, image, hung }: { o: Overview; act: Act; image: (id: number) => Promise<string | null>; hung: (id: number) => Promise<string | null> }) {
   const supers = o.supers.filter((s) => s.status === 'approved' || s.status === 'pending')
   return (
     <div className="cols">
       <section className="card"><h2>Public snaps</h2><p className="small">Private snaps are not shown here.</p>
         {!o.snaps.length && <p className="small">None in the last day.</p>}
         <ul className="list">{o.snaps.map((s) => <li key={s.id}><Thumb id={s.id} image={image} /><div><b>{s.name}</b><small>{s.caption || when(s.ts)}</small></div><button className="btn danger" onClick={() => act({ action: 'removeSnap', id: s.id }, 'Snap removed.')}>Remove</button></li>)}</ul></section>
+      <section className="card"><h2>Photobooth wall</h2>
+        {!o.wall?.length && <p className="small">Nothing hung up yet.</p>}
+        <ul className="list">{(o.wall ?? []).map((s) => <li key={s.id}><Thumb id={s.id} image={hung} /><div><b>{s.name}</b><small>{when(s.ts)}</small></div><button className="btn danger" onClick={() => act({ action: 'removeWall', id: s.id }, 'Photo taken down.')}>Remove</button></li>)}</ul></section>
       <section className="card"><h2>Super chats</h2>
         {!supers.length && <p className="small">None yet.</p>}
         <ul className="list">{supers.map((s) => <li key={s.id}><div><b>{s.text}</b><small>{s.name}, {when(s.ts)}</small></div><Sure label="Remove" ask="Tap to remove" onClick={() => act({ action: 'removeSuper', id: s.id }, 'Super chat removed.')} /></li>)}</ul></section>

@@ -79,7 +79,9 @@ export function glide(e: Ent, now: number) {
 /** How many people get a full avatar, as a share of the usual. Lowered on devices that cannot keep up. */
 export const detail = { share: 1 }
 
-export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4 }
+export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4, booth: false }
+/** Where the photobooth's window sits on screen, in CSS pixels, so its camera frames the platform inside it. */
+export const boothView = { cy: 0, h: 0 }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */
 export const ride = { on: false, v: 0 }
 /** Movement and trigger input, written by keyboard, mouse, joystick and the item button. */

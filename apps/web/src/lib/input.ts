@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { aiming, equip, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
+import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
 import { cam, input } from './runtime.ts'
 import { get, set, uiBusy } from './store.ts'
+import { openOutfits } from '../ui/Editor.tsx'
 
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'])
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && ((t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range') || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
@@ -22,7 +23,7 @@ export function turn(dx: number, dy: number) {
   cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + dy))
 }
 export const zoom = (f: number) => {
-  if (scoped()) cam.zoom = Math.max(2, Math.min(8, cam.zoom / f))
+  if (scoped()) cam.zoom = Math.max(1.5, Math.min(gunNow()?.scope ?? 2, cam.zoom / f))
   else cam.dist = Math.max(2, Math.min(16, cam.dist * f))
 }
 
@@ -52,9 +53,10 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         else if (!s.phone) useHeld()
       }
       else if (e.code === 'KeyZ') toggleScope()
+      else if (e.code === 'KeyQ') nextGun()
       else if (e.code === 'KeyP') set({ phone: s.phone ? null : 'home', bag: false })
       else if (e.code === 'KeyL') toggleLight()
-      else if (e.code === 'KeyB') set({ bag: !s.bag, phone: null })
+      else if (e.code === 'KeyB') { if (!inMatch(s)) set({ bag: !s.bag, phone: null }) }
       else if (e.code === 'Slash' || e.code === 'Enter' || e.code === 'KeyT') {
         e.preventDefault()
         set({ chatOpen: true })
@@ -64,8 +66,8 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (e.code === 'KeyC') set({ phone: s.phone === 'camera' ? null : 'camera', bag: false })
       else if (e.code === 'KeyN') set({ phone: s.phone === 'messages' ? null : 'messages', bag: false })
       else if (e.code === 'KeyK') set({ phone: s.phone === 'contacts' ? null : 'contacts', bag: false })
-      else if (e.code === 'KeyO') set({ phone: s.phone === 'outfits' ? null : 'outfits', bag: false })
-      else if (e.code === 'KeyG') set({ emotes: !s.emotes })
+      else if (e.code === 'KeyO') openOutfits()
+      else if (e.code === 'KeyG') { if (!inMatch(s)) set({ emotes: !s.emotes }) }
       else if (e.code === 'KeyX') { if (s.hold) equip(s.hold) }
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })

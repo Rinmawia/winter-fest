@@ -1,5 +1,5 @@
 import {
-  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, DEFAULT_LOOK,
+  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, DEFAULT_LOOK,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -26,7 +26,7 @@ export type Modal =
   /** The pet shop and the couple store at the carnival. */
   | { k: 'counter'; shop: 'pets' | 'couple' }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'pets'
-export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets'
+export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery'
 export const UI_SIZES = { small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
@@ -69,6 +69,9 @@ interface State {
   /** Your snaps with answers you have not read. */
   freshReplies: number[]
   snapImgs: Record<number, string | null>
+  /** Photos on the photobooth wall, newest first, and the pictures fetched so far. */
+  wall: WallPhoto[]
+  wallImgs: Record<number, string | null>
   supers: SuperChat[]
   stalls: StallInfo[]
   /** A message from the organisers. */
@@ -134,7 +137,7 @@ interface State {
   /** Pets out with me. */
   pets: PetId[]
   /** The last spin of the wheel, for the wheel to stop on. */
-  spun: { prize: number; coins?: number; item?: ItemId; pet?: PetId; key: number } | null
+  spun: { prize: number; coins?: number; item?: ItemId; pet?: PetId; piece?: string; key: number } | null
   /** What the last carnival game won. */
   won: { item?: ItemId; pet?: PetId; key: number } | null
 }
@@ -156,7 +159,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
   phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: DEFAULT_LOOK }, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, emotes: false, asks: [], offers: [],
-  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
+  wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui', 'small') in UI_SIZES ? loadLocal<UiSize>('ui', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,

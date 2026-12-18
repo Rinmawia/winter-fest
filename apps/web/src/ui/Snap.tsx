@@ -2,6 +2,7 @@ import { CAPTION_MAX, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } fr
 import { useEffect, useRef, useState } from 'react'
 import { toggleLight } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
+import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
@@ -183,7 +184,9 @@ export function Camera() {
     setBlink(true)
     setTimeout(() => {
       setBlink(false)
-      setShot({ full, img: shrink(full) })
+      const img = shrink(full)
+      setShot({ full, img })
+      void addShot(img, 'snap')
       set({ phone: 'edit' })
     }, 140)
   }

@@ -38,6 +38,7 @@ export const WARDROBE = {
     polo: { name: 'Knit polo' }, shoulder: { name: 'Off-shoulder knit' }, stripe: { name: 'Striped knit' }, dots: { name: 'Polka blouse', price: 150, tag: 'With a black ribbon at the neck' }, sequin: { name: 'Sequin top', price: 380, tag: 'Glitters in the dark' },
     flannel: { name: 'Flannel shirt' }, henley: { name: 'Henley' }, jersey: { name: 'Basketball jersey' }, rugby: { name: 'Rugby shirt' }, graphic: { name: 'Graphic tee' },
     letterman: { name: 'Team jersey', price: 240, tag: 'Number 25, the year it all began' },
+    satin: { name: 'Satin shirt' }, cropcard: { name: 'Cropped cardigan' }, argyle: { name: 'Argyle knit' }, fairisle: { name: 'Fair Isle sweater', price: 220, tag: 'Snowflake bands, knitted for the season' },
   }),
   outer: P({
     none: { name: 'None' }, zip: { name: 'Zip hoodie' }, bomber: { name: 'Bomber' }, leather: { name: 'Leather jacket' }, denim: { name: 'Trucker jacket' }, vest: { name: 'Puffer vest' }, puffer: { name: 'Puffer jacket' }, pea: { name: 'Pea coat' },
@@ -45,11 +46,13 @@ export const WARDROBE = {
     fur: { name: 'Plush long coat', price: 750, tag: 'Floor-length, with a glowing sunset collar' }, aurora: { name: 'Aurora puffer', price: 950, tag: 'Lit from inside by the northern lights' },
     parka: { name: 'Parka' }, overshirt: { name: 'Overshirt' }, windbreaker: { name: 'Windbreaker' }, suit: { name: 'Suit jacket' },
     racer: { name: 'Racing jacket', price: 420, tag: 'Stripes on the sleeves and a winter fest crest' },
+    trench: { name: 'Trench coat' }, shearling: { name: 'Shearling jacket', price: 520, tag: 'Suede with a cream fleece collar' }, cropPuffer: { name: 'Cropped puffer' }, faux: { name: 'Faux fur jacket', price: 640, tag: 'Big, soft and impossible to miss' },
   }),
   bottom: P({
     wide: { name: 'Wide jeans' }, baggy: { name: 'Baggy trousers' }, pleat: { name: 'Pleated trousers' }, sweats: { name: 'Sweatpants' }, cargo: { name: 'Cargo trousers' }, slim: { name: 'Slim trousers' }, shorts: { name: 'Shorts' }, mini: { name: 'Pleated mini' },
     maxi: { name: 'Long skirt' }, tartan: { name: 'Tartan skirt', price: 180, tag: 'Two-tone pleats and a silver chain' }, neon: { name: 'Neon track pants', price: 360, tag: 'Light stripes down both sides' },
     chinos: { name: 'Chinos' }, joggers: { name: 'Joggers' }, ripped: { name: 'Ripped jeans' }, cargoShorts: { name: 'Cargo shorts' }, suitPants: { name: 'Suit trousers' },
+    flare: { name: 'Flared jeans' }, satinSkirt: { name: 'Satin midi skirt' }, leather: { name: 'Leather trousers', price: 300, tag: 'Slim, with a soft shine' }, wideSuit: { name: 'Wide-leg trousers' },
   }),
   legs: P({ none: { name: 'None' }, socks: { name: 'Socks' }, knee: { name: 'Knee socks' }, tights: { name: 'Tights' }, warmers: { name: 'Leg warmers' }, plush: { name: 'Plush warmers', price: 220, tag: 'Big fluffy cuffs' } }),
   shoes: P({
@@ -62,12 +65,13 @@ export const WARDROBE = {
     none: { name: 'None' }, cap: { name: 'Cap' }, beanie: { name: 'Beanie' }, pom: { name: 'Pompom beanie' }, bucket: { name: 'Bucket hat' }, wide: { name: 'Wide brim' }, phones: { name: 'Headphones' }, muffs: { name: 'Ear muffs' }, santa: { name: 'Santa hat' },
     antlers: { name: 'Antlers' }, bow: { name: 'Bow headband', price: 160, tag: 'Dotted band with a satin bow' }, ears: { name: 'Neon cat ears', price: 400, tag: 'Two bright outlines, seen from the back row' }, crown: { name: 'Ice crown', price: 900, tag: 'Glowing shards for the royalty of the pit' },
     back: { name: 'Backwards cap' }, flat: { name: 'Flat cap' }, trapper: { name: 'Trapper hat' }, fedora: { name: 'Fedora' }, band: { name: 'Sweatband' },
+    beret: { name: 'Beret' }, flowers: { name: 'Flower crown' }, bunny: { name: 'Bunny ears' }, cowboy: { name: 'Cowboy hat' }, clips: { name: 'Star clips' }, tiara: { name: 'Crystal tiara', price: 600, tag: 'Lit crystals, front and centre' }, halo: { name: 'Halo', price: 700, tag: 'A soft gold ring that glows above you' }, knitband: { name: 'Knit headband' },
   }),
-  glasses: P({ none: { name: 'None' }, round: { name: 'Round' }, square: { name: 'Square' }, shades: { name: 'Shades' }, visor: { name: 'Shield' }, cat: { name: 'Cat eye', price: 140, tag: 'Oversized and pointed' }, star: { name: 'Star glasses', price: 220, tag: 'Two stars, zero subtlety' }, led: { name: 'Light visor', price: 520, tag: 'A bar of light across the eyes' }, aviator: { name: 'Aviators' }, sport: { name: 'Sport shades' } }),
-  neck: P({ none: { name: 'None' }, scarf: { name: 'Scarf' }, choker: { name: 'Choker' }, chain: { name: 'Chain' }, pearls: { name: 'Pearls' }, tied: { name: 'Tied sweater' }, ice: { name: 'Ice chain', price: 420, tag: 'Choker, chain and a glowing pendant' }, tags: { name: 'Dog tags' }, bandana: { name: 'Bandana' }, cuban: { name: 'Thick chain' } }),
-  ears: P({ none: { name: 'None' }, studs: { name: 'Studs' }, hoops: { name: 'Hoops' }, drops: { name: 'Drops' }, flakes: { name: 'Glow flakes', price: 160, tag: 'Tiny lit snowflakes' } }),
-  bag: P({ none: { name: 'None' }, tote: { name: 'Tote' }, shoulder: { name: 'Shoulder bag' }, cross: { name: 'Crossbody' }, pack: { name: 'Backpack' }, bear: { name: 'Bear backpack', price: 340, tag: 'A plush friend who faces backwards' }, sling: { name: 'Sling bag' }, duffel: { name: 'Gym duffel' } }),
-  back: P({ none: { name: 'None' }, wings: { name: 'Paper wings' }, cape: { name: 'Starry cape', price: 560, tag: 'A night sky that follows you' }, lantern: { name: 'Lantern buddy', price: 800, tag: 'Floats beside you and lights the way' }, aurora: { name: 'Aurora wings', price: 1200, tag: 'They move, and the whole pit sees them' } }),
+  glasses: P({ none: { name: 'None' }, round: { name: 'Round' }, square: { name: 'Square' }, shades: { name: 'Shades' }, visor: { name: 'Shield' }, cat: { name: 'Cat eye', price: 140, tag: 'Oversized and pointed' }, star: { name: 'Star glasses', price: 220, tag: 'Two stars, zero subtlety' }, led: { name: 'Light visor', price: 520, tag: 'A bar of light across the eyes' }, aviator: { name: 'Aviators' }, sport: { name: 'Sport shades' }, heart: { name: 'Heart glasses', price: 180, tag: 'Two hearts, rose tinted' }, tinted: { name: 'Tinted rounds' }, goggles: { name: 'Ski goggles' }, slim: { name: 'Slim ovals' } }),
+  neck: P({ none: { name: 'None' }, scarf: { name: 'Scarf' }, choker: { name: 'Choker' }, chain: { name: 'Chain' }, pearls: { name: 'Pearls' }, tied: { name: 'Tied sweater' }, ice: { name: 'Ice chain', price: 420, tag: 'Choker, chain and a glowing pendant' }, tags: { name: 'Dog tags' }, bandana: { name: 'Bandana' }, cuban: { name: 'Thick chain' }, bowtie: { name: 'Bow tie' }, locket: { name: 'Heart locket' }, layered: { name: 'Layered chains' }, ribbon: { name: 'Ribbon choker' }, stole: { name: 'Fur stole', price: 380, tag: 'Wraps your shoulders in soft fur' } }),
+  ears: P({ none: { name: 'None' }, studs: { name: 'Studs' }, hoops: { name: 'Hoops' }, drops: { name: 'Drops' }, flakes: { name: 'Glow flakes', price: 160, tag: 'Tiny lit snowflakes' }, pearls: { name: 'Pearl drops' }, cuff: { name: 'Ear cuffs' }, hearts: { name: 'Heart charms' }, stars: { name: 'Star studs', price: 140, tag: 'Tiny stars that glow' }, chains: { name: 'Chain drops' } }),
+  bag: P({ none: { name: 'None' }, tote: { name: 'Tote' }, shoulder: { name: 'Shoulder bag' }, cross: { name: 'Crossbody' }, pack: { name: 'Backpack' }, bear: { name: 'Bear backpack', price: 340, tag: 'A plush friend who faces backwards' }, sling: { name: 'Sling bag' }, duffel: { name: 'Gym duffel' }, purse: { name: 'Mini handbag' }, quilted: { name: 'Quilted chain bag', price: 260, tag: 'Gold chain and a soft quilt' }, camera: { name: 'Film camera' }, heart: { name: 'Heart bag', price: 220, tag: 'A little heart on a long strap' }, guitar: { name: 'Acoustic guitar', price: 480, tag: 'For the songs after the show' } }),
+  back: P({ none: { name: 'None' }, wings: { name: 'Paper wings' }, cape: { name: 'Starry cape', price: 560, tag: 'A night sky that follows you' }, lantern: { name: 'Lantern buddy', price: 800, tag: 'Floats beside you and lights the way' }, aurora: { name: 'Aurora wings', price: 1200, tag: 'They move, and the whole pit sees them' }, angel: { name: 'Angel wings', price: 900, tag: 'Soft feathers, made for the photo wall' }, board: { name: 'Snowboard' }, balloon: { name: 'Heart balloon', price: 240, tag: 'Floats above you all night' }, bigbow: { name: 'Giant bow' }, fairy: { name: 'Fairy wings', price: 700, tag: 'See-through wings with a soft glow' } }),
 } as const
 export type Slot = keyof typeof WARDROBE
 export type PieceId<S extends Slot = Slot> = Extract<keyof (typeof WARDROBE)[S], string>
@@ -80,21 +84,31 @@ export const COLORS: Partial<Record<Slot, readonly string[]>> = {
 }
 export const HEADS = ['oval', 'round', 'square'] as const
 export type HeadShape = (typeof HEADS)[number]
-/** Height and width sliders go from 0 to this, with the middle as the usual size. */
+/** Body sliders go from 0 to this, with the middle as the usual size. */
 export const BODY_STEPS = 20
+/** How big the whole figure is: from very short (0.66) to very tall (1.34). */
+export const sizeOf = (tall: number | undefined) => 0.66 + (tall ?? 10) * 0.034
+/** Extra width on top of what the clothes are cut for: very thin (0.74) to very round (1.5). */
+export const bulkOf = (wide: number | undefined) => { const w = wide ?? 10; return w < 10 ? 1 - (10 - w) * 0.026 : 1 + (w - 10) * 0.05 }
+/** Head from small (0.8) to big (1.25). */
+export const headScale = (h: number | undefined) => 0.8 + (h ?? 10) * 0.0225
+/** Shoes from small (0.75) to huge (1.45). */
+export const feetOf = (f: number | undefined) => { const v = f ?? 10; return v < 10 ? 1 - (10 - v) * 0.025 : 1 + (v - 10) * 0.045 }
 export type Wear = { [S in Slot]: PieceId<S> }
 export interface AvatarLook extends Wear {
   skin: string
   head: HeadShape
-  /** 0 to BODY_STEPS. */
+  /** 0 to BODY_STEPS, with BODY_STEPS / 2 as the usual size. */
   tall: number
   wide: number
+  headSize: number
+  feet: number
   /** By slot, for the slots that have colors. */
   colors: Partial<Record<Slot, string>>
 }
 
 export const DEFAULT_LOOK: AvatarLook = {
-  skin: SKINS[1], head: 'oval', tall: 10, wide: 10,
+  skin: SKINS[1], head: 'oval', tall: 10, wide: 10, headSize: 10, feet: 10,
   face: 'blush', brows: 'soft', eyes: 'round', lips: 'smile', hair: 'messy', beard: 'none', top: 'tank', outer: 'zip', bottom: 'baggy', legs: 'none', shoes: 'chunky', hat: 'none', glasses: 'none', neck: 'chain', ears: 'hoops', bag: 'none', back: 'none',
   colors: { eyes: EYE_COLORS[0], lips: LIP_COLORS[0], hair: HAIR_COLORS[0], beard: HAIR_COLORS[0], top: TINTS[0], outer: TINTS[18], bottom: TINTS[0], legs: TINTS[3], shoes: TINTS[3], hat: TINTS[0], glasses: TINTS[0], neck: METALS[0], ears: METALS[0], bag: TINTS[6], back: TINTS[3] },
 }
@@ -160,7 +174,7 @@ export function randomLook(rnd: () => number = Math.random): AvatarLook {
   colors.hair = HAIR_COLORS[Math.floor(rnd() * (rnd() < 0.75 ? 5 : HAIR_COLORS.length))]
   colors.beard = colors.hair
   return sanitizeLook({
-    ...wear, skin: pick(SKINS), head: pick(HEADS), tall: Math.round(4 + rnd() * 12), wide: Math.round(4 + rnd() * 12), colors,
+    ...wear, skin: pick(SKINS), head: pick(HEADS), tall: Math.round(4 + rnd() * 12), wide: Math.round(4 + rnd() * 12), headSize: Math.round(8 + rnd() * 4), feet: Math.round(8 + rnd() * 4), colors,
     ...Object.fromEntries((['face', 'brows', 'eyes', 'lips', 'hair', 'ears'] as const).map((s) => [s, pick(free(s))])),
     beard: 'none',
     ...(male && { hair: pick(SHORT_HAIR), beard: rnd() < 0.45 ? pick(free('beard')) : 'none', ears: rnd() < 0.7 ? 'none' : 'studs', face: pick(['plain', 'freckles', 'cold', 'mole']), lips: pick(['smile', 'calm', 'grin', 'smirk']), eyes: pick(['round', 'almond', 'sleepy', 'smile']) }),
@@ -175,7 +189,7 @@ export function sanitizeLook(input: unknown): AvatarLook {
   const step = (x: unknown, old: unknown, map: Record<string, number>) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(BODY_STEPS, Math.round(x))) : (map[old as string] ?? BODY_STEPS / 2))
   // Older looks had three sizes in place of the sliders
   const out = {
-    skin: one<string>(SKINS, v.skin, DEFAULT_LOOK.skin), head: one(HEADS, v.head, 'oval'), tall: step(v.tall, v.height, { short: 4, tall: 16 }), wide: step(v.wide, v.build, { slim: 5, sturdy: 16 }), colors: {},
+    skin: one<string>(SKINS, v.skin, DEFAULT_LOOK.skin), head: one(HEADS, v.head, 'oval'), tall: step(v.tall, v.height, { short: 4, tall: 16 }), wide: step(v.wide, v.build, { slim: 5, sturdy: 16 }), headSize: step(v.headSize, 0, {}), feet: step(v.feet, 0, {}), colors: {},
   } as Record<string, unknown>
   for (const s of SLOTS) {
     // An outfit that leaves a slot out has nothing there
@@ -188,7 +202,7 @@ export function sanitizeLook(input: unknown): AvatarLook {
 /** A look as about 40 characters, so a thousand players fit in one welcome. */
 export function packLook(l: AvatarLook): string {
   const d = (list: readonly string[], v: string | undefined) => Math.max(0, list.indexOf(v ?? '')).toString(36)
-  return d(SKINS, l.skin) + d(HEADS, l.head) + l.tall.toString(36) + l.wide.toString(36) + SLOTS.map((s) => d(Object.keys(WARDROBE[s]), l[s]) + (COLORS[s] ? d(COLORS[s], l.colors[s]) : '')).join('')
+  return d(SKINS, l.skin) + d(HEADS, l.head) + l.tall.toString(36) + l.wide.toString(36) + SLOTS.map((s) => d(Object.keys(WARDROBE[s]), l[s]) + (COLORS[s] ? d(COLORS[s], l.colors[s]) : '')).join('') + l.headSize.toString(36) + l.feet.toString(36)
 }
 export function unpackLook(p: string): AvatarLook {
   let at = 0
@@ -199,5 +213,8 @@ export function unpackLook(p: string): AvatarLook {
     out[s] = Object.keys(WARDROBE[s])[next()]
     if (COLORS[s]) colors[s] = COLORS[s][next()]
   }
+  // Looks packed before head and shoe size have neither
+  out.headSize = next()
+  out.feet = next()
   return sanitizeLook({ ...out, colors })
 }

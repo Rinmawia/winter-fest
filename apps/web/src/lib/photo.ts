@@ -57,56 +57,82 @@ export function shrink(c: HTMLCanvasElement): string {
   return s.toDataURL('image/jpeg', 0.2)
 }
 
-/** Saves a photo with its caption to the device. Phones get their share sheet, which can save to Photos. */
-export async function savePhoto(src: string | HTMLCanvasElement, caption: string) {
+/** Saves a photo, with its caption, straight to the device as a download. No share sheet. */
+export async function savePhoto(src: string | HTMLCanvasElement, caption = '') {
   try {
-    let from: CanvasImageSource
+    let from: HTMLImageElement | HTMLCanvasElement
     if (typeof src === 'string') {
       const img = new Image()
       img.src = src
       await img.decode()
       from = img
     } else from = src
+    const w = from instanceof HTMLImageElement ? from.naturalWidth : from.width
+    const h = from instanceof HTMLImageElement ? from.naturalHeight : from.height
+    // Small copies are drawn back up to full size
+    const k = Math.max(1, W / w)
     const c = document.createElement('canvas')
-    c.width = W
-    c.height = H
+    c.width = Math.round(w * k)
+    c.height = Math.round(h * k)
     const g = c.getContext('2d')!
     g.imageSmoothingQuality = 'high'
-    g.drawImage(from, 0, 0, W, H)
+    g.drawImage(from, 0, 0, c.width, c.height)
     if (caption.trim()) {
       g.font = `500 50px ${FONT}`
-      const lines = wrap(g, caption.trim(), W - 100)
-      const h = lines.length * 64 + 44
-      const y = H * 0.66
+      const lines = wrap(g, caption.trim(), c.width - 100)
+      const bh = lines.length * 64 + 44
+      const y = c.height * 0.66
       g.fillStyle = 'rgba(0,0,0,.6)'
-      g.fillRect(0, y, W, h)
+      g.fillRect(0, y, c.width, bh)
       g.fillStyle = '#ffffff'
       g.textAlign = 'center'
       g.textBaseline = 'middle'
-      lines.forEach((l, i) => g.fillText(l, W / 2, y + 54 + i * 64, W - 60))
+      lines.forEach((l, i) => g.fillText(l, c.width / 2, y + 54 + i * 64, c.width - 60))
     }
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.92))
     if (!blob) throw new Error('no image')
-    const name = `winter-fest-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`
-    const file = new File([blob], name, { type: 'image/jpeg' })
-    if (get().touch && navigator.canShare?.({ files: [file] })) {
-      try {
-        return await navigator.share({ files: [file] })
-      } catch (e) {
-        // Closing the sheet is a choice; anything else falls through to a plain download
-        if ((e as Error).name === 'AbortError') return
-      }
-    }
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = name
+    a.download = `winter-fest-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`
+    a.rel = 'noopener'
     document.body.append(a)
     a.click()
     a.remove()
-    setTimeout(() => URL.revokeObjectURL(a.href), 20_000)
+    setTimeout(() => URL.revokeObjectURL(a.href), 30_000)
     toast('Photo downloaded')
   } catch (e) {
     console.warn('save failed', e)
     toast('Could not save that photo. Try again.')
   }
+}
+
+/** A small square print for the photobooth wall, cut from the middle of the photo. */
+export function wallPrint(c: HTMLCanvasElement, max: number): string {
+  const s = document.createElement('canvas')
+  s.width = s.height = 360
+  const side = Math.min(c.width, c.height)
+  const g = s.getContext('2d')!
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(c, (c.width - side) / 2, (c.height - side) / 2.4, side, side, 0, 0, 360, 360)
+  for (let q = 0.82; q > 0.2; q -= 0.08) {
+    const url = s.toDataURL('image/jpeg', q)
+    if (url.length < max) return url
+  }
+  return s.toDataURL('image/jpeg', 0.2)
+}
+
+/** Any size, as sharp as the snap limit allows. */
+export function shrinkAny(c: HTMLCanvasElement, maxW = 720): string {
+  const k = Math.min(1, maxW / c.width)
+  const s = document.createElement('canvas')
+  s.width = Math.round(c.width * k)
+  s.height = Math.round(c.height * k)
+  const g = s.getContext('2d')!
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(c, 0, 0, s.width, s.height)
+  for (let q = 0.86; q > 0.2; q -= 0.08) {
+    const url = s.toDataURL('image/jpeg', q)
+    if (url.length < SNAP_IMG_MAX) return url
+  }
+  return s.toDataURL('image/jpeg', 0.2)
 }

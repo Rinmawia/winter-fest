@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  AD_CONTACT, AD_HEADLINE, ARCADE, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, COVERS, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  WAR, WISH_BOARD, before, inArena, sanitizeLook, zoneAt,
+  AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_SIZES, POD_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -10,6 +10,7 @@ import logo from '../assets/winterfest.svg'
 import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
 import { type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
+import { send } from '../lib/net.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { parkOffers } from './Park.tsx'
@@ -26,6 +27,11 @@ const garland = (a: V3, b: V3, n: number, sag = 0.7, size = 0.17): Placed[] => A
   return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t] as V3, s: [size, size, size] as V3, c: BULBS[i % BULBS.length] }
 })
 
+const FENCE: [number, number, number, number][] = [
+  ...Array.from({ length: Math.ceil((GROUND.x1 - GROUND.x0) / 6) }, (_, i): [number, number, number, number] => { const a = GROUND.x0 + i * 6; const b = Math.min(GROUND.x1, a + 6); return [(a + b) / 2, GROUND.z1 + 0.3, b - a, 0.08] }),
+  ...Array.from({ length: Math.ceil((FEST.x0 - GROUND.x0) / 6) }, (_, i): [number, number, number, number] => { const a = GROUND.x0 + i * 6; const b = Math.min(FEST.x0, a + 6); return [(a + b) / 2, GROUND.z0 - 0.3, b - a, 0.08] }),
+  [GROUND.x0 - 0.3, 36, 0.08, 90], [GROUND.x1 + 0.3, 36, 0.08, 90],
+]
 export function Ground() {
   const { pines, trunks, posts, bulbs } = useMemo(() => {
     const pines: Placed[] = []
@@ -41,15 +47,18 @@ export function Ground() {
       const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : -12 - out * 0.5
       if (side === 3 && (Math.abs(x) < 36 || inArena(z))) continue
       const h = 6 + ((i * 53) % 8)
-      trunks.push({ at: [x, 0.6, z], s: [0.7, 1.4, 0.7] })
-      for (let k = 0; k < 3; k++) pines.push({ at: [x, 1.2 + h * (0.22 + k * 0.26), z], s: [h * (0.62 - k * 0.15), h * 0.5, h * (0.62 - k * 0.15)], c: ['#123d31', '#184c3c', '#25604c'][k] })
+      const y = hill(x)
+      trunks.push({ at: [x, y + 0.6, z], s: [0.7, 1.4, 0.7] })
+      for (let k = 0; k < 3; k++) pines.push({ at: [x, y + 1.2 + h * (0.22 + k * 0.26), z], s: [h * (0.62 - k * 0.15), h * 0.5, h * (0.62 - k * 0.15)], c: ['#123d31', '#184c3c', '#25604c'][k] })
     }
     const pole = (x: number, z: number, h = 5) => { posts.push({ at: [x, h / 2, z], s: [0.14, h, 0.14] }); return [x, h - 0.1, z] as V3 }
     // Lights across both streets, zigzag over the plaza, and around the wishing tree
     for (const s of [1, -1]) for (let i = 0; i < 7; i++) {
       const z = -7 + i * 9.84
-      bulbs.push(...garland([41.8 * s, 5.2, z], [48.2 * s, 5.2, z], 9, 0.5))
-      if (i < 6) bulbs.push(...garland([48.2 * s, 5.2, z], [41.8 * s, 5.2, z + 9.84], 13, 0.6))
+      // Every string hangs from a post at each side of the street
+      pole(41.6 * s, z, 5.3); pole(48.4 * s, z, 5.3)
+      bulbs.push(...garland([41.6 * s, 5.2, z], [48.4 * s, 5.2, z], 9, 0.5))
+      if (i < 6) bulbs.push(...garland([48.4 * s, 5.2, z], [41.6 * s, 5.2, z + 9.84], 13, 0.6))
     }
     const top = [-26, -15.6, -5.2, 5.2, 15.6, 26].map((x) => pole(x, 52.6))
     const low = [-26, -13.6, -3.4, 7.2, 13.8, 28.6].map((x) => pole(x, 59.4))
@@ -81,7 +90,8 @@ export function Ground() {
       <Many kind="ball" items={bulbs} c="#ffb84d" glow={1} />
       <Bake>
         {/* Fence: open to the wood, closed to feet */}
-        {[[(GROUND.x0 + GROUND.x1) / 2, GROUND.z1 + 0.3, GROUND.x1 - GROUND.x0, 0.08], [(GROUND.x0 + FEST.x0) / 2, GROUND.z0 - 0.3, FEST.x0 - GROUND.x0, 0.08], [GROUND.x0 - 0.3, 36, 0.08, 90], [GROUND.x1 + 0.3, 36, 0.08, 90]].map(([x, z, fw, fd]) => [0.5, 1.05].map((y) => <Box key={`${x}${z}${y}`} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />))}
+        {/* Fence: open to the wood, closed to feet. In short lengths, so it follows the slope up to the carnival */}
+        {FENCE.map(([x, z, fw, fd], k) => <group key={k} position-y={hill(x)}>{[0.5, 1.05].map((y) => <Box key={y} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />)}<Box s={[0.14, 1.25, 0.14]} at={[x - fw / 2, 0.62, z]} c="#5a3c2a" /></group>)}
         <Gate />
       </Bake>
     </group>
@@ -102,7 +112,7 @@ function Gate() {
 /** Light poles. One that would stand between the camera and the player steps aside. */
 function Posts({ at }: { at: Placed[] }) {
   const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 4.2, 8), new THREE.MeshLambertMaterial({ color: '#3a475a' }), at.length)
+    const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, 1, 8), new THREE.MeshLambertMaterial({ color: '#3a475a' }), at.length)
     m.frustumCulled = false
     return m
   }, [at])
@@ -112,10 +122,12 @@ function Posts({ at }: { at: Placed[] }) {
     const dx = me.pos.x - c.x
     const dz = me.pos.z - c.z
     const len = dx * dx + dz * dz || 1
-    at.forEach(({ at: [x, y, z] }, i) => {
+    at.forEach(({ at: [x, y, z], s: [, h] }, i) => {
       const t = THREE.MathUtils.clamp(((x - c.x) * dx + (z - c.z) * dz) / len, 0, 1)
       o.position.set(x, y, z)
-      o.scale.setScalar(Math.hypot(c.x + dx * t - x, c.z + dz * t - z) > 0.9 ? 1 : 0)
+      // A post between the camera and you gets out of the way
+      const k = Math.hypot(c.x + dx * t - x, c.z + dz * t - z) > 0.9 ? 1 : 0
+      o.scale.set(k, h * k || 0.0001, k)
       o.updateMatrix()
       mesh.setMatrixAt(i, o.matrix)
     })
@@ -546,9 +558,10 @@ export function Photobooth() {
     const zi = PHOTO.z1 - PHOTO.wall
     for (let i = 0; i <= 40; i++) lights.push({ at: [PHOTO.x0 + (w * i) / 40, PHOTO.h + 0.15, PHOTO.z1 - PHOTO.wall - 0.1], s: [0.26, 0.26, 0.26], c: '#ffe2a6' })
     for (const x of [PHOTO.x0 + PHOTO.wall + 0.1, PHOTO.x1 - PHOTO.wall - 0.1]) for (let i = 0; i <= 20; i++) lights.push({ at: [x, PHOTO.h + 0.15, PHOTO.z0 + ((d - 1) * i) / 20], s: [0.26, 0.26, 0.26], c: '#ffe2a6' })
-    // Presents stacked up the east wall
+    // Presents along the east wall
     const C = ['#c83313', '#e9a93a', '#0f5a44', '#f6f4ee', '#2c6fa8', '#8a3b6b']
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) gifts.push({ at: [PHOTO.x1 - PHOTO.wall - 0.25, 0.62 + j * 1.22, PHOTO.z0 + 1 + i * 1.34], s: [0.5, 1.16, 1.28], c: C[(i * 5 + j * 2) % 6] }, { at: [PHOTO.x1 - PHOTO.wall - 0.27, 0.62 + j * 1.22, PHOTO.z0 + 1 + i * 1.34], s: [0.52, 1.18, 0.2], c: C[(i * 5 + j * 2 + 3) % 6] })
+    // One row of presents along the bottom; the photo wall hangs above them
+    for (let j = 0; j < 1; j++) for (let i = 0; i < 12; i++) gifts.push({ at: [PHOTO.x1 - PHOTO.wall - 0.25, 0.62 + j * 1.22, PHOTO.z0 + 1 + i * 1.34], s: [0.5, 1.16, 1.28], c: C[(i * 5 + j * 2) % 6] }, { at: [PHOTO.x1 - PHOTO.wall - 0.27, 0.62 + j * 1.22, PHOTO.z0 + 1 + i * 1.34], s: [0.52, 1.18, 0.2], c: C[(i * 5 + j * 2 + 3) % 6] })
     // A frame of light to stand in
     const hex = Array.from({ length: 7 }, (_, i): V3 => [cx + Math.sin((i * Math.PI) / 3 + Math.PI / 6) * 2.4, 2.3 + Math.cos((i * Math.PI) / 3 + Math.PI / 6) * 2.4, zi - 3.4])
     for (let i = 0; i < 6; i++) bars.push([hex[i], hex[i + 1], 0.12])
@@ -590,7 +603,7 @@ export function Photobooth() {
         <Box s={[PHOTO.wall, PHOTO.h, d]} at={[PHOTO.x1 - PHOTO.wall / 2, PHOTO.h / 2, cz]} c="#0f372e" />
         <Box s={[w, PHOTO.h, PHOTO.wall]} at={[cx, PHOTO.h / 2, PHOTO.z1 - PHOTO.wall / 2]} c="#b32a10" glow={0.12} />
         {/* Where to stand */}
-        {[[cx, PHOTO.z1 - 5], [PHOTO.x0 + 4.4, cz], [PHOTO.x1 - 4.4, cz]].map(([x, z]) => <Cyl key={x} s={[2.6, 0.05, 2.6]} at={[x, 0.06, z]} c="#f0c24b" glow={0.4} />)}
+        {[[PHOTO.x0 + 4.4, cz]].map(([x, z]) => <Cyl key={x} s={[2.6, 0.05, 2.6]} at={[x, 0.06, z]} c="#f0c24b" glow={0.4} />)}
         {[cx - 8.4, cx + 8.4].map((x) => <group key={x}>{Array.from({ length: 8 }, (_, i) => <Cyl key={i} s={[0.5, 0.5, 0.5]} at={[x, 0.25 + i * 0.5, PHOTO.z1 - 2.1]} c={i % 2 ? '#f6f4ee' : '#c83313'} glow={0.15} />)}<Ball s={[1.1, 1.1, 1.1]} at={[x, 4.4, PHOTO.z1 - 2.1]} c="#ffe9c2" glow={0.8} /></group>)}
       </Bake>
       <Bars items={bars} c="#fff3cf" />
@@ -600,33 +613,192 @@ export function Photobooth() {
       <Picture url={logo} w={5} h={3.75} at={[cx, 2.55, PHOTO.z1 - PHOTO.wall - 0.05]} ry={Math.PI} />
       {[-11.6, 11.6].map((x) => <Picture key={x} url={tlangmi} w={3.4} h={1.94} at={[cx + x, 2.5, PHOTO.z1 - PHOTO.wall - 0.05]} ry={Math.PI} />)}
       <Sign text="Photobooth" w={6.4} h={1.3} bg="#0f372e" fg="#fff6bd" at={[cx, 5.9, PHOTO.z1 - 0.5]} ry={Math.PI} />
+      <BoothStage />
+      <PhotoWall />
     </group>
   )
 }
 
-/** Gel Blaster War, behind the stage. */
+/** The official photo platform, and the booth camera on its tripod with a ring light. */
+function BoothStage() {
+  const { bulbs, legs } = useMemo(() => {
+    const bulbs: Placed[] = []
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; bulbs.push({ at: [BOOTH_SPOT.x + Math.cos(a) * 1.72, 0.16, BOOTH_SPOT.z + Math.sin(a) * 1.72], s: [0.12, 0.12, 0.12], c: i % 2 ? '#ffd9a0' : '#ff9ad5' }) }
+    const ring: Placed[] = []
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; ring.push({ at: [BOOTH_CAM.x + Math.cos(a) * 0.42, BOOTH_CAM.y + Math.sin(a) * 0.42, BOOTH_CAM.z - 0.08], s: [0.09, 0.09, 0.09], c: '#fff6e0' }) }
+    const top: V3 = [BOOTH_CAM.x, BOOTH_CAM.y - 0.2, BOOTH_CAM.z - 0.2]
+    const legs: Bar[] = [0, 1, 2].map((i) => { const a = (i / 3) * Math.PI * 2 + 0.5; return [top, [BOOTH_CAM.x + Math.cos(a) * 0.55, 0, BOOTH_CAM.z - 0.2 + Math.sin(a) * 0.55], 0.035] })
+    return { bulbs: [...bulbs, ...ring], legs }
+  }, [])
+  return (
+    <group>
+      <Bake>
+        <Cyl s={[3.5, 0.14, 3.5]} at={[BOOTH_SPOT.x, 0.07, BOOTH_SPOT.z]} c="#f6efe4" />
+        <Cyl s={[3.1, 0.02, 3.1]} at={[BOOTH_SPOT.x, 0.15, BOOTH_SPOT.z]} c="#c2304f" />
+        <Cyl s={[2.3, 0.025, 2.3]} at={[BOOTH_SPOT.x, 0.155, BOOTH_SPOT.z]} c="#f2c14e" glow={0.35} />
+        <Box s={[0.34, 0.26, 0.24]} at={[BOOTH_CAM.x, BOOTH_CAM.y - 0.05, BOOTH_CAM.z - 0.2]} c="#1b2230" />
+        <Cyl s={[0.17, 0.16, 0.17]} at={[BOOTH_CAM.x, BOOTH_CAM.y - 0.05, BOOTH_CAM.z - 0.04]} rotation-x={Math.PI / 2} c="#0b0e14" />
+      </Bake>
+      <Bars items={legs} c="#2a3242" />
+      <Many kind="ball" items={bulbs} c="#fff6e0" glow={1.1} />
+      <Sign text="Official photo" w={2.2} h={0.5} bg="#c2304f" fg="#fff6e0" at={[BOOTH_SPOT.x - 2.6, 1.1, BOOTH_CAM.z + 0.6]} ry={Math.PI * 0.85} />
+      <Box s={[0.08, 0.9, 0.08]} at={[BOOTH_SPOT.x - 2.6, 0.45, BOOTH_CAM.z + 0.66]} c="#2a3242" />
+    </group>
+  )
+}
+
+/** A polaroid card for one hung photo: the picture once it has loaded, and who hung it. */
+function printTexture(name: string, img?: HTMLImageElement) {
+  const { g, tex } = makeCanvas(256, 300)
+  g.fillStyle = '#fbf8f1'
+  g.fillRect(0, 0, 256, 300)
+  if (img) g.drawImage(img, 14, 14, 228, 228)
+  else { g.fillStyle = '#d9d2c4'; g.fillRect(14, 14, 228, 228) }
+  g.fillStyle = '#2b2b38'
+  g.font = `italic 600 22px ${FONT}`
+  g.textAlign = 'center'
+  g.fillText(name.slice(0, 18), 128, 276, 230)
+  tex.needsUpdate = true
+  return tex
+}
+function Print({ w, img, at, tilt }: { w: WallPhoto; img: string | null | undefined; at: V3; tilt: number }) {
+  const [tex, setTex] = useState(() => printTexture(w.name))
+  useEffect(() => {
+    if (!img) return
+    const i = new Image()
+    let live = true
+    i.onload = () => { if (live) setTex((old) => { old.dispose(); return printTexture(w.name, i) }) }
+    i.src = img
+    return () => { live = false }
+  }, [img, w.name])
+  useEffect(() => () => tex.dispose(), [tex])
+  return (
+    <mesh position={at} rotation={[0, -Math.PI / 2, tilt]}>
+      <planeGeometry args={[1.04, 1.22]} />
+      <meshBasicMaterial map={tex} toneMapped={false} />
+    </mesh>
+  )
+}
+/** Photos people hung up, pegged to strings of fairy lights on the gift wall. Pictures load once you walk in. */
+function PhotoWall() {
+  const wall = useStore((s) => s.wall)
+  const imgs = useStore((s) => s.wallImgs)
+  const zone = useStore((s) => s.zone)
+  useEffect(() => {
+    if (zone !== 'photo') return
+    for (const w of wall) if (!(w.id in imgs)) send({ t: 'wallGet', id: w.id })
+  }, [zone, wall, imgs])
+  const W = PHOTO_WALL
+  const x = W.x + 0.55
+  const dz = (W.z1 - W.z0) / (W.cols - 1)
+  const dy = (W.y1 - W.y0) / (W.rows - 1)
+  const { strings, bulbs } = useMemo(() => {
+    const strings: Bar[] = []
+    const bulbs: Placed[] = []
+    for (let r = 0; r < W.rows; r++) {
+      const y = W.y1 - r * dy + 0.64
+      strings.push([[x - 0.03, y, W.z0 - 0.7], [x - 0.03, y, W.z1 + 0.7], 0.012])
+      for (let i = 0; i <= 26; i++) bulbs.push({ at: [x - 0.06, y - 0.04, W.z0 - 0.6 + ((W.z1 - W.z0 + 1.2) * i) / 26], s: [0.07, 0.07, 0.07], c: ['#ffd9a0', '#ff9ad5', '#9fe8ff'][i % 3] })
+    }
+    return { strings, bulbs }
+  }, [])
+  return (
+    <group>
+      <Box s={[0.04, W.y1 - W.y0 + 1.8, W.z1 - W.z0 + 2]} at={[x + 0.01, (W.y0 + W.y1) / 2 + 0.25, (W.z0 + W.z1) / 2]} c="#9a6b48" />
+      <Sign text="Photo wall" w={2.4} h={0.5} bg="#5a3a2a" fg="#ffe2a6" at={[x - 0.02, W.y1 + 0.95, (W.z0 + W.z1) / 2]} ry={-Math.PI / 2} />
+      <Bars items={strings} c="#e8dcc0" />
+      <Many kind="ball" items={bulbs} c="#ffd9a0" glow={1} />
+      {wall.slice(0, W.cols * W.rows).map((w, i) => {
+        const col = i % W.cols
+        const row = Math.floor(i / W.cols)
+        return <Print key={w.id} w={w} img={imgs[w.id]} at={[x - 0.03, W.y1 - row * dy, W.z1 - col * dz]} tilt={((w.id * 7) % 9 - 4) * 0.012} />
+      })}
+    </group>
+  )
+}
+
+const COVER_LOOK: Record<Cover['kind'], [string, number]> = {
+  wall: ['#2f6a5c', 0.04], crate: ['#9a6a3c', 0], deck: ['#3e5f7a', 0.03], step: ['#55758f', 0.03], stall: ['#7a3b5c', 0.06], ice: ['#9fdcff', 0.22], bridge: ['#6fa9cf', 0.12], rail: ['#dff6ff', 0.5],
+}
+/** One cover block, colored by what it is, with a bright edge on top so it reads in the dark. */
+function CoverBlock({ c, tint }: { c: Cover; tint: string }) {
+  const [col, glow] = COVER_LOOK[c.kind]
+  const bottom = c.bottom ?? 0
+  const s: V3 = [c.x1 - c.x0, c.top - bottom, c.z1 - c.z0]
+  const color = c.kind === 'wall' || c.kind === 'deck' ? blend(col, tint, 0.25) : col
+  return (
+    <group position={[(c.x0 + c.x1) / 2, bottom + s[1] / 2, (c.z0 + c.z1) / 2]}>
+      <Box s={s} c={color} glow={glow} />
+      {c.kind !== 'rail' && c.kind !== 'step' && <Box s={[s[0] + 0.05, 0.08, s[2] + 0.05]} at={[0, s[1] / 2 - 0.16, 0]} c={c.kind === 'crate' ? '#c9935a' : c.kind === 'ice' ? '#e8f8ff' : tint} glow={c.kind === 'crate' ? 0 : 0.9} />}
+      {c.kind === 'crate' && <Box s={[s[0] + 0.02, 0.1, s[2] + 0.02]} at={[0, 0, 0]} c="#6b4526" />}
+      {c.kind === 'stall' && <Box s={[s[0] + 0.3, 0.12, s[2] + 0.3]} at={[0, s[1] / 2 + 0.06, 0]} c="#ffd166" glow={0.5} />}
+    </group>
+  )
+}
+/** Gel Blaster War, behind the stage, on the map the match is played on. */
 export function Arena() {
   const w = ARENA.x1 - ARENA.x0
   const d = ARENA.z1 - ARENA.z0
   const cz = (ARENA.z0 + ARENA.z1) / 2
   const here = useStore((s) => s.zone === 'arena')
+  const n = useStore((s) => s.war.map)
+  const map = ARENA_MAPS[n] ?? ARENA_MAPS[0]
   return (
     <group visible={here}>
-      <Flat x={0} z={cz} w={w} d={d} y={0} c="#1c3b39" />
-      {TEAMS.map((t) => <Flat key={t.name} x={t.x * 0.88} z={cz} w={11} d={d} y={0.01} c={t.x < 0 ? '#1f5a52' : '#5a3322'} />)}
+      <Flat x={0} z={cz} w={w} d={d} y={0} c={map.floor[0]} />
+      {TEAMS.map((t) => <Flat key={t.name} x={t.x * 0.88} z={cz} w={11} d={d} y={0.01} c={blend(map.floor[1], t.color, 0.18)} />)}
       <Flat x={0} z={cz} w={0.3} d={d} y={0.02} c="#dfe8ee" />
-      <Bake>
+      <Bake k={`arena${n}`}>
         {[[0, ARENA.z0 - 0.3, w + 1.2, 0.6], [0, ARENA.z1 + 0.3, w + 1.2, 0.6]].map(([x, z, bw, bd]) => <Box key={z} s={[bw, 4.4, bd]} at={[x, 2.2, z]} c="#0f372e" />)}
         {TEAMS.map((t) => <group key={t.name}><Box s={[0.6, 4.4, d]} at={[Math.sign(t.x) * (ARENA.x1 + 0.3), 2.2, cz]} c={blend(t.color, '#0f1d1a', 0.55)} /><Box s={[0.1, 0.18, d]} at={[Math.sign(t.x) * (ARENA.x1 - 0.02), 3.4, cz]} c={t.color} glow={1} /></group>)}
-        {COVERS.map((c, i) => {
-          const side = c.x0 + c.x1 < -1 ? TEAMS[0].color : c.x0 + c.x1 > 1 ? TEAMS[1].color : '#f0c24b'
-          const s: V3 = [c.x1 - c.x0, c.top, c.z1 - c.z0]
-          return <group key={i} position={[(c.x0 + c.x1) / 2, c.top / 2, (c.z0 + c.z1) / 2]}><Box s={s} c={blend(side, '#ffffff', 0.12)} glow={0.06} /><Box s={[s[0] + 0.06, 0.24, s[2] + 0.06]} at={[0, s[1] / 2 - 0.4, 0]} c="#f6f4ee" /></group>
+        {map.covers.map((c, i) => {
+          const mid = (c.x0 + c.x1) / 2
+          return <CoverBlock key={i} c={c} tint={mid < -1 ? TEAMS[0].color : mid > 1 ? TEAMS[1].color : '#f0c24b'} />
         })}
         {[[-24, -65], [24, -65], [-24, -31], [24, -31]].map(([x, z]) => <group key={`${x}${z}`}><Box s={[0.3, 9, 0.3]} at={[x, 4.5, z]} c="#3a475a" /><Box s={[1.8, 0.9, 0.3]} at={[x, 9, z]} c="#f4f8ff" glow={1} /></group>)}
       </Bake>
       {TEAMS.map((t) => <Sign key={t.name} text={`Team ${t.name}`} w={9} h={1.7} bg="#0c211c" fg={t.color} at={[Math.sign(t.x) * (ARENA.x1 - 0.05), 2.2, cz]} ry={-Math.sign(t.x) * (Math.PI / 2)} />)}
+      <Sign text={map.name} w={8} h={1.4} bg="#0c211c" fg="#fff6bd" at={[0, 3.2, ARENA.z0 + 0.05]} />
       <Picture url={logo} w={4} h={3} at={[0, 2.3, ARENA.z1 - 0.05]} ry={Math.PI} />
+    </group>
+  )
+}
+
+/** The sign-up pods by the arcade, from one place to five. Friends on the same pod play on the same team. */
+export const PODS = POD_SIZES.map((n, i) => ({ n, x: [16.5, 20.4, 24.8, 29.6, 34.8][i], z: 65.5, r: [0.7, 0.95, 1.15, 1.35, 1.55][i] }))
+export function Pods() {
+  const party = useStore((s) => s.war.party)
+  const queue = useStore((s) => s.war.queue)
+  const t = useRef(0)
+  const rings = useRef<THREE.Group>(null!)
+  useFrame((_, dt) => {
+    t.current += dt
+    rings.current?.children.forEach((g, i) => { g.rotation.y = t.current * (0.4 + i * 0.08) })
+  })
+  return (
+    <group>
+      <Bake k="pods">
+        {PODS.map((p, i) => (
+          <group key={i} position={[p.x, 0, p.z]}>
+            <Cyl s={[p.r * 2 + 0.3, 0.12, p.r * 2 + 0.3]} at={[0, 0.06, 0]} c="#1b2533" />
+            <Cyl s={[p.r * 2, 0.06, p.r * 2]} at={[0, 0.14, 0]} c="#24405a" glow={0.15} />
+            <Box s={[0.12, 2.6, 0.12]} at={[0, 1.3, -p.r - 0.35]} c="#3a475a" />
+          </group>
+        ))}
+      </Bake>
+      <group ref={rings}>
+        {PODS.map((p, i) => (
+          <group key={i} position={[p.x, 0.19, p.z]}>
+            {Array.from({ length: p.n }, (_, k) => {
+              const a = (k / p.n) * Math.PI * 2
+              const taken = queue.filter((id) => party[id]?.startsWith(`${i}:`)).length > k
+              return <mesh key={k} position={[Math.cos(a) * p.r * 0.62, 0, Math.sin(a) * p.r * 0.62]} rotation-x={-Math.PI / 2}><circleGeometry args={[0.16, 20]} /><meshBasicMaterial color={taken ? '#ff7a3d' : '#4fe3c1'} toneMapped={false} /></mesh>
+            })}
+            <mesh rotation-x={-Math.PI / 2}><ringGeometry args={[p.r - 0.07, p.r, 48]} /><meshBasicMaterial color="#4fe3c1" toneMapped={false} /></mesh>
+          </group>
+        ))}
+      </group>
+      {PODS.map((p, i) => <Sign key={i} text={POD_NAMES[i]} w={1.8} h={0.42} bg="#0c211c" fg="#4fe3c1" at={[p.x, 2.75, p.z - p.r - 0.28]} />)}
     </group>
   )
 }
@@ -720,9 +892,20 @@ export function Proximity() {
         carnivalOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
+        PODS.forEach((p, i) => {
+          if (Math.hypot(p.x - x, p.z - z) > p.r) return
+          const inLine = s.war.queue.includes(s.myId)
+          offer(p.x, p.z, p.r + 0.01, `pod${i}${inLine}`, inLine ? 'Leave the match line' : `Join Gel Blaster War with this ${POD_NAMES[i].toLowerCase()}`, () => {
+            send({ t: 'war', ...(inLine ? { on: false } : { on: true, pod: i }) })
+            if (!inLine) toast(p.n > 1 ? `In line. Friends who join from this pod play on your team.` : 'In line for the next match.')
+          })
+        })
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
         offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }))
-        if (zone === 'photo') offer(x, z, 1, 'photo', 'Take a photo', () => set({ phone: 'camera', bag: false }))
+        const onStage = Math.hypot(BOOTH_SPOT.x - x, BOOTH_SPOT.z - z) < BOOTH_SPOT.r
+        if (zone === 'photo' && !onStage) offer(x, z, 1, 'photo', 'Take a photo', () => set({ phone: 'camera', bag: false }))
+        if (onStage) offer(x, z, 1, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
+        else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
         for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }))
       }
     }

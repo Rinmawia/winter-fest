@@ -1,4 +1,4 @@
-import { type AvatarLook, type Slot, packLook } from '@winter-fest/shared'
+import { type AvatarLook, type Slot, feetOf, packLook } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { Clay, HEAD, type P3, blend, curve, fine, rad, shade, shape, skull } from './clay.ts'
 
@@ -234,6 +234,38 @@ const TOPS: Record<string, Build> = {
     const z = front(f, 1.08, 0.044)
     f.p.torso.rope([[0.08, 1.13, z], [0.1, 1.02, z], [0.115, 1.08, z], [0.13, 1.02, z], [0.15, 1.13, z]], 0.012, WHITE, { flat: 0.6 })
   },
+  satin: (f, c) => {
+    const sheen = (x: number, y: number) => blend(c, '#ffffff', 0.04 + 0.16 * Math.max(0, Math.sin(x * 26 + y * 9)))
+    wrap(f, sheen, { low: 0.79, t: 0.02, flare: 0.01, rows: 12 }); sleeve(f, c, { t: 0.02, puff: 0.012, cuff: shade(c, 0.08) })
+    for (const s of [1, -1]) f.p.torso.rope([[0.02 * s, 1.275, -0.062], [0.074 * s, 1.27, 0.01], [0.05 * s, 1.205, 0.098]], 0.026, shade(c, 0.1), { flat: 0.3 })
+    buttons(f, blend(c, '#ffffff', 0.5), [1.16, 1.06, 0.96, 0.86], 0, (y) => front(f, y, 0.022))
+  },
+  cropcard: (f, c) => {
+    TOPS.tank(f, WHITE)
+    const rib = (_x: number, y: number) => (Math.sin(y * 210) > 0 ? c : shade(c, -0.06))
+    const r = wrap(f, rib, { top: 1.24, low: 0.98, t: 0.034, gap: 0.3, rows: 16 }); f.p.torso.turn([[r, 0.99], [r - 0.006, 0.965]], shade(c, -0.08), { sz: D, gap: 0.3 })
+    edges(f, shade(c, -0.08), { gap: 0.3, t: 0.034, low: 0.975, w: 0.011 })
+    sleeve(f, c, { t: 0.03, puff: 0.03, cuff: shade(c, -0.08) })
+    buttons(f, '#f3ece2', [1.14, 1.07, 1.0], 0.05, (y) => front(f, y, 0.04))
+  },
+  argyle: (f, c) => {
+    const dia = (x: number, y: number) => { const a = (Math.abs(((x * 14 + 100) % 2) - 1) + Math.abs(((y * 9 + 100) % 2) - 1)); return a < 0.55 ? shade(c, -0.22) : a > 1.7 ? blend(c, WHITE, 0.55) : c }
+    const r = wrap(f, dia, { low: 0.8, t: 0.03, rows: 30 }); hem(f, shade(c, -0.15), r, 0.795)
+    sleeve(f, c, { t: 0.022, puff: 0.012, cuff: shade(c, -0.15) })
+    f.p.torso.rope([[0.08, 1.262, 0.06], [0, 1.16, 0.122], [-0.08, 1.262, 0.06]], 0.012, shade(c, -0.15))
+    for (const s of [1, -1]) f.p.torso.rope([[0.02 * s, 1.275, -0.06], [0.07 * s, 1.27, 0.01], [0.035 * s, 1.235, 0.09]], 0.02, WHITE, { flat: 0.35 })
+  },
+  fairisle: (f, c) => {
+    const band = (x: number, y: number) => {
+      const k = Math.floor((y - 0.78) * 40)
+      if (k === 13 || k === 19) return WHITE
+      if (k >= 14 && k <= 18) return Math.sin(x * 120) * Math.sin(y * 260) > 0.2 ? WHITE : shade(c, -0.25)
+      return c
+    }
+    const r = wrap(f, band, { low: 0.8, t: 0.044, rows: 40 }); hem(f, WHITE, r, 0.796, 0.016)
+    sleeve(f, c, { t: 0.03, puff: 0.026, cuff: WHITE })
+    f.p.torso.turn([[0.066, 1.33], [0.074, 1.3], [0.086, 1.262]], WHITE, { seg: 18 })
+  },
 }
 
 const OUTERS: Record<string, Build> = {
@@ -387,6 +419,30 @@ const OUTERS: Record<string, Build> = {
       a.blob([0.05, 0.05, 0.03], shade(c, -0.2), { e: 0.5, at: [0.02, -0.02, 0], mirror })
     })
   },
+  trench: (f, c) => {
+    wrap(f, c, { top: 1.245, low: 0.73, t: 0.05, flare: 0.016, gap: 0.42 })
+    lapels(f, shade(c, -0.04), 0.052, { down: 0.95, w: 0.06, gap: 0.46 })
+    tails(f, c, { t: 0.06, low: -0.5, flare: 0.085, gap: 0.42 })
+    sleeve(f, c, { t: 0.032, puff: 0.014, cuff: shade(c, -0.1) })
+    f.p.torso.ring(body(f, 0.9) + 0.062, 0.014, shade(c, -0.08), { sz: D + 0.06, at: [0, 0.9, 0], scale: [1, 1.7, 1] })
+    f.p.torso.blob([0.03, 0.022, 0.008], shade(c, -0.25), { e: 0.4, at: [0.05, 0.9, front(f, 0.9, 0.074)] })
+    f.p.torso.rope([[0.05, 0.89, front(f, 0.89, 0.076)], [0.07, 0.8, front(f, 0.8, 0.08)], [0.08, 0.72, front(f, 0.72, 0.07)]], 0.011, shade(c, -0.08), { flat: 0.4 })
+    for (const s of [1, -1]) buttons(f, shade(c, -0.4), [1.12, 1.02], 0.1 * s, (y) => front(f, y, 0.056))
+  },
+  shearling: (f, c) => {
+    const fleece = (x: number, y: number) => (Math.sin(x * 320 + y * 180) * Math.sin(y * 300) > 0 ? '#f1e6d2' : '#dccbb0')
+    const r = wrap(f, c, { top: 1.245, low: 0.85, t: 0.064, gap: 0.36 }); f.p.torso.turn([[r + 0.004, 0.865], [r - 0.006, 0.83]], fleece, { sz: D, gap: 0.36 })
+    edges(f, '#e9dcc4', { gap: 0.36, t: 0.064, low: 0.84, w: 0.022 })
+    lapels(f, fleece(0, 0), 0.07, { down: 1.0, w: 0.07, gap: 0.42 })
+    sleeve(f, c, { t: 0.044, puff: 0.02, cuff: '#e9dcc4' })
+  },
+  cropPuffer: (f, c) => { quilt(f, c, { gap: 0.1, low: 0.98, n: 3 }); pads(f, c, 4, 0.36, 0.05); f.p.torso.ring(0.096, 0.038, shade(c, 0.05), { at: [0, 1.27, -0.006], rot: [0.14, 0, 0] }); edges(f, shade(c, -0.25), { gap: 0.1, t: 0.054, low: 0.99, w: 0.008 }) },
+  faux: (f, c) => {
+    const fur = (x: number, y: number, z: number) => (Math.sin(x * 260 + z * 200) * Math.sin(y * 240) > 0 ? c : shade(c, 0.12))
+    const r = wrap(f, fur, { top: 1.25, low: 0.82, t: 0.08, gap: 0.3, rows: 20, flare: 0.02 }); f.p.torso.turn([[r + 0.006, 0.835], [r - 0.01, 0.8]], shade(c, 0.1), { sz: D, gap: 0.3 })
+    f.p.torso.ring(0.1, 0.045, shade(c, 0.1), { at: [0, 1.27, -0.01], rot: [0.12, 0, 0] })
+    arms(f, (a, mirror) => { const w = 0.048 * f.girth + 0.06; a.turn([[0.01, 0.07], [w, 0.03], [w + 0.012, -0.15], [w + 0.01, -0.32], [w, -0.41]], fur, { seg: 16, mirror, rows: 12 }) })
+  },
 }
 
 const HIPS = (f: Fit, c: string | ((x: number, y: number, z: number) => string), t: number, top = 0.9, low = 0.68) => {
@@ -477,6 +533,23 @@ const BOTTOMS: Record<string, Build> = {
   suitPants: (f, c) => {
     HIPS(f, c, 0.014); belt(f, NAVY, SILVER); trousers(f, c, [0.09, 0.084, 0.078], { low: -0.67 })
     legs(f, (l, mirror) => l.rope([[0.004, 0.02, 0.092], [0.004, -0.3, 0.088], [0.004, -0.66, 0.08]], 0.004, shade(c, 0.12), { mirror }))
+  },
+  flare: (f, c) => {
+    const wash = (_x: number, y: number, z: number) => blend(c, '#dfe8f2', z > 0.03 ? 0.2 * Math.exp(-(((y + 0.2) / 0.2) ** 2)) : 0)
+    HIPS(f, c, 0.014); belt(f, '#3a2620', '#c9a24a'); trousers(f, wash, [0.088, 0.07, 0.122], { low: -0.7 })
+  },
+  satinSkirt: (f, c) => {
+    const sheen = (x: number, y: number) => blend(c, '#ffffff', 0.05 + 0.14 * Math.max(0, Math.sin(x * 30 + y * 6)))
+    HIPS(f, c, 0.01); tails(f, sheen, { t: 0.018, low: -0.4, flare: 0.04, top: 0.08 })
+    f.p.torso.ring(body(f, 0.89) + 0.004, 0.008, shade(c, -0.1), { sz: D + 0.02, at: [0, 0.89, 0], scale: [1, 1.5, 1] })
+  },
+  leather: (f, c) => {
+    const sh = (_x: number, y: number) => blend(c, '#ffffff', 0.04 + 0.1 * Math.max(0, Math.sin(y * 40)))
+    HIPS(f, sh, 0.012); belt(f, NAVY, SILVER); const boot = SHAFT[f.shoes]; trousers(f, sh, boot ? [0.088, 0.066, 0.056] : [0.088, 0.07, 0.062], { low: boot ? boot - 0.02 : -0.67 })
+  },
+  wideSuit: (f, c) => {
+    HIPS(f, c, 0.02); belt(f, shade(c, -0.3), '#c9a24a', 0.9); trousers(f, c, [0.104, 0.118, 0.13], { low: -0.7 })
+    legs(f, (l, mirror) => l.rope([[0.004, 0.02, 0.104], [0.004, -0.3, 0.118], [0.004, -0.69, 0.13]], 0.004, shade(c, 0.12), { mirror }))
   },
 }
 
@@ -894,6 +967,64 @@ const HATS: Record<string, Build> = {
     h.ring(0.252, 0.018, shade(c, -0.45), { at: [0, HEAD.up + 0.152, 0], sz: 0.96, seg: 30 })
   },
   band: (f, c) => { f.p.head.surf(36, 3, (u, v) => skull(u * 360, 52 + v * 10, 0.03 + 0.005 * Math.sin(v * Math.PI)), (_x, y) => (Math.abs(y - (HEAD.up + 0.14)) < 0.006 ? WHITE : c), true) },
+  beret: (f, c) => {
+    const h = f.p.head
+    h.blob([0.215, 0.06, 0.205], c, { e: 0.75, at: [0.03, HEAD.up + 0.22, -0.02], rot: [0.1, 0, -0.22], seg: 24 })
+    h.ring(0.2, 0.012, shade(c, -0.12), { at: [0, HEAD.up + 0.17, -0.005], rot: [0.08, 0, -0.1], sz: 0.95, seg: 28 })
+    h.blob([0.012, 0.022, 0.012], shade(c, -0.1), { at: [0.06, HEAD.up + 0.29, -0.02], seg: 8 })
+  },
+  flowers: (f, c) => {
+    const h = f.p.head
+    h.ring(0.215, 0.01, '#3d7a4a', { at: [0, HEAD.up + 0.19, 0], rot: [-0.14, 0, 0], sz: 0.95, seg: 28 })
+    const tones = [c, '#ffd1dc', '#fff4c2', blend(c, '#ffffff', 0.4), '#c7b8ff']
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2
+      const at: P3 = [Math.sin(a) * 0.22, HEAD.up + 0.19 + Math.cos(a) * 0.03, Math.cos(a) * 0.21]
+      for (let k = 0; k < 5; k++) { const b = (k / 5) * Math.PI * 2; h.blob([0.018, 0.018, 0.008], tones[i % tones.length], { at: [at[0] + Math.sin(b) * 0.016, at[1] + Math.cos(b) * 0.016, at[2]], rot: [0, a, 0], seg: 6 }) }
+      h.blob([0.009, 0.009, 0.009], '#f2bf2f', { at: [at[0] * 1.04, at[1], at[2] * 1.04], seg: 6 })
+      if (i % 2) h.blob([0.022, 0.008, 0.012], '#4c9a5c', { at: [Math.sin(a + 0.22) * 0.225, at[1] - 0.012, Math.cos(a + 0.22) * 0.215], rot: [0, a, 0.5], seg: 6 })
+    }
+  },
+  bunny: (f, c) => {
+    const h = f.p.head
+    h.rope([skull(92, 80, 0.026), skull(88, 45, 0.044), skull(0, 4, 0.046), skull(-88, 45, 0.044), skull(-92, 80, 0.026)], 0.012, c, { rows: 18 })
+    for (const s of [1, -1]) {
+      const b = skull(40 * s, 20, 0.04)
+      h.blob([0.05, 0.17, 0.024], c, { e: 0.9, at: [b[0] + 0.03 * s, b[1] + 0.16, b[2] - 0.02], rot: [-0.1, 0, -0.25 * s] })
+      h.blob([0.03, 0.13, 0.008], '#ffc4d6', { e: 0.9, at: [b[0] + 0.03 * s, b[1] + 0.16, b[2] - 0.002], rot: [-0.1, 0, -0.25 * s] })
+    }
+  },
+  cowboy: (f, c) => {
+    const h = f.p.head
+    h.cap([[0, 56], [180, 60]], (_p, t) => 0.08 - 0.024 * t, c)
+    h.blob([0.06, 0.03, 0.11], shade(c, -0.12), { e: 0.4, at: [0, HEAD.up + HEAD.y + 0.09, 0] })
+    h.surf(40, 5, (u, v) => { const a = u * Math.PI * 2; const r = 0.245 + v * 0.17; const side = Math.abs(Math.sin(a)); return [Math.sin(a) * r, HEAD.up + 0.13 + v * v * 0.1 * side - 0.03 * v * Math.max(0, Math.cos(a)), Math.cos(a) * r * 0.9] }, shade(c, -0.04), true)
+    h.ring(0.25, 0.016, '#3a2620', { at: [0, HEAD.up + 0.15, 0], sz: 0.95, seg: 30 })
+    h.blob([0.014, 0.014, 0.006], SILVER, { at: [0, HEAD.up + 0.15, 0.24], seg: 8 })
+  },
+  clips: (f, c) => {
+    const h = f.p.head
+    for (const [phi, th] of [[30, 34], [44, 46], [-36, 40]] as const) {
+      const at = skull(phi, th, 0.05)
+      h.surf(10, 3, (u, w) => { const a = u * Math.PI * 2; const r = (Math.floor(u * 10 + 0.5) % 2 ? 0.014 : 0.03) * Math.sin(w * Math.PI) ** 0.5; return [Math.sin(a) * r, Math.cos(a) * r, (0.5 - w) * 0.01] }, c === NAVY ? '#f2bf2f' : c, true, { at, rot: [-0.6, rad(phi), 0], glow: 0.3 })
+    }
+  },
+  tiara: (f, _c) => {
+    const h = f.p.head
+    h.rope([skull(80, 66, 0.03), skull(50, 40, 0.04), skull(0, 30, 0.044), skull(-50, 40, 0.04), skull(-80, 66, 0.03)], 0.007, '#e8edf5', { rows: 18 })
+    for (let i = -4; i <= 4; i++) {
+      const base = skull(i * 12, 30 + Math.abs(i) * 3.5, 0.045)
+      const tall = 0.075 - Math.abs(i) * 0.012
+      h.rope([base, [base[0] * 1.02, base[1] + tall, base[2] * 1.02 + 0.01]], (t) => 0.008 * (1 - t) + 0.002, '#f4f8ff', { seg: 5, glow: 0.4 })
+      h.blob([0.011, 0.014, 0.008], i === 0 ? '#ff8fb8' : '#bfeaff', { at: [base[0] * 1.02, base[1] + tall * 0.55, base[2] * 1.02 + 0.012], seg: 6, glow: 0.9 })
+    }
+  },
+  halo: (f, _c) => { f.p.head.ring(0.17, 0.018, '#fff1b8', { at: [0, HEAD.up + 0.43, -0.03], rot: [0.18, 0, 0], seg: 32, glow: 1 }) },
+  knitband: (f, c) => {
+    const rib = (x: number, _y: number, z: number) => (Math.sin(Math.atan2(x, z) * 30) > 0 ? c : shade(c, -0.08))
+    f.p.head.surf(40, 4, (u, w) => skull(u * 360, 42 + w * 22, 0.04 + 0.012 * Math.sin(w * Math.PI)), rib, true)
+    f.p.head.blob([0.04, 0.03, 0.02], shade(c, -0.05), { at: skull(0, 50, 0.062), seg: 10 })
+  },
 }
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -933,6 +1064,24 @@ const GLASSES: Record<string, Build> = {
     h.ring(0.058, 0.004, c === NAVY ? '#c9a24a' : c, { at: [at[0], at[1] - 0.006, at[2] - 0.002], rot: [Math.PI / 2, 0, -0.44 * s], seg: 20, scale: [1, 1, 0.9] })
   }, 0.004)(f, c === NAVY ? '#c9a24a' : c),
   sport: (f, c) => { const h = f.p.head; h.surf(26, 6, (u, w) => skull(-66 + u * 132, 86 + w * 18 - 6 * Math.cos((u - 0.5) * Math.PI) * (1 - w), 0.03), (x) => blend(c, '#ff8f3d', Math.abs(x) * 3)); temples(h, '#1b1c20', 0.01) },
+  heart: (f, c) => {
+    const col = c === NAVY ? '#ff5d8f' : c
+    frames((h, s, at) => h.surf(24, 4, (u, w) => {
+      const a = u * Math.PI * 2
+      const hx = 16 * Math.sin(a) ** 3
+      const hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)
+      const k = 0.0042 * Math.sin(w * Math.PI) ** 0.5
+      return [hx * k, hy * k + 0.006, (0.5 - w) * 0.012]
+    }, col, true, { at, rot: [0, 0.42 * s, 0], glow: 0.25 }), 0.007)(f, col)
+  },
+  tinted: (f, c) => frames((h, s, at) => { h.ring(0.056, 0.005, '#d5b46a', { at, rot: [Math.PI / 2, 0, -0.42 * s], seg: 22 }); h.blob([0.054, 0.054, 0.006], blend(c, '#ffffff', 0.25), { at, rot: [0, 0.42 * s, 0], glow: 0.15 }) }, 0.005)(f, '#d5b46a'),
+  goggles: (f, c) => {
+    const h = f.p.head
+    h.surf(30, 4, (u, w) => skull(u * 360, 62 + w * 8, 0.05), '#1b1c20', true)
+    h.surf(20, 6, (u, w) => skull(-50 + u * 100, 54 + w * 22, 0.07), (x) => blend(c, '#ffd166', 0.5 + x * 2), false, { glow: 0.2 })
+    h.ring(0.13, 0.012, '#f4f2ec', { at: skull(0, 65, 0.072), rot: [Math.PI / 2 - 0.9, 0, 0], sx: 1, sz: 0.5, seg: 22 })
+  },
+  slim: (f, c) => frames((h, s, at) => h.ring(0.05, 0.0048, c, { at, rot: [Math.PI / 2, 0, -0.42 * s], seg: 22, scale: [1.25, 1, 0.68] }), 0.0045)(f, c),
 }
 
 const beads = (f: Fit, c: string, n: number, r: number, size: number, y: number, drop: number, glow = 0) => {
@@ -963,6 +1112,18 @@ const NECKS: Record<string, Build> = {
     t.surf(10, 6, (u, v) => { const a = (u - 0.5) * 1.6; return [Math.sin(a) * (0.1 - v * 0.06), 1.28 - v * 0.1, Math.cos(a) * (0.1 - v * 0.04) + 0.03 + v * 0.06] }, (x, y) => (Math.sin(x * 200) * Math.sin(y * 200) > 0.5 ? WHITE : c))
   },
   cuban: (f, c) => { const g = c === SILVER ? '#e6b84f' : c; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const k = Math.max(0, Math.cos(a)); f.p.torso.ring(0.012, 0.005, g, { at: [Math.sin(a) * 0.09, 1.25 - 0.06 * k ** 1.5, Math.cos(a) * 0.082 + 0.03 * k], rot: [0, a, i % 2 ? Math.PI / 2 : 0], seg: 8, glow: 0.15 }) } },
+  bowtie: (f, c) => { const t = f.p.torso; const z = 0.1; for (const s of [1, -1]) t.blob([0.04, 0.026, 0.014], c, { e: 0.7, at: [0.032 * s, 1.252, z], rot: [0, 0, 0.3 * s] }); t.blob([0.013, 0.016, 0.014], shade(c, -0.15), { at: [0, 1.252, z + 0.004] }) },
+  locket: (f, c) => {
+    beads(f, c, 34, 0.086, 0.0042, 1.262, 0.1)
+    const z = 0.14
+    f.p.torso.surf(16, 3, (u, w) => { const a = u * Math.PI * 2; const k = 0.0016 * Math.sin(w * Math.PI) ** 0.5; return [16 * Math.sin(a) ** 3 * k, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k, (0.5 - w) * 0.012] }, c, true, { at: [0, 1.142, z], glow: 0.15 })
+  },
+  layered: (f, c) => { beads(f, c, 24, 0.074, 0.005, 1.28, 0.02); beads(f, c, 30, 0.086, 0.005, 1.262, 0.07); beads(f, c, 36, 0.096, 0.0055, 1.25, 0.13); f.p.torso.blob([0.012, 0.012, 0.006], '#f3ece2', { at: [0, 1.118, 0.15] }) },
+  ribbon: (f, c) => { f.p.torso.ring(0.06, 0.012, c, { at: [0, 1.298, 0], scale: [1, 1.6, 1] }); bowAt(f.p.torso, c, [0.0, 1.3, 0.066], 0.45) },
+  stole: (f, c) => {
+    const fur = (x: number, y: number, z: number) => (Math.sin(x * 260 + z * 220) * Math.sin(y * 260) > 0 ? c : shade(c, 0.1))
+    f.p.torso.rope([[0.08, 0.95, 0.18], [0.16, 1.12, 0.14], [0.17, 1.24, 0], [0.08, 1.27, -0.12], [-0.08, 1.27, -0.12], [-0.17, 1.24, 0], [-0.16, 1.12, 0.14], [-0.08, 0.95, 0.18]], 0.05, fur, { seg: 12, rows: 28 })
+  },
 }
 
 const EARLOBE = (s: number): P3 => [(HEAD.x + 0.034) * s, HEAD.up - 0.086, -0.004]
@@ -972,6 +1133,11 @@ const EARS: Record<string, Build> = {
   hoops: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.ring(0.027, 0.0055, c, { at: [x, y - 0.026, z], rot: [0, 0, Math.PI / 2], seg: 18, glow: 0.1 }) } },
   drops: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.rope([[x, y, z], [x, y - 0.03, z]], 0.004, c); f.p.head.blob([0.006, 0.024, 0.016], c, { e: 0.4, at: [x, y - 0.052, z], glow: 0.1 }) } },
   flakes: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.rope([[x, y, z], [x, y - 0.024, z]], 0.0035, c); for (let i = 0; i < 3; i++) f.p.head.blob([0.0045, 0.03, 0.0055], '#c9f3ff', { e: 0.6, at: [x, y - 0.054, z], rot: [(i * Math.PI) / 3, 0, 0], seg: 6, glow: 1 }) } },
+  pearls: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.blob([0.008, 0.008, 0.008], c, { at: [x, y, z], seg: 6 }); f.p.head.blob([0.016, 0.016, 0.016], '#f3ece2', { at: [x, y - 0.03, z], seg: 10, glow: 0.12 }) } },
+  cuff: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); for (const d of [0.04, 0.07]) f.p.head.ring(0.014, 0.004, c, { at: [x - 0.004 * s, y + d, z - 0.01], rot: [0, 0, Math.PI / 2], seg: 12 }) } },
+  hearts: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.surf(16, 3, (u, w) => { const a = u * Math.PI * 2; const k = 0.0018 * (0.75 + 0.25 * Math.sin(w * Math.PI)); return [(0.5 - w) * 0.006, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k, 16 * Math.sin(a) ** 3 * k] }, c, true, { at: [x, y - 0.034, z], glow: 0.12 }) } },
+  stars: (f, c) => { for (const s of [1, -1]) { const at = EARLOBE(s); f.p.head.surf(10, 3, (u, w) => { const a = u * Math.PI * 2; const r = (Math.floor(u * 10 + 0.5) % 2 ? 0.007 : 0.016) * Math.sin(w * Math.PI) ** 0.5; return [(0.5 - w) * 0.006, Math.cos(a) * r, Math.sin(a) * r] }, c === SILVER ? '#ffe08a' : c, true, { at, glow: 1 }) } },
+  chains: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.rope([[x, y, z], [x + 0.002 * s, y - 0.08, z]], 0.0028, c); f.p.head.blob([0.004, 0.01, 0.01], c, { e: 0.4, at: [x + 0.002 * s, y - 0.088, z], glow: 0.2 }) } },
 }
 
 const strap = (f: Fit, c: string, s: number, r = 0.011) => f.p.torso.rope([[-0.15 * s, 0.86, 0.11], [-0.03 * s, 1.06, 0.205], [0.1 * s, 1.235, 0.1], [0.125 * s, 1.28, -0.02], [0.02 * s, 1.1, -0.2], [-0.15 * s, 0.86, -0.1]], r, c, { flat: 0.5, rows: 24 })
@@ -998,6 +1164,22 @@ const BAGS: Record<string, Build> = {
   },
   sling: (f, c) => { strap(f, shade(c, -0.2), -1, 0.014); f.p.torso.blob([0.11, 0.05, 0.035], c, { e: 0.45, at: [0.02, 1.08, 0.18], rot: [0, 0, 0.5] }); f.p.torso.rope([[-0.07, 1.04, 0.212], [0.11, 1.12, 0.212]], 0.004, SILVER) },
   duffel: (f, c) => { const t = f.p.torso; t.rope([[0.22, 0.86, 0.12], [0.24, 0.86, -0.18]], 0.09, c, { seg: 14 }); t.blob([0.006, 0.07, 0.07], shade(c, -0.2), { at: [0.26, 0.86, 0.13] }); t.blob([0.006, 0.07, 0.07], shade(c, -0.2), { at: [0.27, 0.86, -0.19] }); t.rope([[0.25, 0.92, 0.04], [0.21, 1.22, 0.03], [0.17, 1.27, -0.02], [0.21, 1.2, -0.08], [0.25, 0.92, -0.1]], 0.012, shade(c, -0.2), { rows: 18, flat: 0.6 }) },
+  purse: (f, c) => { const a = f.p.armL; a.blob([0.036, 0.06, 0.08], c, { e: 0.4, at: [0.02, -0.56, 0] }); a.blob([0.038, 0.022, 0.082], shade(c, -0.12), { e: 0.4, at: [0.02, -0.52, 0] }); a.rope([[0.02, -0.5, 0.05], [0.02, -0.44, 0.02], [0.02, -0.44, -0.02], [0.02, -0.5, -0.05]], 0.007, shade(c, -0.2), { rows: 12 }); a.blob([0.008, 0.01, 0.006], '#e6b84f', { at: [0.058, -0.53, 0] }) },
+  quilted: (f, c) => {
+    strap(f, '#e6b84f', -1, 0.006)
+    const q = (x: number, y: number) => (Math.abs(Math.sin((x + y) * 90)) < 0.25 || Math.abs(Math.sin((x - y) * 90)) < 0.25 ? shade(c, -0.15) : c)
+    f.p.torso.blob([0.08, 0.055, 0.026], q, { e: 0.35, at: [0.15, 0.84, 0.14], rot: [0, 0.55, 0] }); f.p.torso.blob([0.014, 0.01, 0.006], '#e6b84f', { at: [0.135, 0.85, 0.17], rot: [0, 0.55, 0], glow: 0.2 })
+  },
+  camera: (f, c) => { strap(f, shade(c, -0.3), 1, 0.008); const t = f.p.torso; t.blob([0.07, 0.045, 0.035], '#1b1c20', { e: 0.25, at: [-0.04, 1.02, 0.18] }); t.blob([0.072, 0.02, 0.036], c, { e: 0.25, at: [-0.04, 1.052, 0.18] }); t.ring(0.022, 0.012, '#2a2c31', { at: [-0.04, 1.02, 0.22], rot: [Math.PI / 2, 0, 0], seg: 14 }); t.blob([0.016, 0.016, 0.004], '#6fa8d8', { at: [-0.04, 1.02, 0.232], glow: 0.3 }) },
+  heart: (f, c) => { strap(f, shade(c, -0.15), 1, 0.008); f.p.torso.surf(20, 4, (u, w) => { const a = u * Math.PI * 2; const k = 0.0042 * Math.sin(w * Math.PI) ** 0.4; return [16 * Math.sin(a) ** 3 * k, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k, (0.5 - w) * 0.05] }, c === NAVY ? '#ff5d8f' : c, true, { at: [-0.15, 0.84, 0.15], rot: [0, -0.55, 0], glow: 0.12 }) },
+  guitar: (f, c) => {
+    const t = f.p.torso
+    const z = -0.25 - (f.outer === 'none' ? 0 : 0.035)
+    t.blob([0.15, 0.15, 0.05], c, { at: [0.06, 0.86, z], rot: [0, 0, -0.5] }); t.blob([0.11, 0.11, 0.05], c, { at: [0.0, 0.99, z], rot: [0, 0, -0.5] })
+    t.ring(0.04, 0.01, '#2a1a10', { at: [0.03, 0.92, z - 0.05], rot: [Math.PI / 2, 0, 0], seg: 14 })
+    t.rope([[0.0, 0.97, z - 0.05], [-0.2, 1.36, z - 0.03]], 0.018, '#4a2c1a'); t.blob([0.03, 0.06, 0.02], '#2a1a10', { at: [-0.22, 1.41, z - 0.03], rot: [0, 0, -0.5] })
+    strap(f, '#2a2c31', -1, 0.01)
+  },
 }
 const TINT_DARK = '#6b4330'
 
@@ -1015,6 +1197,27 @@ const BACKS: Record<string, Build> = {
   // The moving ones are in Avatar.tsx
   lantern: () => {},
   aurora: () => {},
+  angel: (f, c) => {
+    const w = c === '#f4f2ec' || c === WHITE ? WHITE : blend(c, WHITE, 0.6)
+    for (const s of [1, -1]) for (let i = 0; i < 7; i++) {
+      const a = 0.15 + i * 0.12
+      const len = 0.5 - i * 0.045
+      f.p.torso.rope([[0.05 * s, 1.12, -0.17], [Math.cos(a) * len * 0.55 * s, 1.12 + Math.sin(a) * len * 0.4 + 0.05, -0.24], [Math.cos(a) * len * s, 1.1 + Math.sin(a) * len * 0.6 - 0.12 * i * 0.2, -0.26]], (t) => 0.05 * Math.sin((0.1 + t * 0.9) * Math.PI) ** 0.8 + 0.006, shade(w, -0.02 * i), { flat: 0.3, rows: 10, face: () => v(0, 0, -1), glow: 0.15 })
+    }
+  },
+  board: (f, c) => { const z = -0.24 - (f.outer === 'none' ? 0 : 0.035); f.p.torso.blob([0.11, 0.55, 0.018], (_x, y) => (Math.abs(y - 1.0) < 0.04 ? WHITE : c), { e: 0.35, at: [0, 1.0, z], rot: [0, 0, 0.35] }); for (const y of [0.85, 1.15]) f.p.torso.blob([0.06, 0.03, 0.03], '#1b1c20', { at: [Math.sin(-0.35) * (y - 1) * 1.0, y, z - 0.02] }); strap(f, '#2a2c31', 1, 0.009) },
+  balloon: (f, c) => {
+    const col = c === '#f4f2ec' ? '#ff5d8f' : c
+    f.p.torso.rope([[0.16, 1.2, -0.08], [0.22, 1.5, -0.14], [0.26, 1.85, -0.18]], 0.003, WHITE, { rows: 10 })
+    f.p.torso.surf(20, 6, (u, w) => { const a = u * Math.PI * 2; const k = 0.0065 * Math.sin(w * Math.PI) ** 0.55; return [16 * Math.sin(a) ** 3 * k, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k, (0.5 - w) * 0.1] }, col, true, { at: [0.26, 1.96, -0.18], glow: 0.35 })
+  },
+  bigbow: (f, c) => bowAt(f.p.torso, c, [0, 1.06, -0.2 - (f.outer === 'none' ? 0 : 0.035)], 2.2, [0, Math.PI, 0]),
+  fairy: (f, c) => {
+    const tint = c === '#f4f2ec' ? '#bfeaff' : c
+    for (const s of [1, -1]) for (const [a, b, k] of [[0.42, 0.3, 1], [0.32, -0.16, 0.75]] as const) {
+      f.p.torso.surf(16, 6, (u, w) => { const t = u * Math.PI * 2; const r = w; return [(0.04 + (a * 0.5 + Math.cos(t) * a * 0.5) * r) * s * k, 1.1 + (b * 0.5 + Math.sin(t) * 0.14) * r * k, -0.2 - 0.04 * r] }, (x, y) => blend(tint, '#ffffff', 0.3 + 0.3 * Math.sin((x + y) * 30)), false, { glow: 0.55 })
+    }
+  },
 }
 
 export const PIECES: Partial<Record<Slot, Record<string, Build>>> = { hair: HAIR, beard: BEARDS, top: TOPS, outer: OUTERS, bottom: BOTTOMS, legs: LEGWEAR, shoes: SHOES, hat: HATS, glasses: GLASSES, neck: NECKS, ears: EARS, bag: BAGS, back: BACKS }
@@ -1038,6 +1241,21 @@ function headOf(f: Fit) {
   for (const s of [1, -1]) {
     h.blob([0.022, 0.056, 0.042], f.skin, { at: [(HEAD.x + 0.008) * s, HEAD.up - 0.035, -0.008], rot: [0.12, 0.35 * s, -0.14 * s], seg: 14 })
     h.blob([0.014, 0.034, 0.024], blend(f.skin, '#d2604c', 0.2), { at: [(HEAD.x + 0.021) * s, HEAD.up - 0.034, 0.005], rot: [0.12, 0.45 * s, -0.14 * s], seg: 10 })
+  }
+}
+
+/** The shoe size slider: everything below the ankle grows out from the heel, keeping the sole on the ground. */
+function bigFeet(p: Parts, k: number) {
+  if (Math.abs(k - 1) < 0.01) return
+  for (const c of [p.legL, p.legR]) {
+    for (let i = 0; i < c.pos.length; i += 3) {
+      const y = c.pos[i + 1]
+      const t = Math.max(0, Math.min(1, (-0.6 - y) / 0.06))
+      if (!t) continue
+      const s = 1 + (k - 1) * t
+      c.pos[i] *= s
+      c.pos[i + 2] = -0.03 + (c.pos[i + 2] + 0.03) * s
+    }
   }
 }
 
@@ -1068,6 +1286,7 @@ export function dressed(look: AvatarLook) {
       set[look[slot as Slot]]?.(f, look.colors[slot as Slot] ?? '#ffffff')
       if (f.under) [f.p.armL, f.p.armR] = bareArms
     }
+    bigFeet(f.p, feetOf(look.feet))
     m = { geo: meshes(f.p), used: 0 }
     made.set(key, m)
   }

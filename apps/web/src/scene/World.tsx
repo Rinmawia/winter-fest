@@ -17,7 +17,8 @@ import { Snowballs } from './Snowballs.tsx'
 import { Stage } from './Stage.tsx'
 import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
-import { Arcade, Arena, Booths, Christmas, Ground, NearLamp, Photobooth, Pickups, Proximity, Stalls } from './Zones.tsx'
+import { Skyline } from './Skyline.tsx'
+import { Arcade, Arena, Booths, Christmas, Ground, NearLamp, Photobooth, Pickups, Pods, Proximity, Stalls } from './Zones.tsx'
 
 const NIGHT = '#081a1c'
 
@@ -68,6 +69,7 @@ export function World() {
           <color attach="background" args={[NIGHT]} />
           <fog attach="fog" args={[NIGHT, 55, 190]} />
           <Sky />
+          <Skyline />
           <mesh position={[-110, 120, -190]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
           <Players />
           <CameraRig />
@@ -88,6 +90,7 @@ export function World() {
           <Carnival />
           <Photobooth />
           <Arena />
+          <Pods />
           <NearLamp />
           <Pickups />
           <Snowballs />

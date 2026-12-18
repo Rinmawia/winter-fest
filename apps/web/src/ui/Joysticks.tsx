@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aiming, toggleScope, useHeld } from '../lib/actions.ts'
+import { aiming, gunNow, inMatch, nextGun, toggleScope, useHeld } from '../lib/actions.ts'
 import { turn } from '../lib/input.ts'
 import { input } from '../lib/runtime.ts'
 import { get, set, useStore } from '../lib/store.ts'
@@ -74,7 +74,7 @@ function UseButton() {
 
 /** Swaps the blaster between over the shoulder and through the scope. */
 export function ScopeButton() {
-  const on = useStore(aiming)
+  const on = useStore((s) => aiming() && (s.hold ? (gunNow()?.scope ?? 0) > 0 : false))
   const scope = useStore((s) => s.scope)
   const touch = useStore((s) => s.touch)
   return on ? <button className="round" aria-label="Scope" title="Scope (Z or right click)" aria-pressed={scope} onClick={toggleScope}><Icon n="scope" size={28} />{!touch && <kbd>Z</kbd>}</button> : null
@@ -96,18 +96,21 @@ export function TouchControls() {
   const bag = useStore((s) => s.bag)
   const emotes = useStore((s) => s.emotes)
   const typing = useStore((s) => s.typing)
+  const war = useStore(inMatch)
   if (phone === 'edit') return null
   return (
     <>
       <MoveStick />
-      {phone !== 'camera' && (
+      {phone !== 'camera' && phone !== 'booth' && (
         <div className="touch-buttons">
           <div className="slot s-scope">{!phone && <ScopeButton />}</div>
           <div className="slot s-use">{!phone && <UseButton />}</div>
           <div className="slot s-phone"><PhoneButton /></div>
           <div className="slot s-chat"><button className="round small" aria-label="Chat" aria-pressed={typing} onClick={() => set({ typing: !typing, phone: null, bag: false, emotes: false })}><Icon n="chat" size={22} /></button></div>
-          <div className="slot s-bag"><button className="round small" aria-label="Bag" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button></div>
-          <div className="slot s-emotes"><button className="round small" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button></div>
+          {/* In a match the bag and emotes step aside, and the gun swap takes the bag's place */}
+          <div className="slot s-bag">{war ? !phone && <button className="round small" aria-label="Swap gun" onClick={nextGun}><Icon n="rifle" size={22} /></button>
+            : <button className="round small" aria-label="Bag" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button>}</div>
+          <div className="slot s-emotes">{!war && <button className="round small" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button>}</div>
           <button className="round big s-jump" aria-label="Jump"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.jump = true; input.jumpHeld = true }}
             onPointerUp={() => { input.jumpHeld = false }} onPointerCancel={() => { input.jumpHeld = false }} onLostPointerCapture={() => { input.jumpHeld = false }}><Icon n="jump" size={32} /></button>

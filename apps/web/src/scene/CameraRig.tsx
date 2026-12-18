@@ -1,9 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { solidAt } from '@winter-fest/shared'
+import { BOOTH_CAM, BOOTH_SPOT, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, scoped } from '../lib/actions.ts'
-import { cam, me } from '../lib/runtime.ts'
+import { boothView, cam, me } from '../lib/runtime.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
@@ -13,6 +13,8 @@ const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** Where the phone is held in a selfie, from the avatar's feet: along its nose, towards its right hand, and up. */
 const HAND = { out: 1.75, side: 0.5, up: 1.82 }
 const SELFIE_FOV = 98
+/** How much the photobooth window takes in, top to bottom. */
+const BOOTH_FOV = 36
 /** How far the phone can turn in the hand before the body turns with it. */
 const WRIST = 0.25
 /** Turns the lens a little towards the owner, so they stand beside the middle and the fest fills the rest. */
@@ -35,6 +37,22 @@ export function CameraRig() {
     const to = scoped() && !cam.photo ? 1 : 0
     scope.current += (to - scope.current) * (1 - Math.exp(-18 * dt))
     if (Math.abs(to - scope.current) < 0.004) scope.current = to
+    if (cam.booth) {
+      // The photobooth's own camera, on its stand in front of the platform. The window on screen
+      // shows about four metres of height around the platform, wherever the window sits.
+      const h = boothView.h || size.height
+      const fov = (2 * Math.atan(Math.tan((BOOTH_FOV * Math.PI) / 360) * (size.height / h)) * 180) / Math.PI
+      const dy = Math.round(size.height / 2 - (boothView.cy || size.height / 2))
+      if (camera.fov !== fov || !camera.view?.enabled || camera.view.offsetY !== dy) {
+        camera.fov = fov
+        camera.setViewOffset(size.width, size.height, 0, dy, size.width, size.height)
+        camera.updateProjectionMatrix()
+      }
+      camera.position.set(BOOTH_CAM.x, BOOTH_CAM.y, BOOTH_CAM.z)
+      camera.lookAt(BOOTH_SPOT.x, 1.6, BOOTH_SPOT.z)
+      return
+    }
+    if (camera.view?.enabled) camera.clearViewOffset()
     const fov = cam.photo && cam.selfie ? SELFIE_FOV : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     if (camera.fov !== fov || camera.near !== 0.1) {
       camera.fov = fov

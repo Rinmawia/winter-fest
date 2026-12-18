@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CLEARINGS, DEER, FEST, FOUNTAIN, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
+  BENCHES, HILL, hill, CLEARINGS, DEER, FEST, FOUNTAIN, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
 } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -32,61 +32,108 @@ export function parkOffers(offer: Offer, x: number, z: number) {
   offer(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r + 1.6, 'fountain', 'Make a wish at the fountain', () => { blip('good'); toast('Splash! Your wish is in the water.') })
 }
 
+/** Lays flat geometry, already in world x and z, onto the slope. */
+export function drape(g: THREE.BufferGeometry, lift = 0.01): THREE.BufferGeometry {
+  const p = g.attributes.position as THREE.BufferAttribute
+  for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i)) + lift)
+  p.needsUpdate = true
+  g.computeVertexNormals()
+  return g
+}
+const flat = (g: THREE.BufferGeometry, x: number, z: number, ry = 0) => g.rotateX(-Math.PI / 2).rotateY(ry).translate(x, 0, z)
+
 export function Park() {
-  const { trunks, pines, crowns, birches, snow } = useMemo(() => {
+  const { trunks, pines, crowns, birches, snow, branches, fairy } = useMemo(() => {
     const trunks: Placed[] = []
     const pines: Placed[] = []
     const crowns: Placed[] = []
     const birches: Placed[] = []
     const snow: Placed[] = []
-    PARK_TREES.forEach((t: ParkTree) => {
+    const branches: Placed[] = []
+    const fairy: Placed[] = []
+    PARK_TREES.forEach((t: ParkTree, n) => {
+      const y = hill(t.x)
       if (t.kind === 0) {
-        trunks.push({ at: [t.x, 0.6, t.z], s: [0.55, 1.2, 0.55], c: '#4a2c1a' })
+        trunks.push({ at: [t.x, y + 0.6, t.z], s: [0.5, 1.2, 0.5], c: '#4a2c1a' })
         for (let k = 0; k < 3; k++) {
-          pines.push({ at: [t.x, 1.1 + t.h * (0.2 + k * 0.24), t.z], s: [t.h * (0.58 - k * 0.14), t.h * 0.45, t.h * (0.58 - k * 0.14)], c: ['#123d31', '#184c3c', '#25604c'][k] })
-          // Snow on each layer
-          snow.push({ at: [t.x, 1.1 + t.h * (0.2 + k * 0.24) + t.h * 0.12, t.z], s: [t.h * (0.34 - k * 0.08), t.h * 0.2, t.h * (0.34 - k * 0.08)] })
+          pines.push({ at: [t.x, y + 1.1 + t.h * (0.2 + k * 0.24), t.z], s: [t.h * (0.5 - k * 0.12), t.h * 0.42, t.h * (0.5 - k * 0.12)], c: ['#123d31', '#184c3c', '#25604c'][k] })
+          snow.push({ at: [t.x, y + 1.1 + t.h * (0.2 + k * 0.24) + t.h * 0.12, t.z], s: [t.h * (0.3 - k * 0.07), t.h * 0.18, t.h * (0.3 - k * 0.07)] })
         }
       } else if (t.kind === 1) {
-        trunks.push({ at: [t.x, t.h * 0.25, t.z], s: [0.42, t.h * 0.5, 0.42], c: '#5a3a26' })
-        crowns.push({ at: [t.x, t.h * 0.62, t.z], s: [t.h * 0.5, t.h * 0.5, t.h * 0.5], c: ['#2f6a4a', '#3c7a52', '#2a5c44'][Math.floor(t.h) % 3] })
-        crowns.push({ at: [t.x + 0.4, t.h * 0.78, t.z - 0.3], s: [t.h * 0.34, t.h * 0.3, t.h * 0.34], c: '#e9f1f7' })
+        // Low and round, with a snowy cap, so you can see over them
+        trunks.push({ at: [t.x, y + t.h * 0.22, t.z], s: [0.36, t.h * 0.44, 0.36], c: '#5a3a26' })
+        const c = ['#2f6a4a', '#3c7a52', '#2a5c44', '#4a7a3c'][n % 4]
+        crowns.push({ at: [t.x, y + t.h * 0.58, t.z], s: [t.h * 0.56, t.h * 0.44, t.h * 0.56], c })
+        crowns.push({ at: [t.x + 0.35, y + t.h * 0.66, t.z + 0.3], s: [t.h * 0.4, t.h * 0.34, t.h * 0.4], c })
+        crowns.push({ at: [t.x, y + t.h * 0.78, t.z], s: [t.h * 0.42, t.h * 0.18, t.h * 0.42], c: '#eef4f8' })
+      } else if (t.kind === 2) {
+        birches.push({ at: [t.x, y + t.h * 0.35, t.z], s: [0.24, t.h * 0.7, 0.24], c: '#ece8df' })
+        crowns.push({ at: [t.x, y + t.h * 0.74, t.z], s: [t.h * 0.34, t.h * 0.46, t.h * 0.34], c: ['#c9d9cf', '#d8c9a0', '#b9cfc2'][n % 3] })
       } else {
-        birches.push({ at: [t.x, t.h * 0.35, t.z], s: [0.3, t.h * 0.7, 0.3], c: '#ece8df' })
-        crowns.push({ at: [t.x, t.h * 0.72, t.z], s: [t.h * 0.3, t.h * 0.42, t.h * 0.3], c: '#c9d9cf' })
+        // A bare winter tree wound with warm lights
+        trunks.push({ at: [t.x, y + t.h * 0.3, t.z], s: [0.26, t.h * 0.6, 0.26], c: '#3d2a1e' })
+        for (let k = 0; k < 4; k++) {
+          const a = k * 1.7 + n
+          branches.push({ at: [t.x + Math.sin(a) * 0.45, y + t.h * (0.55 + k * 0.1), t.z + Math.cos(a) * 0.45], s: [0.08, t.h * 0.42, 0.08], ry: a, c: '#3d2a1e' })
+        }
+        for (let k = 0; k < 26; k++) {
+          const u = k / 26
+          const a = u * Math.PI * 7 + n
+          const r = 0.25 + u * 0.95
+          fairy.push({ at: [t.x + Math.sin(a) * r, y + t.h * (0.35 + u * 0.62), t.z + Math.cos(a) * r], s: [0.1, 0.1, 0.1], c: k % 5 === 0 ? '#ffb3c8' : '#ffd9a0' })
+        }
       }
     })
-    return { trunks, pines, crowns, birches, snow }
+    return { trunks, pines, crowns, birches, snow, branches, fairy }
   }, [])
   const lamps = useMemo(() => PATHS.flatMap((line) => line.filter((_, i) => i % 2 === 1).map(([x, z]) => [x + 1.6, z] as [number, number])), [])
+  // Strings of lights from lamp to lamp along each path
+  const strings = useMemo(() => {
+    const out: Placed[] = []
+    for (const line of PATHS) for (let i = 1; i < line.length; i++) {
+      const [ax, az] = line[i - 1]
+      const [bx, bz] = line[i]
+      const n = Math.round(Math.hypot(bx - ax, bz - az) / 0.55)
+      for (const side of [1.55, -1.55]) for (let k = 0; k <= n; k++) {
+        const t = k / n
+        const len = Math.hypot(bx - ax, bz - az) || 1
+        const x = ax + (bx - ax) * t + ((bz - az) / len) * side
+        const z = az + (bz - az) * t - ((bx - ax) / len) * side
+        out.push({ at: [x, hill(x) + 2.4 - Math.sin(t * Math.PI) * 0.5, z], s: [0.08, 0.08, 0.08], c: k % 4 === 0 ? '#ffc0d0' : '#ffe2a6' })
+      }
+    }
+    return out
+  }, [])
+  const ground = useMemo(() => drape(flat(new THREE.PlaneGeometry(320, 300, 160, 1), -58 - 160, 30), 0.002), [])
+  const clearings = useMemo(() => CLEARINGS.map((c) => drape(flat(new THREE.CircleGeometry(c.r, 40), c.x, c.z), 0.012)), [])
+  const paths = useMemo(() => PATHS.flatMap((line) => line.slice(1).map(([bx, bz], i) => {
+    const [ax, az] = line[i]
+    const len = Math.hypot(bx - ax, bz - az)
+    return drape(flat(new THREE.PlaneGeometry(PATH_W, len + PATH_W * 0.9, 1, Math.max(2, Math.round(len))), (ax + bx) / 2, (az + bz) / 2, Math.atan2(bx - ax, bz - az)), 0.02)
+  })), [])
+  const at = (x: number, z: number): V3 => [x, hill(x), z]
   return (
     <group>
-      {/* The ground of the park and carnival is a little greener and darker than the plaza */}
-      <mesh rotation-x={-Math.PI / 2} position={[(PARK.x0 + PARK.x1) / 2, 0.002, (PARK.z0 + PARK.z1) / 2]}><planeGeometry args={[PARK.x1 - PARK.x0, PARK.z1 - PARK.z0]} /><meshLambertMaterial color="#d3dfe6" /></mesh>
-      {CLEARINGS.map((c, i) => <mesh key={i} rotation-x={-Math.PI / 2} position={[c.x, 0.005, c.z]}><circleGeometry args={[c.r, 40]} /><meshLambertMaterial color="#e8eff4" /></mesh>)}
-      {PATHS.flatMap((line, k) => line.slice(1).map(([bx, bz], i) => {
-        const [ax, az] = line[i]
-        const len = Math.hypot(bx - ax, bz - az)
-        return <mesh key={`${k}.${i}`} rotation-x={-Math.PI / 2} rotation-z={Math.atan2(bx - ax, bz - az)} position={[(ax + bx) / 2, 0.007, (az + bz) / 2]}><planeGeometry args={[PATH_W, len + PATH_W * 0.9]} /><meshLambertMaterial color="#a8a294" /></mesh>
-      }))}
+      {/* Snow over the whole slope and the land beyond the carnival */}
+      <mesh geometry={ground} receiveShadow={false}><meshLambertMaterial color="#d3dfe6" /></mesh>
+      {clearings.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#e8eff4" /></mesh>)}
+      {paths.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#b3a998" /></mesh>)}
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cyl" items={birches} c="#ece8df" />
+      <Many kind="cyl" items={branches} c="#3d2a1e" />
       <Many kind="cone" items={pines} c="#1b5645" />
       <Many kind="cone" items={snow} c="#eef4f8" />
       <Many kind="ball" items={crowns} c="#2f6a4a" />
+      <Many kind="ball" items={fairy} c="#ffd9a0" glow={1} />
+      <Many kind="ball" items={strings} c="#ffe2a6" glow={1} />
       <Bake k="park">
         <Hedges />
-        {BENCHES.map((b, i) => <group key={i} position={[b.x, 0, b.z]} rotation-y={b.ry}><BenchModel /></group>)}
-        {GYM.map((g, i) => <group key={i} position={[g.x, 0, g.z]} rotation-y={g.ry}><GymModel kind={g.kind} /></group>)}
-        <group position={[FOUNTAIN.x, 0, FOUNTAIN.z]}>
-          <Cyl s={[FOUNTAIN.r * 2, 0.7, FOUNTAIN.r * 2]} at={[0, 0.35, 0]} c="#9aa6b2" />
-          <Cyl s={[FOUNTAIN.r * 1.8, 0.1, FOUNTAIN.r * 1.8]} at={[0, 0.68, 0]} c="#6fc6e8" glow={0.4} />
-          <Cyl s={[0.5, 1.6, 0.5]} at={[0, 1.2, 0]} c="#b8c2cc" />
-          <Cyl s={[1.4, 0.2, 1.4]} at={[0, 2, 0]} c="#9aa6b2" />
-          <Ball s={[0.5, 0.7, 0.5]} at={[0, 2.4, 0]} c="#bfeaff" glow={0.6} />
-        </group>
-        {lamps.map(([x, z], i) => <group key={i} position={[x, 0, z]}><Cyl s={[0.12, 3.4, 0.12]} at={[0, 1.7, 0]} c="#2b2f36" /><Ball s={[0.42, 0.42, 0.42]} at={[0, 3.5, 0]} c="#ffd9a0" glow={1} /></group>)}
-        {/* Gate signs */}
+        {BENCHES.map((b, i) => <group key={i} position={at(b.x, b.z)} rotation-y={b.ry}><BenchModel /></group>)}
+        {GYM.map((g, i) => <group key={i} position={at(g.x, g.z)} rotation-y={g.ry}><GymModel kind={g.kind} /></group>)}
+        <group position={at(FOUNTAIN.x, FOUNTAIN.z)}><Fountain /></group>
+        {lamps.map(([x, z], i) => <group key={i} position={at(x, z)}><Lamp /></group>)}
+        <group position={at(-68.5, 7)}><Gazebo /></group>
+        <group position={at(FOUNTAIN.x, FOUNTAIN.z + 5.6)}><HeartArch /></group>
         <Arch x={FEST.x0} z={(GATES.fest[0][0] + GATES.fest[0][1]) / 2} c="#2f6a4a" />
         <Arch x={FEST.x0} z={(GATES.fest[1][0] + GATES.fest[1][1]) / 2} c="#2f6a4a" />
         <Arch x={PARK.x0} z={(GATES.carnival[0][0] + GATES.carnival[0][1]) / 2} c="#c83313" />
@@ -94,7 +141,7 @@ export function Park() {
       </Bake>
       <Sign text="Snowpine Park" sub="Benches, open gym and the fountain" w={4.4} h={1.2} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[0][0] + GATES.fest[0][1]) / 2]} ry={Math.PI / 2} />
       <Sign text="Snowpine Park" w={4.4} h={1} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[1][0] + GATES.fest[1][1]) / 2]} ry={Math.PI / 2} />
-      {GATES.carnival.map(([a, b], i) => <Sign key={i} text="Carnival" sub={i ? 'Roller coaster and kids play area' : 'Games, ferris wheel and shops'} w={4.4} h={1.2} bg="#c83313" fg="#ffffff" at={[PARK.x0 + 0.2, 4.3, (a + b) / 2]} ry={Math.PI / 2} />)}
+      {GATES.carnival.map(([a, b], i) => <Sign key={i} text="Carnival" sub={i ? 'Roller coaster and kids play area' : 'Games, ferris wheel and shops'} w={4.4} h={1.2} bg="#c83313" fg="#ffffff" at={[PARK.x0 + 0.2, HILL + 4.3, (a + b) / 2]} ry={Math.PI / 2} />)}
       <Deer />
       <Squirrels />
       <Pigeons />
@@ -114,27 +161,96 @@ function Hedges() {
   }
   return (
     <>
-      {parts.map(([x, a, b], i) => <group key={i}><Box s={[1, 1.25, b - a]} at={[x, 0.62, (a + b) / 2]} c="#22513e" /><Box s={[1.05, 0.18, b - a]} at={[x, 1.28, (a + b) / 2]} c="#eef4f8" /></group>)}
+      {parts.map(([x, a, b], i) => <group key={i} position-y={hill(x)}><Box s={[1, 1.25, b - a]} at={[x, 0.62, (a + b) / 2]} c="#22513e" /><Box s={[1.05, 0.18, b - a]} at={[x, 1.28, (a + b) / 2]} c="#eef4f8" />{Array.from({ length: Math.floor((b - a) / 1.1) }, (_, k) => <Ball key={k} s={[0.12, 0.12, 0.12]} at={[x + 0.52, 1.05, a + 0.55 + k * 1.1]} c={k % 3 ? '#ffe2a6' : '#ff9fb8'} glow={1} />)}</group>)}
     </>
   )
 }
 function Arch({ x, z, c }: { x: number; z: number; c: string }) {
   return (
-    <group position={[x, 0, z]}>
-      {[-2.6, 2.6].map((k) => <Cyl key={k} s={[0.34, 4.6, 0.34]} at={[0, 2.3, k]} c={c} />)}
-      <Box s={[0.4, 0.4, 5.6]} at={[0, 4.6, 0]} c={c} />
-      {[-2.6, 2.6].map((k) => <Ball key={k} s={[0.5, 0.5, 0.5]} at={[0, 4.95, k]} c="#ffe9c2" glow={1} />)}
+    <group position={[x, hill(x), z]}>
+      {[-2.6, 2.6].map((k) => <group key={k}><Cyl s={[0.4, 0.5, 0.4]} at={[0, 0.25, k]} c="#d9dfe6" /><Cyl s={[0.3, 4.4, 0.3]} at={[0, 2.5, k]} c={c} /><Ball s={[0.5, 0.5, 0.5]} at={[0, 4.95, k]} c="#ffe9c2" glow={1} /></group>)}
+      <Box s={[0.36, 0.36, 5.6]} at={[0, 4.6, 0]} c={c} />
+      <Box s={[0.4, 0.1, 5.7]} at={[0, 4.83, 0]} c="#eef4f8" />
+      {Array.from({ length: 11 }, (_, k) => <Ball key={k} s={[0.13, 0.13, 0.13]} at={[0.22, 4.35 - Math.sin((k / 10) * Math.PI) * 0.35, -2.5 + k * 0.5]} c={k % 2 ? '#ffd166' : '#ff8fb0'} glow={1} />)}
     </group>
   )
 }
-/** Facing +z, seat at 0.42. */
+/** Facing +z, seat at 0.42: slats, curved back, iron sides with arm rests, and snow. */
 function BenchModel() {
   return (
     <>
-      <Box s={[1.7, 0.08, 0.5]} at={[0, 0.42, 0]} c="#8a5a3a" />
-      <Box s={[1.7, 0.42, 0.07]} at={[0, 0.72, -0.24]} rotation-x={-0.12} c="#8a5a3a" />
-      {[-0.72, 0.72].map((x) => <group key={x}><Box s={[0.07, 0.42, 0.44]} at={[x, 0.21, 0]} c="#2b2f36" /><Box s={[0.07, 0.5, 0.07]} at={[x, 0.66, -0.24]} c="#2b2f36" /></group>)}
-      <Box s={[1.7, 0.05, 0.42]} at={[0, 0.48, 0]} c="#eef4f8" />
+      {[-0.16, -0.05, 0.06, 0.17].map((z) => <Box key={z} s={[1.7, 0.05, 0.09]} at={[0, 0.42, z]} c="#8a5a3a" />)}
+      {[0.62, 0.76, 0.9].map((y, k) => <Box key={y} s={[1.7, 0.08, 0.04]} at={[0, y, -0.24 - k * 0.025]} rotation-x={-0.15} c="#8a5a3a" />)}
+      {[-0.8, 0.8].map((x) => (
+        <group key={x}>
+          <Box s={[0.06, 0.42, 0.06]} at={[x, 0.21, 0.18]} c="#22262d" />
+          <Box s={[0.06, 0.94, 0.06]} at={[x, 0.47, -0.24]} rotation-x={-0.12} c="#22262d" />
+          <Box s={[0.07, 0.05, 0.46]} at={[x, 0.66, -0.02]} c="#22262d" />
+          <Ball s={[0.08, 0.08, 0.08]} at={[x, 0.68, 0.22]} c="#22262d" />
+        </group>
+      ))}
+      <Box s={[1.5, 0.04, 0.3]} at={[0, 0.465, 0]} c="#eef4f8" />
+      {/* A lantern at the end of each bench */}
+      <Box s={[0.18, 0.26, 0.18]} at={[1.05, 0.13, 0.1]} c="#2a2d33" />
+      <Box s={[0.13, 0.17, 0.13]} at={[1.05, 0.15, 0.1]} c="#ffc87a" glow={1} />
+    </>
+  )
+}
+function Lamp() {
+  return (
+    <>
+      <Cyl s={[0.32, 0.4, 0.32]} at={[0, 0.2, 0]} c="#22262d" />
+      <Cyl s={[0.1, 3.2, 0.1]} at={[0, 1.9, 0]} c="#22262d" />
+      <Box s={[0.6, 0.06, 0.06]} at={[0, 3.25, 0]} c="#22262d" />
+      {[-0.3, 0.3].map((x) => <group key={x}><Box s={[0.26, 0.36, 0.26]} at={[x, 3.05, 0]} c="#ffd9a0" glow={1} /><Cone s={[0.36, 0.18, 0.36]} at={[x, 3.32, 0]} c="#22262d" /></group>)}
+      <Ball s={[0.14, 0.14, 0.14]} at={[0, 3.6, 0]} c="#22262d" />
+    </>
+  )
+}
+function Fountain() {
+  const r = FOUNTAIN.r
+  return (
+    <>
+      <Cyl s={[r * 2 + 0.3, 0.2, r * 2 + 0.3]} at={[0, 0.1, 0]} c="#7d8792" />
+      <Cyl s={[r * 2, 0.62, r * 2]} at={[0, 0.41, 0]} c="#b8c2cc" />
+      <Cyl s={[r * 1.84, 0.08, r * 1.84]} at={[0, 0.7, 0]} c="#5fc8ee" glow={0.5} />
+      <Cyl s={[0.55, 1.4, 0.55]} at={[0, 1.4, 0]} c="#c9d1d9" />
+      <Cyl s={[1.6, 0.18, 1.6]} at={[0, 2.1, 0]} c="#b8c2cc" />
+      <Cyl s={[1.4, 0.05, 1.4]} at={[0, 2.2, 0]} c="#7fdcff" glow={0.6} />
+      <Cyl s={[0.3, 0.7, 0.3]} at={[0, 2.55, 0]} c="#c9d1d9" />
+      <Cyl s={[0.8, 0.12, 0.8]} at={[0, 2.92, 0]} c="#b8c2cc" />
+      <Ball s={[0.36, 0.6, 0.36]} at={[0, 3.25, 0]} c="#bfeaff" glow={0.8} />
+      {Array.from({ length: 12 }, (_, k) => { const a = (k / 12) * Math.PI * 2; return <Ball key={k} s={[0.16, 0.16, 0.16]} at={[Math.cos(a) * (r + 0.05), 0.74, Math.sin(a) * (r + 0.05)]} c={k % 2 ? '#ffe2a6' : '#ffb3c8'} glow={1} /> })}
+    </>
+  )
+}
+/** An open pavilion for two, with a domed roof and lights round the eaves. */
+function Gazebo() {
+  const R = 2.6
+  return (
+    <>
+      <Cyl s={[R * 2 + 0.4, 0.22, R * 2 + 0.4]} at={[0, 0.11, 0]} c="#d9dfe6" />
+      {Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; return <Cyl key={k} s={[0.16, 2.8, 0.16]} at={[Math.cos(a) * R, 1.6, Math.sin(a) * R]} c="#f4f2ec" /> })}
+      <Cyl s={[R * 2 + 0.5, 0.2, R * 2 + 0.5]} at={[0, 3, 0]} c="#f4f2ec" />
+      <Cone s={[R * 2 + 0.6, 1.5, R * 2 + 0.6]} at={[0, 3.85, 0]} c="#8a3b6b" />
+      <Ball s={[0.3, 0.3, 0.3]} at={[0, 4.7, 0]} c="#ffd166" glow={1} />
+      {Array.from({ length: 30 }, (_, k) => { const a = (k / 30) * Math.PI * 2; return <Ball key={k} s={[0.12, 0.12, 0.12]} at={[Math.cos(a) * (R + 0.28), 2.86, Math.sin(a) * (R + 0.28)]} c={k % 3 ? '#ffe2a6' : '#ff9fb8'} glow={1} /> })}
+      <Box s={[0.5, 0.5, 0.5]} at={[0, 2.5, 0]} c="#ffd9a0" glow={1} />
+    </>
+  )
+}
+/** A heart of lights to walk through, by the fountain. */
+function HeartArch() {
+  const pts = Array.from({ length: 44 }, (_, k) => {
+    const t = (k / 44) * Math.PI * 2
+    const x = 16 * Math.sin(t) ** 3
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
+    return [x * 0.13, 2.4 + y * 0.13] as const
+  })
+  return (
+    <>
+      {[-2.05, 2.05].map((x) => <Cyl key={x} s={[0.1, 2.2, 0.1]} at={[x, 1.1, 0]} c="#22262d" />)}
+      {pts.map(([x, y], k) => <Ball key={k} s={[0.17, 0.17, 0.17]} at={[x, y, 0]} c={k % 2 ? '#ff5d8f' : '#ffb3c8'} glow={1} />)}
     </>
   )
 }
@@ -183,7 +299,7 @@ function Deer() {
       const near = Math.hypot(me.pos.x - x, me.pos.z - z) < 4
       d.x = x
       d.z = z
-      g.position.set(x, 0, z)
+      g.position.set(x, hill(x), z)
       g.rotation.y = d.ry
       const h = heads.current[i]
       if (h) {
@@ -275,7 +391,7 @@ function Squirrels() {
       s.x = x
       s.y = y
       s.z = z
-      g.position.set(x, y, z)
+      g.position.set(x, y + hill(x), z)
       g.rotation.set(u < 0.35 && !fed && y > 0.05 ? -Math.PI / 2 : 0, s.ry, 0)
     })
   })
@@ -321,7 +437,7 @@ function Pigeons() {
         const prev = g.position
         g.position.x += (x - prev.x) * 0.06
         g.position.z += (z - prev.z) * 0.06
-        g.position.y = up * (6 + (i % 3)) + (up ? Math.sin(t * 18 + i) * 0.05 : 0)
+        g.position.y = hill(g.position.x) + up * (6 + (i % 3)) + (up ? Math.sin(t * 18 + i) * 0.05 : 0)
         g.rotation.y = fed ? Math.atan2(me.pos.x - g.position.x, me.pos.z - g.position.z) : s.a + wob + Math.PI / 2
         // Pecking
         g.children[0].rotation.x = !up && Math.sin(t * 5 + i * 1.3) > 0.6 ? 0.6 : 0

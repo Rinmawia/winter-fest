@@ -1,4 +1,4 @@
-import { ARENA, Anim, BLASTERS, ITEMS, type ServerMsg, TEAMS, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, BLASTERS, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
@@ -18,7 +18,7 @@ export function hopOff() {
 
 /** Hand position and flash as one number, see PhoneBit. */
 const phoneState = (s: ReturnType<typeof get>) =>
-  (!s.phone ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0)
+  (!s.phone || s.phone === 'booth' ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0)
 /** Tells everyone, and our own avatar, what is in our hands. */
 export function syncHands(force = false) {
   const s = get()
@@ -58,11 +58,32 @@ export const aiming = () => {
   const s = get()
   return isBlaster(s.hold) && !s.phone && !s.editing && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId)
 }
-export const scoped = () => get().scope && aiming()
+/** The gun in hand, if any. */
+export const gunNow = () => { const h = get().hold; return h ? BLASTERS[h] : undefined }
+export const scoped = () => get().scope && aiming() && (gunNow()?.scope ?? 0) > 0
+/** Playing a match right now. Bag and emotes step aside for it. */
+export const inMatch = (s = get()) => s.war.phase === 'play' && teamOf(s.war, s.myId) >= 0
 export function toggleScope() {
   if (!aiming()) return
+  const gun = gunNow()!
+  if (!gun.scope) {
+    toast('This gun has no scope. Paid guns in the store have one.')
+    return set({ scope: false })
+  }
+  cam.zoom = Math.max(1.5, Math.min(gun.scope, cam.zoom))
   set((s) => ({ scope: !s.scope }))
   blip('tap')
+}
+/** Steps through the guns in your bag: Q, or the swap button in a match. */
+export function nextGun() {
+  const guns = get().items.filter((i) => isBlaster(i))
+  if (!guns.length) return
+  const i = guns.indexOf(get().hold!)
+  const next = guns[(i + 1) % guns.length]
+  hopOff()
+  set({ hold: next, scope: false })
+  blip('tap')
+  toast(ITEMS[next].name)
 }
 export const GEL_GRAVITY = 7
 const AIM_RANGE = 60
@@ -177,12 +198,13 @@ export function warNews(war: War) {
   const team = teamOf(war, me.id)
   const before = teamOf(was, me.id)
   set({ war })
+  if (war.phase === 'play' || war.phase === 'over') setArenaMap(war.map)
   if (war.phase === 'play' && (was.phase !== 'play' || was.at !== war.at) && team >= 0) {
     hopOff()
     follow(null)
     set({ modal: null, phone: null, bag: false, editing: false, health: WAR.health, outUntil: 0 })
     toBase(team)
-    collect('gelBlaster')
+    for (const g of FREE_GUNS) collect(g)
     if (!isBlaster(get().hold)) equip('gelBlaster')
     announce(`You are on team ${TEAMS[team].name}. Splat the other side!`)
     blip('good')

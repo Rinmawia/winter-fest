@@ -183,28 +183,44 @@ await a.wait('leave', (m) => m.id === bot.id)
 assert.equal((await look()).bots, 0)
 ok('bots join, accept gifts and hands, shoot back and leave')
 
-await act({ action: 'testStall', id: 3 })
-assert.ok((await a.wait('stalls')).stalls.some((x) => x.n === 2 && x.test))
+// A stall far down the street, so a business booked on the real list does not take its place
+await act({ action: 'testStall', id: 12 })
+assert.ok((await a.wait('stalls')).stalls.some((x) => x.n === 11 && x.test))
 assert.equal((await act({ action: 'testStall', id: 31 })).ok, false)
-await act({ action: 'testStall', id: 3, on: false })
-assert.ok(!(await a.wait('stalls')).stalls.some((x) => x.n === 2))
+await act({ action: 'testStall', id: 12, on: false })
+assert.ok(!(await a.wait('stalls')).stalls.some((x) => x.n === 11))
 await act({ action: 'announce', text: 'doors open' })
 assert.equal((await c.wait('announce')).text, 'doors open')
 await act({ action: 'testSuper', text: 'free one' })
 assert.equal((await c.wait('super', (m) => m.sc.text === 'free one')).sc.name, 'Winter Fest')
 ok('admins can fill stalls, announce and test the drones')
 
-// The one long wait: the line stays open for 20 seconds so others can join
+// The first to join hosts, the whole fest hears about it, and the host can start early
 a.log.length = c.log.length = 0
-for (const p of [a, c]) p.send({ t: 'war', on: true })
-const game = (await a.wait('war', (m) => m.war.phase === 'play', 30_000)).war
+a.send({ t: 'war', on: true, pod: 1 })
+assert.match((await c.wait('announce', (m) => m.text.startsWith('Gel Blaster match'))).text, /starts in 45 seconds/)
+c.send({ t: 'war', on: true, pod: 1 })
+const line = (await a.wait('war', (m) => m.war.queue.length === 2)).war
+assert.equal(line.host, a.id)
+assert.equal(line.party[a.id], line.party[c.id])
+c.send({ t: 'war', on: false })
+c.send({ t: 'war', on: true })
+c.send({ t: 'warVote', map: 2 })
+await a.wait('war', (m) => m.war.votes[c.id] === 2)
+c.send({ t: 'warGo' })
+await wait(300)
+const last = a.log.filter((m) => m.t === 'war').at(-1) as { war: { at: number } }
+assert.ok(last.war.at - Date.now() > 20_000, 'only the host starts early')
+a.send({ t: 'warGo' })
+const game = (await a.wait('war', (m) => m.war.phase === 'play', 15_000)).war
 assert.equal(game.teams.flat().sort().join(), [a.id, c.id].sort().join())
+assert.equal(game.map, 2)
 // Free to enter: nobody is charged
 assert.ok(!a.log.some((m) => m.t === 'coins'))
 a.send({ t: 'hold', item: 'gelBlaster', phone: 0 })
 // Nobody can be hit in the first moments
 await wait(WAR.backMs + 200)
-for (let i = 0; i < 10; i++) { a.send({ t: 'warHit', to: c.id }); await wait(130) }
+for (let i = 0; i < 15; i++) { a.send({ t: 'warHit', to: c.id }); await wait(130) }
 assert.equal((await c.wait('war', (m) => m.war.score.includes(1))).war.tally[a.id], 1)
 c.log.length = 0
 a.send({ t: 'warHit', to: c.id })
@@ -214,7 +230,7 @@ c.send({ t: 'war', on: false })
 assert.equal((await a.wait('war', (m) => m.war.phase === 'over')).war.phase, 'over')
 await wait(300)
 assert.ok(!a.log.some((m) => m.t === 'coins'))
-ok('a match is free, pays nothing when the rival walks off, counts ten hits as a point, spares whoever is out, and ends without a rival')
+ok('the first in line hosts and is announced, pods keep friends together, maps are voted, a match is free, pays nothing when the rival walks off, counts a splat as a point, spares whoever is out, and ends without a rival')
 
 c.log.length = 0
 await act({ action: 'chat', on: false })
