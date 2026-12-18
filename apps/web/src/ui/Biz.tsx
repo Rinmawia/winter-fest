@@ -1,0 +1,146 @@
+import { DONATION_BOOTH, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_BOARD, SUPER_IMG_MAX, SUPER_IMG_PX, type SocialKind, before, donateLink } from '@winter-fest/shared'
+import qrcode from 'qrcode-generator'
+import { useMemo, useState } from 'react'
+import { sendBiz, useBiz } from '../lib/biz.ts'
+import { type Modal, set, toast, useStore } from '../lib/store.ts'
+
+/** The Discord and share banners: 200 coins, once each, for anyone with an ID. */
+export function Social({ kind }: { kind: SocialKind }) {
+  const account = useStore((s) => s.account)
+  const discord = useBiz((s) => s.discord)
+  const got = useBiz((s) => s.claimed.includes(kind))
+  const claim = () => { if (account && !got) sendBiz({ do: 'social', kind }) }
+  const reward = got ? <p className="note" role="status">You already got your {SOCIAL_REWARD} coins for this. Thank you!</p>
+    : account ? <p>Get <b>{SOCIAL_REWARD} coins</b> the first time.</p>
+    : <><p>Create an ID to get <b>{SOCIAL_REWARD} coins</b> for this.</p><button className="btn" onClick={() => set({ modal: { k: 'account', why: `Create an ID to collect ${SOCIAL_REWARD} coins.` } })}>Create ID</button></>
+  if (kind === 'discord') {
+    return (
+      <>
+        <p>Meet the crowd, hear about the next shows first, and tell us what to build next.</p>
+        {reward}
+        {discord ? <a className="btn primary" href={discord} target="_blank" rel="noopener" onClick={claim}>Open the Discord invite</a> : <p className="hint">The server opens soon. Come back to this banner later.</p>}
+      </>
+    )
+  }
+  const share = async () => {
+    try {
+      await navigator.share({ title: 'Winter Fest', text: SHARE_TEXT, url: SHARE_URL })
+      claim()
+    } catch { /* closed without sharing */ }
+  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${SHARE_TEXT} ${SHARE_URL}`)
+      toast('Link copied. Paste it to your friends.')
+      claim()
+    } catch { toast('Copying is blocked here. The link is tlangmi.co') }
+  }
+  const apps: [string, string][] = [
+    ['WhatsApp', `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${SHARE_URL}`)}`],
+    ['Telegram', `https://t.me/share/url?url=${encodeURIComponent(SHARE_URL)}&text=${encodeURIComponent(SHARE_TEXT)}`],
+    ['X', `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}&url=${encodeURIComponent(SHARE_URL)}`],
+    ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SHARE_URL)}`],
+  ]
+  return (
+    <>
+      <p>Winter Fest is better with friends. Send them the link.</p>
+      {reward}
+      {'share' in navigator && <button className="btn primary" onClick={() => void share()}>Share to an app</button>}
+      <div className="share-apps">{apps.map(([name, url]) => <a key={name} className="btn" href={url} target="_blank" rel="noopener" onClick={claim}>{name}</a>)}</div>
+      <button className="btn" onClick={() => void copy()}>Copy the link</button>
+    </>
+  )
+}
+
+/** The same numbers as the board in the world, close up. */
+export function Stats() {
+  const st = useBiz((s) => s.stats)
+  if (!st) return <p>Counting…</p>
+  const most = st.wishColors[0]?.[1] ?? 1
+  const tiles: [string, number][] = [['Here now', st.online], ['Most today', st.peak], ['Came today', st.today], ['Have come so far', st.visitors], ['With an ID', st.accounts], ['Live stalls', st.stalls], ['Snaps today', st.snapsToday], ['Super chats today', st.supersToday]]
+  return (
+    <>
+      <dl className="stat-tiles">{tiles.map(([k, v]) => <div key={k}><dd>{v.toLocaleString('en-IN')}</dd><dt>{k}</dt></div>)}</dl>
+      <h3 className="desk-h">Wishing tree</h3>
+      <p>{st.wishes.toLocaleString('en-IN')} wishes hang on the tree, {st.wishesToday.toLocaleString('en-IN')} of them from today.</p>
+      {st.wishColors.length > 0 && <ul className="wish-colors" aria-label="Favourite wish colors">{st.wishColors.map(([c, n]) => <li key={c}><i style={{ background: c, width: `${Math.max(6, (n / most) * 100)}%` }} /><span>{n}</span></li>)}</ul>}
+      {st.lastWish && <p className="hint">Newest wish: “{st.lastWish}”</p>}
+    </>
+  )
+}
+
+/** Charity: a UPI QR straight to the cause. The game never touches the money; admins type in the totals. */
+export function Donate() {
+  const d = useBiz((s) => s.donation)
+  const touch = useStore((s) => s.touch)
+  const link = donateLink(d)
+  const qr = useMemo(() => {
+    const q = qrcode(0, 'M')
+    q.addData(link)
+    q.make()
+    const n = q.getModuleCount()
+    let path = ''
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`
+    return { n, path }
+  }, [link])
+  const pct = Math.min(100, Math.round((d.raised / Math.max(1, d.goal)) * 100))
+  return (
+    <>
+      <h3 className="desk-h">{d.cause}</h3>
+      {d.about && <p>{d.about}</p>}
+      <div className="raised"><div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Raised so far"><i style={{ width: `${pct}%` }} /></div>
+        <p><b>₹{d.raised.toLocaleString('en-IN')}</b> of ₹{d.goal.toLocaleString('en-IN')} from {d.donors.toLocaleString('en-IN')} {d.donors === 1 ? 'donor' : 'donors'}</p></div>
+      <div className="upi">
+        <svg viewBox={`-3 -3 ${qr.n + 6} ${qr.n + 6}`} role="img" aria-label="UPI QR code for donations" shapeRendering="crispEdges"><rect x="-3" y="-3" width={qr.n + 6} height={qr.n + 6} fill="#fff" /><path d={qr.path} fill="#0c211c" /></svg>
+        <dl><dt>UPI ID</dt><dd><span className="wallet">{d.upi}</span><button className="btn" onClick={() => { void navigator.clipboard?.writeText(d.upi); toast('UPI ID copied') }}>Copy</button></dd><dt>Name</dt><dd>{d.payee}</dd></dl>
+      </div>
+      {touch && <a className="btn primary" href={link}>Open UPI app</a>}
+      <p className="hint">Give any amount. This is a gift, not a purchase: you get no coins or items for it. Totals are updated by hand.</p>
+    </>
+  )
+}
+
+/** Picks a picture for a super chat and shrinks it to a small square, which is all the drones can draw. */
+export function SuperPicture({ img, setImg }: { img: string | null; setImg: (s: string | null) => void }) {
+  const [err, setErr] = useState('')
+  const pick = async (f: File | undefined) => {
+    setErr('')
+    if (!f) return setImg(null)
+    try {
+      const b = await createImageBitmap(f)
+      const side = Math.min(b.width, b.height)
+      const c = document.createElement('canvas')
+      c.width = c.height = SUPER_IMG_PX
+      const g = c.getContext('2d')!
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, SUPER_IMG_PX, SUPER_IMG_PX)
+      g.drawImage(b, (b.width - side) / 2, (b.height - side) / 2, side, side, 0, 0, SUPER_IMG_PX, SUPER_IMG_PX)
+      b.close()
+      let out = ''
+      for (let q = 0.85; q > 0.3; q -= 0.1) if ((out = c.toDataURL('image/jpeg', q)).length <= SUPER_IMG_MAX) break
+      if (out.length > SUPER_IMG_MAX) throw new Error()
+      setImg(out)
+    } catch { setErr('That picture could not be read. Try a JPG or PNG.') }
+  }
+  return (
+    <label className="field pic super-pic"><span>Picture</span>
+      <div>{img ? <img src={img} alt="Your picture" /> : <b aria-hidden="true">+</b>}<input type="file" accept="image/*" onChange={(e) => void pick(e.target.files?.[0])} /></div>
+      <small>{err || 'The middle square is used. Bold, bright pictures on a dark background look best in lights.'}</small>
+    </label>
+  )
+}
+
+type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void) => void
+const open = (modal: Modal) => () => set({ modal })
+/** What can be opened by walking up: the two banners, the stats board and the charity booth. */
+export function bizOffers(offer: Offer, x: number, z: number) {
+  if (Math.abs(x - STATS_BOARD.x) > 20 || Math.abs(z - 60) > 14) return
+  for (const s of SOCIAL_SPOTS) {
+    const f = before(s, 1.6)
+    offer(f.x, f.z, 2.6, `social-${s.id}`, s.id === 'discord' ? `Join our Discord, ${SOCIAL_REWARD} coins` : `Share Winter Fest, ${SOCIAL_REWARD} coins`, open({ k: 'social', kind: s.id }))
+  }
+  const b = before(STATS_BOARD, 2)
+  offer(b.x, b.z, 3.6, 'stats', 'See the fest in numbers', open({ k: 'stats' }))
+  const d = before(DONATION_BOOTH, 1.6)
+  offer(d.x, d.z, 2.6, 'donate', 'Give to charity', open({ k: 'donate' }))
+}

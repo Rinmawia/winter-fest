@@ -1,0 +1,54 @@
+/** Checks the business, ads, stats and charity parts of the server. Needs `npm run dev` running. */
+import assert from 'node:assert/strict'
+import { HOST, TestPlayer } from './client.ts'
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+let n = 0
+const ok = (s: string) => console.log(`ok ${++n} ${s}`)
+const admin = async (body?: object) => (await fetch(`http://${HOST}/parties/festival/main`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer dev' }, body: body && JSON.stringify(body) })).json() as Promise<Record<string, unknown>>
+
+const a = new TestPlayer('Ada', [0, 0, 40, 0, 0])
+await a.ready
+const biz = a.welcome.biz!
+assert.ok(biz.donation && Array.isArray(biz.ads) && biz.stats && biz.stats.online >= 1)
+ok('the welcome carries ads, stats and the charity booth')
+
+a.send({ t: 'biz', do: 'social', kind: 'share' })
+assert.match((await a.wait('notice')).text, /Create an ID/)
+a.send({ t: 'biz', do: 'request', slot: 12 })
+assert.match((await a.wait('notice')).text, /business ID/)
+ok('guests get no social coins and cannot rent a stall')
+
+assert.equal((await admin({ action: 'discord', text: 'https://evil.example/x' })).ok, false)
+assert.equal((await admin({ action: 'discord', text: 'https://discord.gg/winterfest' })).ok, true)
+assert.equal((await a.wait('biz', (m) => m.discord !== undefined)).discord, 'https://discord.gg/winterfest')
+ok('only Discord invites go on the banner, and everyone gets the new one')
+
+assert.equal((await admin({ action: 'donation', donation: { raised: 1200, donors: 7, goal: 5000, upi: 'not a upi' } })).ok, false)
+assert.equal((await admin({ action: 'donation', donation: { raised: 1200, donors: 7, goal: 5000 } })).ok, true)
+const d = (await a.wait('biz', (m) => !!m.donation)).donation!
+assert.deepEqual([d.raised, d.donors, d.goal], [1200, 7, 5000])
+ok('admins update the charity totals')
+
+const tiny = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=='
+await admin({ action: 'coins', id: a.welcome.wallet, amount: 1000 })
+a.send({ t: 'super', text: 'hello sky', tier: 'blaze' })
+assert.match((await a.wait('notice', (m) => /picture/.test(m.text))).text, /picture/)
+a.send({ t: 'super', text: 'hello sky', tier: 'blaze', img: tiny })
+const sc = (await a.wait('super')).sc
+assert.equal(sc.img, tiny)
+a.send({ t: 'super', text: 'just words', tier: 'spark', img: tiny })
+assert.equal((await a.wait('super', (m) => m.sc.text === 'just words')).sc.img, undefined)
+ok('picture super chats need a picture, and text ones drop it')
+
+const o = await admin() as { biz?: { stats: { online: number }; donation: { raised: number } } }
+assert.equal(o.biz?.donation.raised, 1200)
+assert.ok((o.biz?.stats.online ?? 0) >= 1)
+assert.equal((await admin({ action: 'removeAd', id: 999999 })).ok, false)
+assert.equal((await admin({ action: 'stallFee', id: 'nobody', on: false })).ok, false)
+ok('the admin overview has the fest numbers')
+
+a.ws.close()
+await wait(100)
+console.log('all good')
+process.exit(0)

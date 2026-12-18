@@ -25,6 +25,13 @@ export type Modal =
   | { k: 'carnival'; game: CarnivalGame }
   /** The pet shop and the couple store at the carnival. */
   | { k: 'counter'; shop: 'pets' | 'couple' }
+  /** Business and admin tools, in a big window instead of the phone. `slot` is a stall picked by walking up to it. */
+  | { k: 'biz'; slot?: number }
+  | { k: 'admin' }
+  /** The Discord and share banners, the stats board and the charity booth. */
+  | { k: 'social'; kind: 'discord' | 'share' }
+  | { k: 'stats' }
+  | { k: 'donate' }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'pets'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery'
 export const UI_SIZES = { small: 0.86, medium: 1, large: 1.16 } as const

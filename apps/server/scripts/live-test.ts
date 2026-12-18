@@ -122,7 +122,7 @@ await b.wait('scores', (m) => m.game === 'gifts')
 ok('wishes and plausible scores are stored and shared')
 
 const before = a.welcome.coins
-a.send({ t: 'super', text: 'too poor', tier: 'aurora' })
+a.send({ t: 'super', text: 'too poor', tier: 'spark' })
 await a.wait('notice', (m) => /more coins/.test(m.text))
 for (const p of [a, b]) {
   await admin({ action: 'coins', id: p.welcome.wallet, amount: 100 })

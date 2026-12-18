@@ -14,6 +14,7 @@ import { send } from '../lib/net.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { parkOffers } from './Park.tsx'
+import { bizOffers } from '../ui/Biz.tsx'
 import { Clay, blend } from './clay.ts'
 import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
 
@@ -886,9 +887,10 @@ export function Proximity() {
       const link = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
-        STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n })) })
+        STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? `Rent stall ${n + 1}`, open({ k: 'stall', n })) })
         BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' })) })
         parkOffers(offer, x, z)
+        bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))

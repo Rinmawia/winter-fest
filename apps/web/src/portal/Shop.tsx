@@ -1,20 +1,23 @@
-import { CLOTH_COLORS, rupees } from '@winter-fest/shared'
+import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE, rupees } from '@winter-fest/shared'
 import { useCallback, useEffect, useState } from 'react'
+import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
-import { set } from '../lib/store.ts'
+import { set, useStore } from '../lib/store.ts'
 import { Field, NewPassword, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
 import { type Business, type ProductRow, dropImage, imageUrl, sb, uploadImage, useSession } from './sb.ts'
 
-export default function Shop() {
+/** `slot` is a free stall the owner walked up to, counting from 1. */
+export default function Shop({ slot }: { slot?: number }) {
   const { session, recovering, recovered } = useSession()
   if (!sb) return <p>Business accounts are not open yet. Please check back soon, or <a href="/contact" target="_blank">contact us</a>.</p>
   if (session === null) return <p>Loading…</p>
   if (recovering && session) return <NewPassword done={recovered} />
-  if (session) return <Dashboard key={session.user.id} uid={session.user.id} email={session.user.email ?? ''} />
-  return <><p>Register your business, add your products, and get a market stall that players can walk up to.</p><SignIn register /></>
+  if (session) return <Dashboard key={session.user.id} uid={session.user.id} email={session.user.email ?? ''} slot={slot} />
+  return <><p>Register your business, add your products, and get a market stall that players can walk up to.{slot ? ` Stall ${slot} is free right now.` : ''} A stall costs {STALL_FEE} coins, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
 }
 
-function Dashboard({ uid, email }: { uid: string; email: string }) {
+const TABS = ['Profile', 'Products', 'Stall and ads'] as const
+function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: number }) {
   const [biz, setBiz] = useState<Business | null | undefined>()
   const [error, setError] = useState('')
   const load = useCallback(async () => {
@@ -24,7 +27,7 @@ function Dashboard({ uid, email }: { uid: string; email: string }) {
   }, [uid])
   useEffect(() => void load(), [load])
   const [boss, setBoss] = useState(false)
-  const [tab, setTab] = useState<'Profile' | 'Products'>('Profile')
+  const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall and ads' : 'Profile')
   useEffect(() => {
     void sb!.rpc('is_admin').then((r) => {
       if (r.data !== true) return
@@ -38,11 +41,12 @@ function Dashboard({ uid, email }: { uid: string; email: string }) {
   if (biz === undefined) return <p>Loading…</p>
   return (
     <>
-      {boss && <button className="btn primary" onClick={() => set({ phone: 'admin' })}>Open Admin</button>}
-      {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={['Profile', 'Products'] as const} tab={tab} pick={setTab} /></> : <p>Tell us about your business. You can change all of this later.</p>}
+      {boss && <button className="btn primary" onClick={() => set({ modal: { k: 'admin' }, phone: null })}>Open Admin</button>}
+      {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={TABS} tab={tab} pick={setTab} /></> : <p>Tell us about your business. You can change all of this later.{slot ? ` Once you are registered, ask for stall ${slot} in Stall and ads.` : ''}</p>}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
-      <div hidden={biz !== null && tab === 'Products'}><Profile b={biz} uid={uid} email={email} saved={setBiz} /></div>
+      <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { const fresh = !biz; setBiz(b); if (fresh) setTab('Stall and ads') }} /></div>
       {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} />}
+      {biz && tab === 'Stall and ads' && <StallTab b={biz} slot={slot} />}
       {out}
     </>
   )
@@ -58,7 +62,7 @@ function Status({ b }: { b: Business }) {
   return <div className={`status ${b.status}`} role="status"><p>{text}</p>{b.note && <p><b>Message from Winter Fest:</b> {b.note}</p>}</div>
 }
 
-function Picture({ label, path, file, onPick }: { label: string; path: string | null; file: File | null; onPick: (f: File | null) => void }) {
+function Picture({ label, path, file, onPick, hint }: { label: string; path: string | null; file: File | null; onPick: (f: File | null) => void; hint?: string }) {
   const [preview, setPreview] = useState('')
   useEffect(() => {
     if (!file) return setPreview('')
@@ -70,13 +74,28 @@ function Picture({ label, path, file, onPick }: { label: string; path: string | 
   return (
     <label className="field pic"><span>{label}<i> optional</i></span>
       <div>{src ? <img src={src} alt="" /> : <b aria-hidden="true">+</b>}<input type="file" accept="image/*" onChange={(e) => onPick(e.target.files?.[0] ?? null)} /></div>
+      {hint && <small>{hint}</small>}
     </label>
   )
+}
+
+/** Logos are shown square on the stall banner, the ads and the drones. Anything else gets cropped or framed, the owner's pick. */
+function useSquare(file: File | null) {
+  const [ratio, setRatio] = useState(1)
+  useEffect(() => {
+    if (!file) return setRatio(1)
+    let live = true
+    void createImageBitmap(file).then((b) => { if (live) setRatio(b.width / b.height); b.close() }, () => {})
+    return () => { live = false }
+  }, [file])
+  return Math.abs(ratio - 1) > 0.04
 }
 
 function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; email: string; saved: (b: Business) => void }) {
   const [color, setColor] = useState(b?.color ?? CLOTH_COLORS[0])
   const [logo, setLogo] = useState<File | null>(null)
+  const [fit, setFit] = useState<'crop' | 'fit'>('fit')
+  const odd = useSquare(logo)
   const { busy, run, note } = useTask()
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -87,7 +106,7 @@ function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; em
       const row = {
         name: v('name'), tagline: v('tagline'), about: v('about').replace(/\r\n/g, '\n'), color, phone: v('phone'), email: v('email'), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
         instagram: v('instagram').replace(/^.*instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''), contact_name: v('contact_name'), address: v('address'),
-        ...(logo && { logo_path: await uploadImage(uid, logo, 512) }),
+        ...(logo && { logo_path: await uploadImage(uid, logo, 512, fit) }),
       }
       const q = b ? sb!.from('businesses').update(row).eq('id', b.id) : sb!.from('businesses').insert(row)
       const r = await q.select().single()
@@ -109,7 +128,18 @@ function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; em
       </div>
       <label className="field"><span>About<i> optional</i></span><textarea name="about" rows={4} maxLength={600} defaultValue={b?.about} /></label>
       <div className="two">
-        <Picture label="Logo" path={b?.logo_path ?? null} file={logo} onPick={setLogo} />
+        <div className="field">
+          <Picture label="Logo" path={b?.logo_path ?? null} file={logo} onPick={setLogo} hint="Square, 1:1, at least 512 by 512. It goes on your banner, ads and the drone show." />
+          {odd && (
+            <div className="note warn" role="status">
+              <p>This logo is not square, so it would look stretched. How should it fit?</p>
+              <div className="seg" role="group" aria-label="Make the logo square">
+                <button type="button" aria-pressed={fit === 'fit'} onClick={() => setFit('fit')}>Fit inside, white edges</button>
+                <button type="button" aria-pressed={fit === 'crop'} onClick={() => setFit('crop')}>Crop the middle</button>
+              </div>
+            </div>
+          )}
+        </div>
         <fieldset className="field"><legend>Stall color</legend><div className="swatches">{CLOTH_COLORS.map((c, i) => <button key={c} type="button" style={{ background: c }} aria-label={`Color ${i + 1}`} aria-pressed={c === color} onClick={() => setColor(c)} />)}</div></fieldset>
       </div>
       <h3>Shown to players</h3>
@@ -192,5 +222,102 @@ function ProductForm({ biz, uid, p, close, saved }: { biz: string; uid: string; 
       {note}
       <div className="acts"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button><button type="button" className="btn" onClick={close}>Cancel</button></div>
     </form>
+  )
+}
+
+const left = (until: number) => { const h = Math.max(0, (until - Date.now()) / 3_600_000); return h >= 1 ? `${Math.round(h)} h left` : `${Math.max(1, Math.round(h * 60))} min left` }
+
+/** Ask for a stall, then run ads and dress it up once it is live. Coins are in the game, so this talks to the game server. */
+function StallTab({ b, slot }: { b: Business; slot?: number }) {
+  const mine = useBiz((s) => s.mine)
+  const account = useStore((s) => s.account)
+  useEffect(() => { if (account) sendBiz({ do: 'mine' }) }, [account, b.status, b.stall])
+  if (!account) return <section className="card"><p>Connecting your ID to the fest. If this does not go away, reload the page.</p></section>
+  if (!mine) return <p>Loading…</p>
+  const live = b.status === 'approved' && b.stall ? b.stall : null
+  if (!live) return <Request b={b} slot={slot} />
+  return <><Ads stall={live} /><Decorations /></>
+}
+
+function Request({ b, slot }: { b: Business; slot?: number }) {
+  const mine = useBiz((s) => s.mine)
+  const coins = useStore((s) => s.coins)
+  const booked = useStore((s) => s.stalls)
+  const req = mine?.request ?? null
+  const taken = new Set(booked.filter((x) => !x.test).map((x) => x.n + 1))
+  const first = [slot, req?.status === 'paid' ? req.slot : undefined].find((n) => n && !taken.has(n)) ?? STALLS.findIndex((_, i) => !taken.has(i + 1)) + 1
+  const [pick, setPick] = useState(first)
+  const [sure, setSure] = useState(false)
+  const paid = req?.status === 'paid'
+  const go = () => {
+    if (!paid && !sure) return setSure(true)
+    setSure(false)
+    sendBiz({ do: 'request', slot: pick })
+  }
+  return (
+    <section className="card">
+      <h2>Ask for a stall</h2>
+      {b.status === 'rejected' || b.status === 'suspended' ? <p>Your business is {b.status}. Message us before asking again.</p> : null}
+      {paid ? <p className="note" role="status">You paid {req.paid.toLocaleString('en-IN')} coins for stall {req.slot} on {new Date(req.ts).toLocaleDateString([], { dateStyle: 'medium' })}. We approve requests by hand, usually within a day.</p>
+        : req?.status === 'refunded' ? <p className="note bad" role="status">Your last request was not accepted and the {req.paid.toLocaleString('en-IN')} coins went back to your wallet.</p>
+        : <p>A stall costs <b>{STALL_FEE.toLocaleString('en-IN')} coins</b>, paid now. If we cannot take you, every coin goes back. Pick the stall you want: walk up to a free one in the market, or choose here.</p>}
+      <div className="stall-grid" role="group" aria-label="Pick a stall">
+        {STALLS.map((_, i) => {
+          const n = i + 1
+          return <button key={n} type="button" aria-pressed={pick === n} disabled={taken.has(n)} onClick={() => { setPick(n); setSure(false) }}><b>{n}</b><small>{taken.has(n) ? 'Taken' : i < 12 ? 'Market street' : i < 18 ? 'By the pit' : 'Outer street'}</small></button>
+        })}
+      </div>
+      {paid ? <button className="btn primary" disabled={pick === req.slot} onClick={go}>{pick === req.slot ? `Asked for stall ${pick}` : `Ask for stall ${pick} instead`}</button>
+        : coins < STALL_FEE ? <button className="btn primary" onClick={() => set({ modal: { k: 'coins' } })}>Top up: you have {coins.toLocaleString('en-IN')} of {STALL_FEE.toLocaleString('en-IN')} coins</button>
+        : <button className="btn primary" onClick={go}>{sure ? `Pay ${STALL_FEE.toLocaleString('en-IN')} coins for stall ${pick}?` : `Request stall ${pick}`}</button>}
+    </section>
+  )
+}
+
+function Ads({ stall }: { stall: number }) {
+  const ads = useBiz((s) => s.ads.filter((a) => a.n === stall - 1))
+  const coins = useStore((s) => s.coins)
+  const [tier, setTier] = useState<AdTier>('basic')
+  const [text, setText] = useState('')
+  const [sure, setSure] = useState(false)
+  const t = AD_TIERS.find((x) => x.id === tier)!
+  const buy = () => {
+    if (coins < t.coins) return set({ modal: { k: 'coins' } })
+    if (!sure) return setSure(true)
+    setSure(false)
+    sendBiz({ do: 'ad', tier, text })
+    setText('')
+  }
+  return (
+    <section className="card">
+      <h2>Run an ad</h2>
+      <p className="small">An ad runs for {AD_MS / 3_600_000} hours with your logo, name and a short line. It takes turns with other ads in between the camera and super chats.</p>
+      <div className="tiers">{AD_TIERS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === tier} onClick={() => { setTier(x.id); setSure(false) }}><b>{x.label}</b><span>{x.where}</span><span>{x.coins} coins a day</span></button>)}</div>
+      <label className="field"><span>Line under your name<i> optional</i></span><input value={text} maxLength={AD_TEXT_MAX} placeholder="Hot momos, 10% off tonight" onChange={(e) => { setText(e.target.value); setSure(false) }} /></label>
+      <button className="btn primary" onClick={buy}>{coins < t.coins ? `Top up: ${t.coins} coins needed` : sure ? `Pay ${t.coins} coins?` : `Run a ${t.label.toLowerCase()} ad for ${t.coins} coins`}</button>
+      {ads.length > 0 && <ul className="list">{ads.map((a) => <li key={a.id}><div><b>{AD_TIERS.find((x) => x.id === a.tier)?.label} ad</b><small>{a.text || 'Name and logo'}</small><small>{a.from > Date.now() ? `Starts ${new Date(a.from).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : left(a.until)}</small></div></li>)}</ul>}
+    </section>
+  )
+}
+
+function Decorations() {
+  const owned = useBiz((s) => s.mine?.decor ?? {})
+  const coins = useStore((s) => s.coins)
+  const [sure, setSure] = useState<string | null>(null)
+  return (
+    <section className="card">
+      <h2>Dress up your stall</h2>
+      <p className="small">Bought once, yours for good. Switch them on and off as you like.</p>
+      <ul className="list">{DECOR_IDS.map((id) => {
+        const d = DECOR[id]
+        const has = id in owned
+        return (
+          <li key={id}><div><b>{d.name}</b><small>{d.hint}</small></div>
+            {has ? <button className={owned[id] ? 'btn primary' : 'btn'} onClick={() => sendBiz({ do: 'decor', id, on: !owned[id] })}>{owned[id] ? 'On' : 'Off'}</button>
+              : <button className={sure === id ? 'btn primary' : 'btn'} onClick={() => { if (coins < d.coins) return set({ modal: { k: 'coins' } }); if (sure !== id) return setSure(id); setSure(null); sendBiz({ do: 'decor', id }) }}>{sure === id ? `Buy for ${d.coins}?` : `${d.coins} coins`}</button>}
+          </li>
+        )
+      })}</ul>
+    </section>
   )
 }

@@ -1,4 +1,4 @@
-import { CARNIVAL_GAMES, AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { STALL_FEE, CARNIVAL_GAMES, AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -13,10 +13,13 @@ import { toggleContact } from '../lib/fun.ts'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
+import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
 
 const close = () => set({ modal: null })
 // Brings the Supabase client with it
 const Account = lazy(() => import('../portal/Account.tsx'))
+const Shop = lazy(() => import('../portal/Shop.tsx'))
+const Admin = lazy(() => import('../portal/Admin.tsx'))
 
 export function Modals() {
   const modal = useStore((s) => s.modal)
@@ -38,6 +41,11 @@ export function Modals() {
     case 'counter': return <Sheet title={modal.shop === 'pets' ? 'Pet shop' : 'Couple store'} wide>{modal.shop === 'pets' ? <PetShop /> : <CoupleStore />}</Sheet>
     case 'war': return <Sheet title="Gel Blaster War"><WarDesk /></Sheet>
     case 'arcade': return <Arcade key={modal.game} id={modal.game} />
+    case 'biz': return <Sheet title="My stall" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Shop slot={modal.slot} /></Suspense></div></Sheet>
+    case 'admin': return <Sheet title="Admin" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Admin /></Suspense></div></Sheet>
+    case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
+    case 'stats': return <Sheet title="Winter Fest right now" wide><Stats /></Sheet>
+    case 'donate': return <Sheet title="Charity booth"><Donate /></Sheet>
   }
 }
 
@@ -50,12 +58,12 @@ function Keys() {
   return <dl className="keys">{KEYS.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
 }
 
-function Sheet({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
+function Sheet({ title, children, wide, huge }: { title: string; children: React.ReactNode; wide?: boolean; huge?: boolean }) {
   const ref = useRef<HTMLElement>(null)
   useEffect(() => { ref.current?.focus() }, [])
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <section ref={ref} tabIndex={-1} className={wide ? 'sheet panel wide' : 'sheet panel'} role="dialog" aria-modal="true" aria-label={title}>
+      <section ref={ref} tabIndex={-1} className={huge ? 'sheet panel huge' : wide ? 'sheet panel wide' : 'sheet panel'} role="dialog" aria-modal="true" aria-label={title}>
         <header><h2>{title}</h2><button className="icon-btn" aria-label="Close" onClick={close}><Icon n="close" /></button></header>
         {children}
       </section>
@@ -134,10 +142,10 @@ function Stall({ n }: { n: number }) {
   }
   return (
     <Sheet title={AD_HEADLINE}>
-      <p>Stall {n + 1} is open. Put your brand on the sign, hand out items, or run a game here. Drone show and side screen slots are available too.</p>
+      <p>Stall {n + 1} is free. Put your brand on the banner, show your products, and run ads on the stage screens and the drone show. A stall is {STALL_FEE.toLocaleString('en-IN')} coins, given back if we cannot take you.</p>
+      <button className="btn primary" onClick={() => set({ modal: { k: 'biz', slot: n + 1 }, phone: null })}>Rent stall {n + 1}</button>
       <p className="contact">{AD_CONTACT}</p>
-      <button className="btn primary" onClick={() => { void navigator.clipboard?.writeText(CONTACT); toast('Contact copied'); close() }}>Copy contact</button>
-      <button className="btn" onClick={() => set({ modal: null, phone: 'shop' })}>Register your business</button>
+      <button className="btn" onClick={() => { void navigator.clipboard?.writeText(CONTACT); toast('Contact copied'); close() }}>Copy contact</button>
     </Sheet>
   )
 }
@@ -172,28 +180,33 @@ function Super() {
   const coins = useStore((s) => s.coins)
   const [text, setText] = useState(draft)
   const [tier, setTier] = useState<TierId>('spark')
-  const cost = SUPER_TIERS.find((t) => t.id === tier)!.coins
+  const [img, setImg] = useState<string | null>(null)
+  const t = SUPER_TIERS.find((x) => x.id === tier)!
+  const cost = t.coins
   const short = coins < cost
+  const ready = text.trim() && (!t.img || img)
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!text.trim()) return
+    if (!ready) return
     if (short) return set({ modal: { k: 'coins' } })
-    send({ t: 'super', text, tier })
+    send({ t: 'super', text, tier, ...(t.img && img && { img }) })
     draft = ''
     close()
   }
   return (
-    <Sheet title="Super chat">
+    <Sheet title="Super chat" wide>
       <form onSubmit={submit}>
-        <p>The drones write your message across the sky, and it shows on the ad screen beside the stage.</p>
-        <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText((draft = e.target.value))} /></label>
+        <p>The drones draw your message across the sky, and it shows on the screens beside the stage.</p>
         <div className="tiers">
-          {SUPER_TIERS.map((t) => (
-            <button key={t.id} type="button" aria-pressed={t.id === tier} style={{ '--c': t.color } as React.CSSProperties} onClick={() => setTier(t.id)}><b>{t.label}</b><span>{t.seconds} seconds</span><span>{t.coins} coins</span><small>{rupees(paiseFor(t.coins))}</small></button>
+          {SUPER_TIERS.map((x) => (
+            <button key={x.id} type="button" aria-pressed={x.id === tier} style={{ '--c': x.color } as React.CSSProperties} onClick={() => setTier(x.id)}><b>{x.label}</b><span>{x.blurb}</span><span>{x.seconds} seconds</span><span>{x.coins} coins</span><small>{rupees(paiseFor(x.coins))}</small></button>
           ))}
         </div>
-        <p className="hint">You have {coins.toLocaleString('en-IN')} coins. Everyone can read your message, and blocked words are starred out.</p>
-        <button className="btn primary" disabled={!text.trim()}>{short ? 'Get coins to send it' : `Send for ${cost} coins`}</button>
+        <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText((draft = e.target.value))} /></label>
+        {t.img && <SuperPicture img={img} setImg={setImg} />}
+        {t.voice && <p className="hint">Everyone in the fest hears your message read out when it flies.</p>}
+        <p className="hint">You have {coins.toLocaleString('en-IN')} coins. Everyone can see your message and picture, and blocked words are starred out. Admins take down pictures that break the rules.</p>
+        <button className="btn primary" disabled={!ready}>{short ? 'Get coins to send it' : `Send for ${cost} coins`}</button>
       </form>
     </Sheet>
   )

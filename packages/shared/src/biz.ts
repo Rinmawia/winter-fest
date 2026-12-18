@@ -1,0 +1,110 @@
+/**
+ * Business stalls, paid ads, stall decorations, social rewards, the stats board and the charity
+ * booth. Coins for all of these go through the game server's ledger, like everything else.
+ */
+import { UPI } from './coins.ts'
+import { BOXES, STALLS } from './world.ts'
+
+/** What a business pays, in coins, when it asks for a stall. Given back if the request is turned down. */
+export const STALL_FEE = 1000
+
+/** Daily ads. Basic runs on the two small screens beside the stage; pro adds the drone show. */
+export const AD_TIERS = [
+  { id: 'basic', label: 'Basic', coins: 500, where: 'Small screens beside the stage', drones: false },
+  { id: 'pro', label: 'Pro', coins: 1000, where: 'Small screens and the drone show', drones: true },
+] as const
+export type AdTier = (typeof AD_TIERS)[number]['id']
+/** How long one ad runs. A second one of the same kind starts when the first ends. */
+export const AD_MS = 24 * 60 * 60 * 1000
+export const AD_TEXT_MAX = 60
+/** How long an ad stays on a side screen each time it comes round. */
+export const AD_SLOT_MS = 12_000
+/** `n` is the stall, which brings the name, logo and color. */
+export interface Ad { id: number; n: number; tier: AdTier; text: string; from: number; until: number }
+
+/** Things a business can buy for its tent. Each is bought once and can be switched off. */
+export const DECOR = {
+  lights: { name: 'Fairy lights', coins: 200, hint: 'Colored bulbs along the roof' },
+  bunting: { name: 'Bunting', coins: 150, hint: 'Flags across the front' },
+  lanterns: { name: 'Paper lanterns', coins: 300, hint: 'Three glowing lanterns' },
+  plants: { name: 'Potted pines', coins: 150, hint: 'Two little trees at the front' },
+  snowman: { name: 'Snowman', coins: 250, hint: 'A friendly snowman by the counter' },
+  balloons: { name: 'Balloons', coins: 200, hint: 'A bunch of balloons on the corner' },
+  neon: { name: 'Neon frame', coins: 400, hint: 'A glowing frame around your banner' },
+} as const
+export type DecorId = keyof typeof DECOR
+export const DECOR_IDS = Object.keys(DECOR) as DecorId[]
+export const isDecor = (x: unknown): x is DecorId => typeof x === 'string' && x in DECOR
+
+/** Coins for joining the Discord server or sharing the fest, once each per ID. */
+export const SOCIAL_REWARD = 200
+export type SocialKind = 'discord' | 'share'
+export const SHARE_URL = 'https://tlangmi.co'
+export const SHARE_TEXT = 'Come to Winter Fest with me, a live 3D festival in the browser.'
+
+const WEST = -Math.PI / 2
+/** Two banners in the open space in front of the recharge tents, facing the festival ground. */
+export const SOCIAL_SPOTS: { id: SocialKind; x: number; z: number; ry: number }[] = [
+  { id: 'discord', x: 41.2, z: 58.2, ry: WEST },
+  { id: 'share', x: 41.2, z: 64.6, ry: WEST },
+]
+/** The stats board and the charity booth, east of where players arrive, facing them. */
+export const STATS_BOARD = { x: 24.5, z: 56.8, ry: WEST, w: 7.2, h: 4 }
+export const DONATION_BOOTH = { x: 12.6, z: 61.6, ry: WEST }
+
+// Their posts and counters are solid. Added here so world.ts does not need to know about them.
+const post = (x: number, z: number, hx: number, hz: number, top: number) => BOXES.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top })
+for (const s of SOCIAL_SPOTS) post(s.x, s.z, 0.25, 1.5, 3.4)
+post(STATS_BOARD.x, STATS_BOARD.z, 0.3, STATS_BOARD.w / 2, 6)
+post(DONATION_BOOTH.x + 0.3, DONATION_BOOTH.z, 0.6, 1.6, 1.15)
+
+/** What the stats board shows. Wish colors are counted by hex. */
+export interface FestStats {
+  online: number
+  peak: number
+  today: number
+  visitors: number
+  accounts: number
+  wishes: number
+  wishesToday: number
+  wishColors: [string, number][]
+  lastWish: string
+  snapsToday: number
+  supersToday: number
+  stalls: number
+}
+/** The charity booth. `raised` and `goal` are in rupees and set by an admin. */
+export interface Donation { cause: string; about: string; raised: number; goal: number; donors: number; upi: string; payee: string }
+export const DONATION_DEFAULT: Donation = { cause: 'Winter Fest charity drive', about: 'Every rupee goes to the cause. Scan with any UPI app.', raised: 0, goal: 50000, donors: 0, upi: UPI.id, payee: UPI.payee }
+export const donateLink = (d: Pick<Donation, 'upi' | 'payee' | 'cause'>) => `upi://pay?${[['pa', d.upi], ['pn', d.payee], ['cu', 'INR'], ['tn', d.cause.slice(0, 40)]].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
+
+/** Where a business stands with its stall request, for the owner. */
+export interface StallRequest { slot: number; paid: number; status: 'paid' | 'used' | 'refunded'; ts: number }
+
+/** Everything in this file that the server keeps and sends. Any part can come alone. */
+export interface BizState {
+  ads: Ad[]
+  /** Switched-on decorations of each booked stall, by stall index. */
+  decor: Record<number, DecorId[]>
+  stats: FestStats | null
+  donation: Donation
+  discord: string
+  /** The rest is about you. */
+  claimed: SocialKind[]
+  mine: { stall: number | null; request: StallRequest | null; decor: Record<string, boolean> } | null
+}
+export type BizMsg = { t: 'biz' } & Partial<BizState>
+
+export type BizAction =
+  /** Pay the stall fee, or change the stall asked for after paying. `slot` counts from 1. */
+  | { do: 'request'; slot: number }
+  | { do: 'ad'; tier: AdTier; text: string }
+  | { do: 'decor'; id: DecorId; on?: boolean }
+  | { do: 'social'; kind: SocialKind }
+  /** What the My stall app needs to know. */
+  | { do: 'mine' }
+export type BizClientMsg = { t: 'biz' } & BizAction
+
+export const stallOk = (slot: unknown): slot is number => Number.isInteger(slot) && (slot as number) >= 1 && (slot as number) <= STALLS.length
+/** Discord invites only, so the link on the banner can never point anywhere else. */
+export const discordOk = (url: string) => /^https:\/\/(discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]{2,40}$/.test(url)

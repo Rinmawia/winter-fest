@@ -6,6 +6,7 @@ import type { ItemId } from './items.ts'
 import type { StallInfo } from './stalls.ts'
 import type { Stage } from './stage.ts'
 import type { War } from './war.ts'
+import type { BizClientMsg, BizMsg, BizState } from './biz.ts'
 import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 
@@ -52,12 +53,15 @@ export interface SnapMeta { id: number; from: string; caption: string; everyone:
 export interface WallPhoto { id: number; name: string; ts: number }
 /** An answer to a snap, seen only by the person who posted it. `pid` is who wrote it, while they are here. */
 export interface SnapReply { id: number; from: string; text: string; ts: number; pid?: string }
-export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number }
+export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number
+  /** A small JPEG data URL, on the picture and voice tiers. Left out once it has flown. */
+  img?: string
+}
 
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 export const PROTOCOL = 4
 
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -107,14 +111,15 @@ export type ClientMsg =
   | { t: 'hang'; img: string }
   | { t: 'wallGet'; id: number }
   | { t: 'snapReply'; id: number; text: string }
-  | { t: 'super'; text: string; tier: TierId }
+  | { t: 'super'; text: string; tier: TierId; img?: string }
+  | BizClientMsg
   | { t: 'buy'; pack: PackId }
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[] }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState> }
   | { t: 'full' }
   /** Everything that happened for everyone since the last one. */
   | { t: 'b'; m: ServerMsg[] }
@@ -165,3 +170,4 @@ export type ServerMsg =
   /** Sent to the two people it is about. `left` is the health of `to`. */
   | { t: 'warHit'; to: string; by: string; left: number }
   | { t: 'notice'; text: string }
+  | BizMsg

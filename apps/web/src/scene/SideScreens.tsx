@@ -1,13 +1,34 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_CONTACT, AD_HEADLINE, SIDE_SCREEN, SUPER_TIERS } from '@winter-fest/shared'
+import { AD_CONTACT, AD_HEADLINE, AD_SLOT_MS, type Ad, SIDE_SCREEN, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { serverNow } from '../lib/runtime.ts'
 import { get } from '../lib/store.ts'
+import { useBiz } from '../lib/biz.ts'
+import { drawLogo, loadLogo } from './BizScene.tsx'
 import { currentShot, feed } from './feed.ts'
 import { FONT, fitText, makeCanvas } from './prims.tsx'
 
 type Slot = 'cam' | 'super' | 'ad'
+/** Pictures that finished loading, for ads and super chats. The card is drawn again once one arrives. */
+const ready = new Map<string, HTMLImageElement | null>()
+const want = (src: string | null | undefined) => {
+  if (!src) return null
+  if (!ready.has(src)) { ready.set(src, null); void loadLogo(src).then((img) => ready.set(src, img)) }
+  return ready.get(src) ?? null
+}
+/**
+ * Which paid ad is on, if any. The ad screen gives every running ad a turn, with the house card in
+ * between; the camera screen hands over to an ad for ten seconds of every minute.
+ */
+function adNow(now: number, cam: boolean): { ad: Ad; s: StallInfo } | null {
+  const stalls = get().stalls
+  const ads = useBiz.getState().ads.filter((a) => now >= a.from && now < a.until).map((ad) => ({ ad, s: stalls.find((x) => x.n === ad.n)! })).filter((x) => x.s)
+  if (!ads.length) return null
+  if (cam) return now % 60_000 < 10_000 ? ads[Math.floor(now / 60_000) % ads.length] : null
+  const i = Math.floor(now / AD_SLOT_MS) % (ads.length + 1)
+  return i < ads.length ? ads[i] : null
+}
 const W = 896
 const H = 504
 
@@ -36,7 +57,8 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
   useFrame(({ camera }) => {
     const now = serverNow()
     const sc = own === 'ad' ? (get().supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000) ?? null) : null
-    const slot: Slot = sc ? 'super' : own
+    const paid = sc ? null : adNow(now, own === 'cam')
+    const slot: Slot = sc ? 'super' : paid ? 'ad' : own
     live[side] = slot === 'cam'
     feed.on = Boolean(live[1] || live[-1])
     inView[side] = slot === 'cam' && facing(camera, group.current.position)
@@ -44,10 +66,12 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
     cam.current.visible = slot === 'cam'
     // The card is redrawn only when its content changes
     const who = slot === 'cam' ? currentShot().name : ''
-    const k = slot === 'cam' ? `cam${who}` : slot === 'super' ? `super${sc?.id ?? 0}` : 'ad'
+    const pic = slot === 'super' ? want(sc?.img) : slot === 'ad' ? want(paid?.s.logo) : null
+    const k = slot === 'cam' ? `cam${who}` : slot === 'super' ? `super${sc?.id ?? 0}${pic ? 'i' : ''}` : paid ? `ad${paid.ad.id}${paid.s.name}${pic ? 'i' : ''}` : 'ad'
     if (k === drawn.current) return
     drawn.current = k
-    draw(cv.g, slot, who, sc)
+    if (paid && slot === 'ad') drawAd(cv.g, paid.ad, paid.s, pic)
+    else draw(cv.g, slot, who, sc, pic)
     cv.tex.needsUpdate = true
   })
   return (
@@ -65,7 +89,36 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
   )
 }
 
-function draw(g: CanvasRenderingContext2D, slot: Slot, who: string, sc: ReturnType<typeof get>['supers'][number] | null) {
+/** A business ad: logo, name, its line, and where to find the stall. */
+function drawAd(g: CanvasRenderingContext2D, ad: Ad, s: StallInfo, logo: HTMLImageElement | null) {
+  const c = new THREE.Color(s.color).multiplyScalar(0.5)
+  g.fillStyle = `#${c.getHexString()}`
+  g.fillRect(0, 0, W, H)
+  let x = 40
+  if (logo) {
+    drawLogo(g, logo, 40, 70, 300)
+    x = 380
+  }
+  const w = W - x - 40
+  g.fillStyle = '#ffffff'
+  fitText(g, s.name, x + w / 2, ad.text || s.tagline ? 170 : 220, w, 200, 110, 900)
+  if (ad.text || s.tagline) {
+    g.fillStyle = '#fff6bd'
+    fitText(g, ad.text || s.tagline, x + w / 2, 320, w, 110, 54, 600)
+  }
+  g.fillStyle = '#0008'
+  g.fillRect(0, H - 64, W, 64)
+  g.fillStyle = '#ffffff'
+  g.textAlign = 'left'
+  g.textBaseline = 'middle'
+  g.font = `700 32px ${FONT}`
+  g.fillText(`Visit stall ${s.n + 1}`, 28, H - 32)
+  g.textAlign = 'right'
+  g.font = `600 26px ${FONT}`
+  g.fillText('Ad', W - 28, H - 32)
+}
+
+function draw(g: CanvasRenderingContext2D, slot: Slot, who: string, sc: ReturnType<typeof get>['supers'][number] | null, pic: HTMLImageElement | null = null) {
   const bg = (c: string) => { g.fillStyle = c; g.fillRect(0, 0, W, H) }
   if (slot === 'cam') {
     bg('#c83313')
@@ -86,7 +139,10 @@ function draw(g: CanvasRenderingContext2D, slot: Slot, who: string, sc: ReturnTy
     g.font = `800 46px ${FONT}`
     g.fillText(sc ? sc.name : 'Super chat', 40, 60, W - 80)
     g.fillRect(40, 100, W - 80, 6)
-    fitText(g, sc ? sc.text : 'Put your words in the sky', W / 2, 300, W - 90, 330, 130, 900)
+    if (pic) {
+      drawLogo(g, pic, 40, 130, 330)
+      fitText(g, sc ? sc.text : '', 410 + (W - 450) / 2, 300, W - 470, 330, 110, 900)
+    } else fitText(g, sc ? sc.text : 'Put your words in the sky', W / 2, 300, W - 90, 330, 130, 900)
   } else {
     bg('#0f372e')
     g.strokeStyle = '#fff6bd'

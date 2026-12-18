@@ -1,39 +1,45 @@
 import { useFrame } from '@react-three/fiber'
-import { DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS } from '@winter-fest/shared'
+import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useBiz } from '../lib/biz.ts'
 import { serverNow } from '../lib/runtime.ts'
-import { get } from '../lib/store.ts'
+import { get, useStore } from '../lib/store.ts'
+import { loadLogo } from './BizScene.tsx'
 import { FONT, makeCanvas, wrap } from './prims.tsx'
 
-const CW = 360
-const CH = 200
+/** The sky canvas. Shapes are drawn for 360 by 200 and scaled up by K. */
+const CW = 480
+const CH = 270
+const K = CW / 360
 /** Canvas pixels to metres. */
-const SCALE = 0.12
+const SCALE = 0.09
 /** Above the west row of stalls, between the stage and the park gate. */
 const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
+/** How many drones fly, by graphics level. More drones make finer letters and pictures. */
+const FLEET = { low: 1500, mid: 2200, high: 3000, super: 3600 } as const
 const pad = makeCanvas(CW, CH, true)
+const small = makeCanvas(96, 96, true)
 
-function paint(f: DroneFrame) {
+/** A picture in the sky: a super chat's own, or a business logo. Text goes beside it. */
+type Frame = DroneFrame | { kind: 'image'; img: HTMLImageElement; text: string; color: string }
+
+/** Writes text into a box of the canvas, as big as fits. Returns a dot spacing that keeps it readable. */
+function paint(text: string, x0: number, w: number) {
   const g = pad.g
-  g.clearRect(0, 0, CW, CH)
   g.fillStyle = '#fff'
-  if (f.kind === 'text') {
-    // Narrow lines keep the message readable on a phone held upright
-    let size = 74
-    let lines: string[] = []
-    for (; size > 18; size -= 2) {
-      g.font = `600 ${size}px ${FONT}`
-      lines = wrap(g, f.text, 290)
-      if (lines.length * size <= CH - 8 && lines.every((l) => g.measureText(l).width <= 340)) break
-    }
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    lines.forEach((l, i) => g.fillText(l, CW / 2, CH / 2 + (i - (lines.length - 1) / 2) * size))
-    // Small letters need drones closer together to stay readable
-    return Math.max(3, Math.min(6, Math.round(size / 11)))
+  // Narrow lines keep the message readable on a phone held upright
+  let size = 96
+  let lines: string[] = []
+  for (; size > 18; size -= 2) {
+    g.font = `700 ${size}px ${FONT}`
+    lines = wrap(g, text, w * 0.86)
+    if (lines.length * size <= CH - 10 && lines.every((l) => g.measureText(l).width <= w - 10)) break
   }
-  return 0
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  lines.forEach((l, i) => g.fillText(l, x0 + w / 2, CH / 2 + (i - (lines.length - 1) / 2) * size))
+  return Math.max(3, Math.min(7, Math.round(size / 12)))
 }
 
 /** Line drawings, as strokes through points on the same canvas. `hue` 0 is white and 1 the color of the frame. */
@@ -78,53 +84,137 @@ function along(lines: Line[], step: number) {
       const [x0, y0] = pts[i - 1]
       const [x1, y1] = pts[i]
       const d = Math.hypot(x1 - x0, y1 - y0)
-      for (; left < d; left += step) out.push(x0 + ((x1 - x0) * left) / d, y0 + ((y1 - y0) * left) / d, hue)
+      for (; left < d; left += step) out.push((x0 + ((x1 - x0) * left) / d) * K, (y0 + ((y1 - y0) * left) / d) * K, hue)
       left -= d
     }
   }
   return out
 }
 
-/** Where each drone goes, and whether it shines white (0) or in color (1). Drones that are not needed switch their light off. */
-function formation(f: DroneFrame, n: number): { at: Float32Array; hue: Float32Array; lit: number } {
+/** Where each drone goes and its color, as r, g, b. Drones that are not needed switch their light off. */
+interface Goal { at: Float32Array; col: Float32Array; lit: number }
+const WHITE = new THREE.Color(0.86, 0.94, 1)
+function formation(f: Frame, n: number): Goal {
+  // x, y, r, g, b for every lit drone
   let on: number[] = []
+  const tint = new THREE.Color(f.color)
+  const dot = (x: number, y: number, hue: number) => { const c = hue ? tint : WHITE; on.push(x, y, c.r, c.g, c.b) }
+  const text = (x0: number, w: number, s: string, from: number) => {
+    pad.g.clearRect(0, 0, CW, CH)
+    const step = Math.max(from, paint(s, x0, w))
+    return { step, data: pad.g.getImageData(0, 0, CW, CH).data }
+  }
   if (f.kind === 'shape') {
     const lines = SHAPES[f.shape]()
-    for (let step = 4.2; ; step += 0.3) if ((on = along(lines, step)).length / 3 <= n) break
-  } else {
-    let step = paint(f)
-    const { data } = pad.g.getImageData(0, 0, CW, CH)
+    const raw: number[] = []
+    for (let step = 3.4; ; step += 0.25) {
+      raw.length = 0
+      raw.push(...along(lines, step))
+      if (raw.length / 3 <= n) break
+    }
+    for (let i = 0; i < raw.length; i += 3) dot(raw[i], raw[i + 1], raw[i + 2])
+  } else if (f.kind === 'text') {
+    let { step, data } = text(0, CW, f.text, 3)
     for (; ; step++) {
       on = []
-      for (let y = step >> 1; y < CH; y += step) for (let x = 0; x < CW; x += step) if (data[(y * CW + x) * 4 + 3] > 120) on.push(x, y, 1)
-      if (on.length / 3 <= n) break
+      for (let y = step >> 1; y < CH; y += step) for (let x = 0; x < CW; x += step) if (data[(y * CW + x) * 4 + 3] > 120) dot(x, y, 1)
+      if (on.length / 5 <= n) break
+    }
+  } else {
+    // The picture fills a square; any words go to its right
+    const side = CH - 12
+    const ox = f.text ? 8 : (CW - side) / 2
+    const words = f.text ? text(side + 16, CW - side - 20, f.text, 3) : null
+    for (let step = 3; ; step++) {
+      on = []
+      const cells = Math.floor(side / step)
+      const g = small.g
+      small.canvas.width = small.canvas.height = cells
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, cells, cells)
+      const k = Math.min(cells / f.img.width, cells / f.img.height)
+      g.drawImage(f.img, (cells - f.img.width * k) / 2, (cells - f.img.height * k) / 2, f.img.width * k, f.img.height * k)
+      const px = g.getImageData(0, 0, cells, cells).data
+      for (let j = 0; j < cells; j++) {
+        for (let i = 0; i < cells; i++) {
+          const q = (j * cells + i) * 4
+          const r = px[q] / 255
+          const gg = px[q + 1] / 255
+          const b = px[q + 2] / 255
+          // Black stays dark: a drone with its light off is the sky behind it
+          if (0.3 * r + 0.59 * gg + 0.11 * b < 0.09) continue
+          on.push(ox + (i + 0.5) * step, 6 + (j + 0.5) * step, r, gg, b)
+        }
+      }
+      if (words) for (let y = step >> 1; y < CH; y += step) for (let x = side + 16; x < CW; x += step) if (words.data[(y * CW + x) * 4 + 3] > 120) dot(x, y, 1)
+      if (on.length / 5 <= n) break
     }
   }
-  const lit = on.length / 3
+  const lit = on.length / 5
   const at = new Float32Array(n * 3)
-  const hue = new Float32Array(n)
+  const col = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) {
-    const j = (i % Math.max(1, lit)) * 3
+    const j = (i % Math.max(1, lit)) * 5
     at[i * 3] = ((on[j] ?? CW / 2) - CW / 2) * SCALE
     at[i * 3 + 1] = (CH / 2 - (on[j + 1] ?? CH / 2)) * SCALE
-    hue[i] = on[j + 2] ?? 1
+    col.set([on[j + 2] ?? tint.r, on[j + 3] ?? tint.g, on[j + 4] ?? tint.b], i * 3)
   }
-  return { at, hue, lit }
+  return { at, col, lit }
 }
 
-/** A paid super chat wins; otherwise the advertiser sequence loops. Same clock, same show for everyone. */
-export function currentFrame(now: number): { key: string; frame: DroneFrame } {
+/** Decoded pictures, by URL or data URL. Null while loading or if it failed, so the words fly alone. */
+const pics = new Map<string, HTMLImageElement | null | 'wait'>()
+function pic(src: string): HTMLImageElement | null {
+  const v = pics.get(src)
+  if (v === undefined) {
+    pics.set(src, 'wait')
+    void loadLogo(src).then((img) => pics.set(src, img))
+    return null
+  }
+  return v === 'wait' ? null : v
+}
+
+/** A paid super chat wins; otherwise the show loops, with pro ads in between. Same clock, same show for everyone. */
+export function currentFrame(now: number): { key: string; frame: Frame; voice?: { id: number; text: string } } {
   const sc = get().supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000)
-  if (sc) return { key: `s${sc.id}`, frame: { kind: 'text', text: sc.text, color: SUPER_TIERS.find((t) => t.id === sc.tier)!.color } }
-  const i = Math.floor(now / DRONE_FRAME_MS) % DRONE_SEQUENCE.length
-  return { key: `p${i}`, frame: DRONE_SEQUENCE[i] }
+  if (sc) {
+    const tier = SUPER_TIERS.find((t) => t.id === sc.tier)!
+    const img = sc.img ? pic(sc.img) : null
+    const voice = tier.voice ? { id: sc.id, text: `${sc.name} says: ${sc.text}` } : undefined
+    if (img) return { key: `s${sc.id}i`, frame: { kind: 'image', img, text: sc.text, color: tier.color }, voice }
+    return { key: `s${sc.id}`, frame: { kind: 'text', text: sc.text, color: tier.color }, voice }
+  }
+  const stalls = get().stalls
+  const pro = useBiz.getState().ads.filter((a) => a.tier === 'pro' && now >= a.from && now < a.until && AD_TIERS.some((t) => t.id === a.tier && t.drones))
+    .map((a) => ({ a, s: stalls.find((x) => x.n === a.n) })).filter((x) => x.s)
+  const all = DRONE_SEQUENCE.length + pro.length
+  const i = Math.floor(now / DRONE_FRAME_MS) % all
+  if (i < DRONE_SEQUENCE.length) return { key: `p${i}`, frame: DRONE_SEQUENCE[i] }
+  const { a, s } = pro[i - DRONE_SEQUENCE.length]
+  const color = s!.color
+  const text = a.text ? `${s!.name}. ${a.text}` : s!.name
+  const img = s!.logo ? pic(s!.logo) : null
+  if (img) return { key: `a${a.id}i`, frame: { kind: 'image', img, text, color } }
+  return { key: `a${a.id}`, frame: { kind: 'text', text, color } }
+}
+
+/** Reads a voice super chat out once, when it takes off. */
+const spoken = new Set<number>()
+function speak(v: { id: number; text: string }) {
+  if (spoken.has(v.id) || !('speechSynthesis' in window)) return
+  spoken.add(v.id)
+  const u = new SpeechSynthesisUtterance(v.text)
+  u.lang = 'en-IN'
+  u.rate = 0.95
+  u.volume = Math.max(0, Math.min(1, get().volume / 100))
+  if (u.volume > 0) speechSynthesis.speak(u)
 }
 
 export function Drones() {
-  const n = 960
+  const quality = useStore((s) => s.quality)
+  const n = FLEET[quality]
   const key = useRef('')
-  const goal = useRef<ReturnType<typeof formation> | null>(null)
-  const color = useMemo(() => new THREE.Color('#ffb84d'), [])
+  const goal = useRef<Goal | null>(null)
   const pts = useMemo(() => {
     const pos = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) pos.set([((i % 60) - 30) * 0.7, -20, (Math.floor(i / 60) - 8) * 0.7], i * 3)
@@ -132,13 +222,13 @@ export function Drones() {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     g.setAttribute('seed', new THREE.BufferAttribute(seed, 1))
-    g.setAttribute('hue', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1))
+    g.setAttribute('col', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3))
     g.setAttribute('on', new THREE.BufferAttribute(new Float32Array(n), 1))
     const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffb84d') }, t: { value: 0 }, px: { value: 1 } },
-      vertexShader: `attribute float seed, on, hue; uniform float t, px; varying float k, w; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(380. / -mv.z, 2.5, 10.) * px * step(.02, on); w = hue; k = (.8 + .2 * sin(t * 5. + seed * 40.)) * on; }`,
-      fragmentShader: 'uniform vec3 c; varying float k, w; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(mix(vec3(.86, .94, 1.), c, w), vec3(1.), smoothstep(.25, 0., d) * .6), smoothstep(.85, .35, d) * k * .85); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, px: { value: 1 } },
+      vertexShader: `attribute float seed, on; attribute vec3 col; uniform float t, px; varying float k; varying vec3 c; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(300. / -mv.z, 2., 8.) * px * step(.02, on); c = col; k = (.82 + .18 * sin(t * 5. + seed * 40.)) * on; }`,
+      fragmentShader: 'varying float k; varying vec3 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(c, vec3(1.), smoothstep(.25, 0., d) * .45), smoothstep(.85, .35, d) * k * .9); }',
     })
     const p = new THREE.Points(g, m)
     p.frustumCulled = false
@@ -152,23 +242,25 @@ export function Drones() {
     if (cur.key !== key.current) {
       key.current = cur.key
       goal.current = formation(cur.frame, n)
-      color.set(cur.frame.color)
+      if (cur.voice) speak(cur.voice)
     }
     const a = pts.geometry.attributes.position as THREE.BufferAttribute
     const arr = a.array as Float32Array
     const seed = pts.geometry.attributes.seed.array as Float32Array
-    const { at: g, hue, lit } = goal.current!
-    const tone = pts.geometry.attributes.hue as THREE.BufferAttribute
+    const { at: g, col, lit } = goal.current!
+    const tone = pts.geometry.attributes.col as THREE.BufferAttribute
+    const c = tone.array as Float32Array
     const on = pts.geometry.attributes.on as THREE.BufferAttribute
     for (let i = 0; i < n; i++) {
       const k = 1 - Math.exp(-dt * (1.6 + seed[i] * 2.2))
-      for (let j = 0; j < 3; j++) arr[i * 3 + j] += (g[i * 3 + j] - arr[i * 3 + j]) * k
-      tone.array[i] += (hue[i] - tone.array[i]) * k
+      for (let j = 0; j < 3; j++) {
+        arr[i * 3 + j] += (g[i * 3 + j] - arr[i * 3 + j]) * k
+        c[i * 3 + j] += (col[i * 3 + j] - c[i * 3 + j]) * k
+      }
       on.array[i] += ((i < lit ? 1 : 0) - on.array[i]) * k
     }
     a.needsUpdate = on.needsUpdate = tone.needsUpdate = true
     const u = (pts.material as THREE.ShaderMaterial).uniforms
-    ;(u.c.value as THREE.Color).lerp(color, 1 - Math.exp(-3 * dt))
     u.t.value = clock.elapsedTime
     u.px.value = gl.getPixelRatio() * Math.max(0.4, Math.min(1.3, size.height / 800))
     // Low over the west market stalls by the park gate, where everyone can see them without looking up.

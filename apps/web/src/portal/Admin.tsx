@@ -1,4 +1,4 @@
-import { BOT_MODES, type BotMode, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
@@ -16,7 +16,14 @@ interface Overview {
   wall?: { id: number; name: string; ts: number }[]
   supers: (Row & { tier: string; status: string })[]
   topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string }[]
+  biz?: {
+    requests: Fee[]
+    ads: { id: number; tier: string; text: string; from: number; until: number; stall: number | null }[]
+    discord: string; donation: Donation; stats: FestStats
+  }
 }
+/** A stall fee paid in the game, by the business owner's account. */
+interface Fee { sub: string; slot: number; paid: number; status: 'paid' | 'used' | 'refunded'; ts: number; name: string | null; email: string | null }
 interface Person { wallet: string; name: string | null; email: string | null; seen: number | null; here: boolean; coins: number }
 type Act = (body: object, done?: string) => void
 
@@ -50,7 +57,7 @@ function KeyForm({ use }: { use: (k: string) => void }) {
   )
 }
 
-const TABS = ['Coins', 'Tools', 'Players', 'Posts', 'Shops'] as const
+const TABS = ['Coins', 'Tools', 'Players', 'Posts', 'Shops', 'Fest'] as const
 function Panel({ token, out, reviews }: { token: string; out: () => void; reviews: boolean }) {
   const [o, setO] = useState<Overview | 'denied' | null>(null)
   const [offline, setOffline] = useState(false)
@@ -89,7 +96,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
-        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : <Businesses o={o} act={act} reviews={reviews} />}
+        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : tab === 'Fest' ? <Fest o={o} act={act} /> : <Businesses o={o} act={act} reviews={reviews} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>
@@ -238,23 +245,29 @@ function Businesses({ o, act, reviews }: { o: Overview; act: Act; reviews: boole
   useEffect(() => { if (reviews) void run(load) }, [reviews, load])
   if (!sb || !o.supabase) return <section className="card"><h2>Businesses</h2><p>Supabase is not connected yet. The README says how.</p></section>
   if (!reviews) return <section className="card"><h2>Businesses</h2><p>To review businesses, sign out and sign in with your admin account instead of the key.</p></section>
+  const fees = new Map((o.biz?.requests ?? []).map((f) => [f.sub, f]))
   const review = (b: Full, status: string, stall: number | null, text: string) => void run(async () => {
     const r = await sb!.rpc('review_business', { business_id: b.id, new_status: status, new_stall: stall, new_note: text })
-    if (r.error) throw new Error(r.error.code === '23505' ? `Stall ${stall} is already taken.` : r.error.message)
+    if (r.error) throw new Error(r.error.code === '23505' ? `Stall ${stall} is already taken.` : r.error.code === '23514' ? `Stall ${stall} is over the limit the database still has. Run the newest migration in supabase/migrations, see docs/supabase.md.` : r.error.message)
     await load()
+    // An approval uses the stall fee up; turning a request down gives it back
+    const fee = fees.get(b.owner)
+    if (fee?.status === 'paid' && status === 'approved' && stall) act({ action: 'stallFee', id: b.owner, on: true })
+    if (fee?.status === 'paid' && status === 'rejected') act({ action: 'stallFee', id: b.owner, on: false })
     act({ action: 'refreshStalls' }, `${b.name} is updated.`)
   })
   const taken = new Set(list?.map((b) => b.stall))
-  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My stall app.</p></section>}{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} taken={taken} review={review} />)}</>
+  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My stall app.</p></section>}<div className="cols">{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} fee={fees.get(b.owner)} taken={taken} review={review} />)}</div></>
 }
-function Review({ b, taken, review }: { b: Full; taken: Set<number | null | undefined>; review: (b: Full, status: string, stall: number | null, note: string) => void }) {
-  const [stall, setStall] = useState(b.stall ? String(b.stall) : '')
+function Review({ b, fee, taken, review }: { b: Full; fee?: Fee; taken: Set<number | null | undefined>; review: (b: Full, status: string, stall: number | null, note: string) => void }) {
+  const [stall, setStall] = useState(b.stall ? String(b.stall) : fee?.status === 'paid' && !taken.has(fee.slot) ? String(fee.slot) : '')
   const [text, setText] = useState(b.note)
   const go = (status: string) => () => review(b, status, stall ? Number(stall) : null, text.trim())
   return (
     <section className="card">
       <div className="who">{b.logo_path && <img src={imageUrl(b.logo_path)} alt="" />}<div><h2>{b.name}</h2><small>{b.tagline}</small></div><span className={`status ${b.status}`}>{b.status}{b.stall ? `, stall ${b.stall}` : ''}</span></div>
       {b.about && <p className="pre">{b.about}</p>}
+      {b.status !== 'approved' && <p className={fee?.status === 'paid' ? 'note' : 'note bad'}>{fee?.status === 'paid' ? `Paid the ${fee.paid} coin stall fee and asked for stall ${fee.slot}.` : fee?.status === 'refunded' ? 'Their stall fee was given back. They have not paid again.' : 'Has not paid the stall fee yet. You can still approve.'}</p>}
       <dl>{([['Contact', b.contact_name], ['Address', b.address], ['Phone', b.phone], ['Email', b.email], ['Website', b.website], ['Instagram', b.instagram], ['Registered', when(Date.parse(b.created_at))]] as const).map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <details><summary>{b.products.length} {b.products.length === 1 ? 'product' : 'products'}</summary><ul className="list">{b.products.map((p) => <li key={p.id}>{p.image_path ? <img src={imageUrl(p.image_path)} alt="" /> : <span className="noimg" />}<div><b>{p.name}</b><small>{[p.price_paise !== null && rupees(p.price_paise), p.about, !p.available && 'Hidden'].filter(Boolean).join(', ')}</small></div></li>)}</ul></details>
       <div className="two">
@@ -263,9 +276,52 @@ function Review({ b, taken, review }: { b: Full; taken: Set<number | null | unde
       </div>
       <div className="acts">
         <button className="btn primary" onClick={go('approved')}>{b.status === 'approved' ? 'Save' : 'Approve'}</button>
-        {b.status === 'pending' && <button className="btn danger" onClick={go('rejected')}>Reject</button>}
+        {b.status === 'pending' && <button className="btn danger" onClick={go('rejected')}>{fee?.status === 'paid' ? 'Reject and refund' : 'Reject'}</button>}
         {b.status === 'approved' && <button className="btn danger" onClick={go('suspended')}>Suspend</button>}
       </div>
     </section>
+  )
+}
+
+/** Ads, the Discord link, the charity booth and the numbers on the stats board. */
+function Fest({ o, act }: { o: Overview; act: Act }) {
+  const b = o.biz
+  if (!b) return <section className="card"><p>The game server is older than this page. Deploy again to see this.</p></section>
+  const d = b.donation
+  const st = b.stats
+  return (
+    <div className="cols">
+      <section className="card">
+        <h2>Right now</h2>
+        <dl className="stats">{([['Here now', st.online], ['Most today', st.peak], ['Came today', st.today], ['Ever', st.visitors], ['IDs', st.accounts], ['Wishes', st.wishes], ['Wishes today', st.wishesToday], ['Super chats today', st.supersToday], ['Live stalls', st.stalls]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
+      </section>
+      <section className="card">
+        <h2>Charity booth</h2>
+        <form className="bare" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? '').trim(); act({ action: 'donation', donation: { cause: v('cause'), about: v('about'), raised: Number(v('raised')), goal: Number(v('goal')), donors: Number(v('donors')), upi: v('upi'), payee: v('payee') } }, 'The booth is updated for everyone.') }}>
+          <Field label="Cause" name="cause" defaultValue={d.cause} maxLength={60} required />
+          <Field label="A line about it" name="about" defaultValue={d.about} maxLength={200} />
+          <div className="two"><Field label="Raised, in rupees" name="raised" type="number" min={0} step={1} defaultValue={d.raised} required /><Field label="Goal, in rupees" name="goal" type="number" min={1} step={1} defaultValue={d.goal} required /></div>
+          <Field label="Donors" name="donors" type="number" min={0} step={1} defaultValue={d.donors} required />
+          <div className="two"><Field label="UPI ID for the QR" name="upi" defaultValue={d.upi} required /><Field label="Name on the UPI account" name="payee" defaultValue={d.payee} required /></div>
+          <p className="small">Check your bank app and type the totals here. Donations go straight to that UPI ID; the game never touches them.</p>
+          <button className="btn primary">Save</button>
+        </form>
+      </section>
+      <section className="card">
+        <h2>Discord banner</h2>
+        <p className="small">Players get coins once for opening the invite. Without a link the banner says the server is coming soon.</p>
+        <form className="line" onSubmit={(e) => { e.preventDefault(); act({ action: 'discord', text: String(new FormData(e.currentTarget).get('v') ?? '') }, 'The Discord link is updated.') }}><input name="v" aria-label="Discord invite link" defaultValue={b.discord} placeholder="https://discord.gg/…" /><button className="btn primary">Save</button></form>
+      </section>
+      <section className="card">
+        <h2>Ads running</h2>
+        {!b.ads.length && <p className="small">None right now. Businesses buy them in My stall.</p>}
+        <ul className="list">{b.ads.map((a) => <li key={a.id}><div><b>Stall {a.stall ?? '?'}, {AD_TIERS.find((t) => t.id === a.tier)?.label ?? a.tier}</b><small>{a.text || 'Name and logo only'}</small><small>{when(a.from)} to {when(a.until)}</small></div><Sure label="Take down" ask="Tap to take down and refund the rest" onClick={() => act({ action: 'removeAd', id: a.id }, 'Ad taken down, unused hours refunded.')} /></li>)}</ul>
+      </section>
+      <section className="card">
+        <h2>Stall fees</h2>
+        {!b.requests.length && <p className="small">Nobody has paid one yet.</p>}
+        <ul className="list">{b.requests.map((f) => <li key={f.sub}><div><b>{f.name ?? 'Unknown'}, stall {f.slot}</b><small>{f.email ?? f.sub}</small><small>{f.paid} coins, {f.status === 'paid' ? 'waiting for review' : f.status === 'used' ? 'approved' : 'refunded'}, {when(f.ts)}</small></div>{f.status === 'paid' && <Sure label="Refund" ask="Tap to give the coins back" onClick={() => act({ action: 'stallFee', id: f.sub, on: false }, 'Fee refunded.')} />}</li>)}</ul>
+      </section>
+    </div>
   )
 }

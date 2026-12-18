@@ -784,3 +784,15 @@ input.cap::placeholder { color: #fffb; }
 .gallery-view img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 10px; }
 .gallery-view .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .empty-note { color: var(--dim); text-align: center; padding: 24px 12px; line-height: 1.45; }
+
+/* Big windows for business and admin tools, too much for a phone screen. */
+.sheet.huge { width: min(1120px, 100%); height: calc(var(--vh) - 28px); align-content: start; }
+/* Social banners, the stats board and the charity booth */
+.share-apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.stat-tiles div { display: flex; flex-direction: column-reverse; padding: 12px 14px; border-radius: 16px; background: var(--raise); }
+.stat-tiles dd { margin: 0; font-size: 26px; font-weight: 750; } .stat-tiles dt { font-size: 13px; color: var(--dim); }
+.wish-colors { display: grid; gap: 6px; } .wish-colors li { display: flex; align-items: center; gap: 10px; } .wish-colors i { height: 14px; border-radius: 7px; } .wish-colors span { font-size: 13px; color: var(--dim); }
+.raised { display: grid; gap: 6px; } .raised .bar { height: 12px; border-radius: 6px; background: var(--raise); overflow: hidden; } .raised .bar i { display: block; height: 100%; background: #2fb58a; border-radius: 6px; }
+.super-pic div { display: flex; align-items: center; gap: 12px; } .super-pic img, .super-pic b { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; flex: none; } .super-pic b { display: grid; place-items: center; border: 1px dashed var(--edge); font-size: 24px; } .super-pic small { color: var(--dim); font-size: 13px; }
+.tiers span { font-size: 13px; }

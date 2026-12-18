@@ -8,6 +8,7 @@ import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { spun, won } from './fun.ts'
+import { gotBiz } from './biz.ts'
 import { addLine, announce, dropItem, get, set, toast, useStore } from './store.ts'
 
 let ws: PartySocket | null = null
@@ -132,6 +133,7 @@ function handle(m: ServerMsg) {
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
         contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [],
       })
+      gotBiz(m.biz)
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
       saveLocal('items', get().items)
@@ -315,5 +317,7 @@ function handle(m: ServerMsg) {
     case 'notice':
       toast(m.text)
       return
+    case 'biz':
+      return gotBiz(m)
   }
 }

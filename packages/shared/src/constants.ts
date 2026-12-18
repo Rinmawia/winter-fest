@@ -30,12 +30,18 @@ export const CONTACT = 'XXXXXXXXXX'
 export const AD_HEADLINE = 'Want to advertise here?'
 export const AD_CONTACT = `Contact ${CONTACT}`
 
-/** Suggested prices, in coins. */
+/**
+ * Super chats, in coins. Text only; a picture with the text; or a picture, the text and a voice that
+ * reads it out to everyone. The drones draw the picture with their lights.
+ */
 export const SUPER_TIERS = [
-  { id: 'spark', label: 'Spark', seconds: 10, coins: 100, color: '#7fd6ff' },
-  { id: 'blaze', label: 'Blaze', seconds: 20, coins: 200, color: '#ffb84d' },
-  { id: 'aurora', label: 'Aurora', seconds: 30, coins: 300, color: '#5ff0b0' },
+  { id: 'spark', label: 'Text', seconds: 10, coins: 100, color: '#7fd6ff', img: false, voice: false, blurb: 'Your words in the sky' },
+  { id: 'blaze', label: 'Picture', seconds: 20, coins: 300, color: '#ffb84d', img: true, voice: false, blurb: 'A picture and your words' },
+  { id: 'aurora', label: 'Voice', seconds: 30, coins: 600, color: '#5ff0b0', img: true, voice: true, blurb: 'Picture, words, and read out loud' },
 ] as const
+/** A super chat picture is a small square JPEG as a data URL. The drones only need a few dozen dots across. */
+export const SUPER_IMG_PX = 96
+export const SUPER_IMG_MAX = 16_000
 export type TierId = (typeof SUPER_TIERS)[number]['id']
 
 /** What the drones fly when no super chat is booked. Everyone sees the same frame, driven by server time. */

@@ -1,5 +1,5 @@
 import { ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, TREE, ZONE_NAMES, inArena } from '@winter-fest/shared'
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EMOTES, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
@@ -18,13 +18,11 @@ import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
-// These bring the Supabase client with them, which most players never need
-const Shop = lazy(() => import('../portal/Shop.tsx'))
-const Admin = lazy(() => import('../portal/Admin.tsx'))
-
 export function Phone() {
   const app = useStore((s) => s.phone)
-  if (!app) return null
+  // My stall and Admin are too big for a phone screen, so they open in a big window
+  useEffect(() => { if (app === 'shop' || app === 'admin') set({ phone: null, modal: app === 'shop' ? { k: 'biz' } : { k: 'admin' } }) }, [app])
+  if (!app || app === 'shop' || app === 'admin') return null
   if (app === 'camera' || app === 'edit') return <Camera />
   if (app === 'booth') return <Booth />
   return (
@@ -32,7 +30,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -170,9 +168,6 @@ function Messages() {
   )
 }
 
-function Work({ title, children }: { title: string; children: React.ReactNode }) {
-  return <><Bar title={title} /><div className="work"><Suspense fallback={<p>Loading…</p>}>{children}</Suspense></div></>
-}
 function BagApp() {
   return <><Bar title="Bag" /><div className="bag-app"><BagItems onClose={() => go(null)} /></div></>
 }

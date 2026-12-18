@@ -1,7 +1,7 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   ANIM_MAX, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, SUPER_MAX, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
+  SPAWN, SUPER_IMG_MAX, SUPER_MAX, SUPER_TIERS, type Donation, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
@@ -11,6 +11,7 @@ import {
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
 import { type SupabaseEnv, isAdmin, loadStalls, supabase, testStall } from './stalls.ts'
+import { Biz } from './biz.ts'
 import { type YoutubeEnv, loadStage } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
@@ -52,7 +53,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -114,6 +115,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   /** Names the match in the ledger, so its tickets are charged once. */
   warId = ''
   warNews = 0
+  /** Stall requests, ads, decorations, the stats board and the charity booth: biz.ts. */
+  biz = new Biz(this)
 
   onStart() {
     const sql = this.ctx.storage.sql
@@ -142,6 +145,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS contacts (uid TEXT NOT NULL, tag TEXT NOT NULL, name TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, tag))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS outfits (uid TEXT NOT NULL, slot INTEGER NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, slot))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
+    Biz.tables(sql)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     // Guests who never had coins are forgotten after a while
     sql.exec(`DELETE FROM people WHERE seen < ? AND uid NOT IN (SELECT uid FROM accounts) AND uid NOT IN (SELECT uid FROM ledger)`, Date.now() - FORGET_MS)
@@ -240,6 +244,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   tick() {
     this.stepBots()
     this.stepWar()
+    this.biz.tick()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
     if (Date.now() - this.stageAt > STAGE_MS) void this.refreshStage()
     // Sent even when nothing moved: shards talk to their players when it arrives
@@ -389,13 +394,18 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const text = cleanAndCensor(m.text, SUPER_MAX)
         const tier = SUPER_TIERS.find((t) => t.id === m.tier)
         if (!text || !tier || this.hushed(me)) return
+        // A picture only on the tiers that carry one: a small JPEG, which the drones draw with their lights
+        const img = tier.img && typeof m.img === 'string' && m.img.length <= SUPER_IMG_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.img) ? m.img : null
+        if (tier.img && !img) return this.sendTo(me.id, { t: 'notice', text: 'Pick a picture for this super chat.' })
         if (this.coins(me.uid) < tier.coins) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         // No await between the balance check and the charge, so two messages cannot spend the same coins
-        const { id } = this.sql<{ id: number }>`INSERT INTO supers (uid, name, text, tier, status, start_at, ts) VALUES (${me.uid}, ${me.name}, ${text}, ${tier.id}, ${'pending'}, ${0}, ${Date.now()}) RETURNING id`[0]
+        const { id } = this.sql<{ id: number }>`INSERT INTO supers (uid, name, text, tier, status, start_at, ts, img) VALUES (${me.uid}, ${me.name}, ${text}, ${tier.id}, ${'pending'}, ${0}, ${Date.now()}, ${img}) RETURNING id`[0]
         this.book(me.uid, -tier.coins, 'super', String(id))
         this.approve(id)
         return
       }
+      case 'biz':
+        return this.biz.onMessage(me, m)
       case 'bag': {
         const items = bagOf(m.items)
         this.sql`UPDATE people SET items = ${JSON.stringify(items)} WHERE uid = ${me.uid}`
@@ -583,6 +593,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const list = await loadStalls(this.env)
     if (list) this.booked = list
     this.showStalls()
+    this.biz.stallsChanged()
     return list !== null
   }
 
@@ -647,12 +658,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
-      supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
+      supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(),
+      biz: this.biz.welcome(uid, who?.id ?? null),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     if (m.auth && !who) this.sendTo(me.id, { t: 'notice', text: login === 'down' ? 'Your account could not be reached, so you are here as a guest. Reload to try again.' : login ? 'Confirm your email first, then sign in.' : 'You were signed out. Sign in again to see your coins.' })
@@ -1124,7 +1136,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 
   /** Puts a paid super chat at the end of the drone queue. */
   approve(id: number): boolean {
-    const row = this.sql<{ id: number; name: string; text: string; tier: string }>`SELECT id, name, text, tier FROM supers WHERE id = ${id} AND status = 'pending'`[0]
+    const row = this.sql<{ id: number; name: string; text: string; tier: string; img: string | null }>`SELECT id, name, text, tier, img FROM supers WHERE id = ${id} AND status = 'pending'`[0]
     if (!row) return false
     const last = this.sql<{ tier: string; start_at: number }>`SELECT tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 1`[0]
     const free = last ? last.start_at + toSuper({ ...row, ...last }).seconds * 1000 + 1500 : 0
@@ -1172,6 +1184,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       snaps: this.sql`SELECT id, name, caption, ts FROM snaps WHERE aud = 'all' AND ts > ${Date.now() - SNAP_TTL_MS} ORDER BY id DESC LIMIT 40`,
       wall: this.wall(),
       supers: this.sql`SELECT id, name, text, tier, status, ts FROM supers ORDER BY id DESC LIMIT 50`,
+      biz: this.biz.overview(),
       topups: this.sql<{ id: string; uid: string; coins: number; paise: number; ts: number; name: string | null; email: string | null }>`SELECT t.id, t.uid, t.coins, t.paise, t.ts, p.name, a.email FROM topups t LEFT JOIN people p ON p.uid = t.uid LEFT JOIN accounts a ON a.uid = t.uid WHERE t.status = 'waiting' ORDER BY t.ts LIMIT 100`.map(({ uid, ...t }) => ({ ...t, wallet: walletId(uid) })),
     }
   }
@@ -1203,7 +1216,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       })
     }
     if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
-    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean }
+    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean; donation?: Partial<Donation> }
+    const mine = this.biz.admin(body)
+    if (mine) return mine
     const id = Number(body.id)
     const target = this.players.get(String(body.id))
     const done = Response.json({ ok: true })
@@ -1316,9 +1331,11 @@ const bagOf = (items: unknown): ItemId[] => {
 }
 const shardOf = (c: Connection) => parseInt(c.id, 10)
 const canSee = (snap: { uid: string; aud: string }, uid: string) => snap.aud === 'all' || snap.uid === uid || (JSON.parse(snap.aud) as string[]).includes(uid)
-const toSuper = (r: { id: number; name: string; text: string; tier: string; start_at: number }): SuperChat => {
+const toSuper = (r: { id: number; name: string; text: string; tier: string; start_at: number; img?: string | null }): SuperChat => {
   const tier = SUPER_TIERS.find((t) => t.id === r.tier) ?? SUPER_TIERS[0]
-  return { id: r.id, name: r.name, text: r.text, tier: tier.id, startAt: r.start_at, seconds: tier.seconds }
+  // Pictures stay out of the welcome once they have flown
+  const img = r.img && r.start_at + tier.seconds * 1000 > Date.now() ? r.img : undefined
+  return { id: r.id, name: r.name, text: r.text, tier: tier.id, startAt: r.start_at, seconds: tier.seconds, ...(img && { img }) }
 }
 const r2 = (n: number) => Math.round(n * 100) / 100
 function cleanPos(p: unknown): Pos | null {

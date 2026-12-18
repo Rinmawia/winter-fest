@@ -36,17 +36,29 @@ export function useSession() {
   return { session, recovering, recovered: () => { arrived.recovering = false; setRecovering(false) } }
 }
 
-/** Shrinks a picked picture to a square-ish JPEG, which also drops its location data, and uploads it. */
-export async function uploadImage(uid: string, file: File, max: number): Promise<string> {
+/**
+ * Shrinks a picked picture to a JPEG, which also drops its location data, and uploads it. With
+ * `square`, the picture comes out 1:1: cropped from the middle, or fitted inside on white.
+ */
+export async function uploadImage(uid: string, file: File, max: number, square?: 'crop' | 'fit'): Promise<string> {
   const bmp = await createImageBitmap(file).catch(() => { throw new Error('That file is not a picture this browser can read. Try a JPG or PNG.') })
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
   const c = document.createElement('canvas')
-  c.width = Math.max(1, Math.round(bmp.width * k))
-  c.height = Math.max(1, Math.round(bmp.height * k))
   const g = c.getContext('2d')!
-  g.fillStyle = '#fff'
-  g.fillRect(0, 0, c.width, c.height)
-  g.drawImage(bmp, 0, 0, c.width, c.height)
+  if (square) {
+    const side = square === 'crop' ? Math.min(bmp.width, bmp.height) : Math.max(bmp.width, bmp.height)
+    c.width = c.height = Math.max(1, Math.round(Math.min(max, side)))
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, c.width, c.height)
+    const s = c.width / side
+    g.drawImage(bmp, (c.width - bmp.width * s) / 2, (c.height - bmp.height * s) / 2, bmp.width * s, bmp.height * s)
+  } else {
+    c.width = Math.max(1, Math.round(bmp.width * k))
+    c.height = Math.max(1, Math.round(bmp.height * k))
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, c.width, c.height)
+    g.drawImage(bmp, 0, 0, c.width, c.height)
+  }
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.84))
   if (!blob) throw new Error('The picture could not be prepared.')
   const name = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')

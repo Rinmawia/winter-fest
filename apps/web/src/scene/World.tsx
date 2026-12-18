@@ -9,6 +9,7 @@ import { get, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
 import { CameraRig } from './CameraRig.tsx'
 import { Drones } from './Drones.tsx'
+import { FestInfo, StallDressing } from './BizScene.tsx'
 import { Beams, Fire, Lasers, Smoke, Snow, StageLights } from './Effects.tsx'
 import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
@@ -77,6 +78,8 @@ export function World() {
           <Stage />
           <MainScreen />
           <SideScreens />
+          <StallDressing />
+          <FestInfo />
           <StageLights />
           <Beams />
           {GFX[quality].lasers && <Lasers />}
