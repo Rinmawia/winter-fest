@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
+  sizeOf, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -18,6 +18,7 @@ import { carnivalOffers } from './Carnival.tsx'
 import { parkOffers } from './Park.tsx'
 import { bizOffers } from '../ui/Biz.tsx'
 import { ProductDisplay } from './BizScene.tsx'
+import { Label } from './Players.tsx'
 import { Clay, blend } from './clay.ts'
 import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
 
@@ -280,8 +281,12 @@ export function Stalls() {
             <Sign text={b.name} sub={b.tagline || undefined} fg="#ffffff" bg="#0f372e" w={b.logo ? 4.2 : 6} h={2} at={[b.logo ? 1.05 : 0, 1.95, -STALL_HALF + 0.08]} />
             {b.logo && <Logo url={b.logo} />}
             <ProductDisplay s={b} />
-            {/* The owner minds their stall, in the avatar they keep. A mannequin stands in until they have one. */}
-            <group position={[0, 0.2, -STALL_HALF + 1.6]}><Avatar look={owner?.look ?? SHOW[b.n % SHOW.length]} pose={standing} hold={null} /></group>
+            {/* The owner minds their stall from just behind the counter, in the avatar they keep, with their name over
+                their head. A mannequin stands in until they have one. */}
+            <group position={[0, 0.12, STALL_HALF - 1.35]}>
+              <Avatar look={owner?.look ?? SHOW[b.n % SHOW.length]} pose={standing} hold={null} />
+              {owner && <Label text={owner.name} star subtitle="Stall owner" y={2.05 * sizeOf(owner.look.tall) + 0.14} />}
+            </group>
           </group>
         )
       })}

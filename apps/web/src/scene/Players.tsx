@@ -248,7 +248,7 @@ function Simulation() {
 }
 
 /** A speech bubble, or a name: plain white letters with only a soft shadow to read them on snow. */
-function Label({ text, y, bubble, color, star, subtitle }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string }) {
+export function Label({ text, y, bubble, color, star, subtitle }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string }) {
   const { tex, w, h } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
