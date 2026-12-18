@@ -15,12 +15,12 @@ type V3 = [number, number, number]
 export type Offer = (px: number, pz: number, reach: number, key: string, label: string, run: () => void, y?: number) => void
 
 /** Where each animal is now, for prompts and for reacting to you. Filled in by the scene. */
-const deerAt = DEER.map(() => ({ x: 0, z: 0, ry: 0, pet: 0 }))
+const deerAt = DEER.map(() => ({ x: 0, z: 0, ry: 0, pet: -1e9 }))
 const SQUIRRELS = 9
-const squirrelAt = Array.from({ length: SQUIRRELS }, () => ({ x: 0, y: 0, z: 0, ry: 0, fed: 0 }))
+const squirrelAt = Array.from({ length: SQUIRRELS }, () => ({ x: 0, y: 0, z: 0, ry: 0, fed: -1e9 }))
 const PIGEONS = 6
-/** When the flock was scared off, or called over to be fed. */
-const flock = PIGEON_SPOTS.map(() => ({ scared: 0, fed: 0 }))
+/** When the flock was scared off, or called over to be fed. Long ago at first: `performance.now()` starts near 0, so a 0 here had every flock in the park fly to the spawn point for the first seconds. */
+const flock = PIGEON_SPOTS.map(() => ({ scared: 0, fed: -1e9 }))
 
 /** Everything in Snowpine Park you can walk up to. */
 export function parkOffers(offer: Offer, x: number, z: number) {

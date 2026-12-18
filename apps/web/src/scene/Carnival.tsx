@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { boardCoaster, boardFerris, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
-import { Bake, Ball, Box, Cone, Cyl, Sign, glowDot } from './prims.tsx'
+import { Bake, Ball, Bars, Box, Cone, Cyl, Sign, glowDot } from './prims.tsx'
 import type { Offer, V3 } from './Park.tsx'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
@@ -64,6 +64,7 @@ export function Carnival() {
       <Pads />
       <Carousel />
       <Swings />
+      <Wires />
       <Glows />
       <Beams />
       <mesh rotation-x={-Math.PI / 2} position={[(CARNIVAL.x0 + CARNIVAL.x1) / 2, 0.003, (CARNIVAL.z0 + CARNIVAL.z1) / 2]}><planeGeometry args={[CARNIVAL.x1 - CARNIVAL.x0, CARNIVAL.z1 - CARNIVAL.z0]} /><meshLambertMaterial color="#b9c3cf" /></mesh>
@@ -75,7 +76,6 @@ export function Carnival() {
         <Kids />
         <Station />
         <Lights />
-        <Bunting />
         <NeonSign />
       </Bake>
       {GAME_BOOTHS.map((b, i) => <Sign key={i} text={CARNIVAL_GAMES[i].name} sub="Win prizes and pets" w={5} h={1.25} bg={CARNIVAL_GAMES[i].color} fg="#1b1c20" at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} />)}
@@ -86,16 +86,14 @@ export function Carnival() {
       {[0, Math.PI].map((r) => <SignPosts key={`c${r}`} at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} w={3.6} />)}
       <Sign text="Roller coaster" sub="Couples ride side by side" w={5} h={1.2} bg="#2c6fa8" fg="#ffffff" at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} ry={0} />
       <SignPosts at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} w={5} />
-      <Sign text="Ferris wheel" sub="Stand on a heart pad to board" w={4} h={1.1} bg="#8a3b6b" fg="#ffffff" at={[FERRIS.board.x + 1.2, 3.2, FERRIS.board.z + 3]} ry={Math.PI / 2} />
-      <SignPosts at={[FERRIS.board.x + 1.2, 3.2, FERRIS.board.z + 3]} ry={Math.PI / 2} w={4} />
-      <Sign text="Kids play area" w={4.4} h={1} bg="#2f8f5f" fg="#ffffff" at={[KIDS.x0 - 0.2, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} />
-      <SignPosts at={[KIDS.x0 - 0.2, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} w={4.4} />
+      <Post text="Ferris wheel" sub="Stand on a heart pad to board" w={4} h={1.1} bg="#8a3b6b" fg="#ffffff" at={[FERRIS.board.x + 1.2, 2.4, FERRIS.board.z + 3]} ry={Math.PI / 2} />
+      <Post text="Kids play area" w={4.4} h={1} bg="#2f8f5f" fg="#ffffff" at={[KIDS.x0 - 0.6, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} />
       {/* Little name boards by each thing to play on */}
-      <Sign text="Swings" w={1.6} h={0.45} bg="#c83313" fg="#ffffff" at={[SWINGS.x, SWINGS.y + 0.35, SWINGS.seats[0] - 1.5]} ry={-Math.PI / 2} />
-      <Sign text="Slide" w={1.4} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[SLIDE.top.x, 3.4, SLIDE.top.z - 0.9]} ry={Math.PI} />
-      <Sign text="Monkey bars" w={2} h={0.45} bg="#2f8f5f" fg="#ffffff" at={[(MONKEY.x0 + MONKEY.x1) / 2, MONKEY.y + 0.45, MONKEY.z - 0.62]} ry={Math.PI} />
-      <Sign text="Bouncy castle" w={2.4} h={0.5} bg="#c8417a" fg="#ffffff" at={[BOUNCE[0].x - BOUNCE[0].r - 0.5, 1.3, BOUNCE[0].z]} ry={-Math.PI / 2} />
-      <Sign text="Trampolines" w={2.2} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[(BOUNCE[1].x + BOUNCE[2].x) / 2, 1.4, KIDS.z1 - 0.15]} ry={Math.PI} />
+      <Post text="Swings" w={1.6} h={0.45} bg="#c83313" fg="#ffffff" at={[SWINGS.x - 1.6, 1.5, SWINGS.seats[0] - 1.6]} ry={-Math.PI / 2} />
+      <Post text="Slide" w={1.4} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[SLIDE.bottom.x + 1.2, 1.5, SLIDE.top.z - 1.2]} ry={-Math.PI / 2} />
+      <Post text="Monkey bars" w={2} h={0.45} bg="#2f8f5f" fg="#ffffff" at={[MONKEY.x0 - 1.3, 1.5, MONKEY.z - 1]} ry={-Math.PI / 2} />
+      <Post text="Bouncy castle" w={2.4} h={0.5} bg="#c8417a" fg="#ffffff" at={[BOUNCE[0].x - BOUNCE[0].r - 0.8, 1.5, BOUNCE[0].z]} ry={-Math.PI / 2} />
+      <Post text="Trampolines" w={2.2} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[BOUNCE[2].x - 1.9, 1.5, (BOUNCE[1].z + BOUNCE[2].z) / 2]} ry={-Math.PI / 2} />
       <Ferris />
       <Coaster />
     </group>
@@ -113,6 +111,21 @@ function SignPosts({ at, ry = 0, w }: { at: V3; ry?: number; w: number }) {
         <Cyl s={[0.09, leg, 0.09]} at={[w / 2 - 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
       </Bake>
     </group>
+  )
+}
+
+/** A sign on two posts down to the ground, with a back so it does not vanish from behind. */
+function Post({ at, w, h, ry = 0, ...sign }: React.ComponentProps<typeof Sign>) {
+  const cos = Math.cos(ry)
+  const sin = Math.sin(ry)
+  const low = at[1] - h / 2
+  return (
+    <>
+      <Sign at={at} w={w} h={h} ry={ry} {...sign} />
+      <Box s={[w + 0.12, h + 0.12, 0.06]} at={[at[0] - sin * 0.04, at[1], at[2] - cos * 0.04]} rotation-y={ry} c="#2b2f36" />
+      {[-1, 1].map((k) => <Cyl key={k} s={[0.09, at[1] + h / 2, 0.09]} at={[at[0] + cos * k * (w / 2 - 0.12) - sin * 0.09, (at[1] + h / 2) / 2, at[2] - sin * k * (w / 2 - 0.12) - cos * 0.09]} c="#2b2f36" />)}
+      <Box s={[w * 0.3, 0.05, 0.05]} at={[at[0] - sin * 0.09, low - 0.3, at[2] - cos * 0.09]} rotation-y={ry} c="#2b2f36" />
+    </>
   )
 }
 
@@ -395,20 +408,6 @@ function Beams() {
   )
 }
 
-/** Pennant flags on lines across the middle walk. */
-function Bunting() {
-  const out: React.ReactNode[] = []
-  const colors = ['#ff5d8f', '#ffd166', '#5fd3ff', '#7fe0b8', '#ffffff']
-  for (const z of [8, 22, 36]) {
-    for (let k = 0; k < 30; k++) {
-      const t = (k + 0.5) / 30
-      const x = -150 + t * 44
-      out.push(<Cone key={`${z}.${k}`} s={[0.5, 0.6, 0.06]} at={[x, 5.2 - Math.sin(t * Math.PI) * 0.9, z]} rotation-z={Math.PI} c={colors[k % colors.length]} />)
-    }
-  }
-  return <>{out}</>
-}
-
 /** A big neon word on a frame at the carnival's edge, facing the festival. */
 function NeonSign() {
   // Letters drawn with light bars: C A R N I V A L
@@ -439,25 +438,64 @@ function NeonSign() {
   )
 }
 
-/** Strings of bulbs across the games and down the middle. */
+/**
+ * Light poles along the north and south walks and down the middle walk, with a wire between each pair
+ * that carries bulbs, and pennant flags a little lower. Everything hangs from a wire on a pole, and the
+ * lines keep clear of the rides and buildings.
+ */
+const POLES = {
+  north: [-150, -140, -130, -118, -108].map((x) => [x, 4.5] as const),
+  south: [-150, -140, -130, -118, -108].map((x) => [x, 50.5] as const),
+  middle: [4.5, 27, 50.5].map((z) => [-127.5, z] as const),
+}
+const SPANS = (() => {
+  const out: { a: [number, number]; b: [number, number]; lanterns: boolean }[] = []
+  for (const [k, row] of Object.entries(POLES)) for (let i = 1; i < row.length; i++) out.push({ a: [row[i - 1][0], row[i - 1][1]], b: [row[i][0], row[i][1]], lanterns: k === 'south' })
+  return out
+})()
+const sagAt = (a: [number, number], b: [number, number], t: number, top: number, sag: number): V3 => [a[0] + (b[0] - a[0]) * t, top - Math.sin(t * Math.PI) * sag, a[1] + (b[1] - a[1]) * t]
 function Lights() {
   const out: React.ReactNode[] = []
-  const line = (a: [number, number, number], b: [number, number, number], n: number, sag: number, key: string) => {
+  const flags = ['#ff5d8f', '#ffd166', '#5fd3ff', '#7fe0b8', '#ffffff']
+  const poles = [...POLES.north, ...POLES.south, ...POLES.middle]
+  poles.forEach(([x, z], i) => {
+    out.push(<Cyl key={`p${i}`} s={[0.14, 5.6, 0.14]} at={[x, 2.8, z]} c="#2b2f36" />)
+    out.push(<Ball key={`pt${i}`} s={[0.26, 0.26, 0.26]} at={[x, 5.65, z]} c="#ffe2a6" glow={1} />)
+  })
+  SPANS.forEach(({ a, b, lanterns }, j) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const n = Math.round(len / 0.6)
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n
-      out.push(<Ball key={`${key}${i}`} s={[0.2, 0.2, 0.2]} at={[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t]} c={BULBS[i % BULBS.length]} glow={1} />)
+      out.push(<Ball key={`b${j}.${i}`} s={[0.18, 0.18, 0.18]} at={sagAt(a, b, t, 5.4, 0.8)} c={BULBS[i % BULBS.length]} glow={1} />)
     }
-  }
-  const poles = [-150, -140, -130, -118, -108].map((x) => [x, 4.5] as const)
-  // Paper lanterns along the middle walk
-  for (let k = 0; k < 14; k++) out.push(<Ball key={`lan${k}`} s={[0.45, 0.55, 0.45]} at={[-150 + k * 3.2, 4.2, 50.5 - 1.2]} c={['#ff5d6b', '#ffb84d', '#ff8fd0'][k % 3]} glow={0.9} />)
-  poles.forEach(([x, z], i) => {
-    out.push(<Cyl key={`p${i}`} s={[0.14, 5.5, 0.14]} at={[x, 2.75, z]} c="#2b2f36" />)
-    if (poles[i + 1]) line([x, 5.4, z], [poles[i + 1][0], 5.4, z], 22, 0.8, `l${i}`)
-    out.push(<Cyl key={`q${i}`} s={[0.14, 5.5, 0.14]} at={[x, 2.75, 50.5]} c="#2b2f36" />)
-    line([x, 5.4, z], [x, 5.4, 50.5], 70, 1.2, `m${i}`)
+    // Flags on a lower wire, pointing down from it
+    const m = Math.round(len / 0.75)
+    const ry = Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2
+    for (let i = 0; i < m; i++) {
+      const t = (i + 0.5) / m
+      const [x, y, z] = sagAt(a, b, t, 4.7, 0.9)
+      out.push(<Cone key={`f${j}.${i}`} s={[0.42, 0.5, 0.05]} at={[x, y - 0.25, z]} rotation-y={ry} rotation-z={Math.PI} c={flags[i % flags.length]} />)
+    }
+    if (lanterns) for (let i = 1; i < 4; i++) {
+      const [x, y, z] = sagAt(a, b, i / 4, 5.4, 0.8)
+      out.push(<Cyl key={`lc${j}.${i}`} s={[0.02, 0.4, 0.02]} at={[x, y - 0.2, z]} c="#2b2f36" />)
+      out.push(<Ball key={`l${j}.${i}`} s={[0.42, 0.5, 0.42]} at={[x, y - 0.6, z]} c={['#ff5d6b', '#ffb84d', '#ff8fd0'][(i + j) % 3]} glow={0.9} />)
+    }
   })
   return <>{out}</>
+}
+/** The wires themselves, as thin bars along each sagging span. */
+function Wires() {
+  const items = useMemo(() => {
+    const bars: [V3, V3, number][] = []
+    for (const { a, b } of SPANS) for (const [top, sag] of [[5.4, 0.8], [4.7, 0.9]]) {
+      const n = 12
+      for (let i = 0; i < n; i++) bars.push([sagAt(a, b, i / n, top, sag), sagAt(a, b, (i + 1) / n, top, sag), 0.025])
+    }
+    return bars
+  }, [])
+  return <Bars items={items} c="#2b2f36" />
 }
 
 /**
@@ -496,7 +534,7 @@ function Ferris() {
           }))}
           {/* Cross braces between each pair of legs */}
           {[-1, 1].map((s) => [0.3, 0.6].map((h) => <Cyl key={`${s}${h}`} s={[0.2, 6.5 * 2 * (1 - h), 0.2]} at={[s * (W + 0.9), FERRIS.y * h, 0]} rotation-x={Math.PI / 2} c="#c9d2dc" />))}
-          {[-1, 1].map((s) => <Box key={s} s={[1.6, 0.4, 14]} at={[s * (W + 0.9), 0.2, 0]} c="#5a6472" />)}
+          {[-1, 1].map((s) => [-1, 1].map((k) => <Box key={`${s}${k}`} s={[1.3, 0.35, 1.3]} at={[s * (W + 0.9), 0.17, k * 6.5]} c="#5a6472" />))}
           <Cyl s={[0.55, (W + 1.2) * 2, 0.55]} at={[0, FERRIS.y, 0]} rotation-z={Math.PI / 2} c="#9aa6b2" />
           {[-1, 1].map((s) => <Cyl key={s} s={[1.1, 0.5, 1.1]} at={[s * (W + 0.9), FERRIS.y, 0]} rotation-z={Math.PI / 2} c="#8a3b6b" />)}
         </Bake>
