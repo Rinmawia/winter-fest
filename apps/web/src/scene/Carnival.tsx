@@ -1,12 +1,12 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BOOTH_HALF, BOUNCE, CARNIVAL, CARNIVAL_GAMES, CAROUSEL, COASTER, COASTER_PADS, FERRIS, FERRIS_DECK, FERRIS_PADS, GAME_BOOTHS, HILL, KIDS, MONKEY, PAD_SPOT, SHOPS, SHOP_COUNTERS, SLIDE, STATION_DECK, SWINGS, TRACK,
-  ferrisCabin, ferrisNext, padAt, trackAt, trainAt,
+  Anim, ferrisCabin, ferrisNext, padAt, trackAt, trainAt,
 } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { boardCoaster, boardFerris, monkeyBars, seat, slideDown, swingOn } from '../lib/fun.ts'
-import { ents, me, serverNow } from '../lib/runtime.ts'
+import { boardCoaster, boardFerris, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
+import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, Sign, glowDot } from './prims.tsx'
 import type { Offer } from './Park.tsx'
@@ -18,7 +18,7 @@ export function carnivalOffers(offer: Offer, x: number, z: number) {
   if (x > CARNIVAL.x1 + 2 || seat.on) return
   GAME_BOOTHS.forEach((b, i) => {
     const g = CARNIVAL_GAMES[i]
-    offer(b.x, b.z + BOOTH_HALF.z + 1.2, 3, `cg${i}`, `Play ${g.name}`, () => set({ modal: { k: 'carnival', game: g.id } }))
+    offer(b.x, b.z + BOOTH_HALF.z + 1.2, 3, `cg${i}`, `Play ${g.name}`, () => set({ modal: { k: 'carnival', game: g.id } }), HILL + 2.6)
   })
   SHOP_COUNTERS.forEach((c) => offer(c.x, c.z, 2.6, c.id, `Open the ${c.name.toLowerCase()}`, () => set({ modal: { k: 'counter', shop: c.id } })))
   // Waiting on a duo pad: you board together the moment the cabin or the train is in
@@ -34,9 +34,15 @@ export function carnivalOffers(offer: Offer, x: number, z: number) {
     offer(FERRIS.board.x, FERRIS.board.z, 3.2, 'ferris', 'Step on a duo pad to ride the ferris wheel', () => toast('Stand on one of the two pads. Couples share a pad and ride together.'))
     offer(COASTER.station.x, COASTER.station.z, 4, 'coaster', 'Step on a duo pad to ride the coaster', () => toast('Stand on a pad by a car. Two on one pad sit side by side.'))
   }
-  SWINGS.seats.forEach((sz, i) => offer(SWINGS.x - 0.6, sz, 1.5, `swing${i}`, 'Swing', () => swingOn(i)))
-  offer(SLIDE.ladder.x + 0.6, SLIDE.ladder.z, 1.8, 'slide', 'Go down the slide', slideDown)
-  offer(MONKEY.x0 - 0.6, MONKEY.z, 1.8, 'monkey', 'Cross the monkey bars', monkeyBars)
+  SWINGS.seats.forEach((sz, i) => offer(SWINGS.x - 0.6, sz, 1.5, `swing${i}`, 'Swing', () => swingOn(i), HILL + 1.7))
+  offer(SLIDE.ladder.x + 0.6, SLIDE.ladder.z, 1.8, 'slide', 'Go down the slide', slideDown, HILL + 2.2)
+  offer(MONKEY.x0 - 0.6, MONKEY.z, 1.8, 'monkey', 'Cross the monkey bars', monkeyBars, HILL + 2.7)
+  // The carousel from anywhere round its edge: you get the nearest free horse
+  const dc = Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z)
+  if (dc < CAROUSEL.r + 2.2) {
+    const k = Math.max(0.01, dc)
+    offer(CAROUSEL.x + ((x - CAROUSEL.x) / k) * (CAROUSEL.r + 0.4), CAROUSEL.z + ((z - CAROUSEL.z) / k) * (CAROUSEL.r + 0.4), 2.4, 'carousel', 'Ride the carousel', rideCarousel, HILL + 2.2)
+  }
 }
 
 /** Boards whoever waits on a pad as soon as their ride is in. */
@@ -57,6 +63,7 @@ export function Carnival() {
       <AutoBoard />
       <Pads />
       <Carousel />
+      <Swings />
       <Glows />
       <Beams />
       <mesh rotation-x={-Math.PI / 2} position={[(CARNIVAL.x0 + CARNIVAL.x1) / 2, 0.003, (CARNIVAL.z0 + CARNIVAL.z1) / 2]}><planeGeometry args={[CARNIVAL.x1 - CARNIVAL.x0, CARNIVAL.z1 - CARNIVAL.z0]} /><meshLambertMaterial color="#b9c3cf" /></mesh>
@@ -73,10 +80,16 @@ export function Carnival() {
       </Bake>
       {GAME_BOOTHS.map((b, i) => <Sign key={i} text={CARNIVAL_GAMES[i].name} sub="Win prizes and pets" w={5} h={1.25} bg={CARNIVAL_GAMES[i].color} fg="#1b1c20" at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} />)}
       {SHOP_COUNTERS.map((c) => <Sign key={c.id} text={c.name} sub={c.id === 'pets' ? 'Friends that follow you' : 'Matching things for two'} w={4.6} h={1.2} bg={c.id === 'pets' ? '#2f8f5f' : '#c8417a'} fg="#ffffff" at={[SHOPS.x0 - 0.06, 4.3, c.z]} ry={-Math.PI / 2} />)}
-      <Sign text="Carousel" sub="Round and round under the lights" w={4} h={1} bg="#c8417a" fg="#ffffff" at={[CAROUSEL.x, 7.6, CAROUSEL.z]} ry={Math.PI / 2} />
+      {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map((r) => <Sign key={r} text="Carousel" sub="Walk up and hop on a horse" w={3.6} h={0.95} bg="#c8417a" fg="#ffffff" at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} />)}
       <Sign text="Roller coaster" sub="Couples ride side by side" w={5} h={1.2} bg="#2c6fa8" fg="#ffffff" at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} ry={0} />
-      <Sign text="Ferris wheel" sub="One full turn" w={4} h={1.1} bg="#8a3b6b" fg="#ffffff" at={[FERRIS.board.x + 1.2, 3.2, FERRIS.board.z + 3]} ry={Math.PI / 2} />
+      <Sign text="Ferris wheel" sub="Stand on a heart pad to board" w={4} h={1.1} bg="#8a3b6b" fg="#ffffff" at={[FERRIS.board.x + 1.2, 3.2, FERRIS.board.z + 3]} ry={Math.PI / 2} />
       <Sign text="Kids play area" w={4.4} h={1} bg="#2f8f5f" fg="#ffffff" at={[KIDS.x0 - 0.2, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} />
+      {/* Little name boards by each thing to play on */}
+      <Sign text="Swings" w={1.6} h={0.45} bg="#c83313" fg="#ffffff" at={[SWINGS.x, SWINGS.y + 0.35, SWINGS.seats[0] - 1.5]} ry={-Math.PI / 2} />
+      <Sign text="Slide" w={1.4} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[SLIDE.top.x, 3.4, SLIDE.top.z - 0.9]} ry={Math.PI} />
+      <Sign text="Monkey bars" w={2} h={0.45} bg="#2f8f5f" fg="#ffffff" at={[(MONKEY.x0 + MONKEY.x1) / 2, MONKEY.y + 0.45, MONKEY.z - 0.62]} ry={Math.PI} />
+      <Sign text="Bouncy castle" w={2.4} h={0.5} bg="#c8417a" fg="#ffffff" at={[BOUNCE[0].x - BOUNCE[0].r - 0.5, 1.3, BOUNCE[0].z]} ry={-Math.PI / 2} />
+      <Sign text="Trampolines" w={2.2} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[(BOUNCE[1].x + BOUNCE[2].x) / 2, 1.4, KIDS.z1 - 0.15]} ry={Math.PI} />
       <Ferris />
       <Coaster />
     </group>
@@ -138,7 +151,6 @@ function Kids() {
       {/* Swings */}
       {[SWINGS.seats[0] - 1.4, SWINGS.seats[2] + 1.4].map((z) => [-0.9, 0.9].map((dx) => <Cyl key={`${z}${dx}`} s={[0.1, 3, 0.1]} at={[SWINGS.x + dx * 0.5, 1.4, z]} rotation-x={0} rotation-z={dx * 0.3} c="#c83313" />))}
       <Cyl s={[0.12, SWINGS.seats[2] - SWINGS.seats[0] + 2.8, 0.12]} at={[SWINGS.x, SWINGS.y, (SWINGS.seats[0] + SWINGS.seats[2]) / 2]} rotation-x={Math.PI / 2} c="#c83313" />
-      {SWINGS.seats.map((z) => <group key={z}>{[-0.22, 0.22].map((dz) => <Cyl key={dz} s={[0.02, SWINGS.len, 0.02]} at={[SWINGS.x, SWINGS.y - SWINGS.len / 2, z + dz]} c="#9aa6b2" />)}<Box s={[0.4, 0.05, 0.5]} at={[SWINGS.x, SWINGS.y - SWINGS.len, z]} c="#2c6fa8" /></group>)}
       {/* Slide tower, ladder on the east, chute down to the west */}
       <group position={[SLIDE.top.x, 0, SLIDE.top.z]}>
         {[[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].map(([x, z]) => <Cyl key={`${x}${z}`} s={[0.14, 3.4, 0.14]} at={[x, 1.7, z]} c="#ffd166" />)}
@@ -151,7 +163,7 @@ function Kids() {
         const len = Math.hypot(SLIDE.top.x - 0.9 - SLIDE.bottom.x, SLIDE.top.y)
         const a = Math.atan2(SLIDE.top.y, SLIDE.top.x - 0.9 - SLIDE.bottom.x)
         const mx = (SLIDE.top.x - 0.9 + SLIDE.bottom.x) / 2
-        return <group position={[mx, SLIDE.top.y / 2 + 0.05, SLIDE.top.z]} rotation-z={-a}><Box s={[len, 0.08, 0.8]} c="#ff8f3d" /><Box s={[len, 0.3, 0.06]} at={[0, 0.15, 0.4]} c="#ff5d8f" /><Box s={[len, 0.3, 0.06]} at={[0, 0.15, -0.4]} c="#ff5d8f" /></group>
+        return <group position={[mx, SLIDE.top.y / 2 + 0.05, SLIDE.top.z]} rotation-z={a}><Box s={[len, 0.08, 0.8]} c="#ff8f3d" /><Box s={[len, 0.3, 0.06]} at={[0, 0.15, 0.4]} c="#ff5d8f" /><Box s={[len, 0.3, 0.06]} at={[0, 0.15, -0.4]} c="#ff5d8f" /></group>
       })()}
       {/* Monkey bars */}
       {[MONKEY.x0, MONKEY.x1].map((x) => [-0.55, 0.55].map((dz) => <Cyl key={`${x}${dz}`} s={[0.1, MONKEY.y + 0.1, 0.1]} at={[x, MONKEY.y / 2, MONKEY.z + dz]} c="#2f8f5f" />))}
@@ -231,7 +243,7 @@ const HEART = (() => {
 function Carousel() {
   const spin = useRef<THREE.Group>(null!)
   const horses = useRef<(THREE.Group | null)[]>([])
-  const N = 10
+  const N = CAROUSEL.horses
   useFrame(() => {
     const t = serverNow()
     spin.current.rotation.y = ((t % CAROUSEL.periodMs) / CAROUSEL.periodMs) * Math.PI * 2
@@ -255,23 +267,47 @@ function Carousel() {
           const a = (i / N) * Math.PI * 2
           const r = i % 2 ? R * 0.62 : R * 0.86
           return (
-            <group key={i} position={[Math.cos(a) * r, 0, Math.sin(a) * r]} rotation-y={-a}>
+            <group key={i} position={[Math.cos(a) * r, 0, Math.sin(a) * r]} rotation-y={Math.PI - a}>
               <Cyl s={[0.06, 5.2, 0.06]} at={[0, 3, 0]} c="#ffe9a8" glow={0.3} />
               <group ref={(g) => { horses.current[i] = g }}>
-                <Bake k={`horse${i % 3}`}>
-                  <Ball s={[0.36, 0.42, 1]} at={[0, 0, 0]} c={['#f6f4ee', '#1b1c20', '#d9b98a'][i % 3]} />
-                  <Cyl s={[0.16, 0.55, 0.2]} at={[0, 0.28, 0.42]} rotation-x={-0.5} c={['#f6f4ee', '#1b1c20', '#d9b98a'][i % 3]} />
-                  <Ball s={[0.2, 0.22, 0.42]} at={[0, 0.55, 0.62]} c={['#f6f4ee', '#1b1c20', '#d9b98a'][i % 3]} />
-                  <Box s={[0.06, 0.3, 0.5]} at={[0, 0.5, 0.36]} c={['#ff8fb0', '#ffd166', '#8fd6ff'][i % 3]} />
-                  <Box s={[0.4, 0.08, 0.34]} at={[0, 0.2, -0.05]} c="#c83313" />
-                  {[[0.13, 0.3], [-0.13, 0.3], [0.13, -0.32], [-0.13, -0.32]].map(([x, z]) => <Cyl key={`${x}${z}`} s={[0.07, 0.6, 0.07]} at={[x, -0.4, z]} rotation-x={z > 0 ? -0.5 : 0.5} c={['#f6f4ee', '#1b1c20', '#d9b98a'][i % 3]} />)}
-                </Bake>
+                <Bake k={`horse${i % 3}`}><Horse c={['#f6f4ee', '#2a2a30', '#d9b98a'][i % 3]} mane={['#ff8fb0', '#ffd166', '#8fd6ff'][i % 3]} /></Bake>
               </group>
             </group>
           )
         })}
       </group>
     </group>
+  )
+}
+
+/** A galloping carousel horse, facing +z, with a saddle on top at y 0.24. */
+function Horse({ c, mane }: { c: string; mane: string }) {
+  const hoof = '#f2bf2f'
+  const muzzle = c === '#2a2a30' ? '#4a4a52' : '#fff3e4'
+  return (
+    <>
+      <Ball s={[0.42, 0.46, 1.05]} at={[0, 0, 0]} c={c} />
+      <Ball s={[0.38, 0.42, 0.42]} at={[0, 0.05, 0.33]} c={c} />
+      <Cyl s={[0.22, 0.62, 0.26]} at={[0, 0.36, 0.5]} rotation-x={0.55} c={c} />
+      <Ball s={[0.25, 0.27, 0.5]} at={[0, 0.64, 0.72]} rotation-x={0.5} c={c} />
+      <Ball s={[0.21, 0.19, 0.23]} at={[0, 0.52, 0.93]} c={muzzle} />
+      {[1, -1].map((k) => <group key={k}>
+        <Ball s={[0.06, 0.07, 0.04]} at={[0.11 * k, 0.69, 0.8]} c="#15131a" />
+        <Cone s={[0.08, 0.17, 0.06]} at={[0.07 * k, 0.88, 0.62]} rotation-z={-0.2 * k} c={c} />
+        {/* Front legs reach forward, back legs push back */}
+        <Cyl s={[0.1, 0.56, 0.1]} at={[0.12 * k, -0.25, 0.38]} rotation-x={-0.9} c={c} />
+        <Ball s={[0.12, 0.1, 0.12]} at={[0.12 * k, -0.42, 0.6]} c={hoof} />
+        <Cyl s={[0.1, 0.56, 0.1]} at={[0.12 * k, -0.32, -0.38]} rotation-x={0.5} c={c} />
+        <Ball s={[0.12, 0.1, 0.12]} at={[0.12 * k, -0.56, -0.51]} c={hoof} />
+      </group>)}
+      {[0, 1, 2, 3, 4].map((m) => <Box key={m} s={[0.07, 0.16, 0.14]} at={[0, 0.84 - m * 0.13, 0.62 - m * 0.09]} rotation-x={0.55} c={mane} />)}
+      <Cyl s={[0.12, 0.48, 0.12]} at={[0, 0.03, -0.62]} rotation-x={0.6} c={mane} />
+      {/* Saddle, blanket and stirrups */}
+      <Box s={[0.46, 0.06, 0.4]} at={[0, 0.235, -0.04]} c="#c83313" />
+      <Box s={[0.5, 0.025, 0.46]} at={[0, 0.2, -0.04]} c="#ffd166" />
+      {[1, -1].map((k) => <Box key={`s${k}`} s={[0.03, 0.34, 0.03]} at={[0.24 * k, 0.05, -0.04]} c="#ffd166" />)}
+      <Box s={[0.44, 0.06, 0.1]} at={[0, 0.5, 0.5]} rotation-x={0.55} c="#c83313" />
+    </>
   )
 }
 
@@ -404,63 +440,130 @@ function Lights() {
   return <>{out}</>
 }
 
-/** The wheel itself turns, and each cabin hangs straight down from its pin. */
+/**
+ * The wheel itself turns, and each cabin hangs straight down from its pin between the two rims. The
+ * cabins are open above a low wall, with a bench along the east side, so riders face west with the
+ * festival behind them: a selfie from the cabin has the main stage as its backdrop. While you take
+ * one up there the wheel's own frame steps out of the picture.
+ */
 function Ferris() {
   const wheel = useRef<THREE.Group>(null!)
+  const legs = useRef<THREE.Group>(null!)
   const cabins = useRef<(THREE.Group | null)[]>([])
   useFrame(() => {
     const now = serverNow()
     wheel.current.rotation.x = -((now % FERRIS.periodMs) / FERRIS.periodMs) * Math.PI * 2
+    const clear = cam.photo && cam.selfie && seat.on?.kind === 'ferris'
+    wheel.current.visible = legs.current.visible = !clear
     for (let i = 0; i < FERRIS.cabins; i++) {
       const g = cabins.current[i]
       if (!g) continue
       const [x, y, z] = ferrisCabin(i, now)
       g.position.set(x, y, z)
-      g.rotation.z = Math.sin(now / 900 + i) * 0.03
+      g.rotation.z = Math.sin(now / 900 + i) * 0.025
     }
   })
   const spokes = Array.from({ length: FERRIS.cabins }, (_, i) => (i / FERRIS.cabins) * Math.PI * 2)
+  const W = FERRIS.w
+  const COL = ['#c83313', '#2c6fa8', '#f2bf2f', '#2f8f5f']
   return (
     <group>
-      <group position={[FERRIS.x, 0, FERRIS.z]}>
+      <group ref={legs} position={[FERRIS.x, 0, FERRIS.z]}>
         <Bake k="ferrisLegs">
           {[-1, 1].map((s) => [-1, 1].map((k) => {
             const len = Math.hypot(6.5, FERRIS.y)
-            return <Cyl key={`${s}${k}`} s={[0.45, len, 0.45]} at={[s * 2.2, FERRIS.y / 2, k * 3.25]} rotation-x={k * Math.atan2(6.5, FERRIS.y)} c="#e8eef5" />
+            return <Cyl key={`${s}${k}`} s={[0.5, len, 0.5]} at={[s * (W + 0.9), FERRIS.y / 2, k * 3.25]} rotation-x={k * Math.atan2(6.5, FERRIS.y)} c="#e8eef5" />
           }))}
-          <Cyl s={[0.5, 5, 0.5]} at={[0, FERRIS.y, 0]} rotation-z={Math.PI / 2} c="#9aa6b2" />
+          {/* Cross braces between each pair of legs */}
+          {[-1, 1].map((s) => [0.3, 0.6].map((h) => <Cyl key={`${s}${h}`} s={[0.2, 6.5 * 2 * (1 - h), 0.2]} at={[s * (W + 0.9), FERRIS.y * h, 0]} rotation-x={Math.PI / 2} c="#c9d2dc" />))}
+          {[-1, 1].map((s) => <Box key={s} s={[1.6, 0.4, 14]} at={[s * (W + 0.9), 0.2, 0]} c="#5a6472" />)}
+          <Cyl s={[0.55, (W + 1.2) * 2, 0.55]} at={[0, FERRIS.y, 0]} rotation-z={Math.PI / 2} c="#9aa6b2" />
+          {[-1, 1].map((s) => <Cyl key={s} s={[1.1, 0.5, 1.1]} at={[s * (W + 0.9), FERRIS.y, 0]} rotation-z={Math.PI / 2} c="#8a3b6b" />)}
         </Bake>
       </group>
       <group ref={wheel} position={[FERRIS.x, FERRIS.y, FERRIS.z]}>
         <Bake k="ferrisWheel">
-          {[-0.9, 0.9].map((x) => <group key={x}>
+          {[-W, W].map((x) => <group key={x}>
             {spokes.map((a, i) => <Cyl key={i} s={[0.12, FERRIS.r, 0.12]} at={[x, Math.sin(a) * FERRIS.r * 0.5, Math.cos(a) * FERRIS.r * 0.5]} rotation-x={-a + Math.PI / 2} c="#e8eef5" />)}
             {spokes.map((a, i) => {
               const b = a + Math.PI / FERRIS.cabins
               const chord = 2 * FERRIS.r * Math.sin(Math.PI / FERRIS.cabins)
-              return <Cyl key={`r${i}`} s={[0.22, chord, 0.22]} at={[x, Math.sin(b) * FERRIS.r * 0.99, Math.cos(b) * FERRIS.r * 0.99]} rotation-x={-b} c="#8a3b6b" />
+              const inner = 2 * FERRIS.r * 0.62 * Math.sin(Math.PI / FERRIS.cabins)
+              return <group key={`r${i}`}>
+                <Cyl s={[0.24, chord, 0.24]} at={[x, Math.sin(b) * FERRIS.r * 0.99, Math.cos(b) * FERRIS.r * 0.99]} rotation-x={-b} c="#8a3b6b" />
+                <Cyl s={[0.12, inner, 0.12]} at={[x, Math.sin(b) * FERRIS.r * 0.6, Math.cos(b) * FERRIS.r * 0.6]} rotation-x={-b} c="#c8417a" />
+              </group>
             })}
-            {Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2; return <Ball key={`b${i}`} s={[0.24, 0.24, 0.24]} at={[x * 1.1, Math.sin(a) * (FERRIS.r + 0.2), Math.cos(a) * (FERRIS.r + 0.2)]} c={BULBS[i % BULBS.length]} glow={1} /> })}
+            {Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2; return <Ball key={`b${i}`} s={[0.24, 0.24, 0.24]} at={[x * 1.06, Math.sin(a) * (FERRIS.r + 0.2), Math.cos(a) * (FERRIS.r + 0.2)]} c={BULBS[i % BULBS.length]} glow={1} /> })}
+            <Cyl s={[1.4, 0.3, 1.4]} at={[x, 0, 0]} rotation-z={Math.PI / 2} c="#f2bf2f" glow={0.3} />
           </group>)}
-          {spokes.map((a, i) => <Cyl key={`x${i}`} s={[0.1, 2, 0.1]} at={[0, Math.sin(a) * FERRIS.r, Math.cos(a) * FERRIS.r]} rotation-z={Math.PI / 2} c="#9aa6b2" />)}
+          {/* The pins the cabins hang from, across the two rims */}
+          {spokes.map((a, i) => <Cyl key={`x${i}`} s={[0.12, W * 2 + 0.2, 0.12]} at={[0, Math.sin(a) * FERRIS.r, Math.cos(a) * FERRIS.r]} rotation-z={Math.PI / 2} c="#9aa6b2" />)}
         </Bake>
       </group>
       {spokes.map((_, i) => (
         <group key={i} ref={(g) => { cabins.current[i] = g }}>
-          <Bake k={`cabin${i % 4}`}>
-            <Cyl s={[0.08, 0.5, 0.08]} at={[0, -0.25, 0]} c="#9aa6b2" />
-            <Cone s={[2, 0.55, 1.8]} at={[0, -0.78, 0]} rotation-y={Math.PI / 4} c={['#c83313', '#2c6fa8', '#f2bf2f', '#2f8f5f'][i % 4]} />
-            <Box s={[1.7, 0.1, 1.5]} at={[0, -1.08, 0]} c="#f6f4ee" />
-            <Box s={[1.6, 0.75, 1.4]} at={[0, -2.15, 0]} c={['#c83313', '#2c6fa8', '#f2bf2f', '#2f8f5f'][i % 4]} />
-            <Box s={[1.64, 0.08, 1.44]} at={[0, -1.76, 0]} c="#f6f4ee" />
-            <Box s={[1.5, 0.12, 1.3]} at={[0, -2.55, 0]} c="#2b2f36" />
-            {[[-0.78, -0.68], [0.78, -0.68], [-0.78, 0.68], [0.78, 0.68]].map(([x, z]) => <Cyl key={`${x}${z}`} s={[0.05, 1.1, 0.05]} at={[x, -1.25, z]} c="#e8eef5" />)}
-            {[0.5, -0.5].map((x) => <Box key={x} s={[0.38, 0.08, 1.2]} at={[x, -2.12, 0]} c="#8a5a3a" />)}
-            <Ball s={[0.16, 0.16, 0.16]} at={[0, -1.18, 0]} c="#ffe2a6" glow={1} />
-          </Bake>
+          <Bake k={`cabin${i % 4}`}><Cabin c={COL[i % 4]} /></Bake>
         </group>
       ))}
     </group>
+  )
+}
+
+/** A cabin from its pin down: hanger, roof, four posts, a waist-high wall and two benches. Riders sit on the east bench. */
+function Cabin({ c }: { c: string }) {
+  const hx = FERRIS.w - 0.45
+  const hz = 1.4
+  const floor = -FERRIS.seat - 0.45
+  const wall = floor + 0.78
+  return (
+    <>
+      <Cyl s={[0.1, 0.5, 0.1]} at={[0, -0.25, 0]} c="#9aa6b2" />
+      {[-1, 1].map((k) => <Cyl key={k} s={[0.07, 0.9, 0.07]} at={[0, -0.6, k * 0.35]} rotation-x={k * 0.6} c="#9aa6b2" />)}
+      <Cone s={[hx * 2 + 0.4, 0.65, hz * 2 + 0.4]} at={[0, -0.75, 0]} c={c} />
+      <Box s={[hx * 2 + 0.2, 0.12, hz * 2 + 0.2]} at={[0, -1.12, 0]} c="#f6f4ee" />
+      {[[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].map(([x, z]) => <Cyl key={`${x}${z}`} s={[0.08, -1.12 - floor, 0.08]} at={[x, (floor - 1.12) / 2, z]} c="#e8eef5" />)}
+      <Box s={[hx * 2 + 0.1, 0.14, hz * 2 + 0.1]} at={[0, floor, 0]} c="#2b2f36" />
+      {/* Low walls all round, so the view over them stays open */}
+      {[-1, 1].map((k) => <Box key={`z${k}`} s={[hx * 2, wall - floor, 0.06]} at={[0, (wall + floor) / 2, k * hz]} c={c} />)}
+      {[-1, 1].map((k) => <Box key={`x${k}`} s={[0.06, wall - floor, hz * 2]} at={[k * hx, (wall + floor) / 2, 0]} c={c} />)}
+      {[-1, 1].map((k) => <Box key={`rz${k}`} s={[hx * 2 + 0.1, 0.07, 0.12]} at={[0, wall, k * hz]} c="#f6f4ee" />)}
+      {[-1, 1].map((k) => <Box key={`rx${k}`} s={[0.12, 0.07, hz * 2 + 0.1]} at={[k * hx, wall, 0]} c="#f6f4ee" />)}
+      {/* Benches: riders on the east one, facing west */}
+      {[-1, 1].map((k) => <group key={`b${k}`}>
+        <Box s={[0.5, 0.1, hz * 2 - 0.2]} at={[k * (hx - 0.3), -FERRIS.seat - 0.05, 0]} c="#8a5a3a" />
+        <Box s={[0.5, -FERRIS.seat - 0.1 - floor, 0.1]} at={[k * (hx - 0.3), (floor - FERRIS.seat) / 2, 0]} c="#5a3a26" />
+      </group>)}
+      <Ball s={[0.2, 0.2, 0.2]} at={[0, -1.25, 0]} c="#ffe2a6" glow={1} />
+      {Array.from({ length: 8 }, (_, k) => <Ball key={`l${k}`} s={[0.1, 0.1, 0.1]} at={[-hx + (k % 4) * ((hx * 2) / 3), -1.2, k < 4 ? hz + 0.08 : -hz - 0.08]} c={BULBS[k % BULBS.length]} glow={1} />)}
+    </>
+  )
+}
+
+/** Swing seats hang on their ropes, and swing with whoever sits on them. */
+function Swings() {
+  const arms = useRef<(THREE.Group | null)[]>([])
+  useFrame(() => {
+    const who = [me, ...ents.values()]
+    SWINGS.seats.forEach((z, i) => {
+      const g = arms.current[i]
+      if (!g) return
+      const on = who.find((e) => e.anim === Anim.swing && Math.abs(e.pos.z - z) < 0.4 && Math.abs(e.pos.x - SWINGS.x) < SWINGS.len + 0.2)
+      const want = on ? -Math.asin(Math.max(-1, Math.min(1, (SWINGS.x - on.pos.x) / SWINGS.len))) : 0
+      g.rotation.z += (want - g.rotation.z) * (on ? 0.6 : 0.08)
+    })
+  })
+  return (
+    <>
+      {SWINGS.seats.map((z, i) => (
+        <group key={z} ref={(g) => { arms.current[i] = g }} position={[SWINGS.x, SWINGS.y, z]}>
+          <Bake k="swingSeat">
+            {[-0.24, 0.24].map((dz) => <Cyl key={dz} s={[0.025, SWINGS.len, 0.025]} at={[0, -SWINGS.len / 2, dz]} c="#9aa6b2" />)}
+            <Box s={[0.42, 0.05, 0.56]} at={[0, -SWINGS.len, 0]} c="#2c6fa8" />
+          </Bake>
+        </group>
+      ))}
+    </>
   )
 }
 

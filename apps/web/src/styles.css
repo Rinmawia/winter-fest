@@ -191,6 +191,14 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .dance-moves .btn { min-height: 38px; padding: 4px 14px; font-size: 14px; border-radius: 13px; }
 .dance-moves .btn[aria-pressed='true'] { background: #f6f5f5; color: #0f1d2b; }
 .hud.touch .dance-moves { justify-content: flex-start; }
+/* The interaction label floats over the thing itself, placed every frame by PromptPin */
+.prompt3d { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform; max-width: min(320px, 80vw); padding: 7px 16px 7px 8px; min-height: 42px; gap: 9px; font-size: 15px; line-height: 1.2; text-align: left; background: #0f372ee6; border: 1px solid #f6f5f559; backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); box-shadow: 0 8px 26px #0006; margin-top: -12px; animation: none; }
+.prompt3d::after { content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50%; border: 9px solid transparent; border-bottom: 0; border-top-color: #0f372ee6; filter: drop-shadow(0 1px 0 #f6f5f559); }
+.prompt3d kbd { display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 8px; background: #f6f5f5; color: #0f372e; font-weight: 800; font-size: 14px; box-shadow: 0 2px 0 #0f372e99; }
+.prompt3d .tap { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f6f5f5; color: #0f372e; flex: none; animation: tap-pulse 1.4s ease-in-out infinite; }
+.prompt3d.docked { left: 50%; top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; margin: 0; }
+.prompt3d.docked::after { display: none; }
+@keyframes tap-pulse { 0%, 100% { box-shadow: 0 0 0 0 #f6f5f580; } 50% { box-shadow: 0 0 0 6px #f6f5f500; } }
 .status { display: inline-flex; align-items: center; gap: 12px; min-height: 42px; padding: 5px 6px 5px 16px; border-radius: 21px; background: var(--panel); border: 1px solid var(--edge); font-weight: 500; font-size: 15px; }
 .status b { background: var(--holly); border-radius: 16px; padding: 6px 12px; font-weight: 600; }
 .hotbar { display: flex; gap: 4px; padding: 5px; border-radius: 20px; background: var(--panel); border: 1px solid var(--edge); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); }
@@ -716,11 +724,13 @@ input.cap::placeholder { color: #fffb; }
 .two .btn { flex: 1; }
 
 /* Spin the wheel */
-.spin { display: grid; justify-items: center; gap: 14px; }
-.wheel-wrap { position: relative; width: min(280px, 70vw); aspect-ratio: 1; }
-.wheel { width: 100%; height: 100%; filter: drop-shadow(0 8px 24px #0006); }
-.pointer { position: absolute; top: -6px; left: 50%; translate: -50%; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid var(--lamp); filter: drop-shadow(0 2px 3px #0008); }
-.spin .won { font-size: 18px; font-weight: 650; text-align: center; }
+.spin { display: grid; justify-items: center; gap: 16px; }
+.wheel-wrap { position: relative; width: min(300px, 74vw); aspect-ratio: 1; margin-top: 10px; }
+.wheel-wrap::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(closest-side, #ffd76a40, #ffd76a00); }
+.wheel { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 10px 26px #0008); }
+.spin .pointer { position: absolute; top: -18px; left: 50%; translate: -50%; width: 34px; height: 44px; filter: drop-shadow(0 3px 4px #0009); }
+.spin .won { font-size: 18px; font-weight: 650; text-align: center; padding: 10px 16px; border-radius: 14px; background: #f2bf2f26; border: 1px solid #f2bf2f66; }
+.spin .hint { text-align: center; max-width: 340px; }
 
 /* Carnival games */
 .carnival { display: grid; gap: 12px; }

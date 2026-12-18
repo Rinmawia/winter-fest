@@ -101,7 +101,8 @@ export function Live({ children }: { children: React.ReactNode }) {
   return <group userData={{ live: true }}><Baked.Provider value={false}>{children}</Baked.Provider></group>
 }
 
-export interface Placed { at: V3; s: V3; ry?: number; c?: string }
+/** `rx` tilts about x before `ry` turns it, so a stick can lean out from a trunk. */
+export interface Placed { at: V3; s: V3; ry?: number; rx?: number; c?: string }
 /** Many copies of one primitive in a single draw call. */
 export function Many({ kind, items, c, glow = 0 }: { kind: keyof typeof GEO; items: Placed[]; c: string; glow?: number }) {
   const mesh = useMemo(() => {
@@ -112,7 +113,7 @@ export function Many({ kind, items, c, glow = 0 }: { kind: keyof typeof GEO; ite
     items.forEach((it, i) => {
       o.position.set(...it.at)
       o.scale.set(...it.s)
-      o.rotation.set(0, it.ry ?? 0, 0)
+      o.rotation.set(it.rx ?? 0, it.ry ?? 0, 0, 'YXZ')
       o.updateMatrix()
       m.setMatrixAt(i, o.matrix)
       if (tinted) m.setColorAt(i, col.set(it.c ?? c))

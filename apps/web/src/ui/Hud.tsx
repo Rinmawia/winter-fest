@@ -54,6 +54,7 @@ export function Hud() {
           </nav>
         </>
       )}
+      <PromptTag touch={touch} />
       <Announce />
       <WarHud />
       <Splats />
@@ -166,8 +167,22 @@ function Splats() {
   )
 }
 
-function Bottom({ touch }: { touch: boolean }) {
+/**
+ * What you can do with the thing in front of you, floating over it in the world (see PromptPin):
+ * press E on a keyboard, or tap it.
+ */
+function PromptTag({ touch }: { touch: boolean }) {
   const prompt = useStore((s) => s.prompt)
+  if (!prompt) return null
+  return (
+    <button id="prompt3d" key={prompt.key} className="prompt prompt3d docked" onClick={() => prompt.run()}>
+      {touch ? <span className="tap" aria-hidden="true"><Icon n="tap" size={18} /></span> : <kbd>E</kbd>}
+      <span>{prompt.label}</span>
+    </button>
+  )
+}
+
+function Bottom({ touch }: { touch: boolean }) {
   const items = useStore((s) => s.items)
   const hold = useStore((s) => s.hold)
   const following = useStore((s) => s.following && s.players[s.following]?.name)
@@ -179,7 +194,6 @@ function Bottom({ touch }: { touch: boolean }) {
       {link?.kind === 'dance' && <DanceMoves />}
       {link && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
-      {prompt && <button className="prompt" onClick={() => prompt.run()}>{!touch && <kbd>E</kbd>}{prompt.label}</button>}
       {!touch && (
         <div className="hotbar">
           {items.slice(0, 9).map((id, i) => (

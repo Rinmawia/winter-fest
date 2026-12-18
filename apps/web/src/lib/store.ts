@@ -33,7 +33,8 @@ export const UI_SIZES = { small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
 /** What pressing E (or the action button) would do right now. */
-export interface Prompt { label: string; run: () => void; key: string }
+/** `at` is where its label floats in the world. */
+export interface Prompt { label: string; run: () => void; key: string; at?: [number, number, number] }
 
 interface State {
   phase: 'create' | 'play'

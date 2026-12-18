@@ -93,6 +93,17 @@ export function CoupleStore() {
 }
 
 /** The wheel: a free spin every few hours for signed in players. */
+/** A big word and a small one for each slice, short enough to read across it. */
+function wheelLabel(p: (typeof SPIN_PRIZES)[number]): [string, string] {
+  switch (p.kind) {
+    case 'coins': return [String(p.coins), p.coins >= 1000 ? 'jackpot' : 'coins']
+    case 'item': return ['Prize', 'carnival']
+    case 'piece': return ['Outfit', 'piece']
+    case 'pet': return ['Pet', 'friend']
+    case 'rarePet': return ['Rare', 'pet']
+  }
+}
+
 export function Spin() {
   useTick(1000)
   const account = useStore((s) => s.account)
@@ -123,24 +134,39 @@ export function Spin() {
   return (
     <div className="spin">
       <div className="wheel-wrap">
-        <svg viewBox="-112 -112 224 224" className="wheel" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 4s cubic-bezier(.12,.6,.1,1)' : 'none' }} aria-hidden="true">
+        <svg viewBox="-118 -118 236 236" className="wheel" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 4s cubic-bezier(.12,.6,.1,1)' : 'none' }} aria-hidden="true">
+          <defs>
+            <radialGradient id="wheel-shade" r="1">
+              <stop offset="0.35" stopColor="#fff" stopOpacity="0.28" />
+              <stop offset="0.8" stopColor="#fff" stopOpacity="0" />
+              <stop offset="1" stopColor="#000" stopOpacity="0.18" />
+            </radialGradient>
+            <linearGradient id="wheel-rim" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffe39a" /><stop offset="0.5" stopColor="#e0a21c" /><stop offset="1" stopColor="#a8700c" />
+            </linearGradient>
+          </defs>
+          <circle r="114" fill="url(#wheel-rim)" />
+          <circle r="104" fill="#3b1f0c" />
           {SPIN_PRIZES.map((p, i) => {
-            const a0 = ((i / n) * 360 - 90) * (Math.PI / 180)
-            const a1 = (((i + 1) / n) * 360 - 90) * (Math.PI / 180)
-            const mid = (a0 + a1) / 2
+            const half = 180 / n
+            const a = (half * Math.PI) / 180
+            const rare = 'rare' in p
+            const [big, small] = wheelLabel(p)
             return (
-              <g key={i}>
-                <path d={`M0 0L${Math.cos(a0) * 100} ${Math.sin(a0) * 100}A100 100 0 0 1 ${Math.cos(a1) * 100} ${Math.sin(a1) * 100}Z`} fill={p.color} stroke={'rare' in p ? '#fff3c4' : '#fff'} strokeWidth={'rare' in p ? 2.5 : 1.5} />
-                {'rare' in p && <text x={Math.cos(mid) * 86} y={Math.sin(mid) * 86} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill="#fff">★</text>}
-                <text x={Math.cos(mid) * 58} y={Math.sin(mid) * 58} transform={`rotate(${(mid * 180) / Math.PI + 90} ${Math.cos(mid) * 58} ${Math.sin(mid) * 58})`} textAnchor="middle" dominantBaseline="middle" fontSize={p.label.length > 9 ? 8 : 10} fontWeight="800" fill="#1b1c20">{p.label}</text>
+              <g key={i} transform={`rotate(${(i + 0.5) * (360 / n)})`}>
+                <path d={`M0 0L${-Math.sin(a) * 100} ${-Math.cos(a) * 100}A100 100 0 0 1 ${Math.sin(a) * 100} ${-Math.cos(a) * 100}Z`} fill={p.color} stroke="#fff8e6" strokeWidth="1.4" />
+                {rare && <path d="M0 -95l2.4 4.9 5.4.8-3.9 3.8.9 5.4L0 -82.6l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" fill="#fff" stroke="#b97a12" strokeWidth="0.8" />}
+                <text y={rare ? -66 : -72} textAnchor="middle" dominantBaseline="middle" fontSize={big.length > 4 ? 11 : big.length > 3 ? 13 : 15} fontWeight="850" fill="#1b1c20">{big}</text>
+                <text y={rare ? -54 : -59} textAnchor="middle" dominantBaseline="middle" fontSize="7.5" fontWeight="700" fill="#1b1c20" opacity="0.75" letterSpacing="0.3">{small}</text>
               </g>
             )
           })}
-          <circle r="104" fill="none" stroke="#f2bf2f" strokeWidth="6" />
-          {Array.from({ length: 22 }, (_, i) => <circle key={i} cx={Math.cos((i / 22) * Math.PI * 2) * 104} cy={Math.sin((i / 22) * Math.PI * 2) * 104} r="2.4" fill={i % 2 ? '#fff6d8' : '#ff8fb8'} />)}
-          <circle r="14" fill="#f2bf2f" stroke="#fff" strokeWidth="3" />
+          <circle r="100" fill="url(#wheel-shade)" />
+          {Array.from({ length: 24 }, (_, i) => <circle key={i} cx={Math.cos((i / 24) * Math.PI * 2) * 109} cy={Math.sin((i / 24) * Math.PI * 2) * 109} r="3" fill={i % 2 ? '#fff6d8' : '#ff8fb8'} stroke="#7a4a08" strokeWidth="0.6" />)}
+          <circle r="22" fill="url(#wheel-rim)" stroke="#fff8e6" strokeWidth="2.5" />
+          <path d="M0 -11l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L0 5.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z" fill="#fff8e6" />
         </svg>
-        <i className="pointer" />
+        <svg className="pointer" viewBox="0 0 40 52" aria-hidden="true"><path d="M20 50L4 14a16 16 0 1 1 32 0z" fill="#c8312a" stroke="#fff8e6" strokeWidth="3" strokeLinejoin="round" /><circle cx="20" cy="16" r="6" fill="#fff8e6" /></svg>
       </div>
       {shown !== null && spun ? <p className="note won" role="status">{spinText(spun)}!</p> : null}
       {!account ? <button className="btn primary" onClick={go}>Create ID to spin</button>

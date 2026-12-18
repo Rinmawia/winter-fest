@@ -841,22 +841,22 @@ export function Proximity() {
     }
     let best: Prompt | null = null
     let d = Infinity
-    const offer = (px: number, pz: number, reach: number, key: string, label: string, run: () => void) => {
+    const offer = (px: number, pz: number, reach: number, key: string, label: string, run: () => void, py?: number) => {
       const k = Math.hypot(px - x, pz - z)
       if (k < reach && k < d) {
         d = k
-        best = { key, label, run }
+        best = { key, label, run, at: [px, py ?? hill(px) + 2.4, pz] }
       }
     }
     if (!uiBusy() && !cam.photo && zone !== 'arena') {
       const link = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
-        STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n })) })
-        BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' })) })
+        STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n }), 3.2) })
+        BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' }), 3.2) })
         parkOffers(offer, x, z)
         carnivalOffers(offer, x, z)
-        CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
+        CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id }), 3))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         // Pods are never joined by walking over them: tap the pod, or use its prompt nearby
         if (!onPod()) PODS.forEach((p, i) => {
@@ -865,12 +865,12 @@ export function Proximity() {
           offer(p.x, p.z, p.r + 1.4, `pod${i}${crew.length}`, full ? `The ${POD_NAMES[i].toLowerCase()} is full` : crew.length ? `Join ${s.players[crew[0]]?.name ? `${s.players[crew[0]].name}'s` : 'the'} ${POD_NAMES[i].toLowerCase()}` : p.n > 1 ? `Host the ${POD_NAMES[i].toLowerCase()}` : `Step on the ${POD_NAMES[i].toLowerCase()}`, () => joinPod(i))
         })
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
-        offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }))
+        offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }), 3)
         const onStage = Math.hypot(BOOTH_SPOT.x - x, BOOTH_SPOT.z - z) < BOOTH_SPOT.r
         if (zone === 'photo' && !onStage) offer(x, z, 1, 'photo', 'Take a photo', () => set({ phone: 'camera', bag: false }))
         if (onStage) offer(x, z, 1, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
         else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
-        for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }))
+        for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }), e.pos.y + 2.75)
       }
     }
     const b = best as Prompt | null
