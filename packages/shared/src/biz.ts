@@ -62,8 +62,8 @@ export const SOCIAL_SPOTS: { id: SocialKind; x: number; z: number; ry: number }[
 ]
 /** The stats board, on top of the gate into the pit (see Gate in Zones.tsx), facing the walk by the entrance. */
 export const STATS_BOARD = { x: 0, z: 51.9, ry: 0, w: 9.6, h: 5.4, y: 9.1 }
-/** The charity booth, beside the wishing tree, facing the players who walk up from the fest. */
-export const DONATION_BOOTH = { x: -32.6, z: 65.2, ry: 0.65 * Math.PI }
+/** The charity booth, inside the photobooth against the aurora wall (its west wall), between the gold spot and the open front. */
+export const DONATION_BOOTH = { x: -27.4, z: 64.3, ry: Math.PI / 2 }
 /** A small board by the wishing tree with its own numbers, facing the fest. */
 export const TREE_STATS = { x: -35.8, z: 68.6, ry: 0.6 * Math.PI }
 
@@ -73,7 +73,7 @@ const post = (x: number, z: number, hx: number, hz: number, top: number) => BOXE
 for (const s of SOCIAL_SPOTS) post(s.x, s.z, 1.4, 0.3, 3.4)
 // The board itself is solid only up where it hangs, so people walk under it
 BOXES.push({ x0: STATS_BOARD.x - STATS_BOARD.w / 2, x1: STATS_BOARD.x + STATS_BOARD.w / 2, z0: STATS_BOARD.z - 0.3, z1: STATS_BOARD.z + 0.3, top: STATS_BOARD.y + STATS_BOARD.h / 2, bottom: STATS_BOARD.y - STATS_BOARD.h / 2 - 0.2 })
-post(DONATION_BOOTH.x + 0.3, DONATION_BOOTH.z, 0.6, 1.6, 1.15)
+post(DONATION_BOOTH.x - 0.3, DONATION_BOOTH.z, 0.75, 1.65, 1.15)
 post(TREE_STATS.x, TREE_STATS.z, 0.25, 1.2, 2.6)
 
 /** What the stats board shows. Wish colors are counted by hex. */

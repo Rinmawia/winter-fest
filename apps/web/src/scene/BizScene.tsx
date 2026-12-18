@@ -308,7 +308,7 @@ function DonationBooth() {
   )
 }
 
-/** The social banners, the stats board on the pit gate, the charity booth and the tree's own numbers. Placed in shared/biz.ts. */
+/** The social banners, the stats board on the pit gate, the charity booth in the photobooth and the tree's own numbers. Placed in shared/biz.ts. */
 export function FestInfo() {
   return (
     <group>
