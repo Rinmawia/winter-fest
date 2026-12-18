@@ -2,6 +2,7 @@ import { SUPABASE } from '@winter-fest/shared'
 import { type Session, createClient } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/account.ts'
+import { scanImage } from '../lib/nsfw.ts'
 
 const url = import.meta.env.VITE_SUPABASE_URL || SUPABASE.url
 const key = import.meta.env.VITE_SUPABASE_KEY || SUPABASE.key
@@ -59,6 +60,7 @@ export async function uploadImage(uid: string, file: File, max: number, square?:
     g.fillRect(0, 0, c.width, c.height)
     g.drawImage(bmp, 0, 0, c.width, c.height)
   }
+  if (!(await scanImage(c))) throw new Error('That picture looks like it has nudity or adult content, so it cannot be used. Please pick another one.')
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.84))
   if (!blob) throw new Error('The picture could not be prepared.')
   const name = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')

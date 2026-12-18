@@ -137,6 +137,8 @@ export type ServerMsg =
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
   | { t: 'full' }
+  /** For admins in the game: something waits for them. Counts are what is still open. */
+  | { t: 'adminAlert'; text?: string; topups: number; stalls: number }
   /** Everything that happened for everyone since the last one. */
   | { t: 'b'; m: ServerMsg[] }
   | { t: 'join'; p: Entry }

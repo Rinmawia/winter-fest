@@ -8,7 +8,7 @@ import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { spun, won } from './fun.ts'
-import { gotBiz } from './biz.ts'
+import { adminHello, gotAdminAlert, gotBiz } from './biz.ts'
 import { addLine, announce, dropItem, get, set, toast, useStore } from './store.ts'
 
 let ws: PartySocket | null = null
@@ -141,6 +141,7 @@ function handle(m: ServerMsg) {
       if (packLook(mine.look) !== packLook(s.me!.look) || mine.name !== s.me!.name) saveCharacter(get().me!)
       backInside()
       syncHands()
+      void adminHello()
       return
     }
     case 'full':
@@ -334,5 +335,7 @@ function handle(m: ServerMsg) {
       return
     case 'biz':
       return gotBiz(m)
+    case 'adminAlert':
+      return gotAdminAlert(m)
   }
 }

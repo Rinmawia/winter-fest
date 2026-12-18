@@ -223,6 +223,7 @@ export class Biz {
         if (body.on === false) this.h.book(r.uid, r.paid, 'stallBack', r.ref)
         this.h.sql`UPDATE stall_requests SET status = ${body.on === false ? 'refunded' : 'used'} WHERE sub = ${sub}`
         this.h.sendAll(r.uid, { t: 'biz', mine: this.mine(sub) })
+        this.h.notify('')
         return done
       }
       case 'removeAd': {

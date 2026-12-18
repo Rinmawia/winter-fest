@@ -48,6 +48,13 @@ assert.equal((await admin({ action: 'removeAd', id: 999999 })).ok, false)
 assert.equal((await admin({ action: 'stallFee', id: 'nobody', on: false })).ok, false)
 ok('the admin overview has the fest numbers')
 
+a.send({ t: 'biz', do: 'admin', token: 'wrong' })
+a.send({ t: 'biz', do: 'admin', token: 'dev' })
+const counts = await a.wait('adminAlert')
+assert.equal(typeof counts.topups, 'number')
+assert.equal(typeof counts.stalls, 'number')
+ok('admins playing the game get the waiting top-ups and stall requests on their phone')
+
 a.ws.close()
 await wait(100)
 console.log('all good')

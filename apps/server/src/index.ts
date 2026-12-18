@@ -49,6 +49,8 @@ interface Player extends PlayerInfo {
   carnival?: { id: CarnivalGame; at: number }
   /** In a match: health left, when they are back in, and how much gel they may still land. */
   fight?: { health: number; until: number; gel: number; at: number }
+  /** Checked as an admin, so their phone shows new top-ups and stall requests. */
+  admin?: boolean
   muted: boolean
   /** Set for test players, who have no connection. */
   bot?: Bot
@@ -184,9 +186,22 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const l = JSON.parse(this.kv('limit') ?? 'null') as { on: boolean; n: number } | null
     return l?.on && l.n > 0 ? Math.floor(l.n) : this.shardCount * this.shardSize
   }
-  /** Phones the admin through Telegram when set up. */
+  /** What is still open for admins: top-ups waiting for money, and paid stall requests not yet decided. */
+  waiting() {
+    return {
+      topups: this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM topups WHERE status = 'waiting'`[0].n,
+      stalls: this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM stall_requests WHERE status = 'paid'`[0].n,
+    }
+  }
+  /**
+   * Phones the admin through Telegram when set up, and tells admins who are playing on their in-game
+   * phone. An empty text only updates the counts, after something was settled.
+   */
   notify(text: string) {
-    telegram(this.env, text)
+    if (text) telegram(this.env, text)
+    const counts = this.waiting()
+    const short = text.split('\n')[0]
+    for (const p of this.players.values()) if (p.admin) this.sendTo(p.id, { t: 'adminAlert', ...(short && { text: short }), ...counts })
   }
   /** The avatar each booked stall's owner keeps, when they have a game account. */
   stallOwners(): Record<number, StallOwner> {
@@ -449,6 +464,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return
       }
       case 'biz':
+        if (m.do === 'admin') {
+          if (typeof m.token !== 'string' || m.token.length > 4000 || !(await this.adminToken(m.token))) return
+          me.admin = true
+          return this.sendTo(me.id, { t: 'adminAlert', ...this.waiting() })
+        }
         return this.biz.onMessage(me, m)
       case 'bag': {
         const items = bagOf(m.items)
@@ -1231,7 +1251,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   /** The ADMIN_TOKEN secret, or the session of a Supabase account in the admins table. */
   async admin(req: Request): Promise<boolean> {
     const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]
-    if (!token) return false
+    return token ? this.adminToken(token) : false
+  }
+  async adminToken(token: string): Promise<boolean> {
     if (this.env.ADMIN_TOKEN && token === this.env.ADMIN_TOKEN) return true
     if (token.split('.').length !== 3) return false
     const key = await hash(token)
@@ -1320,7 +1342,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'topup':
         // on: true once the money has arrived
-        return this.closeTopup(String(body.id ?? ''), body.on === true) ? done : no('that top-up is already settled')
+        if (!this.closeTopup(String(body.id ?? ''), body.on === true)) return no('that top-up is already settled')
+        this.notify('')
+        return done
       case 'limit': {
         // The cap on players: off means all shards together, on means this many
         const n = Math.floor(Number(body.amount))

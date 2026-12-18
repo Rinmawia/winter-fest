@@ -17,6 +17,7 @@ import { ContactsApp, PetsApp } from './Fun.tsx'
 import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
+import { useAdminWaiting } from '../lib/biz.ts'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 export function Phone() {
@@ -80,6 +81,7 @@ function Home() {
   const light = useStore((s) => s.light)
   const online = useStore((s) => s.online)
   const zone = useStore((s) => s.zone)
+  const waiting = useAdminWaiting()
   const now = useClock()
   return (
     <div className="home">
@@ -104,7 +106,7 @@ function Home() {
         <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
-        {loadLocal('admin', false) && <App n="shield" label="Admin" onClick={() => go('admin')} />}
+        {loadLocal('admin', false) && <App n="shield" label="Admin" badge={waiting ? waiting.topups + waiting.stalls : 0} onClick={() => go('admin')} />}
       </div>
       <div className="dock">
         <App n="camera" label="Camera" onClick={() => go('camera')} />

@@ -74,6 +74,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
     else if (r?.ok) {
       setO(await r.json() as Overview)
       saveLocal('admin', true)
+      void import('../lib/biz.ts').then((b) => b.adminHello())
     }
   }, [call, q])
   useEffect(() => {

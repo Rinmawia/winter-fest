@@ -10,12 +10,14 @@ export const NSFW_BLOCK = 0.7
 /** The classes that count against a photo. */
 const BAD = ['Porn', 'Hentai', 'Sexy']
 
-type Model = Awaited<ReturnType<typeof import('nsfwjs').load>>
+type Model = Awaited<ReturnType<typeof import('nsfwjs/core').load>>
 
 let model: Model | Promise<Model> | null = null
 const load = (): Promise<Model> => {
   if (!model) {
-    model = import('nsfwjs').then((m) => m.load()).catch((e) => {
+    // Only the small MobileNetV2 model is bundled. The plain 'nsfwjs' import pulls every model into
+    // the build (about 35 MB of extra files to deploy) even though only this one is used.
+    model = Promise.all([import('nsfwjs/core'), import('nsfwjs/models/mobilenet_v2')]).then(([m, d]) => m.load('MobileNetV2', { modelDefinitions: [d.MobileNetV2Model] })).catch((e) => {
       model = null
       console.warn('nsfw model did not load', e)
       throw e

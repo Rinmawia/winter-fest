@@ -109,6 +109,8 @@ export type BizAction =
   | { do: 'social'; kind: SocialKind }
   /** What the My stall app needs to know. */
   | { do: 'mine' }
+  /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or Supabase token. */
+  | { do: 'admin'; token: string }
 export type BizClientMsg = { t: 'biz' } & BizAction
 
 export const stallOk = (slot: unknown): slot is number => Number.isInteger(slot) && (slot as number) >= 1 && (slot as number) <= STALLS.length
