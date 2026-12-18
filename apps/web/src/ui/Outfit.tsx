@@ -43,7 +43,7 @@ export function OutfitView({ id }: { id: string }) {
   }, [waiting, owned, p, mine])
   useEffect(() => {
     if (!waiting) return
-    const t = setTimeout(() => { setWaiting(null); toast('Not everything arrived. Check your coins and try again; nothing is charged twice.') }, 10000 + Math.max(0, waiting.length - 4) * 2100)
+    const t = setTimeout(() => { setWaiting(null); toast('Not everything arrived. Check your bag, then copy again for the rest.') }, 10000 + Math.max(0, waiting.length - 4) * 2100)
     return () => clearTimeout(t)
   }, [waiting])
   if (!p || !mine) return <p>They have left.</p>
