@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_LOOK, fromEntry } from '@winter-fest/shared'
+import { COIN_PAISE, DEFAULT_LOOK, fromEntry } from '@winter-fest/shared'
 
 const PORT = 8794
 const API = 8795
@@ -129,7 +129,7 @@ ok('paid items need coins, are paid for once, and cannot be held before or given
 again.log = again.log.filter((m) => m.t !== 'topups')
 again.send({ t: 'topup', pack: 'c300' })
 const waiting = (await again.wait('topups')).topups
-assert.deepEqual([waiting.length, waiting[0].coins, waiting[0].paise, waiting[0].status], [1, 300, 20700, 'waiting'])
+assert.deepEqual([waiting.length, waiting[0].coins, waiting[0].paise, waiting[0].status], [1, 300, 300 * COIN_PAISE, 'waiting'])
 assert.match(waiting[0].id, /^WF\w{6}$/)
 const list = await admin<{ topups: { id: string; email: string; wallet: string }[] }>()
 assert.deepEqual([list.topups[0].id, list.topups[0].email, list.topups[0].wallet], [waiting[0].id, 'ada@example.com', again.welcome.wallet])

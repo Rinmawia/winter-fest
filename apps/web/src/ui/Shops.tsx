@@ -1,9 +1,11 @@
-import { BLASTERS, DEFAULT_LOOK, ITEMS, type ItemId, REWARDS, SLOTS, type Slot, TEAMS, WAR, nameOf, pieceKey, piecesOf, priceOf, teamOf } from '@winter-fest/shared'
+import { BLASTERS, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, TEAMS, WAR, nameOf, pieceKey, piecesOf, priceOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { unlock } from '../lib/shop.ts'
-import { set, useStore } from '../lib/store.ts'
+import { takeFree } from '../lib/fun.ts'
+import { type StoreTab, set, useStore } from '../lib/store.ts'
+import { PetList } from './Fun.tsx'
 import { tryOn } from './Editor.tsx'
 import { Piece } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
@@ -25,7 +27,7 @@ export function Daily() {
         <li><Icon n="user" /><span><b>Create your ID</b><small>Once, when your email is confirmed.</small></span><em>{REWARDS.signup}</em></li>
         <li><Icon n="sky" /><span><b>New high score</b><small>Take first place on an arcade game. Once a day for each game.</small></span><em>{REWARDS.record}</em></li>
       </ul>
-      <button className="btn" onClick={() => set({ modal: { k: 'store', tab: 'outfits' } })}>See what coins buy</button>
+      <button className="btn" onClick={() => set({ modal: { k: 'store', tab: 'clothes' } })}>See what coins buy</button>
     </>
   )
 }
@@ -36,9 +38,12 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
 const GUNS = (Object.keys(BLASTERS) as ItemId[]).filter((i) => priceOf(i))
-const PLAY: Partial<Record<ItemId, string>> = { gelRepeater: 'Twelve balls a second', gelScatter: 'Five balls a shot', gelComet: 'Splats three times the size' }
+const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !BLASTERS[i])
+const PLAY: Partial<Record<ItemId, string>> = { gelRepeater: 'Twelve balls a second', gelScatter: 'Five balls a shot', gelComet: 'Splats three times the size', skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
+const TABS: Record<StoreTab, string> = { free: 'Free', clothes: 'Clothes', items: 'Guns and rides', pets: 'Pets' }
 
-export function Store({ first }: { first: 'blasters' | 'outfits' }) {
+export function Store({ first }: { first: StoreTab }) {
+  const items = useStore((s) => s.items)
   const [tab, setTab] = useState(first)
   const coins = useStore((s) => s.coins)
   const owned = useStore((s) => s.owned)
@@ -54,15 +59,23 @@ export function Store({ first }: { first: 'blasters' | 'outfits' }) {
   return (
     <>
       <div className="shop-top">
-        <div className="seg">{(['outfits', 'blasters'] as const).map((t) => <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>{t === 'outfits' ? 'Outfits' : 'Blasters'}</button>)}</div>
+        <div className="seg">{(Object.keys(TABS) as StoreTab[]).map((t) => <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>{TABS[t]}</button>)}</div>
         <button className="coin-chip" onClick={() => set({ modal: { k: 'coins' } })}><Icon n="coin" size={18} />{coins.toLocaleString('en-IN')}<b>Top up</b></button>
       </div>
-      {tab === 'blasters' ? (
+      {tab === 'free' ? (
         <>
-          <ul className="guns">{GUNS.map((i) => (
-            <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small><span className="balls">{BLASTERS[i]!.colors.map((c) => <i key={c} style={{ background: c }} />)}</span></div><Buy k={i} /></li>
+          <ul className="guns">{FREE_ITEMS.map((i) => (
+            <li key={i}><ItemIcon item={i} size={60} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small></div>{items.includes(i) ? <span className="have"><Icon n="check" size={16} />In your bag</span> : <button className="btn primary" onClick={() => takeFree(i)}>Take</button>}</li>
           ))}</ul>
-          <p className="hint">The default gel blaster is free and lies near the entrance. In Gel Blaster War all four do about the same damage, so these are for style. Bought items stay in your wallet for good.</p>
+          <p className="hint">Free for everyone, as many times as you like. Prizes like balloons and plushies are won at the carnival.</p>
+        </>
+      ) : tab === 'pets' ? <><PetList /><p className="hint">Up to three pets can follow you at once. More pets are won at the carnival games.</p></>
+      : tab === 'items' ? (
+        <>
+          <ul className="guns">{[...GUNS, ...GEAR].map((i) => (
+            <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small>{BLASTERS[i] && <span className="balls">{BLASTERS[i]!.colors.map((c) => <i key={c} style={{ background: c }} />)}</span>}</div><Buy k={i} /></li>
+          ))}</ul>
+          <p className="hint">The default gel blaster, skateboard and scooter are free in the Free tab. In Gel Blaster War all blasters do about the same damage, so these are for style. Bought items stay in your wallet for good.</p>
         </>
       ) : GROUPS.map((g) => (
         <section key={g.name} className="rack"><h3>{g.name}</h3>
@@ -75,13 +88,11 @@ export function Store({ first }: { first: 'blasters' | 'outfits' }) {
   )
 }
 
-/** The ticket counter. */
+/** The sign-up desk of Gel Blaster War: free to play, coins for playing. */
 export function WarDesk() {
   const war = useStore((s) => s.war)
   const myId = useStore((s) => s.myId)
-  const coins = useStore((s) => s.coins)
   const account = useStore((s) => s.account)
-  const shop = useStore((s) => s.shop)
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [])
   const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
@@ -92,9 +103,14 @@ export function WarDesk() {
       <p>Two teams, three minutes. Ten hits splat a player and score a point. Cover behind the blocks, and splat more than the other side.</p>
       <p className="note" role="status">{war.phase === 'play' ? `A match is on: ${TEAMS[0].name} ${war.score[0]}, ${TEAMS[1].name} ${war.score[1]}. About ${Math.ceil(left / 60)} min left.` : war.phase === 'over' ? 'A match just ended. The next one starts soon.' : war.phase === 'wait' ? `Starts in ${left} seconds. ${war.queue.length} of ${WAR.max} in line.` : war.queue.length ? 'One player is waiting. Join and it starts.' : 'Nobody is in line. It starts as soon as two players are.'}</p>
       {playing ? null : inLine ? <button className="btn" onClick={() => send({ t: 'war', on: false })}>Leave the line</button>
-        : coins < WAR.ticket ? <button className="btn primary" onClick={() => (account || shop === 'demo' ? set({ modal: { k: 'daily' } }) : signUp(`A ticket is ${WAR.ticket} coins. A new ID comes with ${REWARDS.signup}.`))}>Get coins for a ticket</button>
-          : <button className="btn primary" onClick={() => { send({ t: 'war', on: true }); set({ modal: null }) }}><Icon n="ticket" size={20} />Join for {WAR.ticket} coins</button>}
-      <p className="hint">The ticket is charged when the match starts. Walk around meanwhile, you are taken to the arena by yourself. Everyone gets a blaster. You play for the glory: there is no prize in coins.</p>
+        : <button className="btn primary" onClick={() => { send({ t: 'war', on: true }); set({ modal: null }) }}><Icon n="ticket" size={20} />Join for free</button>}
+      <ul className="earn">
+        <li><Icon n="sky" /><span><b>Win</b><small>Your team scores more.</small></span><em>{WAR.win}</em></li>
+        <li><Icon n="give" /><span><b>Draw</b><small>Same score at the end.</small></span><em>{WAR.draw}</em></li>
+        <li><Icon n="shield" /><span><b>Play to the end</b><small>Even if your team loses.</small></span><em>{WAR.lose}</em></li>
+        <li><Icon n="scope" /><span><b>Most splats</b><small>Top player of the match.</small></span><em>+{WAR.best}</em></li>
+      </ul>
+      <p className="hint">{account ? `Coins go to your ID for up to ${WAR.perDay} matches a day.` : 'Create an ID to collect the coins. Guests can still play.'} Walk around while you wait, you are taken to the arena by yourself. Everyone gets a blaster.</p>
     </>
   )
 }

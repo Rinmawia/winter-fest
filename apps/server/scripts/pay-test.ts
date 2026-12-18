@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { COIN_PAISE } from '@winter-fest/shared'
 
 const PORT = 8792
 const API = 8793
@@ -100,8 +101,8 @@ const order = async (p = a, pack: 'c100' | 'c300' = 'c100') => {
 const quiet = async (p = a) => { await wait(400); assert.ok(!p.log.some((m) => m.t === 'coins'), 'no coins expected') }
 
 const o1 = await order()
-assert.deepEqual([o1.paise, o1.coins, o1.key], [6900, 100, 'rzp_test_x'])
-ok('100 coins cost 6900 paise')
+assert.deepEqual([o1.paise, o1.coins, o1.key], [100 * COIN_PAISE, 100, 'rzp_test_x'])
+ok(`100 coins cost ${100 * COIN_PAISE} paise`)
 
 const unpaid = sign(SECRET, `${o1.order}|pay_fake`)
 a.send({ t: 'paid', order: o1.order, payment: 'pay_fake', sig: 'f'.repeat(64) })
@@ -168,7 +169,7 @@ await b.wait('unsuper')
 await quiet(a2)
 ok('a removed super chat returns its coins once')
 
-const refund = { id: 'rfnd_1', payment_id: p1.id, amount: 6900 }
+const refund = { id: 'rfnd_1', payment_id: p1.id, amount: 100 * COIN_PAISE }
 assert.equal(await hook('refund.processed', { payment: { entity: p1 }, refund: { entity: refund } }), 200)
 assert.equal((await a2.wait('coins')).coins, 400)
 await hook('refund.processed', { payment: { entity: p1 }, refund: { entity: refund } })

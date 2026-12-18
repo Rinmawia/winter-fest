@@ -1,14 +1,15 @@
-import { AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { CARNIVAL_GAMES, AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
-import { focusChat } from '../lib/input.ts'
 import { send } from '../lib/net.ts'
 import { ents, input, me } from '../lib/runtime.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
 import { Daily, Store, WarDesk } from './Shops.tsx'
+import { CarnivalPlay, CoupleStore, PetShop, Spin } from './Fun.tsx'
+import { toggleContact } from '../lib/fun.ts'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
@@ -30,10 +31,23 @@ export function Modals() {
     case 'coins': return <Sheet title="Top up coins"><Coins /></Sheet>
     case 'account': return <Sheet title="Your ID"><Suspense fallback={<p>Loading…</p>}><Account why={modal.why} /></Suspense></Sheet>
     case 'daily': return <Sheet title="Daily coins"><Daily /></Sheet>
-    case 'store': return <Sheet title="Shop" wide><Store key={modal.tab} first={modal.tab} /></Sheet>
+    case 'store': return <Sheet title="Store" wide><Store key={modal.tab} first={modal.tab} /></Sheet>
+    case 'spin': return <Sheet title="Spin the wheel"><Spin /></Sheet>
+    case 'keys': return <Sheet title="Keyboard shortcuts"><Keys /></Sheet>
+    case 'carnival': return <Sheet title={CARNIVAL_GAMES.find((g) => g.id === modal.game)!.name}><CarnivalPlay key={modal.game} game={modal.game} /></Sheet>
+    case 'counter': return <Sheet title={modal.shop === 'pets' ? 'Pet shop' : 'Couple store'} wide>{modal.shop === 'pets' ? <PetShop /> : <CoupleStore />}</Sheet>
     case 'war': return <Sheet title="Gel Blaster War"><WarDesk /></Sheet>
     case 'arcade': return <Arcade key={modal.game} id={modal.game} />
   }
+}
+
+const KEYS: [string, string][] = [
+  ['W A S D or arrows', 'Walk'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold for higher'], ['E', 'Interact with what is near'], ['F or click', 'Use what you hold'], ['1 to 9', 'Hold an item'], ['X', 'Put the item away'],
+  ['Z or right click', 'Scope with a blaster'], ['B', 'Bag'], ['G', 'Emotes'], ['P', 'Phone'], ['C', 'Camera'], ['M', 'Map'], ['N', 'Messages'], ['K', 'Contacts'], ['O', 'Outfits'], ['V', 'Edit avatar'],
+  ['L', 'Phone flash'], ['Enter, T or /', 'Chat'], ['Esc', 'Close'], ['H', 'This list'],
+]
+function Keys() {
+  return <dl className="keys">{KEYS.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
 }
 
 function Sheet({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
@@ -52,6 +66,7 @@ function Sheet({ title, children, wide }: { title: string; children: React.React
 function PlayerMenu({ id }: { id: string }) {
   const p = useStore((s) => s.players[id])
   const busy = useStore((s) => s.links.some((l) => [l.leader, l.follower].some((x) => x === id || x === s.myId)))
+  const saved = useStore((s) => !!p?.tag && s.contacts.some((c) => c.tag === p.tag))
   if (!p) return null
   const ask = (kind: 'carry' | 'hands') => {
     send({ t: 'ask', kind, to: id })
@@ -65,7 +80,8 @@ function PlayerMenu({ id }: { id: string }) {
         <button className="btn" onClick={() => set({ modal: { k: 'give', to: id } })}>Give an item</button>
         <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>
         <button className="btn" disabled={busy} onClick={() => ask('carry')}>Ask to carry</button>
-        <button className="btn" onClick={() => { set({ chatTo: id, chatOpen: true, modal: null }); focusChat() }}>Whisper</button>
+        {p.tag && <button className={saved ? 'btn' : 'btn primary'} onClick={() => toggleContact(p.tag, !saved, p.name)}>{saved ? 'Remove from contacts' : 'Save to contacts'}</button>}
+        <button className="btn" onClick={() => set({ dmWith: id, phone: 'messages', modal: null })}>Message</button>
         <button className="btn" onClick={() => set({ chatTo: id, phone: 'camera', modal: null })}>Send a snap</button>
         <button className="btn danger" onClick={() => { set((s) => ({ blocked: [...s.blocked, id], modal: null, chatTo: null })); send({ t: 'unlink' }); toast(`${p.name} is blocked. Undo it in phone settings.`) }}>Block</button>
       </div>

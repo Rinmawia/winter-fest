@@ -17,7 +17,7 @@ const b = new TestPlayer('Shit Bo', [2, 0, 40, 0, 0], tokenB)
 await b.ready
 const c = new TestPlayer('Cy', [40, 0, 40, 0, 0])
 await c.ready
-assert.equal((await a.wait('join', (m) => m.p[1] === b.id)).p[2], '**** Bo')
+assert.equal(fromEntry((await a.wait('join', (m) => m.p[1] === b.id)).p).info.name, '**** Bo')
 ok('join is announced and names are censored')
 
 a.move([1, 0, 39, 0.5, 1])
@@ -195,13 +195,12 @@ assert.equal((await c.wait('super', (m) => m.sc.text === 'free one')).sc.name, '
 ok('admins can fill stalls, announce and test the drones')
 
 // The one long wait: the line stays open for 20 seconds so others can join
-for (const p of [a, c]) await act({ action: 'coins', id: p.welcome.wallet, amount: 20 })
-const rich = (await a.wait('coins')).coins
 a.log.length = c.log.length = 0
 for (const p of [a, c]) p.send({ t: 'war', on: true })
 const game = (await a.wait('war', (m) => m.war.phase === 'play', 30_000)).war
 assert.equal(game.teams.flat().sort().join(), [a.id, c.id].sort().join())
-assert.equal((await a.wait('coins', (m) => m.why === 'war')).coins, rich - 20)
+// Free to enter: nobody is charged
+assert.ok(!a.log.some((m) => m.t === 'coins'))
 a.send({ t: 'hold', item: 'gelBlaster', phone: 0 })
 // Nobody can be hit in the first moments
 await wait(WAR.backMs + 200)
@@ -213,7 +212,9 @@ await wait(300)
 assert.ok(!c.log.some((m) => m.t === 'warHit'))
 c.send({ t: 'war', on: false })
 assert.equal((await a.wait('war', (m) => m.war.phase === 'over')).war.phase, 'over')
-ok('a match charges tickets, counts ten hits as a point, spares whoever is out, and ends without a rival')
+await wait(300)
+assert.ok(!a.log.some((m) => m.t === 'coins'))
+ok('a match is free, pays nothing when the rival walks off, counts ten hits as a point, spares whoever is out, and ends without a rival')
 
 c.log.length = 0
 await act({ action: 'chat', on: false })

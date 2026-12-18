@@ -1,5 +1,5 @@
 import {
-  type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, DEFAULT_LOOK,
+  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, DEFAULT_LOOK,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -18,9 +18,15 @@ export type Modal =
   /** Create an ID or sign in. `why` is a line about what it is needed for. */
   | { k: 'account'; why?: string }
   | { k: 'daily' }
-  | { k: 'store'; tab: 'blasters' | 'outfits' }
+  | { k: 'store'; tab: StoreTab }
   | { k: 'war' }
-export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings'
+  | { k: 'spin' }
+  | { k: 'keys' }
+  | { k: 'carnival'; game: CarnivalGame }
+  /** The pet shop and the couple store at the carnival. */
+  | { k: 'counter'; shop: 'pets' | 'couple' }
+export type StoreTab = 'free' | 'clothes' | 'items' | 'pets'
+export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets'
 export const UI_SIZES = { small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
@@ -50,9 +56,10 @@ interface State {
   /** Whom Messages should open with. */
   dmWith: string | null
   chatOpen: boolean
-  /** Player id the chat box is whispering to. Without one, `chatNear` says whether people nearby hear it or everyone. */
+  /** Who a snap goes to when the camera opens from their card. */
   chatTo: string | null
-  chatNear: boolean
+  /** The emote picker. */
+  emotes: boolean
   offers: { from: string; item: ItemId; until: number }[]
   asks: { from: string; kind: LinkKind; until: number }[]
   wishes: Wish[]
@@ -115,6 +122,21 @@ interface State {
   ui: UiSize
   touch: boolean
   blocked: string[]
+  contacts: Contact[]
+  outfits: Outfit[]
+  /** When the wheel can be spun again. */
+  spinAt: number
+  /** Names over heads, and whether contacts get colored names. */
+  names: boolean
+  colorContacts: boolean
+  /** The chat bar at the bottom of a phone screen. */
+  typing: boolean
+  /** Pets out with me. */
+  pets: PetId[]
+  /** The last spin of the wheel, for the wheel to stop on. */
+  spun: { prize: number; coins?: number; item?: ItemId; pet?: PetId; key: number } | null
+  /** What the last carnival game won. */
+  won: { item?: ItemId; pet?: PetId; key: number } | null
 }
 
 const touch = matchMedia('(pointer: coarse)').matches
@@ -133,11 +155,17 @@ const saved = loadLocal<Level>('level', 'auto')
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: DEFAULT_LOOK }, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, chatNear: true, asks: [], offers: [],
+  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: DEFAULT_LOOK }, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, emotes: false, asks: [], offers: [],
   wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui', 'small') in UI_SIZES ? loadLocal<UiSize>('ui', 'small') : 'small', touch, blocked: [],
+  contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,
 }))
+/** Is this player saved to my contacts? */
+export const isContact = (s: { contacts: Contact[] }, tag: string | undefined) => tag !== undefined && tag !== '' && s.contacts.some((c) => c.tag === tag)
+/** A color of its own for each contact, the same on every visit. */
+export const NAME_HUES = ['#ff8f8f', '#ffc27a', '#ffe08a', '#8ff0c4', '#8fd6ff', '#b7b0ff', '#ff9fd6', '#9ff08f']
+export const hueOf = (tag: string) => NAME_HUES[[...tag].reduce((a, c) => a + c.charCodeAt(0), 0) % NAME_HUES.length]
 
 export const get = useStore.getState
 export const set = useStore.setState

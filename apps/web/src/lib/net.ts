@@ -7,6 +7,7 @@ import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
+import { spun, won } from './fun.ts'
 import { addLine, announce, dropItem, get, set, toast, useStore } from './store.ts'
 
 let ws: PartySocket | null = null
@@ -128,7 +129,8 @@ function handle(m: ServerMsg) {
       set({
         conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
-        account: m.account, claim: m.claim, owned: m.owned, items: [...m.items, ...m.owned.filter(isItem)], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
+        account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
+        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt,
       })
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
@@ -185,6 +187,20 @@ function handle(m: ServerMsg) {
     case 'hold':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], hold: m.item, phone: m.phone }
       return
+    case 'pets':
+      if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], pets: m.pets }
+      if (m.id === s.myId) set({ pets: m.pets })
+      return
+    case 'contacts':
+      set({ contacts: m.contacts })
+      return
+    case 'outfits':
+      set({ outfits: m.outfits })
+      return
+    case 'spun':
+      return spun(m)
+    case 'prize':
+      return won(m)
     case 'offer':
       if (s.blocked.includes(m.from)) return send({ t: 'take', from: m.from, ok: false })
       if (s.items.includes(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
@@ -207,7 +223,7 @@ function handle(m: ServerMsg) {
       else if (m.id !== s.myId) {
         blip('ping')
         if (s.phone !== 'messages') set({ unreadDm: s.unreadDm + 1 })
-        if (!s.chatOpen) toast(`${m.name} whispered to you`)
+        if (s.phone !== 'messages') toast(`New message from ${m.name}`)
       }
       return
     }

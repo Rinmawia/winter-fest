@@ -1,6 +1,6 @@
-import type { AvatarLook } from '@winter-fest/shared'
+import { type AvatarLook, HEADS, type HeadShape } from '@winter-fest/shared'
 import * as THREE from 'three'
-import { HEAD, blend, shade, skull } from './clay.ts'
+import { HEAD, blend, shade, shape, skull } from './clay.ts'
 
 /** The face is a picture on a thin patch over the front of the head: two drawings side by side, eyes open and eyes shut. */
 const HALF = 0.205
@@ -24,8 +24,9 @@ const patch = (shut: boolean) => {
   g.computeVertexNormals()
   return g
 }
-export const OPEN = patch(false)
-export const SHUT = patch(true)
+const both = (shut: boolean) => Object.fromEntries(HEADS.map((h) => { const was = shape.now; shape.now = h; const g = patch(shut); shape.now = was; return [h, g] })) as Record<HeadShape, THREE.BufferGeometry>
+export const OPEN = both(false)
+export const SHUT = both(true)
 
 type G = CanvasRenderingContext2D
 /** Draws in centimetres from the middle of the face, y up. */

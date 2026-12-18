@@ -1,3 +1,4 @@
+import type { HeadShape } from '@winter-fest/shared'
 import * as THREE from 'three'
 
 /**
@@ -34,16 +35,37 @@ const spline = (pts: P3[]) => new THREE.CatmullRomCurve3(pts.map((p) => new THRE
 
 /** Half sizes of the head, and its middle above the neck joint. */
 export const HEAD = { x: 0.236, y: 0.25, z: 0.224, up: 0.252 }
+/**
+ * Head shapes: oval is taller with a narrow chin, round is a ball, and square has flat sides and soft
+ * corners. Hair, hats and the face are all laid on skull(), so they follow whichever shape is built.
+ */
+const SHAPES: Record<HeadShape, { x: number; y: number; z: number; chin: number; box: number }> = {
+  oval: { x: 0.97, y: 1.04, z: 0.98, chin: 0.2, box: 0 },
+  round: { x: 1.03, y: 0.97, z: 1.03, chin: 0.08, box: 0 },
+  square: { x: 0.95, y: 0.94, z: 0.94, chin: 0.03, box: 1 },
+}
+export const shape = { now: 'oval' as HeadShape }
 /** A point on the head. `phi` goes round from the nose towards the left ear, `theta` down from the crown, both in degrees. `out` is metres off the skin. */
 export function skull(phi: number, theta: number, out = 0): P3 {
+  const k = SHAPES[shape.now]
   const f = rad(phi)
   const t = rad(theta)
-  const y = Math.cos(t)
+  let y = Math.cos(t)
   const s = Math.sin(t)
-  const low = Math.max(0, -y)
-  const narrow = 1 - 0.17 * low ** 1.7
-  const cheek = 1 + 0.045 * Math.exp(-(((y + 0.36) / 0.3) ** 2))
-  return [Math.sin(f) * s * (HEAD.x * narrow * cheek + out), HEAD.up + y * (HEAD.y + out), Math.cos(f) * s * (HEAD.z * narrow * (1 + 0.02 * low) + out)]
+  let dx = Math.sin(f) * s
+  let dz = Math.cos(f) * s
+  // A rounded box: every direction pushed out to the surface of x^4 + y^4 + z^4 = 1
+  if (k.box) {
+    const r = (dx ** 4 + y ** 4 + dz ** 4) ** -0.25
+    const m = 1 + (r - 1) * 0.72
+    dx *= m
+    y *= m
+    dz *= m
+  }
+  const low = Math.max(0, -Math.cos(t))
+  const narrow = 1 - k.chin * low ** 1.7
+  const cheek = 1 + 0.045 * Math.exp(-(((Math.cos(t) + 0.36) / 0.3) ** 2))
+  return [dx * (HEAD.x * k.x * narrow * cheek + out), HEAD.up + y * (HEAD.y * k.y + out), dz * (HEAD.z * k.z * narrow * (1 + 0.02 * low) + out)]
 }
 
 type Tint = string | ((x: number, y: number, z: number) => string)

@@ -1,8 +1,9 @@
 /**
- * Gel Blaster War: a timed match between two teams, entered with a ticket. The ticket is the price of
- * a game, like at an arcade. There is no prize in coins, so it never becomes a bet.
+ * Gel Blaster War: a timed match between two teams. It is free to enter, and everybody who plays a
+ * whole match with an account earns a few coins: more for the winners and the best shot. Nothing is
+ * paid to get in, so nothing is staked. A few rewarded matches a day keeps farming away.
  */
-export const WAR = { ticket: 20, min: 2, max: 16, waitMs: 20_000, playMs: 180_000, overMs: 12_000, health: 10, backMs: 2500 } as const
+export const WAR = { min: 2, max: 16, waitMs: 20_000, playMs: 180_000, overMs: 12_000, health: 10, backMs: 2500, win: 30, draw: 15, lose: 10, best: 10, perDay: 5 } as const
 /** idle: nobody is waiting, or too few. wait: starts at `at`. play: ends at `at`. over: the result, until `at`. */
 export interface War {
   phase: 'idle' | 'wait' | 'play' | 'over'

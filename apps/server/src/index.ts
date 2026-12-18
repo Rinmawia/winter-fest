@@ -5,7 +5,8 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS
+  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS,
+  CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -41,6 +42,7 @@ interface Player extends PlayerInfo {
   asks: Map<string, { kind: Link['kind']; at: number }>
   offers: Map<string, { item: ItemId; at: number }>
   game?: { id: GameId; at: number }
+  carnival?: { id: CarnivalGame; at: number }
   /** In a match: health left, when they are back in, and how much gel they may still land. */
   fight?: { health: number; until: number; gel: number; at: number }
   muted: boolean
@@ -50,7 +52,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warHit: [60, 0.02], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -136,6 +138,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS owned (uid TEXT, item TEXT, ts INTEGER, PRIMARY KEY (uid, item))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS topups (id TEXT PRIMARY KEY, uid TEXT NOT NULL, coins INTEGER NOT NULL, paise INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS topups_uid ON topups (uid)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS contacts (uid TEXT NOT NULL, tag TEXT NOT NULL, name TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, tag))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS outfits (uid TEXT NOT NULL, slot INTEGER NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, slot))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
+    if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     // Guests who never had coins are forgotten after a while
     sql.exec(`DELETE FROM people WHERE seen < ? AND uid NOT IN (SELECT uid FROM accounts) AND uid NOT IN (SELECT uid FROM ledger)`, Date.now() - FORGET_MS)
     this.shownStalls = JSON.stringify(this.stalls())
@@ -313,16 +319,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!text || this.hushed(me)) return
         if (m.to === undefined) {
           if (this.kv('chatOff')) return this.sendTo(me.id, { t: 'notice', text: 'Public chat is paused right now.' })
-          if (m.near === true) {
-            const line: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, near: true }
-            return this.players.size <= SMALL_CROWD ? this.all(line) : this.near(me, line)
-          }
-          if (!this.allow(me, 'world')) return this.sendTo(me.id, { t: 'notice', text: 'Easy on the messages to everyone. You can still talk to people nearby.' })
+          // One global chat. When the whole ground is talking at once, a line only reaches people nearby.
+          const near: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, near: true }
+          if (this.players.size <= SMALL_CROWD) return this.all({ t: 'chat', id: me.id, name: me.name, text })
           const now = Date.now()
           const w = this.worldChat
           w.n = Math.min(WORLD_CHAT[0], w.n + ((now - w.at) / 1000) * WORLD_CHAT[1])
           w.at = now
-          if (w.n < 1) return this.sendTo(me.id, { t: 'notice', text: 'Everyone is talking at once. Try people nearby, or wait a moment.' })
+          if (w.n < 1 || !this.allow(me, 'world')) return this.near(me, near)
           w.n--
           return this.all({ t: 'chat', id: me.id, name: me.name, text })
         }
@@ -401,6 +405,43 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         for (const p of this.players.values()) if (p.uid === me.uid) this.sendTo(p.id, { t: 'owned', items: this.owned(me.uid) })
         return
       }
+      case 'contact': {
+        const tag = String(m.tag)
+        if (!/^[0-9a-f]{12}$/.test(tag) || tag === me.tag) return
+        if (m.on !== true) this.sql`DELETE FROM contacts WHERE uid = ${me.uid} AND tag = ${tag}`
+        else {
+          if (this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM contacts WHERE uid = ${me.uid}`[0].n >= CONTACTS_MAX) return this.sendTo(me.id, { t: 'notice', text: 'Your contacts are full. Remove someone first.' })
+          const name = [...this.players.values()].find((p) => p.tag === tag)?.name ?? this.sql<{ name: string }>`SELECT name FROM contacts WHERE tag = ${tag} LIMIT 1`[0]?.name
+          if (!name) return
+          this.sql`INSERT INTO contacts (uid, tag, name, ts) VALUES (${me.uid}, ${tag}, ${name}, ${Date.now()}) ON CONFLICT DO NOTHING`
+        }
+        return this.sendAll(me.uid, { t: 'contacts', contacts: this.contacts(me.uid) })
+      }
+      case 'outfit': {
+        if (!me.account) return this.sendTo(me.id, { t: 'notice', text: 'Sign in to save outfits.' })
+        const slot = Number(m.slot)
+        if (!Number.isInteger(slot) || slot < 0 || slot >= OUTFIT_SLOTS) return
+        const name = cleanAndCensor(m.name, 24) || `Outfit ${slot + 1}`
+        this.sql`INSERT INTO outfits (uid, slot, name, look, ts) VALUES (${me.uid}, ${slot}, ${name}, ${JSON.stringify(sanitizeLook(m.look))}, ${Date.now()})
+          ON CONFLICT (uid, slot) DO UPDATE SET name = excluded.name, look = excluded.look, ts = excluded.ts`
+        return this.sendAll(me.uid, { t: 'outfits', outfits: this.outfits(me.uid) })
+      }
+      case 'unoutfit':
+        this.sql`DELETE FROM outfits WHERE uid = ${me.uid} AND slot = ${Number(m.slot) || 0}`
+        return this.sendAll(me.uid, { t: 'outfits', outfits: this.outfits(me.uid) })
+      case 'pets': {
+        const mine = this.owned(me.uid)
+        me.pets = (Array.isArray(m.pets) ? [...new Set(m.pets)] : []).filter((p): p is PetId => isPet(p) && mine.includes(petKey(p))).slice(0, PET_MAX)
+        this.sql`UPDATE people SET pets = ${JSON.stringify(me.pets)} WHERE uid = ${me.uid}`
+        return this.all({ t: 'pets', id: me.id, pets: me.pets })
+      }
+      case 'spin':
+        return this.spin(me)
+      case 'carnival':
+        if (CARNIVAL_GAMES.some((g) => g.id === m.game)) me.carnival = { id: m.game, at: Date.now() }
+        return
+      case 'carnivalWin':
+        return this.prize(me, m.game)
       case 'topup':
         return this.topup(me, m.pack)
       case 'war':
@@ -455,7 +496,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const { bot, p } = newBot(i)
       const fight = this.botMode === 'fight'
       this.enter({
-        id: `bot${crypto.randomUUID().slice(0, 8)}`, uid: 'bot', name: BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? ` ${Math.floor(i / BOT_NAMES.length) + 1}` : ''), look: randomLook(),
+        id: `bot${crypto.randomUUID().slice(0, 8)}`, uid: 'bot', tag: '', pets: i % 4 === 0 ? [(['kitten', 'puppy', 'bunny', 'corgi', 'penguin'] as const)[i % 5]] : [], name: BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? ` ${Math.floor(i / BOT_NAMES.length) + 1}` : ''), look: randomLook(),
         hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, budget: new Map(), asks: new Map(), offers: new Map(), muted: false, bot,
       })
     }
@@ -568,8 +609,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     // Someone who signs in on a new device gets the avatar, name and items they left with
     const saved = who && uid !== device && m.known !== who.id ? this.sql<{ name: string; look: string; items: string }>`SELECT name, look, items FROM people WHERE uid = ${uid}`[0] : undefined
     const items = bagOf(saved ? JSON.parse(saved.items) : m.items)
+    const tag = (await hash(`tag:${uid}`)).slice(0, 12)
+    if (!this.here.has(id) || !this.shards.has(c.id)) return void this.here.delete(id)
+    const owned = this.owned(uid)
+    const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
-      id, uid, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), this.owned(uid)), hold: null, phone: 0,
+      id, uid, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, budget: new Map(), asks: new Map(), offers: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
@@ -591,7 +636,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
-      account: who && { id: who.id, email: who.email }, claim: uid, items, owned: this.owned(uid), daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
+      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
+      contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     if (m.auth && !who) this.sendTo(me.id, { t: 'notice', text: login === 'down' ? 'Your account could not be reached, so you are here as a guest. Reload to try again.' : login ? 'Confirm your email first, then sign in.' : 'You were signed out. Sign in again to see your coins.' })
@@ -613,7 +659,6 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   joinWar(me: Player) {
     const w = this.war
     if (w.queue.includes(me.id) || teamOf(w, me.id) >= 0) return
-    if (this.coins(me.uid) < WAR.ticket) return this.sendTo(me.id, { t: 'notice', text: `A ticket is ${WAR.ticket} coins. Claim your daily coins or top up first.` })
     if (w.queue.some((id) => this.players.get(id)?.uid === me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'You are already in line in another tab.' })
     w.queue.push(me.id)
     this.lineUp()
@@ -656,13 +701,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.war = { ...noWar(), queue: w.queue }
       this.lineUp()
     } else {
-      // Coins may have been spent while waiting
+      // One place in a match for each wallet, however many tabs it has open
       const seen = new Set<string>()
-      const can = (id: string) => { const p = this.players.get(id); return p !== undefined && this.coins(p.uid) >= WAR.ticket && !seen.has(p.uid) && Boolean(seen.add(p.uid)) }
+      const can = (id: string) => { const p = this.players.get(id); return p !== undefined && !seen.has(p.uid) && Boolean(seen.add(p.uid)) }
       const ready = w.queue.filter(can)
       const go = ready.slice(0, WAR.max)
       if (go.length < WAR.min) {
-        for (const id of w.queue) if (!ready.includes(id)) this.sendTo(id, { t: 'notice', text: 'You need more coins for the match.' })
         Object.assign(w, { phase: 'idle', at: 0, queue: ready })
         return this.tellWar()
       }
@@ -671,7 +715,6 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.war = { ...noWar(), phase: 'play', at: now + WAR.playMs, queue: ready.slice(WAR.max), teams: [mixed.filter((_, i) => i % 2 === 0), mixed.filter((_, i) => i % 2 === 1)], tally: Object.fromEntries(go.map((id) => [id, 0])) }
       for (const id of go) {
         const p = this.players.get(id)!
-        this.book(p.uid, -WAR.ticket, 'war', `${this.warId}:${p.uid}`)
         this.unlink(id)
         p.fight = { health: WAR.health, until: now + WAR.backMs, gel: 12, at: now }
       }
@@ -680,11 +723,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   endWar() {
     const w = this.war
-    // Everybody on the other side left right away: that was no match, so the ticket comes back
-    if (w.at - Date.now() > WAR.playMs - 45_000) for (const id of w.teams.flat()) {
-      const p = this.players.get(id)
-      if (p) this.book(p.uid, WAR.ticket, 'refund', `war:${this.warId}:${p.uid}`)
-    }
+    // Coins only for a match that was played out, with both sides still there at the end
+    if (Date.now() >= w.at - 1000 && w.teams.every((t) => t.length > 0)) this.rewardWar()
     for (const id of w.teams.flat()) { const p = this.players.get(id); if (p) p.fight = undefined }
     Object.assign(w, { phase: 'over', at: Date.now() + WAR.overMs })
   }
@@ -820,11 +860,84 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       ON CONFLICT (uid) DO UPDATE SET name = excluded.name, look = excluded.look, seen = excluded.seen`
     if (items) this.sql`UPDATE people SET items = ${JSON.stringify(items)} WHERE uid = ${p.uid}`
   }
-  owned = (uid: string) => this.sql<{ item: string }>`SELECT item FROM owned WHERE uid = ${uid}`.map((r) => r.item).filter((k) => priceOf(k) !== undefined)
+  owned = (uid: string) => this.sql<{ item: string }>`SELECT item FROM owned WHERE uid = ${uid}`.map((r) => r.item).filter((k) => priceOf(k) !== undefined || petOf(k) !== undefined)
   has = (uid: string, item: ItemId) => !ITEM_PRICE[item] || this.owned(uid).includes(item)
   dailyDue = (p: Player) => p.account !== null && !this.sql`SELECT 1 AS x FROM ledger WHERE kind = 'daily' AND ref = ${`${p.uid}:${indiaDay(Date.now())}`}`.length
 
   topups = (uid: string) => this.sql<{ id: string; coins: number; paise: number; ts: number; status: string }>`SELECT id, coins, paise, ts, status FROM topups WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10` as unknown as TopUp[]
+  /** To every tab of one wallet. */
+  sendAll(uid: string, m: ServerMsg) {
+    for (const p of this.players.values()) if (p.uid === uid) this.sendTo(p.id, m)
+  }
+  contacts = (uid: string): Contact[] => {
+    const here = new Map([...this.players.values()].map((p) => [p.tag, p.name]))
+    return this.sql<{ tag: string; name: string; ts: number }>`SELECT tag, name, ts FROM contacts WHERE uid = ${uid} ORDER BY ts DESC LIMIT ${CONTACTS_MAX}`.map((c) => ({ tag: c.tag, name: here.get(c.tag) ?? c.name, ts: c.ts }))
+  }
+  outfits = (uid: string): Outfit[] => this.sql<{ slot: number; name: string; look: string }>`SELECT slot, name, look FROM outfits WHERE uid = ${uid} ORDER BY slot`.map((o) => ({ slot: o.slot, name: o.name, look: sanitizeLook(JSON.parse(o.look)) }))
+  spinAt = (uid: string) => (this.sql<{ at: number }>`SELECT at FROM spins WHERE uid = ${uid}`[0]?.at ?? 0) + SPIN_MS
+  /** The free wheel. The prize is picked here, never in the browser. */
+  spin(me: Player) {
+    if (!me.account) return this.sendTo(me.id, { t: 'notice', text: 'Sign in to spin the wheel.' })
+    const now = Date.now()
+    const next = this.spinAt(me.uid)
+    if (now < next) return this.sendTo(me.id, { t: 'spun', prize: -1, next })
+    this.sql`INSERT INTO spins (uid, at) VALUES (${me.uid}, ${now}) ON CONFLICT (uid) DO UPDATE SET at = excluded.at`
+    let r = Math.random() * SPIN_PRIZES.reduce((a, p) => a + p.weight, 0)
+    const prize = Math.max(0, SPIN_PRIZES.findIndex((p) => (r -= p.weight) < 0))
+    const p = SPIN_PRIZES[prize]
+    const out: Extract<ServerMsg, { t: 'spun' }> = { t: 'spun', prize, next: now + SPIN_MS }
+    if (p.kind === 'coins') {
+      this.book(me.uid, p.coins, 'spin', `${me.uid}:${now}`)
+      out.coins = p.coins
+    } else if (p.kind === 'pet') {
+      const mine = this.owned(me.uid)
+      const pet = PRIZE_PETS.find((x) => !mine.includes(petKey(x)))
+      if (pet) { this.give(me.uid, petKey(pet)); out.pet = pet }
+      else { this.book(me.uid, 50, 'spin', `${me.uid}:${now}`); out.coins = 50 }
+    } else out.item = PRIZE_ITEMS[Math.floor(Math.random() * PRIZE_ITEMS.length)]
+    this.sendTo(me.id, out)
+  }
+  /** Something owned for good: a prize pet. */
+  give(uid: string, key: string) {
+    this.sql`INSERT INTO owned (uid, item, ts) VALUES (${uid}, ${key}, ${Date.now()}) ON CONFLICT DO NOTHING`
+    this.sendAll(uid, { t: 'owned', items: this.owned(uid) })
+  }
+  /**
+   * A carnival game was won. The games run in the browser, so a win needs a game that was started a
+   * little while ago, and wins are spaced out by the rate limit. Prizes are toys and pets, never coins.
+   */
+  prize(me: Player, game: CarnivalGame) {
+    const run = me.carnival
+    me.carnival = undefined
+    if (!run || run.id !== game || Date.now() - run.at < 4000) return
+    const mine = this.owned(me.uid)
+    const pets = PRIZE_PETS.filter((x) => !mine.includes(petKey(x)))
+    // A pet one time in four, the duck shoot's duckling more often
+    const pet = game === 'ducks' && !mine.includes(petKey('duckling')) && Math.random() < 0.5 ? 'duckling' : Math.random() < 0.25 ? pets[Math.floor(Math.random() * pets.length)] : undefined
+    if (pet) {
+      this.give(me.uid, petKey(pet))
+      return this.sendTo(me.id, { t: 'prize', game, pet })
+    }
+    this.sendTo(me.id, { t: 'prize', game, item: PRIZE_ITEMS[Math.floor(Math.random() * PRIZE_ITEMS.length)] })
+  }
+  /** Coins for everybody who played a whole match with an account, a few matches a day. */
+  rewardWar() {
+    const w = this.war
+    const [a, b] = w.score
+    const best = Object.entries(w.tally).sort((x, y) => y[1] - x[1])[0]
+    const day = indiaDay(Date.now())
+    w.teams.forEach((team, i) => {
+      for (const id of team) {
+        const p = this.players.get(id)
+        if (!p || p.bot) continue
+        if (!p.account) { this.sendTo(id, { t: 'notice', text: 'Sign in to earn coins in Gel Blaster War.' }); continue }
+        const done = this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM ledger WHERE uid = ${p.uid} AND kind = 'war' AND ref LIKE ${`${day}:%`}`[0].n
+        if (done >= WAR.perDay) { this.sendTo(id, { t: 'notice', text: `That was a great match. You already earned coins from ${WAR.perDay} matches today.` }); continue }
+        const coins = (a === b ? WAR.draw : (i === 0) === a > b ? WAR.win : WAR.lose) + (best && best[0] === id && best[1] > 0 ? WAR.best : 0)
+        this.book(p.uid, coins, 'war', `${day}:${this.warId}:${p.uid}`)
+      }
+    })
+  }
   sendTopups(uid: string) {
     for (const p of this.players.values()) if (p.uid === uid) this.sendTo(p.id, { t: 'topups', topups: this.topups(uid), daily: this.dailyDue(p) })
   }

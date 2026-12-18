@@ -16,6 +16,8 @@ export interface Ent {
   takes: number
   /** Set while a full avatar is drawn for them. Everyone else is part of the crowd, see Crowd.tsx. */
   obj: THREE.Group | null
+  /** Their blob shadow, which stays on the ground when they jump. */
+  shadow: THREE.Object3D | null
   /** What the limbs should do, read by <Avatar>. */
   pose: Pose
 }
@@ -34,15 +36,17 @@ export interface Pose {
   phone: number
   /** In your own selfie the phone is the camera, so it is not in the picture. */
   hidePhone: boolean
+  /** When the feet last hit the ground after a jump, for a little squash. */
+  land: number
 }
-export const newPose = (anim = 0): Pose => ({ anim, hold: null, link: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false })
+export const newPose = (anim = 0): Pose => ({ anim, hold: null, link: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0 })
 
 export const ents = new Map<string, Ent>()
 /** The same people by number. */
 export const byNumber: (Ent | undefined)[] = []
-export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 5, 0, SPAWN.z + (Math.random() - 0.5) * 3), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, pose: newPose() }
+export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 5, 0, SPAWN.z + (Math.random() - 0.5) * 3), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, shadow: null, pose: newPose() }
 export function addEnt(id: string, n: number, p: Pos) {
-  const e: Ent = { id, n, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, from: p, since: 0, takes: 1, obj: null, pose: newPose(p[4]) }
+  const e: Ent = { id, n, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, from: p, since: 0, takes: 1, obj: null, shadow: null, pose: newPose(p[4]) }
   ents.set(id, e)
   byNumber[n] = e
 }
@@ -79,7 +83,7 @@ export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */
 export const ride = { on: false, v: 0 }
 /** Movement and trigger input, written by keyboard, mouse, joystick and the item button. */
-export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, fire: false }
+export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false }
 export const emote = { code: Anim.idle as number, until: 0 }
 
 /** serverNow() keeps the lights, drones and screens in step for everyone. */

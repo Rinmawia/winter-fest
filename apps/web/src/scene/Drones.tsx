@@ -10,6 +10,8 @@ const CW = 360
 const CH = 200
 /** Canvas pixels to metres. */
 const SCALE = 0.12
+/** Above the west row of stalls, between the stage and the park gate. */
+const DRONES = { x: -46, y: 19, z: 24, k: 0.85 }
 const pad = makeCanvas(CW, CH, true)
 
 function paint(f: DroneFrame) {
@@ -169,15 +171,11 @@ export function Drones() {
     ;(u.c.value as THREE.Color).lerp(color, 1 - Math.exp(-3 * dt))
     u.t.value = clock.elapsedTime
     u.px.value = gl.getPixelRatio() * Math.max(0.4, Math.min(1.3, size.height / 800))
-    // Turn to face whoever is watching, so the text reads from every side of the ground
-    // and fly on the far side of the stage from them, so nobody has to look straight up
+    // Low over the west market stalls by the park gate, where everyone can see them without looking up.
+    // They turn to face whoever is watching, so the text reads from the street, the plaza and the park.
     const at = group.current.position
-    at.z += ((camera.position.z < -20 ? 30 : -42) - at.z) * (1 - Math.exp(-0.8 * dt))
-    // Stay just above the sign on the roof as seen from here, climbing as you walk up to the stage
-    const from = camera.position.z - 5
-    const clear = from > 8 ? camera.position.y + ((25 - camera.position.y) / from) * (camera.position.z - at.z) + 11 : 46
-    at.y += (Math.max(46, Math.min(74, clear)) + Math.sin(clock.elapsedTime * 0.4) * 0.6 - at.y) * (1 - Math.exp(-1.5 * dt))
-    group.current.rotation.y = Math.atan2(camera.position.x, camera.position.z - at.z)
+    at.y = DRONES.y + Math.sin(clock.elapsedTime * 0.4) * 0.5
+    group.current.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z)
   })
-  return <group ref={group} position={[0, 47, -40]}><primitive object={pts} /></group>
+  return <group ref={group} position={[DRONES.x, DRONES.y, DRONES.z]} scale={DRONES.k}><primitive object={pts} /></group>
 }

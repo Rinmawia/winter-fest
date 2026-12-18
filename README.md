@@ -50,7 +50,11 @@ Three blasters and about thirty outfit pieces cost coins: `ITEM_PRICE` in `packa
 
 ## Gel Blaster War
 
-Players line up at the ticket counter in the arcade. Twenty seconds after the second one joins, everybody in line pays a ticket and is split into two teams for three minutes. Numbers are in `packages/shared/src/war.ts`. There is no coin prize on purpose: paid entry plus a prize would be gaming with stakes.
+Players line up at the counter in the arcade. It is free. Twenty seconds after the second one joins, everybody in line is split into two teams for three minutes. Players with an account earn a few coins for each match they finish, more for the winners and the best shot, up to five matches a day. Numbers are in `packages/shared/src/war.ts`. Entry must stay free: paid entry plus a coin prize would be gaming with stakes.
+
+## Park, carnival, pets
+
+The park and the carnival lie west of the festival ground. Their layout is in `packages/shared/src/park.ts`, and the scenes are `apps/web/src/scene/Park.tsx` and `Carnival.tsx`. Rides run on server time, so everyone sees the same ferris cabin and coaster car. Carnival games are free and win toy items or a prize pet. Pets are in `packages/shared/src/pets.ts`: up to three follow you, some are prizes and some cost coins. The rewards corner has a free spin of the wheel every four hours (`SPIN_MS`).
 
 ## Performance
 
@@ -74,7 +78,7 @@ The stage plays the channel's live stream. While it is offline the five latest v
 
 ## Coins and payment
 
-One coin is ₹0.69. Until Razorpay keys are set, coins are sold by UPI: the player picks a pack, pays to the UPI ID in `packages/shared/src/coins.ts`, and sends the screenshot with a top-up code on WhatsApp. Approve it in the Admin app, Coins, once the money is in your bank app. Buying needs an account with a confirmed email. While developing, give yourself coins in the Admin app. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
+One coin is ₹0.49. Until Razorpay keys are set, coins are sold by UPI: the player picks a pack, pays to the UPI ID in `packages/shared/src/coins.ts`, and sends the screenshot with a top-up code on WhatsApp. Approve it in the Admin app, Coins, once the money is in your bank app. Buying needs an account with a confirmed email. While developing, give yourself coins in the Admin app. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
 
 Coins must stay inside the game: no cash-out and no transfers. Razorpay's terms depend on it. Free coins come from signing up, a daily visit and arcade high scores (`REWARDS` in `coins.ts`); they are gifts, never a prize for a paid game.
 

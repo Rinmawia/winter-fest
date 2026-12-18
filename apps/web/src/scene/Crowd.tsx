@@ -191,11 +191,12 @@ class Field {
   }
 }
 const BARE_ARMS = new Set<string>(['tank', 'tee', 'dots', 'sequin'])
-const LONG = new Set<string>(['bob', 'straight', 'waves', 'wolf', 'ribbon', 'pony', 'braids'])
-const HATS = new Set<string>(['cap', 'beanie', 'pom', 'bucket', 'wide', 'muffs'])
+const LONG = new Set<string>(['bob', 'straight', 'waves', 'wolf', 'ribbon', 'pony', 'braids', 'twists', 'manbun'])
+const HATS = new Set<string>(['cap', 'beanie', 'pom', 'bucket', 'wide', 'muffs', 'back', 'flat', 'trapper', 'fedora', 'band'])
 const LOOKS: Record<ItemId, [number, string, number]> = {
   glowstick: [ITEM.stick, '#5ff0b0', 1], sparkler: [ITEM.stick, '#ffe9a8', 1], candyCane: [ITEM.stick, '#e5383b', 0.2], snowball: [ITEM.thing, '#f4fbff', 0.4], cocoa: [ITEM.thing, '#d4202e', 0], foamHand: [ITEM.thing, '#ffb84d', 0.25],
   gift: [ITEM.thing, '#2fb58a', 0], guitar: [ITEM.thing, '#e5383b', 0], gelBlaster: [ITEM.thing, '#2f6fed', 0.1], gelRepeater: [ITEM.thing, '#8a7bff', 0.3], gelScatter: [ITEM.thing, '#cfeeff', 0.3], gelComet: [ITEM.thing, '#c83313', 0.2], skateboard: [ITEM.none, '#e5383b', 0], scooter: [ITEM.none, '#2f6fed', 0],
+  balloon: [ITEM.stick, '#ff3b6b', 0.2], plush: [ITEM.thing, '#b98e62', 0], cottonCandy: [ITEM.stick, '#ff9fd6', 0.15], popcorn: [ITEM.thing, '#e5383b', 0], pinwheel: [ITEM.stick, '#5fd3ff', 0.2], skates: [ITEM.none, '#ff5dc8', 0], hoverboard: [ITEM.none, '#8a7bff', 0.4],
 }
 /** Alpha of zero would mean no color, so nothing glows by a hair. */
 function itemOf({ hold, phone }: PlayerInfo): [number, string, number] {

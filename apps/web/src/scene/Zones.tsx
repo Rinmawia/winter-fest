@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  AD_CONTACT, AD_HEADLINE, ARCADE, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, COVERS, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  AD_CONTACT, AD_HEADLINE, ARCADE, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, COVERS, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   WAR, WISH_BOARD, before, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -11,8 +11,10 @@ import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
 import { type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
+import { carnivalOffers } from './Carnival.tsx'
+import { parkOffers } from './Park.tsx'
 import { Clay, blend } from './clay.ts'
-import { Bake, Ball, type Bar, Bars, Box, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
+import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
 
 type V3 = [number, number, number]
 const WARM = '#ffd9a0'
@@ -31,11 +33,11 @@ export function Ground() {
     const posts: Placed[] = []
     const bulbs: Placed[] = []
     // A wood all around, outside the fence
-    for (let i = 0; i < 210; i++) {
+    for (let i = 0; i < 300; i++) {
       const side = i % 4
       const t = ((i * 0.618) % 1) * 2 - 1
       const out = 4 + ((i * 37) % 23)
-      const x = side < 2 ? (side ? 1 : -1) * (GROUND.x1 + out) : t * (GROUND.x1 + 22)
+      const x = side < 2 ? (side ? GROUND.x1 + out : GROUND.x0 - out) : (GROUND.x0 + GROUND.x1) / 2 + t * ((GROUND.x1 - GROUND.x0) / 2 + 22)
       const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : -12 - out * 0.5
       if (side === 3 && (Math.abs(x) < 36 || inArena(z))) continue
       const h = 6 + ((i * 53) % 8)
@@ -79,7 +81,7 @@ export function Ground() {
       <Many kind="ball" items={bulbs} c="#ffb84d" glow={1} />
       <Bake>
         {/* Fence: open to the wood, closed to feet */}
-        {[[0, GROUND.z1 + 0.3, 2 * GROUND.x1, 0.08], [GROUND.x0 - 0.3, 36, 0.08, 90], [GROUND.x1 + 0.3, 36, 0.08, 90]].map(([x, z, fw, fd]) => [0.5, 1.05].map((y) => <Box key={`${x}${z}${y}`} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />))}
+        {[[(GROUND.x0 + GROUND.x1) / 2, GROUND.z1 + 0.3, GROUND.x1 - GROUND.x0, 0.08], [(GROUND.x0 + FEST.x0) / 2, GROUND.z0 - 0.3, FEST.x0 - GROUND.x0, 0.08], [GROUND.x0 - 0.3, 36, 0.08, 90], [GROUND.x1 + 0.3, 36, 0.08, 90]].map(([x, z, fw, fd]) => [0.5, 1.05].map((y) => <Box key={`${x}${z}${y}`} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />))}
         <Gate />
       </Bake>
     </group>
@@ -264,19 +266,26 @@ export function Stalls() {
   )
 }
 
-/** The four tents of the rewards and recharge station, each with something to tell them apart from afar. */
+/** The three tents of the rewards and recharge corner, each with something to tell them apart from afar. */
 const BOOTH_LOOK: Record<BoothId, { c: string; sub: string }> = {
-  daily: { c: '#c83313', sub: '100 free coins a day' }, topup: { c: '#e9a93a', sub: 'Get more coins' }, blasters: { c: '#2c6fa8', sub: 'Three special blasters' }, outfits: { c: '#8a3b6b', sub: 'Exclusive pieces' },
+  store: { c: '#2c6fa8', sub: 'Clothes, blasters, rides, pets. Free stuff too' },
+  recharge: { c: '#e9a93a', sub: 'Top up coins and claim your daily bonus' },
+  spin: { c: '#c83313', sub: 'A free spin every few hours' },
 }
 const SHOW = [
-  sanitizeLook({ ...DEFAULT_LOOK, outer: 'aurora', hat: 'crown', bottom: 'neon', shoes: 'glow' }),
+  sanitizeLook({ ...DEFAULT_LOOK, hair: 'quiff', top: 'flannel', outer: 'parka', bottom: 'cargo', shoes: 'work', beard: 'stubble', colors: { ...DEFAULT_LOOK.colors, outer: '#2c4a3a' } }),
   sanitizeLook({ ...DEFAULT_LOOK, hair: 'ribbon', outer: 'fur', bottom: 'slim', shoes: 'platform', glasses: 'cat', colors: { ...DEFAULT_LOOK.colors, outer: '#1d3f8f' } }),
 ]
+const WHEEL = ['#c83313', '#f6f4ee', '#2c6fa8', '#f2bf2f', '#2f8f5f', '#f6f4ee', '#8a3b6b', '#f2bf2f']
 const standing = newPose()
 export function Booths() {
   const tents = useMemo(() => BOOTHS.map((b): Tent => ({ ...b, c: BOOTH_LOOK[b.id].c })), [])
   const spin = useRef<THREE.Group[]>([])
-  useFrame((_, dt) => { for (const g of spin.current) if (g) g.rotation.y += dt * 0.7 })
+  const wheel = useRef<THREE.Group>(null!)
+  useFrame((_, dt) => {
+    for (const g of spin.current) if (g) g.rotation.y += dt * 0.7
+    wheel.current.rotation.z += dt * 0.35
+  })
   const turn = (i: number) => (g: THREE.Group | null) => { if (g) spin.current[i] = g }
   return (
     <group>
@@ -284,10 +293,24 @@ export function Booths() {
       {BOOTHS.map((b) => (
         <group key={b.id} position={[b.x, 0, b.z]} rotation-y={b.ry}>
           <Sign text={b.name} sub={BOOTH_LOOK[b.id].sub} w={5.4} h={1.5} bg={BOOTH_LOOK[b.id].c} fg="#ffffff" at={[0, 4.15, STALL_HALF + 0.3]} />
-          {b.id === 'daily' && <group ref={turn(0)} position={[0, 1.9, 0.6]}><Bake><Box s={[1.5, 1.3, 1.5]} c="#ff5a2a" glow={0.2} /><Box s={[1.6, 0.3, 1.6]} at={[0, 0.72, 0]} c="#ff6d3d" glow={0.2} /><Box s={[0.3, 1.62, 1.62]} at={[0, 0.07, 0]} c="#f6f4ee" /><Box s={[1.62, 1.62, 0.3]} at={[0, 0.07, 0]} c="#f6f4ee" />{[1, -1].map((s) => <Ball key={s} s={[0.75, 0.36, 0.3]} at={[0.33 * s, 1.02, 0]} rotation-z={0.5 * s} c="#f6f4ee" />)}</Bake></group>}
-          {b.id === 'topup' && <group ref={turn(1)} position={[0, 1.2, 0.8]}><Bake>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Cyl key={i} s={[1.1, 0.14, 1.1]} at={[Math.sin(i * 2.1) * 0.05, 0.08 + i * 0.16, Math.cos(i * 1.7) * 0.05]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}{[0, 1, 2].map((i) => <Cyl key={i} s={[0.9, 0.13, 0.9]} at={[1.15, 0.08 + i * 0.15, 0.2]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}<Cyl s={[1.5, 0.2, 1.5]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#ffd76a" glow={0.35} /><Cyl s={[1.15, 0.24, 1.15]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.3} />{[0, 1, 2].map((i) => <Box key={i} s={[0.8, 0.1, 0.28]} at={[0, 2.1, 0]} rotation-z={(i * Math.PI) / 3} c="#fff6d8" glow={0.6} />)}</Bake></group>}
-          {b.id === 'blasters' && (['gelScatter', 'gelRepeater', 'gelComet'] as ItemId[]).map((item, i) => <group key={item} position={[(i - 1) * 2.2, 1.8, 0.8]}><group ref={turn(2 + i)}><group scale={1.9}><HeldItem item={item} /></group></group></group>)}
-          {b.id === 'outfits' && SHOW.map((l, i) => <group key={i} ref={turn(5 + i)} position={[i ? 1.5 : -1.5, 1.15, 0.6]}><Avatar look={l} pose={standing} hold={null} /></group>)}
+          {b.id === 'recharge' && <group ref={turn(1)} position={[-1.2, 1.2, 0.8]}><Bake>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Cyl key={i} s={[1.1, 0.14, 1.1]} at={[Math.sin(i * 2.1) * 0.05, 0.08 + i * 0.16, Math.cos(i * 1.7) * 0.05]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}<Cyl s={[1.5, 0.2, 1.5]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#ffd76a" glow={0.35} /><Cyl s={[1.15, 0.24, 1.15]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.3} /></Bake></group>}
+          {b.id === 'recharge' && <group ref={turn(0)} position={[1.4, 1.6, 0.6]}><Bake><Box s={[1.2, 1.05, 1.2]} c="#ff5a2a" glow={0.2} /><Box s={[1.3, 0.26, 1.3]} at={[0, 0.6, 0]} c="#ff6d3d" glow={0.2} /><Box s={[0.26, 1.32, 1.32]} at={[0, 0.06, 0]} c="#f6f4ee" /><Box s={[1.32, 1.32, 0.26]} at={[0, 0.06, 0]} c="#f6f4ee" />{[1, -1].map((s) => <Ball key={s} s={[0.6, 0.3, 0.26]} at={[0.27 * s, 0.85, 0]} rotation-z={0.5 * s} c="#f6f4ee" />)}</Bake></group>}
+          {b.id === 'store' && (['gelScatter', 'skates', 'gelComet'] as ItemId[]).map((item, i) => <group key={item} position={[(i - 1) * 2.4, i === 1 ? 2.6 : 1.8, 0.8]}><group ref={turn(2 + i)}><group scale={1.7}><HeldItem item={item} /></group></group></group>)}
+          {b.id === 'store' && SHOW.map((l, i) => <group key={i} ref={turn(5 + i)} position={[i ? 1.6 : -1.6, 0.2, -1.6]}><Avatar look={l} pose={standing} hold={null} /></group>)}
+          {b.id === 'spin' && (
+            <group position={[0, 2.35, 0.9]}>
+              <group ref={wheel}>
+                <Bake>
+                  {WHEEL.map((c, i) => <mesh key={i} rotation-z={(i / WHEEL.length) * Math.PI * 2}><circleGeometry args={[1.55, 12, 0, (Math.PI * 2) / WHEEL.length]} /><meshLambertMaterial color={c} /></mesh>)}
+                  <Cyl s={[3.25, 0.12, 3.25]} at={[0, 0, -0.07]} rotation-x={Math.PI / 2} c="#f6f4ee" />
+                  <Cyl s={[0.4, 0.2, 0.4]} at={[0, 0, 0.05]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.4} />
+                </Bake>
+              </group>
+              {Array.from({ length: 12 }, (_, i) => <Ball key={i} s={[0.13, 0.13, 0.13]} at={[Math.cos((i / 12) * Math.PI * 2) * 1.72, Math.sin((i / 12) * Math.PI * 2) * 1.72, 0]} c="#ffe9c2" glow={1} />)}
+              <Cone s={[0.3, 0.42, 0.14]} at={[0, 1.78, 0.08]} rotation-z={Math.PI} c="#f2bf2f" glow={0.5} />
+              <Box s={[0.2, 2.3, 0.2]} at={[0, -1.2, -0.15]} c="#6a4a36" />
+            </group>
+          )}
         </group>
       ))}
     </group>
@@ -378,7 +401,7 @@ function WarBoard() {
     const { war } = get()
     const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
     const line = war.phase === 'play' ? `${war.score[0]} : ${war.score[1]}` : war.phase === 'over' ? 'Match over' : war.phase === 'wait' ? `Starts in ${left}s` : war.queue.length ? 'Waiting for one more' : 'Open for players'
-    const sub = war.phase === 'play' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left. ${war.queue.length} in line for the next` : `${war.queue.length} of ${WAR.max} in line. A ticket is ${WAR.ticket} coins`
+    const sub = war.phase === 'play' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left. ${war.queue.length} in line for the next` : `${war.queue.length} of ${WAR.max} in line. Free to play, coins for every match`
     if (drawn.current === line + sub) return
     drawn.current = line + sub
     const { g } = cv
@@ -692,7 +715,9 @@ export function Proximity() {
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
         STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? 'Advertise here', open({ k: 'stall', n })) })
-        BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'daily' ? 'Claim daily coins' : p.id === 'topup' ? 'Top up coins' : `Open the ${p.name.toLowerCase()}${p.id === 'outfits' ? ' shop' : ''}`, open(p.id === 'daily' ? { k: 'daily' } : p.id === 'topup' ? { k: 'coins' } : { k: 'store', tab: p.id })) })
+        BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' })) })
+        parkOffers(offer, x, z)
+        carnivalOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))

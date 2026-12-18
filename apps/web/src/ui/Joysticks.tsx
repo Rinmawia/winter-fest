@@ -6,34 +6,41 @@ import { get, set, useStore } from '../lib/store.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
 
 const R = 46
+/** Past this much of the base radius the knob pulls into a sprint, and the ring lights up. */
+const SPRINT = 1.3
 function MoveStick() {
-  const [knob, setKnob] = useState({ x: 0, y: 0 })
+  const [knob, setKnob] = useState({ x: 0, y: 0, run: false })
   const id = useRef<number | null>(null)
   const out = input.stick
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerId !== id.current) return
     const r = e.currentTarget.getBoundingClientRect()
-    let x = (e.clientX - r.left - r.width / 2) / (r.width * 0.37)
-    let y = (e.clientY - r.top - r.height / 2) / (r.width * 0.37)
+    const k = r.width * 0.37
+    let x = (e.clientX - r.left - r.width / 2) / k
+    let y = (e.clientY - r.top - r.height / 2) / k
     const d = Math.hypot(x, y)
+    // Pulled well past the edge of the base: run
+    const run = d > SPRINT
     if (d > 1) { x /= d; y /= d }
     out.x = x
     out.y = y
-    setKnob({ x, y })
+    input.sprint = run
+    setKnob({ x: x * (run ? 1.25 : 1), y: y * (run ? 1.25 : 1), run })
   }
   const end = (e: React.PointerEvent) => {
     if (e.pointerId !== id.current) return
     id.current = null
     out.x = out.y = 0
-    setKnob({ x: 0, y: 0 })
+    input.sprint = false
+    setKnob({ x: 0, y: 0, run: false })
   }
   // Opening the phone can take the stick away mid-push
-  useEffect(() => () => { out.x = out.y = 0 }, [out])
+  useEffect(() => () => { out.x = out.y = 0; input.sprint = false }, [out])
   return (
-    <div className="stick" role="application" aria-label="Move"
+    <div className={knob.run ? 'stick run' : 'stick'} role="application" aria-label="Move. Pull far to sprint"
       onPointerDown={(e) => { id.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); move(e) }}
       onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-      <i style={{ transform: `translate(${knob.x * R}px, ${knob.y * R}px)` }} />
+      <i style={{ transform: `translate(${knob.x * R}px, ${knob.y * R}px)` }}>{knob.run && <Icon n="run" size={22} />}</i>
     </div>
   )
 }
@@ -80,18 +87,30 @@ export function PhoneButton() {
   return <button className="round" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}</button>
 }
 
+/**
+ * The right-hand cluster on touch screens: jump in the middle, everything else on two arcs above and to
+ * its left. Each button has a slot of its own, so nothing moves when another one comes or goes.
+ */
 export function TouchControls() {
   const phone = useStore((s) => s.phone)
+  const bag = useStore((s) => s.bag)
+  const emotes = useStore((s) => s.emotes)
+  const typing = useStore((s) => s.typing)
   if (phone === 'edit') return null
   return (
     <>
       <MoveStick />
       {phone !== 'camera' && (
         <div className="touch-buttons">
-          {!phone && <ScopeButton />}
-          {!phone && <UseButton />}
-          <PhoneButton />
-          <button className="round big" aria-label="Jump" onPointerDown={() => { input.jump = true }}><Icon n="jump" size={32} /></button>
+          <div className="slot s-scope">{!phone && <ScopeButton />}</div>
+          <div className="slot s-use">{!phone && <UseButton />}</div>
+          <div className="slot s-phone"><PhoneButton /></div>
+          <div className="slot s-chat"><button className="round small" aria-label="Chat" aria-pressed={typing} onClick={() => set({ typing: !typing, phone: null, bag: false, emotes: false })}><Icon n="chat" size={22} /></button></div>
+          <div className="slot s-bag"><button className="round small" aria-label="Bag" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button></div>
+          <div className="slot s-emotes"><button className="round small" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button></div>
+          <button className="round big s-jump" aria-label="Jump"
+            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.jump = true; input.jumpHeld = true }}
+            onPointerUp={() => { input.jumpHeld = false }} onPointerCancel={() => { input.jumpHeld = false }} onLostPointerCapture={() => { input.jumpHeld = false }}><Icon n="jump" size={32} /></button>
         </div>
       )}
     </>

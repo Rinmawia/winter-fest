@@ -55,11 +55,21 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (e.code === 'KeyP') set({ phone: s.phone ? null : 'home', bag: false })
       else if (e.code === 'KeyL') toggleLight()
       else if (e.code === 'KeyB') set({ bag: !s.bag, phone: null })
-      else if (e.code === 'Slash' || e.code === 'Enter') {
+      else if (e.code === 'Slash' || e.code === 'Enter' || e.code === 'KeyT') {
         e.preventDefault()
         set({ chatOpen: true })
         focusChat()
-      } else if (/^Digit[1-9]$/.test(e.code)) {
+      }
+      else if (e.code === 'KeyM') set({ phone: s.phone === 'map' ? null : 'map', bag: false })
+      else if (e.code === 'KeyC') set({ phone: s.phone === 'camera' ? null : 'camera', bag: false })
+      else if (e.code === 'KeyN') set({ phone: s.phone === 'messages' ? null : 'messages', bag: false })
+      else if (e.code === 'KeyK') set({ phone: s.phone === 'contacts' ? null : 'contacts', bag: false })
+      else if (e.code === 'KeyO') set({ phone: s.phone === 'outfits' ? null : 'outfits', bag: false })
+      else if (e.code === 'KeyG') set({ emotes: !s.emotes })
+      else if (e.code === 'KeyX') { if (s.hold) equip(s.hold) }
+      else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
+      else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
+      else if (/^Digit[1-9]$/.test(e.code)) {
         const item = s.items[Number(e.code[5]) - 1]
         if (item) equip(item)
       }

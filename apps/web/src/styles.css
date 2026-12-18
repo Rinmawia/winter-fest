@@ -169,7 +169,6 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .chat { display: flex; flex-direction: column; max-height: min(280px, calc(var(--vh) * .4)); padding: 10px; gap: 8px; border-radius: 20px; border: 1px solid transparent; transition: background .18s; }
 .chat:focus-within { background: var(--panel); border-color: var(--edge); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
 .chat:not(:focus-within) { text-shadow: 0 1px 3px #000c, 0 0 8px #0007; padding-inline: 2px; }
-.chat:not(:focus-within) .chat-to { display: none; }
 .chat:not(:focus-within) ul { mask-image: linear-gradient(#0000, #000 30%); -webkit-mask-image: linear-gradient(#0000, #000 30%); scrollbar-width: none; }
 .chat ul { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
 .chat li, .chat-peek li, .thread li { line-height: 1.35; overflow-wrap: anywhere; font-size: 14.5px; user-select: text; -webkit-user-select: text; }
@@ -178,9 +177,6 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .dm { background: #fff6bd1f; border-radius: 8px; padding: 3px 7px; }
 .dm small { color: var(--lamp); font-weight: 600; margin-right: 5px; }
 .chat-peek { pointer-events: none !important; display: grid; gap: 4px; text-shadow: 0 1px 3px #000c, 0 0 8px #0007; }
-.chat li small.all, .chat-peek small.all { color: #9fe8cf; font-weight: 600; margin-right: 5px; }
-.chat-to label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
-.chat-to select { flex: 1; min-width: 0; background: #0c211c99; border: 1px solid var(--edge); border-radius: 12px; padding: 7px 8px; font-size: 14px; color: var(--snow); }
 .chat-box { display: flex; gap: 6px; }
 .chat-box input { flex: 1; min-width: 0; height: 42px; padding: 0 15px; border: 1px solid var(--edge); border-radius: 21px; background: #0c211c80; }
 .chat-box button { width: 42px; border-radius: 50%; background: #f6f5f51f; border: 1px solid var(--edge); color: #fff; display: grid; place-items: center; }
@@ -196,17 +192,30 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .hotbar button[aria-pressed='true'] { border-color: #fff; background: #f6f5f526; }
 .hotbar kbd { position: absolute; top: 2px; left: 3px; padding: 2px 3px; font-size: 10px; font-weight: 600; background: none; color: var(--dim); }
 
-.stick { position: absolute; left: calc(22px + var(--l)); bottom: calc(26px + var(--b)); width: 124px; height: 124px; border-radius: 50%; background: #0f372e4d; border: 1px solid #f6f5f54d; display: grid; place-items: center; touch-action: none; }
+/* Thumbs rest a little in from the corners, not on the edge */
+.stick { position: absolute; left: calc(44px + var(--l)); bottom: calc(52px + var(--b)); width: 124px; height: 124px; border-radius: 50%; background: #0f372e4d; border: 1px solid #f6f5f54d; display: grid; place-items: center; touch-action: none; }
 .stick i { width: 50px; height: 50px; border-radius: 50%; background: #ffffffd9; box-shadow: 0 2px 12px #0004; pointer-events: none; }
 .round { position: relative; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid #f6f5f54d; touch-action: none; backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); transition: transform .1s; }
 .round.big { width: 80px; height: 80px; }
 /* Jump under the thumb, phone beside it, the item you hold above */
-.touch-buttons { position: absolute; right: calc(22px + var(--r)); bottom: calc(28px + var(--b)); display: grid; grid-template: auto auto / auto auto; gap: 14px; align-items: end; justify-items: center; pointer-events: none !important; }
+/* Jump sits under the right thumb; the other buttons fan out in two arcs above and to its left */
+.touch-buttons { position: absolute; right: calc(40px + var(--r)); bottom: calc(40px + var(--b)); width: 80px; height: 80px; pointer-events: none !important; }
 .touch-buttons > * { pointer-events: auto; }
-.touch-buttons [aria-label='Use item'] { grid-area: 1 / 2; }
-.touch-buttons [aria-label='Phone'] { grid-area: 2 / 1; }
-.touch-buttons [aria-label='Jump'] { grid-area: 2 / 2; }
-.touch-buttons [aria-label='Scope'] { grid-area: 1 / 1; }
+.touch-buttons .slot { position: absolute; left: 50%; top: 50%; translate: calc(-50% + var(--x)) calc(-50% + var(--y)); pointer-events: none; }
+.touch-buttons .slot > * { pointer-events: auto; }
+.touch-buttons .s-jump { position: absolute; inset: 0; }
+.s-use { --x: -88px; --y: 0px; }
+.s-scope { --x: -62px; --y: -62px; }
+.s-phone { --x: 0px; --y: -88px; }
+.s-emotes { --x: -150px; --y: -14px; }
+.s-bag { --x: -116px; --y: -98px; }
+.s-chat { --x: -40px; --y: -146px; }
+.round.small { width: 48px; height: 48px; }
+/* With the phone open, use and scope are gone: the phone button drops into their place, under the phone */
+.hud:has(.phone) .s-phone { --x: -88px; --y: 0px; }
+.hud:has(.phone) .s-chat, .hud:has(.phone) .s-bag, .hud:has(.phone) .s-emotes { display: none; }
+.stick.run { border-color: #ffd98a; background: #ffd98a33; box-shadow: 0 0 0 4px #ffd98a26; }
+.stick.run i { background: #ffd98a; color: var(--night); display: grid; place-items: center; }
 /* The same corner on a computer */
 .desk-phone { position: absolute; right: calc(22px + var(--r)); bottom: calc(20px + var(--b)); display: flex; gap: 12px; }
 .round[aria-pressed='true'] { background: #fff; color: var(--night); }
@@ -260,7 +269,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .splats { position: absolute; inset: 0; overflow: hidden; pointer-events: none !important; }
 .splats svg { position: absolute; translate: -50% -50%; animation: splat 1.8s ease-in forwards; }
 @keyframes splat { 0% { scale: .3; opacity: .95; } 6% { scale: 1.08; } 60% { opacity: .85; } 100% { scale: 1.02; opacity: 0; transform: translateY(40px); } }
-.hud.touch .bottom { bottom: calc(176px + var(--b)); left: calc(22px + var(--l)); transform: none; justify-items: start; max-width: calc(var(--vw) - 190px); }
+.hud.touch .bottom { bottom: calc(214px + var(--b)); left: calc(44px + var(--l)); transform: none; justify-items: start; max-width: calc(var(--vw) - 200px); }
 .hud.touch .prompt, .hud.touch .status { white-space: normal; text-align: left; }
 @media (orientation: landscape) and (max-height: 500px) {
   .hud.touch .bottom { left: 50%; bottom: calc(18px + var(--b)); transform: translateX(-50%); justify-items: center; max-width: calc(var(--vw) - 420px); }
@@ -390,7 +399,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 @media (max-width: 560px) {
   .phone { right: 50%; transform: translateX(50%); animation: none; bottom: calc(12px + var(--b)); height: min(640px, calc(var(--vh) - 84px - var(--t) - var(--b))); }
   /* On a phone the joystick, phone and jump buttons stay in reach underneath */
-  .hud.touch .phone { bottom: calc(160px + var(--b)); height: min(600px, calc(var(--vh) - 226px - var(--t) - var(--b))); }
+  .hud.touch .phone { bottom: calc(186px + var(--b)); height: min(600px, calc(var(--vh) - 252px - var(--t) - var(--b))); }
   .hud.touch:has(.phone) .bottom { display: none; }
   .phone-close { left: auto; right: 0; top: -56px; }
 }
@@ -565,3 +574,106 @@ input.cap::placeholder { color: #fffb; }
 .show em { position: absolute; left: 50%; bottom: 8px; translate: -50%; padding: 4px 10px; border-radius: 12px; background: #0c211ccc; font: 600 12px/1.2 'Inter Variable', sans-serif; }
 .have { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; font-size: 14px; font-weight: 600; color: #9fe8cf; }
 @media (prefers-reduced-motion: reduce) { .sky-back *, .prompt, .editor, .scrim { animation: none; } }
+
+/* Touch chat: the list and a box at the bottom of the screen */
+.touch-chat { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; background: linear-gradient(#0000 40%, #04100d80); }
+.touch-chat > .panel { width: 100%; max-height: min(62%, 420px); display: flex; flex-direction: column; gap: 8px; padding: 12px calc(12px + var(--r)) calc(10px + var(--b)) calc(12px + var(--l)); border-radius: 24px 24px 0 0; background: #0f372ef0; zoom: var(--ui); }
+.touch-chat ul { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
+.touch-chat li { line-height: 1.35; overflow-wrap: anywhere; font-size: 15px; }
+.touch-chat li:first-child { margin-top: auto; }
+.touch-chat-bar { display: flex; gap: 8px; align-items: center; }
+.touch-chat-bar .chat-box { flex: 1; }
+.touch-chat-bar .chat-box input { height: 46px; font-size: 16px; }
+.touch-chat-bar .chat-box button { width: 46px; background: var(--holly); }
+.touch-chat-bar .icon-btn { flex: none; width: 46px; height: 46px; background: var(--raise); }
+.hud:has(.touch-chat) .touch-buttons, .hud:has(.touch-chat) .stick { visibility: hidden; }
+.touch-emotes { top: auto; position: fixed; right: calc(40px + var(--r)); bottom: calc(300px + var(--b)); width: min(300px, calc(var(--vw) - 80px)); max-height: calc(var(--vh) - 330px - var(--t) - var(--b)); overflow-y: auto; zoom: var(--ui); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch-emotes { right: calc(250px + var(--r)); bottom: calc(24px + var(--b)); max-height: calc(var(--vh) - 48px); }
+  .touch-chat > .panel { max-height: 70%; width: min(640px, 100%); margin: 0 auto; }
+  .touch-chat { justify-content: center; }
+}
+
+/* Settings switches */
+.toggle { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: var(--raise); cursor: pointer; }
+.toggle > span { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.toggle small { color: var(--dim); font-size: 13px; line-height: 1.35; }
+.toggle input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 48px; height: 28px; border-radius: 14px; background: #f6f5f533; transition: background .15s; cursor: pointer; }
+.toggle input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate .15s; box-shadow: 0 1px 4px #0005; }
+.toggle input:checked { background: var(--holly); }
+.toggle input:checked::after { translate: 20px; }
+.toggle input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Body sliders and head shapes in the editor */
+.sliders { display: grid; gap: 16px; padding: 4px 2px 12px; }
+.sliders .field > span { display: flex; justify-content: space-between; font-weight: 600; }
+.sliders .field small { color: var(--dim); font-weight: 500; }
+.sliders input[type='range'] { width: 100%; accent-color: var(--holly); height: 30px; }
+.sliders .btn { justify-self: start; }
+.tiles.words i { display: block; width: 26px; height: 32px; margin: 0 auto 4px; background: currentColor; opacity: .85; }
+.head-oval { border-radius: 50% / 56%; }
+.head-round { border-radius: 50%; height: 28px !important; width: 28px !important; }
+.head-square { border-radius: 8px; height: 28px !important; }
+.tiles.words button:has(i) { display: grid; align-content: center; padding: 8px 4px; }
+
+/* Keyboard shortcuts */
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 16px; }
+.keys > div { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #ffffff12; }
+.keys dt { flex: none; min-width: 64px; }
+.keys dd { color: var(--dim); font-size: 14px; }
+.keys kbd { display: inline-block; min-width: 28px; text-align: center; }
+.icon-btn kbd { background: none; border: 0; font-size: 17px; font-weight: 700; padding: 0; }
+
+/* Bag: tap to use, drag to reorder on desktop */
+.bag li, .bag-app li { position: relative; }
+.bag li kbd { position: absolute; top: 6px; left: 8px; padding: 1px 5px; font-size: 11px; color: var(--dim); background: #0003; }
+.bag li[draggable='true'] { cursor: grab; }
+.bag li.dragging { opacity: .4; }
+.bag li.over button:first-child { border-color: #fff; border-style: dashed; }
+.bag .give, .bag-app .give { position: absolute; top: 5px; right: 5px; width: 30px !important; height: 30px !important; padding: 0 !important; border-radius: 50% !important; display: grid !important; place-items: center; background: #0c211caa !important; }
+
+/* Pets */
+.pets { display: grid; gap: 8px; }
+.pets li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--raise); }
+.pets li > span:nth-child(2) { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.pets small { color: var(--dim); font-size: 13px; line-height: 1.3; }
+.pets .how { flex: none; max-width: 40%; text-align: right; }
+.pets li.special { background: linear-gradient(120deg, #ffd98a26, #b06bff26); border: 1px solid #ffd98a55; }
+.pets .btn { flex: none; display: inline-flex; align-items: center; gap: 5px; }
+.pet-dot { flex: none; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; color: #fff; box-shadow: inset 0 -3px 0 #0002; }
+
+/* Couple store */
+.pairs { display: grid; gap: 10px; }
+.pairs li { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: var(--raise); }
+.pair { display: flex; justify-content: center; gap: 6px; }
+.two { display: flex; gap: 8px; }
+.two .btn { flex: 1; }
+
+/* Spin the wheel */
+.spin { display: grid; justify-items: center; gap: 14px; }
+.wheel-wrap { position: relative; width: min(280px, 70vw); aspect-ratio: 1; }
+.wheel { width: 100%; height: 100%; filter: drop-shadow(0 8px 24px #0006); }
+.pointer { position: absolute; top: -6px; left: 50%; translate: -50%; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid var(--lamp); filter: drop-shadow(0 2px 3px #0008); }
+.spin .won { font-size: 18px; font-weight: 650; text-align: center; }
+
+/* Carnival games */
+.carnival { display: grid; gap: 12px; }
+.game-box { position: relative; width: 100%; aspect-ratio: 3 / 2; border-radius: 18px; overflow: hidden; background: #071410; }
+.cg { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.cg-over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; background: #071410b3; text-align: center; }
+.cg-over .won { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 650; }
+.carnival .note.won { color: var(--lamp); }
+
+/* Contacts and outfits apps */
+.contacts .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #ffffff14; }
+.contacts .row > span { flex: 1; }
+.contacts .icon-btn { width: 38px; height: 38px; background: var(--raise); }
+.outfits { display: grid; gap: 14px; align-content: start; overflow-y: auto; }
+.save-row { display: flex; gap: 8px; }
+.save-row input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--edge); background: #0c211c80; }
+.outfit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.outfit-grid li { display: grid; justify-items: center; gap: 6px; padding: 10px; border-radius: 16px; background: var(--raise); }
+.outfit-grid b { font-size: 14px; text-align: center; overflow-wrap: anywhere; }
+.outfit-grid .show { border-radius: 50%; }
+.outfit-grid .two { width: 100%; align-items: center; }
+.outfit-grid .icon-btn { flex: none; width: 34px; height: 34px; background: var(--raise); }

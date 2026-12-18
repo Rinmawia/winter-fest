@@ -1,11 +1,12 @@
 import { packLook, unpackLook } from './avatar.ts'
 import { BLASTERS, type ItemId } from './items.ts'
+import { isPet } from './pets.ts'
 import type { PlayerInfo, Pos, Shot } from './protocol.ts'
 
 /**
  * Positions and throws travel as binary, because they are nearly all of the traffic.
  *
- * A position is 6 bytes: x and z in 2 cm steps, y in 3 cm steps, heading in 1.4 degree steps and
+ * A position is 6 bytes: x in 2.7 cm steps (-160 to 61, for the park and carnival in the west), z in 2 cm steps, y in 3 cm steps, heading in 1.4 degree steps and
  * the animation. In a frame each one follows the player's number, 8 bytes in all. A frame is one
  * byte with the number of throws, the throws, then the positions.
  */
@@ -15,11 +16,13 @@ export const MOVE_BYTES = 8
 export const SHOT_BYTES = 13
 
 const TURN = Math.PI * 2
+const X_OFF = 160
+const X_K = 37
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)))
 
 export function packPos(v: DataView, at: number, [x, y, z, ry, anim]: Pos) {
   const turn = Math.round((ry / TURN) * 256) & 255
-  v.setUint32(at, ((clamp((x + 80) * 50, 8191) << 19) | (clamp((z + 80) * 50, 8191) << 6) | (turn >> 2)) >>> 0)
+  v.setUint32(at, ((clamp((x + X_OFF) * X_K, 8191) << 19) | (clamp((z + 80) * 50, 8191) << 6) | (turn >> 2)) >>> 0)
   v.setUint16(at + 4, ((turn & 3) << 14) | (clamp((y + 1) / 0.03, 1023) << 4) | (anim & 15))
 }
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -27,7 +30,7 @@ export function unpackPos(v: DataView, at: number): Pos {
   const a = v.getUint32(at)
   const b = v.getUint16(at + 4)
   const turn = ((a & 63) << 2) | (b >> 14)
-  return [r2((a >>> 19) / 50 - 80), r2(((b >> 4) & 1023) * 0.03 - 1), r2(((a >>> 6) & 8191) / 50 - 80), r2(((turn > 127 ? turn - 256 : turn) / 256) * TURN), b & 15]
+  return [r2((a >>> 19) / X_K - X_OFF), r2(((b >> 4) & 1023) * 0.03 - 1), r2(((a >>> 6) & 8191) / 50 - 80), r2(((turn > 127 ? turn - 256 : turn) / 256) * TURN), b & 15]
 }
 
 /** In the order they travel, so new ones go at the end of BLASTERS. */
@@ -74,7 +77,7 @@ export function readFrame(buf: ArrayBuffer, onShot: (s: Shot) => void, onMove: (
   for (; at + MOVE_BYTES <= buf.byteLength; at += MOVE_BYTES) onMove(v.getUint16(at), v, at + 2)
 }
 
-/** number, id, name, look, item, phone, position */
-export type Entry = [number, string, string, string, PlayerInfo['hold'], number, ...Pos]
-export const toEntry = (p: PlayerInfo & { p: Pos }): Entry => [p.n, p.id, p.name, packLook(p.look), p.hold, p.phone, ...p.p]
-export const fromEntry = ([n, id, name, look, hold, phone, ...p]: Entry): { info: PlayerInfo; p: Pos } => ({ info: { n, id, name, look: unpackLook(look), hold, phone }, p })
+/** number, id, public tag, name, look, item, phone, pets joined by commas, position */
+export type Entry = [number, string, string, string, string, PlayerInfo['hold'], number, string, ...Pos]
+export const toEntry = (p: PlayerInfo & { p: Pos }): Entry => [p.n, p.id, p.tag, p.name, packLook(p.look), p.hold, p.phone, p.pets.join(','), ...p.p]
+export const fromEntry = ([n, id, tag, name, look, hold, phone, pets, ...p]: Entry): { info: PlayerInfo; p: Pos } => ({ info: { n, id, tag, name, look: unpackLook(look), hold, phone, pets: pets ? pets.split(',').filter(isPet) : [] }, p })

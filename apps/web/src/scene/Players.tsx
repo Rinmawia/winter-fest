@@ -1,13 +1,16 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, BOUNCE, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, letGo } from '../lib/actions.ts'
 import { blip, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
-import { type Ent, cam, detail, emote, ents, glide, input, me, ride } from '../lib/runtime.ts'
-import { get, set, uiBusy, useStore } from '../lib/store.ts'
+import { leaveSeat, seat } from '../lib/fun.ts'
+import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
+import { get, hueOf, isContact, set, uiBusy, useStore } from '../lib/store.ts'
+import { Pets } from './Pets.tsx'
+import { sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
 import { Crowd } from './Crowd.tsx'
 import { shotOf } from './feed.ts'
@@ -15,6 +18,10 @@ import { FONT, makeCanvas, shadowTex, wrap } from './prims.tsx'
 
 let vy = 0
 let grounded = true
+/** Jumping feels best when it forgives a press a moment early, or a moment after walking off an edge. */
+let groundAt_ = 0
+let pressAt = 0
+const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 function stepMe(dt: number) {
@@ -28,18 +35,36 @@ function stepMe(dt: number) {
     x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.stick.x
     z = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) + input.stick.y
   }
-  const jump = !busy && (input.jump || input.keys.has('Space'))
+  const tapped = !busy && input.jump
+  const held = !busy && (input.keys.has('Space') || input.jumpHeld)
   input.jump = false
+  const now = performance.now()
+  if (tapped) pressAt = now
 
   if (s.links.some((l) => l.follower === me.id)) {
-    if (jump) letGo()
+    if (tapped) letGo()
     vy = 0
     emote.until = 0
     return
   }
 
   let mag = Math.min(1, Math.hypot(x, z))
-  const run = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') || Math.hypot(input.stick.x, input.stick.y) > 0.96
+  if (seat.on) {
+    const on = seat.on
+    const off = tapped || (on.walkOff && mag > 0.35 && now - on.since > 400)
+    const at = off && leaveSeat() ? null : on.at(serverNow())
+    if (seat.on && !at) leaveSeat(true)
+    if (at) {
+      me.pos.set(at.x, at.y, at.z)
+      me.ry = at.ry
+      me.anim = at.anim
+      vy = 0
+      grounded = true
+      return
+    }
+    pressAt = 0
+  }
+  const run = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') || input.sprint
   let speed = (run ? 8.5 : 5.5) * mag
   let dir = 0
   if (mag > 0.08) {
@@ -81,9 +106,12 @@ function stepMe(dt: number) {
     me.pos.z += Math.cos(dir) * speed * dt
     if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
   }
-  if (jump && grounded) {
-    vy = 7.6
+  if (grounded) groundAt_ = now
+  if (now - pressAt < JUMP.buffer && now - groundAt_ < JUMP.coyote && vy <= 0.5) {
+    vy = JUMP.v
     grounded = false
+    pressAt = 0
+    groundAt_ = 0
     emote.until = 0
     blip('jump')
   }
@@ -92,16 +120,27 @@ function stepMe(dt: number) {
   collide(me.pos, PLAYER_R)
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
-  vy -= 22 * dt
+  // Rising slower while jump is held, so a tap is a hop and a press is a jump; falling is quick
+  vy -= (vy > 0 ? (held ? JUMP.up : JUMP.cut) : JUMP.down) * dt
+  vy = Math.max(vy, -JUMP.fall)
   me.pos.y += vy * dt
   const floor = groundAt(me.pos.x, me.pos.z, me.pos.y)
   // Staying glued to the ramp on the way down
   if (me.pos.y <= floor || (grounded && vy <= 0 && me.pos.y - floor < STEP)) {
+    if (!grounded && vy < -4) me.pose.land = now
     me.pos.y = floor
+    const fell = vy
     vy = 0
     grounded = true
+    // Bouncy castle and trampolines throw you back up, higher if you jump as you land
+    const b = floor === 0 && BOUNCE.find((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r)
+    if (b && (fell < -1 || held || now - pressAt < JUMP.buffer)) {
+      vy = b.kick + (held ? 3.5 : 0)
+      grounded = false
+      pressAt = 0
+    }
   } else grounded = false
-  me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? Anim.walk : Anim.idle
+  me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? (run && !top ? Anim.run : Anim.walk) : Anim.idle
 }
 
 /** One loop moves everybody: me, then remote players, then whoever is being carried or led. */
@@ -130,13 +169,18 @@ function Simulation() {
       if (!a || !b) continue
       const sin = Math.sin(a.ry)
       const cos = Math.cos(a.ry)
+      // Sizes differ, so the gap follows the leader's size
+      const k = sizeOf(players[a.id]?.look.tall)
       if (l.kind === 'carry') {
-        b.pos.set(a.pos.x - sin * 0.36, a.pos.y + 0.55, a.pos.z - cos * 0.36)
+        // Piggyback: on the carrier's back, arms round the shoulders
+        b.pos.set(a.pos.x - sin * 0.27 * k, a.pos.y + 0.5 * k, a.pos.z - cos * 0.27 * k)
         a.pose.link = 'carrier'
         b.pose.link = 'carried'
         b.anim = Anim.idle
       } else {
-        b.pos.set(a.pos.x + cos * 0.95, a.pos.y, a.pos.z - sin * 0.95)
+        // Close enough that the two hands meet between them
+        const gap = 0.74 * (k + sizeOf(players[b.id]?.look.tall)) / 2
+        b.pos.set(a.pos.x + cos * gap, a.pos.y, a.pos.z - sin * gap)
         a.pose.link = 'handL'
         b.pose.link = 'handR'
         b.anim = a.anim
@@ -151,6 +195,12 @@ function Simulation() {
       if (!e.obj) continue
       e.obj.position.copy(e.pos)
       e.obj.rotation.y = e.ry
+      if (e.shadow) {
+        // The shadow stays on whatever is under the feet, and fades the higher they are
+        const up = e.pos.y - groundAt(e.pos.x, e.pos.z, e.pos.y + 0.05)
+        e.shadow.position.y = 0.03 - up
+        e.shadow.scale.setScalar(up > 6 ? 0 : 1.3 * Math.max(0.45, 1 - up * 0.22))
+      }
       // Anyone pressed up against the lens is hidden, so a crowd never blocks the view
       const lens = Math.hypot(camera.position.x - e.pos.x, camera.position.y - e.pos.y - 1.2, camera.position.z - e.pos.z)
       e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && lens > 0.9 : !blocked.includes(e.id) && lens > 1.7
@@ -162,28 +212,35 @@ function Simulation() {
   return null
 }
 
-function Label({ text, y, bubble, bg }: { text: string; y: number; bubble?: boolean; bg?: string }) {
+/** A speech bubble, or a name: plain white letters with only a soft shadow to read them on snow. */
+function Label({ text, y, bubble, color }: { text: string; y: number; bubble?: boolean; color?: string }) {
   const { tex, w, h } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
-    const size = 34
-    probe.font = `700 ${size}px ${FONT}`
+    const size = bubble ? 34 : 28
+    probe.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
     const lines = bubble ? wrap(probe, text, 420).slice(0, 5) : [text]
-    const w = Math.ceil(Math.max(...lines.map((l) => probe.measureText(l).width))) + 44
-    const h = lines.length * 42 + 22
+    const w = Math.ceil(Math.max(...lines.map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20)
+    const h = bubble ? lines.length * 42 + 22 : 40
     const { g, tex } = makeCanvas(w, h)
-    g.fillStyle = bubble ? '#f6f5f5' : bg ?? 'rgba(12,33,28,.62)'
-    g.beginPath()
-    g.roundRect(1, 1, w - 2, h - 2, 18)
-    g.fill()
-    g.font = `700 ${size}px ${FONT}`
-    g.fillStyle = bubble || bg ? '#0c211c' : '#ffffff'
+    if (bubble) {
+      g.fillStyle = '#f6f5f5'
+      g.beginPath()
+      g.roundRect(1, 1, w - 2, h - 2, 18)
+      g.fill()
+    } else {
+      g.shadowColor = 'rgba(0,0,0,.75)'
+      g.shadowBlur = 6
+      g.shadowOffsetY = 1
+    }
+    g.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
+    g.fillStyle = bubble ? '#0c211c' : color ?? '#ffffff'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    lines.forEach((l, i) => g.fillText(l, w / 2, 32 + i * 42, w - 20))
+    lines.forEach((l, i) => g.fillText(l, w / 2, bubble ? 32 + i * 42 : h / 2 + 1, w - 10))
     return { tex, w, h }
-  }, [text, bubble, bg])
+  }, [text, bubble, color])
   useEffect(() => () => tex.dispose(), [tex])
-  const k = 0.0072
+  const k = bubble ? 0.0072 : 0.0058
   return (
     <sprite position={[0, y + (bubble ? (h * k) / 2 : 0), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
@@ -196,12 +253,16 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const bubble = useStore((s) => s.bubbles[id])
   const mine = useStore((s) => s.myId === id)
   const team = useStore((s) => teamOf(s.war, id))
+  const names = useStore((s) => s.names)
+  const friend = useStore((s) => s.colorContacts && isContact(s, s.players[id]?.tag))
   const ref = useRef<THREE.Group>(null)
+  const shadow = useRef<THREE.Mesh>(null)
   const ent = mine ? me : ents.get(id)
   useEffect(() => {
     if (!ent) return
     ent.obj = ref.current
-    return () => { ent.obj = null }
+    ent.shadow = shadow.current
+    return () => { ent.obj = null; ent.shadow = null }
   }, [ent])
   useEffect(() => {
     if (!bubble) return
@@ -215,7 +276,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   return (
     <group ref={ref}>
       <Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} />
-      <mesh rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3} raycast={() => null}>
+      <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3} raycast={() => null}>
         <planeGeometry />
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />
       </mesh>
@@ -232,9 +293,9 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && <Label text={info.name} y={2.12} bg={team >= 0 ? TEAMS[team].color : undefined} />}
+      {!mine && (names || team >= 0) && <Label text={info.name} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
-      {bubble && <Label text={bubble.text} y={2.45} bubble />}
+      {bubble && <Label text={bubble.text} y={2.05 * sizeOf(info.look.tall) + 0.45} bubble />}
     </group>
   )
 })
@@ -275,6 +336,7 @@ export function Players() {
       <Crowd />
       {myId && <PlayerView key={myId} id={myId} />}
       {near.map((id) => <PlayerView key={id} id={id} />)}
+      <Pets />
     </>
   )
 }

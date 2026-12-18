@@ -2,17 +2,21 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, type AvatarLook, type ItemId, PhoneBit, RIDES, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { Pose } from '../lib/runtime.ts'
+import { type Pose, cam } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 import { shade } from './clay.ts'
 import { OPEN, SHUT, faceOf } from './face.ts'
 import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
 import { JOINT, dressed } from './wardrobe.ts'
+import { BODY, RAISE, sizeOf } from './body.ts'
 
 /** Extra animation codes that only the band uses. */
 export const Band = { guitar: 20, drums: 21, sing: 22, keys: 23 } as const
 
-const SIZE = { short: 0.92, regular: 1, tall: 1.07 }
+/** Where the selfie lens is, from the feet, as CameraRig puts it. */
+const LENS = { out: 1.75, side: 0.5, up: 1.82 }
+const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
+const lens = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
 export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number }) {
@@ -27,9 +31,12 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
   const mobile = useRef<THREE.Group>(null)
   const wheels = useRef<THREE.Group>(null)
   const peace = useRef<THREE.Group>(null!)
+  const bar = useRef<THREE.Group>(null!)
+  const skates = useRef<(THREE.Group | null)[]>([])
   const face = useRef<THREE.Mesh>(null!)
   const q = useStore((s) => s.quality)
   const seed = useRef(Math.random() * 10)
+  const lean = useRef(0)
   const { geo, hold: keep } = useMemo(() => dressed(look), [look, q])
   useEffect(() => keep(), [keep])
 
@@ -38,11 +45,27 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     const a = pose.anim
     const s = Math.sin
     // [armL.x, armR.x, armL.z, armR.z, legL.x, legR.x, body.y, body.yaw, head.x, head.yaw, head.tilt, leg spread]
-    let p = [s(t * 1.6) * 0.04, -s(t * 1.6) * 0.04, 0.06, -0.06, 0, 0, 0, 0, s(t * 0.9) * 0.04]
+    // ..., body lean forward
+    let p = [s(t * 1.6) * 0.04, -s(t * 1.6) * 0.04, 0.06, -0.06, 0, 0, 0, 0, s(t * 0.9) * 0.04, 0, 0, 0, 0]
     if (a === Anim.walk) {
       const w = s(t * 10)
-      p = [w * 0.8, -w * 0.8, 0.05, -0.05, -w * 0.8, w * 0.8, Math.abs(Math.cos(t * 10)) * 0.05, 0, 0]
-    } else if (a === Anim.jump) p = [-2.7, -2.7, 0.3, -0.3, 0.4, -0.3, 0, 0, -0.15]
+      p = [w * 0.75, -w * 0.75, 0.05, -0.05, -w * 0.75, w * 0.75, Math.abs(Math.cos(t * 10)) * 0.045, 0, 0, 0, 0, 0, 0.04]
+    } else if (a === Anim.run) {
+      const w = s(t * 14)
+      p = [w * 1.1 - 0.35, -w * 1.1 - 0.35, 0.1, -0.1, -w * 1.05, w * 1.05, Math.abs(Math.cos(t * 14)) * 0.09, 0, 0.12, 0, 0, 0, 0.2]
+    } else if (a === Anim.jump) p = [-2.5, -2.5, 0.35, -0.35, -0.75, -0.15, 0, 0, -0.12, 0, 0, 0.06, 0]
+    else if (a === Anim.pullup) {
+      const up = (s(t * 2.6) + 1) / 2
+      p = [-2.95, -2.95, 0.22, -0.22, -0.25, 0.1, 0.05 + up * 0.38, 0, -0.1 - up * 0.1, 0, 0, 0, 0]
+    } else if (a === Anim.lift) {
+      const up = Math.max(0, s(t * 2.2))
+      p = [-1.2 - up * 1.75, -1.2 - up * 1.75, 0.32 - up * 0.1, -0.32 + up * 0.1, 0, 0, -0.04 + up * 0.03, 0, -0.08, 0, 0, 0.12, 0]
+    } else if (a === Anim.pushup) {
+      const up = (s(t * 3) + 1) / 2
+      p = [-1.5, -1.5, 0.28, -0.28, 0, 0, 0.12 + up * 0.14, 0, -1.1, 0, 0, 0, 1.38 - up * 0.08]
+    } else if (a === Anim.seat || a === Anim.swing) {
+      p = a === Anim.swing ? [-2.75, -2.75, 0.12, -0.12, -1.45, -1.45, -0.62, 0, 0.05, 0, 0, 0.05, 0] : [-0.55, -0.55, 0.12, -0.12, -1.45, -1.45, -0.62, 0, s(t * 0.7) * 0.06, s(t * 0.4) * 0.3, 0, 0.08, 0]
+    } else if (a === Anim.slide) p = [-2.6, -2.6, 0.5, -0.5, -1.5, -1.5, -0.6, 0, 0.1, 0, 0, 0.1, -0.35]
     else if (a === Anim.wave) p = [0, -2.8, 0.08, -0.35 + s(t * 9) * 0.35, 0, 0, 0, 0, 0]
     else if (a === Anim.cheer) p = [-2.8 + s(t * 11) * 0.25, -2.8 - s(t * 11) * 0.25, 0.25, -0.25, 0, 0, Math.abs(s(t * 7)) * 0.22, 0, -0.2]
     else if (a === Anim.dance) {
@@ -55,14 +78,18 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     else if (a === Band.keys) p = [-1.25 + s(t * 9) * 0.12, -1.25 + s(t * 7 + 1) * 0.12, -0.1, 0.1, 0, 0, 0, 0, 0.2 + s(t * 4) * 0.1]
 
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
-    else if (a === Anim.ride && pose.hold === 'skateboard') p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, 0.12 + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16]
-    else if (a === Anim.ride) p = [-0.68, -0.68, -0.1, 0.1, -0.08, 0.28 + s(t * 2) * 0.05, 0.12, 0, 0]
+    else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
+    else if (a === Anim.ride && pose.hold === 'skates') {
+      const w = s(t * 4.5)
+      p = [w * 0.6 - 0.2, -w * 0.6 - 0.2, 0.25, -0.25, -w * 0.4, w * 0.4, 0.09, w * 0.12, 0.05, 0, 0, 0.1 + Math.abs(w) * 0.12, 0.18]
+    } else if (a === Anim.ride) p = [-0.68, -0.68, -0.1, 0.1, -0.08, 0.28 + s(t * 2) * 0.05, 0.12, 0, 0, 0, 0, 0, 0]
 
     const riding = a === Anim.ride
     const ph = pose.phone & 3
     const light = (pose.phone & PhoneBit.light) !== 0
-    const free = a === Anim.idle || a === Anim.walk || a === Anim.sit || a === Anim.jump
-    if (pose.phone) {
+    const free = a === Anim.idle || a === Anim.walk || a === Anim.run || a === Anim.sit || a === Anim.jump || a === Anim.seat
+    const busy = a === Anim.pullup || a === Anim.lift || a === Anim.pushup || a === Anim.swing || a === Anim.slide
+    if (pose.phone && !busy) {
       // The phone takes the right hand, whatever else is going on
       if (ph === PhoneBit.selfie) {
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
@@ -71,20 +98,24 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
       else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free) { p[0] = -1.05; p[2] = -0.42 } }
       else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
       else if (light && free) { p[1] = -1.35; p[3] = -0.05 }
-    } else if (pose.hold && !riding && (free || a === Anim.dance)) {
+    } else if (pose.hold && !riding && !busy && (free || a === Anim.dance)) {
       if (isBlaster(pose.hold)) {
         // Both hands on it, cheek to the sights, following the crosshair up and down
         p[0] = -1.42 - pose.aim; p[1] = -1.5 - pose.aim; p[2] = -0.68; p[3] = 0.2
         p[7] = a === Anim.dance ? p[7] : 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
       }
-      else if (pose.hold === 'skateboard') { p[1] = p[1] * 0.3 - 0.12; p[3] = -0.3 }
+      else if (pose.hold === 'skateboard' || pose.hold === 'hoverboard') { p[1] = p[1] * 0.3 - 0.12; p[3] = -0.3 }
+      else if (pose.hold === 'skates') { p[1] = -0.3 + p[1] * 0.2; p[3] = -0.12 }
+      else if (pose.hold === 'balloon') { p[1] = -2.2 + p[1] * 0.1; p[3] = -0.25 }
       else if (pose.hold === 'scooter') { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
       else p[1] = -1.1 + p[1] * 0.2
     }
-    if (pose.link === 'carrier') { p[0] = p[1] = -0.35; p[2] = -0.2; p[3] = 0.2 }
-    else if (pose.link === 'carried') p = [-1.3, -1.3, -0.1, 0.1, -1.1, -1.1, 0, 0, 0]
-    else if (pose.link === 'handL') { p[0] = -0.15; p[2] = 0.5 }
-    else if (pose.link === 'handR') { p[1] = -0.15; p[3] = -0.5 }
+    // Piggyback: the carrier's hands hold the knees behind, the rider's arms go round the shoulders
+    if (pose.link === 'carrier') { p[0] = p[1] = 0.62; p[2] = 0.42; p[3] = -0.42; p[12] = 0.14 }
+    else if (pose.link === 'carried') p = [-1.62, -1.62, -0.62, 0.62, -1.25, -1.25, 0, 0, 0.12, 0, 0, 0.42, 0.1]
+    // Holding hands: each arm reaches across to meet the other halfway, a little in front
+    else if (pose.link === 'handL') { p[0] = -0.18; p[2] = 0.42 }
+    else if (pose.link === 'handR') { p[1] = -0.18; p[3] = -0.42 }
     const since = performance.now() - pose.kick
     if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
     const recoil = Math.max(0, 1 - (performance.now() - pose.shot) / 110)
@@ -99,7 +130,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     armR.current.rotation.z = ease(armR.current.rotation.z, p[3])
     legL.current.rotation.x = ease(legL.current.rotation.x, p[4])
     legR.current.rotation.x = ease(legR.current.rotation.x, p[5])
-    body.current.position.y = ease(body.current.position.y, p[6])
+    body.current.position.y = ease(body.current.position.y, p[6] + RAISE)
     body.current.rotation.y = ease(body.current.rotation.y, p[7])
     head.current.rotation.x = ease(head.current.rotation.x, p[8])
     head.current.rotation.y = ease(head.current.rotation.y, p[9] ?? 0)
@@ -110,30 +141,49 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     const aimed = isBlaster(pose.hold) && !pose.phone
     hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
-    body.current.rotation.x = -flinch * 0.16
+    lean.current = ease(lean.current, p[12] ?? 0)
+    body.current.rotation.x = lean.current - flinch * 0.16
+    // A little squash on landing
+    const squash = Math.max(0, 1 - (performance.now() - pose.land) / 180)
+    body.current.scale.set(1 + squash * 0.05, 1 - squash * 0.09, 1 + squash * 0.05)
     // In your own selfie the arm reaches all the way to the lens
-    armR.current.scale.set(pose.hidePhone ? 0.72 : 1, pose.hidePhone ? 2.5 : 1, pose.hidePhone ? 0.72 : 1)
-    if (pose.hidePhone) armR.current.rotation.set(-1.78, 0, -0.2)
+    if (pose.hidePhone) {
+      const k = sizeOf(look.tall)
+      // The hand grips the phone below and outside the lens, nearly level with it, so it holds the
+      // camera from the third-person view but stays just out of the selfie's own frame
+      lens.set((-LENS.side - GRIP.side) / k - armR.current.position.x, (LENS.up - GRIP.down + cam.pitch * 0.4) / k - RAISE - JOINT.shoulder, (LENS.out - GRIP.back) / k)
+      const len = lens.length()
+      lens.divideScalar(len)
+      armR.current.rotation.set(Math.atan2(-lens.z, -lens.y), 0, Math.asin(Math.max(-1, Math.min(1, lens.x))))
+      const reach = len / (-JOINT.hand + 0.03)
+      armR.current.scale.set(BODY.limb * 0.9, reach, BODY.limb * 0.9)
+    } else armR.current.scale.set(BODY.limb, BODY.arm, BODY.limb)
+    bar.current.visible = a === Anim.lift
+    if (a === Anim.lift) bar.current.position.set(0, JOINT.shoulder - Math.cos(armL.current.rotation.x) * 0.52 * BODY.arm, -Math.sin(armL.current.rotation.x) * 0.52 * BODY.arm)
+    for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
     // A blink every few seconds
-    face.current.geometry = (t * 0.31) % 1 > 0.965 ? SHUT : OPEN
-    if (item.current) item.current.visible = !pose.phone && !riding
+    face.current.geometry = ((t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    if (item.current) item.current.visible = !pose.phone && !riding && !busy
     if (mobile.current) mobile.current.visible = !pose.hidePhone
     if (wheels.current) wheels.current.visible = riding
     peace.current.visible = ph === PhoneBit.selfie
   })
 
   const limb = (l: keyof typeof geo) => geo[l] && <mesh geometry={geo[l]} material={bakedMat} />
-  const x = JOINT.shoulderX * (look.build === 'sturdy' ? 1.1 : look.build === 'slim' ? 0.95 : 1) + (look.outer === 'none' ? 0 : 0.016)
+  const x = JOINT.shoulderX * girthOf(look.wide) + (look.outer === 'none' ? 0 : 0.016)
+  const legScale: [number, number, number] = [0.96, BODY.leg, 0.96]
+  const skate = (i: number) => (g: THREE.Group | null) => { skates.current[i] = g }
   return (
-    <group scale={SIZE[look.height]}>
-      {hold && RIDES[hold] && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
+    <group scale={sizeOf(look.tall)}>
+      {hold && RIDES[hold] && hold !== 'skates' && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
       <group ref={body}>
-        <group ref={legL} position={[JOINT.hipX, JOINT.hip, 0]}>{limb('legL')}</group>
-        <group ref={legR} position={[-JOINT.hipX, JOINT.hip, 0]}>{limb('legR')}</group>
+        <group ref={legL} position={[JOINT.hipX, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group ref={legR} position={[-JOINT.hipX, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
         {limb('torso')}
+        <group ref={bar} visible={false}><Bake k="barbell"><Cyl s={[0.035, 1.5, 0.035]} rotation-z={Math.PI / 2} c="#9aa6b2" />{[1, -1].map((k) => <Cyl key={k} s={[0.34, 0.07, 0.34]} at={[k * 0.62, 0, 0]} rotation-z={Math.PI / 2} c="#1b1c20" />)}</Bake></group>
         {look.back === 'lantern' && <Lantern />}
         {look.back === 'aurora' && <AuroraWings />}
-        <group ref={armL} position={[x, JOINT.shoulder, 0]}>
+        <group ref={armL} position={[x, JOINT.shoulder, 0]} scale={[BODY.limb, BODY.arm, BODY.limb]}>
           {limb('armL')}
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
             {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
@@ -146,12 +196,23 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
             {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} /></group>}
           </group>
         </group>
-        <group ref={head} position={[0, JOINT.neck, 0]}>
+        <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head}>
           {limb('head')}
-          <mesh ref={face} geometry={OPEN} material={faceOf(look)} />
+          <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
         </group>
       </group>
     </group>
+  )
+}
+/** How wide the width slider makes the shoulders. The clothes follow from wardrobe.ts. */
+export const girthOf = (wide: number | undefined) => 0.86 + (wide ?? 10) * 0.014
+/** One roller skate, under a foot. */
+function Skate() {
+  return (
+    <>
+      <Box s={[0.1, 0.035, 0.26]} at={[0.004, 0.06, 0.035]} c="#ff5dc8" />
+      {[-0.07, 0.03, 0.13].map((z) => <Cyl key={z} s={[0.07, 0.1, 0.07]} at={[0.004, 0.028, z]} rotation-z={Math.PI / 2} c="#5fe9ff" glow={1} />)}
+    </>
   )
 }
 const FINGER = new THREE.CapsuleGeometry(0.0115, 0.05, 3, 8)
@@ -248,6 +309,15 @@ function Mobile({ light }: { light: boolean }) {
 
 /** Wheels on the ground, pointing along +z. */
 function Vehicle({ item }: { item: ItemId }) {
+  if (item === 'hoverboard')
+    return (
+      <>
+        <Box s={[0.36, 0.05, 0.92]} at={[0, 0.2, 0]} c="#1d2530" />
+        <Box s={[0.34, 0.02, 0.86]} at={[0, 0.235, 0]} c="#8a7bff" glow={0.5} />
+        <Box s={[0.3, 0.02, 0.8]} at={[0, 0.17, 0]} c="#5fe9ff" glow={1} />
+        {[1, -1].map((k) => <Ball key={k} s={[0.16, 0.05, 0.16]} at={[0, 0.15, k * 0.3]} c="#c9f6ff" glow={1} />)}
+      </>
+    )
   const wheel = (x: number, z: number, d: number, w: number) => <Cyl key={`${x}${z}`} s={[d, w, d]} at={[x, d / 2, z]} rotation-z={Math.PI / 2} c="#f2f5f7" />
   if (item === 'skateboard')
     return (
@@ -293,6 +363,13 @@ function Thing({ item }: { item: ItemId }) {
     case 'skateboard': return <group rotation-z={Math.PI / 2} position={[0.02, 0.02, 0.05]}><group position-y={-0.12}><Vehicle item={item} /></group></group>
     // Wheeled along by its handlebar
     case 'scooter': return <group position={[0.14, -0.84, -0.32]} scale={0.84}><Vehicle item={item} /></group>
+    case 'hoverboard': return <group rotation-z={Math.PI / 2} position={[0.02, -0.08, 0.05]}><group position-y={-0.2}><Vehicle item={item} /></group></group>
+    case 'skates': return <>{[1, -1].map((k) => <group key={k} position={[k * 0.06, -0.24, 0]}><Box s={[0.1, 0.16, 0.1]} at={[0, 0.12, -0.02]} c="#f4f2ec" /><Skate /></group>)}<Cyl s={[0.01, 0.2, 0.01]} at={[0, 0.02, 0]} c="#ff5dc8" /></>
+    case 'balloon': return <><Cyl s={[0.008, 1.1, 0.008]} at={[0, 0.55, 0]} c="#f4f2ec" />{[1, -1].map((k) => <Ball key={k} s={[0.26, 0.26, 0.2]} at={[k * 0.09, 1.25, 0]} c="#ff3b6b" glow={0.2} />)}<Cone s={[0.36, 0.3, 0.2]} at={[0, 1.08, 0]} rotation-z={Math.PI} c="#ff3b6b" glow={0.2} /></>
+    case 'plush': return <group position={[0, 0.08, 0.08]}><Ball s={[0.22, 0.26, 0.18]} c="#b98e62" /><Ball s={[0.2, 0.19, 0.18]} at={[0, 0.2, 0]} c="#b98e62" />{[1, -1].map((k) => <Ball key={k} s={[0.07, 0.07, 0.04]} at={[k * 0.08, 0.29, 0]} c="#8a6a4a" />)}<Ball s={[0.08, 0.06, 0.05]} at={[0, 0.18, 0.09]} c="#e8d9bd" /><Box s={[0.14, 0.04, 0.02]} at={[0, 0.1, 0.09]} c="#e5383b" /></group>
+    case 'cottonCandy': return <><Cyl s={[0.015, 0.4, 0.015]} at={[0, 0.15, 0]} c="#f4f2ec" /><Ball s={[0.28, 0.32, 0.28]} at={[0, 0.42, 0]} c="#ff9fd6" glow={0.15} /><Ball s={[0.18, 0.2, 0.18]} at={[0.08, 0.5, 0.04]} c="#bfe6ff" glow={0.15} /></>
+    case 'popcorn': return <><Cyl s={[0.16, 0.24, 0.16]} at={[0, 0.1, 0]} c="#f4f2ec" />{[0, 1, 2, 3].map((i) => <Box key={i} s={[0.03, 0.245, 0.165]} at={[0, 0.1, 0]} rotation-y={(i * Math.PI) / 4} c="#e5383b" />)}{[0, 1, 2, 3, 4, 5].map((i) => <Ball key={i} s={[0.06, 0.06, 0.06]} at={[Math.sin(i * 2.4) * 0.05, 0.25 + (i % 2) * 0.03, Math.cos(i * 2.4) * 0.05]} c="#ffe9a8" />)}</>
+    case 'pinwheel': return <><Cyl s={[0.015, 0.5, 0.015]} at={[0, 0.2, 0]} c="#2c6fa8" />{['#ff5d8f', '#ffd166', '#5fd3ff', '#5ff0b0'].map((c, i) => <Box key={c} s={[0.13, 0.13, 0.01]} at={[Math.cos((i * Math.PI) / 2) * 0.07, 0.47 + Math.sin((i * Math.PI) / 2) * 0.07, 0.03]} rotation-z={(i * Math.PI) / 2 + 0.78} c={c} />)}</>
   }
 }
 function Blaster({ c, trim, tank, children }: { c: string; trim: string; tank: string; children?: React.ReactNode }) {

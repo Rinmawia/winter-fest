@@ -10,11 +10,11 @@ Then deploy and open every link below.
 
 ## 2. Ask Razorpay about the coins first
 
-Razorpay's [terms](https://razorpay.com/terms/) prohibit virtual currency, and credits that can be monetized, resold, converted to goods or services, or leave the virtual world. They also prohibit real-money gaming. Winter Fest coins are built to stay out of that: no cash-out, no transfers, no prizes, nothing to buy outside the game. Whether that is enough is Razorpay's decision, so get an answer in writing. Text you can send:
+Razorpay's [terms](https://razorpay.com/terms/) prohibit virtual currency, and credits that can be monetized, resold, converted to goods or services, or leave the virtual world. They also prohibit real-money gaming. Winter Fest coins are built to stay out of that: no cash-out, no transfers, no paid entry to anything with a prize, nothing to buy outside the game. Whether that is enough is Razorpay's decision, so get an answer in writing. Text you can send:
 
-> We run Winter Fest (https://tlangmi.co), a free online concert in the browser. We want to sell coin packs from ₹69 to ₹690. Coins can only be used for super chats, which are short messages shown inside the event. They cannot be withdrawn, resold, transferred to other users or used outside the event. There is no betting and there are no prizes. Are these payments allowed on our account, and which business category should we choose?
+> We run Winter Fest (https://tlangmi.co), a free online concert in the browser. We want to sell coin packs from ₹49 to ₹490 (one coin is ₹0.49). Coins can only be used inside the event: super chats, outfit pieces, pets and toy items. They cannot be withdrawn, resold, transferred to other users or used outside the event. Nothing paid can be entered to win anything: the in-game blaster match and the prize wheel are free, and give small coin rewards. Are these payments allowed on our account, and which business category should we choose?
 
-If they say no, sell super chats directly in rupees (₹69, ₹138, ₹207) with no coins.
+If they say no, sell super chats directly in rupees (₹49, ₹98, ₹147) with no coins.
 
 Describe the coins openly in the application. An account approved under another description can be suspended later.
 
@@ -61,7 +61,7 @@ Without keys, `npm run dev` gives out free demo coins. The deployed site shows "
    Make up the webhook secret yourself: a long random string.
 2. In the dashboard add a webhook: URL `https://tlangmi.co/api/razorpay`, the same secret, events `payment.captured`, `order.paid` and `refund.processed`.
 3. Set payment capture to automatic.
-4. Buy the ₹69 pack yourself, send a super chat, then refund a second purchase from the dashboard and check that its coins disappear.
+4. Buy the ₹49 pack yourself, send a super chat, then refund a second purchase from the dashboard and check that its coins disappear.
 
 ## How it works
 

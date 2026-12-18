@@ -1,4 +1,5 @@
 import { pieceOf } from './avatar.ts'
+import { PETS, type PetKind, petOf } from './pets.ts'
 
 export const ITEMS = {
   glowstick: { name: 'Glow stick', use: 'Wave', hint: 'Wave it at the stage.' },
@@ -15,6 +16,13 @@ export const ITEMS = {
   gelComet: { name: 'Comet launcher', use: 'Shoot', hint: 'One slow, huge splat.' },
   skateboard: { name: 'Skateboard', use: 'Ride', hint: 'The fastest way around.' },
   scooter: { name: 'Mini scooter', use: 'Ride', hint: 'Quick, and easy to steer.' },
+  balloon: { name: 'Heart balloon', use: 'Wave', hint: 'Won at the carnival.' },
+  plush: { name: 'Teddy bear', use: 'Hug', hint: 'Won at the carnival.' },
+  cottonCandy: { name: 'Cotton candy', use: 'Eat', hint: 'Won at the carnival.' },
+  popcorn: { name: 'Popcorn', use: 'Eat', hint: 'Free at the store.' },
+  pinwheel: { name: 'Pinwheel', use: 'Blow', hint: 'Won at the carnival.' },
+  skates: { name: 'Roller skates', use: 'Skate', hint: 'Glide on eight glowing wheels.' },
+  hoverboard: { name: 'Hoverboard', use: 'Ride', hint: 'Floats over the snow on a cushion of light.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -30,14 +38,27 @@ export const BLASTERS: Partial<Record<ItemId, { every: number; balls: number; sp
 }
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelScatter: 400, gelRepeater: 600, gelComet: 900 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelScatter: 400, gelRepeater: 600, gelComet: 900, skates: 250, hoverboard: 750 }
+/** The store hands these out for nothing, once each. */
+export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'gelBlaster', 'sparkler', 'foamHand']
+/** What the carnival games and the wheel can give, besides pets. */
+export const PRIZE_ITEMS: ItemId[] = ['balloon', 'plush', 'cottonCandy', 'pinwheel']
 
 /** Top speed in metres per second for things you ride. Running is 8.5. */
-export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11 }
+export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15 }
 /** You never run out of these: giving one away hands over a copy. */
 export const keepsCopy = (i: ItemId) => STARTER_ITEMS.includes(i)
 export const isItem = (x: unknown): x is ItemId => typeof x === 'string' && Object.hasOwn(ITEMS, x)
 
 /** What a toy or a piece to wear costs. Undefined for free and unknown things. */
-export const priceOf = (key: string): number | undefined => (isItem(key) ? ITEM_PRICE[key] : pieceOf(key)?.piece.price)
-export const nameOf = (key: string): string => (isItem(key) ? ITEMS[key].name : (pieceOf(key)?.piece.name ?? ''))
+export const priceOf = (key: string): number | undefined => {
+  if (isItem(key)) return ITEM_PRICE[key]
+  const pet = petOf(key)
+  if (pet) return (PETS[pet] as PetKind).price
+  return pieceOf(key)?.piece.price
+}
+export const nameOf = (key: string): string => {
+  if (isItem(key)) return ITEMS[key].name
+  const pet = petOf(key)
+  return pet ? PETS[pet].name : (pieceOf(key)?.piece.name ?? '')
+}

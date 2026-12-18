@@ -6,13 +6,15 @@ import type { ItemId } from './items.ts'
 import type { StallInfo } from './stalls.ts'
 import type { Stage } from './stage.ts'
 import type { War } from './war.ts'
+import type { CarnivalGame } from './park.ts'
+import type { PetId } from './pets.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
-export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8 } as const
+export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.sip
+export const ANIM_MAX = Anim.pushup
 
 /** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */
 export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as const
@@ -20,7 +22,19 @@ export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as c
 /** x, y, z, heading, animation */
 export type Pos = [number, number, number, number, number]
 /** `n` is the player's number while they are here. Positions and throws use it in place of the id. */
-export interface PlayerInfo { n: number; id: string; name: string; look: AvatarLook; hold: ItemId | null; phone: number }
+export interface PlayerInfo { n: number; id: string; name: string; look: AvatarLook; hold: ItemId | null; phone: number
+  /** The same on every visit, so a contact can be found again. Not the wallet: it cannot be looked up. */
+  tag: string
+  /** Out with them, at most PET_MAX. */
+  pets: PetId[]
+}
+/** Someone saved to your phone. `name` is how they were called when saved, kept up to date while they are here. */
+export interface Contact { tag: string; name: string; ts: number }
+/** A whole look, kept with the account under a name. */
+export interface Outfit { slot: number; name: string; look: AvatarLook }
+/** Most outfits one account keeps. */
+export const OUTFIT_SLOTS = 8
+export const CONTACTS_MAX = 200
 /** A thrown snowball, or a gel ball and the blaster it came from. */
 export interface Shot { n: number; p: [number, number, number]; v: [number, number, number]; gel: ItemId | null }
 export type LinkKind = 'carry' | 'hands'
@@ -39,9 +53,9 @@ export interface SnapReply { id: number; from: string; text: string; ts: number;
 export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number }
 
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
-export const PROTOCOL = 3
+export const PROTOCOL = 4
 
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -61,8 +75,16 @@ export type ClientMsg =
   | { t: 'give'; to: string; item: ItemId }
   /** Answer to an offer. `has` means it was turned down only because they own one. */
   | { t: 'take'; from: string; ok: boolean; has?: boolean }
-  /** To one person, to people nearby, or to everyone. */
-  | { t: 'chat'; text: string; to?: string; near?: boolean }
+  /** To one person, or to the global chat. With a big crowd it may only reach people nearby. */
+  | { t: 'chat'; text: string; to?: string }
+  | { t: 'contact'; tag: string; on: boolean }
+  | { t: 'outfit'; slot: number; name: string; look: AvatarLook }
+  | { t: 'unoutfit'; slot: number }
+  | { t: 'pets'; pets: PetId[] }
+  | { t: 'spin' }
+  /** Starting a carnival game, then how it went. A win is worth a prize. */
+  | { t: 'carnival'; game: CarnivalGame }
+  | { t: 'carnivalWin'; game: CarnivalGame }
   | { t: 'ask'; kind: LinkKind; to: string }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
@@ -82,7 +104,8 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
-      account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War }
+      account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number }
   | { t: 'full' }
   /** Everything that happened for everyone since the last one. */
   | { t: 'b'; m: ServerMsg[] }
@@ -94,6 +117,12 @@ export type ServerMsg =
   | { t: 'offer'; from: string; item: ItemId }
   | { t: 'gave'; to: string; item: ItemId }
   | { t: 'chat'; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string }
+  | { t: 'contacts'; contacts: Contact[] }
+  | { t: 'outfits'; outfits: Outfit[] }
+  | { t: 'pets'; id: string; pets: PetId[] }
+  /** Where the wheel stopped, and when it can be spun again. `item` or `pet` is set when that was the prize. */
+  | { t: 'spun'; prize: number; coins?: number; item?: ItemId; pet?: PetId; next: number }
+  | { t: 'prize'; game: CarnivalGame; item?: ItemId; pet?: PetId }
   | { t: 'ask'; from: string; kind: LinkKind }
   | { t: 'link'; link: Link }
   | { t: 'unlink'; follower: string }

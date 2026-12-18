@@ -1,0 +1,202 @@
+import {
+  Anim, BENCHES, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, type ServerMsg, type AvatarLook,
+  ferrisCabin, ferrisNext, trackAt, trainAt,
+} from '@winter-fest/shared'
+import { blip } from './audio.ts'
+import { hopOff } from './actions.ts'
+import { send } from './net.ts'
+import { cam, emote, me, serverNow } from './runtime.ts'
+import { collect, get, nextKey, set, toast } from './store.ts'
+
+/**
+ * Sitting on a bench, working out, or riding something. While a seat is taken it says where the
+ * body is, and the usual walking and falling stop. `done` lets go of it; `stay` keeps you on board
+ * when you press jump, for rides high up.
+ */
+export interface Seat {
+  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey'
+  since: number
+  /** Where to be now, or null once it is over. */
+  at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number } | null
+  /** Where you are put down when you get off. */
+  exit: { x: number; z: number }
+  /** Walking off ends it. Rides need jump, and only near the ground. */
+  walkOff: boolean
+}
+export const seat: { on: Seat | null } = { on: null }
+
+function take(s: Omit<Seat, 'since'>) {
+  hopOff()
+  emote.until = 0
+  seat.on = { ...s, since: performance.now() }
+  blip('tap')
+}
+export function leaveSeat(force = false): boolean {
+  const s = seat.on
+  if (!s) return true
+  if (!force && me.pos.y > 1.6) {
+    toast('Hold on until you are back down')
+    return false
+  }
+  seat.on = null
+  me.pos.set(s.exit.x, 0, s.exit.z)
+  return true
+}
+
+const behind = (x: number, z: number, ry: number, d: number) => ({ x: x + Math.sin(ry) * d, z: z + Math.cos(ry) * d })
+export function sitBench(i: number) {
+  const b = BENCHES[i]
+  // Two people fit; the second sits on the other half
+  const side = Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 0.2 ? 0.45 : -0.45
+  const x = b.x + Math.cos(b.ry) * side
+  const z = b.z - Math.sin(b.ry) * side
+  take({ kind: 'bench', walkOff: true, exit: behind(b.x, b.z, b.ry, 1.1), at: () => ({ x, y: 0.42, z, ry: b.ry, anim: Anim.sit }) })
+}
+export function workOut(i: number) {
+  const g = GYM[i]
+  const anim = g.kind === 'bar' ? Anim.pullup : g.kind === 'weights' ? Anim.lift : Anim.pushup
+  const at = behind(g.x, g.z, g.ry, g.kind === 'bar' ? 0 : g.kind === 'weights' ? 0.1 : 0)
+  take({ kind: 'gym', walkOff: true, exit: behind(g.x, g.z, g.ry, 1.3), at: () => ({ x: at.x, y: g.kind === 'bar' ? 0.45 : 0, z: at.z, ry: g.ry, anim }) })
+}
+/** The cabin nearest the bottom, if one is there now. */
+export function boardFerris(): boolean {
+  const next = ferrisNext(serverNow())
+  if (Math.abs(next.ms) > 1600) return false
+  const start = serverNow()
+  take({
+    kind: 'ferris', walkOff: false, exit: { x: FERRIS.board.x + 0.5, z: FERRIS.board.z + 1.5 },
+    at: (now) => {
+      // One full turn, then off at the bottom
+      if (now - start > FERRIS.periodMs + 1500) return null
+      const [x, y, z] = ferrisCabin(next.i, now)
+      return { x: x + 0.35, y: y - 2.05, z, ry: Math.PI / 2, anim: Anim.seat }
+    },
+  })
+  toast('Enjoy the view. Jump to get off at the bottom.')
+  return true
+}
+/** Boards the train while it waits in the station. A couple takes the two seats of one car. */
+export function boardCoaster(): boolean {
+  const t = trainAt(serverNow())
+  if (t.moving || t.leaveIn < 1200) return false
+  const s = get()
+  const n = Math.abs([...s.myId].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % COASTER.cars
+  const start = serverNow()
+  let left = false
+  take({
+    kind: 'coaster', walkOff: false, exit: { x: COASTER.station.x + (n - 1) * 2.4, z: COASTER.station.z - 0.6 },
+    at: (now) => {
+      const at = trainAt(now)
+      // Back in the station after a lap
+      if (now - start > t.leaveIn + 1000 && !at.moving) left = true
+      if (left) return null
+      const { p, ry } = trackAt(at.d - n * COASTER.carGap)
+      const side = -COASTER.seat
+      return { x: p[0] + Math.cos(ry) * side, y: p[1] + 0.32, z: p[2] - Math.sin(ry) * side, ry, anim: Anim.seat }
+    },
+  })
+  toast('Hold on tight!')
+  return true
+}
+export function swingOn(i: number) {
+  const z = SWINGS.seats[i]
+  const start = performance.now()
+  take({
+    kind: 'swing', walkOff: true, exit: { x: SWINGS.x - 2.4, z },
+    at: () => {
+      const t = (performance.now() - start) / 1000
+      const a = Math.sin(t * 2.4) * Math.min(0.75, 0.15 + t * 0.08)
+      return { x: SWINGS.x - Math.sin(a) * SWINGS.len, y: SWINGS.y - Math.cos(a) * SWINGS.len - 0.45, z, ry: -Math.PI / 2, anim: Anim.swing }
+    },
+  })
+}
+export function slideDown() {
+  const start = performance.now()
+  const { top, bottom } = SLIDE
+  take({
+    kind: 'slide', walkOff: false, exit: { x: bottom.x - 0.8, z: bottom.z },
+    at: () => {
+      const t = (performance.now() - start) / 1000
+      if (t > 2.2) return null
+      // A moment on top, then down the chute
+      const k = Math.max(0, Math.min(1, (t - 0.5) / 1.5)) ** 1.4
+      return { x: top.x + (bottom.x - top.x) * k, y: Math.max(0.05, top.y * (1 - k) + 0.05), z: top.z, ry: -Math.PI / 2, anim: k > 0 ? Anim.slide : Anim.idle }
+    },
+  })
+}
+export function monkeyBars() {
+  const start = performance.now()
+  take({
+    kind: 'monkey', walkOff: false, exit: { x: MONKEY.x1 + 0.8, z: MONKEY.z },
+    at: () => {
+      const t = (performance.now() - start) / 1000
+      if (t > 6.5) return null
+      const x = MONKEY.x0 + 0.3 + (MONKEY.x1 - MONKEY.x0 - 0.6) * Math.min(1, t / 6)
+      return { x, y: MONKEY.y - 2.05 + Math.abs(Math.sin(t * 3.2)) * 0.06, z: MONKEY.z, ry: Math.PI / 2, anim: Anim.pullup }
+    },
+  })
+}
+
+/** The wheel stopped. Coins arrive by themselves; a prize goes in the bag. */
+export function spun(m: Extract<ServerMsg, { t: 'spun' }>) {
+  set({ spinAt: m.next })
+  if (m.prize < 0) return toast('The wheel needs a rest. Come back a little later.')
+  set({ spun: { prize: m.prize, coins: m.coins, item: m.item, pet: m.pet, key: nextKey() } })
+  if (m.item) collect(m.item)
+}
+/** Shown once the wheel stops. */
+export function spinText(s: NonNullable<ReturnType<typeof get>['spun']>): string {
+  if (s.coins) return `You won ${s.coins} coins`
+  if (s.pet) return `You won a pet: ${PETS[s.pet].name}`
+  if (s.item) return `You won a ${ITEMS[s.item].name.toLowerCase()}`
+  return SPIN_PRIZES[s.prize].label
+}
+export function won(m: Extract<ServerMsg, { t: 'prize' }>) {
+  blip('good')
+  if (m.item) collect(m.item)
+  set({ won: { item: m.item, pet: m.pet, key: nextKey() } })
+}
+export function startCarnival(game: CarnivalGame) {
+  send({ t: 'carnival', game })
+}
+export function winCarnival(game: CarnivalGame) {
+  send({ t: 'carnivalWin', game })
+}
+
+/** Out with you, or back home. At most three at a time. */
+export function togglePet(id: PetId) {
+  const { pets } = get()
+  const next = pets.includes(id) ? pets.filter((p) => p !== id) : [...pets, id]
+  if (next.length > PET_MAX) return toast(`Up to ${PET_MAX} pets can come along. Send one home first.`)
+  set({ pets: next })
+  send({ t: 'pets', pets: next })
+  blip('tap')
+}
+
+export function toggleContact(tag: string, on: boolean, name?: string) {
+  if (!tag) return
+  send({ t: 'contact', tag, on })
+  toast(on ? `${name ?? 'They'} saved to your contacts` : `${name ?? 'Contact'} removed`)
+}
+
+export function saveOutfit(slot: number, name: string, look: AvatarLook) {
+  if (slot < 0 || slot >= OUTFIT_SLOTS) return
+  send({ t: 'outfit', slot, name, look })
+}
+export function wearOutfit(look: AvatarLook) {
+  const s = get()
+  if (!s.me) return
+  send({ t: 'look', name: s.me.name, look })
+  blip('good')
+}
+
+/** Free things from the store. */
+export function takeFree(item: ItemId) {
+  if (collect(item)) {
+    blip('good')
+    toast(`${ITEMS[item].name} added to your bag`)
+  } else toast('You already have one')
+}
+
+/** Faces the camera at what you are sitting on, so rides look like rides. */
+export const lookAhead = () => { if (seat.on && (seat.on.kind === 'coaster' || seat.on.kind === 'ferris')) cam.pitch = Math.max(cam.pitch, 0.05) }

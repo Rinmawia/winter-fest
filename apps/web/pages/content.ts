@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, SNAP_TTL_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -27,8 +27,8 @@ ${SUPER_TIERS.map((t) => `<tr><td>${t.label}</td><td>${t.seconds} seconds</td><t
 
 const row = (name: string, coins: number) => `<tr><td>${esc(name)}</td><td>${coins} coins</td><td>${rupees(paiseFor(coins))}</td></tr>`
 const items = `<table><thead><tr><th>Item</th><th>Cost</th><th>In rupees</th></tr></thead><tbody>
-${row('Gel Blaster War ticket, one match', WAR.ticket)}
-${(Object.entries(ITEM_PRICE) as [ItemId, number][]).map(([i, c]) => row(`${ITEMS[i].name} (gel blaster)`, c)).join('\n')}
+${(Object.entries(ITEM_PRICE) as [ItemId, number][]).map(([i, c]) => row(`${ITEMS[i].name} (${BLASTERS[i] ? 'gel blaster' : 'ride'})`, c)).join('\n')}
+${PET_IDS.filter((p) => (PETS[p] as PetKind).price).map((p) => row(`${PETS[p].name} (pet)`, (PETS[p] as PetKind).price!)).join('\n')}
 ${SLOTS.flatMap((s) => Object.values(piecesOf(s))).filter((p) => p.price).map((p) => row(p.name, p.price!)).join('\n')}
 </tbody></table>`
 
@@ -38,31 +38,31 @@ export const PAGES: Record<string, Page> = {
     title: 'About Winter Fest',
     lead: 'Winter Fest is an online night concert you walk around in. It runs in the browser, with nothing to install, and you can look around without an account.',
     body: `
-<p>You make an avatar and join other people on a 3D festival ground. There is a stage with a live video stream, a light and drone show, arcade games, a team game with gel blasters, stalls and a wishing tree. You can chat, take in-game photos and hang out with friends.</p>
+<p>You make an avatar and join other people on a 3D festival ground. There is a stage with a live video stream, a light and drone show, arcade games, a team game with gel blasters, stalls, a wishing tree, a park with animals, and a carnival with a ferris wheel, a roller coaster and games. You can chat, take in-game photos and hang out with friends.</p>
 <h2>What is free and what is paid</h2>
-<p>Coming in, watching the stream, chatting, the arcade and most outfits are free. Some outfits and gel blasters, tickets for Gel Blaster War, and super chats cost coins. A super chat is a short message that the drones write across the virtual sky. Coins cost ${coin} each, and players with an ID also get some for free. See <a href="/pricing">pricing</a>.</p>
+<p>Coming in, watching the stream, chatting, the arcade, the carnival, Gel Blaster War and most outfits are free. Some outfits, gel blasters, rides, pets and super chats cost coins. A super chat is a short message that the drones write across the virtual sky. Coins cost ${coin} each, and players with an ID also get some for free. See <a href="/pricing">pricing</a>.</p>
 <h2>Market stalls</h2>
 <p>Businesses can <a href="/business">register</a> in the My stall app on the phone in the game, and show their products at a stall. You deal with them directly. Winter Fest does not take orders or payments for them.</p>
 <h2>What coins are not</h2>
-<p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, and they buy nothing outside Winter Fest. There is no betting here. Gel Blaster War has no coin prize. The only thing the arcade gives is a small number of free coins for a new high score, once a day for each game, and it costs nothing to play.</p>
+<p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, and they buy nothing outside Winter Fest. There is no betting here: nothing that costs coins or money can win coins. A few free activities give a small number of free coins: a new arcade high score, playing a Gel Blaster War match, and the prize wheel. All of them cost nothing to take part in.</p>
 <h2>Who runs it</h2>
 <p>Winter Fest is run by ${who} in India. <a href="/contact">Contact us</a>.</p>`,
   },
   pricing: {
     title: 'Pricing',
-    lead: `Winter Fest is free to enter. Coins cost ${coin} each and pay for outfits, gel blasters, match tickets and super chats.`,
+    lead: `Winter Fest is free to enter. Coins cost ${coin} each and pay for outfits, gel blasters, rides, pets and super chats.`,
     body: `
 <h2>Coin packs</h2>
 ${packs}
 <p>Prices are in Indian rupees and are the full amount you pay. Each pack is a one-time purchase. There are no subscriptions and nothing renews by itself.</p>
-<h2>Outfits, blasters and tickets</h2>
+<h2>Outfits, blasters, rides and pets</h2>
 ${items}
-<p>Outfits and blasters are yours for good and stay in your wallet. They are digital and only exist inside Winter Fest. A ticket is charged when the match starts.</p>
+<p>Outfits, blasters, rides and pets are yours for good and stay in your wallet. They are digital and only exist inside Winter Fest. Gel Blaster War is free to play.</p>
 <h2>Super chats</h2>
 ${supers}
 <p>A super chat is a message of up to 48 characters, written by the drone show and shown on the ad screen beside the stage while it flies. If others are waiting, yours flies after theirs.</p>
 <h2>Free coins</h2>
-<p>With an ID and a confirmed email you get ${REWARDS.signup} coins once, ${REWARDS.daily} coins a day for coming by, and ${REWARDS.record} coins for a new high score in an arcade game, once a day for each game. We may change or end these offers.</p>
+<p>With an ID and a confirmed email you get ${REWARDS.signup} coins once, ${REWARDS.daily} coins a day for coming by, ${REWARDS.record} coins for a new high score in an arcade game, once a day for each game, ${WAR.lose} to ${WAR.win + WAR.best} coins for playing a Gel Blaster War match, up to ${WAR.perDay} matches a day, and one free spin of the prize wheel every ${SPIN_MS / 3_600_000} hours. We may change or end these offers.</p>
 <h2>How to buy</h2>
 <ol><li><a href="/">Enter the fest</a>, create an ID and confirm your email.</li><li>Tap the coin button, pick a pack, and pay the amount by UPI to <code>${esc(UPI.id)}</code> (${esc(UPI.payee)}).</li><li>Send the payment screenshot and your top-up code to ${esc(UPI.phone)} on WhatsApp.</li><li>We check the payment and add the coins. See <a href="/delivery">delivery</a>.</li></ol>`,
   },
@@ -92,8 +92,8 @@ ${supers}
 <li>One coin costs ${coin}. Current packs are on the <a href="/pricing">pricing page</a>.</li>
 <li>Coins are a limited right to use paid features inside Winter Fest. They are not money, a deposit, a prepaid payment instrument or a virtual currency you can trade.</li>
 <li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
-<li>Free coins for signing up, daily visits and high scores are a gift. They work like other coins, have no cash value and are never refunded in money. Do not use several accounts or cheat to collect them; we may take such coins back.</li>
-<li>Gel Blaster War tickets pay for taking part in one match. There is no prize in coins or money. If the match ends in the first 45 seconds because the other team left, you get the ticket back.</li>
+<li>Free coins for signing up, daily visits, high scores, Gel Blaster War matches and the prize wheel are a gift. They work like other coins, have no cash value and are never refunded in money. Do not use several accounts or cheat to collect them; we may take such coins back.</li>
+<li>Gel Blaster War, the carnival games and the prize wheel are free. Nothing paid is needed to take part, and what they give has no cash value.</li>
 <li>You need an ID with a confirmed email to buy coins. Coins and items are tied to that ID. As a guest they are tied to your browser, and are lost if you clear its cookies.</li>
 </ul>
 <h2>Your ID</h2>
@@ -164,7 +164,7 @@ ${supers}
 <li><b>A super chat that never flew</b> because of a fault on our side. We return the coins.</li>
 </ul>
 <h2>What we do not refund</h2>
-<p>Free coins, coins already spent on outfits, blasters, match tickets or a super chat that was shown, and super chats we took down because they broke the <a href="/terms">terms</a>.</p>
+<p>Free coins, coins already spent on outfits, blasters, rides, pets or a super chat that was shown, and super chats we took down because they broke the <a href="/terms">terms</a>.</p>
 <h2>Cancelling</h2>
 <p>You can close the top-up at any time before paying, and you will not be charged. A super chat starts or joins the queue as soon as you send it, so it cannot be cancelled afterwards. Nothing renews, so there is no subscription to cancel.</p>
 <h2>How to ask</h2>

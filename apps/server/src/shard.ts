@@ -222,7 +222,7 @@ export class Shard extends DurableObject<Env> {
     this.roster.set(n, e)
     this.numbers.set(id, n)
     const v = new DataView(new ArrayBuffer(POS_BYTES))
-    packPos(v, 0, [e[6], e[7], e[8], e[9], e[10]])
+    packPos(v, 0, [e[8], e[9], e[10], e[11], e[12]])
     this.put(n, v, 0)
   }
 
@@ -260,7 +260,7 @@ export class Shard extends DurableObject<Env> {
     c.x = this.xz[n * 2]
     c.z = this.xz[n * 2 + 1]
     this.mine.add(n)
-    const all = [...this.roster.values()].map((e) => JSON.stringify([...e.slice(0, 6), ...unpackPos(this.pos, e[0] * POS_BYTES)]))
+    const all = [...this.roster.values()].map((e) => JSON.stringify([...e.slice(0, 8), ...unpackPos(this.pos, e[0] * POS_BYTES)]))
     this.send(c, `{"t":"welcome","players":[${all.join()}],${json.slice(1)}`)
   }
   /** News for everyone waits for the next frame, so each player gets it in one message. */
@@ -274,12 +274,12 @@ export class Shard extends DurableObject<Env> {
       this.mine.delete(e[0])
       this.up.moves.delete(e[0])
     } else if (m.t === 'look' && e) {
-      e[2] = m.name
-      e[3] = m.look
+      e[3] = m.name
+      e[4] = m.look
     } else if (m.t === 'hold' && e) {
-      e[4] = m.item
-      e[5] = m.phone
-    }
+      e[5] = m.item
+      e[6] = m.phone
+    } else if (m.t === 'pets' && e) e[7] = m.pets.join(',')
     this.news.push({ json, not })
   }
 

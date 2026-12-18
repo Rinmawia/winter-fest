@@ -1,15 +1,21 @@
 /**
  * The festival ground, in metres, drawn from the layout plan: one unit there is 5.5 cm here. +z is
  * south, where players arrive, and the front edge of the stage is at z = 4. Positions travel as
- * small numbers, so everything has to stay between -80 and 83, see packPos.
+ * small numbers, so x has to stay between -160 and 61 and z between -80 and 83, see packPos. The park
+ * and the carnival are west of the festival, see park.ts.
  */
+import { BENCHES, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, FOUNTAIN, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
+
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
-export const GROUND: Rect = { x0: -58, x1: 58, z0: -8.5, z1: 81 }
-/** Gel Blaster War is played behind the stage. The only way in is a ticket. */
+/** The festival itself. */
+export const FEST: Rect = { x0: -58, x1: 58, z0: -8.5, z1: 81 }
+/** Festival, park and carnival together. */
+export const GROUND: Rect = { x0: -156, x1: 58, z0: -8.5, z1: 81 }
+/** Gel Blaster War is played behind the stage. The only way in is through the counter at the arcade. */
 export const ARENA: Rect = { x0: -25, x1: 25, z0: -66, z1: -30 }
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
 export const inArena = (z: number) => z < -20
-/** Anywhere a player can be. */
+/** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
 export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(ARENA, x, z, 1)
 
 export const PLAYER_R = 0.4
@@ -42,26 +48,27 @@ export const STALLS = [
   ...[-28.3, -18.9, -9.4, 9.4, 18.9, 28.3].map((x) => at(x, 47.1, 0)),
   ...rows.map((z) => at(-52.1, z, EAST)), ...rows.map((z) => at(52.1, z, WEST)),
 ]
-export type BoothId = 'daily' | 'topup' | 'blasters' | 'outfits'
+export type BoothId = 'store' | 'recharge' | 'spin'
 /** Rewards and recharge station, in the bottom right corner. */
 export const BOOTHS: { id: BoothId; name: string; x: number; z: number; ry: number }[] = [
-  { id: 'daily', name: 'Daily coins', x: 41.9, z: 75, ry: Math.PI },
-  { id: 'topup', name: 'Top up', x: 52.1, z: 75, ry: Math.PI },
-  { id: 'blasters', name: 'Blaster shop', x: 52.6, z: 65.8, ry: WEST },
-  { id: 'outfits', name: 'Outfits', x: 52.6, z: 56.9, ry: WEST },
+  { id: 'recharge', name: 'Recharge', x: 52.6, z: 56.9, ry: WEST },
+  { id: 'store', name: 'Store', x: 52.6, z: 65.8, ry: WEST },
+  { id: 'spin', name: 'Spin the wheel', x: 41.9, z: 75, ry: Math.PI },
 ]
 /** Three walls around an open front that looks north. */
 export const PHOTO = { x0: -30.3, x1: 3.1, z0: 60.3, z1: 78, wall: 1, h: 5 }
 export const ARCADE = { x0: 5.2, x1: 36.7, z0: 69.4, z1: 78 }
 /** Cabinets in the arcade, facing north. Index matches GAMES. */
 export const CABINETS = [9.2, 14.8, 20.4].map((x) => at(x, 75.2, Math.PI))
-/** Where tickets for Gel Blaster War are sold. */
+/** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
-export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground' }
+export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival'
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Snowpine Park', carnival: 'Carnival' }
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
+  if (x < CARNIVAL.x1) return 'carnival'
+  if (x < PARK.x1) return 'park'
   if (inside(PIT, x, z)) return 'pit'
   if (Math.hypot(x - TREE.x, z - TREE.z) < TREE.ring + 1) return 'christmas'
   if (inside(PHOTO, x, z, 0.5)) return 'photo'
@@ -115,13 +122,50 @@ export const BOXES: Box[] = [
   { x0: TICKETS.x - 4.5, x1: TICKETS.x + 4.5, z0: TICKETS.z - 0.6, z1: ARCADE.z1, top: 1.2 },
   { x0: ARCADE.x0, x1: ARCADE.x1, z0: 77.4, z1: ARCADE.z1, top: 5.5 },
   ...COVERS,
+  // A hedge between the festival and the park, and another before the carnival, each with gates
+  ...hedge(FEST.x0, GATES.fest), ...hedge(PARK.x0, GATES.carnival),
+  ...BENCHES.map((b) => around(b.x, b.z, b.ry, 1.1, 0.35, 0.9)),
+  ...GYM.filter((g) => g.kind !== 'mat').map((g) => around(g.x, g.z, g.ry, g.kind === 'bar' ? 1.2 : 1.1, 0.3, 2.4)),
+  ...GAME_BOOTHS.map((b) => ({ x0: b.x - BOOTH_HALF.x, x1: b.x + BOOTH_HALF.x, z0: b.z - BOOTH_HALF.z, z1: b.z + BOOTH_HALF.z, top: 4 })),
+  { ...SHOPS, top: 6 },
+  // The kids' area: fence on three sides, open to the west
+  { x0: KIDS.x0, x1: KIDS.x1, z0: KIDS.z0 - 0.15, z1: KIDS.z0 + 0.15, top: 0.9 }, { x0: KIDS.x0, x1: KIDS.x1, z0: KIDS.z1 - 0.15, z1: KIDS.z1 + 0.15, top: 0.9 },
+  { x0: KIDS.x1 - 0.15, x1: KIDS.x1 + 0.15, z0: KIDS.z0, z1: KIDS.z1, top: 0.9 },
+  { x0: SWINGS.x - 0.25, x1: SWINGS.x + 0.25, z0: SWINGS.seats[0] - 1.6, z1: SWINGS.seats[0] - 1.2, top: 3 }, { x0: SWINGS.x - 0.25, x1: SWINGS.x + 0.25, z0: SWINGS.seats[2] + 1.2, z1: SWINGS.seats[2] + 1.6, top: 3 },
+  { x0: SLIDE.top.x - 0.9, x1: SLIDE.top.x + 0.9, z0: SLIDE.top.z - 0.9, z1: SLIDE.top.z + 0.9, top: 3.4 },
+  ...[MONKEY.x0, MONKEY.x1].map((x) => ({ x0: x - 0.2, x1: x + 0.2, z0: MONKEY.z - 0.7, z1: MONKEY.z + 0.7, top: 2.4 })),
+  // Under the roller coaster, behind its fence, and the track through the station
+  { x0: -153.5, x1: -106, z0: 58.4, z1: 79.5, top: 1.2 },
+  { x0: -147, x1: -118, z0: 54.6, z1: 56.6, top: 0.7 },
 ]
+/** A thin wall along x, except in the gaps. */
+function hedge(x: number, gaps: readonly (readonly [number, number])[]): Box[] {
+  const out: Box[] = []
+  let z = GROUND.z0
+  for (const [a, b] of [...gaps, [GROUND.z1, GROUND.z1]]) {
+    if (a > z) out.push({ x0: x - 0.5, x1: x + 0.5, z0: z, z1: a, top: 1.3 })
+    z = b
+  }
+  return out
+}
+/** A box `w` wide and `d` deep, turned by `ry`, as the square that holds it. */
+function around(x: number, z: number, ry: number, w: number, d: number, top: number): Box {
+  const c = Math.abs(Math.cos(ry))
+  const s = Math.abs(Math.sin(ry))
+  const hx = (w * c + d * s) / 2
+  const hz = (w * s + d * c) / 2
+  return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top }
+}
 export const DISCS: Disc[] = [
   { x: TREE.x, z: TREE.z, r: TREE.r, top: 18 },
   { x: TREE.x - 7.5, z: TREE.z - 5.5, r: 0.9, top: 2.4 }, // snowman
   { x: WISH_BOARD.x, z: WISH_BOARD.z, r: 1, top: 3 },
   // Feet of the arch, and the light towers
   ...[[-20.8, 5], [20.8, 5], [-32.4, 22], [32.4, 22]].map(([x, z]) => ({ x, z, r: 0.5, top: 9 })),
+  ...PARK_TREES.map((t) => ({ x: t.x, z: t.z, r: TRUNK_R, top: t.h })),
+  { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r, top: 0.8 },
+  // Legs of the ferris wheel
+  ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * 2.2, z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
 ]
 
 const rampHeight = (z: number) => STAGE.h * Math.min(1, Math.max(0, (RAMP.z1 - z) / (RAMP.z1 - RAMP.z0)))
@@ -181,6 +225,10 @@ export function collide(p: Body, r = PLAYER_R): void {
 /** A place somebody might wander to: mostly the pit, otherwise something to look at. */
 export function spot(rnd: () => number, pit = 0.6): { x: number; z: number } {
   if (rnd() < pit) return { x: (rnd() - 0.5) * 46, z: 16 + rnd() * 25 }
+  if (rnd() < 0.15) {
+    const c = CLEARINGS[Math.floor(rnd() * CLEARINGS.length)]
+    return { x: c.x + (rnd() - 0.5) * c.r, z: c.z + (rnd() - 0.5) * c.r }
+  }
   const all = [...STALLS, ...BOOTHS, ...CABINETS, TICKETS]
   const p = before(all[Math.floor(rnd() * all.length)], STALL_HALF + 1 + rnd() * 2)
   return rnd() < 0.25 ? { x: -13.6 + (rnd() - 0.5) * 24, z: 64 + rnd() * 10 } : { x: p.x + (rnd() - 0.5) * 4, z: p.z + (rnd() - 0.5) * 2 }

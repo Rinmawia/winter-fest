@@ -30,7 +30,7 @@ const AT: Record<Limb, [number, number, number]> = {
   torso: [0, 0, 0], head: [0, JOINT.neck, 0], armL: [JOINT.shoulderX, JOINT.shoulder, 0], armR: [-JOINT.shoulderX, JOINT.shoulder, 0], legL: [JOINT.hipX, JOINT.hip, 0], legR: [-JOINT.hipX, JOINT.hip, 0],
 }
 /** Where the camera looks on a head: middle and half height. */
-const VIEW: Partial<Record<Slot, [number, number]>> = { face: [1.49, 0.2], brows: [1.56, 0.11], eyes: [1.5, 0.12], lips: [1.425, 0.1] }
+const VIEW: Partial<Record<Slot, [number, number]>> = { face: [1.49, 0.2], brows: [1.56, 0.11], eyes: [1.5, 0.12], lips: [1.425, 0.1], beard: [1.4, 0.17] }
 
 function shoot(geo: Record<Limb, THREE.BufferGeometry | null>, face: AvatarLook | null, view: [number, number] | null, yaw: number) {
   const { r, scene, cam, body } = kit()
@@ -43,7 +43,7 @@ function shoot(geo: Record<Limb, THREE.BufferGeometry | null>, face: AvatarLook 
     body.add(m)
   }
   if (face) {
-    const m = new THREE.Mesh(OPEN, faceOf(face))
+    const m = new THREE.Mesh(OPEN[face.head], faceOf(face))
     m.position.y = JOINT.neck
     body.add(m)
   }
@@ -97,11 +97,11 @@ function ask(key: string, to: HTMLCanvasElement, make: () => void) {
   if (!busy) { busy = true; requestAnimationFrame(pump) }
 }
 
-const ON_HEAD: Slot[] = ['face', 'brows', 'eyes', 'lips', 'hair', 'hat', 'glasses', 'ears']
+const ON_HEAD: Slot[] = ['face', 'brows', 'eyes', 'lips', 'hair', 'beard', 'hat', 'glasses', 'ears']
 /** One piece in its color, on a bare head where it needs one. */
 export function drawPiece(to: HTMLCanvasElement, slot: Slot, id: string, look: AvatarLook) {
   const head = ON_HEAD.includes(slot)
-  const key = [slot, id, look.colors[slot], look.build, ...(head ? [look.skin, look.eyes, look.brows, look.lips, look.colors.eyes, look.colors.lips, look.colors.hair] : [])].join()
+  const key = [slot, id, look.colors[slot], look.wide, look.head, ...(head ? [look.skin, look.eyes, look.brows, look.lips, look.colors.eyes, look.colors.lips, look.colors.hair] : [])].join()
   ask(key, to, () => {
     const geo = alone(slot, id, look)
     shoot(geo, head ? { ...look, [slot]: id } : null, VIEW[slot] ?? null, slot === 'ears' ? 0.9 : slot === 'back' || slot === 'bag' ? Math.PI - 0.4 : VIEW[slot] ? 0 : 0.35)

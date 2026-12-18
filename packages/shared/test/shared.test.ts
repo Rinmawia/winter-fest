@@ -62,11 +62,12 @@ test('every stall, booth and game can be reached, and nothing sticks out of the 
   }
   for (const b of BOXES) for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z1]]) assert.ok(inWorld(x, z), JSON.stringify(b))
   for (let i = 0; i < 500; i++) { const s = spot(Math.random); assert.ok(inWorld(s.x, s.z)) }
-  for (const r of [GROUND, ARENA]) assert.ok(r.x0 > -80 && r.z0 > -80 && r.x1 < 83 && r.z1 < 83)
+  // The park and carnival stretch west, as far as positions can be packed
+  for (const r of [GROUND, ARENA]) assert.ok(r.x0 >= -160 && r.z0 > -80 && r.x1 < 61 && r.z1 < 83, JSON.stringify(r))
 })
 test('positions, throws and looks survive the trip', () => {
   const v = new DataView(new ArrayBuffer(20))
-  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1]] as Pos[]) {
+  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [-150.2, 2, 40, 0, 0]] as Pos[]) {
     packPos(v, 3, p)
     const q = unpackPos(v, 3)
     assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= 0.02 && Math.abs(p[2] - q[2]) <= 0.011, `${p} ${q}`)

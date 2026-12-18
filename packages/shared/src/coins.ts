@@ -3,7 +3,7 @@
  * other players or cashed out. Some are given away, see REWARDS, but nobody pays to play for them. Razorpay's terms rule out credits that can be
  * monetized, resold or leave the virtual world, so keep it that way.
  */
-export const COIN_PAISE = 69
+export const COIN_PAISE = 49
 
 /** Multiples of 100 coins keep every price in whole rupees. */
 export const COIN_PACKS = [
@@ -19,6 +19,19 @@ export const rupees = (paise: number) => `₹${paise % 100 ? (paise / 100).toFix
 
 /** Free coins, for players with an account. Daily ones turn over at midnight in India. */
 export const REWARDS = { signup: 100, daily: 100, record: 100 } as const
+/** A free spin of the wheel at the rewards corner, this often. */
+export const SPIN_MS = 4 * 60 * 60 * 1000
+/** What the wheel can land on, by weight. Coins, a carnival prize, or now and then a prize pet. */
+export const SPIN_PRIZES = [
+  { kind: 'coins', coins: 10, weight: 30, label: '10 coins', color: '#ffd166' },
+  { kind: 'item', weight: 20, label: 'A prize', color: '#ff5d8f' },
+  { kind: 'coins', coins: 25, weight: 20, label: '25 coins', color: '#5fd3ff' },
+  { kind: 'coins', coins: 5, weight: 14, label: '5 coins', color: '#8a7bff' },
+  { kind: 'coins', coins: 50, weight: 9, label: '50 coins', color: '#5ff0b0' },
+  { kind: 'pet', weight: 4, label: 'A pet', color: '#ff8f3d' },
+  { kind: 'coins', coins: 100, weight: 3, label: '100 coins', color: '#f2bf2f' },
+] as const
+export type SpinPrize = (typeof SPIN_PRIZES)[number]
 export const indiaDay = (now: number) => Math.floor((now + 5.5 * 3_600_000) / 86_400_000)
 
 /**

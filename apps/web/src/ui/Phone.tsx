@@ -1,4 +1,4 @@
-import { ARCADE, BOOTHS, CATWALK, GROUND, PHOTO, PIT, RAMP, STAGE, STALLS, TREE, ZONE_NAMES, inArena } from '@winter-fest/shared'
+import { ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, TREE, ZONE_NAMES, inArena } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { EMOTES, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
@@ -12,6 +12,7 @@ import { Face } from './Face.tsx'
 import { BagItems } from './Hud.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { Camera, Snaps } from './Snap.tsx'
+import { ContactsApp, OutfitsApp, PetsApp } from './Fun.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 // These bring the Supabase client with them, which most players never need
@@ -27,7 +28,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'outfits' ? <OutfitsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -81,8 +82,11 @@ function Home() {
         <App n="map" label="Map" onClick={() => go('map')} />
         <App n="sky" label="Super chat" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
         <App n="coin" label="Coins" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
-        <App n="hanger" label="Avatar" onClick={() => set({ phone: null, editing: true })} />
-        <App n="shop" label="Shop" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'outfits' } })} />
+        <App n="pencil" label="Avatar" onClick={() => set({ phone: null, editing: true })} />
+        <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
+        <App n="contacts" label="Contacts" onClick={() => go('contacts')} />
+        <App n="hanger" label="Outfits" onClick={() => go('outfits')} />
+        <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
         <App n="gear" label="Settings" onClick={() => go('settings')} />
         <App n="bag" label="Bag" onClick={() => go('bag')} />
@@ -178,7 +182,7 @@ function MapApp() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!
-    const k = 7
+    const k = 6
     const m = 14
     c.width = (GROUND.x1 - GROUND.x0) * k + m * 2
     c.height = (GROUND.z1 - GROUND.z0) * k + m * 2
@@ -199,7 +203,24 @@ function MapApp() {
       for (const s of STALLS) box(s.x - 2.6, s.z - 2.6, s.x + 2.6, s.z + 2.6, '#f6ead2', 6)
       for (const s of BOOTHS) box(s.x - 2.8, s.z - 2.8, s.x + 2.8, s.z + 2.8, '#f2bf2f', 6)
       dot(TREE.x, TREE.z, 34, '#4fc06a')
-      label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Shop', 39, 65.5, 26); label('Entrance', 0, 56, 26)
+      // The park: a darker wood with paths and clearings
+      box(PARK.x0, PARK.z0, PARK.x1, PARK.z1, '#0f3a30', 0)
+      g.strokeStyle = '#a8a294'
+      g.lineWidth = PATH_W * k
+      g.lineCap = 'round'
+      for (const line of PATHS) { g.beginPath(); line.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke() }
+      for (const c of CLEARINGS) dot(c.x, c.z, c.r * k, '#2c6a55')
+      // The carnival
+      box(CARNIVAL.x0, CARNIVAL.z0, CARNIVAL.x1, CARNIVAL.z1, '#3a2a4a', 0)
+      for (const b of GAME_BOOTHS) box(b.x - 3.6, b.z - 2.6, b.x + 3.6, b.z + 2.6, '#ff5d8f', 6)
+      box(SHOPS.x0, SHOPS.z0, SHOPS.x1, SHOPS.z1, '#c8417a')
+      box(KIDS.x0, KIDS.z0, KIDS.x1, KIDS.z1, '#2f8f5f')
+      g.strokeStyle = '#8a3b6b'; g.lineWidth = 10
+      g.beginPath(); g.moveTo(X(FERRIS.x), Z(FERRIS.z - FERRIS.r)); g.lineTo(X(FERRIS.x), Z(FERRIS.z + FERRIS.r)); g.stroke()
+      box(-153.5, 58.4, -106, 79.5, '#2c4f7a')
+      label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Store', 39, 65.5, 26); label('Entrance', 0, 56, 26)
+      label('Snowpine Park', (PARK.x0 + PARK.x1) / 2, 26, 32); label('Open gym', -82, 41, 24); label('Fountain', -74, 76, 24)
+      label('Games', -130, 4, 28); label('Shops', (SHOPS.x0 + SHOPS.x1) / 2, (SHOPS.z0 + SHOPS.z1) / 2, 24); label('Ferris wheel', FERRIS.x, FERRIS.z + 14, 24); label('Kids', (KIDS.x0 + KIDS.x1) / 2, (KIDS.z0 + KIDS.z1) / 2, 26); label('Roller coaster', -130, 68, 28); label('Station', COASTER.station.x, COASTER.station.z - 3, 20)
       for (const e of ents.values()) if (!inArena(e.pos.z)) dot(e.pos.x, e.pos.z, 5, '#bfe6d8')
       dot(me.pos.x, me.pos.z, 14, '#ffffff')
       dot(me.pos.x, me.pos.z, 9, '#c83313')
@@ -208,7 +229,7 @@ function MapApp() {
     const t = setInterval(draw, 250)
     return () => clearInterval(t)
   }, [])
-  return <><Bar title="Map" /><canvas ref={ref} className="map" /><p className="hint">You are the red dot. Cream squares are stalls, gold ones are for coins and the shop.</p></>
+  return <><Bar title="Map" /><canvas ref={ref} className="map" /><p className="hint">You are the red dot. Cream squares are stalls, gold ones are the store, recharge and spin wheel. The park and carnival are to the west.</p></>
 }
 
 function Pick<T extends string>({ label, all, now, pick, name }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string }) {
@@ -222,10 +243,14 @@ function Settings() {
   const login = useStore((s) => s.login)
   const blocked = useStore((s) => s.blocked)
   const players = useStore((s) => s.players)
+  const names = useStore((s) => s.names)
+  const colorContacts = useStore((s) => s.colorContacts)
   return (
     <>
       <Bar title="Settings" />
       <div className="settings">
+        <label className="toggle"><span><b>Show names over heads</b><small>Names stay on in Gel Blaster War, in team colors.</small></span><input type="checkbox" checked={names} onChange={(e) => { set({ names: e.target.checked }); saveLocal('names', e.target.checked) }} /></label>
+        <label className="toggle"><span><b>Color names for contacts</b><small>People you saved get a colorful name. Everyone else stays white.</small></span><input type="checkbox" checked={colorContacts} onChange={(e) => { set({ colorContacts: e.target.checked }); saveLocal('colorContacts', e.target.checked) }} /></label>
         <label className="field"><span>Volume {volume}%</span>
           <input type="range" min={0} max={100} value={volume} onChange={(e) => { const v = Number(e.target.value); set({ volume: v }); setMaster(v); saveLocal('volume', v) }} />
         </label>
