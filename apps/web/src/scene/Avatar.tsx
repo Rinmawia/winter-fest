@@ -18,6 +18,7 @@ const DANCE_SET = new Set(DANCES)
 /** Where the selfie lens is, from the feet, is wherever CameraRig puts it: see selfieHold. */
 const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
 const lens = new THREE.Vector3()
+const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
 export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number }) {
@@ -146,12 +147,28 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
       else if (pose.hold === 'scooter') { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
       else p[1] = -1.1 + p[1] * 0.2
     }
+    let reachTo = BODY.arm
+    let reachArm: 'L' | 'R' | null = null
     // Piggyback: the carrier's hands hold the knees behind, the rider's arms go round the shoulders
     if (pose.link === 'carrier') { p[0] = p[1] = 0.62; p[2] = 0.42; p[3] = -0.42; p[12] = 0.14 }
     else if (pose.link === 'carried') p = [-1.62, -1.62, -0.62, 0.62, -1.25, -1.25, 0, 0, 0.12, 0, 0, 0.42, 0.1]
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
-    else if (pose.link === 'handL') { p[0] = -0.18; p[2] = 0.42 }
-    else if (pose.link === 'handR') { p[1] = -0.18; p[3] = -0.42 }
+    else if (pose.link === 'handL' || pose.link === 'handR') {
+      const left = pose.link === 'handL'
+      const arm = left ? armL.current : armR.current
+      if (pose.grip && body.current.parent) {
+        // Aim the arm at the spot where the two hands meet, so they touch whatever each one's size
+        body.current.updateWorldMatrix(true, false)
+        body.current.worldToLocal(grip.copy(pose.grip)).sub(arm.position)
+        const len = grip.length()
+        grip.divideScalar(len || 1)
+        p[left ? 0 : 1] = Math.atan2(-grip.z, -grip.y)
+        p[left ? 2 : 3] = Math.asin(Math.max(-1, Math.min(1, grip.x)))
+        reachTo = Math.max(0.85, Math.min(1.35, len / -JOINT.hand))
+        reachArm = left ? 'L' : 'R'
+      } else if (left) { p[0] = -0.18; p[2] = 0.42 }
+      else { p[1] = -0.18; p[3] = -0.42 }
+    }
     const since = performance.now() - pose.kick
     if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
     const recoil = Math.max(0, 1 - (performance.now() - pose.shot) / 110)
@@ -184,6 +201,9 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     // A little squash on landing
     const squash = Math.max(0, 1 - (performance.now() - pose.land) / 180)
     body.current.scale.set(1 + squash * 0.05, 1 - squash * 0.09, 1 + squash * 0.05)
+    // A held hand stretches the arm a little when the other one is far or tall
+    const lb = bulkOf(look.wide) ** 0.75
+    armL.current.scale.y = reachArm === 'L' ? reachTo : BODY.arm
     // In your own selfie the arm reaches all the way to the lens
     if (pose.hidePhone && selfieHold.reach) {
       const k = sizeOf(look.tall)
@@ -196,7 +216,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
       armR.current.rotation.set(Math.atan2(-lens.z, -lens.y), 0, Math.asin(Math.max(-1, Math.min(1, lens.x))))
       const reach = len / (-JOINT.hand + 0.03)
       armR.current.scale.set(BODY.limb * 0.9, reach, BODY.limb * 0.9)
-    } else { const lb = bulkOf(look.wide) ** 0.75; armR.current.scale.set(BODY.limb * lb, BODY.arm, BODY.limb * lb) }
+    } else armR.current.scale.set(BODY.limb * lb, reachArm === 'R' ? reachTo : BODY.arm, BODY.limb * lb)
     bar.current.visible = a === Anim.lift
     if (a === Anim.lift) bar.current.position.set(0, JOINT.shoulder - Math.cos(armL.current.rotation.x) * 0.52 * BODY.arm, -Math.sin(armL.current.rotation.x) * 0.52 * BODY.arm)
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'

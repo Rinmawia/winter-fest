@@ -17,6 +17,8 @@ import { Crowd } from './Crowd.tsx'
 import { shotOf } from './feed.ts'
 import { FONT, makeCanvas, shadowTex, wrap } from './prims.tsx'
 
+/** Where each pair's hands meet, by follower, kept so no vector is made every frame. */
+const grips = new Map<string, THREE.Vector3>()
 let vy = 0
 let grounded = true
 /** Jumping feels best when it forgives a press a moment early, or a moment after walking off an edge. */
@@ -171,8 +173,10 @@ function Simulation() {
     for (const e of ents.values()) {
       glide(e, now)
       e.pose.link = null
+      e.pose.grip = null
     }
     me.pose.link = null
+    me.pose.grip = null
     const byId = (id: string): Ent | undefined => (id === myId ? me : ents.get(id))
     for (const l of links) {
       const a = byId(l.leader)
@@ -203,6 +207,14 @@ function Simulation() {
         b.pos.set(a.pos.x + cos * gap * swap, a.pos.y, a.pos.z - sin * gap * swap)
         a.pose.link = swap > 0 ? 'handL' : 'handR'
         b.pose.link = swap > 0 ? 'handR' : 'handL'
+        // The hands meet between them, nearer the smaller one, at a height both arms can reach
+        const kb = sizeOf(players[b.id]?.look.tall)
+        const share = k / (k + kb)
+        let g = grips.get(b.id)
+        if (!g) grips.set(b.id, (g = new THREE.Vector3()))
+        a.pose.grip = g
+        g.set(a.pos.x + cos * gap * swap * share + sin * 0.1, a.pos.y + 0.72 * Math.min(k, kb) + 0.08 * Math.abs(k - kb), a.pos.z - sin * gap * swap * share + cos * 0.1)
+        b.pose.grip = g
         b.anim = a.anim
       }
       b.ry = a.ry
