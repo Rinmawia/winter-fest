@@ -7,7 +7,7 @@ import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
 import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
-import { get, named, set, toast, useStore } from '../lib/store.ts'
+import { get, isContact, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { usePeople } from './people.tsx'
@@ -118,6 +118,7 @@ export function Snaps() {
   const seen = useStore((s) => s.seenSnaps)
   const freshReplies = useStore((s) => s.freshReplies)
   const hidden = useStore((s) => s.hiddenSnaps)
+  const contacts = useStore((s) => s.contacts)
   const mine = useStore((s) => s.me!)
   const [open, setOpen] = useState<SnapMeta[] | null>(null)
   if (open) return <Viewer list={open} onClose={() => setOpen(null)} />
@@ -127,8 +128,19 @@ export function Snaps() {
   const by = new Map<string, SnapMeta[]>()
   for (const s of live) if (s.everyone && !s.mine) by.set(s.from, [...(by.get(s.from) ?? []), s])
   const stories = [...by.values()].reverse().sort((a, b) => Number(b.some(isNew)) - Number(a.some(isNew)))
+  // Contacts' stories get the first row, everyone else's the public row
+  const friend = (name: string) => contacts.some((c) => c.name === name) || isContact({ contacts }, named(name)?.tag)
+  const friends = stories.filter((l) => friend(l[0].from))
+  const others = stories.filter((l) => !friend(l[0].from))
   const own = live.filter((s) => s.mine && s.everyone)
-  const direct = live.filter((s) => !s.everyone).reverse()
+  // One thread per person: everything you sent each other, oldest first, newest thread on top
+  const threads = new Map<string, SnapMeta[]>()
+  for (const s of live) {
+    if (s.everyone) continue
+    for (const who of s.mine ? s.mine.to.split(', ').filter(Boolean) : [s.from]) threads.set(who, [...(threads.get(who) ?? []), s])
+  }
+  const direct = [...threads.entries()].sort((a, b) => b[1][b[1].length - 1].ts - a[1][a[1].length - 1].ts)
+  const story = (l: SnapMeta[]) => <li key={l[0].from}><button onClick={() => setOpen([...l.filter(isNew), ...l.filter((s) => !isNew(s))])}><span className={l.some(isNew) ? 'ring' : 'ring seen'}><Face name={l[0].from} size={54} /></span>{l[0].from}</button></li>
   const answered = own.some((s) => freshReplies.includes(s.id))
   const views = live.reduce((n, s) => n + (s.mine?.views ?? 0), 0)
   return (
@@ -140,22 +152,32 @@ export function Snaps() {
       </header>
       <div className="snaps">
         <div className="me-card"><Face name={mine.name} size={48} /><p><b>{mine.name}</b><small>{live.filter((s) => s.mine).length} sent today, {people(views)}</small></p></div>
-        <h3>Stories</h3>
+        <h3>Contacts</h3>
         <ul className="stories">
           <li><button onClick={() => (own.length ? setOpen([...own.filter((s) => freshReplies.includes(s.id)), ...own.filter((s) => !freshReplies.includes(s.id))]) : set({ phone: 'camera', chatTo: null }))}><span className={answered ? 'ring' : own.length ? 'ring seen' : 'ring add'}><Face name={mine.name} size={54} />{!own.length && <em>+</em>}</span>{answered ? 'New reply' : own.length ? 'Your story' : 'Add story'}</button></li>
-          {stories.map((l) => <li key={l[0].from}><button onClick={() => setOpen([...l.filter(isNew), ...l.filter((s) => !isNew(s))])}><span className={l.some(isNew) ? 'ring' : 'ring seen'}><Face name={l[0].from} size={54} /></span>{l[0].from}</button></li>)}
+          {friends.map(story)}
+        </ul>
+        <h3>Public snaps</h3>
+        <ul className="stories">
+          {!others.length && <li className="empty">Stories from everyone else at the fest show up here.</li>}
+          {others.map(story)}
         </ul>
         <h3>Direct snaps</h3>
         <ul className="directs">
           {!direct.length && <li className="empty">Snaps sent only to you show up here. Everything disappears after 24 hours.</li>}
-          {direct.map((s) => (
-            <li key={s.id}>
-              <button onClick={() => setOpen([s])}>
-                <Face name={s.mine ? s.mine.to : s.from} size={44} />
-                <span><b>{s.mine ? s.mine.to : s.from}</b><small className={isNew(s) || freshReplies.includes(s.id) ? 'new' : ''}><i className={s.mine ? 'sent' : ''} />{s.mine ? (s.mine.replies.length ? answers(s.mine.replies.length) : s.mine.views ? 'Opened' : 'Delivered') : isNew(s) ? 'New snap' : 'Viewed'}, {ago(s.ts)}</small></span>
-              </button>
-            </li>
-          ))}
+          {direct.map(([who, l]) => {
+            const last = l[l.length - 1]
+            const unseen = l.some(isNew)
+            const replied = l.some((x) => freshReplies.includes(x.id))
+            return (
+              <li key={who}>
+                <button onClick={() => setOpen(l)}>
+                  <Face name={who} size={44} />
+                  <span><b>{who}</b><small className={unseen || replied ? 'new' : ''}><i className={last.mine ? 'sent' : ''} />{unseen ? (l.filter(isNew).length > 1 ? `${l.filter(isNew).length} new snaps` : 'New snap') : last.mine ? (replied ? 'New reply' : last.mine.views ? 'Opened' : 'Delivered') : 'Viewed'}, {ago(last.ts)}{l.length > 1 ? ` · ${l.length} snaps` : ''}</small></span>
+                </button>
+              </li>
+            )
+          })}
         </ul>
       </div>
       <button className="snap-cta" onClick={() => set({ phone: 'camera' })}><Icon n="camera" />Take a snap</button>
