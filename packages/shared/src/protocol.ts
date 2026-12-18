@@ -10,11 +10,15 @@ import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
-export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15 } as const
+export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
+  /** Dance emotes, then the moves for dancing with a partner. `duet` is the slow sway two partners do together. */
+  shuffle: 16, robot: 17, disco: 18, bounce: 19, twirl: 20, dip: 21, duet: 22, salsa: 23 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.pushup
+export const ANIM_MAX = Anim.salsa
+/** Emotes that keep going until you walk. */
+export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet]
 
 /** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */
 export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as const
@@ -37,7 +41,8 @@ export const OUTFIT_SLOTS = 8
 export const CONTACTS_MAX = 200
 /** A thrown snowball, or a gel ball and the blaster it came from. */
 export interface Shot { n: number; p: [number, number, number]; v: [number, number, number]; gel: ItemId | null }
-export type LinkKind = 'carry' | 'hands'
+export type LinkKind = 'carry' | 'hands' | 'dance'
+export const LINK_KINDS: readonly LinkKind[] = ['carry', 'hands', 'dance']
 /** The follower's position is derived from the leader's on every client. */
 export interface Link { kind: LinkKind; leader: string; follower: string }
 
@@ -55,7 +60,7 @@ export interface SnapReply { id: number; from: string; text: string; ts: number;
 export interface SuperChat { id: number; name: string; text: string; tier: TierId; startAt: number; seconds: number }
 
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
-export const PROTOCOL = 4
+export const PROTOCOL = 5
 
 export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
@@ -75,6 +80,9 @@ export type ClientMsg =
   | { t: 'look'; name: string; look: AvatarLook }
   | { t: 'hold'; item: ItemId | null; phone: number }
   | { t: 'give'; to: string; item: ItemId }
+  /** Hand over something owned for good: a bought or won toy, piece or pet, by its key in `owned`. */
+  | { t: 'gift'; to: string; key: string }
+  | { t: 'takeGift'; from: string; ok: boolean }
   /** Answer to an offer. `has` means it was turned down only because they own one. */
   | { t: 'take'; from: string; ok: boolean; has?: boolean }
   /** To one person, or to the global chat. With a big crowd it may only reach people nearby. */
@@ -125,6 +133,10 @@ export type ServerMsg =
   | { t: 'hold'; id: string; item: ItemId | null; phone: number }
   | { t: 'offer'; from: string; item: ItemId }
   | { t: 'gave'; to: string; item: ItemId }
+  /** Someone wants to give you something they own, see ClientMsg gift. */
+  | { t: 'gift'; from: string; key: string }
+  /** Your gift went through. */
+  | { t: 'gifted'; to: string; key: string }
   | { t: 'chat'; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string }
   | { t: 'contacts'; contacts: Contact[] }
   | { t: 'outfits'; outfits: Outfit[] }

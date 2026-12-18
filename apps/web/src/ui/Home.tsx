@@ -1,9 +1,9 @@
-import { NAME_MAX, cleanText, wearable } from '@winter-fest/shared'
+import { type AvatarLook, GENDERS, type Gender, NAME_MAX, cleanText, defaultLook, wearable } from '@winter-fest/shared'
 import { useState } from 'react'
 import logo from '../assets/winterfest.svg'
 import tlangmi from '../assets/tlangmi.svg'
 import { startAudio } from '../lib/audio.ts'
-import { saveCharacter } from '../lib/cookies.ts'
+import { saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { connect } from '../lib/net.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { randomLook } from '@winter-fest/shared'
@@ -11,9 +11,19 @@ import { PolicyLinks } from './Coins.tsx'
 import { Icon } from './Icon.tsx'
 import { Model } from './Model.tsx'
 
+/** What each side of the toggle was wearing, so flipping back does not lose an edited look. */
+const kept: Partial<Record<Gender, AvatarLook>> = {}
+
 /** The first page: your avatar, your name, and the way in. */
 export function Home() {
   const { name, look } = useStore((s) => s.draft)
+  const gender = useStore((s) => s.gender)
+  const pickGender = (g: Gender) => {
+    if (g === gender) return
+    kept[gender] = look
+    saveLocal('gender', g)
+    set({ gender: g, draft: { name, look: kept[g] ?? defaultLook(g) } })
+  }
   const login = useStore((s) => s.login)
   const wants = useStore((s) => s.wants)
   const [missing, setMissing] = useState(false)
@@ -39,9 +49,12 @@ export function Home() {
       <header><img src={logo} alt="Winter Fest" className="logo" /></header>
       <div className="model"><Model look={look} /></div>
       <div className="home-form">
+        <div className="seg gender" role="radiogroup" aria-label="Avatar">
+          {GENDERS.map((g) => <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => pickGender(g)}>{g === 'male' ? 'Male' : 'Female'}</button>)}
+        </div>
         <div className="home-row">
           <button type="button" className="btn soft grow" onClick={() => set({ editing: true })}>Edit Avatar</button>
-          <button type="button" className="orb" aria-label="Surprise me" title="Surprise me" onClick={() => set({ draft: { name, look: randomLook() } })}><Icon n="dice" /></button>
+          <button type="button" className="orb" aria-label="Surprise me" title="Surprise me" onClick={() => set({ draft: { name, look: randomLook(Math.random, gender) } })}><Icon n="dice" /></button>
         </div>
         <input id="avatar-name" value={name} maxLength={NAME_MAX} autoComplete="nickname" placeholder="Enter name" aria-label="Your name" aria-invalid={missing}
           onChange={(e) => { set({ draft: { name: e.target.value, look } }); setMissing(false) }} />

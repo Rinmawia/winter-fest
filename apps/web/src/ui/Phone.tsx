@@ -9,7 +9,7 @@ import { GFX, LEVELS, type Level, detect } from '../lib/gfx.ts'
 import { type PhoneApp, UI_SIZES, type UiSize, get, set, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
-import { BagItems } from './Hud.tsx'
+import { InventoryApp } from './Inventory.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { Camera, Snaps } from './Snap.tsx'
 import { ContactsApp, PetsApp } from './Fun.tsx'
@@ -32,7 +32,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <BagApp /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'shop' ? <Work title="My stall"><Shop /></Work> : app === 'admin' ? <Work title="Admin"><Admin /></Work> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -101,7 +101,7 @@ function Home() {
         <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
         <App n="gear" label="Settings" onClick={() => go('settings')} />
-        <App n="bag" label="Bag" onClick={() => go('bag')} />
+        <App n="bag" label="Inventory" onClick={() => go('bag')} />
         <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
@@ -172,9 +172,6 @@ function Messages() {
 
 function Work({ title, children }: { title: string; children: React.ReactNode }) {
   return <><Bar title={title} /><div className="work"><Suspense fallback={<p>Loading…</p>}>{children}</Suspense></div></>
-}
-function BagApp() {
-  return <><Bar title="Bag" /><div className="bag-app"><BagItems onClose={() => go(null)} /></div></>
 }
 function Poses() {
   const strike = (run: () => void) => () => { go(null); run() }

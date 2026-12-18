@@ -1,12 +1,13 @@
-import { ARENA_MAPS, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
+import { ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { send } from '../lib/net.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
 import { unlockStream } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
+import { GiftAsks } from './Inventory.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
@@ -178,7 +179,8 @@ function Bottom({ touch }: { touch: boolean }) {
   const other = useStore((s) => link && s.players[link.leader === myId ? link.follower : link.leader]?.name)
   return (
     <div className="bottom">
-      {link && <button className="status" onClick={letGo}>{link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>Let go</b></button>}
+      {link?.kind === 'dance' && <DanceMoves />}
+      {link && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
       {prompt && <button className="prompt" onClick={() => prompt.run()}>{!touch && <kbd>E</kbd>}{prompt.label}</button>}
       {!touch && (
@@ -188,6 +190,23 @@ function Bottom({ touch }: { touch: boolean }) {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** While dancing with someone: one button per move. Each of you picks your own moves. */
+function DanceMoves() {
+  const [on, setOn] = useState<number>(Anim.duet)
+  return (
+    <div className="dance-moves" role="toolbar" aria-label="Dance moves">
+      {DANCE_MOVES.map((m) => (
+        <button key={m.label} className="btn" aria-pressed={on === m.code} onClick={() => {
+          playEmote(m.code, m.ms)
+          setOn(m.code)
+          // A spin or a dip goes back to swaying once it is done
+          if (m.ms) setTimeout(() => setOn((c) => (c === m.code ? Anim.duet : c)), m.ms)
+        }}>{m.label}</button>
+      ))}
     </div>
   )
 }
@@ -245,12 +264,13 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
 function Asks() {
   const asks = useStore((s) => s.asks)
   const offers = useStore((s) => s.offers)
+  const gifts = useStore((s) => s.gifts.length)
   const players = useStore((s) => s.players)
   useEffect(() => {
-    if (!asks.length && !offers.length) return
-    const t = setInterval(() => set((s) => ({ asks: s.asks.filter((a) => a.until > Date.now()), offers: s.offers.filter((a) => a.until > Date.now()) })), 1000)
+    if (!asks.length && !offers.length && !gifts) return
+    const t = setInterval(() => set((s) => ({ asks: s.asks.filter((a) => a.until > Date.now()), offers: s.offers.filter((a) => a.until > Date.now()), gifts: s.gifts.filter((a) => a.until > Date.now()) })), 1000)
     return () => clearInterval(t)
-  }, [asks.length, offers.length])
+  }, [asks.length, offers.length, gifts])
   const answer = (from: string, ok: boolean) => {
     send({ t: 'answer', from, ok })
     set({ asks: get().asks.filter((a) => a.from !== from) })
@@ -265,6 +285,7 @@ function Asks() {
   }
   return (
     <div className="asks">
+      <GiftAsks />
       {offers.map((a) => (
         <div key={`o${a.from}`} className="panel" role="alertdialog" aria-label="Gift">
           <p className="offer"><ItemIcon item={a.item} size={44} /><span><b>{players[a.from]?.name}</b> wants to give you a {ITEMS[a.item].name.toLowerCase()}.</span></p>
@@ -273,7 +294,7 @@ function Asks() {
       ))}
       {asks.map((a) => (
         <div key={a.from} className="panel" role="alertdialog" aria-label="Request">
-          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'carry' ? 'carry you' : 'hold your hand'}.</p>
+          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
           <div><button className="btn" onClick={() => answer(a.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(a.from, true)}>Accept</button></div>
         </div>
       ))}
