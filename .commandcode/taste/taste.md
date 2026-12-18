@@ -1,0 +1,2 @@
+- Prefers reusing existing interaction mechanisms and patterns across similar features (e.g., applying the blaster war pod lock/interaction to other pods and rides) rather than inventing new ones. Confidence: 0.7
+- Prefers a single commit once a batch of work is complete. Confidence: 0.6
