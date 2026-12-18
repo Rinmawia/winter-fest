@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_SIZES, POD_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, podCrew, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -11,6 +11,7 @@ import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
 import { type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
+import { PODS, joinPod, onPod } from '../lib/pods.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { parkOffers } from './Park.tsx'
@@ -764,44 +765,9 @@ export function Arena() {
   )
 }
 
-/** The sign-up pods by the arcade, from one place to five. Friends on the same pod play on the same team. */
-export const PODS = POD_SIZES.map((n, i) => ({ n, x: [16.5, 20.4, 24.8, 29.6, 34.8][i], z: 65.5, r: [0.7, 0.95, 1.15, 1.35, 1.55][i] }))
-export function Pods() {
-  const party = useStore((s) => s.war.party)
-  const queue = useStore((s) => s.war.queue)
-  const t = useRef(0)
-  const rings = useRef<THREE.Group>(null!)
-  useFrame((_, dt) => {
-    t.current += dt
-    rings.current?.children.forEach((g, i) => { g.rotation.y = t.current * (0.4 + i * 0.08) })
-  })
-  return (
-    <group>
-      <Bake k="pods">
-        {PODS.map((p, i) => (
-          <group key={i} position={[p.x, 0, p.z]}>
-            <Cyl s={[p.r * 2 + 0.3, 0.12, p.r * 2 + 0.3]} at={[0, 0.06, 0]} c="#1b2533" />
-            <Cyl s={[p.r * 2, 0.06, p.r * 2]} at={[0, 0.14, 0]} c="#24405a" glow={0.15} />
-            <Box s={[0.12, 2.6, 0.12]} at={[0, 1.3, -p.r - 0.35]} c="#3a475a" />
-          </group>
-        ))}
-      </Bake>
-      <group ref={rings}>
-        {PODS.map((p, i) => (
-          <group key={i} position={[p.x, 0.19, p.z]}>
-            {Array.from({ length: p.n }, (_, k) => {
-              const a = (k / p.n) * Math.PI * 2
-              const taken = queue.filter((id) => party[id]?.startsWith(`${i}:`)).length > k
-              return <mesh key={k} position={[Math.cos(a) * p.r * 0.62, 0, Math.sin(a) * p.r * 0.62]} rotation-x={-Math.PI / 2}><circleGeometry args={[0.16, 20]} /><meshBasicMaterial color={taken ? '#ff7a3d' : '#4fe3c1'} toneMapped={false} /></mesh>
-            })}
-            <mesh rotation-x={-Math.PI / 2}><ringGeometry args={[p.r - 0.07, p.r, 48]} /><meshBasicMaterial color="#4fe3c1" toneMapped={false} /></mesh>
-          </group>
-        ))}
-      </group>
-      {PODS.map((p, i) => <Sign key={i} text={POD_NAMES[i]} w={1.8} h={0.42} bg="#0c211c" fg="#4fe3c1" at={[p.x, 2.75, p.z - p.r - 0.28]} />)}
-    </group>
-  )
-}
+/** The sign-up pods by the arcade live in WarPods.tsx. */
+export { Pods } from './WarPods.tsx'
+export { PODS } from '../lib/pods.ts'
 
 /** One lamp that is always at the warm spot nearest to you. Lamps are worked out for every pixel, so one has to do. */
 const SPOTS: [V3, string, number][] = [
@@ -892,13 +858,11 @@ export function Proximity() {
         carnivalOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id })))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
-        PODS.forEach((p, i) => {
-          if (Math.hypot(p.x - x, p.z - z) > p.r) return
-          const inLine = s.war.queue.includes(s.myId)
-          offer(p.x, p.z, p.r + 0.01, `pod${i}${inLine}`, inLine ? 'Leave the match line' : `Join Gel Blaster War with this ${POD_NAMES[i].toLowerCase()}`, () => {
-            send({ t: 'war', ...(inLine ? { on: false } : { on: true, pod: i }) })
-            if (!inLine) toast(p.n > 1 ? `In line. Friends who join from this pod play on your team.` : 'In line for the next match.')
-          })
+        // Pods are never joined by walking over them: tap the pod, or use its prompt nearby
+        if (!onPod()) PODS.forEach((p, i) => {
+          const crew = podCrew(s.war, i)
+          const full = crew.length >= p.n
+          offer(p.x, p.z, p.r + 1.4, `pod${i}${crew.length}`, full ? `The ${POD_NAMES[i].toLowerCase()} is full` : crew.length ? `Join ${s.players[crew[0]]?.name ? `${s.players[crew[0]].name}'s` : 'the'} ${POD_NAMES[i].toLowerCase()}` : p.n > 1 ? `Host the ${POD_NAMES[i].toLowerCase()}` : `Step on the ${POD_NAMES[i].toLowerCase()}`, () => joinPod(i))
         })
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
         offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }))

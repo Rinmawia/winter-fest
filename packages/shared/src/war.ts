@@ -5,12 +5,25 @@
  *
  * The first player to join is the host. Their join starts the countdown, and everyone at the fest
  * hears that a match is about to start. Players in line vote for one of the three maps, and friends
- * who join from the same pod at the desk always end up on the same team.
+ * who join from the same pod by the arcade always end up on the same team.
+ *
+ * A pod holds as many players as it has seats. The first one on it hosts the pod, and the pod shows
+ * how many seats are left and how long until the match starts. Players step on a pod by tapping it,
+ * and stay on it until they leave or the match takes them to the arena.
  */
 export const WAR = { min: 2, max: 16, waitMs: 45_000, quickMs: 6_000, retries: 2, playMs: 180_000, overMs: 12_000, health: 10, backMs: 2500, win: 30, draw: 15, lose: 10, best: 10, perDay: 5 } as const
 /** The sign-up pods by the arcade: one place for a single player up to five for a group of friends. */
 export const POD_SIZES = [1, 2, 3, 4, 5] as const
 export const POD_NAMES = ['Single pod', 'Dual pod', 'Triple pod', 'Quad pod', 'Pent pod'] as const
+/** The party of everyone on pod `i`. */
+export const podKey = (i: number) => `pod${i}`
+/** Which pod a player stands on, or -1. */
+export const podOf = (w: { party: Record<string, string> }, id: string): number => {
+  const k = w.party[id]
+  return k?.startsWith('pod') ? Number(k.slice(3)) : -1
+}
+/** Who is on pod `i`, in the order they got on. The first of them hosts the pod. */
+export const podCrew = (w: { queue: string[]; party: Record<string, string> }, i: number): string[] => w.queue.filter((id) => w.party[id] === podKey(i))
 /** idle: nobody is waiting. wait: starts at `at`. play: ends at `at`. over: the result, until `at`. */
 export interface War {
   phase: 'idle' | 'wait' | 'play' | 'over'

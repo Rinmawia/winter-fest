@@ -14,7 +14,7 @@ import { collect, get, nextKey, set, toast } from './store.ts'
  * when you press jump, for rides high up.
  */
 export interface Seat {
-  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey'
+  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod'
   since: number
   /** Where to be now, or null once it is over. */
   at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number } | null
@@ -22,10 +22,12 @@ export interface Seat {
   exit: { x: number; z: number }
   /** Walking off ends it. Rides need jump, and only near the ground. */
   walkOff: boolean
+  /** Neither walking nor jump lets go: only leaving on purpose does, like the Gel Blaster pods. */
+  lock?: boolean
 }
 export const seat: { on: Seat | null } = { on: null }
 
-function take(s: Omit<Seat, 'since'>) {
+export function take(s: Omit<Seat, 'since'>) {
   hopOff()
   emote.until = 0
   seat.on = { ...s, since: performance.now() }
