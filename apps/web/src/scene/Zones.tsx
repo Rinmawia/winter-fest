@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -13,6 +13,7 @@ import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, u
 import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
+import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { parkOffers } from './Park.tsx'
 import { bizOffers } from '../ui/Biz.tsx'
@@ -46,8 +47,10 @@ export function Ground() {
       const t = ((i * 0.618) % 1) * 2 - 1
       const out = 4 + ((i * 37) % 23)
       const x = side < 2 ? (side ? GROUND.x1 + out : GROUND.x0 - out) : (GROUND.x0 + GROUND.x1) / 2 + t * ((GROUND.x1 - GROUND.x0) / 2 + 22)
-      const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : -12 - out * 0.5
-      if (side === 3 && (Math.abs(x) < 36 || inArena(z))) continue
+      // North of the festival the wood starts behind the back yard, and keeps clear of the arena
+      const north = x > BACKYARD.x0 - 2 ? BACKYARD.z0 - 3 - out * 0.5 : -12 - out * 0.5
+      const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : north
+      if (side === 3 && (x > BACKYARD.x0 - 2 ? inside(ARENA, x, z, 4) : Math.abs(x) < 36 || inArena(z))) continue
       const h = 6 + ((i * 53) % 8)
       const y = hill(x)
       trunks.push({ at: [x, y + 0.6, z], s: [0.7, 1.4, 0.7] })
@@ -872,6 +875,7 @@ export function Proximity() {
         parkOffers(offer, x, z)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)
+        backyardOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id }), 3))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         // Pods are never joined by walking over them: tap the pod, or use its prompt nearby

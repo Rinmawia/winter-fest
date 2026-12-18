@@ -8,16 +8,18 @@ import { get, useStore } from '../lib/store.ts'
 import { loadLogo } from './BizScene.tsx'
 import { FONT, makeCanvas, wrap } from './prims.tsx'
 
-/** The sky canvas. Shapes are drawn for 360 by 200 and scaled up by K. */
-const CW = 480
-const CH = 270
+/** The sky canvas. Shapes are drawn for 360 by 200 and scaled up by K. A finer canvas packs the drones closer. */
+const CW = 720
+const CH = 405
 const K = CW / 360
-/** Canvas pixels to metres. */
-const SCALE = 0.09
+/** Canvas pixels to metres: the show is about 39 metres wide. */
+const SCALE = 0.06
 /** Above the west row of stalls, between the stage and the park gate. */
-const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
+export const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
+/** The way the show faces right now, so the random cam can film it from the front. */
+export const droneFace = { ry: 0 }
 /** How many drones fly, by graphics level. More drones make finer letters and pictures. */
-const FLEET = { low: 2600, mid: 3800, high: 5200, super: 6500 } as const
+const FLEET = { low: 4500, mid: 7500, high: 11000, super: 15000 } as const
 const pad = makeCanvas(CW, CH, true)
 const small = makeCanvas(96, 96, true)
 
@@ -29,9 +31,9 @@ function paint(text: string, x0: number, w: number) {
   const g = pad.g
   g.fillStyle = '#fff'
   // Narrow lines keep the message readable on a phone held upright
-  let size = 96
+  let size = 144
   let lines: string[] = []
-  for (; size > 18; size -= 2) {
+  for (; size > 26; size -= 2) {
     g.font = `700 ${size}px ${FONT}`
     lines = wrap(g, text, w * 0.86)
     if (lines.length * size <= CH - 10 && lines.every((l) => g.measureText(l).width <= w - 10)) break
@@ -39,7 +41,7 @@ function paint(text: string, x0: number, w: number) {
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   lines.forEach((l, i) => g.fillText(l, x0 + w / 2, CH / 2 + (i - (lines.length - 1) / 2) * size))
-  return Math.max(3, Math.min(7, Math.round(size / 12)))
+  return Math.max(2, Math.min(8, Math.round(size / 18)))
 }
 
 /** Line drawings, as strokes through points on the same canvas. `hue` 0 is white and 1 the color of the frame. */
@@ -107,7 +109,7 @@ function formation(f: Frame, n: number): Goal {
   if (f.kind === 'shape') {
     const lines = SHAPES[f.shape]()
     const raw: number[] = []
-    for (let step = 2.4; ; step += 0.2) {
+    for (let step = 1.6; ; step += 0.2) {
       raw.length = 0
       raw.push(...along(lines, step))
       if (raw.length / 3 <= n) break
@@ -227,7 +229,7 @@ export function Drones() {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, px: { value: 1 } },
       vertexShader: `attribute float seed, on; attribute vec3 col; uniform float t, px; varying float k; varying vec3 c; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(260. / -mv.z, 1.6, 5.5) * px * step(.02, on); c = col; k = (.9 + .1 * sin(t * 5. + seed * 40.)) * on; }`,
+        gl_PointSize = clamp(200. / -mv.z, 1.4, 4.5) * px * step(.02, on); c = col; k = (.9 + .1 * sin(t * 5. + seed * 40.)) * on; }`,
       fragmentShader: 'varying float k; varying vec3 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(c, vec3(1.), smoothstep(.18, 0., d) * .25), smoothstep(.92, .55, d) * k); }',
     })
     const p = new THREE.Points(g, m)
@@ -267,7 +269,7 @@ export function Drones() {
     // They turn to face whoever is watching, so the text reads from the street, the plaza and the park.
     const at = group.current.position
     at.y = DRONES.y + Math.sin(clock.elapsedTime * 0.4) * 0.5
-    group.current.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z)
+    group.current.rotation.y = droneFace.ry = Math.atan2(camera.position.x - at.x, camera.position.z - at.z)
   })
   return <group ref={group} position={[DRONES.x, DRONES.y, DRONES.z]} scale={DRONES.k}><primitive object={pts} /></group>
 }

@@ -5,18 +5,27 @@
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
-import { BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, FOUNTAIN, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
+import { ZIP, BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, FOUNTAIN, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** The festival itself. */
 export const FEST: Rect = { x0: -58, x1: 58, z0: -8.5, z1: 81 }
 /** Festival, park and carnival together. */
 export const GROUND: Rect = { x0: -156, x1: 58, z0: -8.5, z1: 81 }
+/**
+ * The back yard: a strip behind the stage, the width of the festival, with the restrooms, the cosmos
+ * fields and the zip line landings. The arena starts further back.
+ */
+export const BACKYARD: Rect = { x0: FEST.x0, x1: FEST.x1, z0: -19, z1: FEST.z0 }
+/** Restrooms in the back yard's west corner, doors to the east: men's to the north, women's to the south. */
+export const RESTROOMS = { x0: FEST.x0 + 1, x1: -50, z0: -18.6, z1: -9.6, h: 3.6, doors: [{ z: -16.2, men: true }, { z: -12, men: false }] } as const
+/** Cosmos fields behind the stage, either side of the stage landing, and a small one in the east corner. */
+export const COSMOS: Rect[] = [{ x0: -40, x1: 2.5, z0: -18.4, z1: -14.4 }, { x0: 13, x1: 47, z0: -18.4, z1: -14.4 }, { x0: 49.5, x1: 57.4, z0: -13.6, z1: -9.2 }]
 /** Gel Blaster War is played behind the stage, see arena.ts. The only way in is through the pods at the arcade. */
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
 export const inArena = (z: number) => z < -20
 /** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
-export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(ARENA, x, z, 1)
+export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(ARENA, x, z, 1)
 
 export const PLAYER_R = 0.4
 export const PLAYER_H = 1.8
@@ -68,12 +77,13 @@ export const CABINETS = [7.4, 11.5, 15.6, 19.7, 23.8].map((x) => at(x, 75.2, Mat
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
-export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Snowpine Park', carnival: 'Carnival' }
+export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard'
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Snowpine Park', carnival: 'Carnival', backyard: 'Cosmos garden' }
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
   if (x < CARNIVAL.x1) return 'carnival'
   if (x < PARK.x1) return 'park'
+  if (z < BACKYARD.z1) return 'backyard'
   if (inside(PIT, x, z)) return 'pit'
   if (Math.hypot(x - TREE.x, z - TREE.z) < TREE.ring + 1) return 'christmas'
   if (inside(PHOTO, x, z, 0.5)) return 'photo'
@@ -140,6 +150,10 @@ export const BOXES: Box[] = [
   { x0: -147, x1: -118, z0: 54.6, z1: 56.6, top: 0.7 },
   // Low decks to wait on at the station and the ferris wheel
   { ...STATION_DECK }, { ...FERRIS_DECK },
+  // The back yard: restrooms and the zip line towers
+  { x0: RESTROOMS.x0, x1: RESTROOMS.x1, z0: RESTROOMS.z0, z1: RESTROOMS.z1, top: RESTROOMS.h },
+  { x0: ZIP.x - ZIP.half, x1: ZIP.x + ZIP.half, z0: ZIP.z - ZIP.half, z1: ZIP.z + ZIP.half, top: ZIP.y + 1 },
+  ...ZIP.lines.map((l) => ({ x0: l.x - ZIP.half, x1: l.x + ZIP.half, z0: l.z - ZIP.half, z1: l.z + ZIP.half, top: l.y + 1 })),
 ]
 /** A thin wall along x, except in the gaps. */
 function hedge(x: number, gaps: readonly (readonly [number, number])[]): Box[] {
@@ -233,9 +247,19 @@ export function collide(p: Body, r = PLAYER_R): void {
       p.z = d.z + dz * k
     }
   }
-  const room = inArena(p.z) ? ARENA : GROUND
-  p.x = Math.max(room.x0 + r, Math.min(p.x, room.x1 - r))
-  p.z = Math.max(room.z0 + r, Math.min(p.z, room.z1 - r))
+  if (inArena(p.z)) {
+    p.x = Math.max(ARENA.x0 + r, Math.min(p.x, ARENA.x1 - r))
+    p.z = Math.max(ARENA.z0 + r, Math.min(p.z, ARENA.z1 - r))
+    return
+  }
+  // The ground, with the back yard open behind the festival only
+  p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
+  p.z = Math.max(BACKYARD.z0 + r, Math.min(p.z, GROUND.z1 - r))
+  if (p.z < GROUND.z0 + r && p.x < BACKYARD.x0 + r) {
+    // In the corner, step back whichever way is shorter
+    if (BACKYARD.x0 + r - p.x < GROUND.z0 + r - p.z) p.x = BACKYARD.x0 + r
+    else p.z = GROUND.z0 + r
+  }
 }
 
 /** A place somebody might wander to: mostly the pit, otherwise something to look at. */

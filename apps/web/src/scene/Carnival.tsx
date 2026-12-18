@@ -67,6 +67,7 @@ export function Carnival() {
       <Wires />
       <Glows />
       <Beams />
+      <Haze />
       <mesh rotation-x={-Math.PI / 2} position={[(CARNIVAL.x0 + CARNIVAL.x1) / 2, 0.003, (CARNIVAL.z0 + CARNIVAL.z1) / 2]}><planeGeometry args={[CARNIVAL.x1 - CARNIVAL.x0, CARNIVAL.z1 - CARNIVAL.z0]} /><meshLambertMaterial color="#b9c3cf" /></mesh>
       {/* Kids area gets a soft floor */}
       <mesh rotation-x={-Math.PI / 2} position={[(KIDS.x0 + KIDS.x1) / 2, 0.006, (KIDS.z0 + KIDS.z1) / 2]}><planeGeometry args={[KIDS.x1 - KIDS.x0, KIDS.z1 - KIDS.z0]} /><meshLambertMaterial color="#6fb38f" /></mesh>
@@ -375,6 +376,53 @@ function Glows() {
     <>
       <points geometry={fixed} material={mat} />
       <group ref={wheel} position={[FERRIS.x, FERRIS.y, FERRIS.z]}><points geometry={rim} material={mat} /></group>
+    </>
+  )
+}
+
+/**
+ * A warm glow over the carnival, the way a fair lights up the night when you see it from across the
+ * park. It is not fogged and fades out as you walk in, so up close only the lights themselves remain.
+ * Two layers: a bright one low over the rides and a wide, faint one that lights the sky above them.
+ */
+const HAZE = [
+  { y: 9, w: 96, h: 34, a: 0.42, lo: '#ff9a5c', hi: '#ff6fae' },
+  { y: 22, w: 190, h: 80, a: 0.2, lo: '#ff8f6b', hi: '#7f6bff' },
+] as const
+function Haze() {
+  const cx = (CARNIVAL.x0 + CARNIVAL.x1) / 2
+  const cz = (CARNIVAL.z0 + CARNIVAL.z1) / 2
+  const mats = useMemo(() => HAZE.map((l) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { lo: { value: new THREE.Color(l.lo) }, hi: { value: new THREE.Color(l.hi) }, a: { value: 0 }, t: { value: 0 } },
+    vertexShader: 'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 lo, hi; uniform float a, t; varying vec2 v; void main(){
+      float r = length(vec2(v.x, v.y * (v.y < 0. ? 2.2 : 1.)));
+      float k = exp(-r * r * 3.2) * (1. - smoothstep(.85, 1., r)) * (.92 + .08 * sin(t * 1.3 + v.x * 3.));
+      gl_FragColor = vec4(mix(lo, hi, clamp(v.y * .5 + .5, 0., 1.)), k * a); }`,
+  })), [])
+  const refs = useRef<(THREE.Mesh | null)[]>([])
+  useFrame(({ camera, clock }) => {
+    const d = Math.hypot(camera.position.x - cx, camera.position.z - cz)
+    // Nothing inside the carnival, full from the park gate on
+    const fade = THREE.MathUtils.smoothstep(d, 40, 85)
+    const ry = Math.atan2(camera.position.x - cx, camera.position.z - cz)
+    refs.current.forEach((m, i) => {
+      if (!m) return
+      m.visible = fade > 0.01
+      m.rotation.y = ry
+      const u = mats[i].uniforms
+      u.a.value = HAZE[i].a * fade
+      u.t.value = clock.elapsedTime
+    })
+  })
+  return (
+    <>
+      {HAZE.map((l, i) => (
+        <mesh key={i} ref={(m) => { refs.current[i] = m }} position={[cx, l.y, cz]} material={mats[i]} renderOrder={2}>
+          <planeGeometry args={[l.w, l.h]} />
+        </mesh>
+      ))}
     </>
   )
 }

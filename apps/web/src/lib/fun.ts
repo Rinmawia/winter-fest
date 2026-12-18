@@ -1,6 +1,6 @@
 import {
   Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, pieceOf, type ServerMsg, type AvatarLook,
-  carouselHorse, ferrisCabin, ferrisNext, trackAt, trainAt, HILL, hill,
+  carouselHorse, ferrisCabin, ferrisNext, trackAt, trainAt, HILL, hill, ZIP, zipAt,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { hopOff } from './actions.ts'
@@ -14,7 +14,7 @@ import { collect, get, nextKey, set, toast } from './store.ts'
  * when you press jump, for rides high up.
  */
 export interface Seat {
-  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod' | 'carousel'
+  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod' | 'carousel' | 'zip'
   since: number
   /** Where to be now, or null once it is over. */
   at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number } | null
@@ -169,6 +169,23 @@ export function monkeyBars() {
   })
 }
 
+/** Up the park tower, down a cable over the stage, and off at the landing tower in the back yard. */
+export function rideZip(line: number) {
+  const start = performance.now()
+  const l = ZIP.lines[line]
+  // Getting off before the cable puts you back at the foot of the park tower; after it, at the landing
+  const exit = { x: ZIP.x + ZIP.half + 1.2, z: ZIP.z }
+  take({
+    kind: 'zip', walkOff: false, exit,
+    at: () => {
+      const p = zipAt(line, (performance.now() - start) / 1000)
+      if (p?.moving) Object.assign(exit, l.exit)
+      return p && { x: p.x, y: p.y, z: p.z, ry: p.ry, anim: p.moving ? Anim.pullup : Anim.idle }
+    },
+  })
+  toast(`Hold on! Zipping over the stage to ${l.name}.`)
+}
+
 /** The wheel stopped. Coins arrive by themselves; a prize goes in the bag. */
 export function spun(m: Extract<ServerMsg, { t: 'spun' }>) {
   set({ spinAt: m.next })
@@ -232,4 +249,4 @@ export function takeFree(item: ItemId) {
 }
 
 /** Faces the camera at what you are sitting on, so rides look like rides. */
-export const lookAhead = () => { if (seat.on && (seat.on.kind === 'coaster' || seat.on.kind === 'ferris')) cam.pitch = Math.max(cam.pitch, 0.05) }
+export const lookAhead = () => { if (seat.on && (seat.on.kind === 'coaster' || seat.on.kind === 'ferris' || seat.on.kind === 'zip')) cam.pitch = Math.max(cam.pitch, 0.05) }

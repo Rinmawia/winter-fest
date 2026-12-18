@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hill, HILL, DEFAULT_LOOK, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { ZIP, zipAt, hill, HILL, DEFAULT_LOOK, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -140,4 +140,28 @@ test('the park climbs gently to the carnival, and you can walk up it', () => {
     p.y = g
   }
   assert.ok(p.x < -105 && Math.abs(p.y - HILL) < 0.01)
+})
+test('the zip line stays in the world and lands in the back yard', () => {
+  for (let line = 0; line < ZIP.lines.length; line++) {
+    let last = null as ReturnType<typeof zipAt>
+    for (let t = 0; t < 60; t += 0.05) {
+      const p = zipAt(line, t)
+      if (!p) break
+      assert.ok(inWorld(p.x, p.z) && p.y <= 29.6 && p.y >= -0.01, JSON.stringify(p))
+      last = p
+    }
+    assert.ok(last && zipAt(line, 60) === null)
+    assert.ok(Math.hypot(last!.x - ZIP.lines[line].x, last!.z - ZIP.lines[line].z) < 0.01)
+    const exit = { ...ZIP.lines[line].exit, y: 0 }
+    const q = { ...exit }
+    collide(q)
+    assert.ok(Math.hypot(q.x - exit.x, q.z - exit.z) < 0.01 && zoneAt(q.x, q.z) === 'backyard')
+  }
+  // Behind the stage is open now, but not behind the park
+  const a = { x: 0, y: 0, z: -15 }
+  collide(a)
+  assert.equal(a.z, -15)
+  const b = { x: -80, y: 0, z: -15 }
+  collide(b)
+  assert.ok(b.z >= GROUND.z0)
 })

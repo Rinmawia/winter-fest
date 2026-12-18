@@ -41,12 +41,12 @@ export function CameraRig() {
     if (cam.booth) {
       // The photobooth's own camera, on its stand in front of the platform. The window on screen
       // shows about four metres of height around the platform, wherever the window sits. Strip shots
-      // zoom in and pan a little, so every one of them frames differently.
+      // only zoom: the camera stays put and keeps the same centre.
       const zoom = boothView.zoom
       const h = (boothView.h || size.height) / zoom
       const fov = (2 * Math.atan(Math.tan((BOOTH_FOV * Math.PI) / 360) * (size.height / h)) * 180) / Math.PI
       const dx = Math.round((-boothView.pan.x / 4) * size.height)
-      const dy = Math.round(size.height / 2 - (boothView.cy || size.height / 2) / zoom - (boothView.pan.y / 4) * size.height)
+      const dy = Math.round(size.height / 2 - (boothView.cy || size.height / 2) - (boothView.pan.y / 4) * size.height)
       if (camera.fov !== fov || !camera.view?.enabled || camera.view.offsetX !== dx || camera.view.offsetY !== dy) {
         camera.fov = fov
         camera.setViewOffset(size.width, size.height, dx, dy, size.width, size.height)

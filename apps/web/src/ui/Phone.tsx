@@ -1,4 +1,4 @@
-import { ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, inArena, teamOf } from '@winter-fest/shared'
+import { BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, inArena, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { EMOTES, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
@@ -193,10 +193,16 @@ const AREA_SPOTS = [
   { name: 'Arcade', x: 21, z: 72, rect: { x0: 5.2, x1: 36.7, z0: 66, z1: 78 } },
   { name: 'Fan pit', x: 0, z: 24, rect: { x0: -33.5, x1: 33.5, z0: -2.3, z1: 43.3 } },
   { name: 'Store', x: 46, z: 60, rect: { x0: 36.7, x1: 58, z0: 52.3, z1: 70 } },
+  { name: 'Zip line', x: ZIP.x + ZIP.half + 1.6, z: ZIP.z, rect: { x0: -70, x1: -58, z0: 64, z1: 76 } },
+  { name: 'Restrooms', x: RESTROOMS.x1 + 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, rect: { x0: -58, x1: -44, z0: -19, z1: -8.5 } },
+  { name: 'Cosmos garden', x: 0, z: -12, rect: { x0: -44, x1: 58, z0: -19, z1: -8.5 } },
   { name: 'Fountain', x: -74, z: 76, rect: { x0: -104, x1: -58, z0: 57, z1: 81 } },
   { name: 'Carnival', x: -130, z: 4, rect: { x0: -156, x1: -104, z0: -8.5, z1: 20 } },
   { name: 'Ferris wheel', x: FERRIS.x - 3.5, z: FERRIS.z + 5, rect: { x0: -156, x1: -126, z0: 20, z1: 45 } },
 ] as const
+
+/** What the map covers: the whole ground and the back yard behind the stage. */
+const MAP = { ...GROUND, z0: BACKYARD.z0 }
 
 function MapApp() {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -206,11 +212,11 @@ function MapApp() {
     const c = ref.current!
     const k = 6
     const m = 14
-    c.width = (GROUND.x1 - GROUND.x0) * k + m * 2
-    c.height = (GROUND.z1 - GROUND.z0) * k + m * 2
+    c.width = (MAP.x1 - MAP.x0) * k + m * 2
+    c.height = (MAP.z1 - MAP.z0) * k + m * 2
     const g = c.getContext('2d')!
-    const X = (v: number) => (v - GROUND.x0) * k + m
-    const Z = (v: number) => (v - GROUND.z0) * k + m
+    const X = (v: number) => (v - MAP.x0) * k + m
+    const Z = (v: number) => (v - MAP.z0) * k + m
     const dot = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill() }
     const box = (x0: number, z0: number, x1: number, z1: number, f: string, r = 8) => { g.fillStyle = f; g.beginPath(); g.roundRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k, r); g.fill() }
     const label = (t: string, x: number, z: number, size = 30) => { g.fillStyle = '#f6f5f5'; g.font = `600 ${size}px "Inter Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Z(z)) }
@@ -220,6 +226,10 @@ function MapApp() {
       g.clearRect(0, 0, c.width, c.height)
       g.setTransform(v.k, 0, 0, v.k, v.x, v.y)
       box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 36)
+      // The back yard behind the stage: restrooms, cosmos fields and the zip line landings
+      box(BACKYARD.x0, BACKYARD.z0, BACKYARD.x1, BACKYARD.z1 + 1, '#1d4a3c', 12)
+      box(RESTROOMS.x0, RESTROOMS.z0, RESTROOMS.x1, RESTROOMS.z1, '#3f6fd8', 6)
+      for (const f of COSMOS) box(f.x0, f.z0, f.x1, f.z1, '#c86f9c', 6)
       box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 12)
       box(-STAGE.x, STAGE.back, STAGE.x, STAGE.front, '#c83313')
       box(-CATWALK.x, STAGE.front, CATWALK.x, RAMP.z1, '#c83313', 4)
@@ -243,9 +253,15 @@ function MapApp() {
       g.strokeStyle = '#8a3b6b'; g.lineWidth = 10
       g.beginPath(); g.moveTo(X(FERRIS.x), Z(FERRIS.z - FERRIS.r)); g.lineTo(X(FERRIS.x), Z(FERRIS.z + FERRIS.r)); g.stroke()
       box(-153.5, 58.4, -106, 79.5, '#2c4f7a')
+      g.strokeStyle = '#c98bff'; g.lineWidth = 5; g.setLineDash([14, 10])
+      for (const l of ZIP.lines) { g.beginPath(); g.moveTo(X(ZIP.x), Z(ZIP.z)); g.lineTo(X(l.x), Z(l.z)); g.stroke() }
+      g.setLineDash([])
+      dot(ZIP.x, ZIP.z, 14, '#c98bff')
+      for (const l of ZIP.lines) dot(l.x, l.z, 12, '#c98bff')
       label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Store', 39, 65.5, 26); label('Entrance', 0, 56, 26)
       label('Snowpine Park', (PARK.x0 + PARK.x1) / 2, 26, 32); label('Open gym', -82, 41, 24); label('Fountain', -74, 76, 24)
       label('Games', -130, 4, 28); label('Shops', (SHOPS.x0 + SHOPS.x1) / 2, (SHOPS.z0 + SHOPS.z1) / 2, 24); label('Ferris wheel', FERRIS.x, FERRIS.z + 14, 24); label('Kids', (KIDS.x0 + KIDS.x1) / 2, (KIDS.z0 + KIDS.z1) / 2, 26); label('Roller coaster', -130, 68, 28); label('Station', COASTER.station.x, COASTER.station.z - 3, 20)
+      label('Restrooms', (RESTROOMS.x0 + RESTROOMS.x1) / 2, (RESTROOMS.z0 + RESTROOMS.z1) / 2, 20); label('Cosmos garden', -19, -16.4, 24); label('Zip line', ZIP.x, ZIP.z - 5, 22)
       const s = get()
       for (const e of ents.values()) {
         if (inArena(e.pos.z)) continue
@@ -312,8 +328,8 @@ function MapApp() {
       if (moved || down > 0 || pointers.size) return
       const { px, py } = at(e)
       // From screen pixels, through the view, back to world metres
-      const wx = (px - v.x) / v.k / k + GROUND.x0 - m / k
-      const wz = (py - v.y) / v.k / k + GROUND.z0 - m / k
+      const wx = (px - v.x) / v.k / k + MAP.x0 - m / k
+      const wz = (py - v.y) / v.k / k + MAP.z0 - m / k
       const spot = AREA_SPOTS.find((a) => wx > a.rect.x0 && wx < a.rect.x1 && wz > a.rect.z0 && wz < a.rect.z1)
       setPick(spot ? { name: spot.name, x: spot.x, z: spot.z } : null)
     }

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, toast } from '../lib/store.ts'
+import { DRONES, droneFace } from './Drones.tsx'
 
 /** The random cam: a second, small camera that wanders the crowd and renders into a texture. */
 export const SHOT_MS = 7000
@@ -19,7 +20,7 @@ export const feed = {
 }
 let last = 0
 
-type Kind = 'pit' | 'carnival' | 'player'
+type Kind = 'pit' | 'carnival' | 'player' | 'drones'
 let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '' }
 /** Who the random cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
 export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
@@ -40,9 +41,14 @@ const RIDES_CAM = [
  * the pit or to a ride at the carnival.
  */
 export function currentShot(): { ent: Ent | null; name: string; slot: number; kind: Kind } {
-  const slot = Math.floor(serverNow() / SHOT_MS)
+  const now = serverNow()
+  const slot = Math.floor(now / SHOT_MS)
   const s = get()
-  if (shot.slot !== slot || (shot.id && !s.players[shot.id])) {
+  // A super chat in the sky takes the cam for as long as it flies
+  const sc = s.supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000)
+  if (sc) {
+    if (shot.kind !== 'drones' || shot.slot !== slot) shot = { slot, id: null, kind: 'drones', caption: `Super chat from ${sc.name}` }
+  } else if (shot.slot !== slot || shot.kind === 'drones' || (shot.id && !s.players[shot.id])) {
     const ok = (id: string) => !s.blocked.includes(id) && !!s.players[id]
     const ids = Object.keys(s.players).filter(ok).sort()
     const pairs = s.links.filter((l) => ok(l.leader) && ok(l.follower)).sort((a, b) => (a.leader < b.leader ? -1 : 1))
@@ -81,7 +87,14 @@ export function updateFeed(): boolean {
   feed.caption = name
   const t = (serverNow() % SHOT_MS) / SHOT_MS
   const a = slot * 2.4 + t * 0.7
-  if (kind === 'carnival') {
+  if (kind === 'drones') {
+    // Square on to the drone show, from the side it faces, drifting in slowly
+    const d = 34 - t * 4
+    const sx = Math.sin(droneFace.ry + Math.sin(a) * 0.12)
+    const sz = Math.cos(droneFace.ry + Math.sin(a) * 0.12)
+    feed.camera.position.set(DRONES.x + sx * d, DRONES.y - 6, DRONES.z + sz * d)
+    feed.camera.lookAt(DRONES.x, DRONES.y, DRONES.z)
+  } else if (kind === 'carnival') {
     // A slow pan round a ride
     const h = Math.abs(Math.imul(slot, 2654435761) >> 8)
     const ride = RIDES_CAM[(h >> 4) % RIDES_CAM.length]

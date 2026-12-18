@@ -23,6 +23,8 @@ type Print = 'polaroid' | 'portrait' | 'strip'
 /** How many shots go on a polaroid strip, and the pause between them. */
 export const STRIP_SHOTS = 4
 const STRIP_GAP_MS = 2600
+/** The zoom of each strip shot, from the whole platform to a close-up. The camera never moves. */
+const STRIP_ZOOM = [1, 1.2, 1.4, 1.65]
 
 const day = () => new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
 /** Draws a frame over a photo of any size. Used for the live view and the final print alike. */
@@ -240,14 +242,15 @@ export function Booth() {
     setHung(false)
     void addShot(url, 'booth')
   }
-  /** Every strip shot frames and poses differently, so the four photos do not look alike. */
-  const vary = () => {
+  /**
+   * Every strip shot has its own pose and zoom, so the photos do not look alike. The camera stays where
+   * it is: only the zoom changes, from wide to close.
+   */
+  const vary = (i: number) => {
     const em = EMOTES[Math.floor(Math.random() * EMOTES.length)]
     playEmote(em.code, 2600)
-    boothView.zoom = 0.85 + Math.random() * 0.45
-    boothView.pan.x = (Math.random() - 0.5) * 1.2
-    boothView.pan.y = (Math.random() - 0.5) * 0.8
-    me.ry = Math.atan2(BOOTH_CAM.x - me.pos.x, BOOTH_CAM.z - me.pos.z) + (Math.random() - 0.5) * 0.7
+    boothView.zoom = STRIP_ZOOM[i % STRIP_ZOOM.length]
+    boothView.pan.x = boothView.pan.y = 0
   }
   const shoot = () => {
     if (count || took) return
@@ -259,11 +262,11 @@ export function Booth() {
       })
       return
     }
-    // A strip: a few shots in a row, each with its own pose, framing and zoom
+    // A strip: a few shots in a row, each with its own pose and zoom
     const shots: HTMLCanvasElement[] = []
     const next = (from: number) => {
       setTook(shots.length + 1)
-      vary()
+      vary(shots.length)
       countdown(from, (photo) => {
         if (!photo) { setTook(0); return }
         flash()

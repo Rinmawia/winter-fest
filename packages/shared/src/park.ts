@@ -74,6 +74,48 @@ function rng(seed: number) {
 /** 0 pine, 1 round snowy tree, 2 birch, 3 bare tree wrapped in fairy lights. */
 export interface ParkTree { x: number; z: number; h: number; kind: 0 | 1 | 2 | 3 }
 /** An open wood around the paths and clearings: mostly low round trees and birches, a few pines, and lit trees along the paths. Low enough to see the carnival over. */
+/**
+ * The zip line, from the plan: a tower in the park beside the fountain, with two cables over the
+ * festival and the stage to landing towers in the back yard behind it. `y` is the cable's height at
+ * each end. Riders hang about two metres below it, and positions only pack heights up to 29.6.
+ */
+export const ZIP = {
+  x: -64.6, z: 70.4, y: 31, half: 1.6,
+  lines: [
+    { name: 'the stage', x: 7.7, z: -16.4, y: 20, exit: { x: 7.7, z: -12.6 } },
+    { name: 'the cosmos fields', x: 53, z: -16.4, y: 20, exit: { x: 49.6, z: -16.4 } },
+  ],
+  /** Seconds to ride up the tower, and metres a second down the cable at the fastest. */
+  up: 2.4, speed: 15,
+} as const
+/** Where a zip line rider is, `t` seconds after boarding, or null once they are down. */
+export function zipAt(line: number, t: number): { x: number; y: number; z: number; ry: number; moving: boolean } | null {
+  const l = ZIP.lines[line]
+  const len = Math.hypot(l.x - ZIP.x, l.z - ZIP.z, l.y - ZIP.y)
+  const ride = len / ZIP.speed + 1.2
+  const ry = Math.atan2(l.x - ZIP.x, l.z - ZIP.z)
+  const hang = 2.05
+  if (t < ZIP.up) {
+    // Up the tower's lift
+    const k = t / ZIP.up
+    return { x: ZIP.x, y: hill(ZIP.x) + (ZIP.y - hang - hill(ZIP.x)) * k * k * (3 - 2 * k), z: ZIP.z, ry, moving: false }
+  }
+  t -= ZIP.up
+  if (t < ride) {
+    // Slow off the platform, fast over the stage, then a soft brake before the landing tower
+    const u = t / ride
+    const k = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u)
+    const sag = Math.sin(k * Math.PI) * 1.6
+    return { x: ZIP.x + (l.x - ZIP.x) * k, y: ZIP.y + (l.y - ZIP.y) * k - sag - hang, z: ZIP.z + (l.z - ZIP.z) * k, ry, moving: true }
+  }
+  t -= ride
+  if (t < ZIP.up) {
+    const k = t / ZIP.up
+    return { x: l.x, y: (l.y - hang) * (1 - k * k * (3 - 2 * k)), z: l.z, ry, moving: false }
+  }
+  return null
+}
+
 export const PARK_TREES: ParkTree[] = (() => {
   const r = rng(41)
   const out: ParkTree[] = []
@@ -90,7 +132,8 @@ export const PARK_TREES: ParkTree[] = (() => {
       const kind = near && k < 0.4 ? 3 : k < 0.18 ? 0 : k < 0.62 ? 1 : 2
       out.push({ x: tx, z: tz, h: kind === 0 ? 5 + r() * 3.5 : kind === 3 ? 3.2 + r() * 1.3 : 3.6 + r() * 2.6, kind })
     }
-  return out
+  // Room round the zip line tower, and under its cables as they leave
+  return out.filter((t) => Math.hypot(t.x - ZIP.x, t.z - ZIP.z) > ZIP.half + 2.6)
 })()
 export const TRUNK_R = 0.4
 

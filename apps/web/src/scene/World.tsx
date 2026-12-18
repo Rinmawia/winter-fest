@@ -21,6 +21,7 @@ import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { Skyline } from './Skyline.tsx'
 import { PromptPin } from './PromptPin.tsx'
+import { Backyard } from './Backyard.tsx'
 import { Arcade, Arena, Booths, Christmas, Ground, NearLamp, Photobooth, Pickups, Pods, Proximity, Stalls } from './Zones.tsx'
 
 const NIGHT = '#081a1c'
@@ -94,6 +95,7 @@ export function World() {
           <Booths />
           <Park />
           <Carnival />
+          <Backyard />
           <Photobooth />
           <Arena />
           <Pods />
