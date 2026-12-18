@@ -296,9 +296,24 @@ function drawDonation(g: CanvasRenderingContext2D, d: Donation) {
   g.fillStyle = '#5a5f6a'
   fitText(g, `${d.donors.toLocaleString('en-IN')} donors. Scan to give by UPI`, 256, 676, 440, 40, 30, 600)
 }
+/** The booth's numbers, up on top of it where the whole photobooth can see them. */
+function drawCharityTop(g: CanvasRenderingContext2D, d: Donation) {
+  g.fillStyle = '#10141f'
+  g.fillRect(0, 0, 768, 264)
+  g.fillStyle = '#ffffff'
+  fitText(g, `₹${d.raised.toLocaleString('en-IN')} raised`, 384, 66, 700, 90, 76)
+  const pct = Math.min(1, d.raised / Math.max(1, d.goal))
+  g.fillStyle = '#2a3142'
+  g.beginPath(); g.roundRect(48, 128, 672, 34, 17); g.fill()
+  g.fillStyle = '#2fb58a'
+  g.beginPath(); g.roundRect(48, 128, Math.max(34, 672 * pct), 34, 17); g.fill()
+  g.fillStyle = '#ffd166'
+  fitText(g, `${Math.round(pct * 100)}% of ₹${d.goal.toLocaleString('en-IN')} · ${d.donors.toLocaleString('en-IN')} ${d.donors === 1 ? 'donor' : 'donors'}`, 384, 214, 700, 50, 42, 600)
+}
 function DonationBooth() {
   const d = useBiz((s) => s.donation)
   const tex = useBoard(512, 720, JSON.stringify(d), (g) => drawDonation(g, d))
+  const top = useBoard(768, 264, JSON.stringify([d.raised, d.goal, d.donors]), (g) => drawCharityTop(g, d))
   const sign = useBoard(512, 128, 'sign', (g) => { g.fillStyle = '#8a1c2b'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#ffffff'; fitText(g, 'Charity booth', 256, 64, 470, 100, 80) })
   return (
     <>
@@ -311,6 +326,9 @@ function DonationBooth() {
       </Bake>
       <mesh position={[-0.72, 3.1, 0]} rotation-y={Math.PI / 2} scale={[3.2, 0.78, 1]}><planeGeometry /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
       <mesh position={[0.2, 1.9, -0.6]} rotation-y={Math.PI / 2} rotation-x={-0.12} scale={[1.05, 1.48, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+      {/* The totals, on a board over the sign */}
+      <Bake>{[-1.5, 1.5].map((z) => <Cyl key={z} s={[0.08, 1.3, 0.08]} at={[-0.8, 4.1, z]} c="#ffe9c2" />)}<Box s={[0.1, 1.2, 3.4]} at={[-0.84, 4.25, 0]} c="#10141f" /></Bake>
+      <mesh position={[-0.78, 4.25, 0]} rotation-y={Math.PI / 2} scale={[3.3, 1.13, 1]}><planeGeometry /><meshBasicMaterial map={top} toneMapped={false} /></mesh>
     </>
   )
 }
