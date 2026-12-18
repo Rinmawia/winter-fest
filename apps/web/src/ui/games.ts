@@ -282,20 +282,28 @@ function shade(hex: string, k: number) {
 }
 
 /**
- * Block Blast: drag candy blocks onto an 8 by 8 grid. Any full row or column pops at once, and pops
- * in a row build a combo that scores more. The game is over when none of the blocks in the tray fits.
+ * Block Blast: drag blocks from a tray of three onto an 8 by 8 grid. Blocks never turn. Any full row
+ * or column clears at once. Clearing on a move starts a combo, and the combo stays alive while you
+ * clear again within three moves; every clear is worth more the longer it runs, and more still for
+ * several lines at once. An empty board is a big bonus. The game is over when none of the blocks left
+ * in the tray fits anywhere.
  */
 const CANDY = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc', '#f783ac', '#3bc9db']
-/** Every block shape, as rows of cells, '#' for a cell. Singles and pairs come round most. */
-const BLAST_SHAPES = [
-  '#', '##', '#|#', '###', '#|#|#', '####', '#|#|#|#',
-  '##|##', '###|###', '##|##|##',
-  '#.|##', '.#|##', '##|#.', '##|.#',
-  '#..|###', '..#|###', '###|#..', '###|..#', '##|#.|#.', '##|.#|.#', '#.|#.|##', '.#|.#|##',
-  '###|.#.', '.#.|###', '#.|##|#.', '.#|##|.#',
-  '##.|.##', '.##|##.',
-  '#..|#..|###', '..#|..#|###', '###|#..|#..', '###|..#|..#',
-].map((s) => s.split('|').flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[r, c] as [number, number]] : []))))
+/** Every block shape, as rows of cells, '#' for a cell, with how often it comes up. */
+const BLAST_SHAPES: { cells: [number, number][]; weight: number }[] = ([
+  ['#', 2], ['##', 3], ['#|#', 3], ['###', 3], ['#|#|#', 3], ['####', 2], ['#|#|#|#', 2], ['#####', 1.2], ['#|#|#|#|#', 1.2],
+  ['##|##', 3], ['###|###|###', 1.2], ['##|##|##', 1.4], ['###|###', 1.4],
+  ['#.|##', 1.5], ['.#|##', 1.5], ['##|#.', 1.5], ['##|.#', 1.5],
+  ['#..|###', 1.2], ['..#|###', 1.2], ['###|#..', 1.2], ['###|..#', 1.2], ['##|#.|#.', 1.2], ['##|.#|.#', 1.2], ['#.|#.|##', 1.2], ['.#|.#|##', 1.2],
+  ['###|.#.', 1.2], ['.#.|###', 1.2], ['#.|##|#.', 1.2], ['.#|##|.#', 1.2],
+  ['##.|.##', 1], ['.##|##.', 1], ['#.|##|.#', 1], ['.#|##|#.', 1],
+  ['#..|#..|###', 0.9], ['..#|..#|###', 0.9], ['###|#..|#..', 0.9], ['###|..#|..#', 0.9],
+  ['#.|.#', 0.8], ['.#|#.', 0.8], ['#..|.#.|..#', 0.6], ['..#|.#.|#..', 0.6],
+] as [string, number][]).map(([s, weight]) => ({ weight, cells: s.split('|').flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[r, c] as [number, number]] : []))) }))
+/** Points for clearing this many lines in one move, before the combo. */
+const LINE_POINTS = [0, 10, 30, 60, 100, 150, 210, 280, 360, 450, 550, 660, 780, 910, 1050, 1200, 1360]
+const COMBO_MOVES = 3
+const ALL_CLEAR = 300
 
 function blocks(): Game {
   const f = fx()
@@ -304,37 +312,93 @@ function blocks(): Game {
   const X0 = (GW - N * C) / 2
   const Y0 = 70
   const TRAY = 404
-  const LIFT = 64
+  const LIFT = 70
   type Piece = { cells: [number, number][]; w: number; h: number; color: string }
-  const grid: (string | null)[][] = Array.from({ length: N }, () => Array<string | null>(N).fill(null))
+  type Grid = (string | null)[][]
+  const grid: Grid = Array.from({ length: N }, () => Array<string | null>(N).fill(null))
   const popping: { r: number; c: number; color: string; t: number }[] = []
   let tray: (Piece | null)[] = []
-  let drag: { i: number; x: number; y: number } | null = null
+  /** The block in your hand, and how far it has grown from tray size. */
+  let drag: { i: number; x: number; y: number; grow: number } | null = null
   let was = false
   let combo = 0
+  /** Moves left before the combo runs out. */
+  let comboLeft = 0
   let over = 0
   let t = 0
   let dt0 = 0
   let pop = 0
   let shake = 0
+  let banner: { text: string; sub: string; t: number } | null = null
 
   const make = (cells: [number, number][]): Piece => ({ cells, w: Math.max(...cells.map((x) => x[1])) + 1, h: Math.max(...cells.map((x) => x[0])) + 1, color: CANDY[Math.floor(Math.random() * CANDY.length)] })
-  const fits = (p: Piece, r: number, c: number) => p.cells.every(([dr, dc]) => r + dr >= 0 && r + dr < N && c + dc >= 0 && c + dc < N && !grid[r + dr][c + dc])
-  const fitsAnywhere = (p: Piece) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (fits(p, r, c)) return true; return false }
-  /** Three new blocks. Small ones are common, and at least one of them fits if any shape can. */
+  const fitsIn = (g: Grid, p: Piece, r: number, c: number) => p.cells.every(([dr, dc]) => r + dr >= 0 && r + dr < N && c + dc >= 0 && c + dc < N && !g[r + dr][c + dc])
+  const fits = (p: Piece, r: number, c: number) => fitsIn(grid, p, r, c)
+  const spotsIn = (g: Grid, p: Piece) => { const out: [number, number][] = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (fitsIn(g, p, r, c)) out.push([r, c]); return out }
+  const fitsAnywhere = (p: Piece) => spotsIn(grid, p).length > 0
+  /** A copy of the board with the block in and full lines cleared. */
+  function after(g: Grid, p: Piece, r: number, c: number): Grid {
+    const n = g.map((row) => [...row])
+    for (const [dr, dc] of p.cells) n[r + dr][c + dc] = p.color
+    const rows = [...Array(N).keys()].filter((i) => n[i].every(Boolean))
+    const cols = [...Array(N).keys()].filter((i) => n.every((row) => row[i]))
+    for (const i of rows) n[i].fill(null)
+    for (const i of cols) for (const row of n) row[i] = null
+    return n
+  }
+  /** Can all three go down, in some order, wherever they best fit? A quick look, not a full search. */
+  function playable(set: Piece[]): boolean {
+    const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+    return orders.some((o) => {
+      let g = grid
+      for (const i of o) {
+        const spots = spotsIn(g, set[i])
+        if (!spots.length) return false
+        // Take the spot that leaves the most room
+        let best = g
+        let room = -1
+        for (const [r, c] of spots.slice(0, 24)) {
+          const n = after(g, set[i], r, c)
+          const free = n.flat().filter((x) => !x).length
+          if (free > room) { room = free; best = n }
+        }
+        g = best
+      }
+      return true
+    })
+  }
+  const pick = () => {
+    const total = BLAST_SHAPES.reduce((n, s) => n + s.weight, 0)
+    let k = Math.random() * total
+    for (const s of BLAST_SHAPES) if ((k -= s.weight) <= 0) return make(s.cells)
+    return make(BLAST_SHAPES[0].cells)
+  }
+  /** Three new blocks. Like the app, the tray is nearly always one you can play out. */
   function deal() {
-    for (let tries = 0; tries < 30; tries++) {
-      tray = Array.from({ length: 3 }, () => {
-        const r = Math.random()
-        const pool = BLAST_SHAPES.filter((s) => (r < 0.5 ? s.length <= 2 : r < 0.85 ? s.length <= 4 : s.length >= 4))
-        return make(pool[Math.floor(Math.random() * pool.length)])
-      })
-      if (tray.some((p) => p && fitsAnywhere(p))) return
+    let fallback: Piece[] | null = null
+    for (let tries = 0; tries < 40; tries++) {
+      const set = [pick(), pick(), pick()]
+      if (playable(set)) { tray = set; return }
+      if (!fallback && set.some((p) => fitsAnywhere(p))) fallback = set
     }
+    tray = fallback ?? [pick(), pick(), pick()]
   }
   deal()
-  /** Where a dragged block would land, as its top left cell. */
-  const spot = (p: Piece, x: number, y: number) => ({ r: Math.round((y - LIFT - Y0) / C - p.h / 2), c: Math.round((x - X0) / C - p.w / 2) })
+  /** Where a dragged block would land, as its top left cell. A near miss snaps to the closest spot that fits. */
+  function spot(p: Piece, x: number, y: number): { r: number; c: number; ok: boolean } {
+    const fr = (y - LIFT - Y0) / C - p.h / 2
+    const fc = (x - X0) / C - p.w / 2
+    const r0 = Math.round(fr)
+    const c0 = Math.round(fc)
+    if (fits(p, r0, c0)) return { r: r0, c: c0, ok: true }
+    let best: { r: number; c: number; ok: boolean } = { r: r0, c: c0, ok: false }
+    let d = 0.75
+    for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) {
+      const k = Math.hypot(r - fr, c - fc)
+      if (k < d && fits(p, r, c)) { d = k; best = { r, c, ok: true } }
+    }
+    return best
+  }
   /** The rows and columns that are full, or would be with the block in. */
   function full(extra?: { p: Piece; r: number; c: number }) {
     const has = (r: number, c: number) => grid[r][c] !== null || (extra !== undefined && extra.p.cells.some(([dr, dc]) => extra.r + dr === r && extra.c + dc === c))
@@ -351,31 +415,39 @@ function blocks(): Game {
     game.score += p.cells.length
     const { rows, cols } = full()
     const lines = rows.length + cols.length
-    if (lines) {
-      combo++
-      const gain = lines * 10 + Math.min(30, (combo - 1) * 5)
-      game.score += gain
-      const hit = new Set<string>()
-      for (const rr of rows) for (let k = 0; k < N; k++) hit.add(`${rr},${k}`)
-      for (const cc of cols) for (let k = 0; k < N; k++) hit.add(`${k},${cc}`)
-      for (const key of hit) {
-        const [rr, cc] = key.split(',').map(Number)
-        popping.push({ r: rr, c: cc, color: grid[rr][cc] ?? '#fff', t: 0 })
-        grid[rr][cc] = null
-      }
-      const cx = X0 + (c + p.w / 2) * C
-      const cy = Y0 + (r + p.h / 2) * C
-      f.burst(cx, cy, ['#ffffff', p.color, '#ffd43b'], 16 + lines * 8)
-      f.say(cx, cy - 10, lines > 1 ? `${lines} lines +${gain}` : `+${gain}`, '#ffffff')
-      if (combo > 1) f.say(GW / 2, Y0 + 4 * C, `Combo x${combo}`, '#ffd43b')
-      if (grid.every((row) => row.every((x) => !x))) { game.score += 50; f.say(GW / 2, Y0 + 3 * C, 'Board clear +50', '#69db7c') }
-      pop = 1
-      shake = Math.min(1, lines * 0.25)
-      game.sound = 'good'
-    } else {
-      combo = 0
+    if (!lines) {
+      // The combo survives a few moves without a clear
+      if (combo && --comboLeft <= 0) combo = 0
       game.sound = 'tap'
+      return
     }
+    combo++
+    comboLeft = COMBO_MOVES
+    const gain = LINE_POINTS[Math.min(lines, LINE_POINTS.length - 1)] * combo
+    game.score += gain
+    const hit = new Set<string>()
+    for (const rr of rows) for (let k = 0; k < N; k++) hit.add(`${rr},${k}`)
+    for (const cc of cols) for (let k = 0; k < N; k++) hit.add(`${k},${cc}`)
+    // Lines go cell by cell from the block outwards, in the block's color
+    for (const key of hit) {
+      const [rr, cc] = key.split(',').map(Number)
+      const d = Math.hypot(rr - (r + p.h / 2), cc - (c + p.w / 2))
+      popping.push({ r: rr, c: cc, color: p.color, t: -d * 0.03 })
+      grid[rr][cc] = null
+    }
+    const cx = X0 + (c + p.w / 2) * C
+    const cy = Y0 + (r + p.h / 2) * C
+    f.burst(cx, cy, ['#ffffff', p.color, '#ffd43b'], 16 + lines * 8)
+    f.say(cx, cy - 10, `+${gain}`, '#ffffff')
+    const words = ['', 'Good!', 'Great!', 'Excellent!', 'Amazing!', 'Unbelievable!']
+    if (lines > 1 || combo > 1) banner = { text: words[Math.min(5, Math.max(lines, combo > 2 ? 3 : 1))] || 'Nice!', sub: combo > 1 ? `Combo ${combo}` : `${lines} lines`, t: 0 }
+    if (grid.every((row) => row.every((x) => !x))) {
+      game.score += ALL_CLEAR
+      banner = { text: 'All clear!', sub: `+${ALL_CLEAR}`, t: 0 }
+    }
+    pop = 1
+    shake = Math.min(1, lines * 0.25 + combo * 0.05)
+    game.sound = 'good'
   }
   function cell(g: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, alpha = 1) {
     const m = Math.max(1, s * 0.06)
@@ -385,7 +457,7 @@ function blocks(): Game {
     grad.addColorStop(1, shade(color, -0.28))
     g.fillStyle = grad
     g.beginPath(); g.roundRect(x + m, y + m, s - m * 2, s - m * 2, s * 0.2); g.fill()
-    // A glossy top edge and a soft shine, like the candy blocks of the original
+    // A glossy top edge and a soft shine
     g.fillStyle = '#ffffff66'
     g.beginPath(); g.roundRect(x + m * 1.6, y + m * 1.6, s - m * 3.2, s * 0.18, s * 0.1); g.fill()
     g.fillStyle = '#ffffff24'
@@ -403,24 +475,27 @@ function blocks(): Game {
       f.step(dt)
       pop = Math.max(0, pop - dt * 3)
       shake = Math.max(0, shake - dt * 2)
+      if (banner && (banner.t += dt) > 1.1) banner = null
       for (const m of popping) m.t += dt
-      while (popping.length && popping[0].t > 0.4) popping.shift()
-      if (over) return (over += dt) < 1.4
+      for (let i = popping.length - 1; i >= 0; i--) if (popping[i].t > 0.4) popping.splice(i, 1)
+      if (drag) drag.grow = Math.min(1, drag.grow + dt * 9)
+      // Game over: the board greys out row by row, then it ends
+      if (over) return (over += dt) < 2
       const down = p.down && p.x !== null && p.y !== null
-      if (down && !was && p.y! > TRAY - 30) {
-        // Pick up the block under the finger
+      if (down && !was && p.y! > TRAY - 40) {
+        // Pick up the block in the slot under the finger
         const i = Math.max(0, Math.min(2, Math.floor(p.x! / (GW / 3))))
-        if (tray[i]) drag = { i, x: p.x!, y: p.y! }
+        if (tray[i]) drag = { i, x: p.x!, y: p.y!, grow: 0 }
       }
       if (down && drag) { drag.x = p.x!; drag.y = p.y! }
       if (!down && was && drag) {
         const pc = tray[drag.i]!
         const at = spot(pc, drag.x, drag.y)
-        if (fits(pc, at.r, at.c)) {
+        if (at.ok) {
           place(pc, at.r, at.c)
           tray[drag.i] = null
           if (tray.every((x) => !x)) deal()
-          if (!tray.some((x) => x && fitsAnywhere(x))) { over = 0.001; game.sound = 'bad'; f.say(GW / 2, Y0 + 4 * C, 'No room left', '#ff6b6b') }
+          if (!tray.some((x) => x && fitsAnywhere(x))) { over = 0.001; game.sound = 'bad'; banner = { text: 'No more space', sub: `Score ${game.score}`, t: -0.8 } }
         }
         drag = null
       }
@@ -434,32 +509,38 @@ function blocks(): Game {
       bg.addColorStop(0, '#161a2e'); bg.addColorStop(1, '#2d1f3d')
       g.fillStyle = bg; g.fillRect(-10, -10, GW + 20, GH + 20)
       snow(g, dt0, 0.35)
-      g.fillStyle = '#fff'; g.font = '800 26px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
-      g.fillText(String(game.score), X0, 46)
-      g.font = '600 11px system-ui, sans-serif'; g.fillStyle = '#b8a9d8'; g.fillText('SCORE', X0, 20)
-      if (combo > 1) { g.textAlign = 'right'; g.font = '800 16px system-ui, sans-serif'; g.fillStyle = '#ffd43b'; g.fillText(`Combo x${combo}`, GW - X0, 44) }
+      g.fillStyle = '#fff'; g.font = '800 28px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+      g.fillText(String(game.score), GW / 2, 48)
+      g.font = '600 11px system-ui, sans-serif'; g.fillStyle = '#b8a9d8'; g.fillText('SCORE', GW / 2, 20)
+      if (combo > 0) {
+        // The combo, and the moves it has left
+        g.textAlign = 'left'; g.font = '800 15px system-ui, sans-serif'; g.fillStyle = '#ffd43b'
+        g.fillText(`Combo ${combo}`, X0, 44)
+        for (let k = 0; k < COMBO_MOVES; k++) { g.fillStyle = k < comboLeft ? '#ffd43b' : '#ffffff26'; g.beginPath(); g.arc(X0 + 6 + k * 13, 56, 4, 0, 7); g.fill() }
+      }
       // The board
       g.fillStyle = '#141226cc'
       g.beginPath(); g.roundRect(X0 - 6, Y0 - 6, N * C + 12, N * C + 12, 14); g.fill()
+      // What the dragged block would do: where it lands, and the lines it would clear, in its color
+      const pc = drag ? tray[drag.i] : null
+      const at = drag && pc ? spot(pc, drag.x, drag.y) : null
+      const lines = at?.ok && pc ? full({ p: pc, r: at.r, c: at.c }) : { rows: [], cols: [] }
+      const lit = (r: number, c: number) => lines.rows.includes(r) || lines.cols.includes(c)
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const x = X0 + c * C
         const y = Y0 + r * C
-        if (grid[r][c]) cell(g, x, y, C, grid[r][c]!)
+        const dead = over && r < over * 6
+        if (grid[r][c]) cell(g, x, y, C, dead ? '#5a5a6e' : lit(r, c) && pc ? pc.color : grid[r][c]!)
         else { g.fillStyle = '#ffffff0d'; g.beginPath(); g.roundRect(x + 2, y + 2, C - 4, C - 4, 7); g.fill() }
       }
-      // Where the dragged block would go, and what it would pop
-      const pc = drag ? tray[drag.i] : null
-      if (drag && pc) {
-        const at = spot(pc, drag.x, drag.y)
-        if (fits(pc, at.r, at.c)) {
-          const { rows, cols } = full({ p: pc, r: at.r, c: at.c })
-          g.fillStyle = '#ffffff22'
-          for (const r of rows) g.fillRect(X0, Y0 + r * C, N * C, C)
-          for (const c of cols) g.fillRect(X0 + c * C, Y0, C, N * C)
-          for (const [dr, dc] of pc.cells) cell(g, X0 + (at.c + dc) * C, Y0 + (at.r + dr) * C, C, pc.color, 0.4)
-        }
+      if (at?.ok && pc) {
+        for (const [dr, dc] of pc.cells) cell(g, X0 + (at.c + dc) * C, Y0 + (at.r + dr) * C, C, pc.color, 0.45)
+        g.fillStyle = '#ffffff18'
+        for (const r of lines.rows) g.fillRect(X0, Y0 + r * C, N * C, C)
+        for (const c of lines.cols) g.fillRect(X0 + c * C, Y0, C, N * C)
       }
       for (const m of popping) {
+        if (m.t < 0) { cell(g, X0 + m.c * C, Y0 + m.r * C, C, m.color); continue }
         const k = 1 - m.t / 0.4
         const s = C * (0.3 + k * 0.7)
         cell(g, X0 + m.c * C + (C - s) / 2, Y0 + m.r * C + (C - s) / 2 - (1 - k) * 6, s, m.color, k)
@@ -473,9 +554,21 @@ function blocks(): Game {
         const dim = !fitsAnywhere(p)
         for (const [dr, dc] of p.cells) cell(g, x + (dc - p.w / 2) * s, y + (dr - p.h / 2) * s, s, dim ? '#5a5a6e' : p.color, dim ? 0.55 : 1)
       })
-      // The dragged block, held above the finger so it can be seen
-      if (drag && pc) for (const [dr, dc] of pc.cells) cell(g, drag.x + (dc - pc.w / 2) * C, drag.y - LIFT + (dr - pc.h / 2) * C, C, pc.color, 0.95)
-      if (over) { g.fillStyle = `rgba(18,16,36,${Math.min(0.6, over)})`; g.fillRect(0, 0, GW, GH) }
+      // The block in your hand grows to board size and rides above the finger, so it can be seen
+      if (drag && pc) {
+        const s = traySize(pc) + (C - traySize(pc)) * drag.grow
+        const lift = LIFT * drag.grow
+        for (const [dr, dc] of pc.cells) cell(g, drag.x + (dc - pc.w / 2) * s, drag.y - lift + (dr - pc.h / 2) * s, s, pc.color, 0.95)
+      }
+      if (banner && banner.t > 0) {
+        const k = Math.min(1, banner.t * 6) * (banner.t > 0.85 ? Math.max(0, 1 - (banner.t - 0.85) * 4) : 1)
+        g.globalAlpha = k
+        g.textAlign = 'center'; g.font = '900 34px system-ui, sans-serif'
+        g.lineWidth = 6; g.strokeStyle = '#1b1430'; g.strokeText(banner.text, GW / 2, Y0 + 3.6 * C)
+        g.fillStyle = '#ffd43b'; g.fillText(banner.text, GW / 2, Y0 + 3.6 * C)
+        g.font = '800 18px system-ui, sans-serif'; g.strokeText(banner.sub, GW / 2, Y0 + 4.4 * C); g.fillStyle = '#fff'; g.fillText(banner.sub, GW / 2, Y0 + 4.4 * C)
+        g.globalAlpha = 1
+      }
       f.draw(g)
       g.restore()
     },
@@ -488,5 +581,5 @@ export const HOWTO: Record<GameId, string> = {
   gifts: 'Slide or use the arrow keys. Gold gifts count 3, hearts give a life, magnets pull gifts in. Ten in a row counts double. Three misses and you are out.',
   sled: 'Slide or use the arrow keys. Ramps jump you over trees, stars are worth 5. One crash ends it.',
   stack: 'Tap or press space to drop. A perfect drop scores 3, and three in a row make the block wider.',
-  blocks: 'Drag a block onto the grid. Any full row or column pops at once. Pop on several turns in a row to build a combo. It ends when nothing fits.',
+  blocks: 'Drag a block from the tray onto the grid. Blocks do not turn. Fill a row or column to clear it, and several at once for more. Clear again within three moves to keep a combo going. It ends when nothing fits.',
 }
