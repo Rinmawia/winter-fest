@@ -416,12 +416,41 @@ function Board({ game, at }: { game: number; at: V3 }) {
 }
 
 
-/** What the match is doing right now, behind the ticket counter. */
+/** What the match is doing right now, behind the ticket counter. Between matches it takes turns with the top scorers. */
 function WarBoard() {
   const cv = useMemo(() => makeCanvas(900, 340), [])
   const drawn = useRef('')
-  useFrame(() => {
-    const { war } = get()
+  useFrame(({ clock }) => {
+    const { war, warTop } = get()
+    if (war.phase !== 'play' && warTop.length && Math.floor(clock.elapsedTime / 8) % 2 === 1) {
+      const key = `top|${warTop.map((t) => `${t.name}:${t.splats}`).join(',')}`
+      if (drawn.current === key) return
+      drawn.current = key
+      const { g } = cv
+      g.fillStyle = '#08201a'
+      g.fillRect(0, 0, 900, 340)
+      g.fillStyle = '#ffd166'
+      g.fillRect(0, 0, 900, 14)
+      g.textBaseline = 'middle'
+      g.textAlign = 'center'
+      g.font = `800 40px ${FONT}`
+      g.fillText('Gel Blaster top scorers', 450, 52)
+      // Two columns of five
+      warTop.slice(0, 10).forEach((t, i) => {
+        const x = i < 5 ? 40 : 470
+        const y = 108 + (i % 5) * 46
+        g.textAlign = 'left'
+        g.font = `700 30px ${FONT}`
+        g.fillStyle = i === 0 ? '#ffd166' : '#eef4f7'
+        g.fillText(`${i + 1}. ${t.name}`, x, y, 250)
+        g.textAlign = 'right'
+        g.fillStyle = '#b9d6cc'
+        g.font = `600 26px ${FONT}`
+        g.fillText(`${t.splats} splats · ${t.wins} wins`, x + 400, y, 150)
+      })
+      cv.tex.needsUpdate = true
+      return
+    }
     const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
     const line = war.phase === 'play' ? `A ${war.score[0]} : ${war.score[1]} B` : war.phase === 'over' ? 'Match over' : 'Arena open'
     const sub = war.phase === 'play' ? `${POD_NAMES[war.pod]}, round ${war.round}${war.stage === 'fight' ? `, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : ''}. First to ${WAR.rounds} rounds wins` : 'Pick a side at a pod: 2v2, 5v5 or 8v8. Free to play, coins for every match'

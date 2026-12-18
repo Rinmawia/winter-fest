@@ -306,6 +306,11 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .map-cards.compact b { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 520px) { .map-cards:not(.compact) { grid-template-columns: 1fr; } .map-cards:not(.compact) button { grid-template-columns: 120px 1fr; column-gap: 10px; } .map-cards:not(.compact) .mc-pic { grid-row: span 2; } }
 
+.war-top { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.war-top li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 7px 12px; border-radius: 12px; background: #ffffff0a; }
+.war-top li:first-child { background: #ffd1661f; } .war-top li:first-child b { color: #ffd166; }
+.war-top b { grid-row: span 2; font-size: 15px; text-align: center; } .war-top span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.war-top em { font-style: normal; font-weight: 700; font-size: 13px; } .war-top small { grid-column: 2 / -1; font-size: 11.5px; color: var(--dim); }
 /* Every pod at the desk */
 .pod-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .pod-list li { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: #ffffff0a; border: 1px solid transparent; }

@@ -1,7 +1,7 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   ANIM_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
+  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
@@ -136,6 +136,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const sql = this.ctx.storage.sql
     sql.exec(`CREATE TABLE IF NOT EXISTS wishes (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, color TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS war_top (uid TEXT PRIMARY KEY, name TEXT, splats INTEGER, wins INTEGER, mvps INTEGER, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
     if (!sql.exec(`PRAGMA table_info(snaps)`).toArray().some((c) => c.name === 'names')) sql.exec(`ALTER TABLE snaps ADD COLUMN names TEXT`)
     sql.exec(`CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, img TEXT, ts INTEGER)`)
@@ -764,6 +765,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       links: this.links,
       wishes: this.sql<Wish & Record<string, string | number>>`SELECT id, name, text, color FROM wishes ORDER BY id DESC LIMIT 150`.reverse(),
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
+      warTop: this.warTop(),
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
@@ -944,10 +946,30 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!forfeit) this.rewardWar(win)
     for (const id of w.teams.flat()) { const p = this.players.get(id); if (p) p.fight = undefined }
     const mvp = mvpOf(w)
+    this.keepWarTop(win, mvp)
     const mvpLine = mvp ? ` MVP: ${this.players.get(mvp)?.name ?? 'a player who left'} with ${w.tally[mvp]} splat${w.tally[mvp] === 1 ? '' : 's'}.` : ''
     const [a, b] = w.score
     this.all({ t: 'announce', text: forfeit ? `${SIDE_NAMES[win]} won Gel Blaster match ${w.n}: the other team left.${mvpLine}` : `${SIDE_NAMES[win]} won Gel Blaster match ${w.n} (${POD_NAMES[w.pod]}), ${Math.max(a, b)} rounds to ${Math.min(a, b)} on ${ARENA_MAPS[w.map].name}.${mvpLine}` })
     Object.assign(w, { phase: 'over', at: Date.now() + WAR.overMs, roundWin: win })
+  }
+  /** The top scorers of Gel Blaster War: most splats all time, then most wins. */
+  warTop = () => this.sql<WarTop & Record<string, string | number>>`SELECT name, splats, wins, mvps FROM war_top ORDER BY splats DESC, wins DESC, ts ASC LIMIT 10`
+  /** Adds a finished match to everyone's all-time totals, and tells the fest. Bots do not count. */
+  keepWarTop(win: number, mvp: string | null) {
+    const w = this.war
+    const now = Date.now()
+    w.teams.forEach((team, i) => {
+      for (const id of team) {
+        const p = this.players.get(id)
+        if (!p || p.bot) continue
+        const splats = w.tally[id] ?? 0
+        const won = i === win ? 1 : 0
+        const best = mvp === id ? 1 : 0
+        this.sql`INSERT INTO war_top (uid, name, splats, wins, mvps, ts) VALUES (${p.uid}, ${p.name}, ${splats}, ${won}, ${best}, ${now})
+          ON CONFLICT (uid) DO UPDATE SET name = excluded.name, splats = splats + excluded.splats, wins = wins + excluded.wins, mvps = mvps + excluded.mvps, ts = excluded.ts`
+      }
+    })
+    this.all({ t: 'warTop', top: this.warTop() })
   }
   /** Shots are worked out by whoever fired. This keeps the pace and the sides honest. */
   warHit(me: Player, to: string) {

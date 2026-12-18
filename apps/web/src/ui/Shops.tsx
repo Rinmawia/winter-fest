@@ -110,6 +110,8 @@ export function WarDesk() {
       <MapCards />
       {!seated && <p className="hint">Players on a pod vote for the map. Ties are settled by chance.</p>}
       {seated && <button className="btn" onClick={leavePod}>Leave pod</button>}
+      <h3 className="desk-h">Top scorers</h3>
+      <WarTopList />
       <h3 className="desk-h">Guns</h3>
       <ul className="gun-stats">{(Object.keys(BLASTERS) as ItemId[]).map((g) => {
         const b = BLASTERS[g]!
@@ -122,6 +124,14 @@ export function WarDesk() {
       </ul>
       <p className="hint">{account ? `Coins go to your ID for up to ${WAR.perDay} matches a day.` : 'Create an ID to collect the coins. Guests can still play.'} On a computer, click to aim with the mouse and press Esc to let it go. Everyone gets a free pistol, rifle and sniper.</p>
     </>
+  )
+}
+/** The all-time Gel Blaster top scorers: splats, wins and MVPs. */
+function WarTopList() {
+  const top = useStore((s) => s.warTop)
+  if (!top.length) return <p className="hint">Nobody yet. Play a match to get on the board.</p>
+  return (
+    <ol className="war-top">{top.map((t, i) => <li key={`${t.name}${i}`}><b>{i + 1}</b><span>{t.name}</span><em>{t.splats} splats</em><small>{t.wins} wins · {t.mvps} MVP</small></li>)}</ol>
   )
 }
 /** Every pod and both its sides, so friends can pick one together. */
