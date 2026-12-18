@@ -48,6 +48,7 @@ export function Modals() {
     case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
     case 'stats': return <Sheet title="Winter Fest right now" wide><Stats /></Sheet>
     case 'donate': return <Sheet title="Charity booth"><Donate /></Sheet>
+    case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
   }
 }
 
@@ -307,5 +308,44 @@ function Arcade({ id }: { id: GameId }) {
         </div>
       </div>
     </Sheet>
+  )
+}
+
+/** The photobooth wall up close: every hung photo, newest first. Tap one to see it big. */
+function WallPhotos() {
+  const wall = useStore((s) => s.wall)
+  const imgs = useStore((s) => s.wallImgs)
+  const [open, setOpen] = useState<number | null>(null)
+  useEffect(() => {
+    for (const w of wall) if (!(w.id in imgs)) send({ t: 'wallGet', id: w.id })
+  }, [wall, imgs])
+  if (!wall.length) return <p>No photos on the wall yet. Take an official photo at the booth and hang it here.</p>
+  const big = open === null ? null : wall.find((w) => w.id === open)
+  if (big) {
+    const i = wall.indexOf(big)
+    const step = (d: number) => setOpen(wall[(i + d + wall.length) % wall.length].id)
+    return (
+      <div className="wall-big">
+        {imgs[big.id] ? <img src={imgs[big.id]!} alt={`${big.name}'s photo`} /> : <p>Loading…</p>}
+        <p><b>{big.name}</b> · {new Date(big.ts).toLocaleDateString([], { day: 'numeric', month: 'short' })}</p>
+        <div className="row">
+          <button className="btn" aria-label="Previous photo" onClick={() => step(-1)}><Icon n="back" size={18} /></button>
+          <button className="btn" onClick={() => setOpen(null)}>All photos</button>
+          <button className="btn" aria-label="Next photo" onClick={() => step(1)}><span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon n="back" size={18} /></span></button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <ul className="wall-grid">
+      {wall.map((w) => (
+        <li key={w.id}>
+          <button onClick={() => setOpen(w.id)} aria-label={`Open ${w.name}'s photo`}>
+            {imgs[w.id] ? <img src={imgs[w.id]!} alt="" loading="lazy" /> : <span className="wall-wait" />}
+            <small>{w.name}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

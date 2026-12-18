@@ -929,3 +929,12 @@ input.cap::placeholder { color: #fffb; }
 .roster li .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster .star { font-style: normal; color: #ffd166; flex: none; }
 .roster li > b { display: flex; align-items: center; gap: 4px; color: #ffe08a; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+
+/* Photo wall popup */
+.wall-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.wall-grid button { width: 100%; display: grid; gap: 6px; padding: 8px 8px 6px; background: #fbf8f1; border-radius: 6px; color: #2b2b38; box-shadow: 0 4px 14px #0005; }
+.wall-grid img, .wall-wait { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; background: #0002; border-radius: 2px; }
+.wall-grid small { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall-big { display: grid; gap: 10px; justify-items: center; }
+.wall-big img { max-width: 100%; max-height: calc(100dvh - 260px); border-radius: 6px; box-shadow: 0 6px 24px #0007; }
+.wall-big .row { display: flex; gap: 8px; }

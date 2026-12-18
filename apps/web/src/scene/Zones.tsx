@@ -917,7 +917,11 @@ export function Proximity() {
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
         offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }), 3)
         const onStage = Math.hypot(BOOTH_SPOT.x - x, BOOTH_SPOT.z - z) < BOOTH_SPOT.r
-        if (zone === 'photo' && !onStage) offer(x, z, 1, 'photo', 'Take a photo', () => set({ phone: 'camera', bag: false }))
+        // Walk up to the photo wall to look through everyone's photos
+        const wz = Math.max(PHOTO_WALL.z0 - 0.6, Math.min(PHOTO_WALL.z1 + 0.6, z))
+        const atWall = zone === 'photo' && Math.hypot(PHOTO_WALL.x - x, wz - z) < 2.6
+        if (atWall) offer(PHOTO_WALL.x, wz, 2.6, 'wall', 'See the photo wall', open({ k: 'wall' }), 3)
+        if (zone === 'photo' && !onStage && !atWall) offer(x, z, 1, 'photo', 'Take a photo', () => set({ phone: 'camera', bag: false }))
         if (onStage) offer(x, z, 1, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
         else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
         for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }), e.pos.y + 2.75)
