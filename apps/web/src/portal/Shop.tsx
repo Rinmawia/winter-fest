@@ -1,5 +1,5 @@
 import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE, rupees } from '@winter-fest/shared'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { set, useStore } from '../lib/store.ts'
@@ -275,7 +275,10 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
 }
 
 function Ads({ stall }: { stall: number }) {
-  const ads = useBiz((s) => s.ads.filter((a) => a.n === stall - 1))
+  // Select the stored list and filter outside: a selector that builds a new array every time makes
+  // zustand 5 re-render forever, which crashed this tab
+  const all = useBiz((s) => s.ads)
+  const ads = useMemo(() => all.filter((a) => a.n === stall - 1), [all, stall])
   const coins = useStore((s) => s.coins)
   const [tier, setTier] = useState<AdTier>('basic')
   const [text, setText] = useState('')
@@ -300,8 +303,9 @@ function Ads({ stall }: { stall: number }) {
   )
 }
 
+const NONE: Record<string, boolean> = {}
 function Decorations() {
-  const owned = useBiz((s) => s.mine?.decor ?? {})
+  const owned = useBiz((s) => s.mine?.decor) ?? NONE
   const coins = useStore((s) => s.coins)
   const [sure, setSure] = useState<string | null>(null)
   return (

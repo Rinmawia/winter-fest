@@ -2,7 +2,7 @@
  * Business stalls, paid ads, stall decorations, social rewards, the stats board and the charity
  * booth. Coins for all of these go through the game server's ledger, like everything else.
  */
-import { UPI } from './coins.ts'
+import { COIN_PAISE, UPI } from './coins.ts'
 import { BOXES, STALLS } from './world.ts'
 
 /** What a business pays, in coins, when it asks for a stall. Given back if the request is turned down. */
@@ -84,6 +84,17 @@ export interface Donation { cause: string; about: string; raised: number; goal: 
 export const DONATION_DEFAULT: Donation = { cause: 'Winter Fest charity drive', about: 'Every rupee goes to the cause. Scan with any UPI app.', raised: 0, goal: 50000, donors: 0, upi: UPI.id, payee: UPI.payee }
 export const donateLink = (d: Pick<Donation, 'upi' | 'payee' | 'cause'>) => `upi://pay?${[['pa', d.upi], ['pn', d.payee], ['cu', 'INR'], ['tn', d.cause.slice(0, 40)]].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
 
+/**
+ * Someone says they gave to the charity booth. An admin checks the bank app and approves it: the
+ * total goes up, everyone hears about it, and the donor gets coins at the same rate as a top-up.
+ */
+export interface DonationClaim { id: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number }
+export const DONATE_MIN = 10
+export const DONATE_MAX = 100_000
+/** How many claims one person can have waiting at once. */
+export const DONATE_OPEN = 3
+export const donationCoins = (rupees: number) => Math.floor((rupees * 100) / COIN_PAISE)
+
 /** Where a business stands with its stall request, for the owner. */
 export interface StallRequest { slot: number; paid: number; status: 'paid' | 'used' | 'refunded'; ts: number }
 
@@ -97,6 +108,8 @@ export interface BizState {
   discord: string
   /** The rest is about you. */
   claimed: SocialKind[]
+  /** Your own donation claims, newest first. */
+  donations: DonationClaim[]
   mine: { stall: number | null; request: StallRequest | null; decor: Record<string, boolean> } | null
 }
 export type BizMsg = { t: 'biz' } & Partial<BizState>
@@ -109,6 +122,8 @@ export type BizAction =
   | { do: 'social'; kind: SocialKind }
   /** What the My stall app needs to know. */
   | { do: 'mine' }
+  /** After paying the charity by UPI: how much, and the UPI reference so an admin can find it. */
+  | { do: 'donate'; rupees: number; ref: string }
   /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or Supabase token. */
   | { do: 'admin'; token: string }
 export type BizClientMsg = { t: 'biz' } & BizAction

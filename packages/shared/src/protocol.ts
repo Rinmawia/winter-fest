@@ -72,7 +72,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 export const PROTOCOL = 5
 
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }

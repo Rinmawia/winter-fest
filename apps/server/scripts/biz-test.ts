@@ -55,6 +55,30 @@ assert.equal(typeof counts.topups, 'number')
 assert.equal(typeof counts.stalls, 'number')
 ok('admins playing the game get the waiting top-ups and stall requests on their phone')
 
+a.send({ t: 'biz', do: 'donate', rupees: 200, ref: 'UTR123456' })
+assert.match((await a.wait('notice', (m) => /ID/.test(m.text))).text, /Create an ID/)
+// Needs a signed-in player: with the mock Supabase in scripts/mock-supabase.mjs, the token tok-owner works
+const g = new TestPlayer('Giver', [0, 0, 40, 0, 0], undefined, { auth: 'tok-owner' })
+await g.ready
+if (g.welcome.account) {
+  const ref = `UTR${Date.now()}`
+  g.send({ t: 'biz', do: 'donate', rupees: 200, ref })
+  assert.match((await g.wait('notice', (m) => /Thank you/.test(m.text))).text, /₹200/)
+  const mine = (await g.wait('biz', (m) => !!m.donations?.length)).donations!
+  assert.equal(mine[0].status, 'waiting')
+  const gifts = ((await admin()) as { biz: { gifts: { id: string; ref: string }[] } }).biz.gifts
+  const id = gifts.find((x) => x.ref === ref)!.id
+  const raised = ((await admin()) as { biz: { donation: { raised: number } } }).biz.donation.raised
+  const coins = g.welcome.coins
+  assert.equal((await admin({ action: 'donate', id, on: true })).ok, true)
+  assert.match((await g.wait('announce', (m) => /donated ₹200 to charity/.test(m.text))).text, /Giver|Owner/)
+  assert.equal((await g.wait('coins', (m) => m.coins > coins)).coins, coins + 408)
+  assert.equal((await g.wait('biz', (m) => !!m.donation)).donation!.raised, raised + 200)
+  assert.equal((await admin({ action: 'donate', id, on: true })).ok, false)
+  ok('an approved charity gift is announced, counted on the booth and pays coins once')
+} else console.log('skip: no Supabase login here, charity gifts need an ID')
+g.ws.close()
+
 a.ws.close()
 await wait(100)
 console.log('all good')

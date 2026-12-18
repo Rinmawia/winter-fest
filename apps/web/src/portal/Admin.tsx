@@ -1,4 +1,4 @@
-import { AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { donationCoins, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
@@ -20,6 +20,8 @@ interface Overview {
     requests: Fee[]
     ads: { id: number; tier: string; text: string; from: number; until: number; stall: number | null }[]
     discord: string; donation: Donation; stats: FestStats
+    /** Charity gifts players say they made, waiting ones first. */
+    gifts?: { id: string; name: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number }[]
   }
 }
 /** A stall fee paid in the game, by the business owner's account. */
@@ -306,6 +308,15 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
       <section className="card">
         <h2>Right now</h2>
         <dl className="stats">{([['Here now', st.online], ['Most today', st.peak], ['Came today', st.today], ['Ever', st.visitors], ['IDs', st.accounts], ['Wishes', st.wishes], ['Wishes today', st.wishesToday], ['Super chats today', st.supersToday], ['Live stalls', st.stalls]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
+      </section>
+      <section className="card">
+        <h2>Charity gifts</h2>
+        <p className="small">Find the UPI reference in the bank app before approving. Approving adds the gift to the booth total, announces it to everyone, and gives the donor {donationCoins(100)} coins per ₹100, the top-up rate.</p>
+        {!b.gifts?.length ? <p className="small">No gifts sent for checking yet.</p> : <ul className="list">{b.gifts.map((g) => (
+          <li key={g.id}><div><b>₹{g.rupees.toLocaleString('en-IN')} from {g.name}</b><small>UPI ref {g.ref} · {when(g.ts)}</small></div>
+            {g.status === 'waiting' ? <div className="acts"><button className="btn primary" onClick={() => act({ action: 'donate', id: g.id, on: true }, `${g.name}'s gift is approved and announced.`)}>Money arrived</button><button className="btn" onClick={() => act({ action: 'donate', id: g.id, on: false }, 'Gift refused.')}>Not found</button></div>
+              : <small>{g.status === 'done' ? 'Approved' : 'Refused'}</small>}</li>
+        ))}</ul>}
       </section>
       <section className="card">
         <h2>Charity booth</h2>

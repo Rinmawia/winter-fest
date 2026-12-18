@@ -890,3 +890,5 @@ input.cap::placeholder { color: #fffb; }
 .map-go span { flex: 1; font-weight: 600; font-size: 14px; }
 .map-go .btn { min-height: 34px; border-radius: 18px; padding: 4px 14px; }
 .map-go .btn.icon { padding: 0; width: 34px; }
+.gifts { display: grid; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--dim); }
+.gifts b { color: #fff; margin-right: 6px; }

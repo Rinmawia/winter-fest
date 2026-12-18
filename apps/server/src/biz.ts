@@ -1,5 +1,5 @@
 import {
-  AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type FestStats, type ServerMsg,
+  AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_REWARD, STALL_FEE, type SocialKind, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
 } from '@winter-fest/shared'
 import { owners } from './stalls.ts'
@@ -37,6 +37,7 @@ export class Biz {
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_requests (sub TEXT PRIMARY KEY, uid TEXT NOT NULL, slot INTEGER NOT NULL, paid INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS ads (id INTEGER PRIMARY KEY AUTOINCREMENT, sub TEXT NOT NULL, uid TEXT NOT NULL, tier TEXT NOT NULL, text TEXT NOT NULL, from_ts INTEGER NOT NULL, until INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS decor (sub TEXT NOT NULL, item TEXT NOT NULL, lit INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (sub, item))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS donations (id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL, rupees INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     if (!sql.exec(`PRAGMA table_info(supers)`).toArray().some((c) => c.name === 'img')) sql.exec(`ALTER TABLE supers ADD COLUMN img TEXT`)
   }
 
@@ -106,8 +107,9 @@ export class Biz {
 
   /** What a player gets on the way in. */
   welcome(uid: string, sub: string | null): Partial<BizState> {
-    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), discord: this.discord(), claimed: this.claimed(uid), mine: sub ? this.mine(sub) : null }
+    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
   }
+  donations = (uid: string): DonationClaim[] => this.h.sql<{ id: string; rupees: number; ref: string; status: string; ts: number }>`SELECT id, rupees, ref, status, ts FROM donations WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10` as unknown as DonationClaim[]
 
   /** Every tick of the hub. Cheap until the board is due. */
   tick() {
@@ -123,10 +125,12 @@ export class Biz {
   /** After the stall list was read again: decorations and ads follow stalls that moved or closed. */
   stallsChanged() {
     const decor = this.decor()
-    const d = JSON.stringify(decor)
+    const ads = this.ads()
+    // Ads count too: a stall that just went live brings back the ads its owner bought
+    const d = JSON.stringify([decor, ads])
     if (d === this.shown.decor) return
     this.shown.decor = d
-    this.h.all({ t: 'biz', decor, ads: this.ads() })
+    this.h.all({ t: 'biz', decor, ads })
   }
 
   onMessage(me: Who, m: BizAction) {
@@ -139,6 +143,21 @@ export class Biz {
       if (kind === 'discord' && !this.discord()) return
       if (this.h.book(me.uid, SOCIAL_REWARD, 'social', `${kind}:${me.uid}`)) tell(`${SOCIAL_REWARD} coins added. Thank you!`)
       return this.h.sendAll(me.uid, { t: 'biz', claimed: this.claimed(me.uid) })
+    }
+    if (m.do === 'donate') {
+      if (!sub) return tell('Create an ID first, so the coins for your gift have somewhere to go.')
+      const rupees = Math.floor(Number(m.rupees))
+      if (!Number.isFinite(rupees) || rupees < DONATE_MIN || rupees > DONATE_MAX) return tell(`Enter an amount from ₹${DONATE_MIN} to ₹${DONATE_MAX.toLocaleString('en-IN')}.`)
+      const ref = String(m.ref ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40)
+      if (ref.length < 6) return tell('Add the UPI reference (UTR) from your payment app, so we can find your gift.')
+      if (this.h.sql`SELECT 1 AS x FROM donations WHERE uid = ${me.uid} AND status = 'waiting'`.length >= DONATE_OPEN) return tell('You already have gifts waiting to be checked. Thank you! We will get to them soon.')
+      if (this.h.sql`SELECT 1 AS x FROM donations WHERE ref = ${ref} AND status != 'refused'`.length) return tell('That UPI reference was already sent.')
+      const id = `DN${[...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(36).padStart(2, '0').slice(-2)).join('').toUpperCase()}`
+      const name = this.h.sql<{ name: string }>`SELECT name FROM people WHERE uid = ${me.uid}`[0]?.name ?? 'Someone'
+      this.h.sql`INSERT INTO donations (id, uid, name, rupees, ref, status, ts) VALUES (${id}, ${me.uid}, ${name}, ${rupees}, ${ref}, 'waiting', ${Date.now()})`
+      tell(`Thank you! We will check your ₹${rupees.toLocaleString('en-IN')} gift and add ${donationCoins(rupees).toLocaleString('en-IN')} coins.`)
+      this.h.notify(`Charity gift: ${name} says they gave ₹${rupees} (UPI ref ${ref}). Check the bank app, then approve it in Admin → Fest.`)
+      return this.h.sendAll(me.uid, { t: 'biz', donations: this.donations(me.uid) })
     }
     if (!sub) return tell('Sign in with your business ID first.')
     const mine = () => this.h.sendAll(me.uid, { t: 'biz', mine: this.mine(sub) })
@@ -206,6 +225,7 @@ export class Biz {
       requests: reqs.map(({ uid: _, ...r }) => r),
       ads: ads.map((a) => { const n = this.stallOf(a.sub); return { id: a.id, tier: a.tier, text: a.text, from: a.from_ts, until: a.until, stall: n === null ? null : n + 1 } }),
       discord: this.discord(), donation: this.donation(), stats: this.stats(),
+      gifts: this.h.sql`SELECT id, name, rupees, ref, status, ts FROM donations ORDER BY (status = 'waiting') DESC, ts DESC LIMIT 100`,
     }
   }
 
@@ -243,6 +263,21 @@ export class Biz {
         if (url && !discordOk(url)) return no('use a Discord invite link, such as https://discord.gg/abc123')
         this.h.put('discord', url || null)
         this.h.all({ t: 'biz', discord: url })
+        return done
+      }
+      case 'donate': {
+        // on: true once the money is seen in the bank app
+        const g = this.h.sql<{ uid: string; name: string; rupees: number }>`UPDATE donations SET status = ${body.on === true ? 'done' : 'refused'} WHERE id = ${String(body.id ?? '')} AND status = 'waiting' RETURNING uid, name, rupees`[0]
+        if (!g) return no('that gift is already settled')
+        if (body.on === true) {
+          this.h.book(g.uid, donationCoins(g.rupees), 'charity', String(body.id))
+          const d = this.donation()
+          const next = { ...d, raised: d.raised + g.rupees, donors: d.donors + 1 }
+          this.h.put('donation', JSON.stringify(next))
+          this.h.all({ t: 'biz', donation: next })
+          this.h.all({ t: 'announce', text: `${g.name} donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` })
+        }
+        this.h.sendAll(g.uid, { t: 'biz', donations: this.donations(g.uid) })
         return done
       }
       case 'donation': {
