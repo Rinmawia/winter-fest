@@ -12,9 +12,9 @@
  * and stay on it until they leave or the match takes them to the arena.
  */
 export const WAR = { min: 2, max: 16, waitMs: 45_000, quickMs: 6_000, retries: 2, playMs: 180_000, overMs: 12_000, health: 10, backMs: 2500, win: 30, draw: 15, lose: 10, best: 10, perDay: 5 } as const
-/** The sign-up pods by the arcade: one place for a single player up to five for a group of friends. */
-export const POD_SIZES = [1, 2, 3, 4, 5] as const
-export const POD_NAMES = ['Single pod', 'Dual pod', 'Triple pod', 'Quad pod', 'Pent pod'] as const
+/** The sign-up pods by the arcade, from two places up to five. A match needs two sides, so there is no pod for one. */
+export const POD_SIZES = [2, 3, 4, 5] as const
+export const POD_NAMES = ['Dual pod', 'Triple pod', 'Quad pod', 'Pent pod'] as const
 /** The party of everyone on pod `i`. */
 export const podKey = (i: number) => `pod${i}`
 /** Which pod a player stands on, or -1. */

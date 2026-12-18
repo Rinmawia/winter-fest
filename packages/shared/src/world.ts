@@ -64,7 +64,7 @@ export const BOOTH_CAM = { x: BOOTH_SPOT.x, y: 1.75, z: BOOTH_SPOT.z - 6.8 }
 export const PHOTO_WALL = { x: PHOTO.x1 - PHOTO.wall - 0.6, z0: PHOTO.z0 + 2.2, z1: PHOTO.z1 - 3, y0: 1.75, y1: 4.35, cols: 8, rows: 3 }
 export const ARCADE = { x0: 5.2, x1: 36.7, z0: 69.4, z1: 78 }
 /** Cabinets in the arcade, facing north. Index matches GAMES. */
-export const CABINETS = [9.2, 14.8, 20.4].map((x) => at(x, 75.2, Math.PI))
+export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 

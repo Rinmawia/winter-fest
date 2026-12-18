@@ -234,9 +234,10 @@ function Arcade({ id }: { id: GameId }) {
     game.draw(g)
     if (state !== 'on') return
     send({ t: 'gameStart', game: id })
-    const pad: Pad = { x: null, left: false, right: false, tap: false }
-    const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); pad.x = ((e.clientX - r.left) / r.width) * GW }
-    const pd = (e: PointerEvent) => { pad.tap = true; at(e) }
+    const pad: Pad = { x: null, y: null, down: false, left: false, right: false, tap: false }
+    const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); pad.x = ((e.clientX - r.left) / r.width) * GW; pad.y = ((e.clientY - r.top) / r.height) * GH }
+    const pd = (e: PointerEvent) => { pad.tap = true; pad.down = true; at(e); c.setPointerCapture(e.pointerId) }
+    const pu = (e: PointerEvent) => { at(e); pad.down = false }
     const key = (down: boolean) => (e: KeyboardEvent) => {
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') { pad.left = down; pad.x = null }
       else if (e.code === 'ArrowRight' || e.code === 'KeyD') { pad.right = down; pad.x = null }
@@ -248,6 +249,8 @@ function Arcade({ id }: { id: GameId }) {
     const ku = key(false)
     c.addEventListener('pointerdown', pd)
     c.addEventListener('pointermove', at)
+    c.addEventListener('pointerup', pu)
+    c.addEventListener('pointercancel', pu)
     addEventListener('keydown', kd)
     addEventListener('keyup', ku)
     let raf = 0
@@ -273,6 +276,8 @@ function Arcade({ id }: { id: GameId }) {
       cancelAnimationFrame(raf)
       c.removeEventListener('pointerdown', pd)
       c.removeEventListener('pointermove', at)
+      c.removeEventListener('pointerup', pu)
+      c.removeEventListener('pointercancel', pu)
       removeEventListener('keydown', kd)
       removeEventListener('keyup', ku)
     }

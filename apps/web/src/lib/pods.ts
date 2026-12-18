@@ -6,20 +6,19 @@ import { me } from './runtime.ts'
 import { get, toast } from './store.ts'
 
 /**
- * The sign-up pods of Gel Blaster War, by the arcade, from one seat to five. Walking over a pod does
+ * The sign-up pods of Gel Blaster War, by the arcade, from two seats to five. Walking over a pod does
  * nothing: you tap it to step on, and then you stay on it, on a seat of your own, until you leave or
  * the match takes you to the arena.
  */
-export const PODS = POD_SIZES.map((n, i) => ({ n, x: [16.5, 20.4, 24.8, 29.6, 34.8][i], z: 65.5, r: [0.7, 0.95, 1.15, 1.35, 1.55][i] }))
+export const PODS = POD_SIZES.map((n, i) => ({ n, x: [17.5, 22.2, 27.6, 33.6][i], z: 65.5, r: [0.95, 1.15, 1.35, 1.55][i] }))
 /** The top of a pod's floor. */
 export const POD_TOP = 0.17
 /** How near you have to be to step on a pod by tapping it. */
 export const POD_REACH = 7
 
-/** Where seat `k` of pod `i` is: the middle of a single pod, round the ring on the others. */
+/** Where seat `k` of pod `i` is, round the ring. */
 export function podSeat(i: number, k: number): { x: number; z: number } {
   const p = PODS[i]
-  if (p.n === 1) return { x: p.x, z: p.z }
   // The first seat faces the plaza, and the rest follow round
   const a = -Math.PI / 2 + (k / p.n) * Math.PI * 2
   return { x: p.x + Math.cos(a) * p.r * 0.58, z: p.z + Math.sin(a) * p.r * 0.58 }
@@ -52,12 +51,12 @@ export function joinPod(i: number) {
       if (!mine && performance.now() - start > 3000) return null
       const crew = podCrew(war, i)
       const at = podSeat(i, mine ? crew.indexOf(myId) : Math.min(crew.length, p.n - 1))
-      // Face out of the pod, or towards the plaza on a single one
-      const ry = p.n === 1 ? Math.PI : Math.atan2(at.x - p.x, at.z - p.z)
+      // Face out of the pod
+      const ry = Math.atan2(at.x - p.x, at.z - p.z)
       return { x: at.x, y: POD_TOP, z: at.z, ry, anim: Anim.idle }
     },
   })
-  toast(crew.length ? `You joined the ${POD_NAMES[i].toLowerCase()}. Everyone on it plays on one team.` : p.n > 1 ? `You host the ${POD_NAMES[i].toLowerCase()}. Friends who step on play on your team.` : 'You are on the single pod, in line for the next match.')
+  toast(crew.length ? `You joined the ${POD_NAMES[i].toLowerCase()}. Everyone on it plays on one team.` : `You host the ${POD_NAMES[i].toLowerCase()}. Friends who step on play on your team.`)
 }
 /** Steps off the pod and out of the line. */
 export function leavePod() {

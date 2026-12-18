@@ -403,7 +403,7 @@ function Board({ game, at }: { game: number; at: V3 }) {
     })
     return tex
   }, [top, g])
-  return <mesh position={at} rotation-y={Math.PI}><planeGeometry args={[4.9, 3.2]} /><meshBasicMaterial map={tex} /></mesh>
+  return <mesh position={at} rotation-y={Math.PI}><planeGeometry args={[4.4, 2.9]} /><meshBasicMaterial map={tex} /></mesh>
 }
 
 
@@ -864,7 +864,7 @@ export function Proximity() {
         if (!onPod()) PODS.forEach((p, i) => {
           const crew = podCrew(s.war, i)
           const full = crew.length >= p.n
-          offer(p.x, p.z, p.r + 1.4, `pod${i}${crew.length}`, full ? `The ${POD_NAMES[i].toLowerCase()} is full` : crew.length ? `Join ${s.players[crew[0]]?.name ? `${s.players[crew[0]].name}'s` : 'the'} ${POD_NAMES[i].toLowerCase()}` : p.n > 1 ? `Host the ${POD_NAMES[i].toLowerCase()}` : `Step on the ${POD_NAMES[i].toLowerCase()}`, () => joinPod(i))
+          offer(p.x, p.z, p.r + 1.4, `pod${i}${crew.length}`, full ? `The ${POD_NAMES[i].toLowerCase()} is full` : crew.length ? `Join ${s.players[crew[0]]?.name ? `${s.players[crew[0]].name}'s` : 'the'} ${POD_NAMES[i].toLowerCase()}` : `Host the ${POD_NAMES[i].toLowerCase()}`, () => joinPod(i))
         })
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
         offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }), 3)

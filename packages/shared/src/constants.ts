@@ -61,5 +61,6 @@ export const GAMES = [
   { id: 'gifts', name: 'Gift Grab', blurb: 'Catch the presents, dodge the coal.', maxPerSec: 12, color: '#e5383b' },
   { id: 'sled', name: 'Sled Dash', blurb: 'Swerve down the hill. One crash ends it.', maxPerSec: 12, color: '#38a3ff' },
   { id: 'stack', name: 'Snow Stack', blurb: 'Drop each block square on the last.', maxPerSec: 8, color: '#5ff0b0' },
+  { id: 'frost', name: 'Frost Fit', blurb: 'Drag ice blocks onto the grid. Fill a row or column to melt it.', maxPerSec: 30, color: '#7cc8ff' },
 ] as const
 export type GameId = (typeof GAMES)[number]['id']

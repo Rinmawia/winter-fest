@@ -21,8 +21,8 @@ export function podStatus(i: number) {
   const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
   const seats = (n: number) => `${n} seat${n === 1 ? '' : 's'}`
-  const main = !crew.length ? (p.n === 1 ? 'Tap to join' : 'Tap to host') : free ? `${seats(free)} left` : 'Pod full'
-  const host = crew.length ? `Hosted by ${players[crew[0]]?.name ?? 'a player'}` : p.n === 1 ? 'Play solo' : `${seats(p.n)}, one team`
+  const main = !crew.length ? 'Tap to host' : free ? `${seats(free)} left` : 'Pod full'
+  const host = crew.length ? `Hosted by ${players[crew[0]]?.name ?? 'a player'}` : `${seats(p.n)}, one team`
   const need = WAR.min - war.queue.length
   const when = war.phase === 'wait' ? (need > 0 ? `Needs ${need} more · ${left}s` : `Starts in ${left}s`) : war.phase === 'play' ? `Match on · next in ${clock}` : war.phase === 'over' ? 'Next match soon' : 'Free to play'
   const color = !crew.length ? OPEN : free ? HOSTED : FULL
@@ -93,7 +93,7 @@ export function Pods() {
   const rings = useRef<THREE.Group>(null!)
   useFrame((_, dt) => {
     t.current += dt
-    rings.current?.children.forEach((g, i) => { g.rotation.y = PODS[i].n === 1 ? 0 : t.current * 0.15 })
+    rings.current?.children.forEach((g, i) => { g.rotation.y = t.current * 0.15 })
   })
   return (
     <group>
