@@ -5,7 +5,7 @@ import {
 } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { boardCoaster, boardFerris, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
+import { boardCoaster, boardFerris, inQueue, joinQueue, leaveQueue, queue, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
 import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Sign, glowDot, makeCanvas } from './prims.tsx'
@@ -21,15 +21,21 @@ export function carnivalOffers(offer: Offer, x: number, z: number) {
     offer(b.x, b.z + BOOTH_HALF.z + 1.2, 3, `cg${i}`, `Play ${g.name}`, () => set({ modal: { k: 'carnival', game: g.id } }), HILL + 2.6)
   })
   SHOP_COUNTERS.forEach((c) => offer(c.x, c.z, 2.6, c.id, `Open the ${c.name.toLowerCase()}`, () => set({ modal: { k: 'counter', shop: c.id } })))
-  // Waiting on a duo pad: you board together the moment the cabin or the train is in
+  // On a duo pad: say yes to ride, then you board together the moment the cabin or the train is in
   const fp = padAt(FERRIS_PADS, x, z, 'z')
   const cp = padAt(COASTER_PADS, x, z, 'x')
   if (fp) {
     const ms = ferrisNext(serverNow()).ms
-    offer(x, z, 0.1, `fpad${fp.pad}`, `Waiting together. Next cabin in ${Math.max(0, Math.ceil((ms > 0 ? ms : ms + FERRIS.periodMs / FERRIS.cabins) / 1000))}s`, () => boardFerris(fp.pad, fp.spot))
+    const secs = Math.max(0, Math.ceil((ms > 0 ? ms : ms + FERRIS.periodMs / FERRIS.cabins) / 1000))
+    const q = { kind: 'ferris', pad: fp.pad, spot: fp.spot } as const
+    if (inQueue(q)) offer(x, z, 0.1, `fpad${fp.pad}q`, `You are in. Next cabin in ${secs}s. Leave the queue`, leaveQueue)
+    else offer(x, z, 0.1, `fpad${fp.pad}`, `Ride the ferris wheel? Next cabin in ${secs}s`, () => joinQueue(q))
   } else if (cp) {
     const t = trainAt(serverNow())
-    offer(x, z, 0.1, `cpad${cp.pad}`, t.moving ? `Waiting together. Train back in ${Math.ceil((t.leaveIn - COASTER.dwellMs) / 1000)}s` : 'Board now', () => boardCoaster(cp.pad, cp.spot))
+    const q = { kind: 'coaster', pad: cp.pad, spot: cp.spot } as const
+    const when = t.moving ? `Train back in ${Math.ceil((t.leaveIn - COASTER.dwellMs) / 1000)}s` : `Departs in ${Math.ceil(t.leaveIn / 1000)}s`
+    if (inQueue(q)) offer(x, z, 0.1, `cpad${cp.pad}q`, `You are in. ${when}. Leave the queue`, leaveQueue)
+    else offer(x, z, 0.1, `cpad${cp.pad}`, `Ride the roller coaster? ${when}`, () => (t.moving || t.leaveIn < 1500 ? joinQueue(q) : boardCoaster(cp.pad, cp.spot)))
   } else {
     offer(FERRIS.board.x, FERRIS.board.z, 3.2, 'ferris', 'Step on a duo pad to ride the ferris wheel', () => toast('Stand on one of the two pads. Couples share a pad and ride together.'))
     offer(COASTER.station.x, COASTER.station.z, 4, 'coaster', 'Step on a duo pad to ride the coaster', () => toast('Stand on a pad by a car. Two on one pad sit side by side.'))
@@ -45,14 +51,16 @@ export function carnivalOffers(offer: Offer, x: number, z: number) {
   }
 }
 
-/** Boards whoever waits on a pad as soon as their ride is in. */
+/** Boards whoever said yes on a pad as soon as their ride is in. Off the pad, out of the queue. */
 function AutoBoard() {
   useFrame(() => {
-    if (seat.on) return
-    const fp = padAt(FERRIS_PADS, me.pos.x, me.pos.z, 'z')
-    if (fp && Math.abs(ferrisNext(serverNow()).ms) < 1200) boardFerris(fp.pad, fp.spot)
-    const cp = padAt(COASTER_PADS, me.pos.x, me.pos.z, 'x')
-    if (cp) { const t = trainAt(serverNow()); if (!t.moving && t.leaveIn > 1500) boardCoaster(cp.pad, cp.spot) }
+    const q = queue.on
+    if (!q) return
+    if (seat.on) { queue.on = null; return }
+    const at = padAt(q.kind === 'ferris' ? FERRIS_PADS : COASTER_PADS, me.pos.x, me.pos.z, q.kind === 'ferris' ? 'z' : 'x')
+    if (!at || at.pad !== q.pad) { queue.on = null; return }
+    if (q.kind === 'ferris' && Math.abs(ferrisNext(serverNow()).ms) < 1200 && boardFerris(q.pad, at.spot)) queue.on = null
+    if (q.kind === 'coaster') { const t = trainAt(serverNow()); if (!t.moving && t.leaveIn > 1500 && boardCoaster(q.pad, at.spot)) queue.on = null }
   })
   return null
 }

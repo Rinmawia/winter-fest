@@ -83,6 +83,25 @@ export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
   toast('Enjoy the view. Take a selfie: the stage is behind you. Press Esc to get off at the bottom.')
   return true
 }
+/**
+ * A ride you said yes to on its pad: you board the moment the cabin or the train is in. Stepping off
+ * the pad, or saying no, takes you out of the queue, so nobody gets carried off by just walking past.
+ */
+export type Queued = { kind: 'ferris' | 'coaster'; pad: number; spot: 0 | 1 }
+export const queue: { on: Queued | null } = { on: null }
+export const inQueue = (q: Queued) => queue.on?.kind === q.kind && queue.on.pad === q.pad
+export function joinQueue(q: Queued) {
+  queue.on = q
+  blip('tap')
+  toast(q.kind === 'ferris' ? 'You are in. You board when the next cabin comes round.' : 'You are in. You board when the train is in.')
+}
+export function leaveQueue() {
+  if (!queue.on) return
+  queue.on = null
+  blip('tap')
+  toast('Out of the queue')
+}
+
 /** Boards the train while it waits in the station: each pad is one car, and its two halves the two seats. */
 export function boardCoaster(pad = 0, spot: 0 | 1 = 0): boolean {
   const t = trainAt(serverNow())
