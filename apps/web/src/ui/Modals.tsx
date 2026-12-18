@@ -15,6 +15,7 @@ import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
+import { OutfitView } from './Outfit.tsx'
 
 const close = () => set({ modal: null })
 // Brings the Supabase client with it
@@ -47,6 +48,7 @@ export function Modals() {
     case 'admin': return <Sheet title="Admin" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Admin /></Suspense></div></Sheet>
     case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : modal.kind === 'instagram' ? 'Follow us on Instagram' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
     case 'stats': return <Sheet title="Winter Fest right now" wide><Stats /></Sheet>
+    case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Charity booth"><Donate /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
   }
@@ -88,6 +90,7 @@ function PlayerMenu({ id }: { id: string }) {
     <Sheet title={p.name}>
       <div className="menu">
         <button className="btn" onClick={() => follow(id)}>Follow</button>
+        <button className="btn" onClick={() => set({ modal: { k: 'outfit', id } })}>View outfit</button>
         <button className="btn" onClick={() => set({ modal: { k: 'give', to: id } })}>Give an item</button>
         <button className="btn" disabled={busy} onClick={() => ask('dance')}>Ask to dance</button>
         <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>

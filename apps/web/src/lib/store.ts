@@ -34,6 +34,8 @@ export type Modal =
   | { k: 'social'; kind: SocialKind }
   | { k: 'stats' }
   | { k: 'donate' }
+  /** Someone's outfit, with prices, and a button to copy it. */
+  | { k: 'outfit'; id: string }
   /** Everyone's photos on the photobooth wall, big enough to look at. */
   | { k: 'wall' }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'pets'
