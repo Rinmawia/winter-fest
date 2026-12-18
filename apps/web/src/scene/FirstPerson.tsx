@@ -1,0 +1,45 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { isBlaster } from '@winter-fest/shared'
+import { useRef } from 'react'
+import * as THREE from 'three'
+import { inMatch } from '../lib/actions.ts'
+import { input, me } from '../lib/runtime.ts'
+import { get, useStore } from '../lib/store.ts'
+import { HeldItem } from './Avatar.tsx'
+
+/**
+ * The gun in your hands in first person, low on the right of the view. It sways as you move,
+ * kicks back when it fires, and drops away when you are splatted.
+ */
+export function FirstPersonGun() {
+  const camera = useThree((s) => s.camera)
+  const hold = useStore((s) => s.hold)
+  const on = useStore((s) => inMatch(s) && !s.war.out.includes(s.myId))
+  const root = useRef<THREE.Group>(null!)
+  const t = useRef(0)
+  const kick = useRef(0)
+  useFrame((_, dt) => {
+    const g = root.current
+    if (!g) return
+    g.position.copy(camera.position)
+    g.quaternion.copy(camera.quaternion)
+    const moving = Math.hypot(input.stick.x, input.stick.y) > 0.1 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.keys.has(k))
+    t.current += dt * (moving ? 9 : 2)
+    const shot = performance.now() - me.pose.shot
+    kick.current = shot < 120 ? 1 - shot / 120 : 0
+    const s = get()
+    const gun = g.children[0]
+    if (!gun) return
+    // Through the scope the gun steps aside
+    const scoped = s.scope ? 1 : 0
+    gun.position.set(0.26 - scoped * 0.26, -0.27 + Math.abs(Math.sin(t.current)) * (moving ? 0.018 : 0.006), -0.52 + kick.current * 0.07)
+    gun.rotation.set(kick.current * 0.12, Math.PI + Math.sin(t.current * 0.5) * 0.012, 0)
+    gun.visible = !scoped
+  }, -1)
+  if (!on || !hold || !isBlaster(hold)) return null
+  return (
+    <group ref={root}>
+      <group renderOrder={10}><HeldItem item={hold} /></group>
+    </group>
+  )
+}

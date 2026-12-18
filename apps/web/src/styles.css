@@ -245,6 +245,8 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .war-score > span.mine { box-shadow: inset 0 -3px 0 var(--c); }
 .war-score small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
 .war-score b { font-size: 26px; line-height: 1; font-weight: 800; }
+.war-score .pips { display: flex; gap: 3px; } .war-score .pips u { width: 7px; height: 7px; border-radius: 50%; background: #ffffff33; } .war-score .pips u.on { background: var(--c); box-shadow: 0 0 6px var(--c); }
+.result.round-call { top: 26%; padding: 16px 30px; } .result.round-call b { font-size: 34px; } .result .mvp { color: #ffd166; font-weight: 700; }
 .war-score time { display: grid; justify-items: center; align-content: center; padding: 4px 14px; min-width: 84px; font-size: 18px; font-weight: 800; }
 .war-score time small { color: var(--dim); font-size: 10px; letter-spacing: .04em; font-weight: 600; text-transform: none; }
 .war-me { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 16px; background: #0a1d19b3; border: 1px solid var(--edge); }
@@ -265,7 +267,15 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .wl-pod span { font-weight: 700; } .wl-pod em { margin-left: auto; font-style: normal; color: #ffc58a; font-weight: 600; }
 .wl-pod i, .pod-list i { display: flex; gap: 4px; } .wl-pod u, .pod-list u { width: 10px; height: 10px; border-radius: 50%; background: #ffffff2e; } .wl-pod u.on, .pod-list u.on { background: #ff9a3d; }
 .wl-note { font-size: 12px; color: var(--dim); text-align: center; }
-.war-lobby.min .wl-pod, .war-lobby.min .map-cards, .war-lobby.min .wl-note { display: none; }
+.war-lobby.min .wl-pod, .war-lobby.min .map-cards, .war-lobby.min .wl-note, .war-lobby.min .wl-sides { display: none; }
+.wl-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wl-sides > div { padding: 8px 10px; border-radius: 14px; background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); min-width: 0; }
+.wl-sides > div.mine { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.wl-sides b { display: flex; justify-content: space-between; font-size: 13px; color: var(--c); } .wl-sides b em { font-style: normal; color: #fff; }
+.wl-sides ul { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 2px; font-size: 12.5px; max-height: 96px; overflow-y: auto; }
+.wl-sides li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wl-sides li small { color: #ffc58a; font-size: 10.5px; } .wl-sides li.empty { color: var(--dim); }
+.wl-clock.idle b { font-size: 13px; }
+.wl-foot .btn { padding: 8px 10px; }
 .wl-title { text-align: left; color: inherit; }
 .wl-foot { display: flex; gap: 8px; } .wl-foot .btn { flex: 1; min-height: 40px; font-size: 14.5px; }
 
@@ -289,7 +299,8 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .pod-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .pod-list li { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: #ffffff0a; border: 1px solid transparent; }
 .pod-list li b { font-size: 14px; } .pod-list li small { grid-column: 1 / -1; font-size: 12px; color: var(--dim); }
-.pod-list li.hosted { border-color: #ff9a3d55; } .pod-list li.full { opacity: .6; }
+.pod-list li.hosted { border-color: #ff9a3d55; }
+.pod-list .side { display: flex; gap: 3px; } .pod-list i { gap: 10px; flex-wrap: wrap; } .pod-list .s0 u.on { background: #4fe3c1; } .pod-list .s1 u.on { background: #ff7a3d; } .pod-list li.full { opacity: .6; }
 .guns-bar { position: absolute; left: 50%; translate: -50%; bottom: calc(18px + var(--b)); display: flex; gap: 6px; padding: 6px; border-radius: 18px; background: var(--panel); border: 1px solid var(--edge); zoom: var(--ui); align-items: center; }
 .guns-bar button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 4px 8px; border-radius: 12px; border: 1px solid transparent; color: inherit; min-width: 50px; }
 .guns-bar button[aria-pressed="true"] { background: #f6f5f51f; border-color: #f0c24b; }

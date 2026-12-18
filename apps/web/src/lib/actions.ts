@@ -1,4 +1,4 @@
-import { ARENA, Anim, BLASTERS, DANCES, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, BLASTERS, DANCES, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
@@ -71,6 +71,10 @@ export const gunNow = () => { const h = get().hold; return h ? BLASTERS[h] : und
 export const scoped = () => get().scope && aiming() && (gunNow()?.scope ?? 0) > 0
 /** Playing a match right now. Bag and emotes step aside for it. */
 export const inMatch = (s = get()) => s.war.phase === 'play' && teamOf(s.war, s.myId) >= 0
+/** Splatted this round, and watching a teammate until the next one. */
+export const isOut = (s = get()) => inMatch(s) && s.war.out.includes(s.myId)
+/** In a match, standing, and the round is on: the trigger works. */
+export const canFight = (s = get()) => inMatch(s) && s.war.stage === 'fight' && !s.war.out.includes(s.myId)
 export function toggleScope() {
   if (!aiming()) return
   const gun = gunNow()!
@@ -122,6 +126,8 @@ export function fire(camera: THREE.Camera) {
   const item = get().hold!
   const gun = BLASTERS[item]
   if (!gun || now - lastShot < gun.every || now < get().outUntil) return
+  // In a match, only while the round is on and you are still standing
+  if (inMatch() && !canFight()) return
   lastShot = now
   const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
   const p = me.pos.clone().addScaledVector(f, 0.95).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.3)).setY(me.pos.y + 1.32 + Math.sin(me.pose.aim) * 0.7)
@@ -181,7 +187,7 @@ export const foes = (a: string, b: string) => {
   const { war } = get()
   const x = teamOf(war, a)
   const y = teamOf(war, b)
-  return war.phase === 'play' && x >= 0 && y >= 0 && x !== y
+  return war.phase === 'play' && x >= 0 && y >= 0 && x !== y && !war.out.includes(a) && !war.out.includes(b)
 }
 
 /** Where a team starts, facing the other one. */
@@ -207,30 +213,40 @@ export function warNews(war: War) {
   const before = teamOf(was, me.id)
   set({ war })
   if (war.phase === 'play' || war.phase === 'over') setArenaMap(war.map)
-  if (war.phase === 'play' && (was.phase !== 'play' || was.at !== war.at) && team >= 0) {
+  // A new round, or the first: everybody back to their base at full health
+  if (war.phase === 'play' && team >= 0 && (before < 0 || was.phase !== 'play' || was.round !== war.round || was.n !== war.n)) {
+    const first = before < 0 || was.phase !== 'play' || was.n !== war.n
     hopOff()
-    follow(null)
-    set({ modal: null, phone: null, bag: false, editing: false, health: WAR.health, outUntil: 0 })
+    set({ health: WAR.health, outUntil: 0, scope: false })
     toBase(team)
-    for (const g of FREE_GUNS) collect(g)
-    if (!isBlaster(get().hold)) equip('gelBlaster')
-    announce(`You are on team ${TEAMS[team].name}. Splat the other side!`)
+    if (first) {
+      follow(null)
+      set({ modal: null, phone: null, bag: false, editing: false, emotes: false })
+      for (const g of FREE_GUNS) collect(g)
+      if (!isBlaster(get().hold)) equip('gelBlaster')
+      announce(`You are on ${SIDE_NAMES[team]}. First team to ${WAR.rounds} rounds wins.`)
+    }
     blip('good')
-  } else if (before >= 0 && team < 0) backInside()
-  if (war.phase === 'over' && was.phase === 'play' && team >= 0) blip(war.score[team] >= war.score[1 - team] ? 'good' : 'bad')
+  } else if (before >= 0 && team < 0) {
+    backInside()
+    if (document.pointerLockElement) document.exitPointerLock()
+  }
+  if (war.phase === 'play' && war.stage === 'end' && was.stage !== 'end' && team >= 0) blip(war.roundWin === team ? 'good' : war.roundWin < 0 ? 'tap' : 'bad')
+  if (war.phase === 'over' && was.phase === 'play' && team >= 0) {
+    blip(war.roundWin === team ? 'good' : 'bad')
+    if (document.pointerLockElement) document.exitPointerLock()
+  }
 }
 export function fought(m: Extract<ServerMsg, { t: 'warHit' }>) {
-  const s = get()
   const down = m.left <= 0
   if (m.to !== me.id) {
     marks.hit = performance.now()
-    if (down) { toast(`You splatted ${s.players[m.to]?.name ?? 'them'}`); blip('good') }
+    if (down) blip('good')
     return
   }
-  set({ health: down ? WAR.health : m.left })
+  set({ health: m.left })
   if (!down) return
+  // Out until the next round: the camera follows a teammate
   blip('bad')
-  toast(`${s.players[m.by]?.name ?? 'Someone'} splatted you`)
-  set({ outUntil: performance.now() + WAR.backMs, scope: false })
-  toBase(teamOf(s.war, me.id))
+  set({ scope: false })
 }

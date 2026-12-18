@@ -1,38 +1,33 @@
 import { useFrame } from '@react-three/fiber'
-import { POD_NAMES, WAR, podCrew } from '@winter-fest/shared'
+import { POD_NAMES, SIDE_NAMES, TEAMS, lobbyReady } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
-import * as THREE from 'three'
 import { aiming } from '../lib/actions.ts'
 import { PODS, POD_REACH, joinPod, podDist, podSeat } from '../lib/pods.ts'
 import { cam, serverNow } from '../lib/runtime.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
-import { Bake, Cyl, FONT, fitText, makeCanvas } from './prims.tsx'
+import { Bake, Box, fitText, makeCanvas } from './prims.tsx'
 
-const OPEN = '#4fe3c1'
-const HOSTED = '#ff9a3d'
-const FULL = '#ff5d6c'
+const SIDE = [TEAMS[0].color, TEAMS[1].color] as const
 
-/** What a pod's board says now. Also what the lobby panel says about your pod. */
+/** What a pod's board says now. The lobby panel says the same about your own pod. */
 export function podStatus(i: number) {
   const { war, players } = get()
-  const p = PODS[i]
-  const crew = podCrew(war, i)
-  const free = p.n - crew.length
-  const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-  const seats = (n: number) => `${n} seat${n === 1 ? '' : 's'}`
-  const main = !crew.length ? 'Tap to host' : free ? `${seats(free)} left` : 'Pod full'
-  const host = crew.length ? `Hosted by ${players[crew[0]]?.name ?? 'a player'}` : `${seats(p.n)}, one team`
-  const need = WAR.min - war.queue.length
-  const when = war.phase === 'wait' ? (need > 0 ? `Needs ${need} more · ${left}s` : `Starts in ${left}s`) : war.phase === 'play' ? `Match on · next in ${clock}` : war.phase === 'over' ? 'Next match soon' : 'Free to play'
-  const color = !crew.length ? OPEN : free ? HOSTED : FULL
-  return { crew, free, main, host, when, color, hot: war.phase === 'wait' }
+  const l = war.lobbies[i]
+  const n = PODS[i].n
+  const counts = l.sides.map((s) => s.length)
+  const left = Math.max(0, Math.ceil((l.startAt - serverNow()) / 1000))
+  const busy = war.phase !== 'idle'
+  const host = l.host ? `Hosted by ${players[l.host]?.name ?? 'a player'}` : 'Tap a side to host'
+  const when = l.startAt
+    ? left > 0 ? `Starts in ${left}s` : busy ? 'Next up, after this match' : 'Starting'
+    : !l.host ? 'Free to play' : !lobbyReady(l) ? `Needs a player on ${counts[0] ? SIDE_NAMES[1] : SIDE_NAMES[0]}` : 'Waiting for the host to start'
+  return { counts, n, host, when, hot: l.startAt > 0, full: counts.every((c) => c >= n) }
 }
 
-/** A floating board over each pod: its name, the seats left, who hosts it and the countdown. */
+/** A floating board over each pod: the match size, both sides' seats, who hosts and the countdown. */
 function PodBoard({ i }: { i: number }) {
   const p = PODS[i]
-  const cv = useMemo(() => makeCanvas(512, 340), [])
+  const cv = useMemo(() => makeCanvas(640, 360), [])
   const drawn = useRef('')
   const acc = useRef(1)
   useFrame((_, dt) => {
@@ -40,102 +35,80 @@ function PodBoard({ i }: { i: number }) {
     if (acc.current < 0.25) return
     acc.current = 0
     const s = podStatus(i)
-    const key = [s.main, s.host, s.when, s.color, s.crew.length].join('|')
+    const key = [s.counts.join(','), s.host, s.when].join('|')
     if (drawn.current === key) return
     drawn.current = key
     const { g, tex } = cv
-    g.clearRect(0, 0, 512, 340)
-    // Glass card with a colored edge
-    g.fillStyle = '#0a1d19e6'
-    g.strokeStyle = s.color
-    g.lineWidth = 6
-    g.beginPath()
-    g.roundRect(6, 6, 500, 328, 34)
-    g.fill()
-    g.stroke()
-    g.textAlign = 'left'
-    g.textBaseline = 'middle'
-    g.font = `700 34px ${FONT}`
-    g.fillStyle = OPEN
-    g.fillText(POD_NAMES[i].toUpperCase(), 34, 52)
-    // One dot a seat, filled when taken
-    for (let k = 0; k < p.n; k++) {
-      g.beginPath()
-      g.arc(478 - (p.n - 1 - k) * 30, 52, 10, 0, Math.PI * 2)
-      g.fillStyle = k < s.crew.length ? s.color : '#ffffff30'
-      g.fill()
-    }
+    g.clearRect(0, 0, 640, 360)
+    g.fillStyle = '#0a1d19e8'
+    g.strokeStyle = s.hot ? '#ffc58a' : '#ffffff55'
+    g.lineWidth = 5
+    g.beginPath(); g.roundRect(6, 6, 628, 348, 34); g.fill(); g.stroke()
     g.fillStyle = '#ffffff'
-    fitText(g, s.main, 256, 136, 450, 84, 76)
+    fitText(g, `${POD_NAMES[i]} Gel Blaster`, 320, 50, 560, 56, 46)
+    // Each side and its seats
+    for (const side of [0, 1]) {
+      const x0 = side ? 330 : 30
+      g.fillStyle = `${SIDE[side]}26`
+      g.beginPath(); g.roundRect(x0, 92, 280, 128, 22); g.fill()
+      g.fillStyle = SIDE[side]
+      fitText(g, SIDE_NAMES[side], x0 + 140, 122, 250, 40, 34)
+      g.fillStyle = '#ffffff'
+      fitText(g, `${s.counts[side]} / ${s.n}`, x0 + 140, 180, 250, 60, 52)
+    }
     g.fillStyle = '#b3c9c1'
-    fitText(g, s.host, 256, 206, 450, 40, 34, 600)
-    // The countdown as a pill
+    fitText(g, s.host, 320, 252, 580, 36, 30, 600)
     g.fillStyle = s.hot ? '#ff9a3d33' : '#ffffff14'
-    g.beginPath()
-    g.roundRect(46, 250, 420, 62, 31)
-    g.fill()
+    g.beginPath(); g.roundRect(60, 282, 520, 58, 29); g.fill()
     g.fillStyle = s.hot ? '#ffc58a' : '#dcebe5'
-    fitText(g, s.when, 256, 282, 380, 44, 36, 700)
+    fitText(g, s.when, 320, 312, 480, 40, 32, 700)
     tex.needsUpdate = true
   })
   return (
-    <sprite position={[p.x, 3.05, p.z]} scale={[2.1, 1.4, 1]} renderOrder={4} raycast={() => null}>
+    <sprite position={[p.x, 3.3, p.z]} scale={[2.6, 1.46, 1]} renderOrder={4} raycast={() => null}>
       <spriteMaterial map={cv.tex} transparent depthWrite={false} toneMapped={false} />
     </sprite>
   )
 }
 
-/** The sign-up pods by the arcade. Tap one to step on; everybody on a pod plays on the same team. */
+/** The three pods by the arcade. Tap a side to sit on it; that side is your team. */
 export function Pods() {
-  const party = useStore((s) => s.war.party)
-  const queue = useStore((s) => s.war.queue)
-  const t = useRef(0)
-  const rings = useRef<THREE.Group>(null!)
-  useFrame((_, dt) => {
-    t.current += dt
-    rings.current?.children.forEach((g, i) => { g.rotation.y = t.current * 0.15 })
-  })
+  const lobbies = useStore((s) => s.war.lobbies)
   return (
     <group>
-      <Bake k="pods2">
+      <Bake k="pods3">
         {PODS.map((p, i) => (
-          <group key={i} position={[p.x, 0, p.z]}>
-            <Cyl s={[p.r * 2 + 0.3, 0.12, p.r * 2 + 0.3]} at={[0, 0.06, 0]} c="#1b2533" />
-            <Cyl s={[p.r * 2, 0.06, p.r * 2]} at={[0, 0.14, 0]} c="#24405a" glow={0.15} />
+          <group key={i}>
+            <Box s={[p.sideW * 2 + 0.8, 0.12, p.depth + 0.4]} at={[p.x, 0.06, p.z]} c="#1b2533" />
+            {p.sides.map((x, side) => <Box key={side} s={[p.sideW, 0.06, p.depth]} at={[x, 0.14, p.z]} c={side ? '#4a2c22' : '#1f4a44'} glow={0.15} />)}
+            <Box s={[0.12, 0.1, p.depth + 0.2]} at={[p.x, 0.2, p.z]} c="#e8eef2" glow={0.4} />
           </group>
         ))}
       </Bake>
-      <group ref={rings}>
-        {PODS.map((p, i) => {
-          const crew = queue.filter((id) => party[id] === `pod${i}`).length
-          const color = !crew ? OPEN : crew < p.n ? HOSTED : FULL
-          return (
-            <group key={i} position={[p.x, 0.19, p.z]}>
-              {Array.from({ length: p.n }, (_, k) => {
-                const at = podSeat(i, k)
-                return <mesh key={k} position={[at.x - p.x, 0, at.z - p.z]} rotation-x={-Math.PI / 2}><circleGeometry args={[0.17, 20]} /><meshBasicMaterial color={k < crew ? color : '#2f6f66'} toneMapped={false} /></mesh>
-              })}
-              <mesh rotation-x={-Math.PI / 2}><ringGeometry args={[p.r - 0.07, p.r, 48]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
-            </group>
-          )
-        })}
-      </group>
       {PODS.map((p, i) => (
         <group key={i}>
+          {p.sides.map((_, side) => Array.from({ length: p.n }, (_, k) => {
+            const at = podSeat(i, side, k)
+            const taken = k < lobbies[i].sides[side].length
+            return <mesh key={`${side}${k}`} position={[at.x, 0.19, at.z]} rotation-x={-Math.PI / 2}><circleGeometry args={[0.2, 20]} /><meshBasicMaterial color={taken ? SIDE[side] : '#33504b'} toneMapped={false} /></mesh>
+          }))}
           <PodBoard i={i} />
-          {/* Tap or click the pod itself to step on */}
-          <mesh
-            position={[p.x, 1, p.z]}
-            visible={false}
-            onClick={(e) => {
-              if (e.delta > 8 || uiBusy() || cam.photo || aiming()) return
-              e.stopPropagation()
-              if (podDist(i) > POD_REACH) return toast(`Walk up to the ${POD_NAMES[i].toLowerCase()} to step on`)
-              joinPod(i)
-            }}
-          >
-            <cylinderGeometry args={[p.r + 0.15, p.r + 0.15, 2, 20]} />
-          </mesh>
+          {/* Tap or click a side of the pod to sit on it */}
+          {p.sides.map((x, side) => (
+            <mesh
+              key={side}
+              position={[x, 1, p.z]}
+              visible={false}
+              onClick={(e) => {
+                if (e.delta > 8 || uiBusy() || cam.photo || aiming()) return
+                e.stopPropagation()
+                if (podDist(i, side) > POD_REACH) return toast(`Walk up to the ${POD_NAMES[i]} pod to pick a side`)
+                joinPod(i, side)
+              }}
+            >
+              <boxGeometry args={[p.sideW, 2, p.depth]} />
+            </mesh>
+          ))}
         </group>
       ))}
     </group>

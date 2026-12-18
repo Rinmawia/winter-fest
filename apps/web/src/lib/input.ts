@@ -109,6 +109,10 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       if (e.pointerType === 'touch' && !get().touch) set({ touch: true })
       clearTimeout(press)
       travel = 0
+      // A match is first person: on a computer the mouse is the aim, so it is captured until Esc
+      if (e.pointerType === 'mouse' && inMatch() && document.pointerLockElement !== el) {
+        Promise.resolve(el.requestPointerLock?.()).catch(() => {})
+      }
       if (!aiming() || e.button !== 0 || fingers.size > 1) return
       const pull = () => {
         trigger = e.pointerId
@@ -142,6 +146,10 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       trigger = null
       input.fire = false
     }
+    // With the mouse captured, its movement turns the view
+    const look = (e: MouseEvent) => {
+      if (document.pointerLockElement === el) turn(e.movementX * 0.0022, e.movementY * 0.0018)
+    }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       zoom(Math.exp(e.deltaY * 0.001))
@@ -151,6 +159,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     addEventListener('pointermove', pm)
     addEventListener('pointerup', pu)
     addEventListener('pointercancel', pu)
+    addEventListener('mousemove', look)
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('contextmenu', menu)
     return () => {
@@ -161,6 +170,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       removeEventListener('pointermove', pm)
       removeEventListener('pointerup', pu)
       removeEventListener('pointercancel', pu)
+      removeEventListener('mousemove', look)
       el.removeEventListener('wheel', wheel)
       el.removeEventListener('contextmenu', menu)
       clearTimeout(press)

@@ -7,6 +7,7 @@ import { cam } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
+import { FirstPersonGun } from './FirstPerson.tsx'
 import { CameraRig } from './CameraRig.tsx'
 import { Drones } from './Drones.tsx'
 import { FestInfo, StallDressing } from './BizScene.tsx'
@@ -75,6 +76,7 @@ export function World() {
           <mesh position={[-110, 120, -190]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
           <Players />
           <CameraRig />
+          <FirstPersonGun />
           <Ground />
           <Stage />
           <MainScreen />

@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, podCrew, podKey, podOf, ARENA_MAPS, splitTeams, pickMap,
+  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -530,7 +530,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'topup':
         return this.topup(me, m.pack)
       case 'war':
-        return m.on === true ? this.joinWar(me, typeof m.pod === 'number' ? m.pod : -1) : this.quitWar(me.id)
+        return m.on === true ? this.joinWar(me, Number(m.pod), Number(m.side)) : this.quitWar(me.id)
       case 'warVote':
         return this.voteWar(me, Number(m.map))
       case 'warGo':
@@ -781,64 +781,79 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
 
   // Gel Blaster War, see war.ts in shared
-  joinWar(me: Player, pod: number) {
+  /** Sits down on a side of a pod. Moving to another seat keeps nothing from the old one. */
+  joinWar(me: Player, pod: number, side: number) {
     const w = this.war
     if (teamOf(w, me.id) >= 0) return
-    const onPod = pod >= 0 && pod < POD_SIZES.length
-    // A pod holds as many as it has seats, and nobody more
-    if (onPod && podOf(w, me.id) !== pod && podCrew(w, pod).length >= POD_SIZES[pod]) return this.sendTo(me.id, { t: 'notice', text: `The ${POD_NAMES[pod].toLowerCase()} is full. Try another pod.` })
-    if (w.queue.includes(me.id)) {
-      // Already in line: stepping on a pod keeps your place
-      if (onPod) w.party[me.id] = podKey(pod)
-      return this.tellWar()
+    if (!Number.isInteger(pod) || pod < 0 || pod >= POD_SIZES.length || (side !== 0 && side !== 1)) return
+    const l = w.lobbies[pod]
+    if (l.sides[side].includes(me.id)) return
+    if (l.sides[side].length >= POD_SIZES[pod]) return this.sendTo(me.id, { t: 'notice', text: `${SIDE_NAMES[side]} on the ${POD_NAMES[pod]} pod is full. Try the other side.` })
+    // One seat for each wallet, however many tabs it has open
+    if (w.lobbies.some((x) => lobbyCrew(x).some((id) => id !== me.id && this.players.get(id)?.uid === me.uid))) return this.sendTo(me.id, { t: 'notice', text: 'You are already on a pod in another tab.' })
+    const was = seatOf(w, me.id)
+    // Switching sides on the same pod keeps you as its host
+    if (was?.pod === pod) l.sides[was.side] = l.sides[was.side].filter((x) => x !== me.id)
+    else this.leaveSeat(me.id, false)
+    l.sides[side].push(me.id)
+    if (!lobbyReady(l)) l.startAt = 0
+    if (!l.host) {
+      l.host = me.id
+      this.all({ t: 'announce', text: `${me.name} is hosting a ${POD_NAMES[pod]} Gel Blaster match. Pick a side at the pods by the arcade.` })
     }
-    if (w.queue.some((id) => this.players.get(id)?.uid === me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'You are already in line in another tab.' })
-    w.queue.push(me.id)
-    // Friends on the same pod share a party
-    if (onPod) w.party[me.id] = podKey(pod)
-    if (!w.host || !w.queue.includes(w.host)) w.host = me.id
-    if (w.phase === 'idle') this.countdown(WAR.waitMs, true)
+    // A full pod starts by itself
+    if (!l.startAt && l.sides.every((s) => s.length >= POD_SIZES[pod])) l.startAt = Date.now() + WAR.fullMs
     this.tellWar()
+  }
+  /** Takes somebody off the pods. If they hosted a pod that had not started, they forfeit it. */
+  leaveSeat(id: string, tell = true) {
+    const w = this.war
+    const at = seatOf(w, id)
+    if (!at) return
+    const l = w.lobbies[at.pod]
+    l.sides[at.side] = l.sides[at.side].filter((x) => x !== id)
+    delete l.votes[id]
+    if (l.host === id) {
+      const name = this.players.get(id)?.name ?? 'The host'
+      const next = lobbyCrew(l)[0] ?? ''
+      this.all({ t: 'announce', text: `${name} forfeited the ${POD_NAMES[at.pod]} Gel Blaster match before it started.${next ? ` ${this.players.get(next)?.name ?? 'Someone'} hosts it now.` : ''}` })
+      l.host = next
+      l.startAt = 0
+    }
+    if (!lobbyReady(l)) l.startAt = 0
+    if (!lobbyCrew(l).length) w.lobbies[at.pod] = noLobby()
+    if (tell) this.tellWar()
   }
   quitWar(id: string) {
     const w = this.war
     const t = teamOf(w, id)
-    if (!w.queue.includes(id) && t < 0) return
-    w.queue = w.queue.filter((x) => x !== id)
-    delete w.party[id]
-    delete w.votes[id]
-    if (w.host === id) w.host = w.queue[0] ?? ''
-    if (t >= 0) w.teams = w.teams.map((x) => x.filter((y) => y !== id)) as typeof w.teams
-    const p = this.players.get(id)
-    if (p) p.fight = undefined
-    if (w.phase === 'play' && w.teams.some((x) => !x.length)) this.endWar()
-    if (w.phase === 'wait' && !w.queue.length) Object.assign(w, { phase: 'idle', at: 0, host: '', votes: {}, party: {} })
-    this.tellWar()
-  }
-  warTries = 0
-  warCount = 0
-  /** Starts the countdown, and tells the whole fest a match is coming. */
-  countdown(ms: number, fresh: boolean) {
-    const w = this.war
-    if (fresh) {
-      this.warTries = 0
-      w.n = ++this.warCount
+    this.leaveSeat(id, false)
+    if (t >= 0) {
+      w.teams = w.teams.map((x) => x.filter((y) => y !== id)) as typeof w.teams
+      w.out = w.out.filter((x) => x !== id)
+      const p = this.players.get(id)
+      if (p) p.fight = undefined
+      // Everyone on one side left: the other side wins
+      if (w.phase === 'play' && w.teams.some((x) => !x.length)) this.endWar(w.teams[0].length ? 0 : 1, true)
+      else if (w.phase === 'play' && w.stage === 'fight') this.checkRound()
     }
-    Object.assign(w, { phase: 'wait', at: Date.now() + ms })
-    const host = this.players.get(w.host)?.name ?? 'Someone'
-    this.all({ t: 'announce', text: `Gel Blaster match ${w.n} starts in ${Math.round(ms / 1000)} seconds. ${fresh ? `${host} is hosting. ` : ''}Join at the pods by the arcade.` })
-  }
-  voteWar(me: Player, map: number) {
-    const w = this.war
-    if (!w.queue.includes(me.id) || !Number.isInteger(map) || map < 0 || map >= ARENA_MAPS.length) return
-    w.votes[me.id] = map
     this.tellWar()
   }
-  /** The host can skip the wait once enough are in line. */
+  warCount = 0
+  voteWar(me: Player, map: number) {
+    const at = seatOf(this.war, me.id)
+    if (!at || !Number.isInteger(map) || map < 0 || map >= ARENA_MAPS.length) return
+    this.war.lobbies[at.pod].votes[me.id] = map
+    this.tellWar()
+  }
+  /** The host starts once both sides have somebody. */
   goWar(me: Player) {
-    const w = this.war
-    if (w.phase !== 'wait' || w.host !== me.id || w.queue.length < WAR.min || w.at - Date.now() <= WAR.quickMs) return
-    w.at = Date.now() + WAR.quickMs
+    const at = seatOf(this.war, me.id)
+    if (!at) return
+    const l = this.war.lobbies[at.pod]
+    if (l.host !== me.id || l.startAt) return
+    if (!lobbyReady(l)) return this.sendTo(me.id, { t: 'notice', text: 'Both teams need at least one player.' })
+    l.startAt = Date.now() + WAR.startMs
     this.tellWar()
   }
   /** Scores change all the time, so most of the ground hears of them every few seconds only. */
@@ -847,6 +862,32 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     for (const id of this.war.teams.flat()) this.sendTo(id, { t: 'war', war: this.war })
     this.warNews ||= Date.now()
   }
+  /** A new round: everybody back to full health and at their base. */
+  newRound(now: number) {
+    const w = this.war
+    w.round++
+    w.out = []
+    w.roundWin = -1
+    w.stage = 'ready'
+    w.at = now + WAR.readyMs
+    for (const id of w.teams.flat()) {
+      const p = this.players.get(id)
+      if (p) p.fight = { health: WAR.health, until: w.at, gel: 12, at: now }
+    }
+  }
+  /** Ends the round if one side is out, or the clock ran out. */
+  checkRound(timeUp = false) {
+    const w = this.war
+    if (w.phase !== 'play' || w.stage !== 'fight') return
+    const health = Object.fromEntries(w.teams.flat().map((id) => [id, this.players.get(id)?.fight?.health ?? 0]))
+    const win = roundWinner(w, timeUp, health)
+    if (win === -1) return
+    w.roundWin = win === -2 ? -1 : win
+    if (win >= 0) w.score[win as 0 | 1]++
+    w.stage = 'end'
+    w.at = Date.now() + WAR.endMs
+    this.tellWar()
+  }
   stepWar() {
     const w = this.war
     const now = Date.now()
@@ -854,48 +895,50 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.warNews = 0
       this.tellWar()
     }
-    if (w.phase === 'idle' || now < w.at) return
-    if (w.phase === 'play') this.endWar()
-    else if (w.phase === 'over') {
-      const queue = w.queue
-      this.war = { ...noWar(), n: w.n, queue, host: queue[0] ?? '', party: Object.fromEntries(queue.filter((id) => w.party[id]).map((id) => [id, w.party[id]])) }
-      if (queue.length) this.countdown(WAR.waitMs, true)
-    } else {
-      // One place in a match for each wallet, however many tabs it has open
-      const seen = new Set<string>()
-      const can = (id: string) => { const p = this.players.get(id); return p !== undefined && !seen.has(p.uid) && Boolean(seen.add(p.uid)) }
-      const ready = w.queue.filter(can)
-      const go = ready.slice(0, WAR.max)
-      if (go.length < WAR.min) {
-        // Not enough yet: wait a little longer, then give up
-        w.queue = ready
-        if (ready.length && this.warTries++ < WAR.retries) return this.countdown(30_000, false), this.tellWar()
-        for (const id of ready) this.sendTo(id, { t: 'notice', text: 'Nobody else joined, so the match was called off. Try again any time.' })
-        this.war = { ...noWar(), n: w.n }
-        return this.tellWar()
-      }
-      this.warId = crypto.randomUUID().slice(0, 8)
-      const map = pickMap(Object.fromEntries(go.filter((id) => id in w.votes).map((id) => [id, w.votes[id]])), ARENA_MAPS.length)
-      const rest = ready.slice(WAR.max)
-      this.war = {
-        ...noWar(), n: w.n, host: w.host, map, phase: 'play', at: now + WAR.playMs, queue: rest,
-        party: Object.fromEntries(rest.filter((id) => w.party[id]).map((id) => [id, w.party[id]])),
-        teams: splitTeams(go, w.party), tally: Object.fromEntries(go.map((id) => [id, 0])),
-      }
-      for (const id of go) {
-        const p = this.players.get(id)!
-        this.unlink(id)
-        p.fight = { health: WAR.health, until: now + WAR.backMs, gel: 12, at: now }
-      }
+    if (w.phase === 'play' && now >= w.at) {
+      if (w.stage === 'ready') { w.stage = 'fight'; w.at = now + WAR.roundMs; return this.tellWar() }
+      if (w.stage === 'fight') return this.checkRound(true)
+      // The round's result has been shown: the match is won, or on to the next round
+      const done = w.score.findIndex((n) => n >= WAR.rounds)
+      if (done >= 0) return this.endWar(done, false), this.tellWar()
+      this.newRound(now)
+      return this.tellWar()
     }
+    if (w.phase === 'over' && now >= w.at) {
+      w.phase = 'idle'
+      w.teams = [[], []]
+      w.out = []
+    }
+    if (w.phase !== 'idle') return
+    // The arena is free: the pod whose countdown ended first plays
+    const next = w.lobbies.map((l, pod) => ({ l, pod })).filter((x) => x.l.startAt && now >= x.l.startAt).sort((a, b) => a.l.startAt - b.l.startAt)[0]
+    if (!next) return
+    const { l, pod } = next
+    const teams = l.sides.map((s) => s.filter((id) => this.players.has(id))) as [string[], string[]]
+    w.lobbies[pod] = noLobby()
+    if (!teams[0].length || !teams[1].length) {
+      for (const id of teams.flat()) this.sendTo(id, { t: 'notice', text: 'A team emptied out, so the match was called off.' })
+      return this.tellWar()
+    }
+    this.warId = crypto.randomUUID().slice(0, 8)
+    const map = pickMap(l.votes, ARENA_MAPS.length)
+    Object.assign(w, { phase: 'play', n: ++this.warCount, pod, host: l.host, map, teams, score: [0, 0], round: 0, tally: Object.fromEntries(teams.flat().map((id) => [id, 0])) })
+    for (const id of teams.flat()) this.unlink(id)
+    this.newRound(now)
+    this.all({ t: 'announce', text: `Gel Blaster match ${w.n} (${POD_NAMES[pod]}) is on, on ${ARENA_MAPS[map].name}. First team to ${WAR.rounds} rounds wins.` })
     this.tellWar()
   }
-  endWar() {
+  /** The match is over: coins, and the winner and MVP in the chat. */
+  endWar(win: number, forfeit: boolean) {
     const w = this.war
     // Coins only for a match that was played out, with both sides still there at the end
-    if (Date.now() >= w.at - 1000 && w.teams.every((t) => t.length > 0)) this.rewardWar()
+    if (!forfeit) this.rewardWar(win)
     for (const id of w.teams.flat()) { const p = this.players.get(id); if (p) p.fight = undefined }
-    Object.assign(w, { phase: 'over', at: Date.now() + WAR.overMs })
+    const mvp = mvpOf(w)
+    const mvpLine = mvp ? ` MVP: ${this.players.get(mvp)?.name ?? 'a player who left'} with ${w.tally[mvp]} splat${w.tally[mvp] === 1 ? '' : 's'}.` : ''
+    const [a, b] = w.score
+    this.all({ t: 'announce', text: forfeit ? `${SIDE_NAMES[win]} won Gel Blaster match ${w.n}: the other team left.${mvpLine}` : `${SIDE_NAMES[win]} won Gel Blaster match ${w.n} (${POD_NAMES[w.pod]}), ${Math.max(a, b)} rounds to ${Math.min(a, b)} on ${ARENA_MAPS[w.map].name}.${mvpLine}` })
+    Object.assign(w, { phase: 'over', at: Date.now() + WAR.overMs, roundWin: win })
   }
   /** Shots are worked out by whoever fired. This keeps the pace and the sides honest. */
   warHit(me: Player, to: string) {
@@ -905,7 +948,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const b = teamOf(w, to)
     const it = this.players.get(to)
     const now = Date.now()
-    if (w.phase !== 'play' || !gun || !me.fight || !it?.fight || a < 0 || b < 0 || a === b || now < me.fight.until || now < it.fight.until) return
+    if (w.phase !== 'play' || w.stage !== 'fight' || !gun || !me.fight || !it?.fight || a < 0 || b < 0 || a === b || w.out.includes(me.id) || w.out.includes(to)) return
     const f = me.fight
     f.gel = Math.min(12, f.gel + ((now - f.at) / 1000) * 9)
     f.at = now
@@ -913,15 +956,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     f.gel -= gun.cost / gun.balls
     it.fight.health -= gun.power
     const left = Math.max(0, it.fight.health)
-    if (left < 0.05) {
-      it.fight.health = WAR.health
-      // Down for a moment, then safe for a moment
-      it.fight.until = now + WAR.backMs + 1500
-      w.score[a as 0 | 1]++
-      w.tally[me.id] = (w.tally[me.id] ?? 0) + 1
-      this.tellWar(true)
-    }
     for (const id of [me.id, to]) this.sendTo(id, { t: 'warHit', to, by: me.id, left: left < 0.05 ? 0 : left })
+    if (left < 0.05) {
+      // Out until the next round
+      it.fight.health = 0
+      w.out.push(to)
+      w.tally[me.id] = (w.tally[me.id] ?? 0) + 1
+      for (const id of w.teams.flat()) this.sendTo(id, { t: 'notice', text: `${me.name} splatted ${it.name}` })
+      this.tellWar(true)
+      this.checkRound()
+    }
   }
 
   linked = (id: string) => this.links.some((l) => l.leader === id || l.follower === id)
@@ -1105,10 +1149,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sendTo(me.id, { t: 'prize', game, item: PRIZE_ITEMS[Math.floor(Math.random() * PRIZE_ITEMS.length)] })
   }
   /** Coins for everybody who played a whole match with an account, a few matches a day. */
-  rewardWar() {
+  rewardWar(win: number) {
     const w = this.war
-    const [a, b] = w.score
-    const best = Object.entries(w.tally).sort((x, y) => y[1] - x[1])[0]
+    const mvp = mvpOf(w)
     const day = indiaDay(Date.now())
     w.teams.forEach((team, i) => {
       for (const id of team) {
@@ -1117,7 +1160,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!p.account) { this.sendTo(id, { t: 'notice', text: 'Sign in to earn coins in Gel Blaster War.' }); continue }
         const done = this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM ledger WHERE uid = ${p.uid} AND kind = 'war' AND ref LIKE ${`${day}:%`}`[0].n
         if (done >= WAR.perDay) { this.sendTo(id, { t: 'notice', text: `That was a great match. You already earned coins from ${WAR.perDay} matches today.` }); continue }
-        const coins = (a === b ? WAR.draw : (i === 0) === a > b ? WAR.win : WAR.lose) + (best && best[0] === id && best[1] > 0 ? WAR.best : 0)
+        const coins = (win < 0 ? WAR.draw : i === win ? WAR.win : WAR.lose) + (mvp === id ? WAR.best : 0)
         this.book(p.uid, coins, 'war', `${day}:${this.warId}:${p.uid}`)
       }
     })

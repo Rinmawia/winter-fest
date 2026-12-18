@@ -1,4 +1,4 @@
-import { ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
+import { ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
@@ -103,39 +103,43 @@ function WarHud() {
   const myId = useStore((s) => s.myId)
   const health = useStore((s) => s.health)
   const players = useStore((s) => s.players)
-  const out = useStore((s) => s.outUntil)
   const [, tick] = useState(0)
   const team = teamOf(war, myId)
-  const inLine = war.queue.includes(myId)
-  const live = team >= 0 || inLine
+  const seated = seatOf(war, myId) !== null
+  const live = team >= 0 || seated
   useEffect(() => {
     if (!live) return
     const t = setInterval(() => tick((n) => n + 1), 250)
     return () => clearInterval(t)
   }, [live])
   if (!live) return null
+  if (team < 0) return <WarLobby />
   const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-  if (team < 0) return <WarLobby left={left} />
   const [a, b] = war.score
-  const best = Object.entries(war.tally).sort((x, y) => y[1] - x[1])[0]
+  const mvp = mvpOf(war)
+  const out = war.out.includes(myId)
+  const up = war.teams.map((t) => t.filter((id) => !war.out.includes(id)).length)
+  const pips = (n: number) => Array.from({ length: WAR.rounds }, (_, k) => <u key={k} className={k < n ? 'on' : ''} />)
   return (
     <>
       <div className="war" role="status" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}>
         <div className="war-score">
-          <span style={{ '--c': TEAMS[0].color } as React.CSSProperties} className={team === 0 ? 'mine' : ''}><small>{TEAMS[0].name}</small><b>{a}</b></span>
-          <time>{war.phase === 'play' ? clock : 'End'}<small>{ARENA_MAPS[war.map]?.name}</small></time>
-          <span style={{ '--c': TEAMS[1].color } as React.CSSProperties} className={team === 1 ? 'mine' : ''}><b>{b}</b><small>{TEAMS[1].name}</small></span>
+          <span style={{ '--c': TEAMS[0].color } as React.CSSProperties} className={team === 0 ? 'mine' : ''}><small>{SIDE_NAMES[0]}</small><b>{a}</b><i className="pips">{pips(a)}</i></span>
+          <time>{war.phase === 'over' ? 'End' : war.stage === 'fight' ? clock : `R${war.round}`}<small>Round {war.round} · {up[0]}v{up[1]}</small></time>
+          <span style={{ '--c': TEAMS[1].color } as React.CSSProperties} className={team === 1 ? 'mine' : ''}><i className="pips">{pips(b)}</i><b>{b}</b><small>{SIDE_NAMES[1]}</small></span>
         </div>
         <div className="war-me">
-          <small>Team {TEAMS[team].name}</small>
+          <small>{SIDE_NAMES[team]}</small>
           <i aria-label={`Health ${health} of ${WAR.health}`}><u style={{ width: `${(health / WAR.health) * 100}%` }} /></i>
           <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
         </div>
       </div>
-      {war.phase === 'play' && <Guns />}
-      {war.phase === 'over' && <div className="result" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}><small>{a === b ? 'Draw' : (a > b) === (team === 0) ? 'Your team won' : 'Your team lost'}</small><b>{a === b ? 'It is a draw' : `Team ${TEAMS[a > b ? 0 : 1].name} wins`}</b><span>{a} to {b}</span>{best && best[1] > 0 && <span>Most splats: {players[best[0]]?.name ?? 'someone who left'}, {best[1]}</span>}</div>}
-      {war.phase === 'play' && out > performance.now() && <div className="result small"><b>Splatted!</b><span>Back in {Math.ceil((out - performance.now()) / 1000)}</span></div>}
+      {war.phase === 'play' && !out && <Guns />}
+      {war.phase === 'play' && war.stage === 'ready' && <div className="result round-call"><small>{ARENA_MAPS[war.map]?.name}</small><b>Round {war.round}</b><span>Fight in {left}</span></div>}
+      {war.phase === 'play' && war.stage === 'end' && <div className="result round-call" style={{ '--mine': war.roundWin >= 0 ? TEAMS[war.roundWin].color : undefined } as React.CSSProperties}><small>{war.roundWin < 0 ? 'Even' : war.roundWin === team ? 'Round won' : 'Round lost'}</small><b>{war.roundWin < 0 ? 'Draw round' : `${SIDE_NAMES[war.roundWin]} takes it`}</b><span>{a} : {b}</span></div>}
+      {war.phase === 'play' && war.stage === 'fight' && out && <div className="result small"><b>You are out</b><span>Watching your team until the next round</span></div>}
+      {war.phase === 'over' && <div className="result" style={{ '--mine': TEAMS[team].color } as React.CSSProperties}><small>{war.roundWin === team ? 'Victory' : 'Defeat'}</small><b>{SIDE_NAMES[war.roundWin] ?? 'Nobody'} wins</b><span>{Math.max(a, b)} rounds to {Math.min(a, b)}</span>{mvp && <span className="mvp">MVP: {players[mvp]?.name ?? 'someone who left'}, {war.tally[mvp]} splats</span>}</div>}
     </>
   )
 }
@@ -203,6 +207,8 @@ function RideSeat() {
 
 function Bottom({ touch }: { touch: boolean }) {
   const items = useStore((s) => s.items)
+  // In a match the guns bar takes the bottom of the screen, so the inventory steps aside
+  const match = useStore(inMatch)
   const hold = useStore((s) => s.hold)
   const following = useStore((s) => s.following && s.players[s.following]?.name)
   const myId = useStore((s) => s.myId)
@@ -213,7 +219,7 @@ function Bottom({ touch }: { touch: boolean }) {
       {link?.kind === 'dance' && <DanceMoves />}
       {link && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
-      {!touch && (
+      {!touch && !match && (
         <div className="hotbar">
           {items.slice(0, 9).map((id, i) => (
             <button key={id} aria-pressed={hold === id} title={ITEMS[id].name} aria-label={ITEMS[id].name} onClick={() => equip(id)}><kbd>{i + 1}</kbd><ItemIcon item={id} /></button>

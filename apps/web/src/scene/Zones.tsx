@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, podCrew, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -418,8 +418,8 @@ function WarBoard() {
   useFrame(() => {
     const { war } = get()
     const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
-    const line = war.phase === 'play' ? `${war.score[0]} : ${war.score[1]}` : war.phase === 'over' ? 'Match over' : war.phase === 'wait' ? `Starts in ${left}s` : war.queue.length ? 'Waiting for one more' : 'Open for players'
-    const sub = war.phase === 'play' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left. ${war.queue.length} in line for the next` : `${war.queue.length} of ${WAR.max} in line. Free to play, coins for every match`
+    const line = war.phase === 'play' ? `A ${war.score[0]} : ${war.score[1]} B` : war.phase === 'over' ? 'Match over' : 'Arena open'
+    const sub = war.phase === 'play' ? `${POD_NAMES[war.pod]}, round ${war.round}${war.stage === 'fight' ? `, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : ''}. First to ${WAR.rounds} rounds wins` : 'Pick a side at a pod: 2v2, 5v5 or 8v8. Free to play, coins for every match'
     if (drawn.current === line + sub) return
     drawn.current = line + sub
     const { g } = cv
@@ -875,11 +875,10 @@ export function Proximity() {
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id }), 3))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         // Pods are never joined by walking over them: tap the pod, or use its prompt nearby
-        if (!onPod()) PODS.forEach((p, i) => {
-          const crew = podCrew(s.war, i)
-          const full = crew.length >= p.n
-          offer(p.x, p.z, p.r + 1.4, `pod${i}${crew.length}`, full ? `The ${POD_NAMES[i].toLowerCase()} is full` : crew.length ? `Join ${s.players[crew[0]]?.name ? `${s.players[crew[0]].name}'s` : 'the'} ${POD_NAMES[i].toLowerCase()}` : `Host the ${POD_NAMES[i].toLowerCase()}`, () => joinPod(i))
-        })
+        if (!onPod()) PODS.forEach((p, i) => p.sides.forEach((sx, side) => {
+          const full = s.war.lobbies[i].sides[side].length >= p.n
+          offer(sx, p.z, p.sideW / 2 + 1.2, `pod${i}${side}${full}`, full ? `${SIDE_NAMES[side]} is full` : `Join ${SIDE_NAMES[side]} · ${POD_NAMES[i]}`, () => joinPod(i, side))
+        }))
         offer(WISH_BOARD.x, WISH_BOARD.z, 4, 'wish', 'Make a wish', open({ k: 'wish' }))
         offer(TREE.x, TREE.z, 7.5, 'wish', 'Make a wish', open({ k: 'wish' }), 3)
         const onStage = Math.hypot(BOOTH_SPOT.x - x, BOOTH_SPOT.z - z) < BOOTH_SPOT.r

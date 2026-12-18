@@ -1,4 +1,4 @@
-import { Anim, POD_NAMES, POD_SIZES, podCrew, podOf, teamOf } from '@winter-fest/shared'
+import { Anim, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, teamOf } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
@@ -6,39 +6,55 @@ import { me } from './runtime.ts'
 import { get, toast } from './store.ts'
 
 /**
- * The sign-up pods of Gel Blaster War, by the arcade, from two seats to five. Walking over a pod does
- * nothing: you tap it to step on, and then you stay on it, on a seat of your own, until you leave or
+ * The three sign-up pods of Gel Blaster War by the arcade: 2v2, 5v5 and 8v8. Each pod has two sides,
+ * team A on the west half and team B on the east half, with a seat for every player. Walking over a
+ * pod does nothing: you tap the side you want, and then you stay on your seat until you leave or
  * the match takes you to the arena.
  */
-export const PODS = POD_SIZES.map((n, i) => ({ n, x: [17.5, 22.2, 27.6, 33.6][i], z: 65.5, r: [0.95, 1.15, 1.35, 1.55][i] }))
+const SEAT = 0.9
+const COLS = [2, 3, 4]
+const CENTERS = [17.7, 24.0, 32.1]
+export const PODS = POD_SIZES.map((n, i) => {
+  const cols = COLS[i]
+  const rows = Math.ceil(n / cols)
+  const sideW = cols * SEAT + 0.3
+  const depth = rows * SEAT + 0.3
+  const x = CENTERS[i]
+  return { n, cols, rows, x, z: 65.5, sideW, depth, sides: [x - sideW / 2 - 0.2, x + sideW / 2 + 0.2] as [number, number] }
+})
 /** The top of a pod's floor. */
 export const POD_TOP = 0.17
-/** How near you have to be to step on a pod by tapping it. */
-export const POD_REACH = 7
+/** How near you have to be to sit down by tapping a pod. */
+export const POD_REACH = 8
 
-/** Where seat `k` of pod `i` is, round the ring. */
-export function podSeat(i: number, k: number): { x: number; z: number } {
+/** Where seat `k` on side `side` of pod `i` is, row by row from the front. */
+export function podSeat(i: number, side: number, k: number): { x: number; z: number } {
   const p = PODS[i]
-  // The first seat faces the plaza, and the rest follow round
-  const a = -Math.PI / 2 + (k / p.n) * Math.PI * 2
-  return { x: p.x + Math.cos(a) * p.r * 0.58, z: p.z + Math.sin(a) * p.r * 0.58 }
+  const col = k % p.cols
+  const row = Math.floor(k / p.cols)
+  // The row's seats are centred, so a short last row sits in the middle
+  const inRow = Math.min(p.cols, p.n - row * p.cols)
+  return { x: p.sides[side] + (col - (inRow - 1) / 2) * SEAT, z: p.z - (p.rows - 1) * SEAT / 2 + row * SEAT }
 }
 
-/** Steps onto pod `i`, and into the line for the next match. */
-export function joinPod(i: number) {
+/** Sits down on a side of pod `i`. */
+export function joinPod(i: number, side: number) {
   const s = get()
   if (teamOf(s.war, s.myId) >= 0) return
-  if (seat.on?.kind === 'pod' && podOf(s.war, s.myId) === i) return
-  const crew = podCrew(s.war, i)
-  if (crew.length >= PODS[i].n && !crew.includes(s.myId)) {
+  const now = seatOf(s.war, s.myId)
+  if (now && now.pod === i && now.side === side) return
+  const crew = s.war.lobbies[i].sides[side]
+  if (crew.length >= PODS[i].n) {
     blip('bad')
-    return toast(`The ${POD_NAMES[i].toLowerCase()} is full. Try another pod.`)
+    return toast(`${SIDE_NAMES[side]} on the ${POD_NAMES[i]} pod is full. Try the other side.`)
   }
+  const host = !s.war.lobbies[i].host
   const p = PODS[i]
   const start = performance.now()
-  send({ t: 'war', on: true, pod: i })
+  send({ t: 'war', on: true, pod: i, side })
+  if (seat.on?.kind === 'pod') seat.on = null
   take({
-    kind: 'pod', walkOff: false, lock: true, exit: { x: p.x, z: p.z + p.r + 1 },
+    kind: 'pod', walkOff: false, lock: true, exit: { x: p.sides[side], z: p.z - p.depth / 2 - 1 },
     at: () => {
       const { war, myId } = get()
       // The match has begun: the arena has already put us at our base, so just let go
@@ -46,19 +62,24 @@ export function joinPod(i: number) {
         seat.on = null
         return null
       }
-      const mine = podOf(war, myId) === i
-      // Not taken in, or taken out of the line: step off
+      const at = seatOf(war, myId)
+      const mine = at?.pod === i && at.side === side
+      // Not taken in, or taken off the pod: step off
       if (!mine && performance.now() - start > 3000) return null
-      const crew = podCrew(war, i)
-      const at = podSeat(i, mine ? crew.indexOf(myId) : Math.min(crew.length, p.n - 1))
-      // Face out of the pod
-      const ry = Math.atan2(at.x - p.x, at.z - p.z)
-      return { x: at.x, y: POD_TOP, z: at.z, ry, anim: Anim.idle }
+      const list = war.lobbies[i].sides[side]
+      const spot = podSeat(i, side, mine ? list.indexOf(myId) : Math.min(list.length, p.n - 1))
+      // Facing the plaza
+      return { x: spot.x, y: POD_TOP, z: spot.z, ry: Math.PI, anim: Anim.idle }
     },
   })
-  toast(crew.length ? `You joined the ${POD_NAMES[i].toLowerCase()}. Everyone on it plays on one team.` : `You host the ${POD_NAMES[i].toLowerCase()}. Friends who step on play on your team.`)
+  toast(host ? `You host the ${POD_NAMES[i]} pod, on ${SIDE_NAMES[side]}. Start once each team has a player.` : `You are on ${SIDE_NAMES[side]} for the ${POD_NAMES[i]} match.`)
 }
-/** Steps off the pod and out of the line. */
+/** Moves to the other side of the same pod. */
+export function switchSide() {
+  const at = seatOf(get().war, get().myId)
+  if (at) joinPod(at.pod, 1 - at.side)
+}
+/** Steps off the pod, or out of the match. */
 export function leavePod() {
   send({ t: 'war', on: false })
   if (seat.on?.kind === 'pod') leaveSeat(true)
@@ -74,5 +95,5 @@ export function lockedHint() {
   const label = ride ? 'Leave ride' : 'Leave pod'
   toast(get().touch ? `Tap ${label} at the top to step off` : `Press ${label} at the top, or Esc, to step off`)
 }
-/** How far you are from pod `i`. */
-export const podDist = (i: number) => Math.hypot(PODS[i].x - me.pos.x, PODS[i].z - me.pos.z)
+/** How far you are from side `side` of pod `i`. */
+export const podDist = (i: number, side: number) => Math.hypot(PODS[i].sides[side] - me.pos.x, PODS[i].z - me.pos.z)

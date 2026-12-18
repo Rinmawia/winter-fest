@@ -1,4 +1,4 @@
-import { ARENA_MAPS, BLASTERS, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, TEAMS, WAR, POD_NAMES, POD_SIZES, podCrew, nameOf, pieceKey, piecesOf, priceOf, teamOf } from '@winter-fest/shared'
+import { ARENA_MAPS, BLASTERS, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -98,48 +98,41 @@ export function WarDesk() {
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [])
   const left = Math.max(0, Math.ceil((war.at - serverNow()) / 1000))
-  const inLine = war.queue.includes(myId)
-  const playing = teamOf(war, myId) >= 0
-  const host = war.host === myId
+  const seated = seatOf(war, myId) !== null
   return (
     <>
-      <p>Two teams, three minutes. Splat the other side, take cover, and hold the high ground. The first player to join hosts the match and starts the countdown for everyone.</p>
-      <p className="note" role="status">{war.phase === 'play' ? `Match ${war.n} on ${ARENA_MAPS[war.map].name}: ${TEAMS[0].name} ${war.score[0]}, ${TEAMS[1].name} ${war.score[1]}. About ${Math.ceil(left / 60)} min left.` : war.phase === 'over' ? 'A match just ended. The next one starts soon.' : war.phase === 'wait' ? `Match ${war.n} starts in ${left} seconds. ${war.queue.length} of ${WAR.max} in line.` : 'Nobody is in line. Join and you host the next match.'}</p>
-      <h3 className="desk-h">Vote for a map</h3>
-      <MapCards />
-      {!inLine && !playing && <p className="hint">Join to vote. Ties are settled by chance.</p>}
-      {playing ? null : inLine ? (
-        <div className="two">
-          {host && war.phase === 'wait' && war.queue.length >= WAR.min && left > WAR.quickMs / 1000 && <button className="btn primary" onClick={() => send({ t: 'warGo' })}>Start now</button>}
-          <button className="btn" onClick={leavePod}>Leave the line</button>
-        </div>
-      ) : <button className="btn primary" onClick={() => { send({ t: 'war', on: true }); set({ modal: null }) }}><Icon n="ticket" size={20} />Join alone for free</button>}
+      <p>A first-person team shooter, played in rounds. Everyone has one life a round: splat the whole other team, or have more players standing when the clock runs out, to win the round. The first team to {WAR.rounds} rounds wins the match.</p>
+      <p className="note" role="status">{war.phase === 'play' ? `Match ${war.n} (${POD_NAMES[war.pod]}) on ${ARENA_MAPS[war.map].name}: ${SIDE_NAMES[0]} ${war.score[0]}, ${SIDE_NAMES[1]} ${war.score[1]}, round ${war.round}${war.stage === 'fight' ? `, ${left}s left` : ''}.` : war.phase === 'over' ? 'A match just ended. The arena opens again in a moment.' : 'The arena is open. Pick a side at a pod to play.'}</p>
       <h3 className="desk-h">Pods</h3>
       <PodList />
-      <p className="hint"><b>Playing with friends?</b> Tap a pod in front of the arcade to step on it. The first player on a pod hosts it, and everyone on the same pod plays on the same team. You stay on the pod until you leave or the match starts.</p>
+      <p className="hint"><b>How to join:</b> walk to a pod in front of the arcade and tap the side you want, {SIDE_NAMES[0]} or {SIDE_NAMES[1]}. The first player on a pod hosts it and can start as soon as each team has a player. A full pod starts by itself. You stay on your seat until you leave or the match starts.</p>
+      <h3 className="desk-h">Maps</h3>
+      <MapCards />
+      {!seated && <p className="hint">Players on a pod vote for the map. Ties are settled by chance.</p>}
+      {seated && <button className="btn" onClick={leavePod}>Leave pod</button>}
       <h3 className="desk-h">Guns</h3>
       <ul className="gun-stats">{(Object.keys(BLASTERS) as ItemId[]).map((g) => {
         const b = BLASTERS[g]!
         return <li key={g}><ItemIcon item={g} size={40} /><span><b>{ITEMS[g].name}</b><small>{b.kind}{b.scope ? `, ${b.scope}x scope` : ', no scope'}</small></span><Meter label="Damage" v={(b.power * b.balls * 1000) / b.every / 8} /><Meter label="Aim" v={1 - Math.min(1, b.loose / 1.6)} /><em>{priceOf(g) ? <><Icon n="coin" size={13} />{priceOf(g)}</> : 'Free'}</em></li>
       })}</ul>
       <ul className="earn">
-        <li><Icon n="sky" /><span><b>Win</b><small>Your team scores more.</small></span><em>{WAR.win}</em></li>
-        <li><Icon n="give" /><span><b>Draw</b><small>Same score at the end.</small></span><em>{WAR.draw}</em></li>
-        <li><Icon n="shield" /><span><b>Play to the end</b><small>Even if your team loses.</small></span><em>{WAR.lose}</em></li>
-        <li><Icon n="scope" /><span><b>Most splats</b><small>Top player of the match.</small></span><em>+{WAR.best}</em></li>
+        <li><Icon n="sky" /><span><b>Win</b><small>Your team takes the match.</small></span><em>{WAR.win}</em></li>
+                <li><Icon n="shield" /><span><b>Play to the end</b><small>Even if your team loses.</small></span><em>{WAR.lose}</em></li>
+        <li><Icon n="scope" /><span><b>MVP</b><small>Most splats in the match.</small></span><em>+{WAR.best}</em></li>
       </ul>
-      <p className="hint">{account ? `Coins go to your ID for up to ${WAR.perDay} matches a day.` : 'Create an ID to collect the coins. Guests can still play.'} Walk around while you wait, you are taken to the arena by yourself. Everyone gets a free pistol, rifle and sniper.</p>
+      <p className="hint">{account ? `Coins go to your ID for up to ${WAR.perDay} matches a day.` : 'Create an ID to collect the coins. Guests can still play.'} On a computer, click to aim with the mouse and press Esc to let it go. Everyone gets a free pistol, rifle and sniper.</p>
     </>
   )
 }
-/** Every pod and how full it is, so friends can pick one together. */
+/** Every pod and both its sides, so friends can pick one together. */
 function PodList() {
   const war = useStore((s) => s.war)
   const players = useStore((s) => s.players)
   return (
     <ul className="pod-list">{POD_SIZES.map((n, i) => {
-      const crew = podCrew(war, i)
-      return <li key={i} className={crew.length >= n ? 'full' : crew.length ? 'hosted' : ''}><b>{POD_NAMES[i]}</b><i aria-hidden="true">{Array.from({ length: n }, (_, k) => <u key={k} className={k < crew.length ? 'on' : ''} />)}</i><small>{crew.length >= n ? 'Full' : crew.length ? `${n - crew.length} left · ${players[crew[0]]?.name ?? 'a player'} hosts` : `${n} free`}</small></li>
+      const l = war.lobbies[i]
+      const crew = l.sides[0].length + l.sides[1].length
+      return <li key={i} className={crew >= n * 2 ? 'full' : crew ? 'hosted' : ''}><b>{POD_NAMES[i]}</b><i aria-hidden="true">{l.sides.map((s, side) => <span key={side} className={`side s${side}`}>{Array.from({ length: n }, (_, k) => <u key={k} className={k < s.length ? 'on' : ''} />)}</span>)}</i><small>{SIDE_NAMES[0]} {l.sides[0].length}/{n} · {SIDE_NAMES[1]} {l.sides[1].length}/{n}{l.host ? ` · ${players[l.host]?.name ?? 'a player'} hosts` : ''}{l.startAt ? ' · starting' : ''}</small></li>
     })}</ul>
   )
 }

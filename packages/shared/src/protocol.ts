@@ -110,8 +110,8 @@ export type ClientMsg =
   | { t: 'ask'; kind: LinkKind; to: string }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
-  /** In line for a match, or out of it. `pod` is the sign-up pod you stand on, see POD_SIZES. */
-  | { t: 'war'; on: boolean; pod?: number }
+  /** Sit on a side of a pod, or leave the pods or the match. See POD_SIZES and war.ts. */
+  | { t: 'war'; on: boolean; pod?: number; side?: number }
   /** The map I want for the next match. */
   | { t: 'warVote'; map: number }
   /** The host starts the countdown's last few seconds now. */

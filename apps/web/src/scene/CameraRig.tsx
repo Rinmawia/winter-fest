@@ -2,8 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Anim, BOOTH_CAM, BOOTH_SPOT, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
-import { aiming, scoped } from '../lib/actions.ts'
-import { boothView, cam, me } from '../lib/runtime.ts'
+import { aiming, inMatch, scoped } from '../lib/actions.ts'
+import { boothView, cam, ents, me } from '../lib/runtime.ts'
+import { get } from '../lib/store.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
@@ -21,7 +22,7 @@ const WRIST = 0.25
 const TOE_IN = 0.03
 
 /**
- * Third person orbit, pulled in by walls, and over the right shoulder while aiming, or
+ * First person in a Gel Blaster match. Otherwise third person orbit, pulled in by walls, and over the right shoulder while aiming, or
  * from the eye through the scope. Photo mode is
  * first person, or a selfie that swings around the hand holding the phone.
  */
@@ -87,6 +88,26 @@ export function CameraRig() {
         camera.lookAt(eye.sub(dir))
       }
       return
+    }
+    // Gel Blaster War is played in first person: the camera is your eyes
+    const s = get()
+    if (inMatch(s)) {
+      const out = s.war.out.includes(s.myId)
+      if (!out) {
+        camera.position.set(me.pos.x, me.pos.y + 1.62, me.pos.z)
+        camera.lookAt(at.copy(camera.position).sub(dir))
+        return
+      }
+      // Splatted: watch a teammate who is still up, from behind
+      const team = s.war.teams.find((t) => t.includes(s.myId)) ?? []
+      const mate = team.map((id) => ents.get(id)).find((e) => e && !s.war.out.includes(e.id))
+      if (mate) {
+        eye.set(mate.pos.x, mate.pos.y + 1.65, mate.pos.z)
+        camera.position.copy(eye).addScaledVector(dir, 3.4)
+        camera.position.y = Math.max(0.25, camera.position.y)
+        camera.lookAt(at.copy(camera.position).sub(dir))
+        return
+      }
     }
     // Over the shoulder, so the avatar does not stand on the crosshair
     eye.x += Math.cos(cam.yaw) * 0.72 * aim.current

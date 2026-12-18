@@ -93,23 +93,22 @@ test('positions, throws and looks survive the trip', () => {
   }
 })
 
-test('war keeps pod parties together, picks the most voted map, and every map can be walked', async () => {
-  const { splitTeams, pickMap, ARENA_MAPS, setArenaMap, TEAMS, PLAYER_R } = await import('../src/index.ts')
-  for (let r = 0; r < 50; r++) {
-    const party = { a: '4:0', b: '4:0', c: '4:0', d: '1:0', e: '1:0' }
-    const [x, y] = splitTeams(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], party)
-    const side = (id: string) => (x.includes(id) ? 0 : 1)
-    assert.ok(side('a') === side('b') && side('b') === side('c'))
-    assert.equal(side('d'), side('e'))
-    assert.ok(Math.abs(x.length - y.length) <= 1)
-    assert.equal(x.length + y.length, 8)
-  }
-  const { podCrew, podKey, podOf } = await import('../src/index.ts')
-  const w = { queue: ['a', 'b', 'c', 'd'], party: { a: podKey(3), c: podKey(3), d: podKey(0) } as Record<string, string> }
-  assert.deepEqual(podCrew(w, 3), ['a', 'c'])
-  assert.equal(podOf(w, 'c'), 3)
-  assert.equal(podOf(w, 'b'), -1)
-  assert.equal(podOf(w, 'd'), 0)
+test('war seats players on pod sides, settles rounds, picks the most voted map, and every map can be walked', async () => {
+  const { pickMap, ARENA_MAPS, setArenaMap, TEAMS, PLAYER_R, noWar, seatOf, lobbyReady, roundWinner, mvpOf } = await import('../src/index.ts')
+  const w = noWar()
+  w.lobbies[1].sides = [['a', 'b'], ['c']]
+  assert.deepEqual(seatOf(w, 'c'), { pod: 1, side: 1 })
+  assert.equal(seatOf(w, 'z'), null)
+  assert.ok(lobbyReady(w.lobbies[1]))
+  assert.ok(!lobbyReady(w.lobbies[0]))
+  const r = { teams: [['a', 'b'], ['c', 'd']] as [string[], string[]], out: ['c'] }
+  assert.equal(roundWinner(r), -1)
+  assert.equal(roundWinner({ ...r, out: ['c', 'd'] }), 0)
+  assert.equal(roundWinner(r, true), 0)
+  assert.equal(roundWinner({ ...r, out: [] }, true, { a: 5, b: 5, c: 9, d: 2 }), 1)
+  assert.equal(roundWinner({ ...r, out: [] }, true, { a: 5, b: 5, c: 8, d: 2 }), -2)
+  w.tally = { a: 2, c: 4 }
+  assert.equal(mvpOf(w), 'c')
   assert.equal(pickMap({ a: 1, b: 1, c: 2 }, 3), 1)
   assert.ok([0, 1, 2].includes(pickMap({}, 3)))
   for (let m = 0; m < ARENA_MAPS.length; m++) {

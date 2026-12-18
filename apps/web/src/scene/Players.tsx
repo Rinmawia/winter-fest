@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, BOUNCE, hill, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { aiming, fire, follow, letGo } from '../lib/actions.ts'
+import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
 import { blip, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
@@ -28,7 +28,9 @@ const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Ma
 function stepMe(dt: number) {
   const s = get()
   // Splatted in a match: stuck until you are back in
-  const busy = uiBusy() || performance.now() < s.outUntil
+  // In a match, nobody moves before the round starts, and a splatted player waits for the next one
+  const waiting = inMatch(s) && (s.war.stage !== 'fight' || s.war.out.includes(me.id))
+  const busy = uiBusy() || performance.now() < s.outUntil || waiting
   let x = 0
   let z = 0
   if (!busy) {
@@ -156,7 +158,9 @@ function Simulation() {
   const pickAt = useRef(0)
   useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.05)
-    const { links, players, myId, blocked } = get()
+    const { links, players, myId, blocked, war } = get()
+    // Splatted players sit the rest of the round out, out of sight
+    const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250
@@ -216,7 +220,7 @@ function Simulation() {
       }
       // Anyone pressed up against the lens is hidden, so a crowd never blocks the view
       const lens = Math.hypot(camera.position.x - e.pos.x, camera.position.y - e.pos.y - 1.2, camera.position.z - e.pos.z)
-      e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && lens > 0.9 : !blocked.includes(e.id) && lens > 1.7
+      e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && lens > 1.7
     }
     if (myId) sendMove(performance.now())
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw))

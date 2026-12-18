@@ -1,20 +1,22 @@
-import { ARENA_MAPS, POD_NAMES, POD_SIZES, WAR, podCrew, podOf } from '@winter-fest/shared'
+import { ARENA_MAPS, POD_NAMES, POD_SIZES, SIDE_NAMES, TEAMS, WAR, lobbyReady, seatOf } from '@winter-fest/shared'
 import type React from 'react'
 import { useState } from 'react'
 import { send } from '../lib/net.ts'
-import { leavePod } from '../lib/pods.ts'
+import { leavePod, switchSide } from '../lib/pods.ts'
+import { serverNow } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
 import { mapThumb } from './mapThumbs.ts'
 
-/** The three maps as picture cards. Players in line tap one to vote for it while the countdown runs. */
+/** The three maps as picture cards. Players on a pod tap one to vote for their pod's match. */
 export function MapCards({ compact = false }: { compact?: boolean }) {
   const war = useStore((s) => s.war)
   const myId = useStore((s) => s.myId)
-  const inLine = war.queue.includes(myId)
-  const canVote = inLine && war.phase === 'wait'
-  const mine = war.votes[myId]
-  const count = ARENA_MAPS.map((_, i) => Object.values(war.votes).filter((v) => v === i).length)
+  const at = seatOf(war, myId)
+  const votes = at ? war.lobbies[at.pod].votes : {}
+  const canVote = at !== null
+  const mine = votes[myId]
+  const count = ARENA_MAPS.map((_, i) => Object.values(votes).filter((v) => v === i).length)
   const top = Math.max(...count)
   return (
     <ul className={compact ? 'map-cards compact' : 'map-cards'} aria-label="Vote for a map">
@@ -38,47 +40,50 @@ export function MapCards({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** While you wait for a match: the countdown, who hosts, your pod, the map vote, and the way out. */
-export function WarLobby({ left }: { left: number }) {
+/** On a pod: both teams, the host, the countdown, the map vote, and switching side or leaving. */
+export function WarLobby() {
   const war = useStore((s) => s.war)
   const myId = useStore((s) => s.myId)
   const players = useStore((s) => s.players)
   const [min, setMin] = useState(false)
-  const host = war.host === myId
-  const pod = podOf(war, myId)
-  const crew = pod >= 0 ? podCrew(war, pod) : []
-  const need = WAR.min - war.queue.length
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-  const title = war.phase === 'wait' ? (need > 0 ? `Waiting for ${need} more player${need === 1 ? '' : 's'}` : 'Match starting soon') : war.phase === 'play' ? 'A match is on' : 'Next match soon'
-  const hostName = host ? 'You host' : `Hosted by ${players[war.host]?.name ?? 'a player'}`
-  const canStart = host && war.phase === 'wait' && need <= 0 && left > WAR.quickMs / 1000
+  const at = seatOf(war, myId)
+  if (!at) return null
+  const l = war.lobbies[at.pod]
+  const n = POD_SIZES[at.pod]
+  const host = l.host === myId
+  const left = Math.max(0, Math.ceil((l.startAt - serverNow()) / 1000))
+  const busy = war.phase !== 'idle'
+  const ready = lobbyReady(l)
+  const title = l.startAt ? (left > 0 ? `Starting in ${left}s` : busy ? 'Next up, after the match in the arena' : 'Starting') : ready ? (host ? 'Ready when you are' : 'Waiting for the host to start') : `Needs a player on ${l.sides[0].length ? SIDE_NAMES[1] : SIDE_NAMES[0]}`
+  const hostName = host ? 'You host' : `Hosted by ${players[l.host]?.name ?? 'a player'}`
   // The ring empties as the countdown runs out
-  const frac = war.phase === 'wait' ? Math.min(1, left / (WAR.waitMs / 1000)) : 0
+  const frac = l.startAt ? Math.min(1, left / (WAR.startMs / 1000)) : 0
   return (
     <div className={min ? 'war-lobby panel min' : 'war-lobby panel'} role="status">
       <div className="wl-head">
-        <div className={war.phase === 'wait' ? 'wl-clock' : 'wl-clock idle'} style={{ '--k': frac } as React.CSSProperties} aria-label={war.phase === 'wait' ? `${left} seconds to go` : undefined}>
-          <b>{war.phase === 'wait' ? left : war.phase === 'play' ? clock : '…'}</b>
-          <small>{war.phase === 'wait' ? 'sec' : war.phase === 'play' ? 'left' : ''}</small>
+        <div className={l.startAt ? 'wl-clock' : 'wl-clock idle'} style={{ '--k': frac } as React.CSSProperties}>
+          <b>{l.startAt ? left : POD_NAMES[at.pod]}</b>
+          <small>{l.startAt ? 'sec' : ''}</small>
         </div>
-        <button className="wl-title" aria-expanded={!min} onClick={() => setMin(!min)} title={min ? 'Show the maps' : 'Make this smaller'}>
+        <button className="wl-title" aria-expanded={!min} onClick={() => setMin(!min)} title={min ? 'Show the teams and maps' : 'Make this smaller'}>
           <b>{title}</b>
-          <small>Match {war.n || 1} · {war.queue.length} of {WAR.max} in line · {hostName}</small>
+          <small>{POD_NAMES[at.pod]} · first to {WAR.rounds} rounds · {hostName}</small>
         </button>
         <button className="icon-btn wl-info" aria-label="How Gel Blaster War works" onClick={() => set({ modal: { k: 'war' } })}><Icon n="ticket" size={18} /></button>
       </div>
-      {pod >= 0 && (
-        <div className="wl-pod">
-          <span>{POD_NAMES[pod]}</span>
-          <i aria-hidden="true">{Array.from({ length: POD_SIZES[pod] }, (_, k) => <u key={k} className={k < crew.length ? 'on' : ''} />)}</i>
-          <em>{crew.length >= POD_SIZES[pod] ? 'Pod full' : `${POD_SIZES[pod] - crew.length} seat${POD_SIZES[pod] - crew.length === 1 ? '' : 's'} left`}</em>
-        </div>
-      )}
+      <div className="wl-sides">
+        {l.sides.map((ids, side) => (
+          <div key={side} className={side === at.side ? 'mine' : ''} style={{ '--c': TEAMS[side].color } as React.CSSProperties}>
+            <b>{SIDE_NAMES[side]}<em>{ids.length}/{n}</em></b>
+            <ul>{ids.map((id) => <li key={id}>{players[id]?.name ?? 'Player'}{id === l.host && <small> host</small>}</li>)}{!ids.length && <li className="empty">Nobody yet</li>}</ul>
+          </div>
+        ))}
+      </div>
       <MapCards compact />
-      {war.phase !== 'wait' && <p className="wl-note">You are in line for the next match. Map voting opens when its countdown starts.</p>}
       <div className="wl-foot">
-        {canStart && <button className="btn primary" onClick={() => send({ t: 'warGo' })}>Start now</button>}
-        <button className="btn" onClick={leavePod}>{pod >= 0 ? 'Leave pod' : 'Leave the line'}</button>
+        {host && !l.startAt && <button className="btn primary" disabled={!ready} onClick={() => send({ t: 'warGo' })}>Start match</button>}
+        <button className="btn" disabled={l.sides[1 - at.side].length >= n} onClick={switchSide}>Switch to {SIDE_NAMES[1 - at.side]}</button>
+        <button className="btn" onClick={leavePod}>Leave pod</button>
       </div>
     </div>
   )
