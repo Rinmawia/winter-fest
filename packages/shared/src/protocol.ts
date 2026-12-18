@@ -15,12 +15,18 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** Dance emotes, then the moves for dancing with a partner. `duet` is the slow sway two partners do together. */
   shuffle: 16, robot: 17, disco: 18, bounce: 19, twirl: 20, dip: 21, duet: 22, salsa: 23,
   /** Using a held item: strum the guitar on its strap, hug the teddy, hold a gift out. */
-  strum: 24, hug: 25, offer: 26 } as const
+  strum: 24, hug: 25, offer: 26,
+  /** Selfie poses with the free hand: a heart over the head, a finger heart, a Korean V under the chin, a hand in the hair. */
+  heart: 27, fingerHeart: 28, kpeace: 29, hairTouch: 30 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.offer
+export const ANIM_MAX = Anim.hairTouch
 /** Emotes that keep going until you walk. */
+/** The selfie pose buttons, in order. */
+export const POSES: readonly { code: number; name: string }[] = [
+  { code: Anim.heart, name: 'Heart' }, { code: Anim.fingerHeart, name: 'Finger heart' }, { code: Anim.kpeace, name: 'Korean V' }, { code: Anim.hairTouch, name: 'Hair touch' },
+]
 export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet]
 
 /** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */

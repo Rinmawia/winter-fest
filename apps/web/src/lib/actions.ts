@@ -19,6 +19,12 @@ export function playEmote(code: number, ms = 4000) {
   emote.code = code
   emote.until = code === Anim.sit || DANCES.includes(code) ? Infinity : performance.now() + ms
 }
+/** Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. */
+export function strikePose(code: number | null) {
+  if (code === null || (emote.code === code && performance.now() < emote.until)) { emote.until = 0; return }
+  emote.code = code
+  emote.until = Infinity
+}
 export function hopOff() {
   ride.on = false
   ride.v = 0

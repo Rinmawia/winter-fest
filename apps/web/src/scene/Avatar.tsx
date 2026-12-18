@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
+import { Anim, DANCES, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold } from '../lib/runtime.ts'
@@ -14,6 +14,7 @@ import { BODY, RAISE, sizeOf } from './body.ts'
 export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
 
 const DANCE_SET = new Set(DANCES)
+const POSE_SET = new Set(POSES.map((x) => x.code))
 
 /** Where the selfie lens is, from the feet, is wherever CameraRig puts it: see selfieHold. */
 const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
@@ -33,6 +34,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
   const mobile = useRef<THREE.Group>(null)
   const wheels = useRef<THREE.Group>(null)
   const peace = useRef<THREE.Group>(null!)
+  const fheart = useRef<THREE.Group>(null!)
   const bar = useRef<THREE.Group>(null!)
   const strap = useRef<THREE.Group>(null)
   const skates = useRef<(THREE.Group | null)[]>([])
@@ -114,6 +116,11 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     else if (a === Anim.strum) p = [-0.95 + s(t * 1.3) * 0.05, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12, 0, s(t * 4) * 0.08]
     else if (a === Anim.hug) p = [-1.3, -1.3, -0.62, 0.62, 0, 0, 0, s(t * 2.4) * 0.25, 0.12, 0, s(t * 2.4) * 0.12, 0, 0.04]
     else if (a === Anim.offer) p = [0.05, -1.45, 0.08, 0.05, 0, 0, 0, 0, 0.14, 0, 0.06, 0, 0.12]
+    // Selfie poses use the free left hand; the right one stays on the phone
+    else if (a === Anim.heart) p = [-2.95, -1.72, -0.78, -0.12, 0, 0, 0, 0, -0.04, -0.1, 0.12, 0, 0]
+    else if (a === Anim.fingerHeart) p = [-2.3, -1.72, -0.5, -0.12, 0, 0, 0, 0, -0.06, -0.12, 0.1, 0, 0]
+    else if (a === Anim.kpeace) p = [-2.55, -1.72, -0.62, -0.12, 0, 0, 0, 0, 0.08, -0.1, 0.2, 0, 0]
+    else if (a === Anim.hairTouch) p = [-2.85, -1.72, 0.12, -0.12, 0, 0, 0, 0, -0.05, 0.1, -0.22, 0.05, 0]
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
     else if (a === Anim.ride && pose.hold === 'skates') {
@@ -132,6 +139,9 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
         // Dancing in a selfie: keep the moves, only the phone hand stays up, and the body turns less
         p[1] = -1.72; p[3] = -0.12
         p[7] = Math.sin(p[7]) * 0.3
+      } else if (ph === PhoneBit.selfie && POSE_SET.has(a)) {
+        // Posing: the left hand and the head keep the pose
+        p[1] = -1.72; p[3] = -0.12
       } else if (ph === PhoneBit.selfie) {
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
         p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
@@ -232,7 +242,9 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = !pose.hidePhone
     if (wheels.current) wheels.current.visible = riding
-    peace.current.visible = ph === PhoneBit.selfie
+    // The V shows on a plain selfie and the Korean V; the finger heart has its own little heart
+    peace.current.visible = ph === PhoneBit.selfie ? !POSE_SET.has(a) || a === Anim.kpeace : a === Anim.kpeace
+    fheart.current.visible = a === Anim.fingerHeart
   })
 
   const limb = (l: keyof typeof geo) => geo[l] && <mesh geometry={geo[l]} material={bakedMat} />
@@ -257,6 +269,9 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
           {limb('armL')}
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
             {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
+          </group>
+          <group ref={fheart} visible={false} position={[0, JOINT.hand - 0.07, 0.06]}>
+            <Bake k="fheart">{[1, -1].map((k) => <Ball key={k} s={[0.035, 0.035, 0.02]} at={[k * 0.014, 0.01, 0]} c="#ff3b6b" glow={0.8} />)}<Box s={[0.03, 0.03, 0.018]} at={[0, -0.006, 0]} rotation-z={Math.PI / 4} c="#ff3b6b" glow={0.8} /></Bake>
           </group>
         </group>
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>

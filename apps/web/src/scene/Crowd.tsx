@@ -75,6 +75,7 @@ else if (a == ${Anim.sip}) { aL = 0.; aR = -1.7; zR = .5; }
 else if (a == ${Anim.strum}) { aL = -.95; aR = -.75 + sin(t * 14.) * .25; zL = -.35; zR = .45; }
 else if (a == ${Anim.hug}) { aL = aR = -1.3; zL = -.62; zR = .62; sway = sin(t * 2.4) * .25; }
 else if (a == ${Anim.offer}) { aL = .05; aR = -1.45; }
+else if (a >= ${Anim.heart} && a <= ${Anim.hairTouch}) { aL = -2.6; zL = -.5; aR = -1.7; }
 int held = int(act.z + .5);
 if (held > 0 && held < ${ITEM.board} && a <= ${Anim.walk}) aR = -1.1 + aR * .2;
 int part = int(kind.x + .5);

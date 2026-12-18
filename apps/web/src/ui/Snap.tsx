@@ -1,6 +1,6 @@
-import { CAPTION_MAX, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
+import { CAPTION_MAX, POSES, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { toggleLight } from '../lib/actions.ts'
+import { strikePose, toggleLight } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -169,14 +169,18 @@ export function Camera() {
       cam.lens = 1
       cam.pitch = pitch
       set({ selfie: false })
+      strikePose(null)
     }
   }, [])
+  const [pose, setPose] = useState<number | null>(null)
+  const posePick = (code: number) => { strikePose(code); setPose((v) => (v === code ? null : code)) }
   const flip = () => {
     // Flipping turns the avatar around, so the view you were framing becomes the backdrop
     cam.yaw += Math.PI
     if (!selfie) me.ry = cam.yaw + Math.PI
     cam.selfie = !selfie
     set({ selfie: !selfie })
+    if (pose !== null) { strikePose(null); setPose(null) }
   }
   const [lens, setLens] = useState(1)
   const zoomTo = (k: number) => { cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], Math.round(k * 10) / 10)); setLens(cam.lens) }
@@ -218,6 +222,11 @@ export function Camera() {
             <button className="cam-btn" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={flip}><Icon n="flip" /></button>
             <button className="cam-btn" aria-label={light ? 'Flash off' : 'Flash on'} aria-pressed={light} onClick={toggleLight}><Icon n="bolt" /></button>
           </div>
+          {selfie && (
+            <div className="cam-poses" role="group" aria-label="Poses">
+              {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}
+            </div>
+          )}
           <div className="cam-zoom" role="group" aria-label="Zoom">
             <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS_RANGE[0]} onClick={() => zoomTo(lens - 0.2)}>−</button>
             <span>{lens.toFixed(1)}x</span>
