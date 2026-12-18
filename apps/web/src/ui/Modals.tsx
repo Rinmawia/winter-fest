@@ -1,6 +1,7 @@
-import { STALL_FEE, CARNIVAL_GAMES, AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { STALL_FEE, CARNIVAL_GAMES, AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
+import { GiftTo } from './Inventory.tsx'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
@@ -34,6 +35,7 @@ export function Modals() {
     case 'coins': return <Sheet title="Top up coins"><Coins /></Sheet>
     case 'account': return <Sheet title="Your ID"><Suspense fallback={<p>Loading…</p>}><Account why={modal.why} /></Suspense></Sheet>
     case 'daily': return <Sheet title="Daily coins"><Daily /></Sheet>
+    case 'gift': return <Sheet title="Gift to someone"><GiftTo k={modal.key} done={close} /></Sheet>
     case 'store': return <Sheet title="Store" wide><Store key={modal.tab} first={modal.tab} /></Sheet>
     case 'spin': return <Sheet title="Spin the wheel"><Spin /></Sheet>
     case 'keys': return <Sheet title="Keyboard shortcuts"><Keys /></Sheet>
@@ -76,7 +78,7 @@ function PlayerMenu({ id }: { id: string }) {
   const busy = useStore((s) => s.links.some((l) => [l.leader, l.follower].some((x) => x === id || x === s.myId)))
   const saved = useStore((s) => !!p?.tag && s.contacts.some((c) => c.tag === p.tag))
   if (!p) return null
-  const ask = (kind: 'carry' | 'hands') => {
+  const ask = (kind: LinkKind) => {
     send({ t: 'ask', kind, to: id })
     toast(`Asked ${p.name}. Waiting for a yes.`)
     close()
@@ -86,6 +88,7 @@ function PlayerMenu({ id }: { id: string }) {
       <div className="menu">
         <button className="btn" onClick={() => follow(id)}>Follow</button>
         <button className="btn" onClick={() => set({ modal: { k: 'give', to: id } })}>Give an item</button>
+        <button className="btn" disabled={busy} onClick={() => ask('dance')}>Ask to dance</button>
         <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>
         <button className="btn" disabled={busy} onClick={() => ask('carry')}>Ask to carry</button>
         {p.tag && <button className={saved ? 'btn' : 'btn primary'} onClick={() => toggleContact(p.tag, !saved, p.name)}>{saved ? 'Remove from contacts' : 'Save to contacts'}</button>}

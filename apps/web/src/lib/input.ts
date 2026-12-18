@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
+import { leavePod, onPod } from './pods.ts'
 import { cam, input } from './runtime.ts'
 import { get, set, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
@@ -33,6 +34,9 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     const down = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        const s = get()
+        // With nothing open, Esc steps off a Gel Blaster pod
+        if (!s.modal && !s.phone && !s.bag && onPod()) return leavePod()
         return set({ modal: null, phone: null, bag: false })
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return

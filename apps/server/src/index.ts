@@ -1,11 +1,11 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, SUPER_IMG_MAX, SUPER_MAX, SUPER_TIERS, type Donation, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
-  type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, wearable,
+  ANIM_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  SPAWN, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
+  type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, ARENA_MAPS, splitTeams, pickMap,
+  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, podCrew, podKey, podOf, ARENA_MAPS, splitTeams, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -42,6 +42,8 @@ interface Player extends PlayerInfo {
   budget: Map<string, { n: number; at: number }>
   asks: Map<string, { kind: Link['kind']; at: number }>
   offers: Map<string, { item: ItemId; at: number }>
+  /** Owned things someone wants to hand over, by who it is from. */
+  gifts: Map<string, { key: string; at: number }>
   game?: { id: GameId; at: number }
   carnival?: { id: CarnivalGame; at: number }
   /** In a match: health left, when they are back in, and how much gel they may still land. */
@@ -53,7 +55,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -140,6 +142,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, look TEXT, items TEXT, seen INTEGER)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS people_seen ON people (seen)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS owned (uid TEXT, item TEXT, ts INTEGER, PRIMARY KEY (uid, item))`)
+    // Every gift that went through, so support can see where a bought thing went
+    sql.exec(`CREATE TABLE IF NOT EXISTS gifts (from_uid TEXT, to_uid TEXT, item TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS topups (id TEXT PRIMARY KEY, uid TEXT NOT NULL, coins INTEGER NOT NULL, paise INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS topups_uid ON topups (uid)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS contacts (uid TEXT NOT NULL, tag TEXT NOT NULL, name TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, tag))`)
@@ -320,6 +324,18 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'take':
         return this.take(me, String(m.from), m.ok === true, m.has === true)
+      // Bought and won things are kept by the server, so a gift moves the row from one owner to the other
+      case 'gift': {
+        const to = this.players.get(String(m.to))
+        const key = String(m.key)
+        if (!to || to.id === me.id || to.bot || to.uid === me.uid) return
+        if (!this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That is not yours to give.' })
+        if (this.owned(to.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: `${to.name} already has a ${nameOf(key).toLowerCase()}.` })
+        to.gifts.set(me.id, { key, at: Date.now() })
+        return this.sendTo(to.id, { t: 'gift', from: me.id, key })
+      }
+      case 'takeGift':
+        return this.takeGift(me, String(m.from), m.ok === true)
       case 'chat': {
         const text = cleanAndCensor(m.text, CHAT_MAX)
         if (!text || this.hushed(me)) return
@@ -346,7 +362,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'ask': {
         const to = this.players.get(String(m.to))
-        if (!to || to.id === me.id || (m.kind !== 'carry' && m.kind !== 'hands')) return
+        if (!to || to.id === me.id || !LINK_KINDS.includes(m.kind)) return
         if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > ASK_RANGE) return this.sendTo(me.id, { t: 'notice', text: `Get closer to ${to.name} first.` })
         if (this.linked(me.id) || this.linked(to.id)) return this.sendTo(me.id, { t: 'notice', text: 'One of you is already holding on to someone.' })
         to.asks.set(me.id, { kind: m.kind, at: Date.now() })
@@ -496,6 +512,35 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.links.push(link)
     this.all({ t: 'link', link })
   }
+  takeGift(me: Player, fromId: string, ok: boolean) {
+    const from = this.players.get(fromId)
+    const gift = me.gifts.get(fromId)
+    me.gifts.delete(fromId)
+    if (!from || !gift || Date.now() - gift.at > ASK_TTL) return
+    const { key } = gift
+    if (!ok) return this.sendTo(from.id, { t: 'notice', text: `${me.name} said no thanks to the ${nameOf(key).toLowerCase()}.` })
+    // Checked again now: either side may have bought, given or worn it since the offer
+    if (!this.owned(from.uid).includes(key) || this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That gift is no longer available.' })
+    this.sql`DELETE FROM owned WHERE uid = ${from.uid} AND item = ${key}`
+    this.sql`INSERT INTO owned (uid, item, ts) VALUES (${me.uid}, ${key}, ${Date.now()}) ON CONFLICT DO NOTHING`
+    this.sql`INSERT INTO gifts (from_uid, to_uid, item, ts) VALUES (${from.uid}, ${me.uid}, ${key}, ${Date.now()})`
+    const left = this.owned(from.uid)
+    // Whatever the giver had on or out goes back to what they still own, on every tab they have open
+    for (const p of this.players.values()) {
+      if (p.uid !== from.uid) continue
+      const look = wearable(p.look, left)
+      if (packLook(look) !== packLook(p.look)) { p.look = look; this.remember(p); this.all({ t: 'look', id: p.id, name: p.name, look: packLook(look) }) }
+      if (p.pets.some((x) => !left.includes(petKey(x)))) {
+        p.pets = p.pets.filter((x) => left.includes(petKey(x)))
+        this.sql`UPDATE people SET pets = ${JSON.stringify(p.pets)} WHERE uid = ${p.uid}`
+        this.all({ t: 'pets', id: p.id, pets: p.pets })
+      }
+      if (p.hold === key) { p.hold = null; this.all({ t: 'hold', id: p.id, item: null, phone: p.phone }) }
+    }
+    this.sendAll(from.uid, { t: 'owned', items: left })
+    this.sendAll(me.uid, { t: 'owned', items: this.owned(me.uid) })
+    this.sendTo(from.id, { t: 'gifted', to: me.id, key })
+  }
   take(me: Player, fromId: string, ok: boolean, has = false) {
     const from = this.players.get(fromId)
     const offer = me.offers.get(fromId)
@@ -522,7 +567,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const fight = this.botMode === 'fight'
       this.enter({
         id: `bot${crypto.randomUUID().slice(0, 8)}`, uid: 'bot', tag: '', pets: i % 4 === 0 ? [(['kitten', 'puppy', 'bunny', 'corgi', 'penguin'] as const)[i % 5]] : [], name: BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? ` ${Math.floor(i / BOT_NAMES.length) + 1}` : ''), look: randomLook(),
-        hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, budget: new Map(), asks: new Map(), offers: new Map(), muted: false, bot,
+        hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(), muted: false, bot,
       })
     }
   }
@@ -641,7 +686,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
       id, uid, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
-      p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, budget: new Map(), asks: new Map(), offers: new Map(),
+      p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
     this.remember(me, items)
@@ -685,17 +730,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   // Gel Blaster War, see war.ts in shared
   joinWar(me: Player, pod: number) {
     const w = this.war
-    if (w.queue.includes(me.id) || teamOf(w, me.id) >= 0) return
+    if (teamOf(w, me.id) >= 0) return
+    const onPod = pod >= 0 && pod < POD_SIZES.length
+    // A pod holds as many as it has seats, and nobody more
+    if (onPod && podOf(w, me.id) !== pod && podCrew(w, pod).length >= POD_SIZES[pod]) return this.sendTo(me.id, { t: 'notice', text: `The ${POD_NAMES[pod].toLowerCase()} is full. Try another pod.` })
+    if (w.queue.includes(me.id)) {
+      // Already in line: stepping on a pod keeps your place
+      if (onPod) w.party[me.id] = podKey(pod)
+      return this.tellWar()
+    }
     if (w.queue.some((id) => this.players.get(id)?.uid === me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'You are already in line in another tab.' })
     w.queue.push(me.id)
-    // Friends on the same pod share a party, as many as the pod holds
-    if (pod >= 0 && pod < POD_SIZES.length) {
-      const size = POD_SIZES[pod]
-      const count = (k: string) => w.queue.filter((id) => w.party[id] === k).length
-      let k = 0
-      while (count(`${pod}:${k}`) >= size) k++
-      w.party[me.id] = `${pod}:${k}`
-    }
+    // Friends on the same pod share a party
+    if (onPod) w.party[me.id] = podKey(pod)
     if (!w.host || !w.queue.includes(w.host)) w.host = me.id
     if (w.phase === 'idle') this.countdown(WAR.waitMs, true)
     this.tellWar()

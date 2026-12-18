@@ -69,11 +69,12 @@ test('every stall, booth and game can be reached, and nothing sticks out of the 
 })
 test('positions, throws and looks survive the trip', () => {
   const v = new DataView(new ArrayBuffer(20))
-  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [-150.2, 2, 40, 0, 0]] as Pos[]) {
+  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [-150.2, 2, 40, 0, 0], [3, 0.5, 3, -2.2, 23]] as Pos[]) {
     packPos(v, 3, p)
     const q = unpackPos(v, 3)
     assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= 0.02 && Math.abs(p[2] - q[2]) <= 0.011, `${p} ${q}`)
-    assert.ok(Math.abs(Math.sin((p[3] - q[3]) / 2)) < 0.01)
+    // 128 headings round the circle
+    assert.ok(Math.abs(Math.sin((p[3] - q[3]) / 2)) < 0.013)
     assert.equal(q[4], p[4])
   }
   packPos(v, 0, [5, 0, 6, 1, 2])
@@ -102,6 +103,12 @@ test('war keeps pod parties together, picks the most voted map, and every map ca
     assert.ok(Math.abs(x.length - y.length) <= 1)
     assert.equal(x.length + y.length, 8)
   }
+  const { podCrew, podKey, podOf } = await import('../src/index.ts')
+  const w = { queue: ['a', 'b', 'c', 'd'], party: { a: podKey(3), c: podKey(3), d: podKey(0) } as Record<string, string> }
+  assert.deepEqual(podCrew(w, 3), ['a', 'c'])
+  assert.equal(podOf(w, 'c'), 3)
+  assert.equal(podOf(w, 'b'), -1)
+  assert.equal(podOf(w, 'd'), 0)
   assert.equal(pickMap({ a: 1, b: 1, c: 2 }, 3), 1)
   assert.ok([0, 1, 2].includes(pickMap({}, 3)))
   for (let m = 0; m < ARENA_MAPS.length; m++) {

@@ -1,11 +1,11 @@
 import {
-  Anim, BENCHES, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, pieceOf, type ServerMsg, type AvatarLook,
-  ferrisCabin, ferrisNext, trackAt, trainAt, HILL, hill,
+  Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, pieceOf, type ServerMsg, type AvatarLook,
+  carouselHorse, ferrisCabin, ferrisNext, trackAt, trainAt, HILL, hill,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { hopOff } from './actions.ts'
 import { send } from './net.ts'
-import { cam, emote, me, serverNow } from './runtime.ts'
+import { cam, emote, ents, me, serverNow } from './runtime.ts'
 import { collect, get, nextKey, set, toast } from './store.ts'
 
 /**
@@ -14,7 +14,7 @@ import { collect, get, nextKey, set, toast } from './store.ts'
  * when you press jump, for rides high up.
  */
 export interface Seat {
-  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey'
+  kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod' | 'carousel'
   since: number
   /** Where to be now, or null once it is over. */
   at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number } | null
@@ -22,10 +22,12 @@ export interface Seat {
   exit: { x: number; z: number }
   /** Walking off ends it. Rides need jump, and only near the ground. */
   walkOff: boolean
+  /** Neither walking nor jump lets go: only leaving on purpose does, like the Gel Blaster pods. */
+  lock?: boolean
 }
 export const seat: { on: Seat | null } = { on: null }
 
-function take(s: Omit<Seat, 'since'>) {
+export function take(s: Omit<Seat, 'since'>) {
   hopOff()
   emote.until = 0
   seat.on = { ...s, since: performance.now() }
@@ -34,7 +36,7 @@ function take(s: Omit<Seat, 'since'>) {
 export function leaveSeat(force = false): boolean {
   const s = seat.on
   if (!s) return true
-  if (!force && me.pos.y - hill(me.pos.x) > 1.6) {
+  if (!force && s.kind !== 'carousel' && me.pos.y - hill(me.pos.x) > 1.6) {
     toast('Hold on until you are back down')
     return false
   }
@@ -58,24 +60,26 @@ export function workOut(i: number) {
   const at = behind(g.x, g.z, g.ry, g.kind === 'bar' ? 0 : g.kind === 'weights' ? 0.1 : 0)
   take({ kind: 'gym', walkOff: true, exit: behind(g.x, g.z, g.ry, 1.3), at: () => ({ x: at.x, y: hill(g.x) + (g.kind === 'bar' ? 0.45 : 0), z: at.z, ry: g.ry, anim }) })
 }
-/** The cabin nearest the bottom, if one is there now. */
-/** Boards the cabin at the bottom. Pad 0 sits facing west, pad 1 facing east, and the two halves of a pad side by side. */
+/**
+ * Boards the cabin at the bottom. Everyone sits on the east bench facing west, so the festival and
+ * the main stage are behind you: a selfie up here has them as the backdrop. The two pads take the
+ * two ends of the bench, and the halves of a pad sit side by side.
+ */
 export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
   const next = ferrisNext(serverNow())
   if (Math.abs(next.ms) > 1600) return false
   const start = serverNow()
-  const side = pad ? -0.5 : 0.5
-  const along = spot ? 0.3 : -0.3
+  const along = (pad ? 0.35 : -0.95) + (spot ? 0.6 : 0)
   take({
     kind: 'ferris', walkOff: false, exit: { x: FERRIS.board.x + 1.8, z: FERRIS.board.z + (pad ? 1.2 : -1.2) },
     at: (now) => {
       // One full turn, then off at the bottom
       if (now - start > FERRIS.periodMs + 1500) return null
       const [x, y, z] = ferrisCabin(next.i, now)
-      return { x: x + side, y: HILL + y - 2.2, z: z + along, ry: pad ? Math.PI / 2 : -Math.PI / 2, anim: Anim.seat }
+      return { x: x + FERRIS.w - 0.7, y: HILL + y - FERRIS.seat, z: z + along, ry: -Math.PI / 2, anim: Anim.seat }
     },
   })
-  toast('Enjoy the view. Jump to get off at the bottom.')
+  toast('Enjoy the view. Take a selfie: the stage is behind you. Jump to get off at the bottom.')
   return true
 }
 /** Boards the train while it waits in the station: each pad is one car, and its two halves the two seats. */
@@ -108,9 +112,33 @@ export function swingOn(i: number) {
     at: () => {
       const t = (performance.now() - start) / 1000
       const a = Math.sin(t * 2.4) * Math.min(0.75, 0.15 + t * 0.08)
-      return { x: SWINGS.x - Math.sin(a) * SWINGS.len, y: HILL + SWINGS.y - Math.cos(a) * SWINGS.len - 0.45, z, ry: -Math.PI / 2, anim: Anim.swing }
+      return { x: SWINGS.x - Math.sin(a) * SWINGS.len, y: HILL + SWINGS.y - Math.cos(a) * SWINGS.len + 0.03, z, ry: -Math.PI / 2, anim: Anim.swing }
     },
   })
+}
+/** Climbs on the nearest free horse and goes round with it. Walk or jump to get off. */
+export function rideCarousel() {
+  const now = serverNow()
+  let best = -1
+  let d = Infinity
+  for (let i = 0; i < CAROUSEL.horses; i++) {
+    const h = carouselHorse(i, now)
+    const taken = [...ents.values()].some((e) => Math.hypot(e.pos.x - h.x, e.pos.z - h.z) < 0.35 && Math.abs(e.pos.y - HILL - h.y) < 0.5)
+    const k = Math.hypot(h.x - me.pos.x, h.z - me.pos.z)
+    if (!taken && k < d) { d = k; best = i }
+  }
+  if (best < 0) return toast('Every horse is taken. Wait for the next ride.')
+  take({
+    kind: 'carousel', walkOff: true, exit: { x: 0, z: 0 },
+    at: (t) => {
+      const h = carouselHorse(best, t)
+      // Step off outwards, wherever your horse is now
+      const r = Math.hypot(h.x - CAROUSEL.x, h.z - CAROUSEL.z) || 1
+      if (seat.on) seat.on.exit = { x: CAROUSEL.x + ((h.x - CAROUSEL.x) / r) * (CAROUSEL.r + 1.3), z: CAROUSEL.z + ((h.z - CAROUSEL.z) / r) * (CAROUSEL.r + 1.3) }
+      return { x: h.x, y: HILL + h.y, z: h.z, ry: h.ry, anim: Anim.seat }
+    },
+  })
+  toast('Round and round! Walk or jump to get off.')
 }
 export function slideDown() {
   const start = performance.now()

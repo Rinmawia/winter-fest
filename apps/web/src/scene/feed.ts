@@ -1,4 +1,4 @@
-import { STAGE } from '@winter-fest/shared'
+import { CAROUSEL, COASTER, DANCES, FERRIS, type Link, STAGE } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
@@ -19,21 +19,50 @@ export const feed = {
 }
 let last = 0
 
-let shot = { slot: -1, id: null as string | null }
+type Kind = 'pit' | 'carnival' | 'player'
+let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '' }
 /** Who the random cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
 export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
-/** Same slot and same sorted player list give everyone the same shot. */
-export function currentShot(): { ent: Ent | null; name: string; slot: number } {
+
+const LINKED: Record<Link['kind'], string> = { dance: 'dancing', hands: 'holding hands', carry: 'piggyback' }
+/** Rides at the carnival the cam cuts to: where to look, how far out and how high. */
+const RIDES_CAM = [
+  { x: FERRIS.x, y: FERRIS.y * 0.8, z: FERRIS.z, r: 30, up: 8, name: 'Live from the carnival' },
+  { x: CAROUSEL.x, y: 2.4, z: CAROUSEL.z, r: 12, up: 4, name: 'Live from the carousel' },
+  { x: COASTER.station.x, y: 5, z: COASTER.station.z + 8, r: 26, up: 10, name: 'Live from the roller coaster' },
+]
+
+/**
+ * Same slot and same sorted lists give everyone the same shot. Couples come first: people holding
+ * hands, carrying someone or dancing together, then anyone dancing. Now and then the cam cuts away to
+ * the pit or to a ride at the carnival.
+ */
+export function currentShot(): { ent: Ent | null; name: string; slot: number; kind: Kind } {
   const slot = Math.floor(serverNow() / SHOT_MS)
   const s = get()
   if (shot.slot !== slot || (shot.id && !s.players[shot.id])) {
-    const ids = Object.keys(s.players).filter((id) => !s.blocked.includes(id)).sort()
+    const ok = (id: string) => !s.blocked.includes(id) && !!s.players[id]
+    const ids = Object.keys(s.players).filter(ok).sort()
+    const pairs = s.links.filter((l) => ok(l.leader) && ok(l.follower)).sort((a, b) => (a.leader < b.leader ? -1 : 1))
+    const dancers = ids.filter((id) => !pairs.some((l) => l.leader === id || l.follower === id) && DANCES.includes((id === s.myId ? me : ents.get(id))?.anim ?? -1))
     const h = Math.abs(Math.imul(slot, 2654435761) >> 8)
-    shot = { slot, id: !ids.length || h % 5 === 0 ? null : ids[h % ids.length] }
+    const r = h % 10
+    if (!ids.length || r === 0) shot = { slot, id: null, kind: 'pit', caption: 'Live from the pit' }
+    else if (r === 1 || (r === 2 && !pairs.length && !dancers.length)) shot = { slot, id: null, kind: 'carnival', caption: RIDES_CAM[(h >> 4) % RIDES_CAM.length].name }
+    else if (r <= 8 && pairs.length) {
+      const l = pairs[(h >> 4) % pairs.length]
+      shot = { slot, id: l.leader, kind: 'player', caption: `${s.players[l.leader].name} and ${s.players[l.follower].name}, ${LINKED[l.kind]}` }
+    } else if (r <= 8 && dancers.length) {
+      const id = dancers[(h >> 4) % dancers.length]
+      shot = { slot, id, kind: 'player', caption: `${s.players[id].name} dancing` }
+    } else {
+      const id = ids[h % ids.length]
+      shot = { slot, id, kind: 'player', caption: s.players[id].name }
+    }
   }
-  const { id } = shot
-  if (!id) return { ent: null, name: 'Live from the pit', slot }
-  return { ent: id === s.myId ? me : (ents.get(id) ?? null), name: s.players[id].name, slot }
+  const { id, kind, caption } = shot
+  if (!id) return { ent: null, name: caption, slot, kind }
+  return { ent: id === s.myId ? me : (ents.get(id) ?? null), name: caption, slot, kind }
 }
 
 export function updateFeed(): boolean {
@@ -41,11 +70,18 @@ export function updateFeed(): boolean {
   const now = performance.now()
   if (now - last < (GFX[get().quality].feedMs)) return false
   last = now
-  const { ent, name, slot } = currentShot()
+  const { ent, name, slot, kind } = currentShot()
   feed.caption = name
   const t = (serverNow() % SHOT_MS) / SHOT_MS
   const a = slot * 2.4 + t * 0.7
-  if (ent) {
+  if (kind === 'carnival') {
+    // A slow pan round a ride
+    const h = Math.abs(Math.imul(slot, 2654435761) >> 8)
+    const ride = RIDES_CAM[(h >> 4) % RIDES_CAM.length]
+    const b = slot * 1.7 + t * 0.5
+    feed.camera.position.set(ride.x + Math.sin(b) * ride.r, ride.up, ride.z + Math.cos(b) * ride.r)
+    feed.camera.lookAt(ride.x, ride.y, ride.z)
+  } else if (ent) {
     const r = 3.6 - t * 0.8
     feed.camera.position.set(ent.pos.x + Math.sin(ent.ry + (t - 0.5) * 0.9) * r, ent.pos.y + 1.9, ent.pos.z + Math.cos(ent.ry + (t - 0.5) * 0.9) * r)
     feed.camera.lookAt(ent.pos.x, ent.pos.y + 1.25, ent.pos.z)

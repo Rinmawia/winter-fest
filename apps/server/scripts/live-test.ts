@@ -79,6 +79,18 @@ b.send({ t: 'unlink' })
 await c.wait('unlink')
 ok('carry and hands need an accepted request')
 
+// Asked by b, since a has used up its asks for now
+b.send({ t: 'ask', kind: 'dance', to: a.id })
+assert.equal((await a.wait('ask', (m) => m.kind === 'dance')).from, b.id)
+a.send({ t: 'answer', from: b.id, ok: true })
+assert.deepEqual((await c.wait('link', (m) => m.link.kind === 'dance')).link, { kind: 'dance', leader: b.id, follower: a.id })
+a.move([1, 0, 39, 0.5, 22])
+await wait(300)
+assert.equal(b.at.get(a.n)![4], 22)
+a.send({ t: 'unlink' })
+await c.wait('unlink', (m) => m.follower === a.id)
+ok('dancing together needs a yes, and dance moves travel with positions')
+
 const img = `data:image/jpeg;base64,${'A'.repeat(2000)}`
 a.send({ t: 'snap', img, caption: 'just us', to: [b.id] })
 const snap = (await b.wait('snap')).snap
@@ -135,6 +147,23 @@ const s1 = (await c.wait('super')).sc
 const s2 = (await c.wait('super')).sc
 assert.ok(s2.startAt >= s1.startAt + s1.seconds * 1000)
 ok('super chats queue without overlapping')
+
+await admin({ action: 'coins', id: a.welcome.wallet, amount: 200 })
+await a.wait('coins', (m) => m.added === 200)
+a.send({ t: 'unlock', item: 'hat.bow' })
+assert.ok((await a.wait('owned', (m) => m.items.includes('hat.bow'))).items.includes('hat.bow'))
+a.send({ t: 'gift', to: b.id, key: 'hat.santa' })
+assert.match((await a.wait('notice', (m) => /not yours/.test(m.text))).text, /not yours/)
+a.send({ t: 'gift', to: b.id, key: 'hat.bow' })
+assert.equal((await b.wait('gift')).key, 'hat.bow')
+b.send({ t: 'takeGift', from: a.id, ok: true })
+assert.deepEqual(await a.wait('gifted'), { t: 'gifted', to: b.id, key: 'hat.bow' })
+assert.ok(!(await a.wait('owned', (m) => !m.items.includes('hat.bow'))).items.includes('hat.bow'))
+assert.ok((await b.wait('owned', (m) => m.items.includes('hat.bow'))).items.includes('hat.bow'))
+b.send({ t: 'takeGift', from: a.id, ok: true })
+await wait(150)
+assert.ok(!a.log.some((m) => m.t === 'gifted'))
+ok('bought things can be gifted once, and move to the new owner')
 
 assert.equal((await admin(undefined, 'wrong')).status, 401)
 assert.equal((await admin()).status, 200)

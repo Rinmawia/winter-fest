@@ -11,7 +11,8 @@ import { toast } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, Many, type Placed, Sign } from './prims.tsx'
 
 type V3 = [number, number, number]
-export type Offer = (px: number, pz: number, reach: number, key: string, label: string, run: () => void) => void
+/** `y` is where its label floats, in world height. By default a little over head height above the ground there. */
+export type Offer = (px: number, pz: number, reach: number, key: string, label: string, run: () => void, y?: number) => void
 
 /** Where each animal is now, for prompts and for reacting to you. Filled in by the scene. */
 const deerAt = DEER.map(() => ({ x: 0, z: 0, ry: 0, pet: 0 }))
@@ -67,19 +68,33 @@ export function Park() {
         crowns.push({ at: [t.x + 0.35, y + t.h * 0.66, t.z + 0.3], s: [t.h * 0.4, t.h * 0.34, t.h * 0.4], c })
         crowns.push({ at: [t.x, y + t.h * 0.78, t.z], s: [t.h * 0.42, t.h * 0.18, t.h * 0.42], c: '#eef4f8' })
       } else if (t.kind === 2) {
-        birches.push({ at: [t.x, y + t.h * 0.35, t.z], s: [0.24, t.h * 0.7, 0.24], c: '#ece8df' })
-        crowns.push({ at: [t.x, y + t.h * 0.74, t.z], s: [t.h * 0.34, t.h * 0.46, t.h * 0.34], c: ['#c9d9cf', '#d8c9a0', '#b9cfc2'][n % 3] })
+        // A white birch with dark bands, a loose crown of three clumps and snow on the top one
+        birches.push({ at: [t.x, y + t.h * 0.35, t.z], s: [0.22, t.h * 0.7, 0.22], c: '#ece8df' })
+        for (let k = 0; k < 4; k++) branches.push({ at: [t.x, y + t.h * (0.14 + k * 0.13), t.z], s: [0.235, 0.05, 0.235], c: '#3a3530' })
+        const c = ['#7f9a5a', '#a08a4a', '#6f8f6a'][n % 3]
+        for (let k = 0; k < 3; k++) {
+          const a = n * 1.3 + k * 2.1
+          crowns.push({ at: [t.x + Math.sin(a) * 0.45, y + t.h * (0.66 + k * 0.06), t.z + Math.cos(a) * 0.45], s: [t.h * 0.26, t.h * 0.26, t.h * 0.26], c })
+        }
+        crowns.push({ at: [t.x, y + t.h * 0.86, t.z], s: [t.h * 0.24, t.h * 0.1, t.h * 0.24], c: '#eef4f8' })
       } else {
-        // A bare winter tree wound with warm lights
-        trunks.push({ at: [t.x, y + t.h * 0.3, t.z], s: [0.26, t.h * 0.6, 0.26], c: '#3d2a1e' })
-        for (let k = 0; k < 4; k++) {
-          const a = k * 1.7 + n
-          branches.push({ at: [t.x + Math.sin(a) * 0.45, y + t.h * (0.55 + k * 0.1), t.z + Math.cos(a) * 0.45], s: [0.08, t.h * 0.42, 0.08], ry: a, c: '#3d2a1e' })
+        // A bare winter tree wound with warm lights: a trunk that forks into branches leaning out
+        trunks.push({ at: [t.x, y + t.h * 0.25, t.z], s: [0.3, t.h * 0.5, 0.3], c: '#3d2a1e' })
+        for (let k = 0; k < 5; k++) {
+          const a = k * 1.26 + n
+          const tilt = 0.55 + (k % 2) * 0.2
+          const len = t.h * (0.5 - (k % 3) * 0.06)
+          const base = y + t.h * (0.42 + (k % 3) * 0.08)
+          branches.push({ at: [t.x + Math.sin(a) * Math.sin(tilt) * len * 0.5, base + Math.cos(tilt) * len * 0.5, t.z + Math.cos(a) * Math.sin(tilt) * len * 0.5], s: [0.1, len, 0.1], ry: a, rx: tilt, c: '#3d2a1e' })
+          // A twig off each branch
+          const tx = t.x + Math.sin(a) * Math.sin(tilt) * len * 0.7
+          const tz = t.z + Math.cos(a) * Math.sin(tilt) * len * 0.7
+          branches.push({ at: [tx + Math.sin(a + 0.8) * 0.25, base + Math.cos(tilt) * len * 0.7 + 0.25, tz + Math.cos(a + 0.8) * 0.25], s: [0.05, len * 0.4, 0.05], ry: a + 0.8, rx: 0.6, c: '#3d2a1e' })
         }
         for (let k = 0; k < 26; k++) {
           const u = k / 26
           const a = u * Math.PI * 7 + n
-          const r = 0.25 + u * 0.95
+          const r = 0.3 + u * 1.25
           fairy.push({ at: [t.x + Math.sin(a) * r, y + t.h * (0.35 + u * 0.62), t.z + Math.cos(a) * r], s: [0.1, 0.1, 0.1], c: k % 5 === 0 ? '#ffb3c8' : '#ffd9a0' })
         }
       }

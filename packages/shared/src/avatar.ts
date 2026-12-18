@@ -23,8 +23,8 @@ const P = <T extends Record<string, Piece>>(p: T) => p
 export const WARDROBE = {
   face: P({ plain: { name: 'Clear' }, blush: { name: 'Rosy cheeks' }, freckles: { name: 'Freckles' }, mole: { name: 'Beauty mark' }, cold: { name: 'Cold nose' }, stars: { name: 'Star stickers' }, frost: { name: 'Frost glitter', price: 120, tag: 'Ice crystals under both eyes' } }),
   brows: P({ soft: { name: 'Soft' }, straight: { name: 'Straight' }, bold: { name: 'Bold' }, arched: { name: 'Arched' }, thin: { name: 'Thin' } }),
-  eyes: P({ round: { name: 'Round' }, almond: { name: 'Almond' }, sleepy: { name: 'Sleepy' }, lashes: { name: 'Long lashes' }, cat: { name: 'Cat eye' }, smile: { name: 'Smiling' }, wink: { name: 'Wink' }, sparkle: { name: 'Starlight', price: 150, tag: 'A star in each pupil' } }),
-  lips: P({ smile: { name: 'Smile' }, calm: { name: 'Calm' }, grin: { name: 'Grin' }, pout: { name: 'Pout' }, sing: { name: 'Singing' }, smirk: { name: 'Smirk' }, tongue: { name: 'Cheeky' } }),
+  eyes: P({ round: { name: 'Round' }, almond: { name: 'Almond' }, sleepy: { name: 'Sleepy' }, lashes: { name: 'Long lashes' }, cat: { name: 'Cat eye' }, smile: { name: 'Smiling' }, wink: { name: 'Wink' }, sparkle: { name: 'Starlight', price: 150, tag: 'A star in each pupil' }, hooded: { name: 'Hooded' }, narrow: { name: 'Narrow' }, deep: { name: 'Deep set' }, sharp: { name: 'Sharp' }, kind: { name: 'Kind' } }),
+  lips: P({ smile: { name: 'Smile' }, calm: { name: 'Calm' }, grin: { name: 'Grin' }, pout: { name: 'Pout' }, sing: { name: 'Singing' }, smirk: { name: 'Smirk' }, tongue: { name: 'Cheeky' }, line: { name: 'Straight' }, thin: { name: 'Thin' }, laugh: { name: 'Laughing' }, full: { name: 'Full' }, half: { name: 'Half smile' } }),
   hair: P({
     none: { name: 'Shaved' }, buzz: { name: 'Buzz cut' }, part: { name: 'Side part' }, curtain: { name: 'Curtains' }, messy: { name: 'Messy layers' }, wolf: { name: 'Wolf cut' }, curls: { name: 'Curly top' }, afro: { name: 'Afro' },
     bob: { name: 'Bob' }, straight: { name: 'Long straight' }, waves: { name: 'Long waves' }, pony: { name: 'Ponytail' }, bun: { name: 'Top knot' }, braids: { name: 'Braids' },
@@ -112,6 +112,16 @@ export const DEFAULT_LOOK: AvatarLook = {
   face: 'blush', brows: 'soft', eyes: 'round', lips: 'smile', hair: 'messy', beard: 'none', top: 'tank', outer: 'zip', bottom: 'baggy', legs: 'none', shoes: 'chunky', hat: 'none', glasses: 'none', neck: 'chain', ears: 'hoops', bag: 'none', back: 'none',
   colors: { eyes: EYE_COLORS[0], lips: LIP_COLORS[0], hair: HAIR_COLORS[0], beard: HAIR_COLORS[0], top: TINTS[0], outer: TINTS[18], bottom: TINTS[0], legs: TINTS[3], shoes: TINTS[3], hat: TINTS[0], glasses: TINTS[0], neck: METALS[0], ears: METALS[0], bag: TINTS[6], back: TINTS[3] },
 }
+export const GENDERS = ['female', 'male'] as const
+export type Gender = (typeof GENDERS)[number]
+/** Where a first-timer who picked male starts. */
+export const MALE_LOOK: AvatarLook = {
+  skin: SKINS[2], head: 'square', tall: 12, wide: 11, headSize: 10, feet: 11,
+  face: 'plain', brows: 'straight', eyes: 'hooded', lips: 'line', hair: 'quiff', beard: 'stubble', top: 'hoodie', outer: 'bomber', bottom: 'cargo', legs: 'none', shoes: 'sneaker', hat: 'none', glasses: 'none', neck: 'none', ears: 'none', bag: 'none', back: 'none',
+  colors: { ...DEFAULT_LOOK.colors, hair: HAIR_COLORS[0], beard: HAIR_COLORS[0], top: TINTS[2], outer: TINTS[11], bottom: TINTS[1], shoes: TINTS[3] },
+}
+export const defaultLook = (g: Gender): AvatarLook => (g === 'male' ? MALE_LOOK : DEFAULT_LOOK)
+
 /** For a paid piece that is not owned: what goes on in its place. */
 const bare = (s: Slot): string => ('none' in WARDROBE[s] && s !== 'hair' ? 'none' : DEFAULT_LOOK[s])
 
@@ -161,10 +171,11 @@ const MEN: (Partial<Wear> & { c: Partial<Record<Slot, number>> })[] = [
   { top: 'tee', outer: 'denim', bottom: 'slim', shoes: 'high', hat: 'beanie', c: { top: 3, outer: 9, bottom: 0, shoes: 0, hat: 14 } },
 ]
 const SHORT_HAIR = ['buzz', 'part', 'crew', 'fade', 'quiff', 'undercut', 'slick', 'spiky', 'twists', 'manbun', 'curls', 'messy']
-export function randomLook(rnd: () => number = Math.random): AvatarLook {
+export function randomLook(rnd: () => number = Math.random, gender?: Gender): AvatarLook {
   const pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)]
   const free = (s: Slot) => Object.entries(piecesOf(s)).filter(([, p]) => !p.price).map(([id]) => id)
-  const male = rnd() < 0.5
+  const coin = rnd() < 0.5
+  const male = gender ? gender === 'male' : coin
   const { c, ...wear } = pick(male ? MEN : OUTFITS)
   const colors: Record<string, string> = {}
   for (const s of SLOTS) if (COLORS[s]) colors[s] = c[s] !== undefined ? COLORS[s][c[s]] : pick(COLORS[s])
@@ -177,7 +188,7 @@ export function randomLook(rnd: () => number = Math.random): AvatarLook {
     ...wear, skin: pick(SKINS), head: pick(HEADS), tall: Math.round(4 + rnd() * 12), wide: Math.round(4 + rnd() * 12), headSize: Math.round(8 + rnd() * 4), feet: Math.round(8 + rnd() * 4), colors,
     ...Object.fromEntries((['face', 'brows', 'eyes', 'lips', 'hair', 'ears'] as const).map((s) => [s, pick(free(s))])),
     beard: 'none',
-    ...(male && { hair: pick(SHORT_HAIR), beard: rnd() < 0.45 ? pick(free('beard')) : 'none', ears: rnd() < 0.7 ? 'none' : 'studs', face: pick(['plain', 'freckles', 'cold', 'mole']), lips: pick(['smile', 'calm', 'grin', 'smirk']), eyes: pick(['round', 'almond', 'sleepy', 'smile']) }),
+    ...(male && { hair: pick(SHORT_HAIR), beard: rnd() < 0.45 ? pick(free('beard')) : 'none', ears: rnd() < 0.7 ? 'none' : 'studs', face: pick(['plain', 'freckles', 'cold', 'mole']), lips: pick(['smile', 'calm', 'grin', 'smirk', 'line', 'thin', 'laugh', 'half']), eyes: pick(['round', 'almond', 'sleepy', 'smile', 'hooded', 'narrow', 'deep', 'sharp', 'kind']) }),
   })
 }
 

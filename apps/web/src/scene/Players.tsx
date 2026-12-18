@@ -7,6 +7,7 @@ import { blip, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
+import { lockedHint } from '../lib/pods.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
@@ -41,17 +42,21 @@ function stepMe(dt: number) {
   const now = performance.now()
   if (tapped) pressAt = now
 
-  if (s.links.some((l) => l.follower === me.id)) {
+  const led = s.links.find((l) => l.follower === me.id)
+  if (led) {
     if (tapped) letGo()
     vy = 0
-    emote.until = 0
+    // A dance partner picks their own moves, and sways in between
+    if (led.kind === 'dance') me.anim = performance.now() < emote.until ? emote.code : Anim.duet
+    else emote.until = 0
     return
   }
 
   let mag = Math.min(1, Math.hypot(x, z))
   if (seat.on) {
     const on = seat.on
-    const off = tapped || (on.walkOff && mag > 0.35 && now - on.since > 400)
+    const off = !on.lock && (tapped || (on.walkOff && mag > 0.35 && now - on.since > 400))
+    if (on.lock && tapped) lockedHint()
     const at = off && leaveSeat() ? null : on.at(serverNow())
     if (seat.on && !at) leaveSeat(true)
     if (at) {
@@ -141,6 +146,8 @@ function stepMe(dt: number) {
     }
   } else grounded = false
   me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? (run && !top ? Anim.run : Anim.walk) : Anim.idle
+  // Leading a dance: standing still is swaying with your partner
+  if (me.anim === Anim.idle && s.links.some((l) => l.kind === 'dance' && l.leader === me.id)) me.anim = Anim.duet
 }
 
 /** One loop moves everybody: me, then remote players, then whoever is being carried or led. */
@@ -177,6 +184,12 @@ function Simulation() {
         a.pose.link = 'carrier'
         b.pose.link = 'carried'
         b.anim = Anim.idle
+      } else if (l.kind === 'dance') {
+        // Face to face, close enough for the hands to meet. Each keeps their own moves
+        const gap = 0.62 * (k + sizeOf(players[b.id]?.look.tall)) / 2
+        b.pos.set(a.pos.x + sin * gap, a.pos.y, a.pos.z + cos * gap)
+        b.ry = a.ry + Math.PI
+        continue
       } else {
         // Close enough that the two hands meet between them
         const gap = 0.74 * (k + sizeOf(players[b.id]?.look.tall)) / 2

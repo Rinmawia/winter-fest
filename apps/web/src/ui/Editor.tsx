@@ -71,7 +71,7 @@ export function Editor() {
       <div className="model"><Model look={look} on={CLOSE.includes(part) ? 'head' : part === 'shoes' || part === 'legs' ? 'legs' : 'all'} /></div>
       <button className="orb save" aria-label="Save and go back" onClick={done}><Icon n="back" /></button>
       <div className="editor-top">
-        <button className="orb" aria-label="Surprise me" title="Surprise me" onClick={() => put(randomLook())}><Icon n="dice" /></button>
+        <button className="orb" aria-label="Surprise me" title="Surprise me" onClick={() => put(randomLook(Math.random, useStore.getState().gender))}><Icon n="dice" /></button>
         <button className="orb" aria-label="Change name" title="Change name" aria-pressed={naming} onClick={() => setNaming(!naming)}><Icon n="pencil" /></button>
       </div>
       {naming && <form className="naming" onSubmit={(e) => { e.preventDefault(); setNaming(false) }}><input autoFocus value={name} maxLength={NAME_MAX} placeholder="Enter name" aria-label="Your name" onChange={(e) => set({ draft: { name: e.target.value, look } })} /><button className="btn primary">OK</button></form>}

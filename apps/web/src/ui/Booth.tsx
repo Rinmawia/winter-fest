@@ -17,7 +17,10 @@ export type Frame = 'none' | 'snow' | 'lights' | 'hearts' | 'gold'
 export const FRAMES: { id: Frame; name: string }[] = [
   { id: 'none', name: 'Clean' }, { id: 'snow', name: 'Snowfall' }, { id: 'lights', name: 'Fairy lights' }, { id: 'hearts', name: 'Hearts' }, { id: 'gold', name: 'Gold' },
 ]
-type Print = 'polaroid' | 'portrait'
+type Print = 'polaroid' | 'portrait' | 'strip'
+/** How many shots go on a polaroid strip, and the pause between them. */
+export const STRIP_SHOTS = 4
+const STRIP_GAP_MS = 2600
 
 const day = () => new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
 /** Draws a frame over a photo of any size. Used for the live view and the final print alike. */
@@ -132,13 +135,51 @@ function develop(photo: HTMLCanvasElement, f: Frame, print: Print, name: string)
   return c
 }
 
+/** A photo strip: the shots one under another on a cream card, each in the same frame, like a booth at a fair. */
+function developStrip(photos: HTMLCanvasElement[], f: Frame, name: string): { c: HTMLCanvasElement; cover: HTMLCanvasElement } {
+  const W = 560
+  const H = Math.round((W * 3) / 4)
+  const pad = 36
+  const gap = 22
+  const foot = 170
+  const c = document.createElement('canvas')
+  let cover = c
+  c.width = W + pad * 2
+  c.height = pad + photos.length * (H + gap) - gap + foot
+  const g = c.getContext('2d')!
+  g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, c.width, c.height)
+  photos.forEach((p, i) => {
+    const shot = document.createElement('canvas')
+    shot.width = W
+    shot.height = H
+    const s = shot.getContext('2d')!
+    // Fill the 4:3 window from the middle of whatever the camera gave
+    const k = Math.max(W / p.width, H / p.height)
+    s.drawImage(p, (W - p.width * k) / 2, (H - p.height * k) / 2, p.width * k, p.height * k)
+    drawFrame(s, W, H, f)
+    if (!i) cover = shot
+    const y = pad + i * (H + gap)
+    g.drawImage(shot, pad, y)
+    g.strokeStyle = '#0000001a'; g.lineWidth = 2; g.strokeRect(pad, y, W, H)
+  })
+  g.fillStyle = '#2b2b38'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.font = `italic 600 50px 'Segoe Script', 'Bradley Hand', 'Comic Sans MS', cursive`
+  g.fillText(`${name} at Winter Fest`, c.width / 2, c.height - foot + 70, c.width - 40)
+  g.font = `500 30px ${FONT}`; g.fillStyle = '#6b6b78'
+  g.fillText(day(), c.width / 2, c.height - foot + 128)
+  // The wall takes square prints, so a strip hangs as its first photo
+  return { c, cover }
+}
+
 export function Booth() {
   const name = useStore((s) => s.players[s.myId]?.name ?? 'Me')
   const [frame, setFrame] = useState<Frame>('lights')
   const [print, setPrint] = useState<Print>('polaroid')
   const [count, setCount] = useState(0)
+  /** On a strip: which shot is next, from 1, while the strip is being taken. */
+  const [took, setTook] = useState(0)
   const [blink, setBlink] = useState(false)
-  const [done, setDone] = useState<{ c: HTMLCanvasElement; url: string } | null>(null)
+  const [done, setDone] = useState<{ c: HTMLCanvasElement; url: string; cover?: HTMLCanvasElement } | null>(null)
   const [hung, setHung] = useState(false)
   const glass = useRef<HTMLDivElement>(null)
   const over = useRef<HTMLCanvasElement>(null)
@@ -171,9 +212,14 @@ export function Booth() {
     o.observe(box)
     return () => o.disconnect()
   }, [frame, print, done])
-  const shoot = () => {
-    if (count) return
-    let n = 3
+  const flash = () => {
+    blip('shutter')
+    setBlink(true)
+    setTimeout(() => setBlink(false), 160)
+  }
+  /** Counts down from three, then calls `then` with the photo. */
+  const countdown = (from: number, then: (photo: HTMLCanvasElement | undefined) => void) => {
+    let n = from
     setCount(n)
     blip('tap')
     const t = setInterval(() => {
@@ -181,21 +227,46 @@ export function Booth() {
       if (n > 0) { setCount(n); blip('tap'); return }
       clearInterval(t)
       setCount(0)
-      const photo = capture.take?.(glass.current!.getBoundingClientRect())
-      if (!photo) return
-      blip('shutter')
-      setBlink(true)
-      setTimeout(() => setBlink(false), 160)
-      const c = develop(photo, frame, print, name)
-      const url = shrinkAny(c, 1080)
-      setDone({ c, url })
-      setHung(false)
-      void addShot(url, 'booth')
+      // The booth may have been left during the count
+      const box = glass.current
+      then(box ? capture.take?.(box.getBoundingClientRect()) : undefined)
     }, 900)
+  }
+  const finish = (c: HTMLCanvasElement, cover?: HTMLCanvasElement) => {
+    const url = shrinkAny(c, 1080)
+    setDone({ c, url, cover })
+    setHung(false)
+    void addShot(url, 'booth')
+  }
+  const shoot = () => {
+    if (count || took) return
+    if (print !== 'strip') {
+      countdown(3, (photo) => {
+        if (!photo) return
+        flash()
+        finish(develop(photo, frame, print, name))
+      })
+      return
+    }
+    // A strip: a few shots in a row, with a short count before each so there is time to change the pose
+    const shots: HTMLCanvasElement[] = []
+    const next = (from: number) => {
+      setTook(shots.length + 1)
+      countdown(from, (photo) => {
+        if (!photo) { setTook(0); return }
+        flash()
+        shots.push(photo)
+        if (shots.length < STRIP_SHOTS) { setTimeout(() => next(2), STRIP_GAP_MS - 1800); return }
+        setTook(0)
+        const strip = developStrip(shots, frame, name)
+        finish(strip.c, strip.cover)
+      })
+    }
+    next(3)
   }
   const hang = () => {
     if (!done || hung) return
-    send({ t: 'hang', img: wallPrint(done.c, WALL_IMG_MAX) })
+    send({ t: 'hang', img: wallPrint(done.cover ?? done.c, WALL_IMG_MAX) })
     blip('good')
     setHung(true)
   }
@@ -203,7 +274,7 @@ export function Booth() {
     return (
       <div className="cam edit booth" role="dialog" aria-label="Your photo">
         <div className="booth-print">
-          <img src={done.url} alt="Your photobooth photo" />
+          <img className={done.c.height > done.c.width * 1.6 ? 'strip' : undefined} src={done.url} alt="Your photobooth photo" />
           <p className="small">Saved to your gallery.</p>
           <div className="row">
             <button className="btn" onClick={() => setDone(null)}><Icon n="back" size={18} />Retake</button>
@@ -221,7 +292,8 @@ export function Booth() {
         <div className="glass" ref={glass}>
           <canvas ref={over} className="frame-over" aria-hidden="true" />
           {blink && <div className="blink" />}
-          {count > 0 && <b key={count} className="count">{count}</b>}
+          {count > 0 && <b key={`${took}-${count}`} className="count">{count}</b>}
+          {took > 0 && <span className="strip-n">Photo {took} of {STRIP_SHOTS}</span>}
           <button className="cam-btn tl" aria-label="Leave the photobooth" onClick={() => set({ phone: null })}><Icon n="close" /></button>
           <span className="cam-mode">Official photo</span>
         </div>
@@ -234,11 +306,12 @@ export function Booth() {
           <div className="seg" role="radiogroup" aria-label="Print">
             <button role="radio" aria-checked={print === 'polaroid'} onClick={() => setPrint('polaroid')}>Polaroid</button>
             <button role="radio" aria-checked={print === 'portrait'} onClick={() => setPrint('portrait')}>Portrait</button>
+            <button role="radio" aria-checked={print === 'strip'} onClick={() => setPrint('strip')}>Strip</button>
           </div>
-          <button className="shutter" aria-label="Start the countdown" disabled={count > 0} onClick={shoot} />
+          <button className="shutter" aria-label="Start the countdown" disabled={count > 0 || took > 0} onClick={shoot} />
           <button className="cam-btn" aria-label="Open the gallery" onClick={() => set({ phone: 'gallery' })}><Icon n="gallery" /></button>
         </div>
-        <p className="small">Friends on the platform are in the shot too. Walk to frame yourselves.</p>
+        <p className="small">{print === 'strip' ? `A strip takes ${STRIP_SHOTS} photos in a row. Change your pose between them.` : 'Friends on the platform are in the shot too. Walk to frame yourselves.'}</p>
       </div>
     </div>
   )

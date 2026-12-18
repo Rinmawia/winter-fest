@@ -169,7 +169,7 @@ export const DISCS: Disc[] = [
   { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r, top: 0.8 },
   { x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.r, top: 6 },
   // Legs of the ferris wheel
-  ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * 2.2, z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
+  ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * (FERRIS.w + 0.9), z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
 ]
 
 // Everything west of the festival stands on the hill, so its heights are measured from there

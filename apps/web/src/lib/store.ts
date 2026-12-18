@@ -1,5 +1,5 @@
 import {
-  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, DEFAULT_LOOK,
+  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type Gender, defaultLook,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -14,6 +14,8 @@ export type Modal =
   | { k: 'coins' }
   /** Hand something over: one of the two is known, the other gets picked. */
   | { k: 'give'; to?: string; item?: ItemId }
+  /** Gift something bought or won, by its key in `owned`, to anyone here. */
+  | { k: 'gift'; key: string }
   | { k: 'arcade'; game: GameId }
   /** Create an ID or sign in. `why` is a line about what it is needed for. */
   | { k: 'account'; why?: string }
@@ -38,7 +40,8 @@ export const UI_SIZES = { small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
 /** What pressing E (or the action button) would do right now. */
-export interface Prompt { label: string; run: () => void; key: string }
+/** `at` is where its label floats in the world. */
+export interface Prompt { label: string; run: () => void; key: string; at?: [number, number, number] }
 
 interface State {
   phase: 'create' | 'play'
@@ -48,6 +51,8 @@ interface State {
   me: Character | null
   /** What the homepage and the avatar editor are working on. */
   draft: Character
+  /** Picked on the homepage. A first visit starts from this one's default avatar. */
+  gender: Gender
   /** Email of whoever is signed in on this browser. */
   login: string | null
   myId: string
@@ -68,6 +73,8 @@ interface State {
   /** The emote picker. */
   emotes: boolean
   offers: { from: string; item: ItemId; until: number }[]
+  /** Someone wants to hand over something they bought or won. `key` is as in `owned`. */
+  gifts: { from: string; key: string; until: number }[]
   asks: { from: string; kind: LinkKind; until: number }[]
   wishes: Wish[]
   scores: Scores
@@ -162,10 +169,11 @@ function linked(): PhoneApp | null {
 }
 
 const saved = loadLocal<Level>('level', 'auto')
+const gender: Gender = loadLocal<Gender>('gender', 'female') === 'male' ? 'male' : 'female'
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: DEFAULT_LOOK }, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, emotes: false, asks: [], offers: [],
+  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, emotes: false, asks: [], offers: [], gifts: [],
   wishes: [], scores: { gifts: [], sled: [], stack: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui', 'small') in UI_SIZES ? loadLocal<UiSize>('ui', 'small') : 'small', touch, blocked: [],

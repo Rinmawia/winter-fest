@@ -63,7 +63,7 @@ function draw(g: G, l: AvatarLook, shut: boolean) {
     g.translate(8.7 * s, 0)
     g.scale(s, 1)
     const wink = l.eyes === 'wink' && s < 0
-    const [rx, ry, tilt] = ({ round: [4.1, 4.4, 0], almond: [4.5, 3.5, 0.1], sleepy: [4.3, 3.9, 0], lashes: [4.2, 4.3, 0.04], cat: [4.6, 3.6, 0.2], smile: [4, 4, 0], wink: [4.1, 4.4, 0], sparkle: [4.4, 4.7, 0] } as Record<string, [number, number, number]>)[l.eyes]
+    const [rx, ry, tilt] = ({ round: [4.1, 4.4, 0], almond: [4.5, 3.5, 0.1], sleepy: [4.3, 3.9, 0], lashes: [4.2, 4.3, 0.04], cat: [4.6, 3.6, 0.2], smile: [4, 4, 0], wink: [4.1, 4.4, 0], sparkle: [4.4, 4.7, 0], hooded: [4.3, 3.6, 0.02], narrow: [4.6, 2.8, 0.05], deep: [3.9, 3.7, 0], sharp: [4.5, 3.3, -0.1], kind: [4.1, 3.9, -0.05] } as Record<string, [number, number, number]>)[l.eyes] ?? [4.1, 4.4, 0]
     if (l.eyes === 'smile' || wink) line([-3.5, -0.9, 0, 3.4, 3.7, -0.9], 1.05, ink)
     else if (shut) line([-3.5, 0, 0, -2.6, 3.7, 0.2], 0.95, ink)
     else {
@@ -80,13 +80,18 @@ function draw(g: G, l: AvatarLook, shut: boolean) {
       if (l.eyes === 'sparkle') { g.fillStyle = '#ffffff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const k = i % 2 ? 0.5 : 2.1; g.lineTo(-0.2 + Math.sin(a) * k, 0.2 + Math.cos(a) * k) } g.fill() }
       else { ell(0.95 * s, 1.25, 0.98, 0.98, '#ffffff'); ell(-1.2 * s, -1.5, 0.5, 0.5, '#ffffffcc') }
       if (l.eyes === 'sleepy') { g.fillStyle = blend(l.skin, '#c06a56', 0.16); g.fillRect(-5, 1.15, 10, 5) }
+      // A heavy lid over the top of the eye
+      if (l.eyes === 'hooded') { g.fillStyle = blend(l.skin, '#c06a56', 0.12); g.beginPath(); g.ellipse(0, ry * 1.05, rx * 1.2, ry * 0.62, 0, 0, 7); g.fill() }
       g.restore()
-      const top = l.eyes === 'sleepy' ? 1.2 : ry
+      const top = l.eyes === 'sleepy' ? 1.2 : l.eyes === 'hooded' ? ry * 0.45 : ry
       g.save()
       g.rotate(tilt)
       if (l.eyes === 'sleepy') line([-rx, 0.9, 0, 1.5, rx + 0.4, 1.0], 0.95, ink)
+      else if (l.eyes === 'hooded') { line([-rx, ry * 0.42, 0, ry * 0.62, rx + 0.3, ry * 0.4], 1.0, ink); line([-rx * 0.9, ry * 1.25, 0, ry * 1.7, rx * 1.05, ry * 1.2], 0.35, skinDark) }
       else { g.strokeStyle = ink; g.lineWidth = 0.95; g.beginPath(); g.ellipse(0, 0, rx + 0.1, ry + 0.1, 0, 0.12, Math.PI - 0.2); g.stroke() }
-      const lash = { lashes: 4, cat: 2, sparkle: 3, almond: 2 }[l.eyes as string] ?? 1
+      if (l.eyes === 'deep') { soft(0, ry + 1.4, rx * 1.1, shade(l.skin, -0.5), 0.35); line([-rx * 0.95, ry + 1.1, 0, ry + 2.1, rx * 1.05, ry + 1.1], 0.5, skinDark) }
+      if (l.eyes === 'kind') line([rx * 0.55, -ry * 1.2, rx * 1.05, -ry * 0.95, rx * 1.35, -ry * 0.5], 0.3, skinDark)
+      const lash = { lashes: 4, cat: 2, sparkle: 3, almond: 2, hooded: 0, narrow: 0, deep: 0, sharp: 0, kind: 0 }[l.eyes as string] ?? 1
       for (let i = 0; i < lash; i++) { const a = 0.2 + i * 0.3; const x = Math.cos(a) * rx; const y = Math.sin(a) * Math.min(top, ry); line([x - 0.3, y, x + 0.9, y + 0.3, x + 1.5 + (l.eyes === 'cat' ? 0.9 : 0), y + 1.3 - i * 0.05], 0.55, ink) }
       line([-rx * 0.7, -ry * 0.82, 0, -ry * 1.12, rx * 0.8, -ry * 0.74], 0.28, skinDark)
       g.restore()
@@ -110,6 +115,11 @@ function draw(g: G, l: AvatarLook, shut: boolean) {
   else if (l.lips === 'pout') { ell(-0.8, y + 0.25, 1.1, 0.8, lip); ell(0.8, y + 0.25, 1.1, 0.8, lip); ell(0, y - 0.8, 1.5, 0.9, shade(lip, 0.1)); line([-1.7, y - 0.2, 0, y - 0.5, 1.7, y - 0.2], 0.35, dark) }
   else if (l.lips === 'sing') { ell(0, y - 0.4, 2, 2.4, lip); ell(0, y - 0.4, 1.45, 1.85, '#4a1620'); ell(0, y - 1.5, 1, 0.7, '#e8707c') }
   else if (l.lips === 'smirk') { line([-2.2, y - 0.4, 0.6, y - 1, 2.8, y + 0.9], 0.6, dark); line([-0.9, y - 1.2, 0.3, y - 1.7, 1.4, y - 0.9], 0.7, lip) }
+  else if (l.lips === 'line') { line([-2.6, y + 0.1, 0, y - 0.2, 2.6, y + 0.1], 0.55, dark); line([-1.2, y - 1.1, 0, y - 1.45, 1.2, y - 1.1], 0.55, shade(lip, -0.1)) }
+  else if (l.lips === 'thin') { line([-2.4, y + 0.3, 0, y - 0.5, 2.4, y + 0.3], 0.45, dark); line([-1, y - 1.1, 0, y - 1.3, 1, y - 1.1], 0.35, lip) }
+  else if (l.lips === 'laugh') { line([-3, y + 0.8, 0, y - 4.4, 3, y + 0.8], 0.3, '#4a1620', true); line([-2.6, y + 0.65, 0, y - 0.1, 2.6, y + 0.65], 0.2, '#fffdf8', true); ell(0, y - 2.1, 1.3, 0.7, '#e8707c'); line([-3.1, y + 0.85, 0, y + 0.4, 3.1, y + 0.85], 0.45, dark) }
+  else if (l.lips === 'full') { ell(0, y - 1.05, 2.2, 1.05, lip); ell(-0.95, y + 0.35, 1.3, 0.62, shade(lip, -0.08)); ell(0.95, y + 0.35, 1.3, 0.62, shade(lip, -0.08)); line([-2.4, y - 0.05, 0, y - 0.3, 2.4, y - 0.05], 0.45, dark); ell(0.6, y - 0.8, 0.6, 0.3, '#ffffff55') }
+  else if (l.lips === 'half') { line([-2.5, y + 0.1, 0.4, y - 0.5, 2.8, y + 1.1], 0.55, dark); line([-1, y - 1.1, 0.3, y - 1.4, 1.4, y - 1], 0.6, lip); line([2.6, y + 1.4, 3, y + 0.6], 0.3, skinDark) }
   else { line([-2.7, y + 0.5, 0, y - 1, 2.7, y + 0.5], 0.6, dark); ell(0.8, y - 1.3, 1.15, 1.35, '#f0788c'); line([0.8, y - 0.6, 0.8, y - 1.7], 0.25, '#c84a62') }
 }
 

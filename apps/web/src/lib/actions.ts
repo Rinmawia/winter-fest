@@ -1,15 +1,23 @@
-import { ARENA, Anim, BLASTERS, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, BLASTERS, DANCES, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
 import { balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
 import { announce, collect, get, set, toast } from './store.ts'
 
-export const EMOTES = [{ label: 'Wave', code: Anim.wave }, { label: 'Dance', code: Anim.dance }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }]
+export const EMOTES = [
+  { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Dance', code: Anim.dance },
+  { label: 'Shuffle', code: Anim.shuffle }, { label: 'Robot', code: Anim.robot }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Salsa', code: Anim.salsa }, { label: 'Twirl', code: Anim.twirl },
+]
+/** The buttons while dancing with someone. Spin and dip are short, the rest go on until the next move. */
+export const DANCE_MOVES = [
+  { label: 'Sway', code: Anim.duet }, { label: 'Spin', code: Anim.twirl, ms: 1600 }, { label: 'Dip', code: Anim.dip, ms: 2200 },
+  { label: 'Salsa', code: Anim.salsa }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Shuffle', code: Anim.shuffle },
+]
 export function playEmote(code: number, ms = 4000) {
   hopOff()
   emote.code = code
-  emote.until = code === Anim.sit || code === Anim.dance ? Infinity : performance.now() + ms
+  emote.until = code === Anim.sit || DANCES.includes(code) ? Infinity : performance.now() + ms
 }
 export function hopOff() {
   ride.on = false

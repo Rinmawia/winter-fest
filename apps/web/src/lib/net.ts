@@ -1,4 +1,4 @@
-import { type ClientMsg, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { type ClientMsg, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
 import { backInside, fought, hopOff, syncHands, warNews } from './actions.ts'
@@ -184,7 +184,7 @@ function handle(m: ServerMsg) {
     }
     case 'look':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], name: m.name, look: unpackLook(m.look) }
-      if (m.id === s.myId) set({ me: { name: m.name, look: unpackLook(m.look) } })
+      if (m.id === s.myId) set({ me: { name: m.name, look: unpackLook(m.look) }, ...(!s.editing && { draft: { name: m.name, look: unpackLook(m.look) } }) })
       return
     case 'hold':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], hold: m.item, phone: m.phone }
@@ -208,6 +208,15 @@ function handle(m: ServerMsg) {
       if (s.items.includes(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
       blip('ping')
       set({ offers: [...s.offers.filter((a) => a.from !== m.from), { from: m.from, item: m.item, until: Date.now() + 18000 }].slice(-3) })
+      return
+    case 'gift':
+      if (s.blocked.includes(m.from)) return send({ t: 'takeGift', from: m.from, ok: false })
+      blip('ping')
+      set({ gifts: [...s.gifts.filter((a) => a.from !== m.from), { from: m.from, key: m.key, until: Date.now() + 18000 }].slice(-3) })
+      return
+    case 'gifted':
+      blip('good')
+      toast(`${s.players[m.to]?.name ?? 'They'} took your ${nameOf(m.key).toLowerCase()}. It is theirs now.`)
       return
     case 'gave':
       blip('good')
@@ -288,7 +297,10 @@ function handle(m: ServerMsg) {
       return gotCoins(m)
     case 'owned': {
       const fresh = m.items.filter((k) => !s.owned.includes(k))
-      set({ owned: m.items, items: [...s.items, ...fresh.filter(isItem)] })
+      // A bought toy that was given away leaves the bag, and the hand
+      const kept = s.items.filter((i) => !ITEM_PRICE[i] || m.items.includes(i))
+      if (s.hold && !kept.includes(s.hold)) { hopOff(); set({ hold: null }) }
+      set({ owned: m.items, items: [...kept, ...fresh.filter((k) => isItem(k) && !kept.includes(k)) as ItemId[]] })
       saveLocal('owned', m.items)
       saveLocal('items', get().items)
       return

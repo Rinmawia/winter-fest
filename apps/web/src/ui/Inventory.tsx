@@ -1,0 +1,166 @@
+import { ITEMS, ITEM_PRICE, type ItemId, PETS, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
+import { useState } from 'react'
+import { equip, useHeld } from '../lib/actions.ts'
+import { blip } from '../lib/audio.ts'
+import { saveCharacter } from '../lib/cookies.ts'
+import { togglePet } from '../lib/fun.ts'
+import { send } from '../lib/net.ts'
+import { ride } from '../lib/runtime.ts'
+import { get, set, toast, useStore } from '../lib/store.ts'
+import { tryOn } from './Editor.tsx'
+import { Face, Piece } from './Face.tsx'
+import { Icon, ItemIcon } from './Icon.tsx'
+import { usePeople } from './people.tsx'
+
+type Kind = 'toy' | 'piece' | 'pet'
+type Tab = 'all' | 'toys' | 'clothes' | 'pets'
+const TABS: Record<Tab, string> = { all: 'All', toys: 'Toys', clothes: 'Clothes', pets: 'Pets' }
+const SLOT_NAMES: Record<Slot, string> = {
+  face: 'Face', brows: 'Brows', eyes: 'Eyes', lips: 'Lips', hair: 'Hair', beard: 'Beard', top: 'Top', outer: 'Jacket', bottom: 'Bottoms', legs: 'Socks', shoes: 'Shoes',
+  hat: 'Hat', glasses: 'Glasses', neck: 'Neck', ears: 'Ears', bag: 'Bag', back: 'Back',
+}
+
+/** One thing in the inventory. `giftable` things are kept by the server and can change owner. */
+interface Thing { key: string; kind: Kind; name: string; sub: string; giftable: boolean }
+
+function listThings(items: ItemId[], owned: string[]): Thing[] {
+  const toys: Thing[] = items.map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'Always with you' : 'Found', giftable: owned.includes(id) }))
+  const pieces: Thing[] = owned.flatMap((k) => {
+    const p = pieceOf(k)
+    return p ? [{ key: k, kind: 'piece' as const, name: p.piece.name, sub: SLOT_NAMES[p.slot], giftable: true }] : []
+  })
+  const pets: Thing[] = owned.flatMap((k) => {
+    const id = petOf(k)
+    return id ? [{ key: k, kind: 'pet' as const, name: PETS[id].name, sub: (PETS[id] as PetKind).price ? 'Pet' : 'Carnival prize', giftable: true }] : []
+  })
+  return [...toys, ...pieces, ...pets]
+}
+
+/** A picture for anything that can be owned. */
+export function ThingIcon({ k, size = 44 }: { k: string; size?: number }) {
+  const look = useStore((s) => s.me?.look ?? s.draft.look)
+  const pet = petOf(k)
+  if (pet) {
+    const p = PETS[pet] as PetKind
+    return <span className="pet-dot" style={{ width: size, height: size, background: `linear-gradient(135deg, ${p.c[0]}, ${p.c[1]})` }}><Icon n="paw" size={size * 0.55} /></span>
+  }
+  const piece = pieceOf(k)
+  if (piece) return <span className="inv-piece" style={{ width: size, height: size }}><Piece slot={piece.slot} id={piece.id} look={look} /></span>
+  return <ItemIcon item={k as ItemId} size={size} />
+}
+
+/** Puts a piece on right away, without the editor. */
+function wear(key: string) {
+  const p = pieceOf(key)
+  const me = get().me
+  if (!p || !me) return
+  const next = { name: me.name, look: { ...me.look, [p.slot]: p.id } }
+  saveCharacter(next)
+  set({ me: next, draft: next })
+  send({ t: 'look', name: next.name, look: next.look })
+  blip('tap')
+  toast(`Wearing your ${p.piece.name.toLowerCase()}`)
+}
+
+/** The phone's inventory: everything found, bought or won, in one place, with a way to use or gift each one. */
+export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: React.ReactNode }) => React.ReactNode }) {
+  const items = useStore((s) => s.items)
+  const owned = useStore((s) => s.owned)
+  const hold = useStore((s) => s.hold)
+  const look = useStore((s) => s.me?.look)
+  const pets = useStore((s) => s.pets)
+  const [tab, setTab] = useState<Tab>('all')
+  const [q, setQ] = useState('')
+  const all = listThings(items, owned)
+  const of = (t: Tab) => all.filter((x) => t === 'all' || (t === 'toys' ? x.kind === 'toy' : t === 'clothes' ? x.kind === 'piece' : x.kind === 'pet'))
+  const want = q.trim().toLowerCase()
+  const shown = of(tab).filter((x) => !want || x.name.toLowerCase().includes(want) || x.sub.toLowerCase().includes(want))
+  const close = () => set({ phone: null })
+
+  const use = (id: ItemId) => {
+    if (get().hold !== id) equip(id)
+    if (!isBlaster(id) && id !== 'gift') {
+      if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()
+    }
+    close()
+  }
+  const main = (t: Thing): { label: string; on?: boolean; run: () => void } => {
+    if (t.kind === 'toy') return hold === t.key ? { label: 'Put away', on: true, run: () => { equip(t.key as ItemId); close() } } : { label: 'Use', run: () => use(t.key as ItemId) }
+    if (t.kind === 'pet') {
+      const out = pets.includes(petOf(t.key)!)
+      return { label: out ? 'Send home' : 'Bring out', on: out, run: () => togglePet(petOf(t.key) as PetId) }
+    }
+    const p = pieceOf(t.key)!
+    const on = look?.[p.slot] === p.id
+    return on ? { label: 'Restyle', on: true, run: () => tryOn(t.key) } : { label: 'Wear', run: () => wear(t.key) }
+  }
+  return (
+    <>
+      <Bar title="Inventory" />
+      <div className="work inv-app">
+        <div className="seg" role="tablist" aria-label="Show">
+          {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{TABS[t]} <small>{of(t).length}</small></button>)}
+        </div>
+        {all.length > 8 && <input className="find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your things" aria-label="Search your things" />}
+        <ul className="inv">
+          {!shown.length && <li className="empty">{want ? 'Nothing with that name.' : tab === 'clothes' ? 'Clothes you buy or win show up here.' : tab === 'pets' ? 'Pets from the pet shop and the carnival live here.' : 'Nothing here yet.'}</li>}
+          {shown.map((t) => {
+            const m = main(t)
+            const free = t.kind === 'toy' && !ITEM_PRICE[t.key as ItemId]
+            return (
+              <li key={t.key} className={m.on ? 'on' : undefined}>
+                <ThingIcon k={t.key} />
+                <span><b>{t.name}</b><small>{m.on ? (t.kind === 'pet' ? 'Out with you' : t.kind === 'piece' ? 'Wearing' : 'In your hand') : t.sub}</small></span>
+                <div>
+                  <button className={m.on ? 'btn' : 'btn primary'} onClick={m.run}>{m.label}</button>
+                  {t.giftable && <button className="btn icon" aria-label={`Gift ${t.name}`} title="Gift to someone" onClick={() => set({ modal: { k: 'gift', key: t.key } })}><Icon n="give" size={18} /></button>}
+                  {free && <button className="btn icon" aria-label={`Give ${t.name}`} title="Give to someone nearby" onClick={() => set({ modal: { k: 'give', item: t.key as ItemId } })}><Icon n="give" size={18} /></button>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="hint">Bought and won things can be gifted to anyone at the fest, pets too. Once they accept, it is theirs and leaves your inventory.</p>
+      </div>
+    </>
+  )
+}
+
+/** Pick who gets a bought or won thing. They have to accept before it moves. */
+export function GiftTo({ k, done }: { k: string; done: () => void }) {
+  const { list, search } = usePeople()
+  const blocked = useStore((s) => s.blocked)
+  const pick = (id: string, name: string) => {
+    send({ t: 'gift', to: id, key: k })
+    toast(`Offered your ${nameOf(k).toLowerCase()} to ${name}. It moves once they accept.`)
+    done()
+  }
+  const people = list.filter((p) => !blocked.includes(p.id))
+  return (
+    <>
+      <p className="gift-what"><ThingIcon k={k} size={52} /><span><b>{nameOf(k)}</b><small>It leaves your inventory once they accept. This cannot be undone.</small></span></p>
+      {search}
+      <ul className="near">
+        {!people.length && <li className="empty">Nobody else is here yet.</li>}
+        {people.map((p) => <li key={p.id}><button className="btn" onClick={() => pick(p.id, p.name)}><Face name={p.name} look={p.look} size={32} />{p.name}</button></li>)}
+      </ul>
+    </>
+  )
+}
+
+/** Offers of bought and won things, shown with the other requests. */
+export function GiftAsks() {
+  const gifts = useStore((s) => s.gifts)
+  const players = useStore((s) => s.players)
+  const answer = (from: string, ok: boolean) => {
+    send({ t: 'takeGift', from, ok })
+    set({ gifts: get().gifts.filter((g) => g.from !== from) })
+    if (ok) blip('good')
+  }
+  return gifts.map((g) => (
+    <div key={`g${g.from}`} className="panel" role="alertdialog" aria-label="Gift">
+      <p className="offer"><ThingIcon k={g.key} size={44} /><span><b>{players[g.from]?.name}</b> wants to gift you {petOf(g.key) ? 'their pet,' : 'a'} {nameOf(g.key).toLowerCase()}.</span></p>
+      <div><button className="btn" onClick={() => answer(g.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(g.from, true)}>Accept</button></div>
+    </div>
+  ))
+}

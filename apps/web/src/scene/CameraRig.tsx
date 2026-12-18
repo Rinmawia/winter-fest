@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { BOOTH_CAM, BOOTH_SPOT, solidAt } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_SPOT, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, scoped } from '../lib/actions.ts'
@@ -71,7 +71,10 @@ export function CameraRig() {
         if (Math.abs(off) > WRIST) me.ry += off - Math.sign(off) * WRIST
         const sin = Math.sin(me.ry)
         const cos = Math.cos(me.ry)
-        camera.position.set(me.pos.x + sin * HAND.out - cos * HAND.side, me.pos.y + HAND.up + cam.pitch * 0.4, me.pos.z + cos * HAND.out + sin * HAND.side)
+        // Sitting, the hand is lower and nearer: under a ride's roof, and in front of the body
+        const sat = me.anim === Anim.seat || me.anim === Anim.sit
+        const out = sat ? HAND.out * 0.8 : HAND.out
+        camera.position.set(me.pos.x + sin * out - cos * HAND.side, me.pos.y + (sat ? HAND.up - 0.5 : HAND.up) + cam.pitch * 0.4, me.pos.z + cos * out + sin * HAND.side)
         const yaw = cam.yaw - TOE_IN
         const pitch = cam.pitch + 0.14
         at.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(camera.position)

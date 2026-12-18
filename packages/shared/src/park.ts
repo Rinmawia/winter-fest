@@ -126,8 +126,11 @@ export const BOOTH_HALF = { x: 3.6, z: 2.6 }
 export const SHOPS = { x0: -124.5, x1: -107, z0: 7, z1: 20.5 }
 export const SHOP_COUNTERS = [{ id: 'pets', name: 'Pet shop', x: -126.6, z: 10.2 }, { id: 'couple', name: 'Couple store', x: -126.6, z: 17.2 }] as const
 
-/** The wheel turns in the north-south plane, round an axle that runs east to west. */
-export const FERRIS = { x: -144, z: 27, y: 14, r: 11, cabins: 12, periodMs: 100_000, board: { x: -140.6, z: 27 } }
+/**
+ * The wheel turns in the north-south plane, round an axle that runs east to west. `w` is half the gap
+ * between its two rims, where the cabins hang; `seat` is how far below its pin a cabin's bench is.
+ */
+export const FERRIS = { x: -144, z: 27, y: 15.8, r: 12, w: 1.7, seat: 2.92, cabins: 12, periodMs: 100_000, board: { x: -140.6, z: 27 } }
 /** Where a cabin hangs from, `k` turns after server time 0. */
 export function ferrisCabin(i: number, now: number): [number, number, number] {
   const a = ((now % FERRIS.periodMs) / FERRIS.periodMs) * Math.PI * 2 + (i / FERRIS.cabins) * Math.PI * 2
@@ -240,7 +243,16 @@ export function padAt(pads: readonly { x: number; z: number }[], x: number, z: n
   return null
 }
 /** A carousel between the games and the ferris wheel. It turns on server time, so its horses bob in step for everyone. */
-export const CAROUSEL = { x: -134, z: 12.5, r: 4.2, periodMs: 24_000 }
+export const CAROUSEL = { x: -134, z: 12.5, r: 4.2, periodMs: 24_000, horses: 10 }
+/** Where carousel horse `i` is at server time `now`: its saddle, relative to the hill top, and the way it faces. */
+export function carouselHorse(i: number, now: number): { x: number; y: number; z: number; ry: number } {
+  const t = ((now % CAROUSEL.periodMs) / CAROUSEL.periodMs) * Math.PI * 2
+  const a = (i / CAROUSEL.horses) * Math.PI * 2
+  const r = i % 2 ? CAROUSEL.r * 0.62 : CAROUSEL.r * 0.86
+  const y = 1.05 + Math.sin(now / 520 + i * 1.3) * 0.28
+  // The platform turns one way, so every horse faces the way it goes
+  return { x: CAROUSEL.x + Math.cos(a - t) * r, y: y + 0.27, z: CAROUSEL.z + Math.sin(a - t) * r, ry: t - a + Math.PI }
+}
 
 /** Kids play area, inside a low fence that is open to the west. */
 export const KIDS = { x0: -125.5, x1: -106.5, z0: 24, z1: 48 }

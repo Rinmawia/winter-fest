@@ -193,7 +193,8 @@ export function Skyline() {
     const h = (TOP - BOTTOM) * R
     const geo = new THREE.CylinderGeometry(R, R, h, 96, 1, true)
     geo.translate(0, (TOP + BOTTOM) * R / 2, 0)
-    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false })
+    // Dimmed and a little hazy, so the hills and city lights stay a backdrop and do not pull the eye from the fest
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#6f7686', opacity: 0.72, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false })
     return { geo, mat }
   }, [])
   useFrame(({ camera }) => band.current.position.set(camera.position.x, camera.position.y, camera.position.z), -1)

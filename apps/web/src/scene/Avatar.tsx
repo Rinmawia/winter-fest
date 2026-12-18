@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
+import { Anim, DANCES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam } from '../lib/runtime.ts'
@@ -11,7 +11,9 @@ import { JOINT, dressed } from './wardrobe.ts'
 import { BODY, RAISE, sizeOf } from './body.ts'
 
 /** Extra animation codes that only the band uses. */
-export const Band = { guitar: 20, drums: 21, sing: 22, keys: 23 } as const
+export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
+
+const DANCE_SET = new Set(DANCES)
 
 /** Where the selfie lens is, from the feet, as CameraRig puts it. */
 const LENS = { out: 1.75, side: 0.5, up: 1.82 }
@@ -71,6 +73,37 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     else if (a === Anim.dance) {
       const b = s(t * 7)
       p = [-1.2 + b * 0.7, -1.2 - b * 0.7, 0.3, -0.3, b * 0.3, -b * 0.3, Math.abs(b) * 0.1, s(t * 3.5) * 0.5, b * 0.12]
+    } else if (a === Anim.shuffle) {
+      // Heel-toe steps out to the side, arms pumping low
+      const b = s(t * 9)
+      p = [-0.5 + b * 0.5, -0.5 - b * 0.5, 0.25, -0.25, b * 0.45, -b * 0.45, Math.abs(s(t * 9)) * 0.06, s(t * 4.5) * 0.25, 0.06, 0, 0, 0.12 + Math.abs(b) * 0.14, 0.05]
+    } else if (a === Anim.robot) {
+      // Stiff, in steps: each part snaps to a new angle four times a second
+      const k = Math.floor(t * 4)
+      const q = (n: number) => ((k * n) % 3) - 1
+      p = [-1.5 + q(1) * 0.5, -1.5 + q(2) * 0.5, 0.15, -0.15, 0, 0, 0, q(5) * 0.35, 0, q(7) * 0.3, 0, 0.05, 0]
+    } else if (a === Anim.disco) {
+      // Point up across the body, point down, repeat
+      const up = s(t * 4.5) > 0
+      p = [-0.3, up ? -2.9 : -0.2, 0.15, up ? -0.55 : 0.55, 0.1, -0.1, Math.abs(s(t * 9)) * 0.08, up ? 0.35 : -0.35, up ? -0.2 : 0.15, up ? 0.3 : -0.2, 0, 0.1, 0]
+    } else if (a === Anim.bounce) {
+      // Knees, a nod, and hands in the air
+      const b = Math.abs(s(t * 6))
+      p = [-2.6 + b * 0.3, -2.6 + b * 0.3, 0.5, -0.5, -b * 0.25, -b * 0.25, b * 0.16 - 0.04, 0, -0.1 + b * 0.18, 0, 0, 0.1, b * 0.08]
+    } else if (a === Anim.salsa) {
+      // Quick quick slow, with the hips and one hand up
+      const b = s(t * 7)
+      p = [-1.2 + b * 0.2, -1.9, 0.5, -0.2 + s(t * 3.5) * 0.25, b * 0.4, -b * 0.4, Math.abs(b) * 0.05, s(t * 3.5) * 0.45, 0.05, -s(t * 3.5) * 0.2, s(t * 3.5) * 0.08, 0.06, 0]
+    } else if (a === Anim.twirl) {
+      // One arm up and a full turn on the spot
+      p = [-0.6, -3.0, 0.6, -0.1, 0.1, -0.1, 0.04, t * 7, -0.05, 0, 0, 0.04, 0]
+    } else if (a === Anim.dip) {
+      // Leaning far back, arms out
+      p = [-1.6, -1.6, 0.9, -0.9, -0.5, 0.25, -0.15, 0, -0.35, 0, 0, 0.08, -0.6]
+    } else if (a === Anim.duet) {
+      // Slow sway with hands out to a partner, or to nobody
+      const b = s(t * 2.6)
+      p = [-1.25, -1.25, 0.22 + b * 0.05, -0.22 + b * 0.05, b * 0.12, -b * 0.12, Math.abs(b) * 0.03, b * 0.2, 0.08, b * 0.12, b * 0.06, 0.04, 0.02]
     } else if (a === Anim.sit) p = [-0.5, -0.5, 0.1, -0.1, -1.5, -1.5, -0.64, 0, 0]
     else if (a === Band.guitar) p = [-0.95, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12]
     else if (a === Band.drums) p = [-1.2 + s(t * 13) * 0.45, -1.2 - s(t * 13) * 0.45, -0.15, 0.15, -1.3, -1.3, -0.25, 0, s(t * 6.5) * 0.15]
@@ -98,11 +131,11 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
       else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free) { p[0] = -1.05; p[2] = -0.42 } }
       else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
       else if (light && free) { p[1] = -1.35; p[3] = -0.05 }
-    } else if (pose.hold && !riding && !busy && (free || a === Anim.dance)) {
+    } else if (pose.hold && !riding && !busy && (free || DANCE_SET.has(a))) {
       if (isBlaster(pose.hold)) {
         // Both hands on it, cheek to the sights, following the crosshair up and down
         p[0] = -1.42 - pose.aim; p[1] = -1.5 - pose.aim; p[2] = -0.68; p[3] = 0.2
-        p[7] = a === Anim.dance ? p[7] : 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
+        p[7] = DANCE_SET.has(a) ? p[7] : 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
       }
       else if (pose.hold === 'skateboard' || pose.hold === 'hoverboard') { p[1] = p[1] * 0.3 - 0.12; p[3] = -0.3 }
       else if (pose.hold === 'skates') { p[1] = -0.3 + p[1] * 0.2; p[3] = -0.12 }
@@ -131,6 +164,8 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     legL.current.rotation.x = ease(legL.current.rotation.x, p[4])
     legR.current.rotation.x = ease(legR.current.rotation.x, p[5])
     body.current.position.y = ease(body.current.position.y, p[6] + RAISE)
+    // A twirl winds the body round and round, so it is unwound to one turn before easing back
+    if (a !== Anim.twirl) body.current.rotation.y = Math.atan2(Math.sin(body.current.rotation.y), Math.cos(body.current.rotation.y))
     body.current.rotation.y = ease(body.current.rotation.y, p[7])
     head.current.rotation.x = ease(head.current.rotation.x, p[8])
     head.current.rotation.y = ease(head.current.rotation.y, p[9] ?? 0)
