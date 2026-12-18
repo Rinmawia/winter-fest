@@ -43,11 +43,10 @@ export const SHARE_URL = 'https://tlangmi.co'
 export const SHARE_TEXT = 'Come to Winter Fest with me, a live 3D festival in the browser.'
 
 const WEST = -Math.PI / 2
-const EAST = Math.PI / 2
-/** Two banners on the fest edge south of the wishing tree, facing arriving players. */
+/** Two banners in the open corner behind the Store tent, by the back fence, turned toward the fest. */
 export const SOCIAL_SPOTS: { id: SocialKind; x: number; z: number; ry: number }[] = [
-  { id: 'discord', x: -37.4, z: 59.2, ry: EAST },
-  { id: 'share', x: -33.6, z: 59.2, ry: EAST },
+  { id: 'discord', x: 49.6, z: 76.4, ry: -2.75 },
+  { id: 'share', x: 54.4, z: 76.4, ry: -2.85 },
 ]
 /** The stats board, up on tall legs east of the walk, near the store and spin booths. */
 export const STATS_BOARD = { x: 40.6, z: 71.2, ry: WEST, w: 7.2, h: 4, y: 7.4 }
@@ -58,7 +57,8 @@ export const TREE_STATS = { x: -35.8, z: 68.6, ry: 0.6 * Math.PI }
 
 // Their posts and counters are solid. Added here so world.ts does not need to know about them.
 const post = (x: number, z: number, hx: number, hz: number, top: number) => BOXES.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top })
-for (const s of SOCIAL_SPOTS) post(s.x, s.z, 0.25, 1.5, 3.4)
+// The banners face north here, so they are wide in x
+for (const s of SOCIAL_SPOTS) post(s.x, s.z, 1.4, 0.3, 3.4)
 // The board itself is solid only up where it hangs, so people walk under it
 BOXES.push({ x0: STATS_BOARD.x - 0.3, x1: STATS_BOARD.x + 0.3, z0: STATS_BOARD.z - STATS_BOARD.w / 2, z1: STATS_BOARD.z + STATS_BOARD.w / 2, top: 9, bottom: 5.2 })
 post(DONATION_BOOTH.x + 0.3, DONATION_BOOTH.z, 0.6, 1.6, 1.15)
