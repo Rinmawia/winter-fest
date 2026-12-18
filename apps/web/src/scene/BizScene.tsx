@@ -223,12 +223,17 @@ function StatsBoard() {
   const Hh = 720
   const tex = useBoard(W, Hh, JSON.stringify(st), (g) => drawStats(g, st, W, Hh))
   const { w, h, y } = STATS_BOARD
-  // High on two long legs, so people walk under it
-  const leg = y - h / 2 - 0.3
+  // It sits on the gate's two striped posts (x ±5, 5.6 m up), with the same numbers on both faces
+  const foot = y - h / 2 - 0.15
   return (
     <>
-      <Bake><Box s={[0.3, leg, 0.3]} at={[-w / 2 + 0.6, leg / 2, -0.1]} c="#3a3f4a" /><Box s={[0.3, leg, 0.3]} at={[w / 2 - 0.6, leg / 2, -0.1]} c="#3a3f4a" /><Box s={[w + 0.3, h + 0.3, 0.25]} at={[0, y, -0.15]} c="#10141f" /><Box s={[w + 0.3, 0.08, 0.08]} at={[0, y + h / 2 + 0.15, 0]} c="#c07bff" glow={1} /></Bake>
-      <mesh position={[0, y, 0]} scale={[w, h, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+      <Bake>
+        {[-5, 5].map((x) => <Box key={x} s={[0.22, foot - 5.9, 0.22]} at={[x * 0.92, (foot + 5.9) / 2, 0]} c="#3a3f4a" />)}
+        <Box s={[w + 0.3, h + 0.3, 0.3]} at={[0, y, 0]} c="#10141f" />
+        {[1, -1].map((f) => <Box key={f} s={[w + 0.3, 0.08, 0.08]} at={[0, y + h / 2 + 0.15, f * 0.16]} c="#c07bff" glow={1} />)}
+      </Bake>
+      <mesh position={[0, y, 0.16]} scale={[w, h, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+      <mesh position={[0, y, -0.16]} rotation-y={Math.PI} scale={[w, h, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
     </>
   )
 }
@@ -303,7 +308,7 @@ function DonationBooth() {
   )
 }
 
-/** The two banners by the wishing tree, the high stats board, the charity booth and the tree's own numbers. Placed in shared/biz.ts. */
+/** The social banners, the stats board on the pit gate, the charity booth and the tree's own numbers. Placed in shared/biz.ts. */
 export function FestInfo() {
   return (
     <group>
