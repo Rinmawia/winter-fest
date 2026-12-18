@@ -9,7 +9,7 @@ import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
-import { get, hueOf, isContact, set, uiBusy, useStore } from '../lib/store.ts'
+import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
 import { sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
@@ -24,6 +24,8 @@ let grounded = true
 /** Jumping feels best when it forgives a press a moment early, or a moment after walking off an edge. */
 let groundAt_ = 0
 let pressAt = 0
+/** When the super trampoline last cheered, so it does not on every bounce. */
+let superAt = -1e9
 const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
@@ -147,6 +149,7 @@ function stepMe(dt: number) {
       vy = b.kick + (held ? 3.5 : 0)
       grounded = false
       pressAt = 0
+      if (b.super && now - superAt > 8000) { superAt = now; blip('good'); toast('Super bounce!') }
     }
   } else grounded = false
   me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? (run && !top ? Anim.run : Anim.walk) : Anim.idle

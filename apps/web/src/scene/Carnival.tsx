@@ -104,6 +104,7 @@ export function Carnival() {
       <Post text="Monkey bars" w={2} h={0.45} bg="#2f8f5f" fg="#ffffff" at={[MONKEY.x0 - 1.3, 1.5, MONKEY.z - 1]} ry={-Math.PI / 2} />
       <Post text="Bouncy castle" w={2.4} h={0.5} bg="#c8417a" fg="#ffffff" at={[BOUNCE[0].x - BOUNCE[0].r - 0.8, 1.5, BOUNCE[0].z]} ry={-Math.PI / 2} />
       <Post text="Trampolines" w={2.2} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[BOUNCE[2].x - 1.9, 1.5, (BOUNCE[1].z + BOUNCE[2].z) / 2]} ry={-Math.PI / 2} />
+      <Post text="Super bounce!" w={2.4} h={0.5} bg="#ffd166" fg="#3a1b4a" at={[BOUNCE[1].x, 1.7, BOUNCE[1].z + BOUNCE[1].r + 0.7]} />
       <Ferris />
       <Coaster />
     </group>
@@ -218,7 +219,7 @@ function Kids() {
         {Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return <Cyl key={k} s={[0.7, 1.8, 0.7]} at={[Math.cos(a) * castle.r, 0.9, Math.sin(a) * castle.r]} c={k % 2 ? '#5fd3ff' : '#ffd166'} /> })}
         {Array.from({ length: 4 }, (_, k) => { const a = (k / 4) * Math.PI * 2 + 0.4; return <group key={k}><Cyl s={[0.9, 2.6, 0.9]} at={[Math.cos(a) * castle.r, 1.3, Math.sin(a) * castle.r]} c="#c8417a" /><Cone s={[1.1, 0.9, 1.1]} at={[Math.cos(a) * castle.r, 3, Math.sin(a) * castle.r]} c="#ffd166" /></group> })}
       </group>
-      {tramps.map((t, i) => <group key={i} position={[t.x, 0, t.z]}><Cyl s={[t.r * 2, 0.08, t.r * 2]} at={[0, 0.45, 0]} c="#1b1c20" /><Cyl s={[t.r * 2 + 0.25, 0.12, t.r * 2 + 0.25]} at={[0, 0.42, 0]} c="#2c6fa8" />{Array.from({ length: 4 }, (_, k) => <Cyl key={k} s={[0.06, 0.45, 0.06]} at={[Math.cos(k * 1.57) * t.r, 0.22, Math.sin(k * 1.57) * t.r]} c="#9aa6b2" />)}</group>)}
+      {tramps.map((t, i) => <group key={i} position={[t.x, 0, t.z]}><Cyl s={[t.r * 2, 0.08, t.r * 2]} at={[0, 0.45, 0]} c={t.super ? '#3a1b4a' : '#1b1c20'} /><Cyl s={[t.r * 2 + 0.25, 0.12, t.r * 2 + 0.25]} at={[0, 0.42, 0]} c={t.super ? '#ffd166' : '#2c6fa8'} glow={t.super ? 0.7 : 0} />{t.super && <Cyl s={[0.5, 0.1, 0.5]} at={[0, 0.5, 0]} c="#ff5dc8" glow={1} />}{Array.from({ length: 4 }, (_, k) => <Cyl key={k} s={[0.06, 0.45, 0.06]} at={[Math.cos(k * 1.57) * t.r, 0.22, Math.sin(k * 1.57) * t.r]} c="#9aa6b2" />)}</group>)}
     </>
   )
 }
