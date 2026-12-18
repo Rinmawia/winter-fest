@@ -17,6 +17,7 @@ import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { parkOffers } from './Park.tsx'
 import { bizOffers } from '../ui/Biz.tsx'
+import { ProductDisplay } from './BizScene.tsx'
 import { Clay, blend } from './clay.ts'
 import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
 
@@ -278,6 +279,7 @@ export function Stalls() {
           <group key={b.n} position={[s.x, 0, s.z]} rotation-y={s.ry}>
             <Sign text={b.name} sub={b.tagline || undefined} fg="#ffffff" bg="#0f372e" w={b.logo ? 4.2 : 6} h={2} at={[b.logo ? 1.05 : 0, 1.95, -STALL_HALF + 0.08]} />
             {b.logo && <Logo url={b.logo} />}
+            <ProductDisplay s={b} />
             {/* The owner minds their stall, in the avatar they keep. A mannequin stands in until they have one. */}
             <group position={[0, 0.2, -STALL_HALF + 1.6]}><Avatar look={owner?.look ?? SHOW[b.n % SHOW.length]} pose={standing} hold={null} /></group>
           </group>

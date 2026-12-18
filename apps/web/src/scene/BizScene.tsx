@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink, stallFee } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useBiz } from '../lib/biz.ts'
 import { useStore } from '../lib/store.ts'
@@ -315,3 +315,80 @@ export function FestInfo() {
   )
 }
 
+
+/** Product photos, cropped square once and shared by every frame that shows them. */
+const productTex = new Map<string, Promise<THREE.Texture | null>>()
+function squareTex(url: string) {
+  let p = productTex.get(url)
+  if (!p) {
+    p = loadLogo(url).then((img) => {
+      if (!img) return null
+      const S = 256
+      const c = document.createElement('canvas')
+      c.width = c.height = S
+      const g = c.getContext('2d')!
+      const side = Math.min(img.width, img.height)
+      g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S)
+      const t = new THREE.CanvasTexture(c)
+      t.colorSpace = THREE.SRGBColorSpace
+      return t
+    })
+    productTex.set(url, p)
+  }
+  return p
+}
+function useSquare(url: string) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null)
+  useEffect(() => {
+    let live = true
+    void squareTex(url).then((t) => { if (live) setTex(t) })
+    return () => { live = false }
+  }, [url])
+  return tex
+}
+
+/** On the two side walls, facing in: four framed pictures. */
+const WALL_SPOTS: { x: number; z: number; ry: number }[] = [
+  { x: -H + 0.06, z: -2.3, ry: Math.PI / 2 }, { x: -H + 0.06, z: -0.5, ry: Math.PI / 2 },
+  { x: H - 0.06, z: -2.3, ry: -Math.PI / 2 }, { x: H - 0.06, z: -0.5, ry: -Math.PI / 2 },
+]
+/** Standing on the counter, either side of the owner, leaning back a little toward the customers. */
+const COUNTER_SPOTS = [-2.9, -1.75, 1.75, 2.9]
+
+function WallFrame({ url, at, color }: { url: string; at: { x: number; z: number; ry: number }; color: string }) {
+  const tex = useSquare(url)
+  if (!tex) return null
+  return (
+    <group position={[at.x, 1.95, at.z]} rotation-y={at.ry}>
+      <mesh position={[0, 0, 0.01]}><boxGeometry args={[1.2, 1.2, 0.04]} /><meshLambertMaterial color={color} /></mesh>
+      <mesh position={[0, 0, 0.035]}><planeGeometry args={[1.06, 1.06]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+    </group>
+  )
+}
+function CounterFrame({ url, x }: { url: string; x: number }) {
+  const tex = useSquare(url)
+  if (!tex) return null
+  return (
+    <group position={[x, 1.19, H - 0.62]} rotation-x={-0.18}>
+      <mesh position={[0, 0.3, -0.02]}><boxGeometry args={[0.62, 0.62, 0.04]} /><meshLambertMaterial color="#2a2f38" /></mesh>
+      <mesh position={[0, 0.3, 0.005]}><planeGeometry args={[0.54, 0.54]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+    </group>
+  )
+}
+
+/**
+ * A stall's own product photos: framed on the side walls and standing on the counter. The first
+ * four go on the walls; the counter shows the next ones, or the same ones again when there are few.
+ */
+export function ProductDisplay({ s }: { s: StallInfo }) {
+  const pics = s.products.map((p) => p.img).filter((u): u is string => !!u)
+  if (!pics.length || s.test) return null
+  const wall = pics.slice(0, WALL_SPOTS.length)
+  const rest = pics.length > WALL_SPOTS.length ? pics.slice(WALL_SPOTS.length) : pics
+  return (
+    <group>
+      {wall.map((u, i) => <WallFrame key={`w${i}`} url={u} at={WALL_SPOTS[i]} color={s.color} />)}
+      {COUNTER_SPOTS.slice(0, rest.length).map((x, i) => <CounterFrame key={`c${i}`} url={rest[i]} x={x} />)}
+    </group>
+  )
+}
