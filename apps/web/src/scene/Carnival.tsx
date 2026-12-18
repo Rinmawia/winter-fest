@@ -9,7 +9,7 @@ import { boardCoaster, boardFerris, monkeyBars, rideCarousel, seat, slideDown, s
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, Sign, glowDot } from './prims.tsx'
-import type { Offer } from './Park.tsx'
+import type { Offer, V3 } from './Park.tsx'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
 
@@ -79,11 +79,17 @@ export function Carnival() {
         <NeonSign />
       </Bake>
       {GAME_BOOTHS.map((b, i) => <Sign key={i} text={CARNIVAL_GAMES[i].name} sub="Win prizes and pets" w={5} h={1.25} bg={CARNIVAL_GAMES[i].color} fg="#1b1c20" at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} />)}
+      {GAME_BOOTHS.map((b, i) => <SignPosts key={`p${i}`} at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} w={5} />)}
       {SHOP_COUNTERS.map((c) => <Sign key={c.id} text={c.name} sub={c.id === 'pets' ? 'Friends that follow you' : 'Matching things for two'} w={4.6} h={1.2} bg={c.id === 'pets' ? '#2f8f5f' : '#c8417a'} fg="#ffffff" at={[SHOPS.x0 - 0.06, 4.3, c.z]} ry={-Math.PI / 2} />)}
-      {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map((r) => <Sign key={r} text="Carousel" sub="Walk up and hop on a horse" w={3.6} h={0.95} bg="#c8417a" fg="#ffffff" at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} />)}
+      {SHOP_COUNTERS.map((c) => <SignPosts key={`s${c.id}`} at={[SHOPS.x0 - 0.06, 4.3, c.z]} ry={-Math.PI / 2} w={4.6} />)}
+      {[0, Math.PI].map((r) => <Sign key={r} text="Carousel" sub="Walk up and hop on a horse" w={3.6} h={0.95} bg="#c8417a" fg="#ffffff" at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} />)}
+      {[0, Math.PI].map((r) => <SignPosts key={`c${r}`} at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} w={3.6} />)}
       <Sign text="Roller coaster" sub="Couples ride side by side" w={5} h={1.2} bg="#2c6fa8" fg="#ffffff" at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} ry={0} />
+      <SignPosts at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} w={5} />
       <Sign text="Ferris wheel" sub="Stand on a heart pad to board" w={4} h={1.1} bg="#8a3b6b" fg="#ffffff" at={[FERRIS.board.x + 1.2, 3.2, FERRIS.board.z + 3]} ry={Math.PI / 2} />
+      <SignPosts at={[FERRIS.board.x + 1.2, 3.2, FERRIS.board.z + 3]} ry={Math.PI / 2} w={4} />
       <Sign text="Kids play area" w={4.4} h={1} bg="#2f8f5f" fg="#ffffff" at={[KIDS.x0 - 0.2, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} />
+      <SignPosts at={[KIDS.x0 - 0.2, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} w={4.4} />
       {/* Little name boards by each thing to play on */}
       <Sign text="Swings" w={1.6} h={0.45} bg="#c83313" fg="#ffffff" at={[SWINGS.x, SWINGS.y + 0.35, SWINGS.seats[0] - 1.5]} ry={-Math.PI / 2} />
       <Sign text="Slide" w={1.4} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[SLIDE.top.x, 3.4, SLIDE.top.z - 0.9]} ry={Math.PI} />
@@ -92,6 +98,20 @@ export function Carnival() {
       <Sign text="Trampolines" w={2.2} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[(BOUNCE[1].x + BOUNCE[2].x) / 2, 1.4, KIDS.z1 - 0.15]} ry={Math.PI} />
       <Ferris />
       <Coaster />
+    </group>
+  )
+}
+
+/** Two thin poles from the ground to an overhead sign, so it never floats. */
+function SignPosts({ at, ry = 0, w }: { at: V3; ry?: number; w: number }) {
+  const [, y] = at
+  const leg = Math.max(0.3, y - 0.35)
+  return (
+    <group position={at} rotation-y={ry}>
+      <Bake k="signPosts">
+        <Cyl s={[0.09, leg, 0.09]} at={[-w / 2 + 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
+        <Cyl s={[0.09, leg, 0.09]} at={[w / 2 - 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
+      </Bake>
     </group>
   )
 }

@@ -1,4 +1,6 @@
 import { SNAP_IMG_MAX, ZONE_NAMES } from '@winter-fest/shared'
+import festUrl from '../assets/winterfest.svg'
+import tlangUrl from '../assets/tlangmi.svg'
 import { FONT, wrap } from '../scene/prims.tsx'
 import { get, toast } from './store.ts'
 
@@ -7,39 +9,45 @@ const H = 1920
 /** Where the mark sits: high enough that no button ever covers it. */
 const BASE = H - 270
 
-/** Stamps the Winter Fest mark onto a fresh photo, bottom left. */
-export function watermark(c: HTMLCanvasElement) {
+/** The two logo images, loaded once and shared by every photo. */
+let logos: Promise<[HTMLImageElement, HTMLImageElement]> | null = null
+const loadLogos = () => (logos ??= Promise.all([festUrl, tlangUrl].map((u) => new Promise<HTMLImageElement>((done) => {
+  const i = new Image()
+  i.onload = () => done(i)
+  i.onerror = () => done(i)
+  i.src = u
+}))) as Promise<[HTMLImageElement, HTMLImageElement]>)
+
+/** Stamps the Winter Fest and Tlangmi logos onto a fresh photo, bottom left. */
+export async function watermark(c: HTMLCanvasElement) {
   const g = c.getContext('2d')!
   const shade = g.createLinearGradient(0, H - 520, 0, H)
   shade.addColorStop(0, 'rgba(5,9,14,0)')
   shade.addColorStop(1, 'rgba(5,9,14,.6)')
   g.fillStyle = shade
   g.fillRect(0, H - 520, W, 520)
-  g.save()
-  g.translate(92, BASE - 6)
-  g.strokeStyle = '#ffb84d'
-  g.lineWidth = 8
-  g.lineCap = 'round'
-  for (let i = 0; i < 6; i++) {
-    g.rotate(Math.PI / 3)
-    g.beginPath()
-    g.moveTo(0, 0)
-    g.lineTo(0, -42)
-    g.moveTo(-13, -36)
-    g.lineTo(0, -23)
-    g.lineTo(13, -36)
-    g.stroke()
-  }
-  g.restore()
+  const [fest, tlang] = await loadLogos()
+  const fh = 170
+  const fw = fest.naturalWidth ? (fest.naturalWidth * fh) / fest.naturalHeight : fh
+  const th = 84
+  const tw = tlang.naturalWidth ? (tlang.naturalWidth * th) / tlang.naturalHeight : th * 3
+  const pad = 30
+  const x0 = 70
+  const y1 = BASE + 40
+  const y0 = y1 - fh - pad * 2
+  const chipW = fw + tw + pad * 3
+  g.fillStyle = 'rgba(255,255,255,.94)'
+  g.beginPath()
+  g.roundRect(x0 - pad, y0 - pad, chipW + pad * 2, fh + pad * 2, 28)
+  g.fill()
+  g.drawImage(fest, x0, y0, fw, fh)
+  g.drawImage(tlang, x0 + fw + pad, y0 + (fh - th) / 2, tw, th)
   g.textAlign = 'left'
   g.textBaseline = 'alphabetic'
   g.fillStyle = '#ffffff'
-  g.font = `900 66px ${FONT}`
-  g.fillText('Winter Fest', 156, BASE)
-  g.fillStyle = 'rgba(238,244,247,.85)'
   g.font = `500 34px ${FONT}`
   const day = new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
-  g.fillText(`${ZONE_NAMES[get().zone]}, ${day}`, 158, BASE + 46)
+  g.fillText(`${ZONE_NAMES[get().zone]}, ${day}`, x0, y1 + 56)
 }
 
 /** Small enough to send, as sharp as the limit allows. */
@@ -106,14 +114,21 @@ export async function savePhoto(src: string | HTMLCanvasElement, caption = '') {
   }
 }
 
-/** A small square print for the photobooth wall, cut from the middle of the photo. */
+/** A print for the photobooth wall: a square cut from the middle of a photo, or a strip kept tall. */
 export function wallPrint(c: HTMLCanvasElement, max: number): string {
+  const tall = c.height > c.width * 1.5
+  const w = 360
+  const h = tall ? Math.min(900, Math.round((c.height / c.width) * w)) : 360
   const s = document.createElement('canvas')
-  s.width = s.height = 360
-  const side = Math.min(c.width, c.height)
+  s.width = w
+  s.height = h
   const g = s.getContext('2d')!
   g.imageSmoothingQuality = 'high'
-  g.drawImage(c, (c.width - side) / 2, (c.height - side) / 2.4, side, side, 0, 0, 360, 360)
+  if (tall) g.drawImage(c, 0, 0, w, h)
+  else {
+    const side = Math.min(c.width, c.height)
+    g.drawImage(c, (c.width - side) / 2, (c.height - side) / 2.4, side, side, 0, 0, w, h)
+  }
   for (let q = 0.82; q > 0.2; q -= 0.08) {
     const url = s.toDataURL('image/jpeg', q)
     if (url.length < max) return url

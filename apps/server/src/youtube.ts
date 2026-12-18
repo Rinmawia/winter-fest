@@ -23,7 +23,10 @@ export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: 
   // /live is the watch page of the current or next stream, or the channel page when there is none
   const canonical = now?.match(/<link rel="canonical" href="([^"]+)"/)?.[1] ?? ''
   const current = canonical.match(/watch\?v=([\w-]{11})/)?.[1] ?? null
-  const live = current && /"isLiveNow":true/.test(now!) ? current : null
+  const isLive = current && /"isLiveNow":true/.test(now!)
+  // When the stream started, so players who join late land near the live edge. Unknown: assume now.
+  const at = Number(now?.match(/"startTimestamp":"(\d+)"/)?.[1] ?? 0) * 1000 || Date.now()
+  const live = isLive ? { id: current!, at } : null
   const sure = current !== null || canonical.includes(CHANNEL.id)
   if (!sure && !feed) return null
 

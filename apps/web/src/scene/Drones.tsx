@@ -17,7 +17,7 @@ const SCALE = 0.09
 /** Above the west row of stalls, between the stage and the park gate. */
 const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
 /** How many drones fly, by graphics level. More drones make finer letters and pictures. */
-const FLEET = { low: 1500, mid: 2200, high: 3000, super: 3600 } as const
+const FLEET = { low: 2600, mid: 3800, high: 5200, super: 6500 } as const
 const pad = makeCanvas(CW, CH, true)
 const small = makeCanvas(96, 96, true)
 
@@ -107,14 +107,14 @@ function formation(f: Frame, n: number): Goal {
   if (f.kind === 'shape') {
     const lines = SHAPES[f.shape]()
     const raw: number[] = []
-    for (let step = 3.4; ; step += 0.25) {
+    for (let step = 2.4; ; step += 0.2) {
       raw.length = 0
       raw.push(...along(lines, step))
       if (raw.length / 3 <= n) break
     }
     for (let i = 0; i < raw.length; i += 3) dot(raw[i], raw[i + 1], raw[i + 2])
   } else if (f.kind === 'text') {
-    let { step, data } = text(0, CW, f.text, 3)
+    let { step, data } = text(0, CW, f.text, 2)
     for (; ; step++) {
       on = []
       for (let y = step >> 1; y < CH; y += step) for (let x = 0; x < CW; x += step) if (data[(y * CW + x) * 4 + 3] > 120) dot(x, y, 1)
@@ -124,8 +124,8 @@ function formation(f: Frame, n: number): Goal {
     // The picture fills a square; any words go to its right
     const side = CH - 12
     const ox = f.text ? 8 : (CW - side) / 2
-    const words = f.text ? text(side + 16, CW - side - 20, f.text, 3) : null
-    for (let step = 3; ; step++) {
+    const words = f.text ? text(side + 16, CW - side - 20, f.text, 2) : null
+    for (let step = 2; ; step++) {
       on = []
       const cells = Math.floor(side / step)
       const g = small.g
@@ -227,8 +227,8 @@ export function Drones() {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, px: { value: 1 } },
       vertexShader: `attribute float seed, on; attribute vec3 col; uniform float t, px; varying float k; varying vec3 c; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(300. / -mv.z, 2., 8.) * px * step(.02, on); c = col; k = (.82 + .18 * sin(t * 5. + seed * 40.)) * on; }`,
-      fragmentShader: 'varying float k; varying vec3 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(c, vec3(1.), smoothstep(.25, 0., d) * .45), smoothstep(.85, .35, d) * k * .9); }',
+        gl_PointSize = clamp(260. / -mv.z, 1.6, 5.5) * px * step(.02, on); c = col; k = (.9 + .1 * sin(t * 5. + seed * 40.)) * on; }`,
+      fragmentShader: 'varying float k; varying vec3 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(c, vec3(1.), smoothstep(.18, 0., d) * .25), smoothstep(.92, .55, d) * k); }',
     })
     const p = new THREE.Points(g, m)
     p.frustumCulled = false

@@ -11,9 +11,10 @@
   "durable_objects": { "bindings": [{ "name": "Festival", "class_name": "Festival" }, { "name": "Shard", "class_name": "Shard" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Festival"] }, { "tag": "v2", "new_sqlite_classes": ["Shard"] }],
   // Room for SHARD_COUNT x SHARD_SIZE players. Shards start up as people come in, so spare ones cost nothing.
-  "vars": { "SHARD_COUNT": "10", "SHARD_SIZE": "100", "SHARD_REGION": "apac" },
+  "vars": { "SHARD_COUNT": "10", "SHARD_SIZE": "100", "SHARD_REGION": "apac", "TELEGRAM_BOT": "", "TELEGRAM_CHAT": "" },
   "observability": { "enabled": true }
   // Production: set the admin token with `wrangler secret put ADMIN_TOKEN`.
   // Razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET, see docs/razorpay.md.
   // Coins are sold by UPI until Razorpay keys are set. UPI_ID "off" closes that; `npm run dev` then gives free demo coins.
+  // Phone alerts for admins: set TELEGRAM_BOT to the bot token and TELEGRAM_CHAT to the chat id from @BotFather.
 }

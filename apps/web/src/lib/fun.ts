@@ -71,7 +71,8 @@ export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
   const start = serverNow()
   const along = (pad ? 0.35 : -0.95) + (spot ? 0.6 : 0)
   take({
-    kind: 'ferris', walkOff: false, exit: { x: FERRIS.board.x + 1.8, z: FERRIS.board.z + (pad ? 1.2 : -1.2) },
+    // Locked in, like a war pod: only the Leave button or Esc gets you off
+    kind: 'ferris', walkOff: false, lock: true, exit: { x: FERRIS.board.x + 1.8, z: FERRIS.board.z + (pad ? 1.2 : -1.2) },
     at: (now) => {
       // One full turn, then off at the bottom
       if (now - start > FERRIS.periodMs + 1500) return null
@@ -79,7 +80,7 @@ export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
       return { x: x + FERRIS.w - 0.7, y: HILL + y - FERRIS.seat, z: z + along, ry: -Math.PI / 2, anim: Anim.seat }
     },
   })
-  toast('Enjoy the view. Take a selfie: the stage is behind you. Jump to get off at the bottom.')
+  toast('Enjoy the view. Take a selfie: the stage is behind you. Press Esc to get off at the bottom.')
   return true
 }
 /** Boards the train while it waits in the station: each pad is one car, and its two halves the two seats. */
@@ -90,7 +91,8 @@ export function boardCoaster(pad = 0, spot: 0 | 1 = 0): boolean {
   const start = serverNow()
   let left = false
   take({
-    kind: 'coaster', walkOff: false, exit: { x: COASTER.station.x + (1 - n) * 2.7, z: COASTER.station.z - 1 },
+    // Locked in, like a war pod: only the Leave button or Esc gets you off
+    kind: 'coaster', walkOff: false, lock: true, exit: { x: COASTER.station.x + (1 - n) * 2.7, z: COASTER.station.z - 1 },
     at: (now) => {
       const at = trainAt(now)
       // Back in the station after a lap
@@ -101,7 +103,7 @@ export function boardCoaster(pad = 0, spot: 0 | 1 = 0): boolean {
       return { x: p[0] + Math.cos(ry) * side, y: HILL + p[1] + 0.32, z: p[2] - Math.sin(ry) * side, ry, anim: Anim.seat }
     },
   })
-  toast('Hold on tight!')
+  toast('Hold on tight! Press Esc to get off.')
   return true
 }
 export function swingOn(i: number) {

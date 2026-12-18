@@ -29,8 +29,8 @@ function adNow(now: number, cam: boolean): { ad: Ad; s: StallInfo } | null {
   const i = Math.floor(now / AD_SLOT_MS) % (ads.length + 1)
   return i < ads.length ? ads[i] : null
 }
-const W = 896
-const H = 504
+const W = 960
+const H = 540
 
 /** Ads on the left, the camera on the right. A super chat borrows the ad screen while it is in the sky. */
 export function SideScreens() {

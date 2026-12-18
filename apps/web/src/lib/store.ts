@@ -1,5 +1,5 @@
 import {
-  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type Gender, defaultLook,
+  type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type Gender, defaultLook,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -88,6 +88,8 @@ interface State {
   wallImgs: Record<number, string | null>
   supers: SuperChat[]
   stalls: StallInfo[]
+  /** The avatar each stall's owner keeps, by stall index, when they have a game account. */
+  stallOwners: Record<number, StallOwner>
   /** A message from the organisers. */
   announce: { key: number; text: string } | null
   coins: number
@@ -174,7 +176,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
   phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatTo: null, emotes: false, asks: [], offers: [], gifts: [],
-  wishes: [], scores: { gifts: [], sled: [], stack: [], frost: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
+  wishes: [], scores: { gifts: [], sled: [], stack: [], frost: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui', 'small') in UI_SIZES ? loadLocal<UiSize>('ui', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,

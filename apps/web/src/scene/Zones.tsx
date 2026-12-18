@@ -261,6 +261,7 @@ function Logo({ url }: { url: string }) {
 
 export function Stalls() {
   const booked = useStore((s) => s.stalls)
+  const owners = useStore((s) => s.stallOwners)
   const tents = useMemo(() => STALLS.map((s, i): Tent => ({ ...s, c: booked.find((b) => b.n === i)?.color ?? ROOFS[i % ROOFS.length] })), [booked])
   const free = useMemo(() => STALLS.map((_, i) => i).filter((i) => !booked.some((b) => b.n === i)), [booked])
   return (
@@ -269,10 +270,13 @@ export function Stalls() {
       <Signs free={free} />
       {booked.filter((b) => STALLS[b.n]).map((b) => {
         const s = STALLS[b.n]
+        const owner = owners[b.n]
         return (
           <group key={b.n} position={[s.x, 0, s.z]} rotation-y={s.ry}>
             <Sign text={b.name} sub={b.tagline || undefined} fg="#ffffff" bg="#0f372e" w={b.logo ? 4.2 : 6} h={2} at={[b.logo ? 1.05 : 0, 1.95, -STALL_HALF + 0.08]} />
             {b.logo && <Logo url={b.logo} />}
+            {/* The owner minds their stall, in the avatar they keep. A mannequin stands in until they have one. */}
+            <group position={[0, 0.2, -STALL_HALF + 1.6]}><Avatar look={owner?.look ?? SHOW[b.n % SHOW.length]} pose={standing} hold={null} /></group>
           </group>
         )
       })}
@@ -649,34 +653,44 @@ function BoothStage() {
   )
 }
 
-/** A polaroid card for one hung photo: the picture once it has loaded, and who hung it. */
+/** A polaroid card for one hung photo: the picture once it has loaded, and who hung it. Strips stay tall. */
 function printTexture(name: string, img?: HTMLImageElement) {
-  const { g, tex } = makeCanvas(256, 300)
+  const tall = !!img && img.height > img.width * 1.5
+  const w = 256
+  const h = tall ? 620 : 300
+  const { g, tex } = makeCanvas(w, h)
   g.fillStyle = '#fbf8f1'
-  g.fillRect(0, 0, 256, 300)
-  if (img) g.drawImage(img, 14, 14, 228, 228)
-  else { g.fillStyle = '#d9d2c4'; g.fillRect(14, 14, 228, 228) }
+  g.fillRect(0, 0, w, h)
+  if (img) {
+    const ph = tall ? Math.round((228 * img.height) / img.width) : 228
+    g.drawImage(img, 14, 14, 228, ph)
+  } else { g.fillStyle = '#d9d2c4'; g.fillRect(14, 14, 228, tall ? 592 : 228) }
   g.fillStyle = '#2b2b38'
   g.font = `italic 600 22px ${FONT}`
   g.textAlign = 'center'
-  g.fillText(name.slice(0, 18), 128, 276, 230)
+  g.fillText(name.slice(0, 18), w / 2, h - 24, 230)
   tex.needsUpdate = true
   return tex
 }
 function Print({ w, img, at, tilt }: { w: WallPhoto; img: string | null | undefined; at: V3; tilt: number }) {
+  const [tall, setTall] = useState(false)
   const [tex, setTex] = useState(() => printTexture(w.name))
   useEffect(() => {
     if (!img) return
     const i = new Image()
     let live = true
-    i.onload = () => { if (live) setTex((old) => { old.dispose(); return printTexture(w.name, i) }) }
+    i.onload = () => {
+      if (!live) return
+      setTall(i.height > i.width * 1.5)
+      setTex((old) => { old.dispose(); return printTexture(w.name, i) })
+    }
     i.src = img
     return () => { live = false }
   }, [img, w.name])
   useEffect(() => () => tex.dispose(), [tex])
   return (
     <mesh position={at} rotation={[0, -Math.PI / 2, tilt]}>
-      <planeGeometry args={[1.04, 1.22]} />
+      <planeGeometry args={tall ? [0.6, 1.22] : [1.04, 1.22]} />
       <meshBasicMaterial map={tex} toneMapped={false} />
     </mesh>
   )

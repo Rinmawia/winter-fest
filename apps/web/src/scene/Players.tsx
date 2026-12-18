@@ -226,14 +226,16 @@ function Simulation() {
 }
 
 /** A speech bubble, or a name: plain white letters with only a soft shadow to read them on snow. */
-function Label({ text, y, bubble, color }: { text: string; y: number; bubble?: boolean; color?: string }) {
+function Label({ text, y, bubble, color, star, subtitle }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string }) {
   const { tex, w, h } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
     probe.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
     const lines = bubble ? wrap(probe, text, 420).slice(0, 5) : [text]
-    const w = Math.ceil(Math.max(...lines.map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20)
-    const h = bubble ? lines.length * 42 + 22 : 40
+    const name = star ? `★ ${text}` : text
+    const w = Math.ceil(Math.max(...[...lines, name].map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20)
+    const subH = subtitle ? 34 : 0
+    const h = bubble ? lines.length * 42 + 22 : 40 + subH
     const { g, tex } = makeCanvas(w, h)
     if (bubble) {
       g.fillStyle = '#f6f5f5'
@@ -249,9 +251,19 @@ function Label({ text, y, bubble, color }: { text: string; y: number; bubble?: b
     g.fillStyle = bubble ? '#0c211c' : color ?? '#ffffff'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    lines.forEach((l, i) => g.fillText(l, w / 2, bubble ? 32 + i * 42 : h / 2 + 1, w - 10))
+    if (bubble) lines.forEach((l, i) => g.fillText(l, w / 2, 32 + i * 42, w - 10))
+    else {
+      const dy = subtitle ? 6 : 0
+      g.fillText(name, w / 2, 18 + dy, w - 10)
+      if (subtitle) {
+        g.shadowColor = 'rgba(0,0,0,.6)'
+        g.font = `500 22px ${FONT}`
+        g.fillStyle = '#ffe9a8'
+        g.fillText(subtitle, w / 2, 44, w - 10)
+      }
+    }
     return { tex, w, h }
-  }, [text, bubble, color])
+  }, [text, bubble, color, star, subtitle])
   useEffect(() => () => tex.dispose(), [tex])
   const k = bubble ? 0.0072 : 0.0058
   return (
@@ -306,7 +318,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && (names || team >= 0) && <Label text={info.name} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={info.status || undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       {bubble && <Label text={bubble.text} y={2.05 * sizeOf(info.look.tall) + 0.45} bubble />}
     </group>

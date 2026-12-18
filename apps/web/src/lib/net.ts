@@ -128,7 +128,7 @@ function handle(m: ServerMsg) {
       // The server may have censored the name. Show what others see.
       const mine = players[m.id]
       set({
-        conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
+        conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: m.scores, snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
         contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [],
@@ -154,7 +154,7 @@ function handle(m: ServerMsg) {
       ws?.close()
       return
     case 'stalls':
-      set({ stalls: m.stalls })
+      set({ stalls: m.stalls, stallOwners: m.stallOwners ?? {} })
       return
     case 'announce':
       blip('ping')
@@ -185,6 +185,9 @@ function handle(m: ServerMsg) {
     case 'look':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], name: m.name, look: unpackLook(m.look) }
       if (m.id === s.myId) set({ me: { name: m.name, look: unpackLook(m.look) }, ...(!s.editing && { draft: { name: m.name, look: unpackLook(m.look) } }) })
+      return
+    case 'status':
+      if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], status: m.status }
       return
     case 'hold':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], hold: m.item, phone: m.phone }

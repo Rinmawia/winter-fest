@@ -28,7 +28,7 @@ export const CATWALK = { x: 3.3, z0: 4, z1: 13.4 }
 export const RAMP = { x: 2, z0: 13.4, z1: 19 }
 /** Three screens: one big one for the stream, and a small one on either side of the stage for cam, ads and super chats. */
 export const MAIN_SCREEN = { w: 21.4, h: 12.04, y: 8.2, z: -5.4 }
-export const SIDE_SCREEN = { w: 9.6, h: 5.4, x: 28.4, y: 7.1, z: 1.6, tilt: 0.16 }
+export const SIDE_SCREEN = { w: 10.6, h: 5.95, x: 28.4, y: 7.2, z: 1.6, tilt: 0.16 }
 
 export const PIT: Rect = { x0: -33.5, x1: 33.5, z0: -2.3, z1: 43.3 }
 export const TREE = { x: -45.6, z: 68.6, r: 3.2, ring: 12 }
@@ -64,7 +64,7 @@ export const BOOTH_CAM = { x: BOOTH_SPOT.x, y: 1.75, z: BOOTH_SPOT.z - 6.8 }
 export const PHOTO_WALL = { x: PHOTO.x1 - PHOTO.wall - 0.6, z0: PHOTO.z0 + 2.2, z1: PHOTO.z1 - 3, y0: 1.75, y1: 4.35, cols: 8, rows: 3 }
 export const ARCADE = { x0: 5.2, x1: 36.7, z0: 69.4, z1: 78 }
 /** Cabinets in the arcade, facing north. Index matches GAMES. */
-export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
+export const CABINETS = [7.4, 11.5, 15.6, 19.7, 23.8].map((x) => at(x, 75.2, Math.PI))
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
@@ -107,7 +107,7 @@ export const BOXES: Box[] = [
   // Scaffolds with the outer screens
   ...[1, -1].map((s) => ({ x0: s > 0 ? STAGE.x : -33.5, x1: s > 0 ? 33.5 : -STAGE.x, z0: STAGE.back, z1: -2.3, top: 12 })),
   // Platforms that carry the small screens, in front of the roof's legs so those never cover them
-  ...[1, -1].map((s) => ({ x0: s > 0 ? 23.3 : -33.5, x1: s > 0 ? 33.5 : -23.3, z0: -2.3, z1: 2.2, top: 3.4 })),
+  ...[1, -1].map((s) => ({ x0: s > 0 ? 22.9 : -33.5, x1: s > 0 ? 34.0 : -22.9, z0: -2.3, z1: 2.2, top: 3.4 })),
   // Crowd barriers, with the runway between them
   ...[1, -1].map((s) => ({ x0: s > 0 ? 4.4 : -18.4, x1: s > 0 ? 18.4 : -4.4, z0: 6.3, z1: 6.5, top: 1.15 })),
   // Speaker stacks

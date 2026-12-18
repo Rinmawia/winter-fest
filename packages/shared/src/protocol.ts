@@ -32,7 +32,13 @@ export interface PlayerInfo { n: number; id: string; name: string; look: AvatarL
   tag: string
   /** Out with them, at most PET_MAX. */
   pets: PetId[]
+  /** Set when they are signed in with an ID, so their name tag gets the star. */
+  hasId: boolean
+  /** Their status line, shown under the name tag. */
+  status: string
 }
+/** The avatar a stall owner keeps, shown in their tent. */
+export interface StallOwner { name: string; look: AvatarLook }
 /** Someone saved to your phone. `name` is how they were called when saved, kept up to date while they are here. */
 export interface Contact { tag: string; name: string; ts: number }
 /** A whole look, kept with the account under a name. */
@@ -82,6 +88,8 @@ export type ClientMsg =
   | { t: 'unlock'; item: string }
   | { t: 'topup'; pack: PackId }
   | { t: 'look'; name: string; look: AvatarLook }
+  /** A short status line shown under the name tag. */
+  | { t: 'status'; text: string }
   | { t: 'hold'; item: ItemId | null; phone: number }
   | { t: 'give'; to: string; item: ItemId }
   /** Hand over something owned for good: a bought or won toy, piece or pet, by its key in `owned`. */
@@ -127,13 +135,14 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState> }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
   | { t: 'full' }
   /** Everything that happened for everyone since the last one. */
   | { t: 'b'; m: ServerMsg[] }
   | { t: 'join'; p: Entry }
   /** `look` is packed, see packLook. */
   | { t: 'look'; id: string; name: string; look: string }
+  | { t: 'status'; id: string; status: string }
   | { t: 'leave'; id: string }
   | { t: 'hold'; id: string; item: ItemId | null; phone: number }
   | { t: 'offer'; from: string; item: ItemId }
@@ -174,7 +183,7 @@ export type ServerMsg =
   /** A video an admin picked, or null to go back to the channel. */
   | { t: 'stream'; id: string | null }
   | { t: 'stage'; stage: Stage }
-  | { t: 'stalls'; stalls: StallInfo[] }
+  | { t: 'stalls'; stalls: StallInfo[]; stallOwners?: Record<number, StallOwner> }
   /** A moderator sent you out. */
   | { t: 'removed'; banned: boolean }
   | { t: 'announce'; text: string }

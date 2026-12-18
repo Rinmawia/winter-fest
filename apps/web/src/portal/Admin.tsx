@@ -6,7 +6,7 @@ import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.t
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; shards: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -92,7 +92,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
   if (!o) return <p>{offline ? 'The game server is not answering. Trying again…' : 'Loading…'}</p>
   return (
     <>
-      <p>{o.online} {o.online === 1 ? 'player' : 'players'} here, room for {o.places.toLocaleString('en-IN')}{o.bots > 0 && `, plus ${o.bots} ${o.bots === 1 ? 'bot' : 'bots'}`}.{offline && ' The server stopped answering, so this may be old.'}</p>
+      <p>{o.online} {o.online === 1 ? 'player' : 'players'} here, room for {o.limit.toLocaleString('en-IN')}{o.limitOn ? ' (limit on)' : ''}{o.bots > 0 && `, plus ${o.bots} ${o.bots === 1 ? 'bot' : 'bots'}`}.{offline && ' The server stopped answering, so this may be old.'}</p>
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
@@ -105,6 +105,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
 
 function Tools({ o, act }: { o: Overview; act: Act }) {
   const [n, setN] = useState(8)
+  const [limit, setLimit] = useState(o.limit)
   const line = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const v = String(new FormData(e.currentTarget).get('v')).trim()
@@ -113,6 +114,16 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
   }
   return (
     <div className="cols">
+      <section className="card">
+        <h2>Server limit</h2>
+        <p className="small">With the limit on, no more than this many players can be inside. Off means every shard's usual room ({o.places.toLocaleString('en-IN')}).</p>
+        <div className="acts">
+          <label className="toggle"><span><b>Limit players</b><small>{o.limitOn ? `The limit is on, at ${o.limit}.` : 'The limit is off.'}</small></span><input type="checkbox" checked={o.limitOn} onChange={(e) => act({ action: 'limit', on: e.target.checked, amount: limit }, 'The limit is updated.')} /></label>
+          <label className="field num"><span>How many</span><input type="number" min={1} max={100000} value={limit} onChange={(e) => setLimit(Number(e.target.value))} /></label>
+          <button className="btn primary" disabled={!o.limitOn} onClick={() => act({ action: 'limit', on: true, amount: limit }, 'The limit is updated.')}>Save</button>
+        </div>
+        <p className="small">Phone alerts: {o.telegram ? 'on. Top-up and stall requests reach you on Telegram.' : 'off. Set TELEGRAM_BOT and TELEGRAM_CHAT on the server.'}</p>
+      </section>
       <section className="card">
         <h2>Bot players</h2>
         <p className="small">{o.bots} of {MAX_BOTS} here. They say yes to being carried, holding hands and gifts, and they stand still while nobody is in the fest.</p>

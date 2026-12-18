@@ -1,7 +1,8 @@
-import { DONATION_BOOTH, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_BOARD, SUPER_IMG_MAX, SUPER_IMG_PX, type SocialKind, before, donateLink } from '@winter-fest/shared'
+import { DONATION_BOOTH, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_BOARD, SUPER_IMG_MAX, SUPER_IMG_PX, TREE_STATS, type SocialKind, before, donateLink } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
+import { checkImage } from '../lib/nsfw.ts'
 import { type Modal, set, toast, useStore } from '../lib/store.ts'
 
 /** The Discord and share banners: 200 coins, once each, for anyone with an ID. */
@@ -116,6 +117,7 @@ export function SuperPicture({ img, setImg }: { img: string | null; setImg: (s: 
       g.fillRect(0, 0, SUPER_IMG_PX, SUPER_IMG_PX)
       g.drawImage(b, (b.width - side) / 2, (b.height - side) / 2, side, side, 0, 0, SUPER_IMG_PX, SUPER_IMG_PX)
       b.close()
+      if (!(await checkImage(c))) return
       let out = ''
       for (let q = 0.85; q > 0.3; q -= 0.1) if ((out = c.toDataURL('image/jpeg', q)).length <= SUPER_IMG_MAX) break
       if (out.length > SUPER_IMG_MAX) throw new Error()
@@ -132,9 +134,10 @@ export function SuperPicture({ img, setImg }: { img: string | null; setImg: (s: 
 
 type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void) => void
 const open = (modal: Modal) => () => set({ modal })
+const SPOTS = [...SOCIAL_SPOTS, STATS_BOARD, DONATION_BOOTH, TREE_STATS]
 /** What can be opened by walking up: the two banners, the stats board and the charity booth. */
 export function bizOffers(offer: Offer, x: number, z: number) {
-  if (Math.abs(x - STATS_BOARD.x) > 20 || Math.abs(z - 60) > 14) return
+  if (!SPOTS.some((p) => Math.abs(x - p.x) < 9 && Math.abs(z - p.z) < 9)) return
   for (const s of SOCIAL_SPOTS) {
     const f = before(s, 1.6)
     offer(f.x, f.z, 2.6, `social-${s.id}`, s.id === 'discord' ? `Join our Discord, ${SOCIAL_REWARD} coins` : `Share Winter Fest, ${SOCIAL_REWARD} coins`, open({ k: 'social', kind: s.id }))

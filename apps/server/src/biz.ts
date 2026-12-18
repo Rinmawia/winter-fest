@@ -15,6 +15,7 @@ export interface Host {
   all(m: ServerMsg): void
   sendTo(id: string, m: ServerMsg): void
   sendAll(uid: string, m: ServerMsg): void
+  notify(text: string): void
   humans: number
 }
 export interface Who { id: string; uid: string; account: string | null }
@@ -160,6 +161,8 @@ export class Biz {
       this.h.sql`INSERT INTO stall_requests (sub, uid, slot, paid, ref, status, ts) VALUES (${sub}, ${me.uid}, ${m.slot}, ${STALL_FEE}, ${ref}, 'paid', ${now})
         ON CONFLICT (sub) DO UPDATE SET uid = excluded.uid, slot = excluded.slot, paid = excluded.paid, ref = excluded.ref, status = 'paid', ts = excluded.ts`
       tell(`Paid. We will look at your request for stall ${m.slot} soon.`)
+      const email = this.h.sql<{ email: string | null }>`SELECT email FROM accounts WHERE sub = ${sub}`[0]?.email
+      this.h.notify(`Stall request: ${email ?? sub} paid ${STALL_FEE} coins for stall ${m.slot}. Review it in Admin → Shops.`)
       return mine()
     }
     const n = this.stallOf(sub)

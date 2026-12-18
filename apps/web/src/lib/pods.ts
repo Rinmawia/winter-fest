@@ -66,11 +66,13 @@ export function leavePod() {
 export const onPod = () => seat.on?.kind === 'pod'
 
 let hinted = 0
-/** Jumping does not get you off a pod. Say how, now and then. */
+/** Jumping does not get you off a pod or a locked ride. Say how, now and then. */
 export function lockedHint() {
   if (performance.now() - hinted < 2500) return
   hinted = performance.now()
-  toast(get().touch ? 'Tap Leave pod at the top to step off' : 'Press Leave pod at the top, or Esc, to step off')
+  const ride = seat.on?.kind === 'ferris' || seat.on?.kind === 'coaster'
+  const label = ride ? 'Leave ride' : 'Leave pod'
+  toast(get().touch ? `Tap ${label} at the top to step off` : `Press ${label} at the top, or Esc, to step off`)
 }
 /** How far you are from pod `i`. */
 export const podDist = (i: number) => Math.hypot(PODS[i].x - me.pos.x, PODS[i].z - me.pos.z)

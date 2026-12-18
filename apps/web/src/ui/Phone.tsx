@@ -1,12 +1,13 @@
-import { ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, TREE, ZONE_NAMES, inArena } from '@winter-fest/shared'
+import { ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, inArena, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { EMOTES, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
+import { EMOTES, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
+import { send } from '../lib/net.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { usePeople } from './people.tsx'
 import { GFX, LEVELS, type Level, detect } from '../lib/gfx.ts'
-import { type PhoneApp, UI_SIZES, type UiSize, get, set, useStore } from '../lib/store.ts'
+import { type PhoneApp, UI_SIZES, type UiSize, get, hueOf, isContact, set, toast, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
 import { InventoryApp } from './Inventory.tsx'
@@ -182,8 +183,23 @@ function Poses() {
   )
 }
 
+/** Places the map can teleport you to, with the tappable area around each. */
+const AREA_SPOTS = [
+  { name: 'Entrance', x: 0, z: 54.5, rect: { x0: -10, x1: 10, z0: 50, z1: 61 } },
+  { name: 'Wishing tree', x: -39, z: 66, rect: { x0: -58, x1: -28, z0: 57, z1: 81 } },
+  { name: 'Photobooth', x: -13.6, z: 71.5, rect: { x0: -30.3, x1: 3.1, z0: 57, z1: 78 } },
+  { name: 'Arcade', x: 21, z: 72, rect: { x0: 5.2, x1: 36.7, z0: 66, z1: 78 } },
+  { name: 'Fan pit', x: 0, z: 24, rect: { x0: -33.5, x1: 33.5, z0: -2.3, z1: 43.3 } },
+  { name: 'Store', x: 46, z: 60, rect: { x0: 36.7, x1: 58, z0: 52.3, z1: 70 } },
+  { name: 'Fountain', x: -74, z: 76, rect: { x0: -104, x1: -58, z0: 57, z1: 81 } },
+  { name: 'Carnival', x: -130, z: 4, rect: { x0: -156, x1: -104, z0: -8.5, z1: 20 } },
+  { name: 'Ferris wheel', x: FERRIS.x - 3.5, z: FERRIS.z + 5, rect: { x0: -156, x1: -126, z0: 20, z1: 45 } },
+] as const
+
 function MapApp() {
   const ref = useRef<HTMLCanvasElement>(null)
+  const view = useRef({ k: 1, x: 0, y: 0 })
+  const [pick, setPick] = useState<{ name: string; x: number; z: number } | null>(null)
   useEffect(() => {
     const c = ref.current!
     const k = 6
@@ -197,7 +213,10 @@ function MapApp() {
     const box = (x0: number, z0: number, x1: number, z1: number, f: string, r = 8) => { g.fillStyle = f; g.beginPath(); g.roundRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k, r); g.fill() }
     const label = (t: string, x: number, z: number, size = 30) => { g.fillStyle = '#f6f5f5'; g.font = `600 ${size}px "Inter Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Z(z)) }
     const draw = () => {
+      const v = view.current
+      g.setTransform(1, 0, 0, 1, 0, 0)
       g.clearRect(0, 0, c.width, c.height)
+      g.setTransform(v.k, 0, 0, v.k, v.x, v.y)
       box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 36)
       box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 12)
       box(-STAGE.x, STAGE.back, STAGE.x, STAGE.front, '#c83313')
@@ -213,7 +232,7 @@ function MapApp() {
       g.lineWidth = PATH_W * k
       g.lineCap = 'round'
       for (const line of PATHS) { g.beginPath(); line.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke() }
-      for (const c of CLEARINGS) dot(c.x, c.z, c.r * k, '#2c6a55')
+      for (const cl of CLEARINGS) dot(cl.x, cl.z, cl.r * k, '#2c6a55')
       // The carnival
       box(CARNIVAL.x0, CARNIVAL.z0, CARNIVAL.x1, CARNIVAL.z1, '#3a2a4a', 0)
       for (const b of GAME_BOOTHS) box(b.x - 3.6, b.z - 2.6, b.x + 3.6, b.z + 2.6, '#ff5d8f', 6)
@@ -225,15 +244,117 @@ function MapApp() {
       label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Store', 39, 65.5, 26); label('Entrance', 0, 56, 26)
       label('Snowpine Park', (PARK.x0 + PARK.x1) / 2, 26, 32); label('Open gym', -82, 41, 24); label('Fountain', -74, 76, 24)
       label('Games', -130, 4, 28); label('Shops', (SHOPS.x0 + SHOPS.x1) / 2, (SHOPS.z0 + SHOPS.z1) / 2, 24); label('Ferris wheel', FERRIS.x, FERRIS.z + 14, 24); label('Kids', (KIDS.x0 + KIDS.x1) / 2, (KIDS.z0 + KIDS.z1) / 2, 26); label('Roller coaster', -130, 68, 28); label('Station', COASTER.station.x, COASTER.station.z - 3, 20)
-      for (const e of ents.values()) if (!inArena(e.pos.z)) dot(e.pos.x, e.pos.z, 5, '#bfe6d8')
+      const s = get()
+      for (const e of ents.values()) {
+        if (inArena(e.pos.z)) continue
+        const tag = s.players[e.id]?.tag
+        dot(e.pos.x, e.pos.z, 5, tag && isContact(s, tag) ? hueOf(tag) : '#bfe6d8')
+      }
       dot(me.pos.x, me.pos.z, 14, '#ffffff')
       dot(me.pos.x, me.pos.z, 9, '#c83313')
     }
     draw()
     const t = setInterval(draw, 250)
-    return () => clearInterval(t)
+    // Zoom with the wheel, pan by dragging, teleport with a tap
+    const v = view.current
+    const at = (e: { clientX: number; clientY: number }) => {
+      const r = c.getBoundingClientRect()
+      return { px: e.clientX - r.left, py: e.clientY - r.top }
+    }
+    const zoomAt = (px: number, py: number, f: number) => {
+      const nk = Math.max(0.5, Math.min(3, v.k * f))
+      v.x = px - ((px - v.x) * nk) / v.k
+      v.y = py - ((py - v.y) * nk) / v.k
+      v.k = nk
+    }
+    const wheel = (e: WheelEvent) => { e.preventDefault(); const { px, py } = at(e); zoomAt(px, py, e.deltaY < 0 ? 1.15 : 1 / 1.15) }
+    c.addEventListener('wheel', wheel, { passive: false })
+    let down = 0
+    let last: { px: number; py: number } | null = null
+    let moved = false
+    const pointers = new Map<number, { px: number; py: number }>()
+    const downAt = (e: PointerEvent) => {
+      const { px, py } = at(e)
+      c.setPointerCapture(e.pointerId)
+      pointers.set(e.pointerId, { px, py })
+      down++
+      last = { px, py }
+      moved = false
+      // Two fingers pinch to zoom
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        const d0 = Math.hypot(a.px - b.px, a.py - b.py)
+        c.dataset.pinch = String(d0)
+      }
+    }
+    const moveAt = (e: PointerEvent) => {
+      const { px, py } = at(e)
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { px, py })
+      if (down === 1 && last) {
+        v.x += px - last.px
+        v.y += py - last.py
+        moved = moved || Math.hypot(px - last.px, py - last.py) > 4
+        last = { px, py }
+      } else if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        const d = Math.hypot(a.px - b.px, a.py - b.py)
+        const d0 = Number(c.dataset.pinch || d)
+        zoomAt((a.px + b.px) / 2, (a.py + b.py) / 2, d / d0)
+        c.dataset.pinch = String(d)
+      }
+    }
+    const upAt = (e: PointerEvent) => {
+      pointers.delete(e.pointerId)
+      down = Math.max(0, down - 1)
+      last = null
+      if (moved || down > 0 || pointers.size) return
+      const { px, py } = at(e)
+      // From screen pixels, through the view, back to world metres
+      const wx = (px - v.x) / v.k / k + GROUND.x0 - m / k
+      const wz = (py - v.y) / v.k / k + GROUND.z0 - m / k
+      const spot = AREA_SPOTS.find((a) => wx > a.rect.x0 && wx < a.rect.x1 && wz > a.rect.z0 && wz < a.rect.z1)
+      setPick(spot ? { name: spot.name, x: spot.x, z: spot.z } : null)
+    }
+    c.addEventListener('pointerdown', downAt)
+    c.addEventListener('pointermove', moveAt)
+    c.addEventListener('pointerup', upAt)
+    c.addEventListener('pointercancel', upAt)
+    return () => {
+      clearInterval(t)
+      c.removeEventListener('wheel', wheel)
+      c.removeEventListener('pointerdown', downAt)
+      c.removeEventListener('pointermove', moveAt)
+      c.removeEventListener('pointerup', upAt)
+      c.removeEventListener('pointercancel', upAt)
+    }
   }, [])
-  return <><Bar title="Map" /><canvas ref={ref} className="map" /><p className="hint">You are the red dot. Cream squares are stalls, gold ones are the store, recharge and spin wheel. The park and carnival are to the west.</p></>
+  const go = () => {
+    if (!pick) return
+    const s = get()
+    if (teamOf(s.war, s.myId) >= 0) {
+      setPick(null)
+      return toast('You are in a match. Finish it first.')
+    }
+    hopOff()
+    follow(null)
+    me.pos.set(pick.x, 0, pick.z)
+    set({ phone: null })
+    toast(`Teleported to ${pick.name}`)
+  }
+  return (
+    <>
+      <Bar title="Map" />
+      <canvas ref={ref} className="map" />
+      {pick && (
+        <div className="map-go" role="dialog" aria-label="Teleport">
+          <span>{pick.name}</span>
+          <button className="btn primary" onClick={go}>Teleport</button>
+          <button className="btn" aria-label="Cancel" onClick={() => setPick(null)}><Icon n="close" /></button>
+        </div>
+      )}
+      <p className="hint">You are the red dot. Colored dots are your contacts. Pinch or scroll to zoom, drag to look around, and tap a place to teleport there.</p>
+    </>
+  )
 }
 
 function Pick<T extends string>({ label, all, now, pick, name }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string }) {
@@ -249,10 +370,15 @@ function Settings() {
   const players = useStore((s) => s.players)
   const names = useStore((s) => s.names)
   const colorContacts = useStore((s) => s.colorContacts)
+  const myId = useStore((s) => s.myId)
+  const [status, setStatus] = useState(() => players[myId]?.status ?? '')
   return (
     <>
       <Bar title="Settings" />
       <div className="settings">
+        <label className="field"><span>Status line</span>
+          <input maxLength={STATUS_MAX} value={status} placeholder="Shown under your name tag" onChange={(e) => setStatus(e.target.value)} onBlur={() => { const v = status.trim(); if (v !== (players[myId]?.status ?? '')) send({ t: 'status', text: v }) }} />
+        </label>
         <label className="toggle"><span><b>Show names over heads</b><small>Names stay on in Gel Blaster War, in team colors.</small></span><input type="checkbox" checked={names} onChange={(e) => { set({ names: e.target.checked }); saveLocal('names', e.target.checked) }} /></label>
         <label className="toggle"><span><b>Color names for contacts</b><small>People you saved get a colorful name. Everyone else stays white.</small></span><input type="checkbox" checked={colorContacts} onChange={(e) => { set({ colorContacts: e.target.checked }); saveLocal('colorContacts', e.target.checked) }} /></label>
         <label className="field"><span>Volume {volume}%</span>

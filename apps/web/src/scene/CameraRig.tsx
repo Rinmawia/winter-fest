@@ -39,13 +39,16 @@ export function CameraRig() {
     if (Math.abs(to - scope.current) < 0.004) scope.current = to
     if (cam.booth) {
       // The photobooth's own camera, on its stand in front of the platform. The window on screen
-      // shows about four metres of height around the platform, wherever the window sits.
-      const h = boothView.h || size.height
+      // shows about four metres of height around the platform, wherever the window sits. Strip shots
+      // zoom in and pan a little, so every one of them frames differently.
+      const zoom = boothView.zoom
+      const h = (boothView.h || size.height) / zoom
       const fov = (2 * Math.atan(Math.tan((BOOTH_FOV * Math.PI) / 360) * (size.height / h)) * 180) / Math.PI
-      const dy = Math.round(size.height / 2 - (boothView.cy || size.height / 2))
-      if (camera.fov !== fov || !camera.view?.enabled || camera.view.offsetY !== dy) {
+      const dx = Math.round((-boothView.pan.x / 4) * size.height)
+      const dy = Math.round(size.height / 2 - (boothView.cy || size.height / 2) / zoom - (boothView.pan.y / 4) * size.height)
+      if (camera.fov !== fov || !camera.view?.enabled || camera.view.offsetX !== dx || camera.view.offsetY !== dy) {
         camera.fov = fov
-        camera.setViewOffset(size.width, size.height, 0, dy, size.width, size.height)
+        camera.setViewOffset(size.width, size.height, dx, dy, size.width, size.height)
         camera.updateProjectionMatrix()
       }
       camera.position.set(BOOTH_CAM.x, BOOTH_CAM.y, BOOTH_CAM.z)

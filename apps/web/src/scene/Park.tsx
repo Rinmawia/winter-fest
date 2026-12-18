@@ -441,11 +441,14 @@ function Pigeons() {
       if (d < 3 && me.anim === 14 && now - fl.fed > 3000 && now - fl.scared > 12000) fl.scared = now
       const up = fl.scared ? Math.max(0, 1 - Math.abs((now - fl.scared) / 1000 - 4) / 4) : 0
       const fed = now - fl.fed < 7000
+      // A fed flock stays near its home: it can never follow the player into the fest
+      const fedX = Math.max(cx - 9, Math.min(cx + 9, me.pos.x))
+      const fedZ = Math.max(cz - 9, Math.min(cz + 9, me.pos.z))
       seeds[f].forEach((s, i) => {
         const g = refs.current[f][i]
         if (!g) return
-        const cxp = fed ? me.pos.x : cx
-        const czp = fed ? me.pos.z : cz
+        const cxp = fed ? fedX : cx
+        const czp = fed ? fedZ : cz
         const wob = Math.sin(t * 0.4 + i) * 0.5
         const x = cxp + Math.cos(s.a + wob) * (fed ? 0.9 + (i % 3) * 0.35 : s.r) + Math.sin(t * 2 + i) * up * 4
         const z = czp + Math.sin(s.a + wob) * (fed ? 0.9 + (i % 3) * 0.35 : s.r) + Math.cos(t * 2 + i) * up * 4

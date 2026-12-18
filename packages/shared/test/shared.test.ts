@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hill, HILL, DEFAULT_LOOK, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { hill, HILL, DEFAULT_LOOK, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -43,9 +43,10 @@ test('you can walk up the ramp but not through the stage', () => {
 })
 test('nobody ends up inside a box', () => {
   for (const b of BOXES) {
-    // Low decks are there to step onto
-    if (b.top - hill((b.x0 + b.x1) / 2) <= 0.35) continue
-    const p = { x: (b.x0 + b.x1) / 2, y: hill((b.x0 + b.x1) / 2), z: (b.z0 + b.z1) / 2 }
+    const ground = hill((b.x0 + b.x1) / 2)
+    // Low decks are there to step onto, and raised things like the high stats board have room to walk under
+    if (b.top - ground <= 0.35 || (b.bottom ?? 0) > ground + PLAYER_H) continue
+    const p = { x: (b.x0 + b.x1) / 2, y: ground, z: (b.z0 + b.z1) / 2 }
     for (let i = 0; i < 5; i++) collide(p)
     assert.ok(p.x <= b.x0 || p.x >= b.x1 || p.z <= b.z0 || p.z >= b.z1)
   }

@@ -1,8 +1,10 @@
 import { BOOTH_CAM, BOOTH_SPOT, WALL_IMG_MAX } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
+import { EMOTES, playEmote } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
+import { checkImage } from '../lib/nsfw.ts'
 import { savePhoto, shrinkAny, wallPrint } from '../lib/photo.ts'
 import { boothView, cam, capture, me } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
@@ -167,7 +169,7 @@ function developStrip(photos: HTMLCanvasElement[], f: Frame, name: string): { c:
   g.fillText(`${name} at Winter Fest`, c.width / 2, c.height - foot + 70, c.width - 40)
   g.font = `500 30px ${FONT}`; g.fillStyle = '#6b6b78'
   g.fillText(day(), c.width / 2, c.height - foot + 128)
-  // The wall takes square prints, so a strip hangs as its first photo
+  // The wall keeps the strip's shape, see wallPrint
   return { c, cover }
 }
 
@@ -190,7 +192,7 @@ export function Booth() {
     cam.yaw = Math.atan2(BOOTH_CAM.x - BOOTH_SPOT.x, BOOTH_CAM.z - BOOTH_SPOT.z)
     me.ry = Math.atan2(BOOTH_CAM.x - me.pos.x, BOOTH_CAM.z - me.pos.z)
     set({ bag: false, emotes: false })
-    return () => { cam.booth = false; cam.yaw = yaw; boothView.h = boothView.cy = 0 }
+    return () => { cam.booth = false; cam.yaw = yaw; boothView.h = boothView.cy = 0; boothView.zoom = 1; boothView.pan.x = boothView.pan.y = 0 }
   }, [])
   // The frame over the live view, redrawn when the frame or the window changes size
   useEffect(() => {
@@ -238,6 +240,15 @@ export function Booth() {
     setHung(false)
     void addShot(url, 'booth')
   }
+  /** Every strip shot frames and poses differently, so the four photos do not look alike. */
+  const vary = () => {
+    const em = EMOTES[Math.floor(Math.random() * EMOTES.length)]
+    playEmote(em.code, 2600)
+    boothView.zoom = 0.85 + Math.random() * 0.45
+    boothView.pan.x = (Math.random() - 0.5) * 1.2
+    boothView.pan.y = (Math.random() - 0.5) * 0.8
+    me.ry = Math.atan2(BOOTH_CAM.x - me.pos.x, BOOTH_CAM.z - me.pos.z) + (Math.random() - 0.5) * 0.7
+  }
   const shoot = () => {
     if (count || took) return
     if (print !== 'strip') {
@@ -248,25 +259,29 @@ export function Booth() {
       })
       return
     }
-    // A strip: a few shots in a row, with a short count before each so there is time to change the pose
+    // A strip: a few shots in a row, each with its own pose, framing and zoom
     const shots: HTMLCanvasElement[] = []
     const next = (from: number) => {
       setTook(shots.length + 1)
+      vary()
       countdown(from, (photo) => {
         if (!photo) { setTook(0); return }
         flash()
         shots.push(photo)
         if (shots.length < STRIP_SHOTS) { setTimeout(() => next(2), STRIP_GAP_MS - 1800); return }
         setTook(0)
+        boothView.zoom = 1
+        boothView.pan.x = boothView.pan.y = 0
         const strip = developStrip(shots, frame, name)
         finish(strip.c, strip.cover)
       })
     }
     next(3)
   }
-  const hang = () => {
+  const hang = async () => {
     if (!done || hung) return
-    send({ t: 'hang', img: wallPrint(done.cover ?? done.c, WALL_IMG_MAX) })
+    if (!(await checkImage(done.c))) return
+    send({ t: 'hang', img: wallPrint(done.c, WALL_IMG_MAX) })
     blip('good')
     setHung(true)
   }

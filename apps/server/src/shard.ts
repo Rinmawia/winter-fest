@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { getServerByName } from 'partyserver'
 import {
-  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
+  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
 } from '@winter-fest/shared'
 import type { Env } from './index.ts'
 
@@ -222,7 +222,8 @@ export class Shard extends DurableObject<Env> {
     this.roster.set(n, e)
     this.numbers.set(id, n)
     const v = new DataView(new ArrayBuffer(POS_BYTES))
-    packPos(v, 0, [e[8], e[9], e[10], e[11], e[12]])
+    // The position is the last five of the entry
+    packPos(v, 0, e.slice(-5) as Pos)
     this.put(n, v, 0)
   }
 
@@ -260,7 +261,7 @@ export class Shard extends DurableObject<Env> {
     c.x = this.xz[n * 2]
     c.z = this.xz[n * 2 + 1]
     this.mine.add(n)
-    const all = [...this.roster.values()].map((e) => JSON.stringify([...e.slice(0, 8), ...unpackPos(this.pos, e[0] * POS_BYTES)]))
+    const all = [...this.roster.values()].map((e) => JSON.stringify([...e.slice(0, -5), ...unpackPos(this.pos, e[0] * POS_BYTES)]))
     this.send(c, `{"t":"welcome","players":[${all.join()}],${json.slice(1)}`)
   }
   /** News for everyone waits for the next frame, so each player gets it in one message. */

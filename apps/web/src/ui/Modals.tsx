@@ -1,4 +1,4 @@
-import { STALL_FEE, CARNIVAL_GAMES, AD_CONTACT, AD_HEADLINE, CLOTH_COLORS, CONTACT, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { STALL_FEE, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
@@ -123,15 +123,20 @@ function Give({ to, item }: { to?: string; item?: ItemId }) {
 
 function Stall({ n }: { n: number }) {
   const s = useStore((x) => x.stalls.find((y) => y.n === n))
+  const [all, setAll] = useState(false)
   if (s) {
+    const shown = all ? s.products : s.products.slice(0, 6)
     return (
       <Sheet title={s.name} wide>
         <div className="stall-top">{s.logo && <img src={s.logo} alt="" />}<p>{s.tagline || `Stall ${n + 1}`}</p></div>
         {s.about && <p className="stall-about">{s.about}</p>}
         {s.products.length > 0 && (
-          <ul className="goods">{s.products.map((p) => (
-            <li key={p.id}>{p.img && <img src={p.img} alt="" loading="lazy" />}<div><b>{p.name}</b>{p.about && <small>{p.about}</small>}</div>{p.paise !== null && <b>{rupees(p.paise)}</b>}</li>
-          ))}</ul>
+          <>
+            <ul className="goods">{shown.map((p) => (
+              <li key={p.id}>{p.img && <img src={p.img} alt="" loading="lazy" />}<div><b>{p.name}</b>{p.about && <small>{p.about}</small>}</div>{p.paise !== null && <b>{rupees(p.paise)}</b>}</li>
+            ))}</ul>
+            {s.products.length > 6 && <button className="btn ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer products' : `Show all ${s.products.length} products`}</button>}
+          </>
         )}
         <div className="reach">
           {s.phone && <a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, '')}`}>Call</a>}
@@ -147,8 +152,7 @@ function Stall({ n }: { n: number }) {
     <Sheet title={AD_HEADLINE}>
       <p>Stall {n + 1} is free. Put your brand on the banner, show your products, and run ads on the stage screens and the drone show. A stall is {STALL_FEE.toLocaleString('en-IN')} coins, given back if we cannot take you.</p>
       <button className="btn primary" onClick={() => set({ modal: { k: 'biz', slot: n + 1 }, phone: null })}>Rent stall {n + 1}</button>
-      <p className="contact">{AD_CONTACT}</p>
-      <button className="btn" onClick={() => { void navigator.clipboard?.writeText(CONTACT); toast('Contact copied'); close() }}>Copy contact</button>
+      <p className="hint">Rent it from the My stall app on your phone.</p>
     </Sheet>
   )
 }

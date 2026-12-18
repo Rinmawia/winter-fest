@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { CHANNEL, MAIN_SCREEN, stageNow, streamGain } from '@winter-fest/shared'
+import { CHANNEL, MAIN_SCREEN, liveAt, stageNow, streamGain } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
@@ -128,7 +128,7 @@ export function MainScreen() {
   const [retry, setRetry] = useState(0)
   const fails = useRef({ id: null as string | null, n: 0, at: 0 })
   const on = useProgramme(broken)
-  const onAir = useStore((s) => s.stage?.live)
+  const onAir = useStore((s) => !!s.stage?.live)
   // A new stream is a new chance for videos that failed
   useEffect(() => setBroken([]), [onAir])
   const down = useStore((s) => s.streamState !== 'playing')
@@ -157,7 +157,8 @@ export function MainScreen() {
     frame.tabIndex = -1
     frame.style.border = '0'
     // Before the server knows the channel, YouTube's own list of its uploads will do
-    const at = live ? null : stageNow(get().stage, serverNow(), broken)?.at
+    // A live stream starts near the live edge, so people who join late do not watch from the start
+    const at = live ? (onAir ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
     frame.src = `https://www.youtube.com/embed/${id ?? 'videoseries'}?${id ? '' : `list=UU${CHANNEL.id.slice(2)}&`}${at ? `start=${at}&` : ''}enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&origin=${encodeURIComponent(location.origin)}`
     const obj = new CSS3DObject(frame)
     obj.position.set(0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.02)
@@ -219,7 +220,7 @@ export function MainScreen() {
       frame.remove()
       cssScene.remove(obj)
     }
-  }, [id, live, retry])
+  }, [id, live, onAir, retry])
 
   const acc = useRef(0)
   useFrame(({ camera }, dt) => {
@@ -245,8 +246,41 @@ export function MainScreen() {
   })
 
   return (
-    <mesh ref={ref} position={[0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.05]} material={holeMat} renderOrder={-10}>
-      <planeGeometry args={[MAIN_SCREEN.w, MAIN_SCREEN.h]} />
+    <>
+      <mesh ref={ref} position={[0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.05]} material={holeMat} renderOrder={-10}>
+        <planeGeometry args={[MAIN_SCREEN.w, MAIN_SCREEN.h]} />
+      </mesh>
+      <ScreenBadge live={live} down={down} />
+    </>
+  )
+}
+
+/** A small strip across the top of the screen: red for the live stream, blue while recorded videos play. */
+function ScreenBadge({ live, down }: { live: boolean; down: boolean }) {
+  const cv = useMemo(() => makeCanvas(512, 104), [])
+  useEffect(() => {
+    const { g } = cv
+    g.clearRect(0, 0, 512, 104)
+    g.fillStyle = '#10161fe6'
+    g.beginPath()
+    g.roundRect(0, 0, 512, 104, 28)
+    g.fill()
+    g.fillStyle = live ? '#ff3b30' : '#3d8bff'
+    g.beginPath()
+    g.arc(64, 52, 26, 0, 7)
+    g.fill()
+    g.fillStyle = '#ffffff'
+    g.font = `800 54px ${FONT}`
+    g.textAlign = 'left'
+    g.textBaseline = 'middle'
+    g.fillText(live ? 'LIVE NOW' : 'PLAYBACK', 110, 54)
+    cv.tex.needsUpdate = true
+  }, [cv, live])
+  useEffect(() => () => cv.tex.dispose(), [cv])
+  return (
+    <mesh visible={!down} position={[0, MAIN_SCREEN.y + MAIN_SCREEN.h / 2 - 0.75, MAIN_SCREEN.z + 0.12]}>
+      <planeGeometry args={[4.6, 0.95]} />
+      <meshBasicMaterial map={cv.tex} transparent toneMapped={false} fog={false} />
     </mesh>
   )
 }

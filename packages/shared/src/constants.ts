@@ -21,14 +21,14 @@ export const REPLY_MAX = 120
 export const SNAP_IMG_MAX = 200_000
 /** Photos hung on the photobooth wall: how many stay up, how big each small print can be, and for how long. */
 export const WALL_MAX = 24
-export const WALL_IMG_MAX = 60_000
+export const WALL_IMG_MAX = 110_000
 export const WALL_TTL_MS = 3 * 24 * 60 * 60 * 1000
 export const SNAP_TTL_MS = 24 * 60 * 60 * 1000
 
-/** Replace these placeholders before launch. */
-export const CONTACT = 'XXXXXXXXXX'
 export const AD_HEADLINE = 'Want to advertise here?'
-export const AD_CONTACT = `Contact ${CONTACT}`
+export const AD_CONTACT = 'Rent this stall from the My stall app'
+/** How long a player's status line under their name tag can be. */
+export const STATUS_MAX = 40
 
 /**
  * Super chats, in coins. Text only; a picture with the text; or a picture, the text and a voice that
@@ -62,5 +62,6 @@ export const GAMES = [
   { id: 'sled', name: 'Sled Dash', blurb: 'Swerve down the hill. One crash ends it.', maxPerSec: 12, color: '#38a3ff' },
   { id: 'stack', name: 'Snow Stack', blurb: 'Drop each block square on the last.', maxPerSec: 8, color: '#5ff0b0' },
   { id: 'frost', name: 'Frost Fit', blurb: 'Drag ice blocks onto the grid. Fill a row or column to melt it.', maxPerSec: 30, color: '#7cc8ff' },
+  { id: 'blocks', name: 'Block Blast', blurb: 'Drag blocks onto the grid. Fill a row or column to clear it. Combos score big.', maxPerSec: 30, color: '#ffb84d' },
 ] as const
 export type GameId = (typeof GAMES)[number]['id']

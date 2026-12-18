@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, type StallInfo, donateLink } from '@winter-fest/shared'
+import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, donateLink } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -222,11 +222,39 @@ function StatsBoard() {
   const W = 1280
   const Hh = 720
   const tex = useBoard(W, Hh, JSON.stringify(st), (g) => drawStats(g, st, W, Hh))
-  const { w, h } = STATS_BOARD
+  const { w, h, y } = STATS_BOARD
+  // High on two long legs, so people walk under it
+  const leg = y - h / 2 - 0.3
   return (
     <>
-      <Bake><Box s={[0.3, 2.2, 0.3]} at={[-w / 2 + 0.6, 1.1, -0.1]} c="#3a3f4a" /><Box s={[0.3, 2.2, 0.3]} at={[w / 2 - 0.6, 1.1, -0.1]} c="#3a3f4a" /><Box s={[w + 0.3, h + 0.3, 0.25]} at={[0, 2.2 + h / 2, -0.15]} c="#10141f" /><Box s={[w + 0.3, 0.08, 0.08]} at={[0, 2.2 + h + 0.15, 0]} c="#c07bff" glow={1} /></Bake>
-      <mesh position={[0, 2.2 + h / 2, 0]} scale={[w, h, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+      <Bake><Box s={[0.3, leg, 0.3]} at={[-w / 2 + 0.6, leg / 2, -0.1]} c="#3a3f4a" /><Box s={[0.3, leg, 0.3]} at={[w / 2 - 0.6, leg / 2, -0.1]} c="#3a3f4a" /><Box s={[w + 0.3, h + 0.3, 0.25]} at={[0, y, -0.15]} c="#10141f" /><Box s={[w + 0.3, 0.08, 0.08]} at={[0, y + h / 2 + 0.15, 0]} c="#c07bff" glow={1} /></Bake>
+      <mesh position={[0, y, 0]} scale={[w, h, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+    </>
+  )
+}
+
+/** A small board by the wishing tree, with the tree's own numbers. */
+function TreeStats() {
+  const st = useBiz((s) => s.stats)
+  const tex = useBoard(768, 320, JSON.stringify(st ? [st.wishes, st.wishesToday] : null), (g) => {
+    g.fillStyle = '#0f372e'
+    g.fillRect(0, 0, 768, 320)
+    g.fillStyle = '#fff6bd'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = `800 64px ${FONT}`
+    g.fillText('Wishing tree', 384, 62)
+    g.fillStyle = '#ffffff'
+    g.font = `800 92px ${FONT}`
+    g.fillText(st ? st.wishes.toLocaleString('en-IN') : '…', 384, 170)
+    g.fillStyle = '#b9d6cf'
+    g.font = `600 44px ${FONT}`
+    g.fillText(`wishes · ${st ? st.wishesToday.toLocaleString('en-IN') : '…'} today`, 384, 260)
+  })
+  return (
+    <>
+      <Bake><Box s={[0.16, 2.2, 0.16]} at={[-1.5, 1.05, -0.06]} c="#3a3f4a" /><Box s={[0.16, 2.2, 0.16]} at={[1.5, 1.05, -0.06]} c="#3a3f4a" /><Box s={[3.4, 1.5, 0.14]} at={[0, 2.15, -0.08]} c="#10141f" /></Bake>
+      <mesh position={[0, 2.15, 0]} scale={[3.2, 1.34, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
     </>
   )
 }
@@ -275,13 +303,14 @@ function DonationBooth() {
   )
 }
 
-/** The two banners by the recharge tents, the stats board and the charity booth. Placed in shared/biz.ts. */
+/** The two banners by the wishing tree, the high stats board, the charity booth and the tree's own numbers. Placed in shared/biz.ts. */
 export function FestInfo() {
   return (
     <group>
       {SOCIAL_SPOTS.map((s) => <group key={s.id} position={[s.x, 0, s.z]} rotation-y={s.ry}><SocialBanner id={s.id} /></group>)}
       <group position={[STATS_BOARD.x, 0, STATS_BOARD.z]} rotation-y={STATS_BOARD.ry}><StatsBoard /></group>
       <group position={[DONATION_BOOTH.x, 0, DONATION_BOOTH.z]} rotation-y={DONATION_BOOTH.ry - Math.PI / 2}><DonationBooth /></group>
+      <group position={[TREE_STATS.x, 0, TREE_STATS.z]} rotation-y={TREE_STATS.ry}><TreeStats /></group>
     </group>
   )
 }

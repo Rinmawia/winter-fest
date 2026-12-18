@@ -6,6 +6,7 @@ import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, shrink, watermark } from '../lib/photo.ts'
+import { checkImage } from '../lib/nsfw.ts'
 import { cam, capture, me } from '../lib/runtime.ts'
 import { get, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
@@ -176,11 +177,11 @@ export function Camera() {
     cam.selfie = !selfie
     set({ selfie: !selfie })
   }
-  const snap = () => {
+  const snap = async () => {
     const full = capture.take?.(glass.current!.getBoundingClientRect())
     if (!full) return
     blip('shutter')
-    watermark(full)
+    await watermark(full)
     setBlink(true)
     setTimeout(() => {
       setBlink(false)
@@ -232,7 +233,8 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
     send({ t: 'snap', img, caption, to: target })
     blip('good')
   }
-  const go = () => {
+  const go = async () => {
+    if (!(await checkImage(full))) return
     if (story) post('all')
     if (chosen.length) post(chosen)
     else toast('Added to your story')

@@ -1,6 +1,7 @@
 import { ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, isBlaster, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { leaveSeat, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
@@ -55,6 +56,7 @@ export function Hud() {
         </>
       )}
       <PromptTag touch={touch} />
+      <RideSeat />
       <Announce />
       <WarHud />
       <Splats />
@@ -179,6 +181,23 @@ function PromptTag({ touch }: { touch: boolean }) {
       {touch ? <span className="tap" aria-hidden="true"><Icon n="tap" size={18} /></span> : <kbd>E</kbd>}
       <span>{prompt.label}</span>
     </button>
+  )
+}
+
+/** A locked ride seat (ferris or coaster) shows how to get off, like the war pods do. */
+function RideSeat() {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!seat.on || (seat.on.kind !== 'ferris' && seat.on.kind !== 'coaster')) return
+    const t = setInterval(() => tick((n) => n + 1), 300)
+    return () => clearInterval(t)
+  })
+  if (!seat.on || (seat.on.kind !== 'ferris' && seat.on.kind !== 'coaster')) return null
+  return (
+    <div className="ride-seat">
+      <span>{seat.on.kind === 'ferris' ? 'Ferris wheel' : 'Roller coaster'}</span>
+      <button className="btn" onClick={() => leaveSeat(true)}>Leave ride</button>
+    </div>
   )
 }
 

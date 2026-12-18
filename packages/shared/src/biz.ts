@@ -43,20 +43,26 @@ export const SHARE_URL = 'https://tlangmi.co'
 export const SHARE_TEXT = 'Come to Winter Fest with me, a live 3D festival in the browser.'
 
 const WEST = -Math.PI / 2
-/** Two banners in the open space in front of the recharge tents, facing the festival ground. */
+const EAST = Math.PI / 2
+/** Two banners on the fest edge south of the wishing tree, facing arriving players. */
 export const SOCIAL_SPOTS: { id: SocialKind; x: number; z: number; ry: number }[] = [
-  { id: 'discord', x: 41.2, z: 58.2, ry: WEST },
-  { id: 'share', x: 41.2, z: 64.6, ry: WEST },
+  { id: 'discord', x: -37.4, z: 59.2, ry: EAST },
+  { id: 'share', x: -33.6, z: 59.2, ry: EAST },
 ]
-/** The stats board and the charity booth, east of where players arrive, facing them. */
-export const STATS_BOARD = { x: 24.5, z: 56.8, ry: WEST, w: 7.2, h: 4 }
-export const DONATION_BOOTH = { x: 12.6, z: 61.6, ry: WEST }
+/** The stats board, up on tall legs east of the walk, near the store and spin booths. */
+export const STATS_BOARD = { x: 40.6, z: 71.2, ry: WEST, w: 7.2, h: 4, y: 7.4 }
+/** The charity booth, beside the wishing tree, facing the players who walk up from the fest. */
+export const DONATION_BOOTH = { x: -32.6, z: 65.2, ry: 0.65 * Math.PI }
+/** A small board by the wishing tree with its own numbers, facing the fest. */
+export const TREE_STATS = { x: -35.8, z: 68.6, ry: 0.6 * Math.PI }
 
 // Their posts and counters are solid. Added here so world.ts does not need to know about them.
 const post = (x: number, z: number, hx: number, hz: number, top: number) => BOXES.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top })
 for (const s of SOCIAL_SPOTS) post(s.x, s.z, 0.25, 1.5, 3.4)
-post(STATS_BOARD.x, STATS_BOARD.z, 0.3, STATS_BOARD.w / 2, 6)
+// The board itself is solid only up where it hangs, so people walk under it
+BOXES.push({ x0: STATS_BOARD.x - 0.3, x1: STATS_BOARD.x + 0.3, z0: STATS_BOARD.z - STATS_BOARD.w / 2, z1: STATS_BOARD.z + STATS_BOARD.w / 2, top: 9, bottom: 5.2 })
 post(DONATION_BOOTH.x + 0.3, DONATION_BOOTH.z, 0.6, 1.6, 1.15)
+post(TREE_STATS.x, TREE_STATS.z, 0.25, 1.2, 2.6)
 
 /** What the stats board shows. Wish colors are counted by hex. */
 export interface FestStats {

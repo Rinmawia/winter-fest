@@ -1,8 +1,8 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   ANIM_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
-  type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, randomLook, priceOf, nameOf, wearable,
+  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
+  type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, podCrew, podKey, podOf, ARENA_MAPS, splitTeams, pickMap,
@@ -10,13 +10,14 @@ import {
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
-import { type SupabaseEnv, isAdmin, loadStalls, supabase, testStall } from './stalls.ts'
+import { type SupabaseEnv, isAdmin, loadStalls, owners, supabase, testStall } from './stalls.ts'
 import { Biz } from './biz.ts'
 import { type YoutubeEnv, loadStage } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
+import { type TelegramEnv, telegram, telegramOn } from './notify.ts'
 
-export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv {
+export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, TelegramEnv {
   Festival: DurableObjectNamespace<Festival>
   Shard: DurableObjectNamespace<Shard>
   /** How many shards there are and how many players each one takes. Set in wrangler.jsonc. */
@@ -55,7 +56,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -107,6 +108,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   booked: StallInfo[] = []
   stallsAt = 0
   shownStalls = '[]'
+  shownOwners = '{}'
   /** What the YouTube channel has on. Kept in kv, so the first visitor after a restart has a picture too. */
   stage: Stage | null = null
   stageAt = 0
@@ -151,9 +153,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
     Biz.tables(sql)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
+    if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
     // Guests who never had coins are forgotten after a while
     sql.exec(`DELETE FROM people WHERE seen < ? AND uid NOT IN (SELECT uid FROM accounts) AND uid NOT IN (SELECT uid FROM ledger)`, Date.now() - FORGET_MS)
     this.shownStalls = JSON.stringify(this.stalls())
+    this.shownOwners = JSON.stringify(this.stallOwners())
     this.stage = JSON.parse(this.kv('stage') ?? 'null') as Stage | null
   }
 
@@ -174,6 +178,25 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   get shardSize() {
     return Math.max(1, Math.floor(Number(this.env.SHARD_SIZE)) || 100)
+  }
+  /** The cap on players: an admin's number while the limit is on, else all shards together. */
+  limit(): number {
+    const l = JSON.parse(this.kv('limit') ?? 'null') as { on: boolean; n: number } | null
+    return l?.on && l.n > 0 ? Math.floor(l.n) : this.shardCount * this.shardSize
+  }
+  /** Phones the admin through Telegram when set up. */
+  notify(text: string) {
+    telegram(this.env, text)
+  }
+  /** The avatar each booked stall's owner keeps, when they have a game account. */
+  stallOwners(): Record<number, StallOwner> {
+    const out: Record<number, StallOwner> = {}
+    for (const [n, sub] of owners) {
+      const uid = this.sql<{ uid: string }>`SELECT uid FROM accounts WHERE sub = ${sub}`[0]?.uid
+      const row = uid && this.sql<{ name: string; look: string }>`SELECT name, look FROM people WHERE uid = ${uid}`[0]
+      if (row) out[n] = { name: row.name, look: sanitizeLook(JSON.parse(row.look)) }
+    }
+    return out
   }
   /**
    * Which shard the next player goes to, or -1 when the ground is full. Shards cost money while they
@@ -299,6 +322,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         me.look = wearable(sanitizeLook(m.look), this.owned(me.uid))
         this.remember(me)
         return this.all({ t: 'look', id: me.id, name: me.name, look: packLook(me.look) })
+      case 'status':
+        if (me.muted) return
+        me.status = cleanAndCensor(m.text, STATUS_MAX)
+        this.remember(me)
+        return this.all({ t: 'status', id: me.id, status: me.status })
       case 'hold':
         me.hold = isItem(m.item) && this.has(me.uid, m.item) ? m.item : null
         me.phone = Number.isInteger(m.phone) && m.phone >= 0 && m.phone <= 7 ? m.phone : 0
@@ -567,7 +595,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const fight = this.botMode === 'fight'
       this.enter({
         id: `bot${crypto.randomUUID().slice(0, 8)}`, uid: 'bot', tag: '', pets: i % 4 === 0 ? [(['kitten', 'puppy', 'bunny', 'corgi', 'penguin'] as const)[i % 5]] : [], name: BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? ` ${Math.floor(i / BOT_NAMES.length) + 1}` : ''), look: randomLook(),
-        hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(), muted: false, bot,
+        hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, hasId: false, status: '', budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(), muted: false, bot,
       })
     }
   }
@@ -629,9 +657,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   showStalls() {
     const s = JSON.stringify(this.stalls())
-    if (s === this.shownStalls) return
+    const o = JSON.stringify(this.stallOwners())
+    if (s === this.shownStalls && o === this.shownOwners) return
     this.shownStalls = s
-    this.all({ t: 'stalls', stalls: this.stalls() })
+    this.shownOwners = o
+    this.all({ t: 'stalls', stalls: this.stalls(), stallOwners: this.stallOwners() })
   }
   async refreshStalls(): Promise<boolean> {
     this.stallsAt = Date.now()
@@ -649,6 +679,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const { stage, sure } = got
     if (stage.live) this.liveSeen = Date.now()
     else if (!sure && this.stage?.live && Date.now() - this.liveSeen < STAGE_KEEP_MS) stage.live = this.stage.live
+    // The stream's start time stays from the first time we saw it, not every scrape's guess
+    if (stage.live && this.stage?.live && stage.live.id === this.stage.live.id) stage.live.at = this.stage.live.at
     // A failed feed is no reason to forget the videos we know
     if (!stage.videos.length && this.stage) stage.videos = this.stage.videos
     const s = JSON.stringify(stage)
@@ -676,9 +708,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       c.send(note('x', id))
     }
     if (this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'ban'`.length) return no({ t: 'removed', banned: true })
-    if (this.humans >= this.shardCount * this.shardSize) return no({ t: 'full' })
+    if (this.humans >= this.limit()) return no({ t: 'full' })
     // Someone who signs in on a new device gets the avatar, name and items they left with
-    const saved = who && uid !== device && m.known !== who.id ? this.sql<{ name: string; look: string; items: string }>`SELECT name, look, items FROM people WHERE uid = ${uid}`[0] : undefined
+    const saved = who && uid !== device && m.known !== who.id ? this.sql<{ name: string; look: string; items: string; status: string | null }>`SELECT name, look, items, status FROM people WHERE uid = ${uid}`[0] : undefined
     const items = bagOf(saved ? JSON.parse(saved.items) : m.items)
     const tag = (await hash(`tag:${uid}`)).slice(0, 12)
     if (!this.here.has(id) || !this.shards.has(c.id)) return void this.here.delete(id)
@@ -686,6 +718,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
       id, uid, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
+      hasId: who !== null, status: cleanAndCensor(saved?.status ?? '', STATUS_MAX),
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
@@ -709,7 +742,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(),
-      biz: this.biz.welcome(uid, who?.id ?? null),
+      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     if (m.auth && !who) this.sendTo(me.id, { t: 'notice', text: login === 'down' ? 'Your account could not be reached, so you are here as a guest. Reload to try again.' : login ? 'Confirm your email first, then sign in.' : 'You were signed out. Sign in again to see your coins.' })
@@ -975,6 +1008,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sql`INSERT INTO people (uid, name, look, items, seen) VALUES (${p.uid}, ${p.name}, ${JSON.stringify(p.look)}, ${JSON.stringify(items ?? STARTER_ITEMS)}, ${now})
       ON CONFLICT (uid) DO UPDATE SET name = excluded.name, look = excluded.look, seen = excluded.seen`
     if (items) this.sql`UPDATE people SET items = ${JSON.stringify(items)} WHERE uid = ${p.uid}`
+    this.sql`UPDATE people SET status = ${p.status} WHERE uid = ${p.uid}`
   }
   owned = (uid: string) => this.sql<{ item: string }>`SELECT item FROM owned WHERE uid = ${uid}`.map((r) => r.item).filter((k) => priceOf(k) !== undefined || petOf(k) !== undefined)
   has = (uid: string, item: ItemId) => !ITEM_PRICE[item] || this.owned(uid).includes(item)
@@ -1081,6 +1115,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const id = `WF${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => CODE[b % CODE.length]).join('')}`
     this.sql`INSERT INTO topups (id, uid, coins, paise, status, ts) VALUES (${id}, ${me.uid}, ${pack.coins}, ${paiseFor(pack.coins)}, 'waiting', ${Date.now()})`
     this.sendTopups(me.uid)
+    this.notify(`Top-up request ${id}\n${me.name} wants ${pack.coins} coins for ₹${(paiseFor(pack.coins) / 100).toLocaleString('en-IN')}. Check the bank app, then approve or refuse in Admin → Coins.`)
   }
   closeTopup(id: string, good: boolean): boolean {
     const t = this.sql<{ uid: string; coins: number }>`UPDATE topups SET status = ${good ? 'done' : 'refused'} WHERE id = ${id} AND status = 'waiting' RETURNING uid, coins`[0]
@@ -1222,7 +1257,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const people = [...this.players.values()].filter((p) => !p.bot)
     const found = people.filter((p) => p.name.toLowerCase().includes(want))
     return {
-      found: found.length, places: this.shardCount * this.shardSize, shards: new Set(people.map((p) => p.at)).size,
+      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env),
+      shards: new Set(people.map((p) => p.at)).size,
       online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
       players: found.slice(0, 100).map((p) => ({ id: p.id, name: p.name, muted: p.muted, wallet: walletId(p.uid), coins: this.coins(p.uid) })),
@@ -1285,6 +1321,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'topup':
         // on: true once the money has arrived
         return this.closeTopup(String(body.id ?? ''), body.on === true) ? done : no('that top-up is already settled')
+      case 'limit': {
+        // The cap on players: off means all shards together, on means this many
+        const n = Math.floor(Number(body.amount))
+        const on = body.on === true
+        if (on && (!Number.isInteger(n) || n < 1 || n > 100_000)) return no('limit must be between 1 and 100000')
+        this.put('limit', JSON.stringify(on ? { on, n } : null))
+        return Response.json({ ok: true, limit: this.limit() })
+      }
       case 'removeWish':
         this.sql`DELETE FROM wishes WHERE id = ${id}`
         this.all({ t: 'unwish', id })

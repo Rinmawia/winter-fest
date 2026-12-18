@@ -2,7 +2,7 @@ import { CAROUSEL, COASTER, DANCES, FERRIS, type Link, STAGE } from '@winter-fes
 import * as THREE from 'three'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
-import { get } from '../lib/store.ts'
+import { get, toast } from '../lib/store.ts'
 
 /** The random cam: a second, small camera that wanders the crowd and renders into a texture. */
 export const SHOT_MS = 7000
@@ -23,6 +23,8 @@ type Kind = 'pit' | 'carnival' | 'player'
 let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '' }
 /** Who the random cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
 export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
+/** The last shot in which I was featured, so the toast comes at most once per shot and not too often. */
+let lastFeat = -100
 
 const LINKED: Record<Link['kind'], string> = { dance: 'dancing', hands: 'holding hands', carry: 'piggyback' }
 /** Rides at the carnival the cam cuts to: where to look, how far out and how high. */
@@ -59,6 +61,11 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
       const id = ids[h % ids.length]
       shot = { slot, id, kind: 'player', caption: s.players[id].name }
     }
+  }
+  // A little wave to whoever the cam is on, when the cam slot is actually on a screen
+  if (feed.on && shot.kind === 'player' && shot.id === s.myId && slot - lastFeat >= 2) {
+    lastFeat = slot
+    toast('You are on the random cam!')
   }
   const { id, kind, caption } = shot
   if (!id) return { ent: null, name: caption, slot, kind }

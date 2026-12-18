@@ -264,4 +264,5 @@ export const BOUNCE = [{ x: -112.4, z: 43.6, r: 3, kick: 7.5 }, { x: -120.8, z: 
 
 /** Where animals live. Their paths are worked out from server time, see the scene. */
 export const DEER = [[-96, 30], [-98, 60], [-64, 28], [-90, 74], [-70, 46]] as XZ[]
-export const PIGEON_SPOTS = [[-90, 10], [-74, 69.5], [-130, 50.5], [-62, 56]] as XZ[]
+/** Pigeon flocks, well away from the fest gate so they never mob people at the spawn. */
+export const PIGEON_SPOTS = [[-90, 10], [-74, 69.5], [-130, 50.5], [-86, 40]] as XZ[]

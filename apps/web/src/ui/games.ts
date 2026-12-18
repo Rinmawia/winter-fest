@@ -491,10 +491,213 @@ function shade(hex: string, k: number) {
   return `rgb(${ch(n >> 16)}, ${ch((n >> 8) & 255)}, ${ch(n & 255)})`
 }
 
-export const MAKE: Record<GameId, () => Game> = { gifts, sled, stack, frost }
+/**
+ * Block Blast: drag candy blocks onto an 8 by 8 grid. Any full row or column pops at once, and pops
+ * in a row build a combo that scores more. The game is over when none of the blocks in the tray fits.
+ */
+const CANDY = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc', '#f783ac', '#3bc9db']
+/** Every block shape, as rows of cells, '#' for a cell. Singles and pairs come round most. */
+const BLAST_SHAPES = [
+  '#', '##', '#|#', '###', '#|#|#', '####', '#|#|#|#',
+  '##|##', '###|###', '##|##|##',
+  '#.|##', '.#|##', '##|#.', '##|.#',
+  '#..|###', '..#|###', '###|#..', '###|..#', '##|#.|#.', '##|.#|.#', '#.|#.|##', '.#|.#|##',
+  '###|.#.', '.#.|###', '#.|##|#.', '.#|##|.#',
+  '##.|.##', '.##|##.',
+  '#..|#..|###', '..#|..#|###', '###|#..|#..', '###|..#|..#',
+].map((s) => s.split('|').flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '#' ? [[r, c] as [number, number]] : []))))
+
+function blocks(): Game {
+  const f = fx()
+  const N = 8
+  const C = 40
+  const X0 = (GW - N * C) / 2
+  const Y0 = 70
+  const TRAY = 404
+  const LIFT = 64
+  type Piece = { cells: [number, number][]; w: number; h: number; color: string }
+  const grid: (string | null)[][] = Array.from({ length: N }, () => Array<string | null>(N).fill(null))
+  const popping: { r: number; c: number; color: string; t: number }[] = []
+  let tray: (Piece | null)[] = []
+  let drag: { i: number; x: number; y: number } | null = null
+  let was = false
+  let combo = 0
+  let over = 0
+  let t = 0
+  let dt0 = 0
+  let pop = 0
+  let shake = 0
+
+  const make = (cells: [number, number][]): Piece => ({ cells, w: Math.max(...cells.map((x) => x[1])) + 1, h: Math.max(...cells.map((x) => x[0])) + 1, color: CANDY[Math.floor(Math.random() * CANDY.length)] })
+  const fits = (p: Piece, r: number, c: number) => p.cells.every(([dr, dc]) => r + dr >= 0 && r + dr < N && c + dc >= 0 && c + dc < N && !grid[r + dr][c + dc])
+  const fitsAnywhere = (p: Piece) => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (fits(p, r, c)) return true; return false }
+  /** Three new blocks. Small ones are common, and at least one of them fits if any shape can. */
+  function deal() {
+    for (let tries = 0; tries < 30; tries++) {
+      tray = Array.from({ length: 3 }, () => {
+        const r = Math.random()
+        const pool = BLAST_SHAPES.filter((s) => (r < 0.5 ? s.length <= 2 : r < 0.85 ? s.length <= 4 : s.length >= 4))
+        return make(pool[Math.floor(Math.random() * pool.length)])
+      })
+      if (tray.some((p) => p && fitsAnywhere(p))) return
+    }
+  }
+  deal()
+  /** Where a dragged block would land, as its top left cell. */
+  const spot = (p: Piece, x: number, y: number) => ({ r: Math.round((y - LIFT - Y0) / C - p.h / 2), c: Math.round((x - X0) / C - p.w / 2) })
+  /** The rows and columns that are full, or would be with the block in. */
+  function full(extra?: { p: Piece; r: number; c: number }) {
+    const has = (r: number, c: number) => grid[r][c] !== null || (extra !== undefined && extra.p.cells.some(([dr, dc]) => extra.r + dr === r && extra.c + dc === c))
+    const rows: number[] = []
+    const cols: number[] = []
+    for (let i = 0; i < N; i++) {
+      if (Array.from({ length: N }, (_, k) => has(i, k)).every(Boolean)) rows.push(i)
+      if (Array.from({ length: N }, (_, k) => has(k, i)).every(Boolean)) cols.push(i)
+    }
+    return { rows, cols }
+  }
+  function place(p: Piece, r: number, c: number) {
+    for (const [dr, dc] of p.cells) grid[r + dr][c + dc] = p.color
+    game.score += p.cells.length
+    const { rows, cols } = full()
+    const lines = rows.length + cols.length
+    if (lines) {
+      combo++
+      const gain = lines * 10 + Math.min(30, (combo - 1) * 5)
+      game.score += gain
+      const hit = new Set<string>()
+      for (const rr of rows) for (let k = 0; k < N; k++) hit.add(`${rr},${k}`)
+      for (const cc of cols) for (let k = 0; k < N; k++) hit.add(`${k},${cc}`)
+      for (const key of hit) {
+        const [rr, cc] = key.split(',').map(Number)
+        popping.push({ r: rr, c: cc, color: grid[rr][cc] ?? '#fff', t: 0 })
+        grid[rr][cc] = null
+      }
+      const cx = X0 + (c + p.w / 2) * C
+      const cy = Y0 + (r + p.h / 2) * C
+      f.burst(cx, cy, ['#ffffff', p.color, '#ffd43b'], 16 + lines * 8)
+      f.say(cx, cy - 10, lines > 1 ? `${lines} lines +${gain}` : `+${gain}`, '#ffffff')
+      if (combo > 1) f.say(GW / 2, Y0 + 4 * C, `Combo x${combo}`, '#ffd43b')
+      if (grid.every((row) => row.every((x) => !x))) { game.score += 50; f.say(GW / 2, Y0 + 3 * C, 'Board clear +50', '#69db7c') }
+      pop = 1
+      shake = Math.min(1, lines * 0.25)
+      game.sound = 'good'
+    } else {
+      combo = 0
+      game.sound = 'tap'
+    }
+  }
+  function cell(g: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, alpha = 1) {
+    const m = Math.max(1, s * 0.06)
+    g.globalAlpha = alpha
+    const grad = g.createLinearGradient(x, y, x, y + s)
+    grad.addColorStop(0, shade(color, 0.18))
+    grad.addColorStop(1, shade(color, -0.28))
+    g.fillStyle = grad
+    g.beginPath(); g.roundRect(x + m, y + m, s - m * 2, s - m * 2, s * 0.2); g.fill()
+    // A glossy top edge and a soft shine, like the candy blocks of the original
+    g.fillStyle = '#ffffff66'
+    g.beginPath(); g.roundRect(x + m * 1.6, y + m * 1.6, s - m * 3.2, s * 0.18, s * 0.1); g.fill()
+    g.fillStyle = '#ffffff24'
+    g.beginPath(); g.ellipse(x + s * 0.3, y + s * 0.32, s * 0.2, s * 0.12, -0.6, 0, 7); g.fill()
+    g.globalAlpha = 1
+  }
+  const slot = (i: number) => ({ x: GW / 6 + (i * GW) / 3, y: TRAY + 38 })
+  const traySize = (p: Piece) => Math.min(20, 84 / Math.max(p.w, p.h))
+
+  const game: Game = {
+    score: 0, sound: null,
+    step(dt, p) {
+      t += dt
+      dt0 = dt
+      f.step(dt)
+      pop = Math.max(0, pop - dt * 3)
+      shake = Math.max(0, shake - dt * 2)
+      for (const m of popping) m.t += dt
+      while (popping.length && popping[0].t > 0.4) popping.shift()
+      if (over) return (over += dt) < 1.4
+      const down = p.down && p.x !== null && p.y !== null
+      if (down && !was && p.y! > TRAY - 30) {
+        // Pick up the block under the finger
+        const i = Math.max(0, Math.min(2, Math.floor(p.x! / (GW / 3))))
+        if (tray[i]) drag = { i, x: p.x!, y: p.y! }
+      }
+      if (down && drag) { drag.x = p.x!; drag.y = p.y! }
+      if (!down && was && drag) {
+        const pc = tray[drag.i]!
+        const at = spot(pc, drag.x, drag.y)
+        if (fits(pc, at.r, at.c)) {
+          place(pc, at.r, at.c)
+          tray[drag.i] = null
+          if (tray.every((x) => !x)) deal()
+          if (!tray.some((x) => x && fitsAnywhere(x))) { over = 0.001; game.sound = 'bad'; f.say(GW / 2, Y0 + 4 * C, 'No room left', '#ff6b6b') }
+        }
+        drag = null
+      }
+      was = down
+      return true
+    },
+    draw(g) {
+      g.save()
+      if (shake) g.translate(rnd(-3, 3) * shake, rnd(-3, 3) * shake)
+      const bg = g.createLinearGradient(0, 0, 0, GH)
+      bg.addColorStop(0, '#161a2e'); bg.addColorStop(1, '#2d1f3d')
+      g.fillStyle = bg; g.fillRect(-10, -10, GW + 20, GH + 20)
+      snow(g, dt0, 0.35)
+      g.fillStyle = '#fff'; g.font = '800 26px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+      g.fillText(String(game.score), X0, 46)
+      g.font = '600 11px system-ui, sans-serif'; g.fillStyle = '#b8a9d8'; g.fillText('SCORE', X0, 20)
+      if (combo > 1) { g.textAlign = 'right'; g.font = '800 16px system-ui, sans-serif'; g.fillStyle = '#ffd43b'; g.fillText(`Combo x${combo}`, GW - X0, 44) }
+      // The board
+      g.fillStyle = '#141226cc'
+      g.beginPath(); g.roundRect(X0 - 6, Y0 - 6, N * C + 12, N * C + 12, 14); g.fill()
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        const x = X0 + c * C
+        const y = Y0 + r * C
+        if (grid[r][c]) cell(g, x, y, C, grid[r][c]!)
+        else { g.fillStyle = '#ffffff0d'; g.beginPath(); g.roundRect(x + 2, y + 2, C - 4, C - 4, 7); g.fill() }
+      }
+      // Where the dragged block would go, and what it would pop
+      const pc = drag ? tray[drag.i] : null
+      if (drag && pc) {
+        const at = spot(pc, drag.x, drag.y)
+        if (fits(pc, at.r, at.c)) {
+          const { rows, cols } = full({ p: pc, r: at.r, c: at.c })
+          g.fillStyle = '#ffffff22'
+          for (const r of rows) g.fillRect(X0, Y0 + r * C, N * C, C)
+          for (const c of cols) g.fillRect(X0 + c * C, Y0, C, N * C)
+          for (const [dr, dc] of pc.cells) cell(g, X0 + (at.c + dc) * C, Y0 + (at.r + dr) * C, C, pc.color, 0.4)
+        }
+      }
+      for (const m of popping) {
+        const k = 1 - m.t / 0.4
+        const s = C * (0.3 + k * 0.7)
+        cell(g, X0 + m.c * C + (C - s) / 2, Y0 + m.r * C + (C - s) / 2 - (1 - k) * 6, s, m.color, k)
+      }
+      if (pop) { g.strokeStyle = `rgba(255,255,255,${pop * 0.7})`; g.lineWidth = 3; g.beginPath(); g.roundRect(X0 - 6, Y0 - 6, N * C + 12, N * C + 12, 14); g.stroke() }
+      // The tray
+      tray.forEach((p, i) => {
+        if (!p || (drag && drag.i === i)) return
+        const s = traySize(p)
+        const { x, y } = slot(i)
+        const dim = !fitsAnywhere(p)
+        for (const [dr, dc] of p.cells) cell(g, x + (dc - p.w / 2) * s, y + (dr - p.h / 2) * s, s, dim ? '#5a5a6e' : p.color, dim ? 0.55 : 1)
+      })
+      // The dragged block, held above the finger so it can be seen
+      if (drag && pc) for (const [dr, dc] of pc.cells) cell(g, drag.x + (dc - pc.w / 2) * C, drag.y - LIFT + (dr - pc.h / 2) * C, C, pc.color, 0.95)
+      if (over) { g.fillStyle = `rgba(18,16,36,${Math.min(0.6, over)})`; g.fillRect(0, 0, GW, GH) }
+      f.draw(g)
+      g.restore()
+    },
+  }
+  return game
+}
+
+export const MAKE: Record<GameId, () => Game> = { gifts, sled, stack, frost, blocks }
 export const HOWTO: Record<GameId, string> = {
   gifts: 'Slide or use the arrow keys. Gold gifts count 3, hearts give a life, magnets pull gifts in. Ten in a row counts double. Three misses and you are out.',
   sled: 'Slide or use the arrow keys. Ramps jump you over trees, stars are worth 5. One crash ends it.',
   stack: 'Tap or press space to drop. A perfect drop scores 3, and three in a row make the block wider.',
   frost: 'Drag a block from the tray onto the grid. Fill a row or column to melt it, melt several at once for more, and keep melting to build a streak. It ends when nothing fits.',
+  blocks: 'Drag a block onto the grid. Any full row or column pops at once. Pop on several turns in a row to build a combo. It ends when nothing fits.',
 }

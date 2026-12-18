@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
+import { leaveSeat, seat } from './fun.ts'
 import { leavePod, onPod } from './pods.ts'
 import { cam, input } from './runtime.ts'
 import { get, set, uiBusy } from './store.ts'
@@ -35,8 +36,11 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       if (e.key === 'Escape') {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         const s = get()
-        // With nothing open, Esc steps off a Gel Blaster pod
-        if (!s.modal && !s.phone && !s.bag && onPod()) return leavePod()
+        // With nothing open, Esc steps off a Gel Blaster pod, or a locked ride seat
+        if (!s.modal && !s.phone && !s.bag && seat.on?.lock) {
+          if (onPod()) return leavePod()
+          return void leaveSeat(true)
+        }
         return set({ modal: null, phone: null, bag: false })
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
