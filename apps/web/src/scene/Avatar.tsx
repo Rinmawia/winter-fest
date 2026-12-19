@@ -144,9 +144,11 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     const riding = a === Anim.ride
     const ph = pose.phone & 3
     const light = (pose.phone & PhoneBit.light) !== 0
+    // The flash alone never pushes out what is in your hand: it only shows when the hand is empty or waving
+    const inHand = ph !== PhoneBit.away || (light && (!pose.hold || a === Anim.wave))
     const free = a === Anim.idle || a === Anim.walk || a === Anim.run || a === Anim.sit || a === Anim.jump || a === Anim.seat
     const busy = a === Anim.pullup || a === Anim.lift || a === Anim.pushup || a === Anim.swing || a === Anim.slide
-    if (pose.phone && !busy) {
+    if (inHand && !busy) {
       // The phone takes the right hand, whatever else is going on
       if (ph === PhoneBit.selfie && (DANCE_SET.has(a) || a === Anim.twirl || a === Anim.dip)) {
         // Dancing in a selfie: keep the moves, only the phone hand stays up, and the body turns less
@@ -226,7 +228,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     legL.current.rotation.z = ease(legL.current.rotation.z, p[11] ?? 0)
     legR.current.rotation.z = ease(legR.current.rotation.z, -(p[11] ?? 0))
     // Whatever the arm does, the thing in the hand stays upright
-    const aimed = isBlaster(pose.hold) && !pose.phone
+    const aimed = isBlaster(pose.hold) && !inHand
     hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     lean.current = ease(lean.current, p[12] ?? 0)
@@ -255,10 +257,10 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
     // A blink every few seconds
     face.current.geometry = ((t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
-    if (item.current) item.current.visible = !pose.phone && !riding && !busy && pose.hold !== 'guitar'
+    if (item.current) item.current.visible = !inHand && !riding && !busy && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
-    if (mobile.current) mobile.current.visible = !pose.hidePhone
+    if (mobile.current) mobile.current.visible = inHand && !pose.hidePhone
     if (wheels.current) wheels.current.visible = riding
     // The V shows on a plain selfie and the Korean V; the finger heart has its own little heart
     peace.current.visible = ph === PhoneBit.selfie ? !POSE_SET.has(a) || a === Anim.kpeace : a === Anim.kpeace
@@ -296,7 +298,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
           {limb('armR')}
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
             {hold && <group ref={item} scale={0.9}><HeldItem item={hold} /></group>}
-            {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} /></group>}
+            {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
           </group>
         </group>
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
@@ -375,7 +377,7 @@ const glowTex = (() => {
   const r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
   r.addColorStop(0, 'rgba(255,255,255,1)')
   r.addColorStop(0.12, 'rgba(240,248,255,.85)')
-  r.addColorStop(0.4, 'rgba(190,220,255,.22)')
+  r.addColorStop(0.4, 'rgba(190,220,255,.12)')
   r.addColorStop(1, 'rgba(190,220,255,0)')
   g.fillStyle = r
   g.fillRect(0, 0, 128, 128)
@@ -386,12 +388,12 @@ const lampMat = new THREE.SpriteMaterial({ map: glowTex, color: '#ffb450', trans
 const rayMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   vertexShader: 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(.8, .9, 1., v * v * .16); }',
+  fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(.8, .9, 1., v * v * .07); }',
 })
-const rayGeo = new THREE.CylinderGeometry(0.03, 0.75, 3.2, 14, 1, true).translate(0, -1.6, 0).rotateX(-Math.PI / 2)
+const rayGeo = new THREE.CylinderGeometry(0.03, 0.5, 2.2, 14, 1, true).translate(0, -1.1, 0).rotateX(-Math.PI / 2)
 
 /** A phone, held upright. The screen faces its owner (-z) and the flash faces away. */
-function Mobile({ light }: { light: boolean }) {
+function Mobile({ light, glow }: { light: boolean; glow: boolean }) {
   return (
     <group position={[0, 0.1, 0.04]}>
       <Bake k="phone">
@@ -402,7 +404,7 @@ function Mobile({ light }: { light: boolean }) {
       </Bake>
       {light && (
         <group position={[0.05, 0.135, 0.05]}>
-          <sprite material={glowMat} scale={1} raycast={() => null} renderOrder={6} />
+          {glow && <sprite material={glowMat} scale={0.42} raycast={() => null} renderOrder={6} />}
           <mesh geometry={rayGeo} material={rayMat} raycast={() => null} renderOrder={5} />
         </group>
       )}

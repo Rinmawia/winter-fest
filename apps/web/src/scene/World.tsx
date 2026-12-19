@@ -36,8 +36,8 @@ function Sky() {
   useFrame(({ camera }) => {
     const flash = cam.photo && get().light
     const fill = cam.photo && (cam.selfie || flash)
-    sky.current.intensity = flash ? 1.8 : 1.45
-    moon.current.intensity = flash ? 2.6 : fill ? 1.6 : 0.9
+    sky.current.intensity = flash ? 1.55 : 1.45
+    moon.current.intensity = flash ? 1.9 : fill ? 1.6 : 0.9
     moon.current.color.set(fill ? '#fff1de' : '#bcd2ff')
     if (fill) camera.getWorldDirection(moon.current.position).multiplyScalar(-50)
     else moon.current.position.set(-30, 50, 20)

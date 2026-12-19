@@ -208,7 +208,7 @@ const LOOKS: Record<ItemId, [number, string, number]> = {
 }
 /** Alpha of zero would mean no color, so nothing glows by a hair. */
 function itemOf({ hold, phone }: PlayerInfo): [number, string, number] {
-  if (phone & PhoneBit.light) return [ITEM.light, '#ffffff', 1]
+  if (phone & PhoneBit.light && (!hold || phone & 3)) return [ITEM.light, '#ffffff', 1]
   return hold ? LOOKS[hold] : [ITEM.none, '#000000', 0]
 }
 
