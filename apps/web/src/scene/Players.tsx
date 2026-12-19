@@ -15,7 +15,7 @@ import { Pets } from './Pets.tsx'
 import { sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
 import { Crowd } from './Crowd.tsx'
-import { shotOf } from './feed.ts'
+import { feed, shotOf } from './feed.ts'
 import { FONT, makeCanvas, shadowTex, wrap } from './prims.tsx'
 /** Who is doing the OTB dance this frame, for its music. */
 const dancers = new Map<string, Dancer>()
@@ -282,6 +282,7 @@ function Simulation() {
       }
       // Anyone pressed up against the lens is hidden, so a crowd never blocks the view
       const lens = Math.hypot(camera.position.x - e.pos.x, camera.position.y - e.pos.y - 1.2, camera.position.z - e.pos.z)
+      if (e === me) feed.meShown = !gone.includes(me.id)
       e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && lens > 1.7
     }
     if (myId) sendMove(performance.now())

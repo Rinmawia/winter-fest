@@ -12,6 +12,8 @@ export const feed = {
   camera: new THREE.PerspectiveCamera(48, 448 / 252, 0.1, 200),
   /** Screens that show this texture must not be drawn into it. */
   hide: new Set<THREE.Object3D>(),
+  /** You are hidden from your own camera at times (first person, too near the lens), never from the stage cam. */
+  meShown: true,
   /** Set while a side screen is on the cam slot. */
   on: false,
   /** Set while a side screen is inside the player's view. */

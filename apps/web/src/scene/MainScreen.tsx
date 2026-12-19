@@ -400,9 +400,14 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
     if (updateFeed()) {
       withStill(() => {
         feed.hide.forEach((o) => { o.visible = false })
+        // The stage cam sees you even while your own camera leaves you out, as in a phone photo
+        const mine = me.obj
+        const was = mine?.visible ?? false
+        if (mine && feed.meShown) mine.visible = true
         gl.setRenderTarget(feed.target)
         gl.render(scene, feed.camera)
         gl.setRenderTarget(null)
+        if (mine) mine.visible = was
         feed.hide.forEach((o) => { o.visible = true })
       })
     }
