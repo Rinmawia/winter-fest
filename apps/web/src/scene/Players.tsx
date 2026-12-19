@@ -91,6 +91,8 @@ function stepMe(dt: number) {
     const sin = Math.sin(cam.yaw)
     const cos = Math.cos(cam.yaw)
     dir = Math.atan2(x * cos + z * sin, -x * sin + z * cos)
+    // A selfie camera looks back at you, so the controls turn round with it
+    if (cam.photo && cam.selfie) dir += Math.PI
     emote.until = 0
     if (s.following) follow(null)
   } else if (s.following) {
