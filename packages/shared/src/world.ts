@@ -5,7 +5,7 @@
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
-import { ZIP, BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, FOUNTAIN, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
+import { ZIP, BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** The festival itself. */
@@ -195,7 +195,6 @@ export const DISCS: Disc[] = [
   // Feet of the arch, and the light towers
   ...[[-20.8, 5], [20.8, 5], [-32.4, 22], [32.4, 22]].map(([x, z]) => ({ x, z, r: 0.5, top: 9 })),
   ...PARK_TREES.map((t) => ({ x: t.x, z: t.z, r: TRUNK_R, top: t.h })),
-  { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.r, top: 0.8 },
   { x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.r, top: 6 },
   // Legs of the ferris wheel
   ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * (FERRIS.w + 0.9), z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),

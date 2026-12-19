@@ -203,7 +203,7 @@ const AREA_SPOTS = [
   { name: 'Zip line', x: ZIP.x + ZIP.half + 1.6, z: ZIP.z, rect: { x0: -70, x1: -58, z0: 64, z1: 76 } },
   { name: 'Restrooms', x: RESTROOMS.x1 + 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, rect: { x0: -58, x1: -44, z0: -19, z1: -8.5 } },
   { name: 'Cosmos garden', x: 0, z: -12, rect: { x0: -44, x1: 58, z0: -19, z1: -8.5 } },
-  { name: 'Fountain', x: -74, z: 76, rect: { x0: -104, x1: -58, z0: 57, z1: 81 } },
+  { name: 'Zip line', x: -74, z: 76, rect: { x0: -104, x1: -58, z0: 57, z1: 81 } },
   { name: 'Carnival', x: -130, z: 4, rect: { x0: -156, x1: -104, z0: -8.5, z1: 20 } },
   { name: 'Ferris wheel', x: FERRIS.x - 3.5, z: FERRIS.z + 5, rect: { x0: -156, x1: -126, z0: 20, z1: 45 } },
 ] as const
@@ -214,7 +214,7 @@ const MAP = { ...GROUND, z0: BACKYARD.z0 }
 const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[] = [
   { t: 'Stage', x: 0, z: -2.6, big: true }, { t: 'Fan pit', x: 0, z: 30, big: true }, { t: 'Wishing tree', x: TREE.x, z: 76.5 }, { t: 'Photobooth', x: -13.6, z: 69 },
   { t: 'Arcade', x: 21, z: 74 }, { t: 'Store', x: 39, z: 65.5 }, { t: 'Entrance', x: 0, z: 56 }, { t: 'Ngei Ngei Park', x: (PARK.x0 + PARK.x1) / 2, z: 26, big: true },
-  { t: 'Open gym', x: -82, z: 41, min: 2.2 }, { t: 'Fountain', x: -74, z: 76 }, { t: 'Carnival games', x: -130, z: 4 }, { t: 'Shops', x: (SHOPS.x0 + SHOPS.x1) / 2, z: (SHOPS.z0 + SHOPS.z1) / 2, min: 2.2 },
+  { t: 'Open gym', x: -82, z: 41, min: 2.2 }, { t: 'Carnival games', x: -130, z: 4 }, { t: 'Shops', x: (SHOPS.x0 + SHOPS.x1) / 2, z: (SHOPS.z0 + SHOPS.z1) / 2, min: 2.2 },
   { t: 'Ferris wheel', x: FERRIS.x, z: FERRIS.z + 14 }, { t: 'Kids', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2, min: 2.2 }, { t: 'Roller coaster', x: -130, z: 68 },
   { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
   { t: 'Cosmos garden', x: -19, z: -16.4 }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },

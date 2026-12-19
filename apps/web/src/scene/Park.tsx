@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, HILL, hill, CLEARINGS, DEER, FEST, FOUNTAIN, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
+  BENCHES, ZIP, HILL, hill, CLEARINGS, DEER, FEST, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
 } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -30,7 +30,6 @@ export function parkOffers(offer: Offer, x: number, z: number) {
   deerAt.forEach((d, i) => offer(d.x, d.z, 2.6, `deer${i}`, 'Pet the deer', () => { d.pet = performance.now(); blip('good') }))
   squirrelAt.forEach((s, i) => { if (s.y < 0.3) offer(s.x, s.z, 2.4, `squirrel${i}`, 'Feed the squirrel', () => { s.fed = performance.now(); blip('good'); toast('It took the nut!') }) })
   PIGEON_SPOTS.forEach(([px, pz], i) => offer(px, pz, 4.5, `pigeons${i}`, 'Feed the pigeons', () => { flock[i].fed = performance.now(); flock[i].scared = 0; blip('tap') }))
-  offer(FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.r + 1.6, 'fountain', 'Make a wish at the fountain', () => { blip('good'); toast('Splash! Your wish is in the water.') })
 }
 
 /** Lays flat geometry, already in world x and z, onto the slope. */
@@ -145,16 +144,15 @@ export function Park() {
         <Hedges />
         {BENCHES.map((b, i) => <group key={i} position={at(b.x, b.z)} rotation-y={b.ry}><BenchModel /></group>)}
         {GYM.map((g, i) => <group key={i} position={at(g.x, g.z)} rotation-y={g.ry}><GymModel kind={g.kind} /></group>)}
-        <group position={at(FOUNTAIN.x, FOUNTAIN.z)}><Fountain /></group>
         {lamps.map(([x, z], i) => <group key={i} position={at(x, z)}><Lamp /></group>)}
         <group position={at(-68.5, 7)}><Gazebo /></group>
-        <group position={at(FOUNTAIN.x, FOUNTAIN.z + 5.6)}><HeartArch /></group>
+        <group position={at(ZIP.x, ZIP.z + 5.6)}><HeartArch /></group>
         <Arch x={FEST.x0} z={(GATES.fest[0][0] + GATES.fest[0][1]) / 2} c="#2f6a4a" />
         <Arch x={FEST.x0} z={(GATES.fest[1][0] + GATES.fest[1][1]) / 2} c="#2f6a4a" />
         <Arch x={PARK.x0} z={(GATES.carnival[0][0] + GATES.carnival[0][1]) / 2} c="#c83313" />
         <Arch x={PARK.x0} z={(GATES.carnival[1][0] + GATES.carnival[1][1]) / 2} c="#c83313" />
       </Bake>
-      <Sign text="Ngei Ngei Park" sub="Benches, open gym and the fountain" w={4.4} h={1.2} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[0][0] + GATES.fest[0][1]) / 2]} ry={Math.PI / 2} />
+      <Sign text="Ngei Ngei Park" sub="Benches, open gym and the zip line" w={4.4} h={1.2} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[0][0] + GATES.fest[0][1]) / 2]} ry={Math.PI / 2} />
       <Sign text="Ngei Ngei Park" w={4.4} h={1} bg="#2f6a4a" fg="#ffffff" at={[FEST.x0 + 0.2, 4.3, (GATES.fest[1][0] + GATES.fest[1][1]) / 2]} ry={Math.PI / 2} />
       {GATES.carnival.map(([a, b], i) => <Sign key={i} text="Carnival" sub={i ? 'Roller coaster and kids play area' : 'Games, ferris wheel and shops'} w={4.4} h={1.2} bg="#c83313" fg="#ffffff" at={[PARK.x0 + 0.2, HILL + 4.3, (a + b) / 2]} ry={Math.PI / 2} />)}
       <Deer />
@@ -222,23 +220,6 @@ function Lamp() {
     </>
   )
 }
-function Fountain() {
-  const r = FOUNTAIN.r
-  return (
-    <>
-      <Cyl s={[r * 2 + 0.3, 0.2, r * 2 + 0.3]} at={[0, 0.1, 0]} c="#7d8792" />
-      <Cyl s={[r * 2, 0.62, r * 2]} at={[0, 0.41, 0]} c="#b8c2cc" />
-      <Cyl s={[r * 1.84, 0.08, r * 1.84]} at={[0, 0.7, 0]} c="#5fc8ee" glow={0.5} />
-      <Cyl s={[0.55, 1.4, 0.55]} at={[0, 1.4, 0]} c="#c9d1d9" />
-      <Cyl s={[1.6, 0.18, 1.6]} at={[0, 2.1, 0]} c="#b8c2cc" />
-      <Cyl s={[1.4, 0.05, 1.4]} at={[0, 2.2, 0]} c="#7fdcff" glow={0.6} />
-      <Cyl s={[0.3, 0.7, 0.3]} at={[0, 2.55, 0]} c="#c9d1d9" />
-      <Cyl s={[0.8, 0.12, 0.8]} at={[0, 2.92, 0]} c="#b8c2cc" />
-      <Ball s={[0.36, 0.6, 0.36]} at={[0, 3.25, 0]} c="#bfeaff" glow={0.8} />
-      {Array.from({ length: 12 }, (_, k) => { const a = (k / 12) * Math.PI * 2; return <Ball key={k} s={[0.16, 0.16, 0.16]} at={[Math.cos(a) * (r + 0.05), 0.74, Math.sin(a) * (r + 0.05)]} c={k % 2 ? '#ffe2a6' : '#ffb3c8'} glow={1} /> })}
-    </>
-  )
-}
 /** An open pavilion for two, with a domed roof and lights round the eaves. */
 function Gazebo() {
   const R = 2.6
@@ -254,7 +235,7 @@ function Gazebo() {
     </>
   )
 }
-/** A heart of lights to walk through, by the fountain. */
+/** A heart of lights to walk through, by the zip line tower. */
 function HeartArch() {
   const pts = Array.from({ length: 44 }, (_, k) => {
     const t = (k / 44) * Math.PI * 2

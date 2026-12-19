@@ -75,12 +75,12 @@ function rng(seed: number) {
 export interface ParkTree { x: number; z: number; h: number; kind: 0 | 1 | 2 | 3 }
 /** An open wood around the paths and clearings: mostly low round trees and birches, a few pines, and lit trees along the paths. Low enough to see the carnival over. */
 /**
- * The zip line, from the plan: a tower in the park beside the fountain, with two cables over the
+ * The zip line, from the plan: a tower in the middle of the park's south clearing, where the fountain was, with two cables over the
  * festival and the stage to landing towers in the back yard behind it. `y` is the cable's height at
  * each end. Riders hang about two metres below it, and positions only pack heights up to 29.6.
  */
 export const ZIP = {
-  x: -64.6, z: 70.4, y: 31, half: 1.6,
+  x: -74, z: 69.5, y: 31, half: 1.6,
   lines: [
     { name: 'the stage', x: 7.7, z: -16.4, y: 20, exit: { x: 7.7, z: -12.6 } },
     { name: 'the cosmos fields', x: 53, z: -16.4, y: 20, exit: { x: 49.6, z: -16.4 } },
@@ -152,8 +152,6 @@ export const GYM: { kind: GymKind; x: number; z: number; ry: number }[] = [
   { kind: 'weights', x: -87.5, z: 44, ry: Math.PI / 2 }, { kind: 'weights', x: -76.5, z: 44, ry: -Math.PI / 2 },
   { kind: 'mat', x: -82, z: 46.5, ry: Math.PI }, { kind: 'mat', x: -82, z: 35, ry: 0 },
 ]
-/** Stone fountain in the middle of the south clearing. */
-export const FOUNTAIN = { x: -74, z: 69.5, r: 2.2 }
 
 /** Carnival games along the top of the carnival, open to the south. Index matches CARNIVAL_GAMES. */
 export const GAME_BOOTHS = [-146, -135, -124, -113].map((x) => ({ x, z: -3.6, ry: 0 }))
@@ -310,4 +308,4 @@ export const BOUNCE = [{ x: -112.4, z: 43.6, r: 3, kick: 7.5, super: false }, { 
 /** Where animals live. Their paths are worked out from server time, see the scene. */
 export const DEER = [[-96, 30], [-98, 60], [-64, 28], [-90, 74], [-70, 46]] as XZ[]
 /** Pigeon flocks, well away from the fest gate so they never mob people at the spawn. */
-export const PIGEON_SPOTS = [[-90, 10], [-74, 69.5], [-130, 50.5], [-86, 40]] as XZ[]
+export const PIGEON_SPOTS = [[-90, 10], [-74, 61.4], [-130, 50.5], [-86, 40]] as XZ[]
