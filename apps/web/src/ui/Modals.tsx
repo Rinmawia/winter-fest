@@ -133,6 +133,12 @@ function Stall({ n }: { n: number }) {
     const shown = all ? s.products : s.products.slice(0, 6)
     return (
       <Sheet title={s.name} wide>
+        <div className="reach">
+          {s.phone && <a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, '')}`}>Call</a>}
+          {s.email && <a className="btn" href={`mailto:${s.email}`}>Email</a>}
+          {s.instagram && <a className="btn" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noopener nofollow">Instagram</a>}
+          {s.website && <a className="btn" href={s.website} target="_blank" rel="noopener nofollow">Website</a>}
+        </div>
         <div className="stall-top">{s.logo && <img src={s.logo} alt="" />}<p>{s.tagline || `Stall ${n + 1}`}</p></div>
         {s.about && <p className="stall-about">{s.about}</p>}
         {s.products.length > 0 && (
@@ -152,12 +158,6 @@ function Stall({ n }: { n: number }) {
             {s.products.length > 6 && <button className="btn ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer products' : `Show all ${s.products.length} products`}</button>}
           </>
         )}
-        <div className="reach">
-          {s.phone && <a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, '')}`}>Call</a>}
-          {s.email && <a className="btn" href={`mailto:${s.email}`}>Email</a>}
-          {s.instagram && <a className="btn" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noopener nofollow">Instagram</a>}
-          {s.website && <a className="btn" href={s.website} target="_blank" rel="noopener nofollow">Website</a>}
-        </div>
         <p className="hint">You deal with the business directly. Winter Fest does not take orders or payments for it.</p>
       </Sheet>
     )
