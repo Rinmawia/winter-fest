@@ -9,6 +9,7 @@ import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
+import { stickToRide } from '../lib/rides.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
@@ -207,6 +208,7 @@ function Simulation() {
     const now = performance.now()
     for (const e of ents.values()) {
       glide(e, now)
+      stickToRide(e, serverNow())
       e.pose.link = null
       e.pose.grip = null
     }

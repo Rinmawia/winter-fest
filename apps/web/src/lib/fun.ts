@@ -1,8 +1,9 @@
 import {
   Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, petKey, pieceOf, type ServerMsg, type AvatarLook,
-  carouselHorse, ferrisCabin, ferrisNext, trackAt, trainAt, HILL, hill, ZIP, zipAt,
+  carouselHorse, ferrisNext, trainAt, HILL, hill, ZIP, zipAt,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
+import { FERRIS_ALONG, coasterSeat, ferrisSeat } from './rides.ts'
 import { hopOff } from './actions.ts'
 import { send } from './net.ts'
 import { cam, emote, ents, me, serverNow } from './runtime.ts'
@@ -69,15 +70,14 @@ export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
   const next = ferrisNext(serverNow())
   if (Math.abs(next.ms) > 1600) return false
   const start = serverNow()
-  const along = (pad ? 0.35 : -0.95) + (spot ? 0.6 : 0)
+  const along = FERRIS_ALONG[(pad ? 2 : 0) + spot]
   take({
     // Locked in, like a war pod: only the Leave button or Esc gets you off
     kind: 'ferris', walkOff: false, lock: true, exit: { x: FERRIS.board.x + 1.8, z: FERRIS.board.z + (pad ? 1.2 : -1.2) },
     at: (now) => {
       // One full turn, then off at the bottom
       if (now - start > FERRIS.periodMs + 1500) return null
-      const [x, y, z] = ferrisCabin(next.i, now)
-      return { x: x + FERRIS.w - 0.7, y: HILL + y - FERRIS.seat, z: z + along, ry: -Math.PI / 2, anim: Anim.seat }
+      return { ...ferrisSeat(next.i, along, now), anim: Anim.seat }
     },
   })
   toast('Enjoy the view. Take a selfie: the stage is behind you. Press Esc to get off at the bottom.')
@@ -131,9 +131,7 @@ export function boardCoaster(pad = 0, spot: 0 | 1 = 0): boolean {
       // Back in the station after a lap
       if (now - start > t.leaveIn + 1000 && !at.moving) left = true
       if (left) return null
-      const { p, ry } = trackAt(at.d - n * COASTER.carGap)
-      const side = spot ? COASTER.seat : -COASTER.seat
-      return { x: p[0] + Math.cos(ry) * side, y: HILL + p[1] + 0.32, z: p[2] - Math.sin(ry) * side, ry, anim: Anim.seat }
+      return { ...coasterSeat(n, spot, now), anim: Anim.seat }
     },
   })
   toast('Hold on tight! Press Esc to get off.')
