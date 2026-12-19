@@ -1,6 +1,6 @@
 # Telegram alerts and approvals
 
-The Worker sends Telegram alerts for top-ups and paid stall requests. It can also approve or refuse top-ups and pending business profiles with inline buttons. A top-up should only be approved after its payment is confirmed in the bank app.
+The Worker sends Telegram alerts for top-ups, charity gifts and paid stall requests. It can also approve or refuse top-ups, charity gifts and pending business profiles with inline buttons. A top-up or charity gift should only be approved after its payment is confirmed in the bank app.
 
 ## Configure the Worker
 

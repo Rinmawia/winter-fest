@@ -15,7 +15,7 @@ export const gotBiz = (m: Partial<BizState> | undefined) => {
 export const sendBiz = (a: BizAction) => send({ t: 'biz', ...a })
 
 /** For admins: top-ups and stall requests still waiting, shown on the phone's Admin app. Null for everyone else. */
-export const useAdminWaiting = create<{ topups: number; stalls: number } | null>(() => null)
+export const useAdminWaiting = create<{ topups: number; stalls: number; charity: number } | null>(() => null)
 /** Same name the admin page keeps its key under. */
 const ADMIN_KEY = 'wf_admin_key'
 
@@ -25,13 +25,14 @@ export async function adminHello() {
   const token = sessionStorage.getItem(ADMIN_KEY) || (await authToken())
   if (token) sendBiz({ do: 'admin', token })
 }
-export function gotAdminAlert(m: { text?: string; topups: number; stalls: number }) {
+export function gotAdminAlert(m: { text?: string; topups: number; stalls: number; charity?: number }) {
   const before = useAdminWaiting.getState()
-  useAdminWaiting.setState({ topups: m.topups, stalls: m.stalls }, true)
+  const charity = m.charity ?? 0
+  useAdminWaiting.setState({ topups: m.topups, stalls: m.stalls, charity }, true)
   if (m.text) {
     toast(`Admin: ${m.text}`)
     navigator.vibrate?.([80, 60, 80])
-  } else if (!before && m.topups + m.stalls > 0) {
-    toast(`Admin: ${[m.topups && `${m.topups} top-up${m.topups > 1 ? 's' : ''}`, m.stalls && `${m.stalls} stall request${m.stalls > 1 ? 's' : ''}`].filter(Boolean).join(' and ')} waiting`)
+  } else if (!before && m.topups + m.stalls + charity > 0) {
+    toast(`Admin: ${[m.topups && `${m.topups} top-up${m.topups > 1 ? 's' : ''}`, m.stalls && `${m.stalls} stall request${m.stalls > 1 ? 's' : ''}`, charity && `${charity} charity gift${charity > 1 ? 's' : ''}`].filter(Boolean).join(', ')} waiting`)
   }
 }

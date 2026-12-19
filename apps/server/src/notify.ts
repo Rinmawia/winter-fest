@@ -15,6 +15,7 @@ export interface TelegramButton {
 
 export type TelegramAction =
   | { kind: 'topup'; id: string }
+  | { kind: 'charity'; id: string }
   | { kind: 'stall'; owner: string; slot: number }
 
 /** True when both keys are set, so the admin page can show whether phone alerts work. */

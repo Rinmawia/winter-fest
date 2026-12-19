@@ -117,19 +117,21 @@ function Gave() {
   const mine = useBiz((s) => s.donations)
   const [rupees, setRupees] = useState('')
   const [ref, setRef] = useState('')
+  const [anon, setAnon] = useState(false)
   const n = Math.floor(Number(rupees))
   const ok = n >= DONATE_MIN && n <= DONATE_MAX && ref.replace(/[^A-Za-z0-9]/g, '').length >= 6
   if (!account) return <p className="hint">Give any amount. Create an ID first if you want coins back: an admin checks each gift, then you get coins at the top-up rate and the fest hears about it.</p>
   return (
     <>
-      <form className="gave" onSubmit={(e) => { e.preventDefault(); if (!ok) return; sendBiz({ do: 'donate', rupees: n, ref }); setRupees(''); setRef('') }}>
+      <form className="gave" onSubmit={(e) => { e.preventDefault(); if (!ok) return; sendBiz({ do: 'donate', rupees: n, ref, anon }); setRupees(''); setRef('') }}>
         <h4>Gave already? Tell us</h4>
-        <p className="hint">Once an admin finds it in the bank, you get {n >= DONATE_MIN ? `${donationCoins(n).toLocaleString('en-IN')} coins` : 'coins at the top-up rate'} and everyone hears about your gift.</p>
+        <p className="hint">Once an admin finds it in the bank, you get {n >= DONATE_MIN ? `${donationCoins(n).toLocaleString('en-IN')} coins` : 'coins at the top-up rate'} and everyone hears about your gift{anon ? ', without your name' : ''}.</p>
         <label className="field num"><span>Amount in ₹</span><input inputMode="numeric" min={DONATE_MIN} max={DONATE_MAX} type="number" value={rupees} onChange={(e) => setRupees(e.target.value)} required /></label>
         <label className="field"><span>UPI reference (UTR)</span><input value={ref} maxLength={40} placeholder="12 digits from your payment app" onChange={(e) => setRef(e.target.value)} required /></label>
+        <label className="toggle"><span><b>Give anonymously</b><small>The fest hears that someone gave, without your name. The organisers still see it, to send your coins.</small></span><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /></label>
         <button className="btn primary" disabled={!ok}>Send for checking</button>
       </form>
-      {mine.length > 0 && <ul className="gifts">{mine.map((g) => <li key={g.id}><b>₹{g.rupees.toLocaleString('en-IN')}</b> {GIFT_STATUS[g.status]}</li>)}</ul>}
+      {mine.length > 0 && <ul className="gifts">{mine.map((g) => <li key={g.id}><b>₹{g.rupees.toLocaleString('en-IN')}</b> {GIFT_STATUS[g.status]}{g.anon ? ', anonymous' : ''}</li>)}</ul>}
     </>
   )
 }

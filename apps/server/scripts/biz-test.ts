@@ -77,6 +77,18 @@ if (g.welcome.account) {
   assert.equal((await g.wait('biz', (m) => !!m.donation)).donation!.raised, raised + 200)
   assert.equal((await admin({ action: 'donate', id, on: true })).ok, false)
   ok('an approved charity gift is announced, counted on the booth and pays coins once')
+  // An anonymous gift is announced without the name, and admins still see who gave in the donor list
+  const ref2 = `UTR${Date.now()}A`
+  g.send({ t: 'biz', do: 'donate', rupees: 150, ref: ref2, anon: true })
+  await g.wait('biz', (m) => !!m.donations?.some((x) => x.anon && x.status === 'waiting'))
+  const all = ((await admin()) as { biz: { gifts: { id: string; ref: string; anon: number }[] } }).biz.gifts
+  const id2 = all.find((x) => x.ref === ref2)!
+  assert.equal(id2.anon, 1)
+  assert.equal((await admin({ action: 'donate', id: id2.id, on: true })).ok, true)
+  assert.equal((await g.wait('announce', (m) => /donated ₹150 to charity/.test(m.text))).text, 'Someone donated ₹150 to charity. Thank you!')
+  const donors = ((await admin()) as { biz: { donors: { name: string; rupees: number; gifts: number; anon: number }[] } }).biz.donors
+  assert.ok(donors.some((d) => d.rupees >= 350 && d.anon >= 1 && d.gifts >= 2))
+  ok('an anonymous gift is announced without a name, and the donor list still shows who gave')
 } else console.log('skip: no Supabase login here, charity gifts need an ID')
 if (g.welcome.account) {
   // Each banner pays once: a second claim, or a claim on a later run, adds nothing

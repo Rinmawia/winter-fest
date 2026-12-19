@@ -107,7 +107,7 @@ function Home() {
         <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
-        {loadLocal('admin', false) && <App n="shield" label="Admin" badge={waiting ? waiting.topups + waiting.stalls : 0} onClick={() => go('admin')} />}
+        {loadLocal('admin', false) && <App n="shield" label="Admin" badge={waiting ? waiting.topups + waiting.stalls + waiting.charity : 0} onClick={() => go('admin')} />}
       </div>
       <div className="dock">
         <App n="camera" label="Camera" k="C" onClick={() => go('camera')} />

@@ -21,7 +21,9 @@ interface Overview {
     ads: { id: number; tier: string; text: string; from: number; until: number; stall: number | null }[]
     discord: string; donation: Donation; stats: FestStats
     /** Charity gifts players say they made, waiting ones first. */
-    gifts?: { id: string; name: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number }[]
+    gifts?: { id: string; name: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number; anon?: number }[]
+    /** One line for each person whose gifts were approved, biggest total first. */
+    donors?: { uid: string; name: string; rupees: number; gifts: number; anon: number; ts: number }[]
   }
 }
 /** A stall fee paid in the game, by the business owner's account. */
@@ -189,6 +191,39 @@ function Coins({ o, act, find }: { o: Overview; act: Act; find: (q: string) => P
             <div className="acts"><Sure label={`Approve ${t.coins} coins`} ask="Money is in. Add coins" onClick={() => act({ action: 'topup', id: t.id, on: true }, `${t.coins} coins added for ${t.name ?? t.wallet}.`)} /><Sure label="Refuse" ask="Tap to refuse" onClick={() => act({ action: 'topup', id: t.id, on: false }, 'Top-up refused.')} /></div></li>
         ))}</ul>
       </section>
+      <Charity o={o} act={act} />
+    </>
+  )
+}
+
+/** Charity gifts work like top-ups: check the bank app, then approve. Below, everyone who gave. */
+function Charity({ o, act }: { o: Overview; act: Act }) {
+  const b = o.biz
+  if (!b) return null
+  const waiting = (b.gifts ?? []).filter((g) => g.status === 'waiting')
+  const done = (b.gifts ?? []).filter((g) => g.status !== 'waiting').slice(0, 30)
+  const donors = b.donors ?? []
+  const total = donors.reduce((a, x) => a + x.rupees, 0)
+  const who = (g: { name: string; anon?: number }) => (g.anon ? `${g.name} (anonymous)` : g.name)
+  return (
+    <>
+      <section className="card">
+        <h2>Charity gifts to check</h2>
+        <p className="small">Find the UPI reference in the bank app before approving. Approving adds the gift to the booth total, announces it to everyone (as "Someone" for anonymous gifts), and gives the donor {donationCoins(100)} coins per ₹100, the top-up rate.</p>
+        {!waiting.length && <p className="small">None waiting.</p>}
+        <ul className="list">{waiting.map((g) => (
+          <li key={g.id}><div><b>{g.id}, ₹{g.rupees.toLocaleString('en-IN')}</b><small>From {who(g)} · UPI ref {g.ref}</small><small>{when(g.ts)}</small></div>
+            <div className="acts"><Sure label="Money arrived" ask="Money is in. Approve" onClick={() => act({ action: 'donate', id: g.id, on: true }, `${g.name}'s gift is approved and announced.`)} /><Sure label="Not found" ask="Tap to refuse" onClick={() => act({ action: 'donate', id: g.id, on: false }, 'Gift refused.')} /></div></li>
+        ))}</ul>
+      </section>
+      <section className="card">
+        <h2>Donors</h2>
+        <p className="small">{donors.length ? `${donors.length} ${donors.length === 1 ? 'person has' : 'people have'} given ₹${total.toLocaleString('en-IN')} through the game.` : 'Nobody has had a gift approved yet.'} Names marked anonymous are hidden from players.</p>
+        <ul className="list">{donors.map((d) => (
+          <li key={d.uid}><div><b>{d.name}, ₹{d.rupees.toLocaleString('en-IN')}</b><small>{d.gifts} {d.gifts === 1 ? 'gift' : 'gifts'}{d.anon ? `, ${d.anon === d.gifts ? 'all' : d.anon} anonymous` : ''} · last {when(d.ts)}</small></div></li>
+        ))}</ul>
+        {done.length > 0 && <details><summary>Recent decisions</summary><ul className="list">{done.map((g) => <li key={g.id}><div><b>{g.id}, ₹{g.rupees.toLocaleString('en-IN')} from {who(g)}</b><small>{g.status === 'done' ? 'Approved' : 'Refused'} · UPI ref {g.ref} · {when(g.ts)}</small></div></li>)}</ul></details>}
+      </section>
     </>
   )
 }
@@ -309,15 +344,6 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
       <section className="card">
         <h2>Right now</h2>
         <dl className="stats">{([['Here now', st.online], ['Most today', st.peak], ['Came today', st.today], ['Ever', st.visitors], ['IDs', st.accounts], ['Wishes', st.wishes], ['Wishes today', st.wishesToday], ['Super chats today', st.supersToday], ['Live stalls', st.stalls]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
-      </section>
-      <section className="card">
-        <h2>Charity gifts</h2>
-        <p className="small">Find the UPI reference in the bank app before approving. Approving adds the gift to the booth total, announces it to everyone, and gives the donor {donationCoins(100)} coins per ₹100, the top-up rate.</p>
-        {!b.gifts?.length ? <p className="small">No gifts sent for checking yet.</p> : <ul className="list">{b.gifts.map((g) => (
-          <li key={g.id}><div><b>₹{g.rupees.toLocaleString('en-IN')} from {g.name}</b><small>UPI ref {g.ref} · {when(g.ts)}</small></div>
-            {g.status === 'waiting' ? <div className="acts"><button className="btn primary" onClick={() => act({ action: 'donate', id: g.id, on: true }, `${g.name}'s gift is approved and announced.`)}>Money arrived</button><button className="btn" onClick={() => act({ action: 'donate', id: g.id, on: false }, 'Gift refused.')}>Not found</button></div>
-              : <small>{g.status === 'done' ? 'Approved' : 'Refused'}</small>}</li>
-        ))}</ul>}
       </section>
       <section className="card">
         <h2>Charity booth</h2>

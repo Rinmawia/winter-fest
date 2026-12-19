@@ -207,6 +207,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return {
       topups: this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM topups WHERE status = 'waiting'`[0].n,
       stalls: this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM stall_requests WHERE status = 'paid'`[0].n,
+      charity: this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM donations WHERE status = 'waiting'`[0].n,
     }
   }
   /**
@@ -218,6 +219,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.ctx.waitUntil(telegram(this.env, text, [[
         { text: '✅ Approve', callback_data: `wf:topup:approve:${action.id}` },
         { text: '❌ Refuse', callback_data: `wf:topup:refuse:${action.id}` },
+      ]]))
+    } else if (text && action?.kind === 'charity' && telegramApprovalsOn(this.env)) {
+      this.ctx.waitUntil(telegram(this.env, text, [[
+        { text: '✅ Money arrived', callback_data: `wf:charity:approve:${action.id}` },
+        { text: '❌ Not found', callback_data: `wf:charity:refuse:${action.id}` },
       ]]))
     } else if (text && action?.kind === 'topup') this.ctx.waitUntil(telegram(this.env, text))
     else if (text && action?.kind === 'stall' && telegramApprovalsOn(this.env)) {
@@ -288,6 +294,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       return Response.json({ ok: true })
     }
     const topup = q.data.match(/^wf:topup:(approve|refuse):(WF[A-Z0-9]{6})$/)
+    const charity = q.data.match(/^wf:charity:(approve|refuse):(DN[A-Z0-9]{10})$/)
     const business = q.data.match(/^wf:business:(approve|reject):([0-9a-f-]{36})(?::([0-9]{1,2}))?$/i)
     let message = ''
     let clearButtons = true
@@ -298,6 +305,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.notify('')
         message = approved ? 'Top-up approved. Coins were added.' : 'Top-up refused.'
       }
+    } else if (charity) {
+      const approved = charity[1] === 'approve'
+      const res = this.biz.admin({ action: 'donate', id: charity[2], on: approved })
+      const out = res ? await res.json().catch(() => null) as { ok?: boolean } | null : null
+      message = !out?.ok ? 'This gift was already settled.' : approved ? 'Gift approved. It is announced and the coins were added.' : 'Gift refused.'
     } else if (business) {
       const approved = business[1] === 'approve'
       const slot = approved ? Number(business[3]) : null

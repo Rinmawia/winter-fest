@@ -107,7 +107,7 @@ export const donateLink = (d: Pick<Donation, 'upi' | 'payee' | 'cause'>) => `upi
  * Someone says they gave to the charity booth. An admin checks the bank app and approves it: the
  * total goes up, everyone hears about it, and the donor gets coins at the same rate as a top-up.
  */
-export interface DonationClaim { id: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number }
+export interface DonationClaim { id: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number; anon?: boolean }
 export const DONATE_MIN = 10
 export const DONATE_MAX = 100_000
 /** How many claims one person can have waiting at once. */
@@ -142,7 +142,7 @@ export type BizAction =
   /** What the My stall app needs to know. */
   | { do: 'mine' }
   /** After paying the charity by UPI: how much, and the UPI reference so an admin can find it. */
-  | { do: 'donate'; rupees: number; ref: string }
+  | { do: 'donate'; rupees: number; ref: string; anon?: boolean }
   /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or Supabase token. */
   | { do: 'admin'; token: string }
 export type BizClientMsg = { t: 'biz' } & BizAction
