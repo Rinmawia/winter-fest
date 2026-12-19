@@ -1,0 +1,120 @@
+import { collide, hill } from '@winter-fest/shared'
+
+/**
+ * The fest's four stray cats. Each wanders its own patch of the pit or the stall rows on a route
+ * worked out from a fixed seed and run on the server's clock, so everyone sees the same cat in the same
+ * place doing the same thing: walking, stopping to groom, or curled up asleep.
+ */
+export type CatState = 'walk' | 'groom' | 'sleep' | 'sit'
+export interface CatKind {
+  name: string
+  breed: string
+  /** Walking speed, metres a second. */
+  speed: number
+  /** How likely each stop is grooming, sleeping or just sitting and looking about. */
+  moods: [number, number, number]
+  /** Where it roams. */
+  area: { x0: number; x1: number; z0: number; z1: number }
+  /** Size, for the fluffy one. */
+  size: number
+  /** How its meow sounds: higher for the little ones. */
+  voice: number
+}
+export const CATS: CatKind[] = [
+  { name: 'Coco', breed: 'calico', speed: 0.55, moods: [0.4, 0.3, 0.3], area: { x0: -56, x1: -33, z0: 8, z1: 46 }, size: 1, voice: 1.05 },
+  { name: 'Bawihtea', breed: 'white and grey Persian', speed: 0.4, moods: [0.35, 0.45, 0.2], area: { x0: 5, x1: 30, z0: 15, z1: 44 }, size: 1.15, voice: 0.9 },
+  { name: 'Buanga', breed: 'ginger', speed: 0.7, moods: [0.3, 0.2, 0.5], area: { x0: -30, x1: -5, z0: 15, z1: 44 }, size: 1.05, voice: 0.95 },
+  { name: 'Vana', breed: 'black', speed: 0.6, moods: [0.5, 0.25, 0.25], area: { x0: 33, x1: 56, z0: 8, z1: 46 }, size: 0.95, voice: 1.15 },
+]
+
+function rng(seed: number) {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+/** A cat fits where a small body does not get pushed out of anything. */
+function clear(x: number, z: number) {
+  const p = { x, y: hill(x), z }
+  collide(p, 0.3)
+  return Math.hypot(p.x - x, p.z - z) < 0.01
+}
+const lineClear = (ax: number, az: number, bx: number, bz: number) => {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4)
+  for (let i = 1; i < n; i++) if (!clear(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false
+  return true
+}
+
+type Leg = { kind: CatState; ms: number; x0: number; z0: number; x1: number; z1: number }
+/**
+ * A route of walks with a stop after each, out and then back the same way, so it closes into a loop
+ * that can repeat for ever.
+ */
+function plan(c: CatKind, seed: number): { legs: Leg[]; ms: number } {
+  const r = rng(seed)
+  const { x0, x1, z0, z1 } = c.area
+  const pick = () => {
+    for (let i = 0; i < 200; i++) {
+      const x = x0 + r() * (x1 - x0)
+      const z = z0 + r() * (z1 - z0)
+      if (clear(x, z)) return [x, z] as const
+    }
+    return null
+  }
+  const pts: (readonly [number, number])[] = []
+  const first = pick()
+  if (!first) return { legs: [{ kind: 'sit', ms: 10_000, x0: (x0 + x1) / 2, z0: (z0 + z1) / 2, x1: (x0 + x1) / 2, z1: (z0 + z1) / 2 }], ms: 10_000 }
+  pts.push(first)
+  for (let tries = 0; pts.length < 9 && tries < 400; tries++) {
+    const p = pick()
+    const [lx, lz] = pts[pts.length - 1]
+    if (!p) break
+    const d = Math.hypot(p[0] - lx, p[1] - lz)
+    if (d > 3 && d < 14 && lineClear(lx, lz, p[0], p[1])) pts.push(p)
+  }
+  const route = [...pts, ...pts.slice(0, -1).reverse()]
+  const legs: Leg[] = []
+  const stop = (x: number, z: number) => {
+    const m = r()
+    const kind: CatState = m < c.moods[0] ? 'groom' : m < c.moods[0] + c.moods[1] ? 'sleep' : 'sit'
+    const ms = kind === 'sleep' ? 22_000 + r() * 18_000 : kind === 'groom' ? 7000 + r() * 5000 : 3000 + r() * 4000
+    legs.push({ kind, ms, x0: x, z0: z, x1: x, z1: z })
+  }
+  for (let i = 1; i < route.length; i++) {
+    const [ax, az] = route[i - 1]
+    const [bx, bz] = route[i]
+    legs.push({ kind: 'walk', ms: (Math.hypot(bx - ax, bz - az) / c.speed) * 1000, x0: ax, z0: az, x1: bx, z1: bz })
+    stop(bx, bz)
+  }
+  return { legs, ms: legs.reduce((a, l) => a + l.ms, 0) }
+}
+const PLANS = CATS.map((c, i) => plan(c, 7919 * (i + 3)))
+
+/** Where cat `i` is, which way it faces, what it is doing, and how far into it (0 to 1). */
+export function catAt(i: number, now: number): { x: number; z: number; ry: number; state: CatState; k: number; ms: number } {
+  const p = PLANS[i]
+  let t = (now + i * 37_000) % p.ms
+  let heading = 0
+  for (let j = 0; j < p.legs.length; j++) {
+    const l = p.legs[j]
+    if (l.kind === 'walk') heading = Math.atan2(l.x1 - l.x0, l.z1 - l.z0)
+    if (t < l.ms) {
+      const k = t / l.ms
+      // Eases off and on at each end of a walk
+      const e = l.kind === 'walk' ? k * k * (3 - 2 * k) : 0
+      return { x: l.x0 + (l.x1 - l.x0) * e, z: l.z0 + (l.z1 - l.z0) * e, ry: heading, state: l.kind, k, ms: l.ms }
+    }
+    t -= l.ms
+  }
+  const l = p.legs[0]
+  return { x: l.x0, z: l.z0, ry: 0, state: 'sit', k: 0, ms: 1 }
+}
+
+/** What you are doing with each cat, on this screen only: patting, feeding, or holding it for a selfie. */
+export const catFun = CATS.map(() => ({ pat: -1e9, fed: -1e9, held: false }))
+export const PAT_MS = 4500
+export const FEED_MS = 7000

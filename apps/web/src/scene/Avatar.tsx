@@ -194,6 +194,8 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
         p[7] = 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
       }
     }
+    // Cradling a cat against the chest: the left arm under it and across
+    else if (pose.cradle) { p[0] = -1.2; p[2] = -0.95 }
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
     else if (pose.link === 'handL' || pose.link === 'handR') {
       const left = pose.link === 'handL'

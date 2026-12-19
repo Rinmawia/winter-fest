@@ -12,6 +12,8 @@ import { Coins } from './Coins.tsx'
 import { Daily, Store, WarDesk } from './Shops.tsx'
 import { CarnivalPlay, CoupleStore, PetShop, Spin } from './Fun.tsx'
 import { toggleContact } from '../lib/fun.ts'
+import { CATS } from '../lib/cats.ts'
+import { catNow, feedCat, holdCat, patCat } from '../scene/Cats.tsx'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
@@ -53,6 +55,7 @@ export function Modals() {
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Charity booth"><Donate /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
+    case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>
   }
 }
 
@@ -75,6 +78,23 @@ function Sheet({ title, children, wide, huge }: { title: string; children: React
         {children}
       </section>
     </div>
+  )
+}
+
+const CAT_DOING = { walk: 'is out on a stroll', groom: 'is busy grooming', sleep: 'is curled up asleep', sit: 'is sitting, watching the crowd' } as const
+/** One of the stray cats, from walking up to it. */
+function CatMenu({ i }: { i: number }) {
+  const c = CATS[i]
+  const doing = CAT_DOING[catNow[i].state]
+  return (
+    <>
+      <p>{c.name}, the {c.breed} cat, {doing}. Everyone at the fest looks after the strays.</p>
+      <div className="menu">
+        <button className="btn" onClick={() => { patCat(i); close(); toast(`${c.name} leans into your hand and purrs.`) }}>Pat {c.name}</button>
+        <button className="btn" onClick={() => { feedCat(i); close(); toast(`${c.name} tucks into a bowl of fish.`) }}>Feed {c.name}</button>
+        <button className="btn primary" onClick={() => { holdCat(i); toast(`You picked up ${c.name}. Put the phone away to set ${c.name} down.`) }}>Take a selfie holding {c.name}</button>
+      </div>
+    </>
   )
 }
 

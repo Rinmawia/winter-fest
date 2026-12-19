@@ -27,6 +27,8 @@ export interface Pose {
   anim: number
   hold: ItemId | null
   link: 'carrier' | 'carried' | 'handL' | 'handR' | null
+  /** Holding a cat against the chest, for a selfie with it. */
+  cradle?: boolean
   /** For a dance everyone sees in step (the OTB show): when it started, on the server's clock. 0 is your own time. */
   danceAt: number
   /** Holding hands: where in the world the two hands meet, so both arms reach the same spot whatever their sizes. */

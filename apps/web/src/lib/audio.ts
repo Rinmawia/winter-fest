@@ -259,3 +259,82 @@ export function otbStageMusic(start: number | null, now: number, loud: number) {
   }
   stageOtb.gain.gain.setTargetAtTime(loud * 0.9, ctx.currentTime, 0.2)
 }
+
+/**
+ * A cat's meow, made like a voice: a buzzy tone that slides up and back down, shaped by two
+ * mouth-like filters that open as it rises. `voice` raises or lowers it for each cat.
+ */
+export function meowAt(x: number, y: number, z: number, voice = 1, vol = 0.22) {
+  if (ctx?.state !== 'running') return
+  const t = ctx.currentTime
+  const len = 0.55 + Math.random() * 0.3
+  const out = panner(x, y, z, 3)
+  const o = ctx.createOscillator()
+  o.type = 'sawtooth'
+  const f0 = 430 * voice * (0.92 + Math.random() * 0.16)
+  o.frequency.setValueAtTime(f0, t)
+  o.frequency.exponentialRampToValueAtTime(f0 * 1.65, t + len * 0.35)
+  o.frequency.exponentialRampToValueAtTime(f0 * 0.85, t + len)
+  const vib = ctx.createOscillator()
+  const vibAmt = ctx.createGain()
+  vib.frequency.value = 6
+  vibAmt.gain.value = f0 * 0.02
+  vib.connect(vibAmt).connect(o.frequency)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.06)
+  g.gain.setValueAtTime(vol, t + len * 0.6)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  for (const [lo, hi, q] of [[700, 1300, 6], [1800, 2600, 8]] as const) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = q
+    f.frequency.setValueAtTime(lo, t)
+    f.frequency.linearRampToValueAtTime(hi, t + len * 0.4)
+    f.frequency.linearRampToValueAtTime(lo * 1.1, t + len)
+    o.connect(f).connect(g)
+  }
+  g.connect(out)
+  o.start(t)
+  vib.start(t)
+  o.stop(t + len + 0.05)
+  vib.stop(t + len + 0.05)
+}
+/** A purr: low rumbling noise that throbs about 25 times a second, in and out with each breath. */
+export function purrAt(x: number, y: number, z: number, secs = 3, vol = 0.32) {
+  if (ctx?.state !== 'running') return
+  const t = ctx.currentTime
+  const out = panner(x, y, z, 2)
+  const s = ctx.createBufferSource()
+  s.buffer = noise
+  s.loop = true
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 260
+  const throb = ctx.createGain()
+  throb.gain.value = 0.5
+  const lfo = ctx.createOscillator()
+  lfo.frequency.value = 24 + Math.random() * 4
+  const depth = ctx.createGain()
+  depth.gain.value = 0.5
+  lfo.connect(depth).connect(throb.gain)
+  const env = ctx.createGain()
+  env.gain.setValueAtTime(0.0001, t)
+  // Breathing in and out, about one breath a second
+  for (let b = 0; b < secs; b += 1.1) {
+    env.gain.exponentialRampToValueAtTime(vol, t + b + 0.45)
+    env.gain.exponentialRampToValueAtTime(vol * 0.45, t + b + 1.05)
+  }
+  env.gain.exponentialRampToValueAtTime(0.0001, t + secs + 0.3)
+  s.connect(lp).connect(throb).connect(env).connect(out)
+  s.start(t, Math.random() * 2)
+  lfo.start(t)
+  s.stop(t + secs + 0.4)
+  lfo.stop(t + secs + 0.4)
+}
+/** Small crunchy bites, for a cat at its bowl. */
+export function munchAt(x: number, y: number, z: number, secs = 3) {
+  if (ctx?.state !== 'running') return
+  const out = panner(x, y, z, 2)
+  for (let b = 0; b < secs; b += 0.28 + Math.random() * 0.2) burst(out, ctx.currentTime + b, 0.05, 2400 + Math.random() * 1200, 0.12)
+}

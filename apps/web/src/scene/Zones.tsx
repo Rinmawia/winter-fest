@@ -16,6 +16,7 @@ import { enterPod } from '../lib/pod.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
 import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
+import { catsOffers } from './Cats.tsx'
 import { parkOffers } from './Park.tsx'
 import { bizOffers } from '../ui/Biz.tsx'
 import { ProductDisplay } from './BizScene.tsx'
@@ -914,6 +915,7 @@ export function Proximity() {
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)
         backyardOffers(offer, x, z)
+        catsOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id }), 3))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         // Pods are never joined by walking over them: tap the pod, or use its prompt nearby
