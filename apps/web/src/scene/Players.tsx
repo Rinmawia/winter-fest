@@ -243,7 +243,7 @@ function Simulation() {
         // unless only the follower is taking a selfie: then sides swap, so their right hand is free for it
         // Kissing, they step in close: each turns to the other and leans in
         const kissing = a.anim === Anim.kiss || b.anim === Anim.kiss
-        const gap = (kissing ? 0.5 : 0.74) * (k + sizeOf(players[b.id]?.look.tall)) / 2
+        const gap = (kissing ? 0.56 : 0.74) * (k + sizeOf(players[b.id]?.look.tall)) / 2
         const selfie = (id: string) => ((players[id]?.phone ?? 0) & 3) === PhoneBit.selfie
         const swap = selfie(b.id) && !selfie(a.id) ? -1 : 1
         b.pos.set(a.pos.x + cos * gap * swap, a.pos.y, a.pos.z - sin * gap * swap)
