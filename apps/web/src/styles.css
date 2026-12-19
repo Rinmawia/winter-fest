@@ -238,6 +238,12 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .round.small { width: 48px; height: 48px; }
 /* With the phone open, use and scope are gone: the phone button drops into their place, under the phone */
 .hud:has(.phone) .s-phone { --x: -88px; --y: 0px; }
+/* Narrow screens (or a big UI): the touch buttons close in so they keep clear of the joystick */
+@media (max-width: 340px) {
+  .stick { left: calc(20px + var(--l)); }
+  .touch-buttons { right: calc(28px + var(--r)); }
+  .s-emotes { --x: -112px; --y: -172px; }
+}
 .hud:has(.phone) .s-chat, .hud:has(.phone) .s-bag, .hud:has(.phone) .s-emotes { display: none; }
 .stick.run { border-color: #ffd98a; background: #ffd98a33; box-shadow: 0 0 0 4px #ffd98a26; }
 .stick.run i { background: #ffd98a; color: var(--night); display: grid; place-items: center; }
@@ -383,7 +389,8 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
   .top-left { top: calc(124px + var(--t)); }
   .top-row { position: absolute; top: -110px; }
   .place b { white-space: nowrap; }
-  .top-right { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 250px; }
+  .top-right { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: min(250px, calc(var(--vw) - 170px)); }
+  .place { max-width: 140px; } .place b { overflow: hidden; text-overflow: ellipsis; }
   .hud.touch .chat { max-height: min(250px, calc(var(--vh) * .34)); }
 }
 
@@ -511,9 +518,9 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 @media (max-width: 560px) {
   .phone { right: 50%; transform: translateX(50%); animation: none; bottom: calc(12px + var(--b)); height: min(640px, calc(var(--vh) - 84px - var(--t) - var(--b))); }
   /* On a phone the joystick, phone and jump buttons stay in reach underneath */
-  .hud.touch .phone { bottom: calc(186px + var(--b)); height: min(600px, calc(var(--vh) - 252px - var(--t) - var(--b))); }
+  .hud.touch .phone { bottom: calc(186px + var(--b)); height: min(600px, calc(var(--vh) - 300px - var(--t) - var(--b))); }
   .hud.touch:has(.phone) .bottom { display: none; }
-  .phone-close { left: auto; right: 0; top: -56px; }
+  .phone-close { left: 0; right: auto; top: -52px; }
 }
 /* Short phones: camera, snaps and messages matter more than the widget */
 @media (max-height: 500px) {
