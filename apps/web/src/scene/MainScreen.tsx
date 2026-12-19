@@ -72,6 +72,8 @@ export const streamSound = () => (player ? { muted: player.isMuted(), volume: pl
 
 const STILL_W = 1280
 const STILL_H = 720
+/** YouTube's live thumbnail advances slowly; refresh it while a live stream is playing. */
+const LIVE_STILL_REFRESH_MS = 15_000
 const still: { key: string; cv: ReturnType<typeof makeCanvas> | null } = { key: '', cv: null }
 const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => {
   const i = new Image()
@@ -88,13 +90,22 @@ const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => 
 async function refreshStill() {
   const id = player?.getVideoUrl?.()?.match(/[?&]v=([\w-]{11})/)?.[1]
   if (!id) return
+  const live = get().stage?.live?.id === id
   const part = Math.min(3, Math.max(1, Math.round(((player!.getCurrentTime() || 0) / (player!.getDuration() || 1)) * 4)))
-  const key = `${id}/${part}`
+  const bucket = Math.floor(Date.now() / LIVE_STILL_REFRESH_MS)
+  const key = live ? `${id}/live/${bucket}` : `${id}/${part}`
   if (key === still.key) return
-  const sameVideo = still.key.startsWith(id)
+  const sameVideo = still.key.startsWith(`${id}/`)
   still.key = key
   const at = `https://i.ytimg.com/vi/${id}/`
-  const img = (await picture(`${at}maxres${part}.jpg`)) ?? (sameVideo ? null : ((await picture(`${at}hq720.jpg`)) ?? (await picture(`${at}hqdefault.jpg`))))
+  let img: HTMLImageElement | null
+  if (live) {
+    img = await picture(`${at}maxresdefault_live.jpg?refresh=${bucket}`)
+    if (!img && !sameVideo) img = (await picture(`${at}maxresdefault.jpg`)) ?? (await picture(`${at}hq720.jpg`)) ?? (await picture(`${at}hqdefault.jpg`))
+  } else {
+    img = (await picture(`${at}maxres${part}.jpg`)) ?? null
+    if (!img && !sameVideo) img = (await picture(`${at}hq720.jpg`)) ?? (await picture(`${at}hqdefault.jpg`))
+  }
   if (!img || still.key !== key) return
   still.cv ??= makeCanvas(STILL_W, STILL_H)
   // Fills the screen, cutting the black bars off the older 4:3 pictures
