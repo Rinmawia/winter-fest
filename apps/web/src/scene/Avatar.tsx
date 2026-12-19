@@ -196,6 +196,8 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     armR.current.rotation.x = ease(armR.current.rotation.x, p[1])
     armL.current.rotation.z = ease(armL.current.rotation.z, p[2])
     armR.current.rotation.z = ease(armR.current.rotation.z, p[3])
+    // Keep the finger-heart upright in the photo even while its arm is tilted.
+    fheart.current.quaternion.copy(armL.current.quaternion).invert()
     legL.current.rotation.x = ease(legL.current.rotation.x, p[4])
     legR.current.rotation.x = ease(legR.current.rotation.x, p[5])
     body.current.position.y = ease(body.current.position.y, p[6] + RAISE)
