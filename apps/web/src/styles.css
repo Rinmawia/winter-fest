@@ -978,3 +978,4 @@ input.cap::placeholder { color: #fffb; }
 /* More chat on phones: seven lines, a little smaller, the oldest fading */
 .hud.touch .chat-peek { gap: 2px; max-height: 34dvh; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28%); mask-image: linear-gradient(to bottom, transparent, #000 28%); }
 .hud.touch .chat-peek li { font-size: 13px; line-height: 1.3; }
+.emote-ico { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 18px; background: linear-gradient(135deg, #c83313, #26463a); color: #fff; flex: none; }

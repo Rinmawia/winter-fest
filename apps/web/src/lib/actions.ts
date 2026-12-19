@@ -1,4 +1,4 @@
-import { ARENA, Anim, BLASTERS, DANCES, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, emoteKey, BLASTERS, DANCES, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
@@ -9,6 +9,8 @@ export const EMOTES = [
   { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Dance', code: Anim.dance },
   { label: 'Shuffle', code: Anim.shuffle }, { label: 'Robot', code: Anim.robot }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Salsa', code: Anim.salsa }, { label: 'Twirl', code: Anim.twirl },
 ]
+/** The free emotes, then the bought ones. */
+export const myEmotes = (owned: readonly string[]) => [...EMOTES, ...(owned.includes(emoteKey('otb')) ? [{ label: 'OTB dance', code: Anim.otb as number }] : [])]
 /** The buttons while dancing with someone. Spin and dip are short, the rest go on until the next move. */
 export const DANCE_MOVES = [
   { label: 'Sway', code: Anim.duet }, { label: 'Spin', code: Anim.twirl, ms: 1600 }, { label: 'Dip', code: Anim.dip, ms: 2200 },

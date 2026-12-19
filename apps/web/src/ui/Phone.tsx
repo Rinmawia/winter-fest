@@ -1,6 +1,6 @@
 import { BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, inArena, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { EMOTES, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
+import { myEmotes, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
@@ -177,7 +177,7 @@ function Poses() {
     <>
       <Bar title="Poses" />
       <div className="poses">
-        {EMOTES.map((e) => <button key={e.label} className="btn" onClick={strike(() => playEmote(e.code))}>{e.label}</button>)}
+        {myEmotes(get().owned).map((e) => <button key={e.label} className="btn" onClick={strike(() => playEmote(e.code))}>{e.label}</button>)}
         <button className="btn" onClick={strike(waveLight)}>Wave phone flash</button>
         <button className="btn" onClick={() => go('camera')}>Take a selfie</button>
         <p className="hint">Picking a pose puts the phone away. Walk to stop it.</p>

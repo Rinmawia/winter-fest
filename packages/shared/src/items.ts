@@ -65,15 +65,24 @@ export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter:
 export const keepsCopy = (i: ItemId) => STARTER_ITEMS.includes(i)
 export const isItem = (x: unknown): x is ItemId => typeof x === 'string' && Object.hasOwn(ITEMS, x)
 
+/** Emotes sold in the store, kept in `owned` as emote.id. */
+export const PAID_EMOTES = { otb: { name: 'OTB dance', price: 350, hint: 'The boy band OTB\'s own routine, from their stage show.' } } as const
+export type PaidEmote = keyof typeof PAID_EMOTES
+export const emoteKey = (id: PaidEmote) => `emote.${id}`
+const emoteOf = (key: string): PaidEmote | undefined => (key.startsWith('emote.') && Object.hasOwn(PAID_EMOTES, key.slice(6)) ? (key.slice(6) as PaidEmote) : undefined)
 /** What a toy or a piece to wear costs. Undefined for free and unknown things. */
 export const priceOf = (key: string): number | undefined => {
   if (isItem(key)) return ITEM_PRICE[key]
+  const em = emoteOf(key)
+  if (em) return PAID_EMOTES[em].price
   const pet = petOf(key)
   if (pet) return (PETS[pet] as PetKind).price
   return pieceOf(key)?.piece.price
 }
 export const nameOf = (key: string): string => {
   if (isItem(key)) return ITEMS[key].name
+  const em = emoteOf(key)
+  if (em) return PAID_EMOTES[em].name
   const pet = petOf(key)
   return pet ? PETS[pet].name : (pieceOf(key)?.piece.name ?? '')
 }

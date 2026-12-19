@@ -1,4 +1,4 @@
-import { ARENA_MAPS, BLASTERS, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -76,6 +76,9 @@ export function Store({ first }: { first: StoreTab }) {
         <>
           <ul className="guns">{[...GUNS, ...GEAR].map((i) => (
             <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small>{BLASTERS[i] && <span className="balls">{BLASTERS[i]!.colors.map((c) => <i key={c} style={{ background: c }} />)}</span>}</div><Buy k={i} /></li>
+          ))}
+          {(Object.keys(PAID_EMOTES) as PaidEmote[]).map((e) => (
+            <li key={e}><span className="emote-ico"><Icon n="smile" size={44} /></span><div><b>{PAID_EMOTES[e].name}</b><small>{PAID_EMOTES[e].hint}</small><small>An emote: find it with the others once it is yours.</small></div><Buy k={emoteKey(e)} /></li>
           ))}</ul>
           <p className="hint">A free pistol, rifle and sniper come with every match. Free guns have no scope, wander more and hit softer. Paid ones each have an edge, but aim and cover still win matches. Bought items stay in your wallet for good.</p>
         </>

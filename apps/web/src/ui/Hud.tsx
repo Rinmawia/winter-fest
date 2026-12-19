@@ -1,6 +1,6 @@
 import { AFK_MS, ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { DANCE_MOVES, EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
@@ -34,6 +34,7 @@ export function Hud() {
   const daily = useStore((s) => s.daily)
   const emotes = useStore((s) => s.emotes)
   const roster = useStore((s) => s.roster)
+  const owned = useStore((s) => s.owned)
   const setEmotes = (v: boolean) => set({ emotes: v })
   const war = useStore(inMatch)
   return (
@@ -57,7 +58,7 @@ export function Hud() {
             <button className="icon-btn" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
             <PlayerMenu coins={coins} />
             {roster && <Roster />}
-            {emotes && !touch && <div className="emotes panel">{EMOTES.map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
+            {emotes && !touch && <div className="emotes panel">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
           </nav>
         </>
       )}
@@ -68,7 +69,7 @@ export function Hud() {
       <Splats />
       <Crosshair />
       {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><PhoneButton /></div>}
-      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{EMOTES.map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
+      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />
