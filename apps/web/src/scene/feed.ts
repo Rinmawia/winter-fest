@@ -27,7 +27,7 @@ export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : n
 /** The last shot in which I was featured, so the toast comes at most once per shot and not too often. */
 let lastFeat = -100
 
-const LINKED: Record<Link['kind'], string> = { dance: 'dancing', hands: 'holding hands', carry: 'piggyback' }
+const LINKED: Record<Link['kind'], string> = { dance: 'dancing', hands: 'holding hands', carry: 'shoulder ride' }
 /** Rides at the carnival the cam cuts to: where to look, how far out and how high. */
 const RIDES_CAM = [
   { x: FERRIS.x, y: FERRIS.y * 0.8, z: FERRIS.z, r: 30, up: 8, name: 'Live from the carnival' },

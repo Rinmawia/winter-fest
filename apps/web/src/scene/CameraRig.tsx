@@ -106,8 +106,8 @@ export function CameraRig() {
         const pose = me.pose.link
         Object.assign(selfieHold, HAND)
         if (sat) Object.assign(selfieHold, { out: HAND.out * 0.8, up: HAND.up - 0.5 })
-        else if (pose === 'carrier') Object.assign(selfieHold, { out: 2.15, side: 0.3, up: 2.3 })
-        else if (pose === 'carried') Object.assign(selfieHold, { out: 1.95, side: 0.35, up: 1.6 })
+        else if (pose === 'carrier') Object.assign(selfieHold, { out: 2.3, side: 0.3, up: 2.45 })
+        else if (pose === 'carried') Object.assign(selfieHold, { out: 1.95, side: 0.35, up: 1.35 })
         else if (pose === 'handL') Object.assign(selfieHold, { out: 2, side: 0.1 })
         const { out, side, up } = selfieHold
         camera.position.set(me.pos.x + sin * out - cos * side, me.pos.y + up + cam.pitch * 0.4, me.pos.z + cos * out + sin * side)

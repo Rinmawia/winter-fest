@@ -246,7 +246,8 @@ export function Crowd() {
 function place(f: Field, e: Ent, info: PlayerInfo) {
   f.who.setXYZW(e.n, e.pos.x, e.pos.y, e.pos.z, e.ry)
   const a = f.act.array as Float32Array
-  a[e.n * 4] = e.pose.link === 'carried' ? Anim.sit : e.anim
+  // Someone on another's shoulders keeps the standing pose far away: sitting would sink them into the carrier
+  a[e.n * 4] = e.anim
   a[e.n * 4 + 1] = (e.n * 0.618) % 10
   a[e.n * 4 + 2] = e.anim === Anim.ride && info.hold && RIDES[info.hold] ? ITEM.board : itemOf(info)[0]
   a[e.n * 4 + 3] = 1

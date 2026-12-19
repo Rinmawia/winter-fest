@@ -172,6 +172,8 @@ function stepMe(dt: number) {
   if (me.anim === Anim.idle && s.links.some((l) => l.kind === 'dance' && l.leader === me.id)) me.anim = Anim.duet
 }
 
+/** A shoulder carry, in body heights: where the rider sits on the carrier (the shoulders, raised a little for the big heads), the rider's hip joint above their seat, and how far behind the neck they sit, for the carrier's head and the rider's own body. */
+const SHOULDERS = { top: 1.42, seat: 0.74, back: 0.1, backRider: 0.05 }
 /** One loop moves everybody: me, then remote players, then whoever is being carried or led. */
 function Simulation() {
   const fwd = useMemo(() => new THREE.Vector3(), [])
@@ -205,8 +207,12 @@ function Simulation() {
       // Sizes differ, so the gap follows the leader's size
       const k = sizeOf(players[a.id]?.look.tall)
       if (l.kind === 'carry') {
-        // Piggyback: on the carrier's back, arms round the shoulders
-        b.pos.set(a.pos.x - sin * 0.27 * k, a.pos.y + 0.5 * k, a.pos.z - cos * 0.27 * k)
+        // On the carrier's shoulders: the rider's seat on the carrier's shoulder line, just behind the
+        // head, each scaled by its own size so tall and short pairs both sit right
+        const kb = sizeOf(players[b.id]?.look.tall)
+        const y = a.pos.y + SHOULDERS.top * k - SHOULDERS.seat * kb
+        const back = SHOULDERS.back * k + SHOULDERS.backRider * kb
+        b.pos.set(a.pos.x - sin * back, y, a.pos.z - cos * back)
         a.pose.link = 'carrier'
         b.pose.link = 'carried'
         b.anim = Anim.idle

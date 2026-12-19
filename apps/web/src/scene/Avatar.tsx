@@ -167,9 +167,10 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     }
     let reachTo = BODY.arm
     let reachArm: 'L' | 'R' | null = null
-    // Piggyback: the carrier's hands hold the knees behind, the rider's arms go round the shoulders
-    if (pose.link === 'carrier') { p[0] = p[1] = 0.62; p[2] = 0.42; p[3] = -0.42; p[12] = 0.14 }
-    else if (pose.link === 'carried') p = [-1.62, -1.62, -0.62, 0.62, -1.25, -1.25, 0, 0, 0.12, 0, 0, 0.42, 0.1]
+    // Shoulder carry: the carrier holds the rider's shins in front of the chest; the rider's legs
+    // straddle the head and hang down the front, hands resting on the carrier's head
+    if (pose.link === 'carrier') { p[0] = p[1] = -0.8; p[2] = 0.12; p[3] = -0.12; p[8] = -0.05; p[12] = 0 }
+    else if (pose.link === 'carried') p = [-0.95, -0.95, -0.3, 0.3, -0.4, -0.4, 0, 0, 0.18, 0, 0, 0.4, 0.05]
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
     else if (pose.link === 'handL' || pose.link === 'handR') {
       const left = pose.link === 'handL'
