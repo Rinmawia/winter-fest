@@ -61,7 +61,7 @@ export function connect() {
     on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', '') } satisfies ClientMsg))
   })
   ws.addEventListener('close', () => {
-    if (!['full', 'removed', 'away', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
+    if (!['full', 'newer', 'older', 'removed', 'away', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
   })
   ws.addEventListener('message', (e) => {
     if (typeof e.data !== 'string') return moved(e.data as ArrayBuffer)
@@ -145,7 +145,15 @@ function handle(m: ServerMsg) {
       return
     }
     case 'full':
-      set({ conn: 'full' })
+      if (typeof m.v === 'number' && m.v !== PROTOCOL) {
+        // A newer server means a newer page is out too. Reload once for it; a second time would only loop.
+        const newer = m.v > PROTOCOL
+        if (newer && sessionStorage.getItem('wf_reloaded') !== String(m.v)) {
+          sessionStorage.setItem('wf_reloaded', String(m.v))
+          location.reload()
+        }
+        set({ conn: newer ? 'newer' : 'older' })
+      } else set({ conn: 'full' })
       ws?.close()
       return
     case 'removed':

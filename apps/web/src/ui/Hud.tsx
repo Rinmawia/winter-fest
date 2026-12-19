@@ -430,6 +430,10 @@ function Connection() {
     return <div className="scrim"><section className="sheet panel" role="alertdialog" aria-label="You were away"><h2>You were away for a while</h2><p>Nobody moved or tapped anything here for {AFK_MS / 60_000} minutes, so you were sent out to make room. Your coins and things are safe.</p><button className="btn primary" onClick={() => location.reload()}>Come back in</button></section></div>
   if (conn === 'removed' || conn === 'banned')
     return <div className="scrim"><section className="sheet panel" role="alertdialog" aria-label="You were removed"><h2>{conn === 'banned' ? 'You cannot come in' : 'You were sent out'}</h2><p>{conn === 'banned' ? 'A moderator has banned this browser from the fest.' : 'A moderator removed you. Please keep it friendly if you come back.'} If you think this is a mistake, <a href="/contact">write to us</a>.</p>{conn === 'removed' && <button className="btn primary" onClick={() => location.reload()}>Come back in</button>}</section></div>
+  if (conn === 'newer')
+    return <div className="scrim"><section className="sheet panel"><h2>A new version is out</h2><p>Reload to get the latest fest.</p><button className="btn primary" onClick={() => location.reload()}>Reload</button></section></div>
+  if (conn === 'older')
+    return <div className="scrim"><section className="sheet panel"><h2>The fest is updating</h2><p>We are putting up something new. Try again in a minute.</p><button className="btn primary" onClick={() => location.reload()}>Try again</button></section></div>
   if (conn === 'full')
     return <div className="scrim"><section className="sheet panel"><h2>The ground is full</h2><p>Every spot is taken right now. Try again in a minute.</p><button className="btn primary" onClick={() => location.reload()}>Try again</button></section></div>
   return <p className="conn" role="status">{conn === 'connecting' ? 'Joining the fest…' : 'Connection lost. Reconnecting…'}</p>

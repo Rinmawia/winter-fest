@@ -173,8 +173,9 @@ export class Shard extends DurableObject<Env> {
     if (typeof data === 'string') {
       if (data.length > SNAP_IMG_MAX + 4000 || !this.allow(c, 'text')) return
       if (!data.startsWith('{"t":"hello"')) return c.n < 0 ? undefined : this.hub.send(note('c', c.id, data))
-      // A page from before an update speaks another language. "Full" is the one screen it has with a reload button.
-      if (!data.startsWith(`{"t":"hello","v":${PROTOCOL},`)) return this.send(c, JSON.stringify({ t: 'full' } satisfies ServerMsg))
+      // A page from another update speaks another language. Older pages only know "full", which has a reload button,
+      // and newer ones read v to say what is really going on.
+      if (!data.startsWith(`{"t":"hello","v":${PROTOCOL},`)) return this.send(c, JSON.stringify({ t: 'full', v: PROTOCOL } satisfies ServerMsg))
       return this.hub.send(note('h', c.id, data))
     }
     if (c.n < 0) return

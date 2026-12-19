@@ -157,7 +157,8 @@ export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
-  | { t: 'full' }
+  /** v is set when the real reason is a page and server from different updates. */
+  | { t: 'full'; v?: number }
   /** For admins in the game: something waits for them. Counts are what is still open. */
   | { t: 'adminAlert'; text?: string; topups: number; stalls: number; charity?: number }
   /** Everything that happened for everyone since the last one. */
