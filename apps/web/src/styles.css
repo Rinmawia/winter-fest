@@ -955,6 +955,9 @@ input.cap::placeholder { color: #fffb; }
 .roster li .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster .star { font-style: normal; color: #ffd166; flex: none; }
 .roster li > b { display: flex; align-items: center; gap: 4px; color: #ffe08a; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+@media (max-width: 820px) {
+  .hud.touch .top-right:has(.roster) > .roster { position: relative; top: auto; right: auto; flex: 0 0 100%; width: 100%; max-height: min(60vh, calc(var(--vh) - 180px)); }
+}
 
 /* Photo wall popup */
 .wall-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
