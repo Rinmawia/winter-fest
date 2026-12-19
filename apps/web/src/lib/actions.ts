@@ -18,6 +18,21 @@ export const DANCE_MOVES = [
   { label: 'Sway', code: Anim.duet }, { label: 'Spin', code: Anim.twirl, ms: 1600 }, { label: 'Dip', code: Anim.dip, ms: 2200 },
   { label: 'Salsa', code: Anim.salsa }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Shuffle', code: Anim.shuffle },
 ]
+/** How long a kiss lasts, on both sides. */
+export const KISS_MS = 7000
+/** The person whose hand you hold, if any. */
+export function handPartner() {
+  const s = get()
+  const l = s.links.find((x) => x.kind === 'hands' && (x.leader === s.myId || x.follower === s.myId))
+  return l ? (l.leader === s.myId ? l.follower : l.leader) : null
+}
+/** Ask them for a kiss in the selfie. It only happens if they say yes. */
+export function askKiss() {
+  const to = handPartner()
+  if (!to) return
+  send({ t: 'kiss', to })
+  toast(`Asked ${get().players[to]?.name ?? 'them'} for a kiss`)
+}
 export function playEmote(code: number, ms = 4000) {
   hopOff()
   emote.code = code

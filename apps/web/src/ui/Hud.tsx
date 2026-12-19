@@ -390,7 +390,8 @@ function Asks() {
     return () => clearInterval(t)
   }, [asks.length, offers.length, gifts, invites])
   const answer = (from: string, ok: boolean) => {
-    send({ t: 'answer', from, ok })
+    const kiss = get().asks.find((a) => a.from === from)?.kind === 'kiss'
+    send(kiss ? { t: 'kissAnswer', from, ok } : { t: 'answer', from, ok })
     set({ asks: get().asks.filter((a) => a.from !== from) })
   }
   const take = ({ from, item }: (typeof offers)[number], ok: boolean) => {
@@ -413,7 +414,7 @@ function Asks() {
       ))}
       {asks.map((a) => (
         <div key={a.from} className="panel" role="alertdialog" aria-label="Request">
-          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
+          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'kiss' ? 'kiss you in their selfie' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
           <div><button className="btn" onClick={() => answer(a.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(a.from, true)}>Accept</button></div>
         </div>
       ))}

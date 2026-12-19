@@ -976,6 +976,7 @@ input.cap::placeholder { color: #fffb; }
 .cam-poses { position: absolute; left: 12px; top: 64px; display: grid; gap: 8px; }
 .cam-pose { pointer-events: auto; padding: 7px 12px; border-radius: 99px; background: #07141073; color: #fff; font-weight: 700; font-size: 13px; text-align: left; border: 1px solid #ffffff33; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .cam-pose[aria-pressed='true'] { background: #fff; color: #0f372e; }
+.cam-pose.kiss { background: #ff3b6bd9; border-color: #ff9ab3; }
 
 /* Someone's outfit: the avatar beside the list of pieces */
 .outfit-view { display: grid; grid-template-columns: minmax(180px, 1fr) 1.3fr; gap: 14px; align-items: start; }

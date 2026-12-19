@@ -90,7 +90,7 @@ interface State {
   gifts: { from: string; key: string; wrap?: boolean; until: number }[]
   /** Prizes and gifts waiting to be shown big, first one on screen. */
   reveals: Reveal[]
-  asks: { from: string; kind: LinkKind; until: number }[]
+  asks: { from: string; kind: LinkKind | 'kiss'; until: number }[]
   /** Invites to Gel Blaster matches. */
   warInvites: { from: string; pod: number; until: number }[]
   wishes: Wish[]

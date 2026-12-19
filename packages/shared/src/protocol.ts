@@ -21,11 +21,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** The OTB boy band's dance, from motion capture. Their stage show, and an emote you can buy. */
   otb: 31,
   /** More emotes from the store. Codes go up to 63. */
-  floss: 32, pony: 33, airGuitar: 34 } as const
+  floss: 32, pony: 33, airGuitar: 34,
+  /** Two people holding hands turn to each other for a kiss in a selfie, eyes closed. Both must agree. */
+  kiss: 35 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.airGuitar
+export const ANIM_MAX = Anim.kiss
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -133,6 +135,9 @@ export type ClientMsg =
   | { t: 'carnival'; game: CarnivalGame }
   | { t: 'carnivalWin'; game: CarnivalGame }
   | { t: 'ask'; kind: LinkKind; to: string }
+  /** Ask the person whose hand you hold for a kiss in your selfie, and answer such a request. */
+  | { t: 'kiss'; to: string }
+  | { t: 'kissAnswer'; from: string; ok: boolean }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
   /** Sit on a side of a pod, or leave the pods or the match. See POD_SIZES and war.ts. */
@@ -205,6 +210,9 @@ export type ServerMsg =
   | { t: 'spun'; prize: number; coins?: number; item?: ItemId; pet?: PetId; piece?: string; next: number }
   | { t: 'prize'; game: CarnivalGame; item?: ItemId; pet?: PetId }
   | { t: 'ask'; from: string; kind: LinkKind }
+  | { t: 'kissAsk'; from: string }
+  /** Sent to both: they kiss now. */
+  | { t: 'kiss'; with: string }
   | { t: 'link'; link: Link }
   | { t: 'unlink'; follower: string }
   | { t: 'wish'; wish: Wish }

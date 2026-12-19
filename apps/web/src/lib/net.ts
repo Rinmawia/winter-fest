@@ -1,9 +1,9 @@
-import { type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { Anim, type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { kitOf } from '@winter-fest/shared'
 import { launch } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
-import { backInside, fought, hopOff, myLoadout, syncHands, warNews } from './actions.ts'
+import { KISS_MS, backInside, fought, hopOff, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
 import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
@@ -282,6 +282,16 @@ function handle(m: ServerMsg) {
       if (s.blocked.includes(m.from)) return send({ t: 'answer', from: m.from, ok: false })
       blip('ping')
       set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: m.kind, until: Date.now() + 18000 }].slice(-3) })
+      return
+    case 'kissAsk':
+      if (s.blocked.includes(m.from)) return send({ t: 'kissAnswer', from: m.from, ok: false })
+      blip('ping')
+      set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: 'kiss' as const, until: Date.now() + 18000 }].slice(-3) })
+      return
+    case 'kiss':
+      // Both turn to each other at the same moment, for a few seconds
+      playEmote(Anim.kiss, KISS_MS)
+      if (s.phone === 'camera' && s.selfie) toast('Kiss! Take the photo now.')
       return
     case 'link':
       if (m.link.follower === s.myId) hopOff()

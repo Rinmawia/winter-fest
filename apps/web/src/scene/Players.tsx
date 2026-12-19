@@ -241,7 +241,9 @@ function Simulation() {
       } else {
         // Close enough that the two hands meet between them. The follower walks on the leader's left,
         // unless only the follower is taking a selfie: then sides swap, so their right hand is free for it
-        const gap = 0.74 * (k + sizeOf(players[b.id]?.look.tall)) / 2
+        // Kissing, they step in close: each turns to the other and leans in
+        const kissing = a.anim === Anim.kiss || b.anim === Anim.kiss
+        const gap = (kissing ? 0.5 : 0.74) * (k + sizeOf(players[b.id]?.look.tall)) / 2
         const selfie = (id: string) => ((players[id]?.phone ?? 0) & 3) === PhoneBit.selfie
         const swap = selfie(b.id) && !selfie(a.id) ? -1 : 1
         b.pos.set(a.pos.x + cos * gap * swap, a.pos.y, a.pos.z - sin * gap * swap)
@@ -255,7 +257,9 @@ function Simulation() {
         a.pose.grip = g
         g.set(a.pos.x + cos * gap * swap * share + sin * 0.1, a.pos.y + 0.72 * Math.min(k, kb) + 0.08 * Math.abs(k - kb), a.pos.z - sin * gap * swap * share + cos * 0.1)
         b.pose.grip = g
-        b.anim = a.anim
+        // The follower copies the leader's moves, except a kiss: either one starting it is enough
+        if (b.anim === Anim.kiss || a.anim === Anim.kiss) a.anim = b.anim = Anim.kiss
+        else b.anim = a.anim
       }
       b.ry = a.ry
     }

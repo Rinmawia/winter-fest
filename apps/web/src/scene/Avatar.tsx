@@ -134,6 +134,11 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
     else if (a === Anim.fingerHeart) p = [-2.28, -1.72, -0.23, -0.12, 0, 0, 0, 0, 0.02, -0.08, 0.08, 0, 0]
     else if (a === Anim.kpeace) p = [-2.0, -1.72, -0.39, -0.12, 0, 0, 0, 0, 0.1, -0.08, 0.18, 0, 0]
     else if (a === Anim.hairTouch) p = [-2.83, -1.72, 0.04, -0.12, 0, 0, 0, 0, -0.04, 0.1, -0.2, 0.05, 0]
+    else if (a === Anim.kiss) {
+      // Turned to the one whose hand you hold, leaning in, head tilted to one side so the two meet
+      const turn = pose.link === 'handL' ? 1.15 : pose.link === 'handR' ? -1.15 : 0
+      p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16, turn * 0.22, 0.2, 0, 0.12]
+    }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
     else if (a === Anim.ride && pose.hold === 'skates') {
@@ -154,7 +159,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
         // Dancing in a selfie: keep the moves, only the phone hand stays up, and the body turns less
         p[1] = -1.72; p[3] = -0.12
         p[7] = Math.sin(p[7]) * 0.3
-      } else if (ph === PhoneBit.selfie && POSE_SET.has(a)) {
+      } else if (ph === PhoneBit.selfie && (POSE_SET.has(a) || a === Anim.kiss)) {
         // Posing: the left hand and the head keep the pose
         p[1] = -1.72; p[3] = -0.12
       } else if (ph === PhoneBit.selfie) {
@@ -262,7 +267,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
     if (a === Anim.lift) bar.current.position.set(0, JOINT.shoulder - Math.cos(armL.current.rotation.x) * 0.52 * BODY.arm, -Math.sin(armL.current.rotation.x) * 0.52 * BODY.arm)
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
     // A blink every few seconds
-    face.current.geometry = ((t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (item.current) item.current.visible = !inHand && !riding && !busy && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'

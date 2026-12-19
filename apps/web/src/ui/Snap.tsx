@@ -1,6 +1,6 @@
 import { CAPTION_MAX, POSES, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { strikePose, toggleLight } from '../lib/actions.ts'
+import { askKiss, strikePose, toggleLight } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -267,6 +267,7 @@ export function Camera() {
     queuedSnap = null
   }, [])
   const [pose, setPose] = useState<number | null>(null)
+  const partner = useStore((s) => s.links.some((l) => l.kind === 'hands' && (l.leader === s.myId || l.follower === s.myId)))
   const posePick = (code: number) => { strikePose(code); setPose((v) => (v === code ? null : code)) }
   const flip = () => {
     // Flipping turns the avatar around, so the view you were framing becomes the backdrop
@@ -319,6 +320,7 @@ export function Camera() {
           {selfie && (
             <div className="cam-poses" role="group" aria-label="Poses">
               {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}
+              {partner && <button className="cam-pose kiss" onClick={askKiss}>Kiss</button>}
             </div>
           )}
           <div className="cam-zoom" role="group" aria-label="Zoom">

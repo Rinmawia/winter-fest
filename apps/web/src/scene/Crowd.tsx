@@ -68,7 +68,7 @@ else if (a == ${Anim.dance}) { float b = sin(t * 7.); aL = -1.2 + b * .7; aR = -
 else if (a == ${Anim.bounce}) { float b = abs(sin(t * 6.)); aL = aR = -2.6 + b * .3; zL = .5; zR = -.5; hop = b * .16 - .04; }
 else if (a == ${Anim.twirl}) { aL = -.6; aR = -3.; zL = .6; sway = t * 7.; }
 else if (a == ${Anim.duet} || a == ${Anim.dip}) { float b = sin(t * 2.6); aL = aR = -1.25; zL = .22; zR = -.22; sway = b * .2; }
-else if ((a >= ${Anim.shuffle} && a <= ${Anim.salsa}) || a >= ${Anim.otb}) { float b = sin(t * 8.); aL = -.8 + b * .5; aR = -.8 - b * .5; zL = .3; zR = -.3; lL = b * .4; lR = -lL; hop = abs(b) * .07; sway = sin(t * 4.) * .4; }
+else if ((a >= ${Anim.shuffle} && a <= ${Anim.salsa}) || (a >= ${Anim.otb} && a <= ${Anim.airGuitar})) { float b = sin(t * 8.); aL = -.8 + b * .5; aR = -.8 - b * .5; zL = .3; zR = -.3; lL = b * .4; lR = -lL; hop = abs(b) * .07; sway = sin(t * 4.) * .4; }
 else if (a == ${Anim.sit}) { aL = aR = -.5; lL = lR = -1.5; hop = -.64; }
 else if (a == ${Anim.ride}) { aL = aR = -.25; zL = .75; zR = -.75; hop = .12; sway = -1.25; }
 else if (a == ${Anim.sip}) { aL = 0.; aR = -1.7; zR = .5; }
