@@ -8,9 +8,17 @@ const LATEST = 5
 const lengths = new Map<string, number>()
 
 const page = async (url: string): Promise<string | null> => {
-  const r = await fetch(url, { headers: { 'accept-language': 'en' }, signal: AbortSignal.timeout(10_000) }).catch(() => null)
+  // SOCS skips the cookie consent page YouTube shows to some data centres instead of the real one
+  const r = await fetch(url, { headers: { 'accept-language': 'en', cookie: 'SOCS=CAI' }, signal: AbortSignal.timeout(10_000) }).catch(() => null)
   if (!r?.ok) console.error('YouTube said', r ? r.status : 'nothing', new URL(url).pathname)
   return r?.ok ? r.text().catch(() => null) : null
+}
+
+/** When a live stream started, from its watch page. YouTube has written it both as seconds and as a date. */
+const startOf = (html: string | null | undefined): number => {
+  const raw = html?.match(/"startTimestamp":"([^"]+)"/)?.[1] ?? ''
+  const t = /^\d+$/.test(raw) ? Number(raw) * 1000 : Date.parse(raw)
+  return Number.isFinite(t) && t > 0 ? t : Date.now()
 }
 
 /**
@@ -25,17 +33,28 @@ export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: 
   const current = canonical.match(/watch\?v=([\w-]{11})/)?.[1] ?? null
   const isLive = current && /"isLiveNow":true/.test(now!)
   // When the stream started, so players who join late land near the live edge. Unknown: assume now.
-  const at = Number(now?.match(/"startTimestamp":"(\d+)"/)?.[1] ?? 0) * 1000 || Date.now()
-  const live = isLive ? { id: current!, at } : null
+  let live = isLive ? { id: current!, at: startOf(now) } : null
   const sure = current !== null || canonical.includes(CHANNEL.id)
   if (!sure && !feed) return null
 
-  const ids = [...(feed ?? '').matchAll(/<entry>[\s\S]*?<\/entry>/g)]
+  const all = [...(feed ?? '').matchAll(/<entry>[\s\S]*?<\/entry>/g)]
     // Shorts are upright and would not fill the screen
     .filter(([e]) => !e.includes('/shorts/'))
     .map(([e]) => e.match(/<yt:videoId>([\w-]{11})</)?.[1])
-    .filter((id): id is string => id !== undefined && id !== current)
-    .slice(0, LATEST)
+    .filter((id): id is string => id !== undefined)
+  // From some data centres /live comes back as the channel page even while a stream is on. A stream that
+  // is on is also the newest entry in the feed, and its own watch page says it is live.
+  if (!live) {
+    for (const id of all.slice(0, 2)) {
+      if (lengths.has(id)) continue
+      const html = await page(`${base}/watch?v=${id}`)
+      if (html && /"isLiveNow":true/.test(html)) {
+        live = { id, at: startOf(html) }
+        break
+      }
+    }
+  }
+  const ids = all.filter((id) => id !== current && id !== live?.id).slice(0, LATEST)
   const videos = await Promise.all(ids.map(async (id) => {
     if (!lengths.has(id)) {
       const html = await page(`${base}/watch?v=${id}`)
