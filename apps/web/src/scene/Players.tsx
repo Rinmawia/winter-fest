@@ -60,6 +60,7 @@ function stepMe(dt: number) {
   if (led) {
     if (tapped) letGo()
     vy = 0
+    me.pose.aim = led.kind === 'carry' && aiming() ? -cam.pitch : 0
     // A dance partner picks their own moves, and sways in between
     if (led.kind === 'dance') me.anim = performance.now() < emote.until ? emote.code : Anim.duet
     else emote.until = 0
@@ -219,6 +220,7 @@ function Simulation() {
         b.pos.set(a.pos.x - sin * back, y, a.pos.z - cos * back)
         a.pose.link = 'carrier'
         b.pose.link = 'carried'
+        b.ry = b.id === myId && aiming() ? cam.yaw + Math.PI : a.ry
         b.anim = Anim.idle
       } else if (l.kind === 'dance') {
         // Face to face, close enough for the hands to meet. Each keeps their own moves

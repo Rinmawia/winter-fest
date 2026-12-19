@@ -180,9 +180,15 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     let reachTo = BODY.arm
     let reachArm: 'L' | 'R' | null = null
     // Shoulder carry: the carrier holds the rider's shins in front of the chest; the rider's legs
-    // straddle the head and hang down the front, hands resting on the carrier's head
+    // straddle the head and hang down the front, with the rider's hands relaxed at their sides
     if (pose.link === 'carrier') { p[0] = p[1] = -0.8; p[2] = 0.12; p[3] = -0.12; p[8] = -0.05; p[12] = 0 }
-    else if (pose.link === 'carried') p = [-0.95, -0.95, -0.3, 0.3, -0.4, -0.4, 0, 0, 0.18, 0, 0, 0.4, 0.05]
+    else if (pose.link === 'carried') {
+      p = [-0.15, -0.15, -0.16, 0.16, -0.4, -0.4, 0, 0, 0.18, 0, 0, 0.4, 0.05]
+      if (isBlaster(pose.hold)) {
+        p[0] = -1.42 - pose.aim; p[1] = -1.5 - pose.aim; p[2] = -0.68; p[3] = 0.2
+        p[7] = 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
+      }
+    }
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
     else if (pose.link === 'handL' || pose.link === 'handR') {
       const left = pose.link === 'handL'

@@ -73,7 +73,7 @@ export function give(to: string, item: ItemId) {
 /** Blaster up: the camera moves over the shoulder, the avatar faces the crosshair, and holding fires. */
 export const aiming = () => {
   const s = get()
-  return isBlaster(s.hold) && !s.phone && !s.editing && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId)
+  return isBlaster(s.hold) && !s.phone && !s.editing && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId && l.kind !== 'carry')
 }
 /** The gun in hand, if any. */
 export const gunNow = () => { const h = get().hold; return h ? BLASTERS[h] : undefined }
