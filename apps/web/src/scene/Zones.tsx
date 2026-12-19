@@ -12,6 +12,7 @@ import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
 import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
+import { enterPod } from '../lib/pod.ts'
 import { Avatar, HeldItem } from './Avatar.tsx'
 import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
@@ -927,8 +928,14 @@ export function Proximity() {
         const wz = Math.max(PHOTO_WALL.z0 - 0.6, Math.min(PHOTO_WALL.z1 + 0.6, z))
         const atWall = zone === 'photo' && Math.hypot(PHOTO_WALL.x - x, wz - z) < 2.6
         if (atWall) offer(PHOTO_WALL.x, wz, 2.6, 'wall', 'See the photo wall', open({ k: 'wall' }), 3)
-        if (onStage) offer(x, z, 1, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
-        else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, 'booth', 'Take an official photo', () => set({ phone: 'booth', bag: false }))
+        // The pod: step in to wait for friends or start, unless a shoot is on
+        const pod = s.pod
+        const inside = !!pod?.members.includes(s.myId)
+        const busy = pod?.state === 'shooting'
+        const podLabel = inside ? 'Open the photobooth' : busy ? 'Photobooth busy, a photo is being taken' : pod?.members.length ? `Join the photobooth pod (${pod.members.length} inside)` : 'Enter the photobooth pod'
+        const podGo = () => (inside ? set({ phone: 'booth', bag: false }) : busy ? undefined : enterPod())
+        if (onStage) offer(x, z, 1, `booth${podLabel}`, podLabel, podGo)
+        else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, `booth${podLabel}`, podLabel, podGo)
         for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }), e.pos.y + 2.75)
       }
     }

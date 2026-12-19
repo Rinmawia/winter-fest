@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  ANIM_MAX, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -44,6 +44,8 @@ interface Player extends PlayerInfo {
   asks: Map<string, { kind: Link['kind']; at: number }>
   /** Who asked them for a kiss, and when. */
   kissAsks?: Map<string, number>
+  /** Who asked them into the photobooth pod, and when. */
+  podInvites?: Map<string, number>
   offers: Map<string, { item: ItemId; at: number }>
   /** Owned things someone wants to hand over, by who it is from. */
   gifts: Map<string, { key: string; at: number; wrap: boolean }>
@@ -65,7 +67,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyFirework: [8, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyFirework: [8, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -120,6 +122,9 @@ const hash = async (s: string) => {
 export class Festival extends Server<Env & Cloudflare.Env> {
   players = new Map<string, Player>()
   links: Link[] = []
+  /** The photobooth pod, while anyone is in it. */
+  pod: BoothPod | null = null
+  podTimer: ReturnType<typeof setTimeout> | null = null
   /** Connected shards. An id is the shard's number, a dot and something random. */
   shards = new Map<string, Connection>()
   /** Connections that said hello and have not left, so nobody appears after leaving. */
@@ -430,6 +435,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const p = this.players.get(id)
     if (!p) return
     this.players.delete(id)
+    this.podLeave(id)
     this.byNumber[p.n] = undefined
     this.spare.push(p.n)
     this.moved.delete(p.n)
@@ -626,6 +632,29 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'kissAnswer':
         return this.kissAnswer(me, String(m.from), m.ok === true)
+      case 'pod':
+        if (m.do === 'enter') return this.podEnter(me)
+        if (m.do === 'leave') return this.podLeave(me.id)
+        if (m.do === 'start') return this.podStart(me)
+        return
+      case 'podSet': {
+        const pod = this.pod
+        if (!pod || pod.state !== 'waiting' || !pod.members.includes(me.id)) return
+        if (BOOTH_PRINTS.includes(m.print)) pod.print = m.print
+        if ((BOOTH_FRAMES as readonly string[]).includes(m.frame)) pod.frame = m.frame
+        return this.podNews()
+      }
+      case 'podInvite': {
+        const to = this.players.get(String(m.to))
+        if (!to || to.id === me.id || !this.pod?.members.includes(me.id)) return
+        if (this.pod.members.includes(to.id)) return
+        ;(to.podInvites ??= new Map()).set(me.id, Date.now())
+        if (to.bot) return void setTimeout(() => this.podJoin(to, me.id), 900)
+        this.sendTo(to.id, { t: 'podInvite', from: me.id })
+        return this.sendTo(me.id, { t: 'notice', text: `Invited ${to.name} to the photobooth` })
+      }
+      case 'podJoin':
+        return this.podJoin(me, String(m.from))
       case 'unlink':
         return this.unlink(me.id)
       case 'wish': {
@@ -1060,7 +1089,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
-      contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(),
+      contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
@@ -1470,6 +1499,52 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 
   likes(id: number) {
     return this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM snap_likes WHERE snap = ${id}`[0].n
+  }
+
+  podNews() {
+    this.all({ t: 'pod', pod: this.pod })
+  }
+  podEnter(me: Player) {
+    const pod = (this.pod ??= { members: [], state: 'waiting', print: 'polaroid', frame: 'lights', seed: 0, at: 0 })
+    if (pod.members.includes(me.id)) return this.podNews()
+    if (pod.state === 'shooting') return this.sendTo(me.id, { t: 'notice', text: 'A photo is being taken. Step in when it is done.' })
+    if (pod.members.length >= BOOTH_MAX) return this.sendTo(me.id, { t: 'notice', text: 'The photobooth is full.' })
+    pod.members.push(me.id)
+    this.podNews()
+  }
+  podLeave(id: string) {
+    const pod = this.pod
+    if (!pod?.members.includes(id)) return
+    pod.members = pod.members.filter((m) => m !== id)
+    if (!pod.members.length) {
+      this.pod = null
+      if (this.podTimer) clearTimeout(this.podTimer)
+      this.podTimer = null
+    }
+    this.podNews()
+  }
+  podStart(me: Player) {
+    const pod = this.pod
+    if (!pod || pod.state !== 'waiting' || !pod.members.includes(me.id)) return
+    pod.state = 'shooting'
+    pod.seed = Math.floor(Math.random() * 2 ** 31)
+    pod.at = Date.now()
+    this.podNews()
+    if (this.podTimer) clearTimeout(this.podTimer)
+    this.podTimer = setTimeout(() => {
+      this.podTimer = null
+      if (this.pod?.state !== 'shooting') return
+      this.pod.state = 'waiting'
+      this.podNews()
+    }, boothLength(pod.print))
+  }
+  /** Saying yes to an invite from someone in the pod, within a minute. */
+  podJoin(me: Player, from: string) {
+    const at = me.podInvites?.get(from)
+    me.podInvites?.delete(from)
+    if (!at || Date.now() - at > 60_000) return this.sendTo(me.id, { t: 'notice', text: 'That invite ran out.' })
+    if (!this.pod?.members.includes(from)) return this.sendTo(me.id, { t: 'notice', text: 'They have left the photobooth.' })
+    this.podEnter(me)
   }
 
   /** Whether these two hold hands now. */

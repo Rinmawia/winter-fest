@@ -1,13 +1,15 @@
-import { BOOTH_CAM, BOOTH_SPOT, WALL_IMG_MAX } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_MAX, BOOTH_PRINTS, BOOTH_SPOT, BOOTH_TICK_MS, type BoothFrame, type BoothPod, type BoothPrint, STRIP_GAP_MS, STRIP_SHOTS, WALL_IMG_MAX, boothShuffle } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { EMOTES, playEmote } from '../lib/actions.ts'
+import { playEmote } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, sharePhoto, shrinkAny, wallPrint } from '../lib/photo.ts'
-import { boothView, cam, capture, me } from '../lib/runtime.ts'
-import { set, useStore } from '../lib/store.ts'
+import { leavePod, standAt } from '../lib/pod.ts'
+import { boothView, cam, capture, ents, me, serverNow } from '../lib/runtime.ts'
+import { isContact, useStore } from '../lib/store.ts'
 import { FONT } from '../scene/prims.tsx'
+import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { shareAsSnap } from './Snap.tsx'
 
@@ -15,14 +17,11 @@ import { shareAsSnap } from './Snap.tsx'
  * The official photo: the booth's own camera on its stand, looking at the platform. Pick a frame and
  * a print, count down from three, then save it, keep it in the gallery, or hang it on the wall.
  */
-export type Frame = 'none' | 'snow' | 'lights' | 'hearts' | 'gold'
+export type Frame = BoothFrame
 export const FRAMES: { id: Frame; name: string }[] = [
   { id: 'none', name: 'Clean' }, { id: 'snow', name: 'Snowfall' }, { id: 'lights', name: 'Fairy lights' }, { id: 'hearts', name: 'Hearts' }, { id: 'gold', name: 'Gold' },
 ]
-type Print = 'polaroid' | 'portrait' | 'strip'
-/** How many shots go on a polaroid strip, and the pause between them. */
-export const STRIP_SHOTS = 4
-const STRIP_GAP_MS = 2600
+type Print = BoothPrint
 /** The zoom of each strip shot, from the whole platform to a close-up. The camera never moves. */
 const STRIP_ZOOM = [1, 1.2, 1.4, 1.65]
 
@@ -175,28 +174,119 @@ function developStrip(photos: HTMLCanvasElement[], f: Frame, name: string): { c:
   return { c, cover }
 }
 
+/** Poses for strip shots: the free selfie poses and a few emotes that read well in a still. */
+const STRIP_POSES = [Anim.heart, Anim.fingerHeart, Anim.kpeace, Anim.hairTouch, Anim.wave, Anim.cheer, Anim.dance, Anim.disco, Anim.bounce, Anim.salsa]
+/** When each shot is taken, from the start of the shoot. */
+const shotAt = (i: number) => 3 * BOOTH_TICK_MS + i * (2 * BOOTH_TICK_MS + STRIP_GAP_MS)
+
+/** The photobooth pod: wait inside for friends, invite people, then start. The live view only shows for the shoot. */
 export function Booth() {
+  const pod = useStore((s) => s.pod)
+  const myId = useStore((s) => s.myId)
+  const [done, setDone] = useState<{ c: HTMLCanvasElement; url: string } | null>(null)
+  const [inviting, setInviting] = useState(false)
+  // Let go of the shown print's blob when it is replaced or the booth closes
+  useEffect(() => () => { if (done?.url.startsWith('blob:')) URL.revokeObjectURL(done.url) }, [done])
+  if (!pod?.members.includes(myId)) return <div className="cam booth"><div className="booth-bar pod-panel"><p>Stepping into the photobooth…</p></div></div>
+  if (done) return <Print done={done} onRetake={() => setDone(null)} />
+  if (pod.state === 'shooting') return <Shoot key={pod.at} pod={pod} onDone={(c) => c.toBlob((b) => setDone({ c, url: b ? URL.createObjectURL(b) : c.toDataURL('image/jpeg', 0.9) }), 'image/jpeg', 0.92)} />
+  if (inviting) return <Invite onClose={() => setInviting(false)} />
+  return <Pod pod={pod} onInvite={() => setInviting(true)} />
+}
+
+function StripSlots({ shots }: { shots: string[] }) {
+  return (
+    <div className="strip-slots" aria-label={`Strip: ${shots.length} of ${STRIP_SHOTS} photos`}>
+      {Array.from({ length: STRIP_SHOTS }, (_, i) => <i key={i} className={shots[i] ? 'full' : ''}>{shots[i] ? <img src={shots[i]} alt="" /> : i + 1}</i>)}
+    </div>
+  )
+}
+
+/** Inside the pod, before the shoot: who is in, the print and frame everyone gets, and the buttons. */
+function Pod({ pod, onInvite }: { pod: BoothPod; onInvite: () => void }) {
+  const players = useStore((s) => s.players)
+  const pick = (print: BoothPrint, frame: BoothFrame) => send({ t: 'podSet', print, frame })
+  return (
+    <div className="cam booth">
+      <div className="booth-bar pod-panel" role="dialog" aria-label="Photobooth pod">
+        <header className="pod-head"><b>Photobooth pod</b><small>{pod.members.length} of {BOOTH_MAX} inside</small></header>
+        <ul className="pod-people">
+          {pod.members.map((id) => <li key={id}><Face name={players[id]?.name ?? '?'} size={34} /><span>{players[id]?.name ?? 'Someone'}</span></li>)}
+          {pod.members.length < BOOTH_MAX && <li className="pod-add"><button className="btn" onClick={onInvite}><Icon n="give" size={16} />Invite</button></li>}
+        </ul>
+        <div className="seg" role="radiogroup" aria-label="Print">
+          {BOOTH_PRINTS.map((p) => <button key={p} role="radio" aria-checked={pod.print === p} onClick={() => pick(p, pod.frame)}>{p === 'polaroid' ? 'Polaroid' : p === 'portrait' ? 'Portrait' : 'Strip'}</button>)}
+        </div>
+        {pod.print === 'strip' && <StripSlots shots={[]} />}
+        <div className="chips" role="radiogroup" aria-label="Frame">
+          {FRAMES.map((f) => <button key={f.id} role="radio" aria-checked={pod.frame === f.id} onClick={() => pick(pod.print, f.id)}>{f.name}</button>)}
+        </div>
+        <p className="small">{pod.print === 'strip' ? `A strip is ${STRIP_SHOTS} photos. Everyone swaps places and poses between them.` : 'Wait for friends, or start now. Everyone inside gets the photo.'}</p>
+        <div className="pod-go">
+          <button className="btn" onClick={leavePod}>Exit</button>
+          <button className="btn primary" onClick={() => send({ t: 'pod', do: 'start' })}><Icon n="camera" size={18} />Start</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** People to ask in: your contacts first, then everyone else here, nearest first. */
+function Invite({ onClose }: { onClose: () => void }) {
+  const players = useStore((s) => s.players)
+  const pod = useStore((s) => s.pod)
+  const myId = useStore((s) => s.myId)
+  const state = useStore.getState()
+  const [asked, setAsked] = useState<string[]>([])
+  const [q, setQ] = useState('')
+  const far = (id: string) => { const e = ents.get(id); return e ? Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) : 1e9 }
+  const list = Object.values(players)
+    .filter((p) => p.id !== myId && !pod?.members.includes(p.id) && !state.blocked.includes(p.id) && p.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .map((p) => ({ p, contact: isContact(state, p.tag), d: far(p.id) }))
+    .sort((a, b) => Number(b.contact) - Number(a.contact) || a.d - b.d)
+    .slice(0, 60)
+  return (
+    <div className="cam booth">
+      <section className="booth-bar pod-panel pod-invite" aria-label="Invite to the photobooth">
+        <header className="pod-head"><button className="cam-btn" aria-label="Back" onClick={onClose}><Icon n="back" /></button><b>Invite to the photobooth</b></header>
+        <input className="pod-search" value={q} placeholder="Search names" aria-label="Search names" onChange={(e) => setQ(e.target.value)} />
+        <ul>
+          {list.map(({ p, contact }) => (
+            <li key={p.id}>
+              <Face name={p.name} size={34} />
+              <span><b>{p.name}</b>{contact && <small>Contact</small>}</span>
+              <button className="btn primary" disabled={asked.includes(p.id)} onClick={() => { send({ t: 'podInvite', to: p.id }); setAsked([...asked, p.id]) }}>{asked.includes(p.id) ? 'Invited' : 'Invite'}</button>
+            </li>
+          ))}
+          {!list.length && <li className="small">Nobody to invite right now.</li>}
+        </ul>
+        <p className="small">If they say yes, they come straight into the booth.</p>
+      </section>
+    </div>
+  )
+}
+
+/**
+ * The shoot, the same on every phone in the pod: a countdown from three on the server clock, then
+ * the photo. A strip takes four, and between them everyone swaps places and strikes a new pose.
+ */
+function Shoot({ pod, onDone }: { pod: BoothPod; onDone: (c: HTMLCanvasElement) => void }) {
   const name = useStore((s) => s.players[s.myId]?.name ?? 'Me')
-  const [frame, setFrame] = useState<Frame>('lights')
-  const [print, setPrint] = useState<Print>('polaroid')
-  const [count, setCount] = useState(0)
-  /** On a strip: which shot is next, from 1, while the strip is being taken. */
-  const [took, setTook] = useState(0)
-  const [blink, setBlink] = useState(false)
-  const [done, setDone] = useState<{ c: HTMLCanvasElement; url: string; cover?: HTMLCanvasElement } | null>(null)
-  const [hung, setHung] = useState(false)
+  const myId = useStore((s) => s.myId)
   const glass = useRef<HTMLDivElement>(null)
   const over = useRef<HTMLCanvasElement>(null)
+  const [count, setCount] = useState(0)
+  const [blink, setBlink] = useState(false)
+  const [thumbs, setThumbs] = useState<string[]>([])
+  const strip = pod.print === 'strip'
+  const shots = strip ? STRIP_SHOTS : 1
   useEffect(() => {
     const yaw = cam.yaw
     cam.booth = true
-    // Controls feel right from the booth camera, and the player turns to face it
     cam.yaw = Math.atan2(BOOTH_CAM.x - BOOTH_SPOT.x, BOOTH_CAM.z - BOOTH_SPOT.z)
-    me.ry = Math.atan2(BOOTH_CAM.x - me.pos.x, BOOTH_CAM.z - me.pos.z)
-    set({ bag: false, emotes: false })
     return () => { cam.booth = false; cam.yaw = yaw; boothView.h = boothView.cy = 0; boothView.zoom = 1; boothView.pan.x = boothView.pan.y = 0 }
   }, [])
-  // The frame over the live view, redrawn when the frame or the window changes size
+  // The frame over the live view
   useEffect(() => {
     const c = over.current
     const box = glass.current
@@ -209,132 +299,92 @@ export function Booth() {
       c.height = r.height * devicePixelRatio
       const g = c.getContext('2d')!
       g.clearRect(0, 0, c.width, c.height)
-      drawFrame(g, c.width, c.height, frame)
+      drawFrame(g, c.width, c.height, pod.frame)
     }
     draw()
     const o = new ResizeObserver(draw)
     o.observe(box)
     return () => o.disconnect()
-  }, [frame, print, done])
-  // Let go of the shown print's blob when it is replaced or the booth closes
-  useEffect(() => () => { if (done?.url.startsWith('blob:')) URL.revokeObjectURL(done.url) }, [done])
-  const flash = () => {
-    blip('shutter')
-    setBlink(true)
-    setTimeout(() => setBlink(false), 160)
-  }
-  /** Counts down from three, then calls `then` with the photo. */
-  const countdown = (from: number, then: (photo: HTMLCanvasElement | undefined) => void) => {
-    let n = from
-    setCount(n)
-    blip('tap')
+  }, [pod.frame])
+  useEffect(() => {
+    const photos: HTMLCanvasElement[] = []
+    let posed = -1
+    let ended = false
     const t = setInterval(() => {
-      n--
-      if (n > 0) { setCount(n); blip('tap'); return }
-      clearInterval(t)
-      setCount(0)
-      // The booth may have been left during the count
+      const e = serverNow() - pod.at
+      const i = photos.length
+      if (ended || i >= shots) return
+      // Each shot: take your place and pose as the count starts
+      if (posed < i) {
+        posed = i
+        const n = pod.members.length
+        const mine = pod.members.indexOf(myId)
+        const { slot, pose } = boothShuffle(pod.seed, i, n)[Math.max(0, mine)]
+        standAt(slot)
+        if (strip) playEmote(STRIP_POSES[pose % STRIP_POSES.length], 2 * BOOTH_TICK_MS + STRIP_GAP_MS + 600)
+        // Close-ups only go as close as a crowd allows
+        boothView.zoom = strip ? 1 + (STRIP_ZOOM[i % STRIP_ZOOM.length] - 1) * (n <= 2 ? 1 : n <= 4 ? 0.5 : 0.2) : 1
+      }
+      const left = shotAt(i) - e
+      const c = Math.ceil(left / BOOTH_TICK_MS)
+      setCount((v) => { if (c > 0 && c !== v) blip('tap'); return c > 0 ? c : 0 })
+      if (left > 0) return
       const box = glass.current
-      then(box ? capture.take?.(box.getBoundingClientRect()) : undefined)
-    }, 900)
-  }
-  const finish = (c: HTMLCanvasElement, cover?: HTMLCanvasElement) => {
-    // A blob URL shows the print at once; the JPEG for the gallery is made after
-    c.toBlob((b) => {
-      setDone({ c, url: b ? URL.createObjectURL(b) : c.toDataURL('image/jpeg', 0.9), cover })
-      setHung(false)
-      setTimeout(() => void addShot(shrinkAny(c, 1080), 'booth'), 50)
-    }, 'image/jpeg', 0.92)
-  }
-  /**
-   * Every strip shot has its own pose and zoom, so the photos do not look alike. The camera stays where
-   * it is: only the zoom changes, from wide to close.
-   */
-  const vary = (i: number) => {
-    const em = EMOTES[Math.floor(Math.random() * EMOTES.length)]
-    playEmote(em.code, 2600)
-    boothView.zoom = STRIP_ZOOM[i % STRIP_ZOOM.length]
-    boothView.pan.x = boothView.pan.y = 0
-  }
-  const shoot = () => {
-    if (count || took) return
-    if (print !== 'strip') {
-      countdown(3, (photo) => {
-        if (!photo) return
-        flash()
-        finish(develop(photo, frame, print, name))
-      })
-      return
-    }
-    // A strip: a few shots in a row, each with its own pose and zoom
-    const shots: HTMLCanvasElement[] = []
-    const next = (from: number) => {
-      setTook(shots.length + 1)
-      vary(shots.length)
-      countdown(from, (photo) => {
-        if (!photo) { setTook(0); return }
-        flash()
-        shots.push(photo)
-        if (shots.length < STRIP_SHOTS) { setTimeout(() => next(2), STRIP_GAP_MS - 1800); return }
-        setTook(0)
-        boothView.zoom = 1
-        boothView.pan.x = boothView.pan.y = 0
-        const strip = developStrip(shots, frame, name)
-        finish(strip.c, strip.cover)
-      })
-    }
-    next(3)
-  }
-  const hang = () => {
-    if (!done || hung) return
-    setHung(true)
-    send({ t: 'hang', img: wallPrint(done.c, WALL_IMG_MAX) })
-    blip('good')
-  }
-  if (done) {
-    return (
-      <div className="cam edit booth" role="dialog" aria-label="Your photo">
-        <div className="booth-print">
-          <img className={done.c.height > done.c.width * 1.6 ? 'strip' : undefined} src={done.url} alt="Your photobooth photo" />
-          <p className="small">Saved to your gallery.</p>
-          <div className="row">
-            <button className="btn" onClick={() => setDone(null)}><Icon n="back" size={18} />Retake</button>
-            <button className="btn primary" onClick={() => shareAsSnap(done.c)}><Icon n="snaps" size={18} />Share as snap</button>
-            <button className="btn" onClick={() => void sharePhoto(done.c, 'Photobooth photo at Winter Fest')}><Icon n="share" size={18} />Share photo</button>
-            <button className="btn" onClick={() => void savePhoto(done.c)}><Icon n="save" size={18} />Download</button>
-            <button className="btn" disabled={hung} onClick={hang}><Icon n="gallery" size={18} />{hung ? 'On the wall' : 'Hang on the wall'}</button>
-          </div>
-          <button className="btn ghost" onClick={() => set({ phone: null })}>Done</button>
-        </div>
-      </div>
-    )
-  }
+      const photo = box ? capture.take?.(box.getBoundingClientRect()) : undefined
+      if (!photo) { ended = true; return }
+      blip('shutter')
+      setBlink(true)
+      setTimeout(() => setBlink(false), 160)
+      photos.push(photo)
+      if (strip) setThumbs((v) => [...v, shrinkAny(photo, 160)])
+      if (photos.length < shots) return
+      ended = true
+      boothView.zoom = 1
+      const c2 = strip ? developStrip(photos, pod.frame, name).c : develop(photos[0], pod.frame, pod.print, name)
+      setTimeout(() => void addShot(shrinkAny(c2, 1080), 'booth'), 50)
+      setTimeout(() => onDone(c2), 350)
+    }, 60)
+    return () => clearInterval(t)
+  }, [])
   return (
     <div className="cam booth">
-      <div className={`cam-body ${print}`}>
+      <div className={`cam-body ${pod.print}`}>
         <div className="glass" ref={glass}>
           <canvas ref={over} className="frame-over" aria-hidden="true" />
           {blink && <div className="blink" />}
-          {count > 0 && <b key={`${took}-${count}`} className="count">{count}</b>}
-          {took > 0 && <span className="strip-n">Photo {took} of {STRIP_SHOTS}</span>}
-          <button className="cam-btn tl" aria-label="Leave the photobooth" onClick={() => set({ phone: null })}><Icon n="close" /></button>
+          {count > 0 && <b key={`${thumbs.length}-${count}`} className="count">{count}</b>}
+          {strip && <span className="strip-n">Photo {Math.min(thumbs.length + 1, STRIP_SHOTS)} of {STRIP_SHOTS}</span>}
           <span className="cam-mode">Official photo</span>
         </div>
       </div>
       <div className="booth-bar">
-        <div className="chips" role="radiogroup" aria-label="Frame">
-          {FRAMES.map((f) => <button key={f.id} role="radio" aria-checked={frame === f.id} onClick={() => setFrame(f.id)}>{f.name}</button>)}
+        {strip ? <StripSlots shots={thumbs} /> : <p className="small">Smile! Everyone in the pod is in this one.</p>}
+      </div>
+    </div>
+  )
+}
+
+function Print({ done, onRetake }: { done: { c: HTMLCanvasElement; url: string }; onRetake: () => void }) {
+  const [hung, setHung] = useState(false)
+  const hang = () => {
+    if (hung) return
+    setHung(true)
+    send({ t: 'hang', img: wallPrint(done.c, WALL_IMG_MAX) })
+    blip('good')
+  }
+  return (
+    <div className="cam edit booth" role="dialog" aria-label="Your photo">
+      <div className="booth-print">
+        <img className={done.c.height > done.c.width * 1.6 ? 'strip' : undefined} src={done.url} alt="Your photobooth photo" />
+        <p className="small">Saved to your gallery.</p>
+        <div className="row">
+          <button className="btn" onClick={onRetake}><Icon n="back" size={18} />Another one</button>
+          <button className="btn primary" onClick={() => shareAsSnap(done.c)}><Icon n="snaps" size={18} />Share as snap</button>
+          <button className="btn" onClick={() => void sharePhoto(done.c, 'Photobooth photo at Winter Fest')}><Icon n="share" size={18} />Share photo</button>
+          <button className="btn" onClick={() => void savePhoto(done.c)}><Icon n="save" size={18} />Download</button>
+          <button className="btn" disabled={hung} onClick={hang}><Icon n="gallery" size={18} />{hung ? 'On the wall' : 'Hang on the wall'}</button>
         </div>
-        <div className="booth-row">
-          <div className="seg" role="radiogroup" aria-label="Print">
-            <button role="radio" aria-checked={print === 'polaroid'} onClick={() => setPrint('polaroid')}>Polaroid</button>
-            <button role="radio" aria-checked={print === 'portrait'} onClick={() => setPrint('portrait')}>Portrait</button>
-            <button role="radio" aria-checked={print === 'strip'} onClick={() => setPrint('strip')}>Strip</button>
-          </div>
-          <button className="shutter" aria-label="Start the countdown" disabled={count > 0 || took > 0} onClick={shoot} />
-          <button className="cam-btn" aria-label="Open the gallery" onClick={() => set({ phone: 'gallery' })}><Icon n="gallery" /></button>
-        </div>
-        <p className="small">{print === 'strip' ? `A strip takes ${STRIP_SHOTS} photos in a row. Change your pose between them.` : 'Friends on the platform are in the shot too. Walk to frame yourselves.'}</p>
+        <button className="btn ghost" onClick={leavePod}>Done, step out</button>
       </div>
     </div>
   )

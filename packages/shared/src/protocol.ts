@@ -9,6 +9,7 @@ import type { War } from './war.ts'
 import type { BizClientMsg, BizMsg, BizState } from './biz.ts'
 import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
+import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -137,6 +138,12 @@ export type ClientMsg =
   | { t: 'ask'; kind: LinkKind; to: string }
   /** Ask the person whose hand you hold for a kiss in your selfie, and answer such a request. */
   | { t: 'kiss'; to: string }
+  /** The photobooth pod: step in or out, start the shoot, pick the print and frame for everyone inside. */
+  | { t: 'pod'; do: 'enter' | 'leave' | 'start' }
+  | { t: 'podSet'; print: BoothPrint; frame: BoothFrame }
+  /** Ask someone into the pod, and say yes to such an ask. */
+  | { t: 'podInvite'; to: string }
+  | { t: 'podJoin'; from: string }
   | { t: 'kissAnswer'; from: string; ok: boolean }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
@@ -181,7 +188,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; fireworks?: number; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** For admins in the game: something waits for them. Counts are what is still open. */
@@ -211,6 +218,9 @@ export type ServerMsg =
   | { t: 'prize'; game: CarnivalGame; item?: ItemId; pet?: PetId }
   | { t: 'ask'; from: string; kind: LinkKind }
   | { t: 'kissAsk'; from: string }
+  /** The photobooth pod as it is now, to everyone. Null when it is empty. */
+  | { t: 'pod'; pod: BoothPod | null }
+  | { t: 'podInvite'; from: string }
   /** Sent to both: they kiss now. */
   | { t: 'kiss'; with: string }
   | { t: 'link'; link: Link }

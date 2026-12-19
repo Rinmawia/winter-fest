@@ -289,6 +289,7 @@ function Simulation() {
       if (e === me) feed.meShown = !gone.includes(me.id)
       e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && lens > 1.7
     }
+    hideLabels()
     if (myId) sendMove(performance.now())
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw))
     updateListener(me.pos, fwd)
@@ -298,6 +299,15 @@ function Simulation() {
 }
 
 /** A speech bubble, or a name: plain white letters with only a soft shadow to read them on snow. */
+/** Every name tag and floating label, so the photobooth's live view can leave them all out at once. */
+const labels = new Set<THREE.Sprite>()
+let labelsHidden = false
+/** Called each frame: labels go while the booth camera is looking. */
+function hideLabels() {
+  if (labelsHidden === cam.booth) return
+  labelsHidden = cam.booth
+  labels.forEach((l) => { l.visible = !labelsHidden })
+}
 export function Label({ text, y, bubble, color, star, subtitle }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string }) {
   const { tex, w, h } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
@@ -338,8 +348,10 @@ export function Label({ text, y, bubble, color, star, subtitle }: { text: string
   }, [text, bubble, color, star, subtitle])
   useEffect(() => () => tex.dispose(), [tex])
   const k = bubble ? 0.0072 : 0.0058
+  const ref = useRef<THREE.Sprite>(null)
+  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
   return (
-    <sprite position={[0, y + (bubble ? (h * k) / 2 : 0), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
+    <sprite ref={ref} position={[0, y + (bubble ? (h * k) / 2 : 0), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
     </sprite>
   )
