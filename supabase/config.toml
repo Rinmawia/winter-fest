@@ -1,0 +1,2 @@
+[functions.telegram-review]
+verify_jwt = false

@@ -113,6 +113,8 @@ Open the phone in the game, then Settings, Admin sign in. Admin opens in a big w
 - **Shops:** approve, reject, suspend, pick a stall, with the stall fee each business paid. This needs an admin account, not the key.
 - **Fest:** the numbers on the stats board, the charity booth, the Discord link, running ads (take one down and refund the hours left) and stall fees.
 
+Telegram top-up and shop approval buttons, including the Cloudflare webhook and Supabase setup, are in [docs/telegram.md](docs/telegram.md).
+
 Bots live in the server's memory and disappear when it restarts. They do not count towards the player limit.
 
 The same things work as calls. They go to `/parties/festival/main` with `Authorization: Bearer <ADMIN_TOKEN>` (the token is `dev` locally).

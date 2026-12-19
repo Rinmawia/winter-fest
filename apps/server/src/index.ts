@@ -15,7 +15,7 @@ import { Biz } from './biz.ts'
 import { type YoutubeEnv, loadStage } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
-import { type TelegramEnv, telegram, telegramOn } from './notify.ts'
+import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
 export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, TelegramEnv {
   Festival: DurableObjectNamespace<Festival>
@@ -210,11 +210,105 @@ export class Festival extends Server<Env & Cloudflare.Env> {
    * Phones the admin through Telegram when set up, and tells admins who are playing on their in-game
    * phone. An empty text only updates the counts, after something was settled.
    */
-  notify(text: string) {
-    if (text) telegram(this.env, text)
+  notify(text: string, action?: TelegramAction) {
+    if (text && action?.kind === 'topup' && telegramApprovalsOn(this.env)) {
+      this.ctx.waitUntil(telegram(this.env, text, [[
+        { text: '✅ Approve', callback_data: `wf:topup:approve:${action.id}` },
+        { text: '❌ Refuse', callback_data: `wf:topup:refuse:${action.id}` },
+      ]]))
+    } else if (text && action?.kind === 'topup') this.ctx.waitUntil(telegram(this.env, text))
+    else if (text && action?.kind === 'stall' && telegramApprovalsOn(this.env)) {
+      this.ctx.waitUntil(this.telegramStall(text, action.owner, action.slot))
+    } else if (text) this.ctx.waitUntil(telegram(this.env, text))
     const counts = this.waiting()
     const short = text.split('\n')[0]
     for (const p of this.players.values()) if (p.admin) this.sendTo(p.id, { t: 'adminAlert', ...(short && { text: short }), ...counts })
+  }
+  /** Adds secure business-review buttons after asking the scoped Supabase function for the pending profile. */
+  async telegramStall(text: string, owner: string, requestedSlot: number) {
+    const info = await this.telegramReview({ action: 'lookup', owner }).catch((e) => { console.error('Telegram stall lookup failed', e); return null })
+    const business = info?.business as { id?: string; name?: string; status?: string } | null | undefined
+    if (!info || !business?.id || business.status !== 'pending') {
+      await telegram(this.env, `${text}\nNo pending business profile was found. Review the shop in Admin → Shops.`)
+      return
+    }
+    const slots = Array.isArray(info.availableStalls) ? info.availableStalls.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= STALLS.length) : []
+    const rows: { text: string; callback_data: string }[][] = []
+    for (let i = 0; i < slots.length; i += 3) rows.push(slots.slice(i, i + 3).map((n) => ({ text: `Approve ${n === requestedSlot ? '★ ' : ''}stall ${n}`, callback_data: `wf:business:approve:${business.id}:${n}` })))
+    rows.push([{ text: 'Reject & refund fee', callback_data: `wf:business:reject:${business.id}` }])
+    await telegram(this.env, `${text}\nBusiness: ${business.name ?? 'New shop'} (${business.status}). Choose an available stall to approve, or reject and refund.`, rows)
+  }
+  /** Calls the dedicated Supabase Edge Function. Its secret is separate from the public Supabase key. */
+  async telegramReview(body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+    const { url } = supabase(this.env) ?? {}
+    const secret = this.env.TELEGRAM_APPROVAL_SECRET?.trim()
+    if (!url || !secret) return null
+    const r = await fetch(`${url}/functions/v1/telegram-review`, {
+      method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const data = await r.json().catch(() => null) as Record<string, unknown> | null
+    if (!r.ok) { console.error('Telegram review function said', r.status, data); return null }
+    return data
+  }
+  /** Telegram's protected webhook. Only configured admins can settle requests from the alert chat. */
+  async telegramWebhook(req: Request): Promise<Response> {
+    const secret = this.env.TELEGRAM_WEBHOOK_SECRET?.trim()
+    if (!secret || req.headers.get('x-telegram-bot-api-secret-token') !== secret) return new Response('Unauthorized', { status: 401 })
+    const update = await req.json().catch(() => null) as { callback_query?: { id?: string; data?: string; from?: { id?: number }; message?: { chat?: { id?: number }; message_id?: number; text?: string } } } | null
+    const q = update?.callback_query
+    if (!q?.id || !q.data) return Response.json({ ok: true })
+    const chat = q.message?.chat?.id
+    const user = q.from?.id
+    const answer = (text: string, show_alert = false) => telegramApi(this.env, 'answerCallbackQuery', { callback_query_id: q.id, text, show_alert })
+    if (chat === undefined || user === undefined || !telegramAdmin(this.env, chat, user)) {
+      await answer('This button is for an authorized admin.', true)
+      return Response.json({ ok: true })
+    }
+    const topup = q.data.match(/^wf:topup:(approve|refuse):(WF[A-Z0-9]{6})$/)
+    const business = q.data.match(/^wf:business:(approve|reject):([0-9a-f-]{36})(?::([0-9]{1,2}))?$/i)
+    let message = ''
+    let clearButtons = true
+    if (topup) {
+      const approved = topup[1] === 'approve'
+      if (!this.closeTopup(topup[2], approved)) message = 'This top-up was already settled.'
+      else {
+        this.notify('')
+        message = approved ? 'Top-up approved. Coins were added.' : 'Top-up refused.'
+      }
+    } else if (business) {
+      const approved = business[1] === 'approve'
+      const slot = approved ? Number(business[3]) : null
+      const reviewed = await this.telegramReview({ action: 'review', businessId: business[2], status: approved ? 'approved' : 'rejected', stall: slot, reviewerTelegramId: user }).catch((e) => { console.error('Telegram business review failed', e); return null })
+      const record = reviewed?.business as { owner?: string; status?: string; stall?: number | null; name?: string } | undefined
+      const expected = approved ? 'approved' : 'rejected'
+      if (!record?.owner || record.status !== expected) {
+        message = typeof reviewed?.error === 'string' ? String(reviewed.error) : 'Could not review this shop. It may already have been handled.'
+        const lower = message.toLowerCase()
+        clearButtons = Boolean(reviewed && !lower.includes('taken') && !lower.includes('temporarily') && !lower.includes('could not'))
+      } else {
+        const feeResponse = this.biz.admin({ action: 'stallFee', id: record.owner, on: approved })
+        const feeResult = feeResponse ? await feeResponse.json().catch(() => null) as { ok?: boolean; error?: string } | null : null
+        if (!feeResult?.ok) {
+          clearButtons = false
+          message = `The shop profile changed, but its stall fee needs attention${feeResult?.error ? `: ${feeResult.error}` : '.'}`
+        }
+        else {
+          if (approved) await this.refreshStalls()
+          this.notify('')
+          message = approved ? `${record.name ?? 'Shop'} approved for stall ${slot}.` : `${record.name ?? 'Shop'} rejected and fee refunded.`
+        }
+      }
+    } else message = 'This approval button is no longer valid.'
+    await answer(message, message.startsWith('Could not') || message.startsWith('The shop profile changed'))
+    const msg = q.message
+    if (msg?.message_id !== undefined && clearButtons) {
+      await telegramApi(this.env, 'editMessageText', {
+        chat_id: chat, message_id: msg.message_id,
+        text: `${msg.text ?? ''}\n\n${message}`,
+        reply_markup: { inline_keyboard: [] },
+      })
+    }
+    return Response.json({ ok: true })
   }
   /** The avatar each booked stall's owner keeps, when they have a game account. */
   stallOwners(): Record<number, StallOwner> {
@@ -1237,7 +1331,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const id = `WF${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => CODE[b % CODE.length]).join('')}`
     this.sql`INSERT INTO topups (id, uid, coins, paise, status, ts) VALUES (${id}, ${me.uid}, ${pack.coins}, ${paiseFor(pack.coins)}, 'waiting', ${Date.now()})`
     this.sendTopups(me.uid)
-    this.notify(`Top-up request ${id}\n${me.name} wants ${pack.coins} coins for ₹${(paiseFor(pack.coins) / 100).toLocaleString('en-IN')}. Check the bank app, then approve or refuse in Admin → Coins.`)
+    this.notify(`Top-up request ${id}\n${me.name} wants ${pack.coins} coins for ₹${(paiseFor(pack.coins) / 100).toLocaleString('en-IN')}. Check the bank app before approving.`, { kind: 'topup', id })
   }
   closeTopup(id: string, good: boolean): boolean {
     const t = this.sql<{ uid: string; coins: number }>`UPDATE topups SET status = ${good ? 'done' : 'refused'} WHERE id = ${id} AND status = 'waiting' RETURNING uid, coins`[0]
@@ -1381,7 +1475,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const people = [...this.players.values()].filter((p) => !p.bot)
     const found = people.filter((p) => p.name.toLowerCase().includes(want))
     return {
-      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env),
+      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env),
       shards: new Set(people.map((p) => p.at)).size,
       online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
@@ -1402,6 +1496,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
    */
   async onRequest(req: Request): Promise<Response> {
     const url = new URL(req.url)
+    if (req.method === 'POST' && url.pathname.endsWith('/telegram')) return this.telegramWebhook(req)
     if (req.method === 'POST' && url.pathname.endsWith('/razorpay')) return this.webhook(req)
     if (!(await this.admin(req))) return new Response('Unauthorized', { status: 401 })
     if (req.method === 'GET') {
@@ -1594,8 +1689,12 @@ export default {
       return new Response(null, { status: 204, headers: token ? { 'set-cookie': `wf_token=${token}; Max-Age=31536000; Path=/; SameSite=Lax${secure}` } : {} })
     }
     if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') return pathname === `/parties/${PARTY}/${ROOM}` ? join(request, env) : new Response('Not found', { status: 404 })
+    if (pathname === '/api/telegram') {
+      const room = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub
+      return room.fetch(new Request(new URL(`/parties/${PARTY}/${ROOM}/telegram`, request.url), request))
+    }
     // The admin API and the webhook. Shards are not for anyone to call.
-    if (pathname !== `/parties/${PARTY}/${ROOM}` && pathname !== `/parties/${PARTY}/${ROOM}/razorpay`) return new Response('Not found', { status: 404 })
+    if (pathname !== `/parties/${PARTY}/${ROOM}` && pathname !== `/parties/${PARTY}/${ROOM}/razorpay` && pathname !== `/parties/${PARTY}/${ROOM}/telegram`) return new Response('Not found', { status: 404 })
     return (await routePartykitRequest(request, env as never)) ?? new Response('Not found', { status: 404 })
   },
 } satisfies ExportedHandler<Env>

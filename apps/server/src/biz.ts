@@ -3,6 +3,7 @@ import {
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
 } from '@winter-fest/shared'
 import { owners } from './stalls.ts'
+import type { TelegramAction } from './notify.ts'
 
 type Sql = <T = Record<string, string | number | boolean | null>>(strings: TemplateStringsArray, ...values: (string | number | boolean | null)[]) => T[]
 /** The parts of the hub this needs. */
@@ -15,7 +16,7 @@ export interface Host {
   all(m: ServerMsg): void
   sendTo(id: string, m: ServerMsg): void
   sendAll(uid: string, m: ServerMsg): void
-  notify(text: string): void
+  notify(text: string, action?: TelegramAction): void
   humans: number
 }
 export interface Who { id: string; uid: string; account: string | null }
@@ -189,7 +190,7 @@ export class Biz {
         ON CONFLICT (sub) DO UPDATE SET uid = excluded.uid, slot = excluded.slot, paid = excluded.paid, ref = excluded.ref, status = 'paid', ts = excluded.ts`
       tell(`Paid. We will look at your request for stall ${m.slot} soon.`)
       const email = this.h.sql<{ email: string | null }>`SELECT email FROM accounts WHERE sub = ${sub}`[0]?.email
-      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for stall ${m.slot}. Review it in Admin → Shops.`)
+      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for stall ${m.slot}. Review it in Admin → Shops.`, { kind: 'stall', owner: sub, slot: m.slot })
       return mine()
     }
     const n = this.stallOf(sub)
@@ -247,7 +248,7 @@ export class Biz {
         const sub = String(body.id ?? '')
         const r = this.h.sql<{ uid: string; paid: number; ref: string; status: string }>`SELECT uid, paid, ref, status FROM stall_requests WHERE sub = ${sub}`[0]
         if (!r) return body.on === true ? done : no('this business has not paid a stall fee')
-        if (r.status !== 'paid') return body.on === true ? done : no('that fee is already settled')
+        if (r.status !== 'paid') return (body.on === true && r.status === 'used') || (body.on === false && r.status === 'refunded') ? done : no('that fee is already settled')
         if (body.on === false) this.h.book(r.uid, r.paid, 'stallBack', r.ref)
         this.h.sql`UPDATE stall_requests SET status = ${body.on === false ? 'refunded' : 'used'} WHERE sub = ${sub}`
         this.h.sendAll(r.uid, { t: 'biz', mine: this.mine(sub) })

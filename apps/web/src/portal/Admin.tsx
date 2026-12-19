@@ -6,7 +6,7 @@ import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.t
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; live: boolean; chatOff: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -125,7 +125,8 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
           <label className="field num"><span>How many</span><input type="number" min={1} max={100000} value={limit} onChange={(e) => setLimit(Number(e.target.value))} /></label>
           <button className="btn primary" disabled={!o.limitOn} onClick={() => act({ action: 'limit', on: true, amount: limit }, 'The limit is updated.')}>Save</button>
         </div>
-        <p className="small">Phone alerts: {o.telegram ? 'on. Top-up and stall requests reach you on Telegram.' : 'off. Set TELEGRAM_BOT and TELEGRAM_CHAT on the server.'}</p>
+        <p className="small">Telegram alerts: {o.telegram ? 'on. Top-up and stall requests reach you in chat.' : 'off. Set TELEGRAM_BOT and TELEGRAM_CHAT on the server.'}</p>
+        <p className="small">Telegram approval keys: {o.telegramApprovals ? 'set. Complete webhook and Supabase setup in docs/telegram.md.' : 'missing. Add TELEGRAM_WEBHOOK_SECRET and TELEGRAM_APPROVAL_SECRET; for a group chat, also set TELEGRAM_ADMIN_IDS.'}</p>
       </section>
       <section className="card">
         <h2>Bot players</h2>
