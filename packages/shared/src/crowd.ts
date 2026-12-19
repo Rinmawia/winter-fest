@@ -7,7 +7,7 @@ import type { PlayerInfo, Pos, Shot } from './protocol.ts'
  * Positions and throws travel as binary, because they are nearly all of the traffic.
  *
  * A position is 6 bytes: x in 2.7 cm steps (-160 to 61, for the park and carnival in the west), z in 2 cm steps, y in 3 cm steps, heading in 2.8 degree steps and
- * the animation (5 bits). In a frame each one follows the player's number, 8 bytes in all. A frame is one
+ * the animation (6 bits). Height takes 9 bits: 3 cm steps up to 11 m, then 17 cm steps up to 29.8 m for rides. In a frame each one follows the player's number, 8 bytes in all. A frame is one
  * byte with the number of throws, the throws, then the positions.
  */
 export const POS_BYTES = 6
@@ -19,18 +19,21 @@ const TURN = Math.PI * 2
 const X_OFF = 160
 const X_K = 37
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)))
+/** Height above -1 m: fine near the ground, coarse up in the air. */
+const packY = (y: number) => (y + 1 < 12 ? clamp((y + 1) / 0.03, 399) : clamp(400 + (y + 1 - 12) / 0.17, 511))
+const unpackY = (c: number) => (c < 400 ? c * 0.03 : 12 + (c - 400) * 0.17) - 1
 
 export function packPos(v: DataView, at: number, [x, y, z, ry, anim]: Pos) {
   const turn = Math.round((ry / TURN) * 128) & 127
   v.setUint32(at, ((clamp((x + X_OFF) * X_K, 8191) << 19) | (clamp((z + 80) * 50, 8191) << 6) | (turn >> 1)) >>> 0)
-  v.setUint16(at + 4, ((turn & 1) << 15) | (clamp((y + 1) / 0.03, 1023) << 5) | (anim & 31))
+  v.setUint16(at + 4, ((turn & 1) << 15) | (packY(y) << 6) | (anim & 63))
 }
 const r2 = (n: number) => Math.round(n * 100) / 100
 export function unpackPos(v: DataView, at: number): Pos {
   const a = v.getUint32(at)
   const b = v.getUint16(at + 4)
   const turn = ((a & 63) << 1) | (b >> 15)
-  return [r2((a >>> 19) / X_K - X_OFF), r2(((b >> 5) & 1023) * 0.03 - 1), r2(((a >>> 6) & 8191) / 50 - 80), r2(((turn > 63 ? turn - 128 : turn) / 128) * TURN), b & 31]
+  return [r2((a >>> 19) / X_K - X_OFF), r2(unpackY((b >> 6) & 511)), r2(((a >>> 6) & 8191) / 50 - 80), r2(((turn > 63 ? turn - 128 : turn) / 128) * TURN), b & 63]
 }
 
 /** In the order they travel, so new ones go at the end of BLASTERS. */

@@ -42,7 +42,7 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
 const GUNS = (Object.keys(BLASTERS) as ItemId[]).filter((i) => priceOf(i))
 const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !BLASTERS[i])
 const PLAY: Partial<Record<ItemId, string>> = { gelViper: 'Pistol. 2x sight, tighter aim, harder hits', gelRepeater: 'Rifle. 3x scope, faster and steadier', gelFrost: 'Sniper. 8x scope, half a player a shot', gelScatter: 'Shotgun. Five balls a shot', gelComet: 'Launcher. Huge splats, 2x sight', skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
-const TABS: Record<StoreTab, string> = { free: 'Free', clothes: 'Clothes', items: 'Guns and rides', pets: 'Pets' }
+const TABS: Record<StoreTab, string> = { free: 'Free', clothes: 'Clothes', items: 'Guns and rides', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
@@ -71,14 +71,18 @@ export function Store({ first }: { first: StoreTab }) {
           ))}</ul>
           <p className="hint">Free for everyone, as many times as you like. Prizes like balloons and plushies are won at the carnival.</p>
         </>
+      ) : tab === 'emotes' ? (
+        <>
+          <ul className="guns">{(Object.keys(PAID_EMOTES) as PaidEmote[]).map((e) => (
+            <li key={e}><span className="emote-ico"><Icon n="smile" size={44} /></span><div><b>{PAID_EMOTES[e].name}</b><small>{PAID_EMOTES[e].hint}</small></div><Buy k={emoteKey(e)} /></li>
+          ))}</ul>
+          <p className="hint">Bought emotes show up with the others under the smile button, and stay yours for good.</p>
+        </>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to three pets can follow you at once. More pets are won at the carnival games.</p></>
       : tab === 'items' ? (
         <>
           <ul className="guns">{[...GUNS, ...GEAR].map((i) => (
             <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small>{BLASTERS[i] && <span className="balls">{BLASTERS[i]!.colors.map((c) => <i key={c} style={{ background: c }} />)}</span>}</div><Buy k={i} /></li>
-          ))}
-          {(Object.keys(PAID_EMOTES) as PaidEmote[]).map((e) => (
-            <li key={e}><span className="emote-ico"><Icon n="smile" size={44} /></span><div><b>{PAID_EMOTES[e].name}</b><small>{PAID_EMOTES[e].hint}</small><small>An emote: find it with the others once it is yours.</small></div><Buy k={emoteKey(e)} /></li>
           ))}</ul>
           <p className="hint">A free pistol, rifle and sniper come with every match. Free guns have no scope, wander more and hit softer. Paid ones each have an edge, but aim and cover still win matches. Bought items stay in your wallet for good.</p>
         </>

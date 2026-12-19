@@ -38,7 +38,7 @@ export type Modal =
   | { k: 'outfit'; id: string }
   /** Everyone's photos on the photobooth wall, big enough to look at. */
   | { k: 'wall' }
-export type StoreTab = 'free' | 'clothes' | 'items' | 'pets'
+export type StoreTab = 'free' | 'clothes' | 'items' | 'emotes' | 'pets'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery'
 export const UI_SIZES = { xsmall: 0.74, small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES

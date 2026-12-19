@@ -71,10 +71,10 @@ test('every stall, booth and game can be reached, and nothing sticks out of the 
 })
 test('positions, throws and looks survive the trip', () => {
   const v = new DataView(new ArrayBuffer(20))
-  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [-150.2, 2, 40, 0, 0], [3, 0.5, 3, -2.2, 23]] as Pos[]) {
+  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [-150.2, 2, 40, 0, 0], [3, 0.5, 3, -2.2, 23], [4, 10.9, 4, 0.5, 63], [5, 18.3, 5, 0.5, 40]] as Pos[]) {
     packPos(v, 3, p)
     const q = unpackPos(v, 3)
-    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= 0.02 && Math.abs(p[2] - q[2]) <= 0.011, `${p} ${q}`)
+    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= (p[1] < 11 ? 0.02 : 0.09) && Math.abs(p[2] - q[2]) <= 0.011, `${p} ${q}`)
     // 128 headings round the circle
     assert.ok(Math.abs(Math.sin((p[3] - q[3]) / 2)) < 0.013)
     assert.equal(q[4], p[4])

@@ -115,6 +115,16 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     else if (a === Band.keys) p = [-1.25 + s(t * 9) * 0.12, -1.25 + s(t * 7 + 1) * 0.12, -0.1, 0.1, 0, 0, 0, 0, 0.2 + s(t * 4) * 0.1]
 
     else if (a === Anim.otb) p = otbPose(pose.danceAt ? (serverNow() - pose.danceAt) / 1000 : t, p)
+    else if (a === Anim.floss) {
+      // Both arms swing across, one in front and one behind, hips the other way
+      const side = s(t * 6)
+      const fb = s(t * 12)
+      p = [-0.5 * fb, 0.5 * fb, 0.3 + side * 0.55, -0.3 + side * 0.55, 0, 0, Math.abs(fb) * 0.03, -side * 0.3, 0, 0, side * 0.08, 0.06, 0]
+    } else if (a === Anim.pony) {
+      // Hands crossed on the reins, a gallop on the spot
+      const b = s(t * 10)
+      p = [-1.3 + b * 0.15, -1.3 + b * 0.15, -0.35, 0.35, s(t * 5) * 0.45, -s(t * 5) * 0.45, Math.abs(b) * 0.09, s(t * 2.5) * 0.25, 0.1 + b * 0.08, 0, 0, 0.14, 0.1]
+    } else if (a === Anim.airGuitar) p = [-0.95, -0.75 + s(t * 15) * 0.32, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.05, s(t * 2) * 0.3, 0.25 + s(t * 8) * 0.22, 0, s(t * 4) * 0.1, 0.12, 0.15]
     else if (a === Anim.strum) p = [-0.95 + s(t * 1.3) * 0.05, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12, 0, s(t * 4) * 0.08]
     else if (a === Anim.hug) p = [-1.3, -1.3, -0.62, 0.62, 0, 0, 0, s(t * 2.4) * 0.25, 0.12, 0, s(t * 2.4) * 0.12, 0, 0.04]
     else if (a === Anim.offer) p = [0.05, -1.45, 0.08, 0.05, 0, 0, 0, 0, 0.14, 0, 0.06, 0, 0.12]

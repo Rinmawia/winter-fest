@@ -58,7 +58,7 @@ export function Hud() {
             <button className="icon-btn" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
             <PlayerMenu coins={coins} />
             {roster && <Roster />}
-            {emotes && !touch && <div className="emotes panel">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
+            {emotes && !touch && <div className="emotes panel">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
           </nav>
         </>
       )}
@@ -69,7 +69,7 @@ export function Hud() {
       <Splats />
       <Crosshair />
       {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><PhoneButton /></div>}
-      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button></div>}
+      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />

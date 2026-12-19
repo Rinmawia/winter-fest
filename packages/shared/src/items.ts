@@ -66,7 +66,12 @@ export const keepsCopy = (i: ItemId) => STARTER_ITEMS.includes(i)
 export const isItem = (x: unknown): x is ItemId => typeof x === 'string' && Object.hasOwn(ITEMS, x)
 
 /** Emotes sold in the store, kept in `owned` as emote.id. */
-export const PAID_EMOTES = { otb: { name: 'OTB dance', price: 350, hint: 'The boy band OTB\'s own routine, from their stage show.' } } as const
+export const PAID_EMOTES = {
+  otb: { name: 'OTB dance', price: 350, hint: 'The boy band OTB\'s own routine, with their track for everyone near you.' },
+  floss: { name: 'Floss', price: 200, hint: 'Swing both arms side to side, hips the other way.' },
+  pony: { name: 'Pony ride', price: 250, hint: 'Hold the reins and gallop on the spot.' },
+  airGuitar: { name: 'Air guitar', price: 200, hint: 'Shred a guitar that is not there, head banging included.' },
+} as const
 export type PaidEmote = keyof typeof PAID_EMOTES
 export const emoteKey = (id: PaidEmote) => `emote.${id}`
 const emoteOf = (key: string): PaidEmote | undefined => (key.startsWith('emote.') && Object.hasOwn(PAID_EMOTES, key.slice(6)) ? (key.slice(6) as PaidEmote) : undefined)

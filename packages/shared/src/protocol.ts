@@ -19,17 +19,19 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** Selfie poses with the free hand: a heart over the head, a finger heart, a Korean V under the chin, a hand in the hair. */
   heart: 27, fingerHeart: 28, kpeace: 29, hairTouch: 30,
   /** The OTB boy band's dance, from motion capture. Their stage show, and an emote you can buy. */
-  otb: 31 } as const
+  otb: 31,
+  /** More emotes from the store. Codes go up to 63. */
+  floss: 32, pony: 33, airGuitar: 34 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.otb
+export const ANIM_MAX = Anim.airGuitar
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
   { code: Anim.heart, name: 'Heart' }, { code: Anim.fingerHeart, name: 'Finger heart' }, { code: Anim.kpeace, name: 'Korean V' }, { code: Anim.hairTouch, name: 'Hair touch' },
 ]
-export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb]
+export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb, Anim.floss, Anim.pony, Anim.airGuitar]
 
 /** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */
 export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as const
@@ -86,7 +88,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
-export const PROTOCOL = 5
+export const PROTOCOL = 6
 
 export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
