@@ -1,7 +1,7 @@
 import { BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, hill, inArena, inWorld, solidAt, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { myEmotes, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
-import { setMaster } from '../lib/audio.ts'
+import { setMaster, setStageVolume } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { ents, me } from '../lib/runtime.ts'
@@ -450,6 +450,7 @@ function Pick<T extends string>({ label, all, now, pick, name }: { label: string
 }
 function Settings() {
   const volume = useStore((s) => s.volume)
+  const stageVolume = useStore((s) => s.stageVolume)
   const level = useStore((s) => s.level)
   const quality = useStore((s) => s.quality)
   const ui = useStore((s) => s.ui)
@@ -471,6 +472,9 @@ function Settings() {
         <label className="toggle"><span><b>Color names for contacts</b><small>People you saved get a colorful name. Everyone else stays white.</small></span><input type="checkbox" checked={colorContacts} onChange={(e) => { set({ colorContacts: e.target.checked }); saveLocal('colorContacts', e.target.checked) }} /></label>
         <label className="field"><span>Volume {volume}%</span>
           <input type="range" min={0} max={100} value={volume} onChange={(e) => { const v = Number(e.target.value); set({ volume: v }); setMaster(v); saveLocal('volume', v) }} />
+        </label>
+        <label className="field"><span>Stage sound {stageVolume}%</span>
+          <input type="range" min={0} max={100} value={stageVolume} onChange={(e) => { const v = Number(e.target.value); set({ stageVolume: v }); setStageVolume(v); saveLocal('stageVolume', v) }} />
         </label>
         <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui2', v) }} name={(v) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))} />
         <Pick label="Graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />

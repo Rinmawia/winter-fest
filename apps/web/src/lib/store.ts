@@ -164,6 +164,8 @@ interface State {
   /** Gel on your own screen. */
   splats: { key: number; x: number; y: number; size: number; color: string }[]
   volume: number
+  /** The stage on its own: the stream and the shows, on top of the main volume. */
+  stageVolume: number
   /** What was picked in settings. `quality` is what is drawn. */
   level: Level
   quality: Quality
@@ -207,7 +209,7 @@ export const useStore = create<State>(() => ({
   phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, fireworks: 0, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
-  volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
+  volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,
 }))
 /** Is this player saved to my contacts? */

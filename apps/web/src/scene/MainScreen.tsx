@@ -283,7 +283,7 @@ export function MainScreen() {
     acc.current += dt
     if (acc.current < 0.2 || !player?.setVolume) return
     acc.current = 0
-    const gain = streamGain(me.pos.x, me.pos.z) * (get().volume / 100)
+    const gain = streamGain(me.pos.x, me.pos.z) * (get().volume / 100) * (get().stageVolume / 100)
     const v = Math.round(gain * 100)
     if (v === applied) return
     if (isIOS) {

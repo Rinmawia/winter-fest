@@ -10,6 +10,8 @@ import { get } from './store.ts'
  */
 let ctx: AudioContext | null = null
 let master: GainNode
+/** Stage sound (the shows' music) goes through here, for its own volume setting. */
+let stage: GainNode
 let crowd: GainNode
 let noise: AudioBuffer
 
@@ -19,6 +21,9 @@ export function startAudio() {
   master = ctx.createGain()
   master.connect(ctx.destination)
   setMaster(get().volume)
+  stage = ctx.createGain()
+  stage.connect(master)
+  setStageVolume(get().stageVolume)
 
   noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
   const d = noise.getChannelData(0)
@@ -43,6 +48,9 @@ export function startAudio() {
 
 export function setMaster(v: number) {
   if (ctx) master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05)
+}
+export function setStageVolume(v: number) {
+  if (ctx) stage.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05)
 }
 
 function panner(x: number, y: number, z: number, ref = 5) {
