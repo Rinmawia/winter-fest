@@ -27,6 +27,10 @@ function watch({ sb }: typeof import('../portal/sb.ts')) {
     if (was !== undefined && was !== now) {
       if (!now) forget()
       reconnect()
+    } else if (was === undefined && now && get().phase === 'play' && get().conn === 'online' && !get().account) {
+      // The account form can finish signing up before this lazy listener is installed.
+      // If we are already online as a guest, reconnect so its current avatar transfers to the new ID.
+      reconnect()
     }
     was = now
   })
