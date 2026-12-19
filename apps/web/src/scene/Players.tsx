@@ -245,12 +245,12 @@ function Simulation() {
       }
       b.ry = a.ry
     }
-    const now = serverNow()
+    const clock = serverNow()
     dancers.clear()
     for (const e of [me, ...ents.values()]) {
       // The OTB dance runs from the moment it began, so its moves and its music stay together
       if (e.anim === Anim.otb) {
-        if (e.pose.anim !== Anim.otb || !e.pose.danceAt) e.pose.danceAt = now
+        if (e.pose.anim !== Anim.otb || !e.pose.danceAt) e.pose.danceAt = clock
         if (!blocked.includes(e.id) && !gone.includes(e.id)) dancers.set(e.id, { pos: e.pos, since: e.pose.danceAt })
       } else e.pose.danceAt = 0
       e.pose.anim = e.anim
@@ -273,7 +273,7 @@ function Simulation() {
     if (myId) sendMove(performance.now())
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw))
     updateListener(me.pos, fwd)
-    otbMusic(dancers, me.pos, now)
+    otbMusic(dancers, me.pos, clock)
   }, -3)
   return null
 }
