@@ -1,11 +1,21 @@
-import { ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf } from '@winter-fest/shared'
-import { useEffect, useState } from 'react'
-import { ammoLeft, armWith, inMatch, magFull, myLoadout, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
+import { cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf } from '@winter-fest/shared'
+import { useEffect, useMemo, useState } from 'react'
+import { ammoLeft, armWith, inMatch, magFull, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { send } from '../lib/net.ts'
 import { unlock } from '../lib/shop.ts'
 import { set, useStore } from '../lib/store.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
+
+/**
+ * The loadout for drawing. Built from the stored loadout and what is owned, and kept the same object until
+ * one of them changes: a selector that builds a new object each time makes React redraw forever.
+ */
+export function useLoadout() {
+  const loadout = useStore((s) => s.loadout)
+  const owned = useStore((s) => s.owned)
+  return useMemo(() => cleanLoadout(loadout, owned), [loadout, owned])
+}
 
 const GUNS = Object.keys(BLASTERS) as ItemId[]
 const BLADES = Object.keys(MELEE) as ItemId[]
@@ -43,7 +53,7 @@ function useSure() {
  */
 export function Armory() {
   const owned = useStore((s) => s.owned)
-  const l = useStore((s) => myLoadout(s))
+  const l = useLoadout()
   const buy = useSure()
   const has = (k: string) => !ITEM_PRICE[k as ItemId] || owned.includes(k)
   const hasAtt = (a: AttachmentId) => owned.includes(attachmentKey(a))
@@ -123,7 +133,7 @@ export function ArmsApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNod
 
 /** Bottom of the screen in arm mode: primary with its magazine, and the melee weapon. Tap one to switch. */
 export function ArmsBar() {
-  const l = useStore((s) => myLoadout(s))
+  const l = useLoadout()
   const slot = useStore((s) => s.slot)
   const touch = useStore((s) => s.touch)
   const ammo = useStore((s) => ammoLeft(l.primary, s))
@@ -177,7 +187,7 @@ export function ReloadButton() {
 }
 export function SwapButton() {
   const slot = useStore((s) => s.slot)
-  const l = useStore((s) => myLoadout(s))
+  const l = useLoadout()
   return <button className="round small" aria-label="Switch weapon" onClick={nextGun}><ItemIcon item={slot === 'primary' ? l.secondary : l.primary} size={26} /></button>
 }
 
