@@ -1,4 +1,4 @@
-import { BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, inArena, teamOf } from '@winter-fest/shared'
+import { BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, hill, inArena, inWorld, solidAt, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { myEmotes, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster } from '../lib/audio.ts'
@@ -204,142 +204,198 @@ const AREA_SPOTS = [
 
 /** What the map covers: the whole ground and the back yard behind the stage. */
 const MAP = { ...GROUND, z0: BACKYARD.z0 }
+/** Map labels, in world metres, with how far you must zoom in before the small ones show (pixels per metre). */
+const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[] = [
+  { t: 'Stage', x: 0, z: -2.6, big: true }, { t: 'Fan pit', x: 0, z: 30, big: true }, { t: 'Wishing tree', x: TREE.x, z: 76.5 }, { t: 'Photobooth', x: -13.6, z: 69 },
+  { t: 'Arcade', x: 21, z: 74 }, { t: 'Store', x: 39, z: 65.5 }, { t: 'Entrance', x: 0, z: 56 }, { t: 'Ngei Ngei Park', x: (PARK.x0 + PARK.x1) / 2, z: 26, big: true },
+  { t: 'Open gym', x: -82, z: 41, min: 2.2 }, { t: 'Fountain', x: -74, z: 76 }, { t: 'Carnival games', x: -130, z: 4 }, { t: 'Shops', x: (SHOPS.x0 + SHOPS.x1) / 2, z: (SHOPS.z0 + SHOPS.z1) / 2, min: 2.2 },
+  { t: 'Ferris wheel', x: FERRIS.x, z: FERRIS.z + 14 }, { t: 'Kids', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2, min: 2.2 }, { t: 'Roller coaster', x: -130, z: 68 },
+  { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
+  { t: 'Cosmos garden', x: -19, z: -16.4 }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
+]
+/** A name for any spot: the area it is in, else the nearest label. */
+function placeName(x: number, z: number): string {
+  const a = AREA_SPOTS.find((s) => x > s.rect.x0 && x < s.rect.x1 && z > s.rect.z0 && z < s.rect.z1)
+  if (a) return a.name
+  let best = LABELS[0]
+  for (const l of LABELS) if (Math.hypot(l.x - x, l.z - z) < Math.hypot(best.x - x, best.z - z)) best = l
+  return `Near ${best.t}`
+}
+/** The closest spot you can stand on: inside the fest, not inside a building, never the arena. */
+function standAt(x: number, z: number): { x: number; z: number } | null {
+  const ok = (a: number, b: number) => inWorld(a, b) && !inArena(b) && !solidAt(a, hill(a) + 0.6, b)
+  if (ok(x, z)) return { x, z }
+  for (let r = 1; r <= 8; r++) for (let i = 0; i < 16; i++) {
+    const a = x + Math.cos((i / 16) * Math.PI * 2) * r
+    const b = z + Math.sin((i / 16) * Math.PI * 2) * r
+    if (ok(a, b)) return { x: a, z: b }
+  }
+  return null
+}
 
+/**
+ * The whole fest on the phone's full screen. Drag to look around, pinch, scroll or use the buttons to
+ * zoom (it glides to the new zoom), and tap anywhere you can stand to teleport there.
+ */
 function MapApp() {
   const ref = useRef<HTMLCanvasElement>(null)
-  const view = useRef({ k: 1, x: 0, y: 0 })
+  const ctl = useRef<{ zoom: (f: number) => void; fit: () => void; findMe: () => void } | null>(null)
   const [pick, setPick] = useState<{ name: string; x: number; z: number } | null>(null)
+  const pickRef = useRef(pick)
+  pickRef.current = pick
   useEffect(() => {
     const c = ref.current!
-    const k = 6
-    const m = 14
-    c.width = (MAP.x1 - MAP.x0) * k + m * 2
-    c.height = (MAP.z1 - MAP.z0) * k + m * 2
     const g = c.getContext('2d')!
-    const X = (v: number) => (v - MAP.x0) * k + m
-    const Z = (v: number) => (v - MAP.z0) * k + m
-    const dot = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill() }
-    const box = (x0: number, z0: number, x1: number, z1: number, f: string, r = 8) => { g.fillStyle = f; g.beginPath(); g.roundRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k, r); g.fill() }
-    const label = (t: string, x: number, z: number, size = 30) => { g.fillStyle = '#f6f5f5'; g.font = `600 ${size}px "Inter Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, X(x), Z(z)) }
+    // The view: the world point at the middle of the screen, and pixels per metre. `to` is where it glides.
+    const v = { cx: (MAP.x0 + MAP.x1) / 2, cz: (MAP.z0 + MAP.z1) / 2, s: 1 }
+    const to = { ...v }
+    let W = 1
+    let H = 1
+    const fitScale = () => Math.min(W / (MAP.x1 - MAP.x0), H / (MAP.z1 - MAP.z0)) * 0.96
+    const clampView = (o: typeof v) => {
+      o.s = Math.max(fitScale() * 0.8, Math.min(14, o.s))
+      o.cx = Math.max(MAP.x0, Math.min(MAP.x1, o.cx))
+      o.cz = Math.max(MAP.z0, Math.min(MAP.z1, o.cz))
+    }
+    const size = () => {
+      const r = c.getBoundingClientRect()
+      const first = W === 1
+      W = Math.max(1, r.width)
+      H = Math.max(1, r.height)
+      c.width = Math.round(W * devicePixelRatio)
+      c.height = Math.round(H * devicePixelRatio)
+      if (first) { v.s = to.s = fitScale() }
+    }
+    size()
+    const ro = new ResizeObserver(size)
+    ro.observe(c)
+    const SX = (x: number) => (x - v.cx) * v.s + W / 2
+    const SZ = (z: number) => (z - v.cz) * v.s + H / 2
+    const worldAt = (px: number, py: number) => ({ x: (px - W / 2) / v.s + v.cx, z: (py - H / 2) / v.s + v.cz })
+    const box = (x0: number, z0: number, x1: number, z1: number, f: string, r = 1.3) => { g.fillStyle = f; g.beginPath(); g.roundRect(SX(x0), SZ(z0), (x1 - x0) * v.s, (z1 - z0) * v.s, Math.min(r * v.s, 40)); g.fill() }
+    const disc = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(SX(x), SZ(z), r, 0, 7); g.fill() }
     const draw = () => {
-      const v = view.current
-      g.setTransform(1, 0, 0, 1, 0, 0)
-      g.clearRect(0, 0, c.width, c.height)
-      g.setTransform(v.k, 0, 0, v.k, v.x, v.y)
-      box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 36)
-      // The back yard behind the stage: restrooms, cosmos fields and the zip line landings
-      box(BACKYARD.x0, BACKYARD.z0, BACKYARD.x1, BACKYARD.z1 + 1, '#1d4a3c', 12)
-      box(RESTROOMS.x0, RESTROOMS.z0, RESTROOMS.x1, RESTROOMS.z1, '#3f6fd8', 6)
-      for (const f of COSMOS) box(f.x0, f.z0, f.x1, f.z1, '#c86f9c', 6)
-      box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 12)
+      g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
+      g.fillStyle = '#0c2a23'
+      g.fillRect(0, 0, W, H)
+      box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 6)
+      box(BACKYARD.x0, BACKYARD.z0, BACKYARD.x1, BACKYARD.z1 + 1, '#1d4a3c', 2)
+      box(RESTROOMS.x0, RESTROOMS.z0, RESTROOMS.x1, RESTROOMS.z1, '#3f6fd8')
+      for (const f of COSMOS) box(f.x0, f.z0, f.x1, f.z1, '#c86f9c')
+      box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 2)
       box(-STAGE.x, STAGE.back, STAGE.x, STAGE.front, '#c83313')
-      box(-CATWALK.x, STAGE.front, CATWALK.x, RAMP.z1, '#c83313', 4)
+      box(-CATWALK.x, STAGE.front, CATWALK.x, RAMP.z1, '#c83313', 0.6)
       box(PHOTO.x0, PHOTO.z0, PHOTO.x1, PHOTO.z1, '#2f7a66')
       box(ARCADE.x0, ARCADE.z0, ARCADE.x1, ARCADE.z1, '#4a3a8a')
-      for (const s of STALLS) box(s.x - 2.6, s.z - 2.6, s.x + 2.6, s.z + 2.6, '#f6ead2', 6)
-      for (const s of BOOTHS) box(s.x - 2.8, s.z - 2.8, s.x + 2.8, s.z + 2.8, '#f2bf2f', 6)
-      dot(TREE.x, TREE.z, 34, '#4fc06a')
-      // The park: a darker wood with paths and clearings
+      for (const st of STALLS) box(st.x - 2.6, st.z - 2.6, st.x + 2.6, st.z + 2.6, '#f6ead2')
+      for (const b of BOOTHS) box(b.x - 2.8, b.z - 2.8, b.x + 2.8, b.z + 2.8, '#f2bf2f')
+      disc(TREE.x, TREE.z, 5.7 * v.s, '#4fc06a')
       box(PARK.x0, PARK.z0, PARK.x1, PARK.z1, '#0f3a30', 0)
-      g.strokeStyle = '#a8a294'
-      g.lineWidth = PATH_W * k
-      g.lineCap = 'round'
-      for (const line of PATHS) { g.beginPath(); line.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke() }
-      for (const cl of CLEARINGS) dot(cl.x, cl.z, cl.r * k, '#2c6a55')
-      // The carnival
+      g.strokeStyle = '#a8a294'; g.lineWidth = PATH_W * v.s; g.lineCap = 'round'
+      for (const line of PATHS) { g.beginPath(); line.forEach(([x, z], i) => (i ? g.lineTo(SX(x), SZ(z)) : g.moveTo(SX(x), SZ(z)))); g.stroke() }
+      for (const cl of CLEARINGS) disc(cl.x, cl.z, cl.r * v.s, '#2c6a55')
       box(CARNIVAL.x0, CARNIVAL.z0, CARNIVAL.x1, CARNIVAL.z1, '#3a2a4a', 0)
-      for (const b of GAME_BOOTHS) box(b.x - 3.6, b.z - 2.6, b.x + 3.6, b.z + 2.6, '#ff5d8f', 6)
+      for (const b of GAME_BOOTHS) box(b.x - 3.6, b.z - 2.6, b.x + 3.6, b.z + 2.6, '#ff5d8f')
       box(SHOPS.x0, SHOPS.z0, SHOPS.x1, SHOPS.z1, '#c8417a')
       box(KIDS.x0, KIDS.z0, KIDS.x1, KIDS.z1, '#2f8f5f')
-      g.strokeStyle = '#8a3b6b'; g.lineWidth = 10
-      g.beginPath(); g.moveTo(X(FERRIS.x), Z(FERRIS.z - FERRIS.r)); g.lineTo(X(FERRIS.x), Z(FERRIS.z + FERRIS.r)); g.stroke()
+      g.strokeStyle = '#8a3b6b'; g.lineWidth = Math.max(2, 1.7 * v.s)
+      g.beginPath(); g.moveTo(SX(FERRIS.x), SZ(FERRIS.z - FERRIS.r)); g.lineTo(SX(FERRIS.x), SZ(FERRIS.z + FERRIS.r)); g.stroke()
       box(-153.5, 58.4, -106, 79.5, '#2c4f7a')
-      g.strokeStyle = '#c98bff'; g.lineWidth = 5; g.setLineDash([14, 10])
-      for (const l of ZIP.lines) { g.beginPath(); g.moveTo(X(ZIP.x), Z(ZIP.z)); g.lineTo(X(l.x), Z(l.z)); g.stroke() }
+      g.strokeStyle = '#c98bff'; g.lineWidth = 2; g.setLineDash([6, 5])
+      for (const l of ZIP.lines) { g.beginPath(); g.moveTo(SX(ZIP.x), SZ(ZIP.z)); g.lineTo(SX(l.x), SZ(l.z)); g.stroke() }
       g.setLineDash([])
-      dot(ZIP.x, ZIP.z, 14, '#c98bff')
-      for (const l of ZIP.lines) dot(l.x, l.z, 12, '#c98bff')
-      label('Stage', 0, -2.6); label('Pit', 0, 30, 34); label('Wishes', TREE.x, 76.5, 26); label('Photobooth', -13.6, 69); label('Arcade', 21, 74); label('Store', 39, 65.5, 26); label('Entrance', 0, 56, 26)
-      label('Ngei Ngei Park', (PARK.x0 + PARK.x1) / 2, 26, 32); label('Open gym', -82, 41, 24); label('Fountain', -74, 76, 24)
-      label('Games', -130, 4, 28); label('Shops', (SHOPS.x0 + SHOPS.x1) / 2, (SHOPS.z0 + SHOPS.z1) / 2, 24); label('Ferris wheel', FERRIS.x, FERRIS.z + 14, 24); label('Kids', (KIDS.x0 + KIDS.x1) / 2, (KIDS.z0 + KIDS.z1) / 2, 26); label('Roller coaster', -130, 68, 28); label('Station', COASTER.station.x, COASTER.station.z - 3, 20)
-      label('Restrooms', (RESTROOMS.x0 + RESTROOMS.x1) / 2, (RESTROOMS.z0 + RESTROOMS.z1) / 2, 20); label('Cosmos garden', -19, -16.4, 24); label('Zip line', ZIP.x, ZIP.z - 5, 22)
+      // Labels stay the same size whatever the zoom; the small ones wait until you zoom in
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      for (const l of LABELS) {
+        if (l.min && v.s < l.min) continue
+        g.font = `${l.big ? 700 : 600} ${l.big ? 13 : 11}px "Inter Variable", sans-serif`
+        g.lineWidth = 3; g.strokeStyle = '#0b211bcc'; g.strokeText(l.t, SX(l.x), SZ(l.z)); g.fillStyle = '#f6f5f5'; g.fillText(l.t, SX(l.x), SZ(l.z))
+      }
       const s = get()
       for (const e of ents.values()) {
         if (inArena(e.pos.z)) continue
         const tag = s.players[e.id]?.tag
-        dot(e.pos.x, e.pos.z, 5, tag && isContact(s, tag) ? hueOf(tag) : '#bfe6d8')
+        disc(e.pos.x, e.pos.z, 2.6, tag && isContact(s, tag) ? hueOf(tag) : '#bfe6d8')
       }
-      dot(me.pos.x, me.pos.z, 14, '#ffffff')
-      dot(me.pos.x, me.pos.z, 9, '#c83313')
+      const p = pickRef.current
+      if (p) { disc(p.x, p.z, 9, '#f2bf2f55'); disc(p.x, p.z, 4.5, '#f2bf2f') }
+      disc(me.pos.x, me.pos.z, 7, '#ffffff')
+      disc(me.pos.x, me.pos.z, 4.5, '#c83313')
     }
-    draw()
-    const t = setInterval(draw, 250)
-    // Zoom with the wheel, pan by dragging, teleport with a tap
-    const v = view.current
-    const at = (e: { clientX: number; clientY: number }) => {
-      const r = c.getBoundingClientRect()
-      return { px: e.clientX - r.left, py: e.clientY - r.top }
+    let raf = 0
+    const loop = () => {
+      // Glide towards the target view, so zooming is smooth
+      const k = 0.22
+      v.s += (to.s - v.s) * k; v.cx += (to.cx - v.cx) * k; v.cz += (to.cz - v.cz) * k
+      draw()
+      raf = requestAnimationFrame(loop)
     }
-    const zoomAt = (px: number, py: number, f: number) => {
-      const nk = Math.max(0.5, Math.min(3, v.k * f))
-      v.x = px - ((px - v.x) * nk) / v.k
-      v.y = py - ((py - v.y) * nk) / v.k
-      v.k = nk
+    raf = requestAnimationFrame(loop)
+    /** Zoom by `f` around a screen point, keeping the world under it in place. */
+    const zoomAt = (px: number, py: number, f: number, now = false) => {
+      const w = { x: (px - W / 2) / to.s + to.cx, z: (py - H / 2) / to.s + to.cz }
+      to.s *= f
+      clampView(to)
+      to.cx = w.x - (px - W / 2) / to.s
+      to.cz = w.z - (py - H / 2) / to.s
+      clampView(to)
+      if (now) Object.assign(v, to)
     }
-    const wheel = (e: WheelEvent) => { e.preventDefault(); const { px, py } = at(e); zoomAt(px, py, e.deltaY < 0 ? 1.15 : 1 / 1.15) }
+    ctl.current = {
+      zoom: (f) => zoomAt(W / 2, H / 2, f),
+      fit: () => { to.s = fitScale(); to.cx = (MAP.x0 + MAP.x1) / 2; to.cz = (MAP.z0 + MAP.z1) / 2 },
+      findMe: () => { to.cx = me.pos.x; to.cz = me.pos.z; to.s = Math.max(to.s, 4); clampView(to) },
+    }
+    const at = (e: { clientX: number; clientY: number }) => { const r = c.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top } }
+    const wheel = (e: WheelEvent) => { e.preventDefault(); const { px, py } = at(e); zoomAt(px, py, Math.exp(-e.deltaY * 0.0022)) }
     c.addEventListener('wheel', wheel, { passive: false })
-    let down = 0
-    let last: { px: number; py: number } | null = null
-    let moved = false
     const pointers = new Map<number, { px: number; py: number }>()
+    let moved = 0
+    let pinch = 0
     const downAt = (e: PointerEvent) => {
-      const { px, py } = at(e)
       c.setPointerCapture(e.pointerId)
-      pointers.set(e.pointerId, { px, py })
-      down++
-      last = { px, py }
-      moved = false
-      // Two fingers pinch to zoom
-      if (pointers.size === 2) {
-        const [a, b] = [...pointers.values()]
-        const d0 = Math.hypot(a.px - b.px, a.py - b.py)
-        c.dataset.pinch = String(d0)
-      }
+      pointers.set(e.pointerId, at(e))
+      if (pointers.size === 1) moved = 0
+      if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.px - b.px, a.py - b.py) }
     }
     const moveAt = (e: PointerEvent) => {
-      const { px, py } = at(e)
-      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { px, py })
-      if (down === 1 && last) {
-        v.x += px - last.px
-        v.y += py - last.py
-        moved = moved || Math.hypot(px - last.px, py - last.py) > 4
-        last = { px, py }
+      const last = pointers.get(e.pointerId)
+      if (!last) return
+      const now = at(e)
+      pointers.set(e.pointerId, now)
+      if (pointers.size === 1) {
+        // Dragging moves the map right away, no glide
+        to.cx -= (now.px - last.px) / to.s; to.cz -= (now.py - last.py) / to.s
+        clampView(to)
+        v.cx = to.cx; v.cz = to.cz
+        moved += Math.hypot(now.px - last.px, now.py - last.py)
       } else if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
         const d = Math.hypot(a.px - b.px, a.py - b.py)
-        const d0 = Number(c.dataset.pinch || d)
-        zoomAt((a.px + b.px) / 2, (a.py + b.py) / 2, d / d0)
-        c.dataset.pinch = String(d)
+        if (pinch) zoomAt((a.px + b.px) / 2, (a.py + b.py) / 2, d / pinch, true)
+        pinch = d
+        moved = 99
       }
     }
     const upAt = (e: PointerEvent) => {
+      const was = pointers.size
       pointers.delete(e.pointerId)
-      down = Math.max(0, down - 1)
-      last = null
-      if (moved || down > 0 || pointers.size) return
+      if (pointers.size < 2) pinch = 0
+      if (was !== 1 || moved > 6) return
       const { px, py } = at(e)
-      // From screen pixels, through the view, back to world metres
-      const wx = (px - v.x) / v.k / k + MAP.x0 - m / k
-      const wz = (py - v.y) / v.k / k + MAP.z0 - m / k
-      const spot = AREA_SPOTS.find((a) => wx > a.rect.x0 && wx < a.rect.x1 && wz > a.rect.z0 && wz < a.rect.z1)
-      setPick(spot ? { name: spot.name, x: spot.x, z: spot.z } : null)
+      const w = worldAt(px, py)
+      const spot = standAt(w.x, w.z)
+      if (!spot) { setPick(null); return toast('You cannot go there. Tap somewhere inside the fest.') }
+      setPick({ name: placeName(spot.x, spot.z), ...spot })
     }
     c.addEventListener('pointerdown', downAt)
     c.addEventListener('pointermove', moveAt)
     c.addEventListener('pointerup', upAt)
     c.addEventListener('pointercancel', upAt)
     return () => {
-      clearInterval(t)
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      ctl.current = null
       c.removeEventListener('wheel', wheel)
       c.removeEventListener('pointerdown', downAt)
       c.removeEventListener('pointermove', moveAt)
@@ -356,22 +412,29 @@ function MapApp() {
     }
     hopOff()
     follow(null)
-    me.pos.set(pick.x, 0, pick.z)
+    me.pos.set(pick.x, hill(pick.x), pick.z)
     set({ phone: null })
     toast(`Teleported to ${pick.name}`)
   }
   return (
     <>
       <Bar title="Map" />
-      <canvas ref={ref} className="map" />
-      {pick && (
-        <div className="map-go" role="dialog" aria-label="Teleport">
-          <span>{pick.name}</span>
-          <button className="btn primary" onClick={go}>Teleport</button>
-          <button className="btn" aria-label="Cancel" onClick={() => setPick(null)}><Icon n="close" /></button>
+      <div className="map-wrap">
+        <canvas ref={ref} className="map" aria-label="Map of the fest. Tap a spot to teleport." />
+        <div className="map-tools" role="group" aria-label="Map controls">
+          <button className="map-btn" aria-label="Zoom in" onClick={() => ctl.current?.zoom(1.6)}>+</button>
+          <button className="map-btn" aria-label="Zoom out" onClick={() => ctl.current?.zoom(1 / 1.6)}>−</button>
+          <button className="map-btn" aria-label="Show where I am" onClick={() => ctl.current?.findMe()}><Icon n="user" size={18} /></button>
+          <button className="map-btn" aria-label="Show the whole fest" onClick={() => ctl.current?.fit()}><Icon n="map" size={18} /></button>
         </div>
-      )}
-      <p className="hint">You are the red dot. Colored dots are your contacts. Pinch or scroll to zoom, drag to look around, and tap a place to teleport there.</p>
+        {pick ? (
+          <div className="map-go" role="dialog" aria-label="Teleport">
+            <span>{pick.name}</span>
+            <button className="btn primary" onClick={go}>Teleport</button>
+            <button className="btn icon" aria-label="Cancel" onClick={() => setPick(null)}><Icon n="close" /></button>
+          </div>
+        ) : <p className="map-hint">Tap anywhere to teleport. Pinch or scroll to zoom.</p>}
+      </div>
     </>
   )
 }
