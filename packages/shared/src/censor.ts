@@ -9,8 +9,15 @@ export const BLOCKED = [
   'dick', 'dickhead', 'cock', 'cocksucker', 'pussy', 'cunt', 'twat', 'wanker', 'prick', 'slut', 'whore', 'hoe', 'porn', 'penis', 'vagina', 'boob', 'boobs', 'tits',
   'cum', 'jizz', 'dildo', 'blowjob', 'rape', 'rapist', 'nigger', 'nigga', 'faggot', 'fag', 'retard', 'retarded', 'tranny', 'kike', 'chink', 'spic', 'paki', 'kys',
   'chutiya', 'bhenchod', 'behenchod', 'madarchod', 'gandu', 'randi', 'bhosdike',
+  'zawnga', 'chhu', 'zanga', 'zang', 'chhui', 'chhu uih', 'zaga', 'zwnga', 'zonga', 'zoga',
+  'tilte', 'nei lian', 'hurherh', 'huri', 'hura', 'dep dep',
 ]
 const set = new Set(BLOCKED)
+const PHRASES = BLOCKED.filter((word) => /\s/.test(word))
+const phrasePattern = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${PHRASES.map((phrase) => phrase.split(/\s+/u).join('[\\s._-]+')).join('|')})(?![\\p{L}\\p{N}])`,
+  'giu',
+)
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i', '|': 'i' }
 const SUFFIXES = ['', 's', 'es', 'ed', 'er', 'ers', 'ing', 'in', 'y']
 
@@ -31,6 +38,7 @@ function isBad(token: string): boolean {
 export function censor(text: string): string {
   const mask = (s: string) => s.replace(/[^\s]/g, '*')
   return text
+    .replace(phrasePattern, mask)
     // f u c k / f.u.c.k / f-u-c-k
     .replace(/(?<![\p{L}\p{N}])(?:[\p{L}\p{N}@$][\s._-]+){2,}[\p{L}\p{N}@$](?![\p{L}\p{N}])/gu, (m) => (isBad(m.replace(/[\s._-]+/g, '')) ? mask(m) : m))
     .replace(/[\p{L}\p{N}\p{M}@$!|*]+/gu, (m) => (isBad(m) ? '*'.repeat(m.length) : m))
