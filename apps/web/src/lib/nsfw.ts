@@ -5,10 +5,10 @@ import { toast } from './store.ts'
  * time a photo is checked, so the game stays light until someone takes a picture.
  */
 
-/** Combined score above which a photo is blocked. */
-export const NSFW_BLOCK = 0.7
-/** The classes that count against a photo. */
-const BAD = ['Porn', 'Hentai', 'Sexy']
+/** A photo must be classified this confidently as porn before it is blocked. */
+export const NSFW_BLOCK = 0.9
+/** Hentai is an explicit illustration class, so only block exceptionally clear cases. */
+const BLOCK_THRESHOLDS: Record<string, number> = { Porn: NSFW_BLOCK, Hentai: 0.98 }
 
 type Model = Awaited<ReturnType<typeof import('nsfwjs/core').load>>
 
@@ -35,8 +35,12 @@ export async function scanImage(src: HTMLCanvasElement | HTMLImageElement | stri
       : src
     const out = await Promise.race([m.classify(img, 3), new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))])
     if (!out) return true
-    const score = out.reduce((n, c) => n + (BAD.includes(c.className) ? c.probability : 0), 0)
-    return score < NSFW_BLOCK
+    // Do not add scores together or block the broad "Sexy" class: clothed portraits and
+    // close-up photos commonly score there without showing nudity.
+    return !out.some((c) => {
+      const threshold = BLOCK_THRESHOLDS[c.className]
+      return threshold !== undefined && c.probability >= threshold
+    })
   } catch (e) {
     console.warn('nsfw scan failed', e)
     return true
