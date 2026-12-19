@@ -2,7 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, DANCES, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { type Pose, cam, selfieHold } from '../lib/runtime.ts'
+import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
+import { otbPose } from './otbDance.ts'
 import { useStore } from '../lib/store.ts'
 import { shade } from './clay.ts'
 import { OPEN, SHUT, faceOf } from './face.ts'
@@ -113,6 +114,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     else if (a === Band.sing) p = [-0.4 + s(t * 2) * 0.6, -2.0, 0.4, 0.35, s(t * 3) * 0.1, -s(t * 3) * 0.1, Math.abs(s(t * 3)) * 0.04, s(t * 1.2) * 0.35, -0.1]
     else if (a === Band.keys) p = [-1.25 + s(t * 9) * 0.12, -1.25 + s(t * 7 + 1) * 0.12, -0.1, 0.1, 0, 0, 0, 0, 0.2 + s(t * 4) * 0.1]
 
+    else if (a === Anim.otb) p = otbPose(pose.danceAt ? (serverNow() - pose.danceAt) / 1000 : t, p)
     else if (a === Anim.strum) p = [-0.95 + s(t * 1.3) * 0.05, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12, 0, s(t * 4) * 0.08]
     else if (a === Anim.hug) p = [-1.3, -1.3, -0.62, 0.62, 0, 0, 0, s(t * 2.4) * 0.25, 0.12, 0, s(t * 2.4) * 0.12, 0, 0.04]
     else if (a === Anim.offer) p = [0.05, -1.45, 0.08, 0.05, 0, 0, 0, 0, 0.14, 0, 0.06, 0, 0.12]
@@ -203,6 +205,8 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
     body.current.position.y = ease(body.current.position.y, p[6] + RAISE)
     // A twirl winds the body round and round, so it is unwound to one turn before easing back
     if (a !== Anim.twirl) body.current.rotation.y = Math.atan2(Math.sin(body.current.rotation.y), Math.cos(body.current.rotation.y))
+    // The OTB dance spins whole turns: always ease the short way round to where it is now
+    if (a === Anim.otb) p[7] = body.current.rotation.y + Math.atan2(Math.sin(p[7] - body.current.rotation.y), Math.cos(p[7] - body.current.rotation.y))
     body.current.rotation.y = ease(body.current.rotation.y, p[7])
     head.current.rotation.x = ease(head.current.rotation.x, p[8])
     head.current.rotation.y = ease(head.current.rotation.y, p[9] ?? 0)

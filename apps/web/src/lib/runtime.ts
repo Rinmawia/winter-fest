@@ -25,6 +25,8 @@ export interface Pose {
   anim: number
   hold: ItemId | null
   link: 'carrier' | 'carried' | 'handL' | 'handR' | null
+  /** For a dance everyone sees in step (the OTB show): when it started, on the server's clock. 0 is your own time. */
+  danceAt: number
   /** Holding hands: where in the world the two hands meet, so both arms reach the same spot whatever their sizes. */
   grip: THREE.Vector3 | null
   /** When the arm last threw something. */
@@ -41,7 +43,7 @@ export interface Pose {
   /** When the feet last hit the ground after a jump, for a little squash. */
   land: number
 }
-export const newPose = (anim = 0): Pose => ({ anim, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0 })
+export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0 })
 
 export const ents = new Map<string, Ent>()
 /** The same people by number. */
