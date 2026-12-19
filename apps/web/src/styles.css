@@ -1045,3 +1045,6 @@ input.cap::placeholder { color: #fffb; }
 .spin .pointer { transform-origin: 50% 30%; }
 .wheel-wrap.landed::before { animation: landed .9s ease-out; }
 @keyframes landed { 0% { background: radial-gradient(closest-side, #ffe9a0cc, #ffd76a00); scale: 1.15; } }
+
+/* Under the phone: catches a tap outside it */
+.phone-scrim { position: absolute; inset: 0; z-index: 24; pointer-events: auto; background: transparent; }

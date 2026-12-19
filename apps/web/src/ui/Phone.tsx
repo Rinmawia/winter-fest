@@ -28,6 +28,9 @@ export function Phone() {
   if (app === 'camera' || app === 'edit') return <Camera />
   if (app === 'booth') return <Booth />
   return (
+    <>
+    {/* A tap anywhere outside the phone puts it away */}
+    <div className="phone-scrim" aria-hidden="true" onPointerDown={(e) => { e.preventDefault(); go(null) }} />
     <section className="phone" aria-label="Phone">
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
@@ -36,6 +39,7 @@ export function Phone() {
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
+    </>
   )
 }
 
