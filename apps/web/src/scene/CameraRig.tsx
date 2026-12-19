@@ -162,11 +162,16 @@ export function CameraRig() {
     eye.y += 0.12 * aim.current
     const want = cam.dist + (Math.min(cam.dist, 3.1) - cam.dist) * aim.current
     let free = want
+    // On a gym bar or a carousel horse the eye is inside that thing's own solid: it does not count,
+    // so the camera only stops at a wall it meets after clear air, instead of sitting in your head
+    let clear = !solidAt(eye.x, eye.y, eye.z)
     for (let d = 0.6; d <= want; d += 0.35) {
-      if (solidAt(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d)) {
+      const hit = solidAt(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d)
+      if (hit && clear) {
         free = Math.max(0.6, d - 0.4)
         break
       }
+      if (!hit) clear = true
     }
     // Snap in, ease out
     dist.current = free < dist.current ? free + (dist.current - free) * (aim.current > 0.01 ? Math.exp(-14 * dt) : 0) : dist.current + (free - dist.current) * (1 - Math.exp(-6 * dt))
