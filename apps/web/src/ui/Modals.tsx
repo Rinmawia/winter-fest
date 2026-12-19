@@ -1,11 +1,11 @@
-import { stallFee, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { BLAST, stallFee, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
-import { ents, input, me } from '../lib/runtime.ts'
+import { ents, input, me, serverNow } from '../lib/runtime.ts'
 import { NO_SCORES, set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
 import { Daily, Store, WarDesk } from './Shops.tsx'
@@ -316,11 +316,41 @@ function Arcade({ id }: { id: GameId }) {
         <div className="scores">
           <p className="now">Score <b>{score}</b></p>
           <p className="hint">{HOWTO[id]}</p>
-          <h3>High scores</h3>
-          <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet. Be first!</li>}</ol>
+          {id === BLAST.game ? <BlastBoard top={top} /> : <>
+            <h3>High scores</h3>
+            <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet. Be first!</li>}</ol>
+          </>}
         </div>
       </div>
     </Sheet>
+  )
+}
+
+const hourName = (h: number) => {
+  const d = new Date(h * 3_600_000) // already shifted to India time, so read it as UTC
+  const hr = (x: number) => `${x % 12 || 12}${x < 12 ? 'am' : 'pm'}`
+  return `${d.getUTCDate()} ${d.toLocaleString('en', { month: 'short', timeZone: 'UTC' })}, ${hr(d.getUTCHours())} to ${hr((d.getUTCHours() + 1) % 24)}`
+}
+
+/** Block Blast's board is an hourly challenge: the best signed-in score each hour wins coins, then it starts over. */
+function BlastBoard({ top }: { top: { name: string; score: number }[] }) {
+  const winners = useStore((s) => s.blastWinners)
+  const [now, setNow] = useState(serverNow)
+  useEffect(() => {
+    const t = setInterval(() => setNow(serverNow()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const left = Math.max(0, BLAST.endOf(BLAST.hourOf(now)) - now)
+  const mm = Math.floor(left / 60_000)
+  const ss = String(Math.floor(left / 1000) % 60).padStart(2, '0')
+  return (
+    <>
+      <h3>Hourly challenge</h3>
+      <p className="hint">Top score this hour wins <b>{BLAST.prize} coins</b>. Ends in <b>{mm}:{ss}</b>, then the board resets.</p>
+      <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet this hour. Be first!</li>}</ol>
+      <h3>Past winners</h3>
+      <ol className="past">{winners.length ? winners.slice(0, 8).map((w) => <li key={w.hour}><span>{w.name} <small>{hourName(w.hour)}</small></span><b>{w.score}</b></li>) : <li>No winners yet.</li>}</ol>
+    </>
   )
 }
 

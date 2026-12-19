@@ -63,6 +63,8 @@ export interface Link { kind: LinkKind; leader: string; follower: string }
 
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
+/** The winner of one hour of the Block Blast challenge. `hour` is BLAST.hourOf the time it was played. */
+export interface BlastWinner { hour: number; name: string; score: number }
 /** One line of the Gel Blaster War top scorers: splats, matches won and MVPs, all time. */
 export interface WarTop { name: string; splats: number; wins: number; mvps: number }
 export type Scores = Record<GameId, Score[]>
@@ -84,7 +86,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 export const RICH_MAX = 200
 export const PROTOCOL = 5
 
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -147,7 +149,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
   | { t: 'full' }
@@ -181,6 +183,7 @@ export type ServerMsg =
   | { t: 'unwish'; id: number }
   | { t: 'scores'; game: GameId; top: Score[] }
   | { t: 'warTop'; top: WarTop[] }
+  | { t: 'blastWinners'; winners: BlastWinner[] }
   | { t: 'snap'; snap: SnapMeta }
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }

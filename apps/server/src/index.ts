@@ -1,11 +1,11 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   ANIM_MAX, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
+  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -143,6 +143,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const sql = this.ctx.storage.sql
     sql.exec(`CREATE TABLE IF NOT EXISTS wishes (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, color TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS blast_hour (hour INTEGER, uid TEXT, name TEXT, score INTEGER, acct INTEGER, ts INTEGER, PRIMARY KEY (hour, uid))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS blast_winners (hour INTEGER PRIMARY KEY, uid TEXT, name TEXT, score INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS war_top (uid TEXT PRIMARY KEY, name TEXT, splats INTEGER, wins INTEGER, mvps INTEGER, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
     if (!sql.exec(`PRAGMA table_info(snaps)`).toArray().some((c) => c.name === 'names')) sql.exec(`ALTER TABLE snaps ADD COLUMN names TEXT`)
@@ -428,6 +430,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   tick() {
     this.stepBots()
     this.stepWar()
+    this.stepBlast()
     this.biz.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
@@ -914,6 +917,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       wishes: this.sql<Wish & Record<string, string | number>>`SELECT id, name, text, color FROM wishes ORDER BY id DESC LIMIT 150`.reverse(),
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       warTop: this.warTop(),
+      blastWinners: this.blastWinners(),
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
@@ -1168,7 +1172,32 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.links = this.links.filter((l) => l.leader !== id && l.follower !== id)
   }
 
-  top = (game: GameId) => this.sql<Score & Record<string, string | number>>`SELECT name, score FROM scores WHERE game = ${game} ORDER BY score DESC, ts ASC LIMIT 8`
+  top = (game: GameId) => game === BLAST.game
+    ? this.sql<Score & Record<string, string | number>>`SELECT name, score FROM blast_hour WHERE hour = ${BLAST.hourOf(Date.now())} ORDER BY score DESC, ts ASC LIMIT 8`
+    : this.sql<Score & Record<string, string | number>>`SELECT name, score FROM scores WHERE game = ${game} ORDER BY score DESC, ts ASC LIMIT 8`
+
+  blastWinners = () => this.sql<BlastWinner & Record<string, string | number>>`SELECT hour, name, score FROM blast_winners ORDER BY hour DESC LIMIT ${BLAST.keep}`
+  blastHour = 0
+  /** Each new hour, the best signed-in Block Blast player of the hour before wins the prize, and the board starts over. */
+  stepBlast() {
+    const hour = BLAST.hourOf(Date.now())
+    if (hour === this.blastHour) return
+    this.blastHour = hour
+    const old = this.sql<{ hour: number }>`SELECT DISTINCT hour FROM blast_hour WHERE hour < ${hour} ORDER BY hour`
+    if (!old.length) return
+    for (const { hour: h } of old) {
+      const best = this.sql<{ uid: string; name: string; score: number }>`SELECT uid, name, score FROM blast_hour WHERE hour = ${h} AND acct = 1 ORDER BY score DESC, ts ASC LIMIT 1`[0]
+      if (best && !this.sql`SELECT 1 AS x FROM blast_winners WHERE hour = ${h}`.length) {
+        this.sql`INSERT INTO blast_winners (hour, uid, name, score) VALUES (${h}, ${best.uid}, ${best.name}, ${best.score})`
+        this.book(best.uid, BLAST.prize, 'blast', `blast:${h}`)
+        this.all({ t: 'announce', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and ${BLAST.prize} coins. A new hour has started: the board is clear.` })
+      }
+      this.sql`DELETE FROM blast_hour WHERE hour = ${h}`
+    }
+    this.sql`DELETE FROM blast_winners WHERE hour NOT IN (SELECT hour FROM blast_winners ORDER BY hour DESC LIMIT 100)`
+    this.all({ t: 'scores', game: BLAST.game, top: this.top(BLAST.game) })
+    this.all({ t: 'blastWinners', winners: this.blastWinners() })
+  }
   score(me: Player, game: GameId, score: number) {
     const g = GAMES.find((x) => x.id === game)
     const run = me.game
@@ -1176,6 +1205,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!g || !run || run.id !== game || !Number.isInteger(score) || score <= 0) return
     // The games run in the browser, so this is a sanity check on pace, not real anti-cheat.
     if (score > ((Date.now() - run.at) / 1000 + 2) * g.maxPerSec) return
+    if (game === BLAST.game) {
+      this.stepBlast()
+      const hour = BLAST.hourOf(Date.now())
+      this.sql`INSERT INTO blast_hour (hour, uid, name, score, acct, ts) VALUES (${hour}, ${me.uid}, ${me.name}, ${score}, ${me.account ? 1 : 0}, ${Date.now()})
+        ON CONFLICT (hour, uid) DO UPDATE SET score = excluded.score, name = excluded.name, acct = excluded.acct, ts = excluded.ts WHERE excluded.score > blast_hour.score`
+      this.all({ t: 'scores', game, top: this.top(game) })
+      if (!me.account) this.sendTo(me.id, { t: 'notice', text: `Sign in to win the ${BLAST.prize}-coin hourly prize.` })
+      return
+    }
     const record = score > (this.top(game)[0]?.score ?? 0)
     this.sql`INSERT INTO scores (game, uid, name, score, ts) VALUES (${game}, ${me.uid}, ${me.name}, ${score}, ${Date.now()})
       ON CONFLICT (game, uid) DO UPDATE SET score = excluded.score, name = excluded.name, ts = excluded.ts WHERE excluded.score > scores.score`

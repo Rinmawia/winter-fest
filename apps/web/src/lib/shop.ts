@@ -65,7 +65,7 @@ export async function openCheckout(o: Extract<ServerMsg, { t: 'order' }>) {
 export function gotCoins(m: Extract<ServerMsg, { t: 'coins' }>) {
   set({ coins: m.coins })
   if (!m.added) return
-  const said = m.why === 'daily' ? 'Daily coins claimed' : m.why === 'signup' ? 'Welcome! Your sign-up bonus is here' : m.why === 'record' ? 'New high score' : m.why === 'refund' ? 'Your ticket came back' : m.why === 'admin' ? 'A gift from the organisers' : ''
+  const said = m.why === 'daily' ? 'Daily coins claimed' : m.why === 'signup' ? 'Welcome! Your sign-up bonus is here' : m.why === 'record' ? 'New high score' : m.why === 'blast' ? 'You won the Block Blast hourly challenge' : m.why === 'refund' ? 'Your ticket came back' : m.why === 'admin' ? 'A gift from the organisers' : ''
   if (said) {
     blip('good')
     return toast(`${said}: ${m.added} coins`)

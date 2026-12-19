@@ -19,6 +19,17 @@ export const rupees = (paise: number) => `₹${paise % 100 ? (paise / 100).toFix
 
 /** Free coins, for players with an account. Daily ones turn over at midnight in India. */
 export const REWARDS = { signup: 100, daily: 100, record: 100 } as const
+/**
+ * The hourly Block Blast challenge: the best score each hour, by the clock in India, wins coins. The
+ * board starts empty every hour, and the winners of past hours stay on a list.
+ */
+export const BLAST = {
+  game: 'blocks', prize: 500, keep: 24,
+  /** Which hour a time falls in, counted in whole India hours. */
+  hourOf: (now: number) => Math.floor((now + 5.5 * 3_600_000) / 3_600_000),
+  /** When hour `h` ends. */
+  endOf: (h: number) => (h + 1) * 3_600_000 - 5.5 * 3_600_000,
+} as const
 /** A free spin of the wheel at the rewards corner, this often. */
 export const SPIN_MS = 4 * 60 * 60 * 1000
 /**

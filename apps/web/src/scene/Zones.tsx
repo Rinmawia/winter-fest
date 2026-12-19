@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
+  BLAST, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -405,7 +405,7 @@ function Board({ game, at }: { game: number; at: V3 }) {
     c.textBaseline = 'middle'
     c.textAlign = 'center'
     c.font = `800 44px ${FONT}`
-    c.fillText(`${g.name} high scores`, 320, 40)
+    c.fillText(g.id === BLAST.game ? `${g.name}: this hour` : `${g.name} high scores`, 320, 40)
     c.font = `600 38px ${FONT}`
     if (!top.length) c.fillText('Nobody yet. Be first!', 320, 240)
     top.slice(0, 6).forEach((s, i) => {
