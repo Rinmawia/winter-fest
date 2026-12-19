@@ -17,8 +17,8 @@ export type PackId = (typeof COIN_PACKS)[number]['id']
 export const paiseFor = (coins: number) => coins * COIN_PAISE
 export const rupees = (paise: number) => `₹${paise % 100 ? (paise / 100).toFixed(2) : paise / 100}`
 
-/** Free coins, for players with an account. Daily ones turn over at midnight in India. */
-export const REWARDS = { signup: 100, daily: 100, record: 100 } as const
+/** Free coins. Daily ones turn over at midnight in India. */
+export const REWARDS = { join: 200, signup: 100, daily: 100, record: 100 } as const
 /**
  * The hourly Block Blast challenge: the best score each hour, by the clock in India, wins coins. The
  * board starts empty every hour, and the winners of past hours stay on a list.

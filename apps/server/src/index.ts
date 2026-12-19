@@ -931,6 +931,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const tag = (await hash(`tag:${uid}`)).slice(0, 12)
     if (!this.here.has(id) || !this.shards.has(c.id)) return void this.here.delete(id)
     const owned = this.owned(uid)
+    const firstJoin = !this.sql`SELECT 1 AS x FROM people WHERE uid = ${uid}`.length
     const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
       id, uid, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
@@ -939,6 +940,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
     this.remember(me, items)
+    if (firstJoin) this.book(uid, REWARDS.join, 'join', uid)
     this.timer ??= setInterval(() => this.tick(), TICK_MS)
     const now = Date.now()
     this.sql`DELETE FROM snaps WHERE ts < ${now - SNAP_TTL_MS}`
