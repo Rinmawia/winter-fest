@@ -1773,8 +1773,8 @@ async function still(url: URL): Promise<Response> {
   // A fresh query every 10 seconds gets past YouTube's own cache of the live picture
   const fresh = Math.floor(Date.now() / 10_000)
   for (const name of STILLS) {
-    const r = await fetch(`https://i.ytimg.com/vi/${id}/${name}.jpg?t=${fresh}`, { cf: { cacheTtl: 10, cacheEverything: true } })
-    if (!r.ok || !r.headers.get('content-type')?.startsWith('image/')) continue
+    const r = await fetch(`https://i.ytimg.com/vi/${id}/${name}.jpg?t=${fresh}`, { cf: { cacheTtl: 10, cacheEverything: true } }).catch(() => null)
+    if (!r?.ok || !r.headers.get('content-type')?.startsWith('image/')) continue
     return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=10', 'access-control-allow-origin': '*', 'x-still': name } })
   }
   return new Response('No picture', { status: 404 })
