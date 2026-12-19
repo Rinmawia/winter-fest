@@ -47,6 +47,7 @@ export function Chat() {
   const shown = useGlobal()
   const open = useStore((s) => s.chatOpen)
   const touch = useStore((s) => s.touch)
+  const overlay = useStore((s) => s.chatOverlay)
   const list = useRef<HTMLUListElement>(null)
   const stick = useRef(true)
   useEffect(() => {
@@ -54,13 +55,14 @@ export function Chat() {
   }, [shown.length, open])
   // Collapsed, the last few lines still float over the world. On touch screens the chat opens at the bottom instead.
   // Phones show more of the conversation, smaller, with the oldest lines fading out
-  if (!open || touch) return <ul className="chat-peek" aria-live="polite">{shown.slice(touch ? -7 : -3).map((l) => <ChatLineView key={l.key} l={l} />)}</ul>
+  if (touch) return overlay ? <ul className="chat-peek" aria-live="polite">{shown.slice(-7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul> : null
+  if (!open) return <ul className="chat-peek" aria-live="polite">{shown.slice(-3).map((l) => <ChatLineView key={l.key} l={l} />)}</ul>
   return (
     <section className="chat panel" aria-label="Chat">
       <ul ref={list} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30 }}>
         {shown.length ? shown.map((l) => <ChatLineView key={l.key} l={l} />) : <li className="sys">Say hi to everyone at the fest. Private chats are in the Messages app on your phone.</li>}
       </ul>
-      <ChatBox to={null} id="chat-input" />
+      <ChatBox to={null} id="chat-input" onSent={() => (document.activeElement as HTMLElement)?.blur()} />
     </section>
   )
 }

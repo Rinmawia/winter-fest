@@ -25,6 +25,7 @@ export function Hud() {
   const photo = useStore((s) => s.phone === 'camera' || s.phone === 'edit' || s.phone === 'booth')
   const phone = useStore((s) => s.phone)
   const chatOpen = useStore((s) => s.chatOpen)
+  const chatOverlay = useStore((s) => s.chatOverlay)
   const zone = useStore((s) => s.zone)
   const online = useStore((s) => s.online)
   const bag = useStore((s) => s.bag)
@@ -50,6 +51,7 @@ export function Hud() {
             {!touch && !war && <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
             {!touch && !war && <button className="icon-btn" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
+            {touch && <button className="icon-btn" aria-label={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} title={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} aria-pressed={chatOverlay} onClick={() => set({ chatOverlay: !chatOverlay })}><Icon n="chat" /></button>}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
             <button className="icon-btn" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
