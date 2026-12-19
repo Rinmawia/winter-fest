@@ -254,7 +254,27 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   async telegramWebhook(req: Request): Promise<Response> {
     const secret = this.env.TELEGRAM_WEBHOOK_SECRET?.trim()
     if (!secret || req.headers.get('x-telegram-bot-api-secret-token') !== secret) return new Response('Unauthorized', { status: 401 })
-    const update = await req.json().catch(() => null) as { callback_query?: { id?: string; data?: string; from?: { id?: number }; message?: { chat?: { id?: number }; message_id?: number; text?: string } } } | null
+    const update = await req.json().catch(() => null) as {
+      callback_query?: { id?: string; data?: string; from?: { id?: number }; message?: { chat?: { id?: number }; message_id?: number; text?: string } }
+      message?: { from?: { id?: number }; chat?: { id?: number }; message_id?: number; text?: string }
+    } | null
+    const incoming = update?.message
+    const command = incoming?.text?.match(/^\/announce(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?$/i)
+    if (command && incoming?.chat?.id !== undefined && incoming.from?.id !== undefined) {
+      const chat = incoming.chat.id
+      if (!telegramAdmin(this.env, chat, incoming.from.id)) return Response.json({ ok: true })
+      const text = cleanAndCensor(command[1] ?? '', CHAT_MAX)
+      const reply = (replyText: string) => telegramApi(this.env, 'sendMessage', {
+        chat_id: chat, reply_to_message_id: incoming.message_id, text: replyText,
+      })
+      if (!text) {
+        await reply('Usage: /announce <message>')
+        return Response.json({ ok: true })
+      }
+      this.all({ t: 'announce', text })
+      await reply('Announcement sent to everyone in the fest.')
+      return Response.json({ ok: true })
+    }
     const q = update?.callback_query
     if (!q?.id || !q.data) return Response.json({ ok: true })
     const chat = q.message?.chat?.id

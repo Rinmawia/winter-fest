@@ -42,3 +42,13 @@ curl -X POST "https://api.telegram.org/bot<TELEGRAM_BOT>/setWebhook" \
 ```
 
 Telegram will then deliver button presses to the Worker instead of returning them from `getUpdates`. In the Admin page, **Telegram approvals** reports whether the Worker has the required keys. A test top-up or paid stall request will produce buttons; business profile approval buttons only appear when a pending profile exists for that stall request.
+
+## Send an in-app announcement
+
+In the configured Telegram alert chat, an authorized admin can send:
+
+```text
+/announce The next set starts in five minutes!
+```
+
+The message appears as an announcement to everyone in the fest. It uses the same content cleaning and length limit as the Admin page. In a group, only user IDs listed in `TELEGRAM_ADMIN_IDS` can send it.
