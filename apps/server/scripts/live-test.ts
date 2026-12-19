@@ -134,11 +134,12 @@ await b.wait('scores', (m) => m.game === 'gifts')
 ok('wishes and plausible scores are stored and shared')
 
 const before = a.welcome.coins
-a.send({ t: 'super', text: 'too poor', tier: 'spark' })
+// Newcomers start with join coins, so this asks for more than they have
+a.send({ t: 'super', text: 'too poor', tier: 'aurora' })
 await a.wait('notice', (m) => /more coins/.test(m.text))
 for (const p of [a, b]) {
   await admin({ action: 'coins', id: p.welcome.wallet, amount: 100 })
-  assert.equal((await p.wait('coins')).added, 100)
+  assert.equal((await p.wait('coins', (m) => m.added === 100)).added, 100)
 }
 a.send({ t: 'super', text: 'hello sky', tier: 'spark' })
 assert.equal((await a.wait('coins')).coins, before)
