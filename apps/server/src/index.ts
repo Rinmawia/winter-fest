@@ -1627,7 +1627,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (now - this.awayAt < 5000) return
     this.awayAt = now
     for (const p of [...this.players.values()]) {
-      if (p.bot) continue
+      // Admins can stand still for long, flying the drone camera or watching the admin page
+      if (p.bot || p.admin) continue
       const idle = now - p.active
       if (idle >= AFK_MS) {
         this.sendTo(p.id, { t: 'removed', banned: false, afk: true })

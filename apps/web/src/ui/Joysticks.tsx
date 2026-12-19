@@ -8,7 +8,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 const R = 46
 /** Past this much of the base radius the knob pulls into a sprint, and the ring lights up. */
 const SPRINT = 1.3
-function MoveStick() {
+export function MoveStick() {
   const [knob, setKnob] = useState({ x: 0, y: 0, run: false })
   const id = useRef<number | null>(null)
   const out = input.stick

@@ -3,6 +3,7 @@ import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
+import { drone } from '../lib/drone.ts'
 import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
 import { get } from '../lib/store.ts'
@@ -73,6 +74,12 @@ export function CameraRig() {
     }
     const cp = Math.cos(cam.pitch)
     dir.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp)
+    if (drone.on) {
+      // The drone is the camera: it looks the way the drag points, from wherever it has flown
+      camera.position.copy(drone.pos)
+      camera.lookAt(drone.pos.x - dir.x, drone.pos.y - dir.y, drone.pos.z - dir.z)
+      return
+    }
     eye.set(me.pos.x, me.pos.y + 1.65, me.pos.z)
     aim.current += ((aiming() && !cam.photo ? 1 : 0) - aim.current) * (1 - Math.exp(-12 * dt))
     if (cam.photo) {

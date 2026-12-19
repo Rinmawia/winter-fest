@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
+import { droneSnapshot, drone, stopDrone, toggleRecording } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { LENS_RANGE, cam, input } from './runtime.ts'
 import { get, set, uiBusy } from './store.ts'
@@ -35,6 +36,15 @@ export const zoom = (f: number) => {
 export function useControls(surface: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (drone.on && !typing(e.target) && !get().modal) {
+        // Flying the drone: its own keys, and none of the game's
+        if (e.key === 'Escape') return stopDrone()
+        if (e.repeat) return
+        if (e.code === 'KeyF') return void droneSnapshot()
+        if (e.code === 'KeyR') return toggleRecording()
+        if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }
+        return
+      }
       if (e.key === 'Escape') {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         const s = get()

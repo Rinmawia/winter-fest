@@ -1060,3 +1060,16 @@ input.cap::placeholder { color: #fffb; }
 
 /* Under the phone: catches a tap outside it */
 .phone-scrim { position: absolute; inset: 0; z-index: 24; pointer-events: auto; background: transparent; }
+
+/* The admin's drone: a slim bar on top, help below it, and on touch a stick and up and down buttons */
+.drone-hud { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+.drone-hud > * { pointer-events: auto; }
+.drone-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 22px; max-width: calc(100vw - 24px); }
+.drone-bar > b { padding: 0 6px; }
+.drone-bar .btn { min-height: 38px; padding: 6px 12px; }
+.drone-bar kbd { margin-left: 6px; opacity: .7; font-size: 11px; }
+.drone-rec { color: #ff5a5a; font-variant-numeric: tabular-nums; animation: drone-blink 1s steps(2) infinite; }
+@keyframes drone-blink { 50% { opacity: .45; } }
+.drone-help { position: absolute; bottom: 16px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 12px; border-radius: 14px; background: #0a1418b3; color: #fff; font-size: 13px; pointer-events: none !important; white-space: nowrap; }
+.drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+.drone-updown .round { width: 62px; height: 62px; font-size: 22px; touch-action: none; }

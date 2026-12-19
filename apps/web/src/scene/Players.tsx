@@ -8,6 +8,7 @@ import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
 import { lockedHint } from '../lib/pods.ts'
+import { drone, flyDrone } from '../lib/drone.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
@@ -56,6 +57,15 @@ function stepMe(dt: number) {
   const now = performance.now()
   if (tapped) pressAt = now
 
+  if (drone.on) {
+    // The avatar waits where it was; the keys fly the camera instead
+    const k = input.keys
+    const y = (k.has('Space') || k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') || k.has('KeyC') ? 1 : 0) + input.droneY
+    const boost = k.has('ShiftLeft') || k.has('ShiftRight') || input.sprint
+    flyDrone(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, z)), Math.max(-1, Math.min(1, y)), dt, boost)
+    vy = 0
+    return
+  }
   const led = s.links.find((l) => l.follower === me.id)
   if (led) {
     if (tapped) letGo()

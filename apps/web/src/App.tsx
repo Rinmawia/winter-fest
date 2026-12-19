@@ -5,6 +5,7 @@ import { UI_SIZES, useStore } from './lib/store.ts'
 import { World } from './scene/World.tsx'
 import { Editor } from './ui/Editor.tsx'
 import { Home } from './ui/Home.tsx'
+import { DroneHud } from './ui/DroneHud.tsx'
 import { Hud, Toasts } from './ui/Hud.tsx'
 import { Modals } from './ui/Modals.tsx'
 import { Reveals } from './ui/Reveal.tsx'
@@ -12,6 +13,7 @@ import { Reveals } from './ui/Reveal.tsx'
 export function App() {
   const phase = useStore((s) => s.phase)
   const editing = useStore((s) => s.editing)
+  const drone = useStore((s) => s.drone)
   const ui = useStore((s) => s.ui)
   const quality = useStore((s) => s.quality)
   const [entered, setEntered] = useState(false)
@@ -26,7 +28,7 @@ export function App() {
     <>
       {/* The world stays up while the avatar is being edited */}
       {(entered || phase === 'play') && <World />}
-      {phase === 'play' ? !editing && <Hud /> : <Home />}
+      {phase === 'play' ? !editing && (drone ? <DroneHud /> : <Hud />) : <Home />}
       {editing && <Editor />}
       <Modals />
       <Reveals />
