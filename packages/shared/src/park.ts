@@ -85,8 +85,8 @@ export const ZIP = {
     { name: 'the stage', x: 7.7, z: -16.4, y: 20, exit: { x: 7.7, z: -12.6 } },
     { name: 'the cosmos fields', x: 53, z: -16.4, y: 20, exit: { x: 49.6, z: -16.4 } },
   ],
-  /** Seconds to ride up the tower, and metres a second down the cable at the fastest. */
-  up: 2.4, speed: 15,
+  /** Seconds in a tower's glass elevator, up or down, and metres a second down the cable at the fastest. */
+  up: 7, speed: 15,
 } as const
 /** Where a zip line rider is, `t` seconds after boarding, or null once they are down. */
 export function zipAt(line: number, t: number): { x: number; y: number; z: number; ry: number; moving: boolean } | null {
@@ -96,7 +96,7 @@ export function zipAt(line: number, t: number): { x: number; y: number; z: numbe
   const ry = Math.atan2(l.x - ZIP.x, l.z - ZIP.z)
   const hang = 2.05
   if (t < ZIP.up) {
-    // Up the tower's lift
+    // Up the park tower in its elevator
     const k = t / ZIP.up
     return { x: ZIP.x, y: hill(ZIP.x) + (ZIP.y - hang - hill(ZIP.x)) * k * k * (3 - 2 * k), z: ZIP.z, ry, moving: false }
   }
@@ -110,6 +110,7 @@ export function zipAt(line: number, t: number): { x: number; y: number; z: numbe
   }
   t -= ride
   if (t < ZIP.up) {
+    // Down the landing tower in its elevator
     const k = t / ZIP.up
     return { x: l.x, y: (l.y - hang) * (1 - k * k * (3 - 2 * k)), z: l.z, ry, moving: false }
   }

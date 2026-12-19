@@ -37,6 +37,7 @@ export function Backyard() {
       {TOWERS.map((t) => <TowerBanners key={t.k} {...t} />)}
       <Cables />
       <Harnesses />
+      <Elevators />
       <Cosmos />
       {COSMOS.slice(0, 2).map((f, i) => <Sign key={i} text="Cosmos garden" sub="Planted for the fest" w={3.2} h={0.9} bg="#7a4a2b" fg="#ffe9f3" at={[i ? f.x0 - 0.2 : f.x1 + 0.2, 1.3, f.z1 + 0.4]} />)}
       <Sign text="Restrooms" w={4} h={0.9} bg="#1d3f8a" fg="#ffffff" at={[RESTROOMS.x1 + 0.72, RESTROOMS.h + 0.72, (RESTROOMS.z0 + RESTROOMS.z1) / 2]} ry={Math.PI / 2} />
@@ -107,8 +108,7 @@ function Towers() {
     const boxes: React.ReactNode[] = []
     lattice(ZIP.x, ZIP.z, hill(ZIP.x), ZIP.y, bars, boxes, 'start')
     ZIP.lines.forEach((l, i) => lattice(l.x, l.z, 0, l.y, bars, boxes, `end${i}`))
-    // The lift cage at the park tower, and the boarding steps by the two pads
-    boxes.push(<Box key="cage" s={[1.6, 0.15, 1.6]} at={[ZIP.x, hill(ZIP.x) + 0.08, ZIP.z]} c="#c98bff" />)
+    // The boarding steps by the two pads
     PADS.forEach((p) => boxes.push(<Box key={`pad${p.line}`} s={[1.2, 0.08, 1.2]} at={[p.x, hill(p.x) + 0.04, p.z]} c="#c98bff" glow={0.5} />))
     return { bars, boxes }
   }, [])
@@ -116,6 +116,57 @@ function Towers() {
     <>
       <Bars items={bars} c="#4b5160" />
       {boxes}
+    </>
+  )
+}
+
+/** A glass cab inside each tower, from the ground to just under the deck. */
+const CAB = { w: 1.5, h: 2, hang: 2.05, speed: 5 }
+const glass = new THREE.MeshLambertMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })
+/**
+ * The zip line elevators. A cab carries whoever is in its tower's shaft, you or anyone else, so it
+ * matches what every player sees. Empty, the park cab waits at the bottom and the landing cabs wait
+ * at the top for the next rider.
+ */
+function Elevators() {
+  const shafts = useMemo(() => [
+    { x: ZIP.x, z: ZIP.z, rest: hill(ZIP.x), y0: hill(ZIP.x), top: ZIP.y - CAB.hang },
+    ...ZIP.lines.map((l) => ({ x: l.x, z: l.z, rest: l.y - CAB.hang, y0: 0, top: l.y - CAB.hang })),
+  ], [])
+  const refs = useRef<(THREE.Group | null)[]>([])
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.05)
+    shafts.forEach((t, i) => {
+      const g = refs.current[i]
+      if (!g) return
+      let rider: number | null = null
+      for (const e of [me, ...ents.values()]) if (Math.hypot(e.pos.x - t.x, e.pos.z - t.z) < 0.6 && e.pos.y > t.y0 - 0.1 && e.pos.y < t.top + 0.6) rider = e.pos.y
+      // A rider rides it exactly; an empty cab glides back to where it waits
+      if (rider !== null) g.position.y = rider
+      else g.position.y += Math.sign(t.rest - g.position.y) * Math.min(Math.abs(t.rest - g.position.y), CAB.speed * dt)
+    })
+  })
+  const h = CAB.w / 2
+  const posts: [number, number][] = [[-h, -h], [h, -h], [h, h], [-h, h]]
+  return (
+    <>
+      {shafts.map((t, i) => (
+        <group key={i} ref={(g) => { refs.current[i] = g }} position={[t.x, t.rest, t.z]}>
+          <Bake k="zipcab">
+            <Box s={[CAB.w, 0.1, CAB.w]} at={[0, -0.05, 0]} c="#3a3f4a" />
+            <Box s={[CAB.w + 0.06, 0.12, CAB.w + 0.06]} at={[0, CAB.h, 0]} c="#6a3fb0" />
+            <Box s={[CAB.w - 0.3, 0.05, CAB.w - 0.3]} at={[0, CAB.h - 0.07, 0]} c="#ffe2a6" glow={1} />
+            {posts.map(([a, b], j) => <Box key={j} s={[0.07, CAB.h, 0.07]} at={[a, CAB.h / 2, b]} c="#c98bff" glow={0.4} />)}
+            <Box s={[CAB.w, 0.05, 0.05]} at={[0, 1, h]} c="#c98bff" />
+            <Box s={[CAB.w, 0.05, 0.05]} at={[0, 1, -h]} c="#c98bff" />
+            <Box s={[0.05, 0.05, CAB.w]} at={[-h, 1, 0]} c="#c98bff" />
+          </Bake>
+          {/* Glass on three sides; the side facing the pads stays open as the door */}
+          <mesh material={glass} position={[0, CAB.h / 2, h]}><planeGeometry args={[CAB.w, CAB.h]} /></mesh>
+          <mesh material={glass} position={[0, CAB.h / 2, -h]}><planeGeometry args={[CAB.w, CAB.h]} /></mesh>
+          <mesh material={glass} position={[-h, CAB.h / 2, 0]} rotation-y={Math.PI / 2}><planeGeometry args={[CAB.w, CAB.h]} /></mesh>
+        </group>
+      ))}
     </>
   )
 }

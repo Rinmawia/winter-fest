@@ -1,8 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Anim, BOOTH_CAM, BOOTH_SPOT, solidAt } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
+import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
 import { get } from '../lib/store.ts'
 
@@ -24,6 +25,8 @@ const BOOTH_FOV = 36
 const WRIST = 0.25
 /** Turns the lens a little towards the owner, so they stand beside the middle and the fest fills the rest. */
 const TOE_IN = 0.03
+/** How far out the camera stays from someone in a zip line elevator, clear of the tower. */
+const LIFT_CAM = 7
 
 /**
  * First person in a Gel Blaster match. Otherwise third person orbit, pulled in by walls, and over the right shoulder while aiming, or
@@ -137,6 +140,14 @@ export function CameraRig() {
         camera.lookAt(at.copy(camera.position).sub(dir))
         return
       }
+    }
+    // In a zip line tower's elevator the walls would pull the camera into the lattice: it stays out
+    // past the tower instead, still turning round with the drag, and watches the cab go up or down
+    if (seat.on?.kind === 'zip' && [ZIP, ...ZIP.lines].some((t) => Math.hypot(me.pos.x - t.x, me.pos.z - t.z) < ZIP.half)) {
+      dist.current = Math.max(cam.dist, LIFT_CAM)
+      camera.position.copy(eye).addScaledVector(dir, dist.current)
+      camera.lookAt(at.copy(camera.position).sub(dir))
+      return
     }
     // Over the shoulder, so the avatar does not stand on the crosshair
     eye.x += Math.cos(cam.yaw) * 0.72 * aim.current
