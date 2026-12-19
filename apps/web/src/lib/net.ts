@@ -320,6 +320,12 @@ function handle(m: ServerMsg) {
     case 'unsnap':
       set({ snaps: s.snaps.filter((x) => x.id !== m.id) })
       return
+    case 'snapLikes':
+      set({ snaps: s.snaps.map((x) => (x.id === m.id ? { ...x, likes: m.likes, ...(m.liked !== undefined && { liked: m.liked }) } : x)) })
+      return
+    case 'snapWho':
+      set({ snapWho: { id: m.id, views: m.views, likes: m.likes } })
+      return
     case 'snapViews':
       set({ snaps: s.snaps.map((x) => (x.id === m.id && x.mine ? { ...x, mine: { ...x.mine, views: m.views } } : x)) })
       return

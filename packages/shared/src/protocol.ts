@@ -76,6 +76,9 @@ export interface BlastWinner { hour: number; name: string; score: number; streak
 export interface WarTop { name: string; splats: number; wins: number; mvps: number }
 export type Scores = Record<GameId, Score[]>
 export interface SnapMeta { id: number; from: string; caption: string; everyone: boolean; ts: number
+  /** Hearts on it, and whether one is yours. Missing from older servers. */
+  likes?: number
+  liked?: boolean
   /** Only on your own snaps: how many people opened it, and who it went to. */
   mine?: { views: number; to: string; replies: SnapReply[] }
 }
@@ -157,6 +160,10 @@ export type ClientMsg =
   | { t: 'snapGet'; id: number }
   /** Take down your own snap, for everyone. */
   | { t: 'unsnap'; id: number }
+  /** Heart someone's snap, or take the heart back. */
+  | { t: 'snapLike'; id: number; on: boolean }
+  /** Who opened and who hearted your own snap. */
+  | { t: 'snapWho'; id: number }
   /** Hang a booth photo on the photobooth wall, and fetch one that is up there. */
   | { t: 'hang'; img: string }
   | { t: 'wallGet'; id: number }
@@ -208,6 +215,9 @@ export type ServerMsg =
   | { t: 'snap'; snap: SnapMeta }
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }
+  | { t: 'snapLikes'; id: number; likes: number; liked?: boolean }
+  /** Newest first. Hearted ones are in both lists. */
+  | { t: 'snapWho'; id: number; views: string[]; likes: string[] }
   | { t: 'wall'; items: WallPhoto[] }
   | { t: 'wallImg'; id: number; img: string | null }
   /** Someone answered your snap. */

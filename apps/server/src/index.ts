@@ -166,6 +166,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!sql.exec(`PRAGMA table_info(snaps)`).toArray().some((c) => c.name === 'names')) sql.exec(`ALTER TABLE snaps ADD COLUMN names TEXT`)
     sql.exec(`CREATE TABLE IF NOT EXISTS wall (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, img TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snap_views (snap INTEGER, uid TEXT, PRIMARY KEY (snap, uid))`)
+    for (const col of ['name TEXT', 'ts INTEGER']) if (!sql.exec(`PRAGMA table_info(snap_views)`).toArray().some((c) => c.name === col.split(' ')[0])) sql.exec(`ALTER TABLE snap_views ADD COLUMN ${col}`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS snap_likes (snap INTEGER, uid TEXT, name TEXT, ts INTEGER, PRIMARY KEY (snap, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snap_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, snap INTEGER, uid TEXT, name TEXT, text TEXT, ts INTEGER)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS snap_replies_snap ON snap_replies (snap)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS supers (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, tier TEXT, status TEXT, start_at INTEGER, ts INTEGER)`)
@@ -636,14 +638,35 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const row = this.sql<{ img: string; aud: string; uid: string }>`SELECT img, aud, uid FROM snaps WHERE id = ${Number(m.id) || 0} AND ts > ${Date.now() - SNAP_TTL_MS}`[0]
         const ok = row && canSee(row, me.uid)
         this.sendTo(me.id, { t: 'snapImg', id: Number(m.id) || 0, img: ok ? row.img : null })
-        if (ok && row.uid !== me.uid) this.viewed(Number(m.id), row.uid, me.uid)
+        if (ok && row.uid !== me.uid) this.viewed(Number(m.id), row.uid, me)
         return
+      }
+      case 'snapLike': {
+        const id = Number(m.id) || 0
+        const row = this.sql<{ aud: string; uid: string }>`SELECT aud, uid FROM snaps WHERE id = ${id} AND ts > ${Date.now() - SNAP_TTL_MS}`[0]
+        if (!row || row.uid === me.uid || !canSee(row, me.uid)) return
+        if (m.on) this.sql`INSERT INTO snap_likes (snap, uid, name, ts) VALUES (${id}, ${me.uid}, ${me.name}, ${Date.now()}) ON CONFLICT DO NOTHING`
+        else this.sql`DELETE FROM snap_likes WHERE snap = ${id} AND uid = ${me.uid}`
+        const likes = this.likes(id)
+        for (const p of this.players.values()) {
+          if (p.uid === row.uid) this.sendTo(p.id, { t: 'snapLikes', id, likes })
+          else if (p.uid === me.uid) this.sendTo(p.id, { t: 'snapLikes', id, likes, liked: !!m.on })
+        }
+        return
+      }
+      case 'snapWho': {
+        const id = Number(m.id) || 0
+        if (!this.sql`SELECT id FROM snaps WHERE id = ${id} AND uid = ${me.uid}`.length) return
+        const views = this.sql<{ name: string | null }>`SELECT name FROM snap_views WHERE snap = ${id} ORDER BY ts DESC LIMIT 200`.map((r) => r.name ?? 'Someone')
+        const likes = this.sql<{ name: string }>`SELECT name FROM snap_likes WHERE snap = ${id} ORDER BY ts DESC LIMIT 200`.map((r) => r.name)
+        return this.sendTo(me.id, { t: 'snapWho', id, views, likes })
       }
       case 'unsnap': {
         const id = Number(m.id) || 0
         // Keep ownership in the delete itself so a player can never remove another player's snap.
         if (!this.sql<{ id: number }>`DELETE FROM snaps WHERE id = ${id} AND uid = ${me.uid} RETURNING id`.length) return
         this.sql`DELETE FROM snap_views WHERE snap = ${id}`
+        this.sql`DELETE FROM snap_likes WHERE snap = ${id}`
         this.sql`DELETE FROM snap_replies WHERE snap = ${id}`
         return this.all({ t: 'unsnap', id })
       }
@@ -1008,6 +1031,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const now = Date.now()
     this.sql`DELETE FROM snaps WHERE ts < ${now - SNAP_TTL_MS}`
     this.sql`DELETE FROM snap_views WHERE snap NOT IN (SELECT id FROM snaps)`
+    this.sql`DELETE FROM snap_likes WHERE snap NOT IN (SELECT id FROM snaps)`
     this.sql`DELETE FROM snap_replies WHERE snap NOT IN (SELECT id FROM snaps)`
     // The shard adds the list of players
     const welcome: Omit<Extract<ServerMsg, { t: 'welcome' }>, 't' | 'players'> = {
@@ -1018,8 +1042,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
       fireworks: this.fireworks(uid), fireworkSpots: this.fwSpots,
-      snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
-        .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
+      snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
+        .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
@@ -1433,9 +1457,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       .reverse().map(({ uid, name, ...r }) => ({ ...r, from: name, pid: [...this.players.values()].find((p) => p.uid === uid)?.id }))
   }
 
+  likes(id: number) {
+    return this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM snap_likes WHERE snap = ${id}`[0].n
+  }
+
   /** Counts each person once and tells the sender. */
-  viewed(id: number, owner: string, uid: string) {
-    if (!this.sql`INSERT INTO snap_views (snap, uid) VALUES (${id}, ${uid}) ON CONFLICT DO NOTHING RETURNING snap`.length) return
+  viewed(id: number, owner: string, who: { uid: string; name: string }) {
+    if (!this.sql`INSERT INTO snap_views (snap, uid, name, ts) VALUES (${id}, ${who.uid}, ${who.name}, ${Date.now()}) ON CONFLICT DO NOTHING RETURNING snap`.length) return
     const { n } = this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM snap_views WHERE snap = ${id}`[0]
     for (const p of this.players.values()) if (p.uid === owner) this.sendTo(p.id, { t: 'snapViews', id, views: n })
   }

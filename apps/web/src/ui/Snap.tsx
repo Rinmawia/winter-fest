@@ -28,6 +28,7 @@ function deleteSnap(s: SnapMeta) {
   toast('Snap deleted for everyone')
 }
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
+const hearts = (n: number) => (n === 1 ? '1 heart' : `${n} hearts`)
 const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
 let queuedSnap: { full: HTMLCanvasElement; img: string } | null = null
 
@@ -66,6 +67,7 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
   const fresh = useStore((s) => s.freshReplies.includes(snap.id))
   const [typing, setTyping] = useState(false)
   const [reading, setReading] = useState(false)
+  const [who, setWho] = useState(false)
   const [text, setText] = useState('')
   useEffect(() => {
     const { snapImgs, seenSnaps: seen } = get()
@@ -77,7 +79,7 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
   }, [snap.id])
   const next = () => (i + 1 < list.length ? setI(i + 1) : onClose())
   return (
-    <div className={typing || text || reading ? 'story paused' : 'story'}>
+    <div className={typing || text || reading || who ? 'story paused' : 'story'}>
       <div className="story-pic">
         {img ? <img key={snap.id} src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img === null ? 'This snap is gone.' : 'Opening…'}</p>}
         {snap.caption && <p className="cap">{snap.caption}</p>}
@@ -91,7 +93,9 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
       <footer>
         {live.mine ? (
           <>
-            <span className="pill"><Icon n="eye" size={18} />{people(live.mine.views)}</span>
+            <button className="pill" aria-label={`${people(live.mine.views)}, ${hearts(live.likes ?? 0)}. See who`} onClick={() => { set({ snapWho: null }); send({ t: 'snapWho', id: snap.id }); setWho(true) }}>
+              <Icon n="eye" size={18} />{live.mine.views}{(live.likes ?? 0) > 0 && <><Icon n="heart" size={17} />{live.likes}</>}
+            </button>
             {live.mine.replies.length > 0 && <button className={fresh ? 'pill go' : 'pill'} onClick={() => { setReading(true); set((s) => ({ freshReplies: s.freshReplies.filter((id) => id !== snap.id) })) }}><Icon n="chat" size={18} />{answers(live.mine.replies.length)}</button>}
           </>
         ) : img && (
@@ -106,13 +110,41 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
             {(typing || text) && <button aria-label="Send reply"><Icon n="send" size={18} /></button>}
           </form>
         )}
+        {!typing && !text && !live.mine && img && <button className={live.liked ? 'pill tool liked' : 'pill tool'} aria-label={live.liked ? 'Take back your heart' : 'Heart this snap'} aria-pressed={!!live.liked} title={live.liked ? 'Hearted' : 'Heart'} onClick={() => { send({ t: 'snapLike', id: snap.id, on: !live.liked }); set((s) => ({ snaps: s.snaps.map((x) => (x.id === snap.id ? { ...x, liked: !live.liked, likes: Math.max(0, (x.likes ?? 0) + (live.liked ? -1 : 1)) } : x)) })); if (!live.liked) blip('ping') }}><Icon n="heart" size={20} /></button>}
         {!typing && !text && sender && <button className="pill tool" aria-label="Snap back" title="Snap back" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={20} /></button>}
         {!typing && !text && snap.mine && <button className="pill tool" aria-label="Delete snap for everyone" title="Delete for everyone" onClick={() => deleteSnap(snap)}><Icon n="trash" size={20} /></button>}
         {!typing && !text && img && <button className="pill tool" aria-label="Share snap photo" title="Share photo" onClick={() => void sharePhoto(img, snap.caption || `Snap from ${snap.from}`)}><Icon n="share" size={20} /></button>}
         {!typing && !text && img && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
       </footer>
       {reading && live.mine && <Replies list={live.mine.replies} onClose={() => setReading(false)} />}
+      {who && live.mine && <Who id={snap.id} onClose={() => setWho(false)} />}
     </div>
+  )
+}
+
+/** Who opened your snap, and who gave it a heart. */
+function Who({ id, onClose }: { id: number; onClose: () => void }) {
+  const who = useStore((s) => (s.snapWho?.id === id ? s.snapWho : null))
+  const players = useStore((s) => s.players)
+  const liked = new Set(who?.likes)
+  // Hearts first, then everyone else who opened it
+  const names = who ? [...who.likes, ...who.views.filter((n) => !liked.has(n))] : []
+  return (
+    <section className="send-to replies who" aria-label="Who saw your snap">
+      <header><button aria-label="Back to your snap" onClick={onClose}><Icon n="back" /></button><h2>{who ? `${people(who.views.length)} · ${hearts(who.likes.length)}` : 'Loading…'}</h2></header>
+      {who && !names.length && <p className="hint">Nobody has opened it yet.</p>}
+      <ul>{names.map((name, i) => {
+        const p = named(name)
+        return (
+          <li key={`${name}-${i}`}>
+            <Face name={name} size={40} />
+            <p><b>{name}</b><small>{liked.has(name) ? 'Hearted it' : 'Viewed'}</small></p>
+            {liked.has(name) ? <i className="who-heart"><Icon n="heart" size={20} /></i> : <i className="who-eye"><Icon n="eye" size={18} /></i>}
+            {p && players[p.id] && p.id !== get().myId && <button className="pill" onClick={() => set({ dmWith: p.id, phone: 'messages' })}>Message</button>}
+          </li>
+        )
+      })}</ul>
+    </section>
   )
 }
 

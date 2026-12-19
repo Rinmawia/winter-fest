@@ -1124,3 +1124,9 @@ input.cap::placeholder { color: #fffb; }
 .arms-bar.pill { position: absolute; padding: 4px 12px; gap: 8px; border-radius: 14px; overflow: hidden; }
 .hud.touch .arms-bar { bottom: auto; top: calc(58px + var(--t)); }
 .hud.touch:has(.war) .arms-bar { top: calc(80px + var(--t)); }
+/* Snap hearts and the who-saw-it drawer */
+.story footer .tool.liked { background: #ff3b6b; color: #fff; }
+.story footer .tool.liked svg { fill: currentColor; }
+.who .who-heart { color: #ff3b6b; display: grid; } .who .who-heart svg { fill: currentColor; }
+.who .who-eye { color: var(--dim); display: grid; }
+.who .hint { padding: 16px; }
