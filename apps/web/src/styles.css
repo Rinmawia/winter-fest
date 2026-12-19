@@ -1032,3 +1032,12 @@ input.cap::placeholder { color: #fffb; }
 .reveal-text .row { display: flex; gap: 10px; margin-top: 10px; }
 .reveal-text .btn { min-width: 120px; }
 @media (prefers-reduced-motion: reduce) { .reveal *, .reveal { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+
+/* Wheel: chasing lights while it turns, a flash when it lands */
+.wheel-wrap.spinning .bulb { animation: bulb .24s steps(1) infinite; }
+.wheel-wrap.spinning .bulb.b1 { animation-delay: .12s; }
+.wheel-wrap.landed .bulb { animation: bulb .4s steps(1) 4; }
+@keyframes bulb { 0% { fill: #fff; filter: drop-shadow(0 0 3px #fff); } 50% { fill: #7a4a08; } }
+.spin .pointer { transform-origin: 50% 30%; }
+.wheel-wrap.landed::before { animation: landed .9s ease-out; }
+@keyframes landed { 0% { background: radial-gradient(closest-side, #ffe9a0cc, #ffd76a00); scale: 1.15; } }

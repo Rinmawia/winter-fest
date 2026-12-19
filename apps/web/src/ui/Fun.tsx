@@ -3,7 +3,7 @@ import {
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { spinText, startCarnival, toggleContact, togglePet, wearOutfit, winCarnival } from '../lib/fun.ts'
+import { revealSpin, spinText, startCarnival, toggleContact, togglePet, wearOutfit, winCarnival } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { unlock } from '../lib/shop.ts'
@@ -109,19 +109,42 @@ export function Spin() {
   const account = useStore((s) => s.account)
   const spinAt = useStore((s) => s.spinAt)
   const spun = useStore((s) => s.spun)
-  const [angle, setAngle] = useState(0)
+  const wheel = useRef<SVGSVGElement>(null)
+  const pointer = useRef<SVGSVGElement>(null)
+  const angle = useRef(0)
   const [spinning, setSpinning] = useState(false)
   const [shown, setShown] = useState<number | null>(null)
   const ready = serverNow() >= spinAt
   const n = SPIN_PRIZES.length
   useEffect(() => {
     if (!spun || spun.key === shown || !spinning) return
-    // Lands with the prize under the pointer at the top, after a few turns
+    // Lands with the prize under the pointer at the top, after a few turns, ticking past every peg
     const slice = 360 / n
-    const target = 360 * 6 - (spun.prize * slice + slice / 2)
-    setAngle((a) => a - (a % 360) + target)
-    const t = setTimeout(() => { setSpinning(false); setShown(spun.key); blip('good') }, 4200)
-    return () => clearTimeout(t)
+    const from = angle.current
+    const to = from - (from % 360) + 360 * 7 - (spun.prize * slice + slice / 2)
+    const t0 = performance.now()
+    const len = 5200
+    let peg = Math.floor(from / slice)
+    let raf = 0
+    const frame = (t: number) => {
+      const k = Math.min(1, (t - t0) / len)
+      // Quick start, long tense crawl at the end
+      const a = from + (to - from) * (1 - (1 - k) ** 4)
+      angle.current = a
+      if (wheel.current) wheel.current.style.transform = `rotate(${a}deg)`
+      const p = Math.floor(a / slice)
+      if (p !== peg) {
+        peg = p
+        blip('tick')
+        pointer.current?.animate([{ rotate: '-22deg' }, { rotate: '0deg' }], { duration: 140, easing: 'ease-out' })
+      }
+      if (k < 1) { raf = requestAnimationFrame(frame); return }
+      setSpinning(false)
+      setShown(spun.key)
+      revealSpin(spun)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
   }, [spun, shown, spinning, n])
   const go = () => {
     if (!account) return signUp('Create an ID to spin the wheel. It comes with free coins too.')
@@ -133,8 +156,8 @@ export function Spin() {
   }
   return (
     <div className="spin">
-      <div className="wheel-wrap">
-        <svg viewBox="-118 -118 236 236" className="wheel" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 4s cubic-bezier(.12,.6,.1,1)' : 'none' }} aria-hidden="true">
+      <div className={`wheel-wrap${spinning ? ' spinning' : ''}${shown !== null && spun ? ' landed' : ''}`}>
+        <svg ref={wheel} viewBox="-118 -118 236 236" className="wheel" style={{ transform: `rotate(${angle.current}deg)` }} aria-hidden="true">
           <defs>
             <radialGradient id="wheel-shade" r="1">
               <stop offset="0.35" stopColor="#fff" stopOpacity="0.28" />
@@ -162,11 +185,11 @@ export function Spin() {
             )
           })}
           <circle r="100" fill="url(#wheel-shade)" />
-          {Array.from({ length: 24 }, (_, i) => <circle key={i} cx={Math.cos((i / 24) * Math.PI * 2) * 109} cy={Math.sin((i / 24) * Math.PI * 2) * 109} r="3" fill={i % 2 ? '#fff6d8' : '#ff8fb8'} stroke="#7a4a08" strokeWidth="0.6" />)}
+          {Array.from({ length: 24 }, (_, i) => <circle key={i} cx={Math.cos((i / 24) * Math.PI * 2) * 109} cy={Math.sin((i / 24) * Math.PI * 2) * 109} r="3" className={i % 2 ? 'bulb b1' : 'bulb b0'} fill={i % 2 ? '#fff6d8' : '#ff8fb8'} stroke="#7a4a08" strokeWidth="0.6" />)}
           <circle r="22" fill="url(#wheel-rim)" stroke="#fff8e6" strokeWidth="2.5" />
           <path d="M0 -11l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L0 5.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z" fill="#fff8e6" />
         </svg>
-        <svg className="pointer" viewBox="0 0 40 52" aria-hidden="true"><path d="M20 50L4 14a16 16 0 1 1 32 0z" fill="#c8312a" stroke="#fff8e6" strokeWidth="3" strokeLinejoin="round" /><circle cx="20" cy="16" r="6" fill="#fff8e6" /></svg>
+        <svg ref={pointer} className="pointer" viewBox="0 0 40 52" aria-hidden="true"><path d="M20 50L4 14a16 16 0 1 1 32 0z" fill="#c8312a" stroke="#fff8e6" strokeWidth="3" strokeLinejoin="round" /><circle cx="20" cy="16" r="6" fill="#fff8e6" /></svg>
       </div>
       {shown !== null && spun ? <p className="note won" role="status">{spinText(spun)}!</p> : null}
       {!account ? <button className="btn primary" onClick={go}>Create ID to spin</button>

@@ -1,12 +1,12 @@
 import {
-  Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, pieceOf, type ServerMsg, type AvatarLook,
+  Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, petKey, pieceOf, type ServerMsg, type AvatarLook,
   carouselHorse, ferrisCabin, ferrisNext, trackAt, trainAt, HILL, hill, ZIP, zipAt,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { hopOff } from './actions.ts'
 import { send } from './net.ts'
 import { cam, emote, ents, me, serverNow } from './runtime.ts'
-import { collect, get, nextKey, set, toast } from './store.ts'
+import { collect, get, nextKey, reveal, set, toast } from './store.ts'
 
 /**
  * Sitting on a bench, working out, or riding something. While a seat is taken it says where the
@@ -236,9 +236,22 @@ export function spinText(s: NonNullable<ReturnType<typeof get>['spun']>): string
   return SPIN_PRIZES[s.prize].label
 }
 export function won(m: Extract<ServerMsg, { t: 'prize' }>) {
-  blip('good')
   if (m.item) collect(m.item)
   set({ won: { item: m.item, pet: m.pet, key: nextKey() } })
+  if (m.pet) reveal({ kind: 'booth', key: petKey(m.pet), title: PETS[m.pet].name, sub: 'A pet! It is in your phone’s Pets app.', rare: true })
+  else if (m.item) reveal({ kind: 'booth', key: m.item, title: ITEMS[m.item].name, sub: 'It is in your bag.' })
+  else blip('good')
+}
+/** The wheel has stopped: show what it landed on, big. */
+export function revealSpin(s: NonNullable<ReturnType<typeof get>['spun']>) {
+  const p = SPIN_PRIZES[s.prize]
+  const rare = (!!p && 'rare' in p) || (s.coins ?? 0) >= 1000
+  if (s.coins) return reveal({ kind: 'spin', coins: s.coins, title: `${s.coins} coins`, sub: 'Added to your wallet.', rare })
+  if (s.pet) return reveal({ kind: 'spin', key: petKey(s.pet), title: PETS[s.pet].name, sub: 'A new pet friend.', rare })
+  const piece = s.piece ? pieceOf(s.piece) : undefined
+  if (piece) return reveal({ kind: 'spin', key: s.piece, title: piece.piece.name, sub: 'Try it on in the avatar editor.', rare })
+  if (s.item) return reveal({ kind: 'spin', key: s.item, title: ITEMS[s.item].name, sub: 'It is in your bag.', rare })
+  blip('good')
 }
 export function startCarnival(game: CarnivalGame) {
   send({ t: 'carnival', game })
