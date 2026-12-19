@@ -2,6 +2,7 @@ import { BLAST, stallFee, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
+import { WarInvite } from './WarLobby.tsx'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
@@ -37,6 +38,7 @@ export function Modals() {
     case 'account': return <Sheet title="Your ID"><Suspense fallback={<p>Loading…</p>}><Account why={modal.why} /></Suspense></Sheet>
     case 'daily': return <Sheet title="Daily coins"><Daily /></Sheet>
     case 'gift': return <Sheet title="Gift to someone"><GiftTo k={modal.key} done={close} /></Sheet>
+    case 'warInvite': return <Sheet title="Invite to your match"><WarInvite /></Sheet>
     case 'store': return <Sheet title="Store" wide><Store key={modal.tab} first={modal.tab} /></Sheet>
     case 'spin': return <Sheet title="Spin the wheel"><Spin /></Sheet>
     case 'keys': return <Sheet title="Keyboard shortcuts"><Keys /></Sheet>

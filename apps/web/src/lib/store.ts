@@ -16,6 +16,7 @@ export type Modal =
   | { k: 'give'; to?: string; item?: ItemId }
   /** Gift something bought or won, by its key in `owned`, to anyone here. */
   | { k: 'gift'; key: string }
+  | { k: 'warInvite' }
   | { k: 'arcade'; game: GameId }
   /** Create an ID or sign in. `why` is a line about what it is needed for. */
   | { k: 'account'; why?: string }
@@ -90,6 +91,8 @@ interface State {
   /** Prizes and gifts waiting to be shown big, first one on screen. */
   reveals: Reveal[]
   asks: { from: string; kind: LinkKind; until: number }[]
+  /** Invites to Gel Blaster matches. */
+  warInvites: { from: string; pod: number; until: number }[]
   wishes: Wish[]
   scores: Scores
   /** Gel Blaster War's top scorers, all time. */
@@ -192,7 +195,7 @@ const gender: Gender = loadLocal<Gender>('gender', 'female') === 'male' ? 'male'
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], offers: [], gifts: [], reveals: [],
+  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],

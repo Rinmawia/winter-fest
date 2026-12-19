@@ -13,7 +13,7 @@ import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
-import { WarLobby } from './WarLobby.tsx'
+import { WarInvites, WarLobby } from './WarLobby.tsx'
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
@@ -387,12 +387,13 @@ function Asks() {
   const asks = useStore((s) => s.asks)
   const offers = useStore((s) => s.offers)
   const gifts = useStore((s) => s.gifts.length)
+  const invites = useStore((s) => s.warInvites.length)
   const players = useStore((s) => s.players)
   useEffect(() => {
-    if (!asks.length && !offers.length && !gifts) return
-    const t = setInterval(() => set((s) => ({ asks: s.asks.filter((a) => a.until > Date.now()), offers: s.offers.filter((a) => a.until > Date.now()), gifts: s.gifts.filter((a) => a.until > Date.now()) })), 1000)
+    if (!asks.length && !offers.length && !gifts && !invites) return
+    const t = setInterval(() => set((s) => ({ asks: s.asks.filter((a) => a.until > Date.now()), offers: s.offers.filter((a) => a.until > Date.now()), gifts: s.gifts.filter((a) => a.until > Date.now()), warInvites: s.warInvites.filter((a) => a.until > Date.now()) })), 1000)
     return () => clearInterval(t)
-  }, [asks.length, offers.length, gifts])
+  }, [asks.length, offers.length, gifts, invites])
   const answer = (from: string, ok: boolean) => {
     send({ t: 'answer', from, ok })
     set({ asks: get().asks.filter((a) => a.from !== from) })
@@ -408,6 +409,7 @@ function Asks() {
   return (
     <div className="asks">
       <GiftAsks />
+      <WarInvites />
       {offers.map((a) => (
         <div key={`o${a.from}`} className="panel" role="alertdialog" aria-label="Gift">
           <p className="offer"><ItemIcon item={a.item} size={44} /><span><b>{players[a.from]?.name}</b> wants to give you a {ITEMS[a.item].name.toLowerCase()}.</span></p>

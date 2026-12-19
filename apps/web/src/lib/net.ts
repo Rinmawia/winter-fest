@@ -280,6 +280,11 @@ function handle(m: ServerMsg) {
     case 'blastWinners':
       set({ blastWinners: m.winners ?? [] })
       break
+    case 'warInvite':
+      if (s.blocked.includes(m.from)) return
+      blip('ping')
+      set({ warInvites: [...s.warInvites.filter((a) => a.from !== m.from), { from: m.from, pod: m.pod, until: Date.now() + 30000 }].slice(-3) })
+      return
     case 'warTop':
       set({ warTop: m.top ?? [] })
       return

@@ -1,10 +1,13 @@
-import { ARENA_MAPS, POD_NAMES, POD_SIZES, SIDE_NAMES, TEAMS, WAR, lobbyReady, seatOf } from '@winter-fest/shared'
+import { ARENA_MAPS, POD_NAMES, POD_SIZES, SIDE_NAMES, TEAMS, WAR, lobbyCrew, lobbyReady, seatOf, teamOf } from '@winter-fest/shared'
 import type React from 'react'
 import { useState } from 'react'
 import { send } from '../lib/net.ts'
-import { leavePod, switchSide } from '../lib/pods.ts'
+import { joinPod, leavePod, switchSide } from '../lib/pods.ts'
+import { blip } from '../lib/audio.ts'
+import { Face } from './Face.tsx'
+import { usePeople } from './people.tsx'
 import { serverNow } from '../lib/runtime.ts'
-import { set, useStore } from '../lib/store.ts'
+import { get, set, toast, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
 import { mapThumb } from './mapThumbs.ts'
 
@@ -83,8 +86,75 @@ export function WarLobby() {
       <div className="wl-foot">
         {host && !l.startAt && <button className="btn primary" disabled={!ready} onClick={() => send({ t: 'warGo' })}>Start match</button>}
         <button className="btn" disabled={l.sides[1 - at.side].length >= n} onClick={switchSide}>Switch to {SIDE_NAMES[1 - at.side]}</button>
+        <button className="btn" disabled={lobbyCrew(l).length >= n * 2} onClick={() => set({ modal: { k: 'warInvite' } })}><Icon n="users" size={18} />Invite</button>
         <button className="btn" onClick={leavePod}>Leave pod</button>
       </div>
     </div>
   )
+}
+
+/** Pick people to ask over. Your contacts come first, and anyone already playing is left out. */
+export function WarInvite() {
+  const { list, search } = usePeople()
+  const contacts = useStore((s) => s.contacts)
+  const war = useStore((s) => s.war)
+  const blocked = useStore((s) => s.blocked)
+  const [sent, setSent] = useState<string[]>([])
+  const tags = new Set(contacts.map((c) => c.tag))
+  const people = list
+    .filter((p) => !blocked.includes(p.id) && !seatOf(war, p.id) && teamOf(war, p.id) < 0)
+    .sort((a, b) => Number(tags.has(b.tag)) - Number(tags.has(a.tag)))
+  const ask = (id: string) => {
+    send({ t: 'warInvite', to: id })
+    setSent((x) => [...x, id])
+    blip('tap')
+  }
+  return (
+    <>
+      <p className="hint">They get a note and pick their side. Saying yes brings them straight to your pod.</p>
+      {search}
+      <ul className="near">
+        {!people.length && <li className="empty">Nobody free to invite right now.</li>}
+        {people.map((p) => (
+          <li key={p.id}>
+            <button className="btn" disabled={sent.includes(p.id)} onClick={() => ask(p.id)}>
+              <Face name={p.name} look={p.look} size={32} />{p.name}{tags.has(p.tag) && <small className="tag"> contact</small>}<b className="end">{sent.includes(p.id) ? 'Invited' : 'Invite'}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** An invite on screen: join either side straight away, or say no. */
+export function WarInvites() {
+  const invites = useStore((s) => s.warInvites)
+  const players = useStore((s) => s.players)
+  const war = useStore((s) => s.war)
+  const drop = (from: string) => set({ warInvites: get().warInvites.filter((a) => a.from !== from) })
+  const join = (from: string, pod: number, side: number) => {
+    drop(from)
+    if (teamOf(get().war, get().myId) >= 0) return toast('Finish your match first.')
+    set({ modal: null, phone: null, bag: false, emotes: false, typing: false })
+    joinPod(pod, side)
+    blip('good')
+  }
+  return invites.map((a) => {
+    const l = war.lobbies[a.pod]
+    if (!l) return null
+    return (
+      <div key={`w${a.from}`} className="panel war-invite" role="alertdialog" aria-label="Match invite">
+        <p className="offer"><Icon n="rifle" size={30} /><span><b>{players[a.from]?.name ?? 'Someone'}</b> invites you to a {POD_NAMES[a.pod]} Gel Blaster match. Pick your team.</span></p>
+        <div>
+          {l.sides.map((ids, side) => (
+            <button key={side} className="btn primary" style={{ background: TEAMS[side].color }} disabled={ids.length >= POD_SIZES[a.pod]} onClick={() => join(a.from, a.pod, side)}>
+              {SIDE_NAMES[side]} <small>{ids.length}/{POD_SIZES[a.pod]}</small>
+            </button>
+          ))}
+          <button className="btn" onClick={() => drop(a.from)}>No thanks</button>
+        </div>
+      </div>
+    )
+  })
 }

@@ -61,7 +61,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -741,6 +741,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.voteWar(me, Number(m.map))
       case 'warGo':
         return this.goWar(me)
+      case 'warInvite': {
+        const at = seatOf(this.war, me.id)
+        const to = this.players.get(String(m.to))
+        if (!at || !to || to.bot || to.id === me.id) return
+        if (seatOf(this.war, to.id) || teamOf(this.war, to.id) >= 0) return this.sendTo(me.id, { t: 'notice', text: `${to.name} is already playing.` })
+        this.sendTo(to.id, { t: 'warInvite', from: me.id, pod: at.pod })
+        return this.sendTo(me.id, { t: 'notice', text: `Invited ${to.name} to your ${POD_NAMES[at.pod]} match.` })
+      }
       case 'warHit':
         return this.warHit(me, String(m.to))
       case 'buy':

@@ -1073,3 +1073,7 @@ input.cap::placeholder { color: #fffb; }
 .drone-help { position: absolute; bottom: 16px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 12px; border-radius: 14px; background: #0a1418b3; color: #fff; font-size: 13px; pointer-events: none !important; white-space: nowrap; }
 .drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
 .drone-updown .round { width: 62px; height: 62px; font-size: 22px; touch-action: none; }
+.war-invite > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.war-invite .btn.primary { color: #fff; text-shadow: 0 1px 2px #0008; }
+.near .btn .end { margin-left: auto; font-size: 13px; opacity: .8; }
+.near .btn .tag { color: var(--lamp); font-size: 12px; }

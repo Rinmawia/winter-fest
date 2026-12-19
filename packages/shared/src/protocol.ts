@@ -135,6 +135,8 @@ export type ClientMsg =
   | { t: 'warVote'; map: number }
   /** The host starts the countdown's last few seconds now. */
   | { t: 'warGo' }
+  /** From a pod: ask someone to come and play. */
+  | { t: 'warInvite'; to: string }
   /** My gel landed on this player in a match. */
   | { t: 'warHit'; to: string }
   | { t: 'wish'; text: string; color: string }
@@ -216,6 +218,8 @@ export type ServerMsg =
   | { t: 'removed'; banned: boolean; afk?: boolean }
   | { t: 'announce'; text: string }
   | { t: 'war'; war: War }
+  /** Someone on a pod wants you in their match. You pick the side when you say yes. */
+  | { t: 'warInvite'; from: string; pod: number }
   /** Sent to the two people it is about. `left` is the health of `to`. */
   | { t: 'warHit'; to: string; by: string; left: number }
   | { t: 'notice'; text: string }
