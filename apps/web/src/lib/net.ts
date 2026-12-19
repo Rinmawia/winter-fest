@@ -9,7 +9,7 @@ import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { spun, won } from './fun.ts'
 import { adminHello, gotAdminAlert, gotBiz } from './biz.ts'
-import { addLine, announce, dropItem, get, set, toast, useStore } from './store.ts'
+import { addLine, announce, dropItem, get, reveal, set, toast, useStore } from './store.ts'
 
 let ws: PartySocket | null = null
 let lastSent = ''
@@ -216,7 +216,10 @@ function handle(m: ServerMsg) {
     case 'gift':
       if (s.blocked.includes(m.from)) return send({ t: 'takeGift', from: m.from, ok: false })
       blip('ping')
-      set({ gifts: [...s.gifts.filter((a) => a.from !== m.from), { from: m.from, key: m.key, until: Date.now() + 18000 }].slice(-3) })
+      set({ gifts: [...s.gifts.filter((a) => a.from !== m.from), { from: m.from, key: m.key, wrap: m.wrap, until: Date.now() + 18000 }].slice(-3) })
+      return
+    case 'unwrap':
+      reveal({ kind: 'gift', key: m.key, title: nameOf(m.key), sub: `A gift from ${m.from}` })
       return
     case 'rich':
       set({ rich: m.list })

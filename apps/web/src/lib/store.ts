@@ -83,7 +83,9 @@ interface State {
   rich: [string, number][]
   offers: { from: string; item: ItemId; until: number }[]
   /** Someone wants to hand over something they bought or won. `key` is as in `owned`. */
-  gifts: { from: string; key: string; until: number }[]
+  gifts: { from: string; key: string; wrap?: boolean; until: number }[]
+  /** Prizes and gifts waiting to be shown big, first one on screen. */
+  reveals: Reveal[]
   asks: { from: string; kind: LinkKind; until: number }[]
   wishes: Wish[]
   scores: Scores
@@ -187,7 +189,7 @@ const gender: Gender = loadLocal<Gender>('gender', 'female') === 'male' ? 'male'
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], offers: [], gifts: [],
+  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
   modal: null, phone: null, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui', 'small') in UI_SIZES ? loadLocal<UiSize>('ui', 'small') : 'small', touch, blocked: [],
@@ -213,6 +215,9 @@ export function named(name: string): PlayerInfo | undefined {
 }
 
 let key = 0
+/** A big moment on screen: a wrapped gift to open, or a prize from the wheel or a booth. `key` is anything ThingIcon knows. */
+export interface Reveal { id: number; kind: 'gift' | 'spin' | 'booth'; key?: string; coins?: number; title: string; sub?: string; rare?: boolean }
+export const reveal = (r: Omit<Reveal, 'id'>) => set({ reveals: [...get().reveals, { ...r, id: nextKey() }].slice(-4) })
 export const nextKey = () => ++key
 
 export function toast(text: string) {

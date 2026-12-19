@@ -6,6 +6,7 @@ import { Editor } from './ui/Editor.tsx'
 import { Home } from './ui/Home.tsx'
 import { Hud, Toasts } from './ui/Hud.tsx'
 import { Modals } from './ui/Modals.tsx'
+import { Reveals } from './ui/Reveal.tsx'
 
 export function App() {
   const phase = useStore((s) => s.phase)
@@ -27,6 +28,7 @@ export function App() {
       {phase === 'play' ? !editing && <Hud /> : <Home />}
       {editing && <Editor />}
       <Modals />
+      <Reveals />
       <Toasts />
     </>
   )

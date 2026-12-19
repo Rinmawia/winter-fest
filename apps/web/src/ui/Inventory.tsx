@@ -2,7 +2,7 @@ import { ITEMS, ITEM_PRICE, type ItemId, PETS, type PetId, type PetKind, type Sl
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
-import { saveCharacter } from '../lib/cookies.ts'
+import { loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { togglePet } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { ride } from '../lib/runtime.ts'
@@ -130,15 +130,21 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
 export function GiftTo({ k, done }: { k: string; done: () => void }) {
   const { list, search } = usePeople()
   const blocked = useStore((s) => s.blocked)
+  const [wrap, setWrap] = useState(() => loadLocal('giftWrap', true))
+  const choose = (w: boolean) => { setWrap(w); saveLocal('giftWrap', w); blip(w ? 'rustle' : 'tap') }
   const pick = (id: string, name: string) => {
-    send({ t: 'gift', to: id, key: k })
-    toast(`Offered your ${nameOf(k).toLowerCase()} to ${name}. It moves once they accept.`)
+    send({ t: 'gift', to: id, key: k, wrap })
+    toast(wrap ? `Wrapped your ${nameOf(k).toLowerCase()} for ${name}. They open it once they accept.` : `Offered your ${nameOf(k).toLowerCase()} to ${name}. It moves once they accept.`)
     done()
   }
   const people = list.filter((p) => !blocked.includes(p.id))
   return (
     <>
       <p className="gift-what"><ThingIcon k={k} size={52} /><span><b>{nameOf(k)}</b><small>It leaves your inventory once they accept. This cannot be undone.</small></span></p>
+      <div className="gift-how" role="radiogroup" aria-label="How to give it">
+        <button role="radio" aria-checked={!wrap} className={`btn${!wrap ? ' on' : ''}`} onClick={() => choose(false)}><Icon n="give" size={20} /><span><b>Give directly</b><small>They see what it is</small></span></button>
+        <button role="radio" aria-checked={wrap} className={`btn${wrap ? ' on' : ''}`} onClick={() => choose(true)}><span className="mini-box" aria-hidden="true" /><span><b>Wrap as a gift</b><small>A surprise to unwrap</small></span></button>
+      </div>
       {search}
       <ul className="near">
         {!people.length && <li className="empty">Nobody else is here yet.</li>}
@@ -159,7 +165,9 @@ export function GiftAsks() {
   }
   return gifts.map((g) => (
     <div key={`g${g.from}`} className="panel" role="alertdialog" aria-label="Gift">
-      <p className="offer"><ThingIcon k={g.key} size={44} /><span><b>{players[g.from]?.name}</b> wants to gift you {petOf(g.key) ? 'their pet,' : 'a'} {nameOf(g.key).toLowerCase()}.</span></p>
+      {g.wrap
+        ? <p className="offer"><span className="mini-box big" aria-hidden="true" /><span><b>{players[g.from]?.name}</b> sent you a wrapped gift. Accept to open it.</span></p>
+        : <p className="offer"><ThingIcon k={g.key} size={44} /><span><b>{players[g.from]?.name}</b> wants to gift you {petOf(g.key) ? 'their pet,' : 'a'} {nameOf(g.key).toLowerCase()}.</span></p>}
       <div><button className="btn" onClick={() => answer(g.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(g.from, true)}>Accept</button></div>
     </div>
   ))

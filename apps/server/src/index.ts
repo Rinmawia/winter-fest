@@ -44,7 +44,7 @@ interface Player extends PlayerInfo {
   asks: Map<string, { kind: Link['kind']; at: number }>
   offers: Map<string, { item: ItemId; at: number }>
   /** Owned things someone wants to hand over, by who it is from. */
-  gifts: Map<string, { key: string; at: number }>
+  gifts: Map<string, { key: string; at: number; wrap: boolean }>
   game?: { id: GameId; at: number }
   carnival?: { id: CarnivalGame; at: number }
   /** In a match: health left, when they are back in, and how much gel they may still land. */
@@ -527,8 +527,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!to || to.id === me.id || to.bot || to.uid === me.uid) return
         if (!this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That is not yours to give.' })
         if (this.owned(to.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: `${to.name} already has a ${nameOf(key).toLowerCase()}.` })
-        to.gifts.set(me.id, { key, at: Date.now() })
-        return this.sendTo(to.id, { t: 'gift', from: me.id, key })
+        const wrap = m.wrap === true
+        to.gifts.set(me.id, { key, at: Date.now(), wrap })
+        // A wrapped gift keeps its secret until it is opened
+        return this.sendTo(to.id, wrap ? { t: 'gift', from: me.id, key: '', wrap } : { t: 'gift', from: me.id, key })
       }
       case 'takeGift':
         return this.takeGift(me, String(m.from), m.ok === true)
@@ -726,8 +728,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const gift = me.gifts.get(fromId)
     me.gifts.delete(fromId)
     if (!from || !gift || Date.now() - gift.at > ASK_TTL) return
-    const { key } = gift
-    if (!ok) return this.sendTo(from.id, { t: 'notice', text: `${me.name} said no thanks to the ${nameOf(key).toLowerCase()}.` })
+    const { key, wrap } = gift
+    if (!ok) return this.sendTo(from.id, { t: 'notice', text: `${me.name} said no thanks to the ${wrap ? 'wrapped gift' : nameOf(key).toLowerCase()}.` })
     // Checked again now: either side may have bought, given or worn it since the offer
     if (!this.owned(from.uid).includes(key) || this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That gift is no longer available.' })
     this.sql`DELETE FROM owned WHERE uid = ${from.uid} AND item = ${key}`
@@ -749,6 +751,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sendAll(from.uid, { t: 'owned', items: left })
     this.sendAll(me.uid, { t: 'owned', items: this.owned(me.uid) })
     this.sendTo(from.id, { t: 'gifted', to: me.id, key })
+    if (wrap) this.sendTo(me.id, { t: 'unwrap', from: from.name, key })
   }
   take(me: Player, fromId: string, ok: boolean, has = false) {
     const from = this.players.get(fromId)

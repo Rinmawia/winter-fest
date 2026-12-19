@@ -86,7 +86,7 @@ function arcadeJingle(out: AudioNode, t: number, i: number) {
   for (let n = 0; n < 8; n++) note(out, t + n * 0.11, hz(SCALE[(n * (i + 2)) % SCALE.length] - 12), 0.1, 0.07, 'square')
 }
 
-export type Blip = 'ping' | 'good' | 'bad' | 'tap' | 'shutter' | 'pop' | 'jump' | 'gel' | 'splat' | 'mark'
+export type Blip = 'ping' | 'good' | 'bad' | 'tap' | 'shutter' | 'pop' | 'jump' | 'gel' | 'splat' | 'mark' | 'tick' | 'rustle' | 'tada' | 'jackpot'
 export function blip(kind: Blip) {
   if (!ctx) return
   const t = ctx.currentTime
@@ -97,6 +97,18 @@ export function blip(kind: Blip) {
   else if (kind === 'jump') note(master, t, 300, 0.1, 0.05, 'triangle')
   else if (kind === 'splat') { burst(master, t, 0.14, 500, 0.5); burst(master, t + 0.03, 0.09, 1700, 0.2) }
   else if (kind === 'mark') note(master, t, 1500, 0.06, 0.07, 'triangle')
+  else if (kind === 'tick') { burst(master, t, 0.025, 2600, 0.18); note(master, t, 1800, 0.03, 0.03, 'square') }
+  else if (kind === 'rustle') { burst(master, t, 0.16, 3200, 0.22); burst(master, t + 0.05, 0.12, 1800, 0.16) }
+  else if (kind === 'tada') {
+    burst(master, t, 0.2, 1200, 0.35)
+    ;[0, 4, 7, 12].forEach((s, i) => note(master, t + 0.05 + i * 0.08, hz(s), 0.5, 0.11, 'triangle'))
+    note(master, t + 0.37, hz(16), 0.9, 0.08)
+  }
+  else if (kind === 'jackpot') {
+    burst(master, t, 0.3, 900, 0.4)
+    ;[0, 4, 7, 12, 16, 19, 24].forEach((s, i) => note(master, t + 0.05 + i * 0.07, hz(s), 0.6, 0.1, 'triangle'))
+    for (let i = 0; i < 10; i++) note(master, t + 0.55 + i * 0.06, hz(24 + SCALE[i % SCALE.length]), 0.25, 0.05, 'square')
+  }
   else if (kind === 'gel') burst(master, t, 0.06, 1500, 0.22)
   else if (kind === 'shutter') { burst(master, t, 0.05, 3000, 0.3); burst(master, t + 0.09, 0.05, 2200, 0.25) }
   else burst(master, t, 0.12, 900, 0.3)
