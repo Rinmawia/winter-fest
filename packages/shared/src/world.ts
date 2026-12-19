@@ -211,8 +211,6 @@ export const PLACES = {
 export type PlaceId = keyof typeof PLACES
 /** Fingerposts at the crossroads, each pointing to a few places with how far they are. */
 export const SIGNPOSTS: { x: number; z: number; to: PlaceId[] }[] = [
-  { x: -12, z: 52, to: ['stage', 'park', 'zip', 'carnival', 'arcade', 'photo'] },
-  { x: -25, z: 20, to: ['stage', 'yard', 'restrooms', 'entrance', 'park'] },
   { x: -55.5, z: 61, to: ['park', 'zip', 'carnival', 'stage', 'entrance'] },
   { x: -82, z: 52.5, to: ['zip', 'gym', 'carnival', 'entrance'] },
   { x: -100, z: 44, to: ['coaster', 'ferris', 'kids', 'carousel', 'zip', 'entrance'] },
