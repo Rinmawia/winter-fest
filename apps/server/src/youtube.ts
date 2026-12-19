@@ -1,6 +1,11 @@
 import { CHANNEL, type Stage } from '@winter-fest/shared'
 
-export interface YoutubeEnv { /** Only tests change it. */ YOUTUBE_URL?: string }
+export interface YoutubeEnv {
+  /** Only tests change it. */ YOUTUBE_URL?: string
+  /** YouTube Data API v3 key (`wrangler secret put YOUTUBE_KEY`). Without it we read the public pages, which YouTube may hide from servers. */
+  YOUTUBE_KEY?: string
+  /** Only tests change it. */ YOUTUBE_API?: string
+}
 
 /** How many of the latest videos take turns while the channel is offline. */
 const LATEST = 5
@@ -21,12 +26,71 @@ const startOf = (html: string | null | undefined): number => {
   return Number.isFinite(t) && t > 0 ? t : Date.now()
 }
 
+const json = async <T>(url: string): Promise<T | null> => {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
+  if (!r?.ok) console.error('YouTube API said', r ? `${r.status} ${await r.text().catch(() => '')}`.slice(0, 300) : 'nothing')
+  return r?.ok ? (r.json() as Promise<T>).catch(() => null) : null
+}
+/** ISO 8601 durations like PT1H2M3S, in seconds. */
+const seconds = (d: string | undefined) => {
+  const m = d?.match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/)
+  return m ? ((Number(m[1] ?? 0) * 24 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 60 + Number(m[4] ?? 0) : 0
+}
+interface ApiVideo {
+  id: string
+  snippet?: { liveBroadcastContent?: string }
+  contentDetails?: { duration?: string }
+  status?: { embeddable?: boolean }
+  liveStreamingDetails?: { actualStartTime?: string }
+}
+
+/**
+ * Asks the YouTube Data API, which answers servers the same as anyone. Two units a call: the newest uploads
+ * (a stream that is on is one of them) and then their details. The feed still decides which videos are
+ * Shorts, since the API does not say.
+ */
+async function fromApi(env: YoutubeEnv & { YOUTUBE_KEY: string }, feed: string | null): Promise<Stage | null> {
+  const api = env.YOUTUBE_API || 'https://www.googleapis.com/youtube/v3'
+  const key = encodeURIComponent(env.YOUTUBE_KEY)
+  const uploads = await json<{ items?: { contentDetails?: { videoId?: string } }[] }>(`${api}/playlistItems?part=contentDetails&maxResults=5&playlistId=UU${CHANNEL.id.slice(2)}&key=${key}`)
+  if (!uploads) return null
+  const newest = (uploads.items ?? []).map((i) => i.contentDetails?.videoId).filter((id): id is string => typeof id === 'string')
+  const fromFeed = feedIds(feed)
+  const ids = [...new Set([...newest.slice(0, 3), ...fromFeed.slice(0, 8)])]
+  if (!ids.length) return { live: null, videos: [] }
+  const got = await json<{ items?: ApiVideo[] }>(`${api}/videos?part=snippet,contentDetails,status,liveStreamingDetails&id=${ids.join(',')}&key=${key}`)
+  if (!got) return null
+  const byId = new Map((got.items ?? []).map((v) => [v.id, v]))
+  const on = ids.map((id) => byId.get(id)).find((v) => v?.snippet?.liveBroadcastContent === 'live')
+  const started = Date.parse(on?.liveStreamingDetails?.actualStartTime ?? '')
+  const live = on ? { id: on.id, at: Number.isFinite(started) ? started : Date.now() } : null
+  // Without the feed we cannot tell Shorts apart, so leave out anything short enough to be one
+  const list = feed ? fromFeed : newest.filter((id) => seconds(byId.get(id)?.contentDetails?.duration) > 180)
+  const videos = list
+    .filter((id) => id !== live?.id && byId.get(id)?.snippet?.liveBroadcastContent === 'none' && byId.get(id)?.status?.embeddable !== false)
+    .map((id) => ({ id, secs: seconds(byId.get(id)?.contentDetails?.duration) }))
+    .filter((v) => v.secs > 0)
+    .slice(0, LATEST)
+  return { live, videos }
+}
+/** Video ids in the channel feed, newest first, without Shorts, which are upright and would not fill the screen. */
+const feedIds = (feed: string | null) => [...(feed ?? '').matchAll(/<entry>[\s\S]*?<\/entry>/g)]
+  .filter(([e]) => !e.includes('/shorts/'))
+  .map(([e]) => e.match(/<yt:videoId>([\w-]{11})</)?.[1])
+  .filter((id): id is string => id !== undefined)
+
 /**
  * Reads the public pages of the channel, so no API key is needed. Returns null when YouTube does
  * not answer. `sure` is false when the live page could not be understood, for example a consent page.
  */
 export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: boolean } | null> {
   const base = env.YOUTUBE_URL || 'https://www.youtube.com'
+  if (env.YOUTUBE_KEY) {
+    const feed = await page(`${base}/feeds/videos.xml?channel_id=${CHANNEL.id}`)
+    const stage = await fromApi(env as YoutubeEnv & { YOUTUBE_KEY: string }, feed)
+    if (stage) return { stage, sure: true }
+    // A bad key or a used-up quota: fall back to the pages
+  }
   const [now, feed] = await Promise.all([page(`${base}/${CHANNEL.handle}/live`), page(`${base}/feeds/videos.xml?channel_id=${CHANNEL.id}`)])
   // /live is the watch page of the current or next stream, or the channel page when there is none
   const canonical = now?.match(/<link rel="canonical" href="([^"]+)"/)?.[1] ?? ''
@@ -37,11 +101,7 @@ export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: 
   const sure = current !== null || canonical.includes(CHANNEL.id)
   if (!sure && !feed) return null
 
-  const all = [...(feed ?? '').matchAll(/<entry>[\s\S]*?<\/entry>/g)]
-    // Shorts are upright and would not fill the screen
-    .filter(([e]) => !e.includes('/shorts/'))
-    .map(([e]) => e.match(/<yt:videoId>([\w-]{11})</)?.[1])
-    .filter((id): id is string => id !== undefined)
+  const all = feedIds(feed)
   // From some data centres /live comes back as the channel page even while a stream is on. A stream that
   // is on is also the newest entry in the feed, and its own watch page says it is live.
   if (!live) {

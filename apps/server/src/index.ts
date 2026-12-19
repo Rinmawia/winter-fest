@@ -436,7 +436,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
     if (Date.now() - this.rich.at > RICH_MS) this.sendRich()
     const watching = this.stage?.live || Date.now() - this.liveSeen < STAGE_WATCH_MS
-    if (Date.now() - this.stageAt > (watching ? STAGE_LIVE_MS : STAGE_MS)) void this.refreshStage()
+    // The API's free 10,000 units a day last all day at 2 units every 30 s
+    const often = this.env.YOUTUBE_KEY ? STAGE_LIVE_MS * 2 : STAGE_LIVE_MS
+    if (Date.now() - this.stageAt > (watching ? often : STAGE_MS)) void this.refreshStage()
     // Sent even when nothing moved: shards talk to their players when it arrives
     const frame = packFrame(this.shots, [...this.moved].map(([n, b]) => ({ n, v: new DataView(b), at: 0 })))
     this.moved.clear()
