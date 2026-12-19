@@ -89,6 +89,7 @@ function stepMe(dt: number) {
       me.pos.set(at.x, at.y, at.z)
       me.ry = at.ry
       me.anim = at.anim
+      me.tilt = at.pitch || at.roll ? { pitch: at.pitch ?? 0, roll: at.roll ?? 0 } : undefined
       vy = 0
       grounded = true
       return
@@ -279,7 +280,8 @@ function Simulation() {
       if (e === me) e.pose.hidePhone = cam.photo && cam.selfie
       if (!e.obj) continue
       e.obj.position.copy(e.pos)
-      e.obj.rotation.y = e.ry
+      // Upright, unless a ride tilts them: heading first, then the slope, then the bank
+      e.obj.rotation.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0), 'YXZ')
       if (e.shadow) {
         // The shadow stays on whatever is under the feet, and fades the higher they are
         const up = e.pos.y - groundAt(e.pos.x, e.pos.z, e.pos.y + 0.05)

@@ -540,25 +540,25 @@ function NeonSign() {
 }
 
 /**
- * Light poles along the north and south walks and down the middle walk, with a wire between each pair
+ * Light poles along the north walk and down the middle walk, with a wire between each pair
  * that carries bulbs, and pennant flags a little lower. Everything hangs from a wire on a pole, and the
  * lines keep clear of the rides and buildings.
  */
 const POLES = {
   north: [-150, -140, -130, -118, -108].map((x) => [x, 4.5] as const),
-  south: [-150, -140, -130, -118, -108].map((x) => [x, 50.5] as const),
-  middle: [4.5, 27, 50.5].map((z) => [-127.5, z] as const),
+  // None along the south walk: it runs right beside the roller coaster's station and track
+  middle: [4.5, 27].map((z) => [-127.5, z] as const),
 }
 const SPANS = (() => {
   const out: { a: [number, number]; b: [number, number]; lanterns: boolean }[] = []
-  for (const [k, row] of Object.entries(POLES)) for (let i = 1; i < row.length; i++) out.push({ a: [row[i - 1][0], row[i - 1][1]], b: [row[i][0], row[i][1]], lanterns: k === 'south' })
+  for (const [k, row] of Object.entries(POLES)) for (let i = 1; i < row.length; i++) out.push({ a: [row[i - 1][0], row[i - 1][1]], b: [row[i][0], row[i][1]], lanterns: k === 'middle' })
   return out
 })()
 const sagAt = (a: [number, number], b: [number, number], t: number, top: number, sag: number): V3 => [a[0] + (b[0] - a[0]) * t, top - Math.sin(t * Math.PI) * sag, a[1] + (b[1] - a[1]) * t]
 function Lights() {
   const out: React.ReactNode[] = []
   const flags = ['#ff5d8f', '#ffd166', '#5fd3ff', '#7fe0b8', '#ffffff']
-  const poles = [...POLES.north, ...POLES.south, ...POLES.middle]
+  const poles = [...POLES.north, ...POLES.middle]
   poles.forEach(([x, z], i) => {
     out.push(<Cyl key={`p${i}`} s={[0.14, 5.6, 0.14]} at={[x, 2.8, z]} c="#2b2f36" />)
     out.push(<Ball key={`pt${i}`} s={[0.26, 0.26, 0.26]} at={[x, 5.65, z]} c="#ffe2a6" glow={1} />)
@@ -726,6 +726,44 @@ function Swings() {
   )
 }
 
+const CAR_COLORS = ['#c8417a', '#3d4fb0', '#f2a33a']
+/**
+ * One car of the train: a glossy shell with a gold stripe, two padded bucket seats side by side with
+ * headrests and lap bars, wheel bogies on both rails, and on the front car a pointed nose with
+ * headlights. Tail lights glow on the back of every car.
+ */
+function CoasterCar({ front, c }: { front: boolean; c: string }) {
+  const seat = COASTER.seat
+  return (
+    <Bake k={`car${front ? 'Front' : ''}${c}`}>
+      {/* Chassis and bogies, one on each rail */}
+      <Box s={[1.1, 0.14, 2.1]} at={[0, 0.02, 0]} c="#2b2f36" />
+      {[-0.5, 0.5].flatMap((x) => [-0.75, 0.75].map((z) => <Cyl key={`${x}${z}`} s={[0.22, 0.12, 0.22]} at={[x, -0.06, z]} rotation-z={Math.PI / 2} c="#1b1c20" />))}
+      {[-0.5, 0.5].map((x) => <Box key={x} s={[0.12, 0.1, 1.8]} at={[x, -0.02, 0]} c="#55606e" />)}
+      {/* The shell: low sides, rounded front and back, and a stripe along it */}
+      {[-0.62, 0.62].map((x) => <Box key={x} s={[0.1, 0.5, 2.1]} at={[x, 0.33, 0]} c={c} />)}
+      <Cyl s={[1.34, 0.5, 0.5]} at={[0, 0.33, 1.02]} rotation-z={Math.PI / 2} c={c} />
+      <Box s={[1.34, 0.62, 0.14]} at={[0, 0.39, -1.06]} c={c} />
+      {[-0.68, 0.68].map((x) => <Box key={`s${x}`} s={[0.02, 0.07, 2.05]} at={[x, 0.42, 0]} c="#ffd166" glow={0.7} />)}
+      {[-0.62, 0.62].map((x) => <Box key={`r${x}`} s={[0.14, 0.05, 2.1]} at={[x, 0.6, 0]} c="#ffd166" />)}
+      {/* Two bucket seats with headrests and padded lap bars */}
+      {[-seat, seat].map((x) => (
+        <group key={x}>
+          <Box s={[0.5, 0.12, 0.62]} at={[x, 0.24, 0.05]} c="#3a1f3a" />
+          <Box s={[0.52, 0.72, 0.14]} at={[x, 0.58, -0.32]} rotation-x={-0.12} c="#3a1f3a" />
+          <Ball s={[0.34, 0.24, 0.16]} at={[x, 1.02, -0.38]} c="#3a1f3a" />
+          <Cyl s={[0.06, 0.48, 0.06]} at={[x, 0.78, 0.34]} rotation-z={Math.PI / 2} c="#ffd166" />
+          <Cyl s={[0.05, 0.28, 0.05]} at={[x, 0.68, 0.42]} c="#d5dae2" />
+        </group>
+      ))}
+      {/* Tail lights, and on the front car the nose and headlights */}
+      {[-0.42, 0.42].map((x) => <Ball key={`t${x}`} s={[0.12, 0.12, 0.06]} at={[x, 0.45, -1.14]} c="#ff3b4a" glow={1} />)}
+      {front && <Cone s={[1.16, 0.7, 0.62]} at={[0, 0.36, 1.48]} rotation-x={Math.PI / 2} c={c} />}
+      {front && <Box s={[1.1, 0.05, 0.4]} at={[0, 0.62, 1.2]} c="#ffd166" />}
+      {front && [-0.38, 0.38].map((x) => <Ball key={`h${x}`} s={[0.16, 0.16, 0.08]} at={[x, 0.45, 1.36]} c="#fff6bd" glow={1} />)}
+    </Bake>
+  )
+}
 /** Rails, supports and the train, which goes round on server time. */
 function Coaster() {
   const { rails, supports } = useMemo(() => {
@@ -736,7 +774,9 @@ function Coaster() {
         const a = TRACK.pts[i]
         const b = TRACK.pts[(i + 1) % n]
         const ry = Math.atan2(b[0] - a[0], b[2] - a[2])
-        pts.push(new THREE.Vector3(a[0] + Math.cos(ry) * k, a[1], a[2] - Math.sin(ry) * k))
+        // Banked like the cars: the outer rail rises in a fast curve
+        const bank = TRACK.bank[i]
+        pts.push(new THREE.Vector3(a[0] + Math.cos(ry) * k * Math.cos(bank), a[1] - k * Math.sin(bank), a[2] - Math.sin(ry) * k * Math.cos(bank)))
       }
       return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), pts.length * 2, 0.09, 6, true)
     }
@@ -753,10 +793,11 @@ function Coaster() {
     for (let n = 0; n < COASTER.cars; n++) {
       const g = cars.current[n]
       if (!g) continue
-      const { p, ry, pitch } = trackAt(t.d - n * COASTER.carGap)
+      const { p, ry, pitch, roll } = trackAt(t.d - n * COASTER.carGap)
       g.position.set(p[0], p[1], p[2])
       g.rotation.set(0, ry, 0)
-      g.children[0].rotation.x = -pitch
+      // Nose up on a climb; the inside of a curve dips
+      g.children[0].rotation.set(-pitch, 0, -roll)
     }
   })
   return (
@@ -768,14 +809,7 @@ function Coaster() {
       {Array.from({ length: COASTER.cars }, (_, n) => (
         <group key={n} ref={(g) => { cars.current[n] = g }}>
           <group>
-            <Bake k={`car${n === 0 ? 'Front' : ''}`}>
-              <Box s={[1.3, 0.5, 2.2]} at={[0, 0.25, 0]} c="#2c6fa8" />
-              <Box s={[1.3, 0.6, 0.12]} at={[0, 0.6, -1.05]} c="#2c6fa8" />
-              <Box s={[1.1, 0.12, 0.7]} at={[0, 0.3, 0]} c="#1b1c20" />
-              {[-0.55, 0.55].map((x) => <Box key={x} s={[0.1, 0.3, 2.1]} at={[x, 0.62, 0]} c="#f2bf2f" />)}
-              {n === 0 && <Cone s={[1.2, 0.8, 0.6]} at={[0, 0.45, 1.3]} rotation-x={Math.PI / 2} c="#c83313" />}
-              {[[-0.5, 0.8], [0.5, 0.8], [-0.5, -0.8], [0.5, -0.8]].map(([x, z]) => <Cyl key={`${x}${z}`} s={[0.2, 0.15, 0.2]} at={[x, -0.05, z]} rotation-z={Math.PI / 2} c="#1b1c20" />)}
-            </Bake>
+            <CoasterCar front={n === 0} c={CAR_COLORS[n % CAR_COLORS.length]} />
           </group>
         </group>
       ))}

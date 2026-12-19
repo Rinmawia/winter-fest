@@ -18,7 +18,7 @@ export interface Seat {
   kind: 'bench' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod' | 'carousel' | 'zip'
   since: number
   /** Where to be now, or null once it is over. */
-  at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number } | null
+  at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number; pitch?: number; roll?: number } | null
   /** Where you are put down when you get off. */
   exit: { x: number; z: number }
   /** Walking off ends it. Rides need jump, and only near the ground. */
@@ -42,6 +42,7 @@ export function leaveSeat(force = false): boolean {
     return false
   }
   seat.on = null
+  me.tilt = undefined
   me.pos.set(s.exit.x, hill(s.exit.x), s.exit.z)
   return true
 }

@@ -2,21 +2,23 @@ import { Anim, CAROUSEL, COASTER, FERRIS, HILL, carouselHorse, ferrisCabin, trac
 import type { Ent } from './runtime.ts'
 
 /** Where a seat on each ride is at server time `now`, so riders sit exactly on it. */
-export type RideSpot = { x: number; y: number; z: number; ry: number; pitch: number }
+export type RideSpot = { x: number; y: number; z: number; ry: number; pitch: number; roll: number }
 /** Along the ferris bench: the two pads take its two ends, and the halves of a pad sit side by side. */
 export const FERRIS_ALONG = [-0.95, -0.35, 0.35, 0.95] as const
 export function ferrisSeat(cabin: number, along: number, now: number): RideSpot {
   const [x, y, z] = ferrisCabin(cabin, now)
-  return { x: x + FERRIS.w - 0.7, y: HILL + y - FERRIS.seat, z: z + along, ry: -Math.PI / 2, pitch: 0 }
+  return { x: x + FERRIS.w - 0.7, y: HILL + y - FERRIS.seat, z: z + along, ry: -Math.PI / 2, pitch: 0, roll: 0 }
 }
 export function coasterSeat(car: number, spot: 0 | 1, now: number): RideSpot {
-  const { p, ry, pitch } = trackAt(trainAt(now).d - car * COASTER.carGap)
-  const side = spot ? COASTER.seat : -COASTER.seat
-  return { x: p[0] + Math.cos(ry) * side, y: HILL + p[1] + 0.32, z: p[2] - Math.sin(ry) * side, ry, pitch }
+  const { p, ry, pitch, roll } = trackAt(trainAt(now).d - car * COASTER.carGap)
+  // Each seat is to one side of the rail, so it rises and dips as the car banks
+  const side = (spot ? COASTER.seat : -COASTER.seat) * Math.cos(roll)
+  const up = 0.32 + (spot ? COASTER.seat : -COASTER.seat) * Math.sin(-roll)
+  return { x: p[0] + Math.cos(ry) * side, y: HILL + p[1] + up, z: p[2] - Math.sin(ry) * side, ry, pitch, roll }
 }
 export function horseSeat(i: number, now: number): RideSpot {
   const h = carouselHorse(i, now)
-  return { x: h.x, y: HILL + h.y, z: h.z, ry: h.ry, pitch: 0 }
+  return { x: h.x, y: HILL + h.y, z: h.z, ry: h.ry, pitch: 0, roll: 0 }
 }
 
 /** Every seat that moves, as a key and a way to find it. */
@@ -36,6 +38,7 @@ const near = (e: Ent, s: RideSpot, m: number) => Math.abs(e.pos.x - s.x) < m && 
  * rides run on the shared clock. Returns the seat's pitch, for leaning with the coaster.
  */
 export function stickToRide(e: Ent, now: number): RideSpot | null {
+  e.tilt = undefined
   if (e.anim !== Anim.seat) {
     held.delete(e)
     return null
@@ -66,5 +69,6 @@ export function stickToRide(e: Ent, now: number): RideSpot | null {
   if (!spot) return null
   e.pos.set(spot.x, spot.y, spot.z)
   e.ry = spot.ry
+  if (spot.pitch || spot.roll) e.tilt = { pitch: spot.pitch, roll: spot.roll }
   return spot
 }

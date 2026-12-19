@@ -201,6 +201,8 @@ const TRACK_PTS: [number, number, number][] = [
   // A helix that winds down round itself, then home
   [-141, 7.2, 66.2], [-145, 6.6, 62.2], [-150, 5.6, 63.6], [-151.4, 4.6, 68.6], [-148.2, 3.6, 73.2], [-143, 3, 72.6], [-141.6, 2.4, 67.8], [-145.2, 1.9, 63.2], [-149.6, 1.4, 58.8], [-143, 1, 55.6],
 ]
+/** The coaster's physics: gravity, rolling friction, air drag per metre, the lift chain's speed, how hard it pulls away and brakes, and the crawl into the station. */
+const PHYSICS = { g: 9.8, roll: 0.012, drag: 0.0022, chain: 3.6, launch: 1.4, brake: 3.2, crawl: 1.4 }
 export const COASTER = { carGap: 2.7, cars: 3, dwellMs: 16_000, station: { x: -130, z: 53.6 }, seat: 0.38, lift: [1, 3] as const }
 function catmull(p: [number, number, number][], t: number): [number, number, number] {
   const n = p.length
@@ -222,19 +224,42 @@ export const TRACK = (() => {
   const s = [0]
   for (let i = 1; i <= N; i++) { const a = pts[i - 1]; const b = pts[i % N]; s.push(s[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])) }
   const top = Math.max(...pts.map((p) => p[1]))
-  // Pulled up the lift hill slowly, then as fast as the drop allows
+  // Rolls out of the station, is pulled up the lift hill by the chain, then coasts: gravity speeds it
+  // up on the drops and slows it on the climbs, wheels and air take a little off all the way, and
+  // the brakes bring it gently back into the station
   const liftAt = (i: number) => i / N >= COASTER.lift[0] / TRACK_PTS.length && i / N < COASTER.lift[1] / TRACK_PTS.length
+  const liftFrom = (COASTER.lift[0] / TRACK_PTS.length) * N
+  const { g, roll, drag, chain, launch, brake, crawl } = PHYSICS
   const t = [0]
+  const v = [crawl]
   for (let i = 1; i <= N; i++) {
-    const y = pts[i - 1][1]
-    const v = liftAt(i - 1) ? 3.2 : Math.max(4.5, Math.sqrt(2 * 9.8 * Math.max(0, top + 0.6 - y)))
-    t.push(t[i - 1] + ((s[i] - s[i - 1]) / v) * 1000)
+    const ds = s[i] - s[i - 1]
+    const left = s[N] - s[i]
+    let w: number
+    if (i < liftFrom) w = Math.min(chain, Math.sqrt(crawl * crawl + 2 * launch * s[i]))
+    else if (liftAt(i - 1)) w = chain
+    else {
+      const prev = v[i - 1]
+      const w2 = prev * prev + 2 * g * (pts[i - 1][1] - pts[i % N][1]) - 2 * roll * g * ds - drag * prev * prev * ds
+      w = Math.sqrt(Math.max(crawl * crawl, w2))
+    }
+    // Brakes: never faster than can stop at the platform
+    w = Math.min(w, Math.sqrt(crawl * crawl + 2 * brake * left))
+    v.push(w)
+    t.push(t[i - 1] + (ds / ((w + v[i - 1]) / 2)) * 1000)
   }
-  return { pts, s, t, length: s[N], runMs: t[N] }
+  // Banked into the curves, as much as the speed through each one asks for
+  const yaw = (i: number) => { const a = pts[(i + N) % N]; const b = pts[(i + 1 + N) % N]; return Math.atan2(b[0] - a[0], b[2] - a[2]) }
+  const bank = pts.map((_, i) => {
+    const turn = Math.atan2(Math.sin(yaw(i + 6) - yaw(i - 6)), Math.cos(yaw(i + 6) - yaw(i - 6)))
+    const k = turn / Math.max(0.5, s[Math.min(N, i + 6)] - s[Math.max(0, i - 6)])
+    return Math.max(-0.7, Math.min(0.7, Math.atan((v[i] * v[i] * k) / g) * 0.8))
+  })
+  return { pts, s, t, v, bank, top, length: s[N], runMs: t[N] }
 })()
 export const COASTER_CYCLE = () => TRACK.runMs + COASTER.dwellMs
-/** Position along the track, `d` metres from the start, with the heading and slope there. */
-export function trackAt(d: number): { p: [number, number, number]; ry: number; pitch: number } {
+/** Position along the track, `d` metres from the start, with the heading, slope and bank there. */
+export function trackAt(d: number): { p: [number, number, number]; ry: number; pitch: number; roll: number } {
   const L = TRACK.length
   d = ((d % L) + L) % L
   let lo = 0
@@ -246,7 +271,9 @@ export function trackAt(d: number): { p: [number, number, number]; ry: number; p
   const p: [number, number, number] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
   const dx = b[0] - a[0]
   const dz = b[2] - a[2]
-  return { p, ry: Math.atan2(dx, dz), pitch: Math.atan2(b[1] - a[1], Math.hypot(dx, dz)) }
+  const r0 = TRACK.bank[lo % TRACK.bank.length]
+  const r1 = TRACK.bank[(lo + 1) % TRACK.bank.length]
+  return { p, ry: Math.atan2(dx, dz), pitch: Math.atan2(b[1] - a[1], Math.hypot(dx, dz)), roll: r0 + (r1 - r0) * k }
 }
 /** How far along the track the front car is, at server time `now`. In the station it waits. */
 export function trainAt(now: number): { d: number; moving: boolean; leaveIn: number } {

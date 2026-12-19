@@ -20,6 +20,8 @@ export interface Ent {
   shadow: THREE.Object3D | null
   /** What the limbs should do, read by <Avatar>. */
   pose: Pose
+  /** Leaning with a ride, like the coaster's slope and banking: forward and sideways, in radians. */
+  tilt?: { pitch: number; roll: number }
 }
 export interface Pose {
   anim: number
