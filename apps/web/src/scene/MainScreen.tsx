@@ -1,10 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { CHANNEL, MAIN_SCREEN, liveAt, stageNow, streamGain } from '@winter-fest/shared'
+import { CHANNEL, MAIN_SCREEN, STAGE, liveAt, stageNow, streamGain } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { capture, detail, me, serverNow } from '../lib/runtime.ts'
-import { lower } from '../lib/gfx.ts'
+import { otbStageMusic } from '../lib/audio.ts'
+import { otbShow } from '../lib/otb.ts'
+import { OTB_SPOTS } from './otbSpots.ts'
+import { GFX, lower } from '../lib/gfx.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
@@ -22,6 +25,45 @@ const cardMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
 /** On the screen in snaps and on the stage cam, where the video itself cannot be drawn. */
 const stillMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
 let hole: THREE.Mesh | null = null
+
+/**
+ * When nothing is live, OTB's show takes over the big screen: the video is muted and covered, and the
+ * screen cuts between cameras on the five of them. With a live stream on, the stream stays.
+ */
+const otbTv = { target: new THREE.WebGLRenderTarget(800, 450, { samples: 0 }), camera: new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 140), last: 0 }
+const otbMat = new THREE.MeshBasicMaterial({ map: otbTv.target.texture, toneMapped: false, fog: false })
+export function otbOnScreen(now = serverNow()) {
+  const s = get()
+  return !s.stage?.live && !s.stream && otbShow(now).live
+}
+const SHOT = 4200
+const at = new THREE.Vector3()
+/** Points the show's camera: a wide shot, then close-ups of each member in turn between sweeps, a side angle and one from above. */
+function aimOtb(now: number) {
+  const { start } = otbShow(now)
+  const e = Math.max(0, now - start)
+  const k = Math.floor(e / SHOT)
+  const u = (e % SHOT) / SHOT
+  const c = otbTv.camera
+  const top = STAGE.h
+  if (k % 2 === 1) {
+    // Close-up, one member after another, easing in
+    const m = OTB_SPOTS[Math.floor(k / 2) % OTB_SPOTS.length]
+    const side = (Math.floor(k / 2) % 2 ? 1 : -1) * (0.5 - u * 0.3)
+    c.fov = 30
+    c.position.set(m.x + side, top + 1.55, m.z + 3.4 - u * 0.6)
+    at.set(m.x, top + 1.25, m.z)
+  } else {
+    const kind = (k / 2) % 4
+    c.fov = 40
+    if (kind === 0) { c.position.set(0, top + 2.4, 15 - u * 3.5); at.set(0, top + 1, 2.8) }
+    else if (kind === 1) { c.position.set(-7 + u * 14, top + 0.4, 7.5); at.set(0, top + 1.3, 2.8) }
+    else if (kind === 2) { c.position.set(9.5, top + 1.6, 6 - u * 3); at.set(0, top + 1, 2.8) }
+    else { c.position.set(Math.sin(u * 1.2 - 0.6) * 6, top + 9.5, 10); at.set(0, top + 0.8, 2.8) }
+  }
+  c.updateProjectionMatrix()
+  c.lookAt(at)
+}
 
 interface YTPlayer {
   playVideo(): void
@@ -167,7 +209,6 @@ export function MainScreen() {
     const t = setInterval(() => { if (get().streamState === 'playing') void refreshStill() }, 1000)
     return () => clearInterval(t)
   }, [])
-  useEffect(() => { ref.current.material = down ? cardMat : holeMat }, [down])
 
   useEffect(() => {
     set({ streamState: 'loading', needsTap: false })
@@ -279,11 +320,17 @@ export function MainScreen() {
   useFrame(({ camera }, dt) => {
     // From behind, CSS would show the video mirrored through the wall
     const el = cssScene.children[0] as CSS3DObject | undefined
-    if (el) el.element.style.visibility = camera.position.z > MAIN_SCREEN.z + 0.2 ? 'visible' : 'hidden'
+    const now = serverNow()
+    const tv = otbOnScreen(now)
+    const want = tv ? otbMat : down ? cardMat : holeMat
+    if (ref.current.material !== want) ref.current.material = want
+    if (el) el.element.style.visibility = camera.position.z > MAIN_SCREEN.z + 0.2 && !tv ? 'visible' : 'hidden'
     acc.current += dt
-    if (acc.current < 0.2 || !player?.setVolume) return
+    if (acc.current < 0.2) return
     acc.current = 0
-    const gain = streamGain(me.pos.x, me.pos.z) * (get().volume / 100) * (get().stageVolume / 100)
+    otbStageMusic(tv ? otbShow(now).start : null, now, streamGain(me.pos.x, me.pos.z))
+    if (!player?.setVolume) return
+    const gain = tv ? 0 : streamGain(me.pos.x, me.pos.z) * (get().volume / 100) * (get().stageVolume / 100)
     const v = Math.round(gain * 100)
     if (v === applied) return
     if (isIOS) {
@@ -397,6 +444,18 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
     return () => { capture.take = null }
   }, [gl, scene, camera, size])
   useFrame(() => {
+    const now = serverNow()
+    if (otbOnScreen(now) && performance.now() - otbTv.last > Math.max(50, GFX[get().quality].feedMs * 0.5)) {
+      otbTv.last = performance.now()
+      aimOtb(now)
+      // The screen must not show up in its own picture
+      const m = hole?.material
+      if (hole) hole.material = cardMat
+      gl.setRenderTarget(otbTv.target)
+      gl.render(scene, otbTv.camera)
+      gl.setRenderTarget(null)
+      if (hole && m) hole.material = m
+    }
     if (updateFeed()) {
       withStill(() => {
         feed.hide.forEach((o) => { o.visible = false })

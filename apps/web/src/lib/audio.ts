@@ -232,3 +232,30 @@ export function boomAt(x: number, y: number, z: number, crackle: boolean) {
   burst(out, t, 0.25, 700, 0.6)
   if (crackle) for (let i = 0; i < 14; i++) burst(out, t + 0.5 + Math.random() * 0.9, 0.03, 2500 + Math.random() * 2500, 0.25)
 }
+
+/** OTB's track from the stage speakers, while their show is on the big screen. Loud in the pit, like the stream. */
+let stageOtb: { src: AudioBufferSourceNode; gain: GainNode; start: number } | null = null
+export function otbStageMusic(start: number | null, now: number, loud: number) {
+  if (!ctx || ctx.state !== 'running') return
+  if (start === null || (stageOtb && stageOtb.start !== start)) {
+    if (stageOtb) {
+      const old = stageOtb
+      old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3)
+      setTimeout(() => { try { old.src.stop() } catch { /* already stopped */ } old.gain.disconnect() }, 1500)
+      stageOtb = null
+    }
+    if (start === null) return
+  }
+  if (!otbReady) { void loadOtb(); return }
+  if (!stageOtb) {
+    const src = ctx.createBufferSource()
+    src.buffer = otbReady
+    src.loop = true
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    src.connect(gain).connect(stage)
+    src.start(0, Math.max(0, (now - start) / 1000) % otbReady.duration)
+    stageOtb = { src, gain, start }
+  }
+  stageOtb.gain.gain.setTargetAtTime(loud * 0.9, ctx.currentTime, 0.2)
+}
