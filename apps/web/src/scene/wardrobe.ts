@@ -1232,7 +1232,15 @@ function figure(f: Fit) {
     a.blob([0.034, 0.048, 0.042], skin, { at: [0, -0.452, 0.002], e: 0.85, mirror, seg: 12 })
     a.rope([[-0.012, -0.43, 0.026], [-0.016, -0.455, 0.05], [-0.016, -0.478, 0.052]], 0.0145, skin, { mirror, seg: 6 })
   })
-  legs(f, (l, mirror) => l.turn([[0.06, 0.03], [0.068, -0.08], [0.054, -0.34], [0.052, -0.46], [0.042, -0.62], [0.044, -0.7]], skin, { seg: 12, mirror }))
+  const bootTop = SHAFT[f.shoes] !== undefined && SLIM.has(f.bottom) ? SHAFT[f.shoes] : undefined
+  const legSkin = bootTop === undefined ? skin : (_x: number, y: number) => {
+    // The boot is a shell over the leg. Match the small area beneath its cuff to the boot so
+    // tiny gaps from the two intersecting meshes do not reveal a strip of skin.
+    const t = Math.max(0, Math.min(1, (bootTop - y) / 0.035))
+    const smooth = t * t * (3 - 2 * t)
+    return blend(skin, f.c.shoes ?? '#ffffff', smooth)
+  }
+  legs(f, (l, mirror) => l.turn([[0.06, 0.03], [0.068, -0.08], [0.054, -0.34], [0.052, -0.46], [0.042, -0.62], [0.044, -0.7]], legSkin, { seg: 12, mirror }))
 }
 function headOf(f: Fit) {
   const h = f.p.head
