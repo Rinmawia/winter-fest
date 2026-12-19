@@ -145,6 +145,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS blast_hour (hour INTEGER, uid TEXT, name TEXT, score INTEGER, acct INTEGER, ts INTEGER, PRIMARY KEY (hour, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS blast_winners (hour INTEGER PRIMARY KEY, uid TEXT, name TEXT, score INTEGER)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS blast_announcements (hour INTEGER, kind TEXT, PRIMARY KEY (hour, kind))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS war_top (uid TEXT PRIMARY KEY, name TEXT, splats INTEGER, wins INTEGER, mvps INTEGER, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
     if (!sql.exec(`PRAGMA table_info(snaps)`).toArray().some((c) => c.name === 'names')) sql.exec(`ALTER TABLE snaps ADD COLUMN names TEXT`)
@@ -1186,22 +1187,32 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   /** Each new hour, the best signed-in Block Blast player of the hour before wins the prize, and the board starts over. */
   stepBlast() {
     const hour = BLAST.hourOf(Date.now())
-    if (hour === this.blastHour) return
-    this.blastHour = hour
-    const old = this.sql<{ hour: number }>`SELECT DISTINCT hour FROM blast_hour WHERE hour < ${hour} ORDER BY hour`
-    if (!old.length) return
-    for (const { hour: h } of old) {
-      const best = this.sql<{ uid: string; name: string; score: number }>`SELECT uid, name, score FROM blast_hour WHERE hour = ${h} AND acct = 1 ORDER BY score DESC, ts ASC LIMIT 1`[0]
-      if (best && !this.sql`SELECT 1 AS x FROM blast_winners WHERE hour = ${h}`.length) {
-        this.sql`INSERT INTO blast_winners (hour, uid, name, score) VALUES (${h}, ${best.uid}, ${best.name}, ${best.score})`
-        this.book(best.uid, BLAST.prize, 'blast', `blast:${h}`)
-        this.all({ t: 'announce', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and ${BLAST.prize} coins. A new hour has started: the board is clear.` })
+    if (hour !== this.blastHour) {
+      this.blastHour = hour
+      const old = this.sql<{ hour: number }>`SELECT DISTINCT hour FROM blast_hour WHERE hour < ${hour} ORDER BY hour`
+      for (const { hour: h } of old) {
+        const best = this.sql<{ uid: string; name: string; score: number }>`SELECT uid, name, score FROM blast_hour WHERE hour = ${h} AND acct = 1 ORDER BY score DESC, ts ASC LIMIT 1`[0]
+        if (best && !this.sql`SELECT 1 AS x FROM blast_winners WHERE hour = ${h}`.length) {
+          this.sql`INSERT INTO blast_winners (hour, uid, name, score) VALUES (${h}, ${best.uid}, ${best.name}, ${best.score})`
+          this.book(best.uid, BLAST.prize, 'blast', `blast:${h}`)
+          this.all({ t: 'announce', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and received ${BLAST.prize} coins.` })
+        }
+        this.sql`DELETE FROM blast_hour WHERE hour = ${h}`
       }
-      this.sql`DELETE FROM blast_hour WHERE hour = ${h}`
+      this.sql`DELETE FROM blast_announcements WHERE hour < ${hour - 100}`
+      this.sql`DELETE FROM blast_winners WHERE hour NOT IN (SELECT hour FROM blast_winners ORDER BY hour DESC LIMIT 100)`
+      this.announceBlast(hour, 'start', `A new Block Blast hourly challenge has started! The top score this hour wins ${BLAST.prize} coins.`)
+      this.all({ t: 'scores', game: BLAST.game, top: this.top(BLAST.game) })
+      this.all({ t: 'blastWinners', winners: this.blastWinners() })
     }
-    this.sql`DELETE FROM blast_winners WHERE hour NOT IN (SELECT hour FROM blast_winners ORDER BY hour DESC LIMIT 100)`
-    this.all({ t: 'scores', game: BLAST.game, top: this.top(BLAST.game) })
-    this.all({ t: 'blastWinners', winners: this.blastWinners() })
+    const left = BLAST.endOf(hour) - Date.now()
+    const minutes = Math.ceil(left / 60_000)
+    if (minutes > 0 && minutes <= 10) this.announceBlast(hour, '10min', `${minutes} minute${minutes === 1 ? '' : 's'} remain in this Block Blast challenge! The top score wins ${BLAST.prize} coins.`)
+  }
+  announceBlast(hour: number, kind: 'start' | '10min', text: string) {
+    if (this.sql`INSERT INTO blast_announcements (hour, kind) VALUES (${hour}, ${kind}) ON CONFLICT DO NOTHING RETURNING hour`.length) {
+      this.all({ t: 'announce', text })
+    }
   }
   score(me: Player, game: GameId, score: number) {
     const g = GAMES.find((x) => x.id === game)
