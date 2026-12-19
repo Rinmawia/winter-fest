@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ZIP, zipAt, hill, HILL, DEFAULT_LOOK, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -65,6 +65,7 @@ test('every stall, booth and game can be reached, and nothing sticks out of the 
   }
   for (const b of BOXES) for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z1]]) assert.ok(inWorld(x, z), JSON.stringify(b))
   for (let i = 0; i < 500; i++) { const s = spot(Math.random); assert.ok(inWorld(s.x, s.z)) }
+  for (let i = 0; i < 200; i++) { const s = spawnAt(); assert.equal(zoneAt(s.x, s.z), 'plaza') }
   // The park and carnival stretch west, as far as positions can be packed
   for (const r of [GROUND, ARENA]) assert.ok(r.x0 >= -160 && r.z0 > -80 && r.x1 < 61 && r.z1 < 83, JSON.stringify(r))
 })

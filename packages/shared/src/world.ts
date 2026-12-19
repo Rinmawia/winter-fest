@@ -31,6 +31,19 @@ export const PLAYER_R = 0.4
 export const PLAYER_H = 1.8
 export const STEP = 0.35
 export const SPAWN = { x: -2, z: 54.5 }
+/**
+ * Somewhere on the plaza in front of the entrance, so a crowd that arrives together does not stand
+ * in one heap. Spread over about 18 by 9 metres, and never inside anything.
+ */
+export function spawnAt(rnd: () => number = Math.random): { x: number; z: number } {
+  for (let i = 0; i < 12; i++) {
+    const p = { x: SPAWN.x + (rnd() - 0.5) * 18, y: 0, z: SPAWN.z + (rnd() - 0.5) * 9 }
+    const q = { ...p }
+    collide(q)
+    if (Math.hypot(q.x - p.x, q.z - p.z) < 0.01) return { x: p.x, z: p.z }
+  }
+  return { x: SPAWN.x, z: SPAWN.z }
+}
 
 export const STAGE = { x: 18.6, back: -7.3, front: 4, h: 1.5 }
 export const CATWALK = { x: 3.3, z0: 4, z1: 13.4 }

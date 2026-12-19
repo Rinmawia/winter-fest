@@ -1,4 +1,4 @@
-import { Anim, type ItemId, MOVE_MS, type Pos, SPAWN } from '@winter-fest/shared'
+import { Anim, type ItemId, MOVE_MS, type Pos, spawnAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 
 /** Per-frame state. It changes 60 times a second, so it lives outside React and the store. */
@@ -46,7 +46,7 @@ export const newPose = (anim = 0): Pose => ({ anim, hold: null, link: null, grip
 export const ents = new Map<string, Ent>()
 /** The same people by number. */
 export const byNumber: (Ent | undefined)[] = []
-export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: new THREE.Vector3(SPAWN.x + (Math.random() - 0.5) * 5, 0, SPAWN.z + (Math.random() - 0.5) * 3), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, shadow: null, pose: newPose() }
+export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: (({ x, z }) => new THREE.Vector3(x, 0, z))(spawnAt()), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, shadow: null, pose: newPose() }
 export function addEnt(id: string, n: number, p: Pos) {
   const e: Ent = { id, n, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, from: p, since: 0, takes: 1, obj: null, shadow: null, pose: newPose(p[4]) }
   ents.set(id, e)
