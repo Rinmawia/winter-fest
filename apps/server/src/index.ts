@@ -454,8 +454,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'unsnap': {
         const id = Number(m.id) || 0
-        if (!this.sql<{ id: number }>`SELECT id FROM snaps WHERE id = ${id} AND uid = ${me.uid}`.length) return
-        this.sql`DELETE FROM snaps WHERE id = ${id}`
+        // Keep ownership in the delete itself so a player can never remove another player's snap.
+        if (!this.sql<{ id: number }>`DELETE FROM snaps WHERE id = ${id} AND uid = ${me.uid} RETURNING id`.length) return
         this.sql`DELETE FROM snap_views WHERE snap = ${id}`
         this.sql`DELETE FROM snap_replies WHERE snap = ${id}`
         return this.all({ t: 'unsnap', id })

@@ -29,7 +29,7 @@ function deleteSnap(s: SnapMeta) {
     set({ hiddenSnaps })
   }
   set((st) => ({ snaps: st.snaps.filter((x) => x.id !== s.id) }))
-  toast(s.mine ? 'Snap deleted for everyone' : 'Snap deleted')
+  toast(s.mine ? 'Snap deleted for everyone' : 'Snap hidden on this device')
 }
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
 const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
@@ -89,7 +89,7 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
           </form>
         )}
         {!typing && !text && sender && <button className="pill tool" aria-label="Snap back" title="Snap back" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={20} /></button>}
-        {!typing && !text && <button className="pill tool" aria-label="Delete snap" title={snap.mine ? 'Delete for everyone' : 'Delete'} onClick={() => deleteSnap(snap)}><Icon n="trash" size={20} /></button>}
+        {!typing && !text && <button className="pill tool" aria-label={snap.mine ? 'Delete snap for everyone' : 'Hide snap on this device'} title={snap.mine ? 'Delete for everyone' : 'Hide on this device'} onClick={() => deleteSnap(snap)}><Icon n="trash" size={20} /></button>}
         {!typing && !text && img && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
       </footer>
       {reading && live.mine && <Replies list={live.mine.replies} onClose={() => setReading(false)} />}
