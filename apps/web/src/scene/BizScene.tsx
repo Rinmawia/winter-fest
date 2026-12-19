@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, type SocialKind, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, TREE_STATS, type StallInfo, TENT_LIFT, donateLink, stallFee } from '@winter-fest/shared'
+import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, type SocialKind, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, STATS_KIOSK, TREE_STATS, type StallInfo, TENT_LIFT, donateLink, stallFee } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -333,12 +333,39 @@ function DonationBooth() {
   )
 }
 
-/** The three social banners, the stats board on the pit gate, the charity booth in the photobooth and the tree's own numbers. Placed in shared/biz.ts. */
+/** A lectern by the gate with a small screen on its sloped top. Walking up opens the stats. */
+function StatsKiosk() {
+  const tex = useBoard(512, 360, 'kiosk', (g) => {
+    g.fillStyle = '#10141f'
+    g.fillRect(0, 0, 512, 360)
+    g.fillStyle = '#c07bff'
+    g.fillRect(0, 0, 512, 14)
+    g.fillStyle = '#fff6bd'
+    fitText(g, 'Fest in numbers', 256, 120, 460, 90, 70)
+    g.fillStyle = '#ffffffcc'
+    fitText(g, 'Walk up to see who is here,', 256, 220, 460, 46, 38, 600)
+    fitText(g, 'wishes, snaps and more', 256, 272, 460, 46, 38, 600)
+  })
+  return (
+    <>
+      <Bake>
+        <Box s={[0.7, 0.08, 0.5]} at={[0, 0.04, 0]} c="#3a3f4a" />
+        <Box s={[0.34, 1.05, 0.26]} at={[0, 0.6, -0.04]} c="#1d2230" />
+        <Box s={[0.82, 0.06, 0.62]} at={[0, 1.18, 0]} rotation-x={0.5} c="#3a3f4a" />
+        <Box s={[0.36, 0.04, 0.04]} at={[0, 0.98, 0.1]} c="#c07bff" glow={1} />
+      </Bake>
+      <mesh position={[0, 1.22, 0.02]} rotation-x={-Math.PI / 2 + 0.5} scale={[0.74, 0.52, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+    </>
+  )
+}
+
+/** The three social banners, the stats board on the pit gate, the stats stand beside it, the charity booth in the photobooth and the tree's own numbers. Placed in shared/biz.ts. */
 export function FestInfo() {
   return (
     <group>
       {SOCIAL_SPOTS.map((s) => <group key={s.id} position={[s.x, 0, s.z]} rotation-y={s.ry}><SocialBanner id={s.id} /></group>)}
       <group position={[STATS_BOARD.x, 0, STATS_BOARD.z]} rotation-y={STATS_BOARD.ry}><StatsBoard /></group>
+      <group position={[STATS_KIOSK.x, 0, STATS_KIOSK.z]} rotation-y={STATS_KIOSK.ry}><StatsKiosk /></group>
       <group position={[DONATION_BOOTH.x, 0, DONATION_BOOTH.z]} rotation-y={DONATION_BOOTH.ry - Math.PI / 2}><DonationBooth /></group>
       <group position={[TREE_STATS.x, 0, TREE_STATS.z]} rotation-y={TREE_STATS.ry}><TreeStats /></group>
     </group>
