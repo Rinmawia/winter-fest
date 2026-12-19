@@ -26,6 +26,12 @@ let groundAt_ = 0
 let pressAt = 0
 /** When the super trampoline last cheered, so it does not on every bounce. */
 let superAt = -1e9
+/**
+ * Flying off the super trampoline: a slow, floaty arc to about 24 metres, the most a position can
+ * carry, so you see the whole fest from above. The camera tips down to look at it.
+ */
+let soar = false
+const SOAR = { v: 26, up: 14, down: 10, fall: 15, top: 29.4, pitch: 0.8 }
 const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
@@ -132,9 +138,16 @@ function stepMe(dt: number) {
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
   // Rising slower while jump is held, so a tap is a hop and a press is a jump; falling is quick
-  vy -= (vy > 0 ? (held ? JUMP.up : JUMP.cut) : JUMP.down) * dt
-  vy = Math.max(vy, -JUMP.fall)
+  if (soar) {
+    vy -= (vy > 0 ? SOAR.up : SOAR.down) * dt
+    vy = Math.max(vy, -SOAR.fall)
+    cam.pitch += (SOAR.pitch - cam.pitch) * (1 - Math.exp(-2 * dt))
+  } else {
+    vy -= (vy > 0 ? (held ? JUMP.up : JUMP.cut) : JUMP.down) * dt
+    vy = Math.max(vy, -JUMP.fall)
+  }
   me.pos.y += vy * dt
+  if (me.pos.y > SOAR.top) { me.pos.y = SOAR.top; vy = Math.min(vy, 0) }
   const floor = groundAt(me.pos.x, me.pos.z, me.pos.y)
   // Staying glued to the ramp on the way down
   if (me.pos.y <= floor || (grounded && vy <= 0 && me.pos.y - floor < STEP)) {
@@ -143,13 +156,15 @@ function stepMe(dt: number) {
     const fell = vy
     vy = 0
     grounded = true
+    soar = false
     // Bouncy castle and trampolines throw you back up, higher if you jump as you land
     const b = floor - hill(me.pos.x) < 0.01 && BOUNCE.find((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r)
     if (b && (fell < -1 || held || now - pressAt < JUMP.buffer)) {
-      vy = b.kick + (held ? 3.5 : 0)
+      vy = b.super ? SOAR.v : b.kick + (held ? 3.5 : 0)
+      soar = b.super
       grounded = false
       pressAt = 0
-      if (b.super && now - superAt > 8000) { superAt = now; blip('good'); toast('Super bounce!') }
+      if (b.super && now - superAt > 8000) { superAt = now; blip('good'); toast('Super bounce! Look down at the whole fest.') }
     }
   } else grounded = false
   me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? (run && !top ? Anim.run : Anim.walk) : Anim.idle

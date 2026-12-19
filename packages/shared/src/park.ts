@@ -303,7 +303,7 @@ export const SWINGS = { x: -120.5, y: 2.7, len: 2.1, seats: [27, 29.6, 32.2] }
 export const SLIDE = { top: { x: -109.6, y: 2.4, z: 28 }, bottom: { x: -116.4, z: 28 }, ladder: { x: -107.6, z: 28 } }
 export const MONKEY = { x0: -121.5, x1: -111.5, z: 38, y: 2.15 }
 /** Bouncy castle and two trampolines: landing on them throws you up again. */
-/** The bouncy castle, then two trampolines. The big trampoline is the super one: it throws you about ten metres up. */
+/** The bouncy castle, then two trampolines. The big trampoline is the super one: it sends you flying high above the fest, see Players.tsx. */
 export const BOUNCE = [{ x: -112.4, z: 43.6, r: 3, kick: 7.5, super: false }, { x: -120.8, z: 43.8, r: 1.6, kick: 19, super: true }, { x: -124, z: 40.2, r: 1.2, kick: 9, super: false }]
 
 /** Where animals live. Their paths are worked out from server time, see the scene. */
