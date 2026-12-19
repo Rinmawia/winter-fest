@@ -659,7 +659,7 @@ export function Photobooth() {
       <mesh position={[PHOTO.x0 + PHOTO.wall + 0.02, PHOTO.h / 2, cz - 0.5]} rotation-y={Math.PI / 2}><planeGeometry args={[d - 1, PHOTO.h]} /><meshBasicMaterial map={sky} /></mesh>
       <Picture url={logo} w={5} h={3.75} at={[cx, 2.55, PHOTO.z1 - PHOTO.wall - 0.05]} ry={Math.PI} />
       {[-11.6, 11.6].map((x) => <Picture key={x} url={tlangmi} w={3.4} h={1.94} at={[cx + x, 2.5, PHOTO.z1 - PHOTO.wall - 0.05]} ry={Math.PI} />)}
-      <Sign text="Photobooth" sub="Step on the platform for your official photo" w={7.2} h={2} bg="#0f372e" fg="#fff6bd" at={[cx, 6.25, PHOTO.z1 - 0.5]} ry={Math.PI} />
+      <Sign text="Photobooth" sub="Step into the pod, invite friends, start together" w={7.2} h={2} bg="#0f372e" fg="#fff6bd" at={[cx, 6.25, PHOTO.z1 - 0.5]} ry={Math.PI} />
       <BoothStage />
       <PhotoWall />
     </group>
