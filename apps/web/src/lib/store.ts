@@ -51,7 +51,7 @@ interface State {
   phase: 'create' | 'play'
   /** The avatar editor is open, over the homepage or over the fest. */
   editing: boolean
-  conn: 'connecting' | 'online' | 'offline' | 'full' | 'removed' | 'banned'
+  conn: 'connecting' | 'online' | 'offline' | 'full' | 'removed' | 'away' | 'banned'
   me: Character | null
   /** What the homepage and the avatar editor are working on. */
   draft: Character

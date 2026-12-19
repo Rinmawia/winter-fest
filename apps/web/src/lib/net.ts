@@ -61,7 +61,7 @@ export function connect() {
     on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', '') } satisfies ClientMsg))
   })
   ws.addEventListener('close', () => {
-    if (!['full', 'removed', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
+    if (!['full', 'removed', 'away', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
   })
   ws.addEventListener('message', (e) => {
     if (typeof e.data !== 'string') return moved(e.data as ArrayBuffer)
@@ -151,7 +151,7 @@ function handle(m: ServerMsg) {
     case 'removed':
       ents.clear()
       byNumber.length = 0
-      set({ conn: m.banned ? 'banned' : 'removed', players: {}, near: [], links: [], asks: [], offers: [], modal: null, phone: null })
+      set({ conn: m.banned ? 'banned' : m.afk ? 'away' : 'removed', players: {}, near: [], links: [], asks: [], offers: [], modal: null, phone: null })
       ws?.close()
       return
     case 'stalls':

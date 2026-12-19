@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  ANIM_MAX, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -52,6 +52,9 @@ interface Player extends PlayerInfo {
   /** Checked as an admin, so their phone shows new top-ups and stall requests. */
   admin?: boolean
   muted: boolean
+  /** When they last moved or did anything, for sending out people who walked away. */
+  active: number
+  afkWarned?: boolean
   /** Set for test players, who have no connection. */
   bot?: Bot
 }
@@ -414,6 +417,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepBots()
     this.stepWar()
     this.biz.tick()
+    this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
     if (Date.now() - this.rich.at > RICH_MS) this.sendRich()
     const watching = this.stage?.live || Date.now() - this.liveSeen < STAGE_WATCH_MS
@@ -443,7 +447,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       return readFrame(raw as ArrayBuffer, (s) => void this.shots.push(s), (n, v, at) => {
         const p = this.byNumber[n]
         if (p?.at !== c) return
+        const was = p.p
         p.p = unpackPos(v, at)
+        // Standing still still sends frames, so only a real change counts as being here
+        if (p.p.some((x, i) => x !== was[i])) { p.active = Date.now(); p.afkWarned = false }
         this.moved.set(n, v.buffer.slice(at, at + POS_BYTES) as ArrayBuffer)
       })
     }
@@ -460,6 +467,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const me = this.players.get(id)
     if (!me || me.at !== c) return
     if (!this.allow(me, m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
+    me.active = Date.now()
+    me.afkWarned = false
     switch (m.t) {
       case 'look':
         if (!me.muted) me.name = cleanAndCensor(m.name, NAME_MAX) || me.name
@@ -752,7 +761,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const fight = this.botMode === 'fight'
       this.enter({
         id: `bot${crypto.randomUUID().slice(0, 8)}`, uid: 'bot', tag: '', pets: i % 4 === 0 ? [(['kitten', 'puppy', 'bunny', 'corgi', 'penguin'] as const)[i % 5]] : [], name: BOT_NAMES[i % BOT_NAMES.length] + (i >= BOT_NAMES.length ? ` ${Math.floor(i / BOT_NAMES.length) + 1}` : ''), look: randomLook(),
-        hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, hasId: false, status: '', budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(), muted: false, bot,
+        hold: fight ? 'gelBlaster' : bot.kit.item, phone: fight ? 0 : bot.kit.phone, p, account: null, hasId: false, status: '', budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(), muted: false, active: Date.now(), bot,
       })
     }
   }
@@ -877,7 +886,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const me = this.enter({
       id, uid, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
       hasId: who !== null, status: cleanAndCensor(saved?.status ?? '', STATUS_MAX),
-      p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
+      p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, active: Date.now(), budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
     this.remember(me, items)
@@ -1478,6 +1487,25 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.adminOk.clear()
     this.adminOk.set(key, Date.now() + ADMIN_MS)
     return true
+  }
+  awayAt = 0
+  /** Sends out whoever has been away for AFK_MS, with a warning a minute before. Kicked, never banned. */
+  checkAway() {
+    const now = Date.now()
+    if (now - this.awayAt < 5000) return
+    this.awayAt = now
+    for (const p of [...this.players.values()]) {
+      if (p.bot) continue
+      const idle = now - p.active
+      if (idle >= AFK_MS) {
+        this.sendTo(p.id, { t: 'removed', banned: false, afk: true })
+        p.at?.send(note('x', p.id))
+        this.drop(p.id)
+      } else if (idle >= AFK_MS - 60_000 && !p.afkWarned) {
+        p.afkWarned = true
+        this.sendTo(p.id, { t: 'notice', text: 'Still here? Move or tap something in the next minute, or you will be sent out for being away.' })
+      }
+    }
   }
   /** Sends every tab of one browser out, and keeps it out if banned. */
   remove(uid: string, name: string, banned: boolean) {

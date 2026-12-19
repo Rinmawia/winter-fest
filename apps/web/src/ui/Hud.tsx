@@ -1,4 +1,4 @@
-import { ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
+import { AFK_MS, ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, EMOTES, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -425,6 +425,8 @@ function Asks() {
 function Connection() {
   const conn = useStore((s) => s.conn)
   if (conn === 'online') return null
+  if (conn === 'away')
+    return <div className="scrim"><section className="sheet panel" role="alertdialog" aria-label="You were away"><h2>You were away for a while</h2><p>Nobody moved or tapped anything here for {AFK_MS / 60_000} minutes, so you were sent out to make room. Your coins and things are safe.</p><button className="btn primary" onClick={() => location.reload()}>Come back in</button></section></div>
   if (conn === 'removed' || conn === 'banned')
     return <div className="scrim"><section className="sheet panel" role="alertdialog" aria-label="You were removed"><h2>{conn === 'banned' ? 'You cannot come in' : 'You were sent out'}</h2><p>{conn === 'banned' ? 'A moderator has banned this browser from the fest.' : 'A moderator removed you. Please keep it friendly if you come back.'} If you think this is a mistake, <a href="/contact">write to us</a>.</p>{conn === 'removed' && <button className="btn primary" onClick={() => location.reload()}>Come back in</button>}</section></div>
   if (conn === 'full')

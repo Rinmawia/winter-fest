@@ -202,7 +202,7 @@ export type ServerMsg =
   | { t: 'stage'; stage: Stage }
   | { t: 'stalls'; stalls: StallInfo[]; stallOwners?: Record<number, StallOwner> }
   /** A moderator sent you out. */
-  | { t: 'removed'; banned: boolean }
+  | { t: 'removed'; banned: boolean; afk?: boolean }
   | { t: 'announce'; text: string }
   | { t: 'war'; war: War }
   /** Sent to the two people it is about. `left` is the health of `to`. */

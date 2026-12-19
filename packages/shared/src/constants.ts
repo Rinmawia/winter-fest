@@ -12,6 +12,8 @@ export const NEAR_M = 20
 export const SMALL_CROWD = 40
 
 export const NAME_MAX = 16
+/** Someone who neither moves nor does anything for this long is sent out, after a warning a minute before. */
+export const AFK_MS = 20 * 60_000
 export const CHAT_MAX = 160
 export const WISH_MAX = 90
 export const SUPER_MAX = 48
