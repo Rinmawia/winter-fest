@@ -7,3 +7,6 @@ dist
 .DS_Store
 *.tsbuildinfo
 supabase/.temp
+
+# Rin's source files (Alembic exports, audio); the game uses copies under assets
+local/
