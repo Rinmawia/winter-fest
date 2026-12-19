@@ -661,7 +661,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!text || !tier || this.hushed(me)) return
         // A picture only on the tiers that carry one: a small JPEG, which the drones draw with their lights
         const img = tier.img && typeof m.img === 'string' && m.img.length <= SUPER_IMG_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.img) ? m.img : null
-        if (tier.img && !img) return this.sendTo(me.id, { t: 'notice', text: 'Pick a picture for this super chat.' })
+        if (tier.needImg && !img) return this.sendTo(me.id, { t: 'notice', text: 'Pick a picture for this super chat.' })
         if (this.coins(me.uid) < tier.coins) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         // No await between the balance check and the charge, so two messages cannot spend the same coins
         const { id } = this.sql<{ id: number }>`INSERT INTO supers (uid, name, text, tier, status, start_at, ts, img) VALUES (${me.uid}, ${me.name}, ${text}, ${tier.id}, ${'pending'}, ${0}, ${Date.now()}, ${img}) RETURNING id`[0]

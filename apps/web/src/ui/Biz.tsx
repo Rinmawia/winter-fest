@@ -137,7 +137,7 @@ function Gave() {
 }
 
 /** Picks a picture for a super chat and shrinks it to a small square, which is all the drones can draw. */
-export function SuperPicture({ img, setImg }: { img: string | null; setImg: (s: string | null) => void }) {
+export function SuperPicture({ img, setImg, optional = false }: { img: string | null; setImg: (s: string | null) => void; optional?: boolean }) {
   const [err, setErr] = useState('')
   const pick = async (f: File | undefined) => {
     setErr('')
@@ -160,10 +160,13 @@ export function SuperPicture({ img, setImg }: { img: string | null; setImg: (s: 
     } catch { setErr('That picture could not be read. Try a JPG or PNG.') }
   }
   return (
-    <label className="field pic super-pic"><span>Picture</span>
-      <div>{img ? <img src={img} alt="Your picture" /> : <b aria-hidden="true">+</b>}<input type="file" accept="image/*" onChange={(e) => void pick(e.target.files?.[0])} /></div>
-      <small>{err || 'The middle square is used. Bold, bright pictures on a dark background look best in lights.'}</small>
-    </label>
+    <>
+      <label className="field pic super-pic"><span>{optional ? 'Picture (optional)' : 'Picture'}</span>
+        <div>{img ? <img src={img} alt="Your picture" /> : <b aria-hidden="true">+</b>}<input type="file" accept="image/*" onChange={(e) => void pick(e.target.files?.[0])} /></div>
+        <small>{err || (optional ? 'Leave it empty to send just your words. ' : '') + 'The middle square is used. Bold, bright pictures on a dark background look best in lights.'}</small>
+      </label>
+      {optional && img && <button type="button" className="btn ghost" onClick={() => setImg(null)}>Remove the picture</button>}
+    </>
   )
 }
 

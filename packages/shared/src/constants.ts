@@ -37,9 +37,9 @@ export const STATUS_MAX = 40
  * reads it out to everyone. The drones draw the picture with their lights.
  */
 export const SUPER_TIERS = [
-  { id: 'spark', label: 'Text', seconds: 10, coins: 100, color: '#7fd6ff', img: false, voice: false, blurb: 'Your words in the sky' },
-  { id: 'blaze', label: 'Picture', seconds: 20, coins: 300, color: '#ffb84d', img: true, voice: false, blurb: 'A picture and your words' },
-  { id: 'aurora', label: 'Voice', seconds: 30, coins: 600, color: '#5ff0b0', img: true, voice: true, blurb: 'Picture, words, and read out loud' },
+  { id: 'spark', label: 'Text', seconds: 10, coins: 100, color: '#7fd6ff', img: false, needImg: false, voice: false, blurb: 'Your words in the sky' },
+  { id: 'blaze', label: 'Picture', seconds: 20, coins: 300, color: '#ffb84d', img: true, needImg: true, voice: false, blurb: 'A picture and your words' },
+  { id: 'aurora', label: 'Voice', seconds: 30, coins: 600, color: '#5ff0b0', img: true, needImg: false, voice: true, blurb: 'Read out loud, picture if you like' },
 ] as const
 /** A super chat picture is a small square JPEG as a data URL. The drones only need a few dozen dots across. */
 export const SUPER_IMG_PX = 96

@@ -205,7 +205,7 @@ function Super() {
   const t = SUPER_TIERS.find((x) => x.id === tier)!
   const cost = t.coins
   const short = coins < cost
-  const ready = text.trim() && (!t.img || img)
+  const ready = text.trim() && (!t.needImg || img)
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!ready) return
@@ -224,7 +224,7 @@ function Super() {
           ))}
         </div>
         <label className="field"><span>Message</span><input maxLength={SUPER_MAX} value={text} placeholder="Short messages read best" onChange={(e) => setText((draft = e.target.value))} /></label>
-        {t.img && <SuperPicture img={img} setImg={setImg} />}
+        {t.img && <SuperPicture img={img} setImg={setImg} optional={!t.needImg} />}
         {t.voice && <p className="hint">Everyone in the fest hears your message read out when it flies.</p>}
         <p className="hint">You have {coins.toLocaleString('en-IN')} coins. Everyone can see your message and picture, and blocked words are starred out. Admins take down pictures that break the rules.</p>
         <button className="btn primary" disabled={!ready}>{short ? 'Get coins to send it' : `Send for ${cost} coins`}</button>

@@ -40,7 +40,11 @@ const sc = (await a.wait('super')).sc
 assert.equal(sc.img, tiny)
 a.send({ t: 'super', text: 'just words', tier: 'spark', img: tiny })
 assert.equal((await a.wait('super', (m) => m.sc.text === 'just words')).sc.img, undefined)
-ok('picture super chats need a picture, and text ones drop it')
+// Super chats are limited to three in a row, so wait for the next one
+await wait(5200)
+a.send({ t: 'super', text: 'say it out loud', tier: 'aurora' })
+assert.equal((await a.wait('super', (m) => m.sc.text === 'say it out loud')).sc.img, undefined)
+ok('picture super chats need a picture, voice ones may skip it, and text ones drop it')
 
 const o = await admin() as { biz?: { stats: { online: number }; donation: { raised: number } } }
 assert.equal(o.biz?.donation.raised, 1200)
