@@ -1393,6 +1393,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   stepBlast() {
     const hour = BLAST.hourOf(Date.now())
     if (hour !== this.blastHour) {
+      // Waking up is not a new hour: boards only go out when an hour really turned over or was settled
+      const woke = this.blastHour === 0
       this.blastHour = hour
       const old = this.sql<{ hour: number }>`SELECT DISTINCT hour FROM blast_hour WHERE hour < ${hour} ORDER BY hour`
       for (const { hour: h } of old) {
@@ -1415,8 +1417,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.sql`DELETE FROM blast_announcements WHERE hour < ${hour - 100}`
       this.sql`DELETE FROM blast_winners WHERE hour NOT IN (SELECT hour FROM blast_winners ORDER BY hour DESC LIMIT 100)`
       this.announceBlast(hour, 'start', `A new Block Blast hourly challenge has started! The top score this hour wins ${BLAST.prize} coins.`)
-      this.all({ t: 'scores', game: BLAST.game, top: this.top(BLAST.game) })
-      this.all({ t: 'blastWinners', winners: this.blastWinners() })
+      if (!woke || old.length) {
+        this.all({ t: 'scores', game: BLAST.game, top: this.top(BLAST.game) })
+        this.all({ t: 'blastWinners', winners: this.blastWinners() })
+      }
     }
     const left = BLAST.endOf(hour) - Date.now()
     const minutes = Math.ceil(left / 60_000)
