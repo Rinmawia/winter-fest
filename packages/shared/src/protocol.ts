@@ -68,7 +68,7 @@ export interface Link { kind: LinkKind; leader: string; follower: string }
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
 /** The winner of one hour of the Block Blast challenge. `hour` is BLAST.hourOf the time it was played. */
-export interface BlastWinner { hour: number; name: string; score: number }
+export interface BlastWinner { hour: number; name: string; score: number; streak: number }
 /** One line of the Gel Blaster War top scorers: splats, matches won and MVPs, all time. */
 export interface WarTop { name: string; splats: number; wins: number; mvps: number }
 export type Scores = Record<GameId, Score[]>
@@ -139,7 +139,7 @@ export type ClientMsg =
   | { t: 'warHit'; to: string }
   | { t: 'wish'; text: string; color: string }
   | { t: 'gameStart'; game: GameId }
-  | { t: 'score'; game: GameId; score: number }
+  | { t: 'score'; game: GameId; score: number; final?: boolean }
   | { t: 'snap'; img: string; caption: string; to: 'all' | string[] }
   | { t: 'snapGet'; id: number }
   /** Take down your own snap, for everyone. */

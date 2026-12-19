@@ -274,6 +274,7 @@ function Arcade({ id }: { id: GameId }) {
     let raf = 0
     let last = performance.now()
     let shown = 0
+    let sentBlastScore = 0
     const loop = (now: number) => {
       const dt = Math.min(0.04, (now - last) / 1000)
       last = now
@@ -281,10 +282,16 @@ function Arcade({ id }: { id: GameId }) {
       pad.tap = false
       game.draw(g)
       if (game.sound) { blip(game.sound); game.sound = null }
-      if (game.score !== shown) setScore((shown = game.score))
+      if (game.score !== shown) {
+        setScore((shown = game.score))
+        if (id === BLAST.game && game.score > sentBlastScore) {
+          sentBlastScore = game.score
+          send({ t: 'score', game: id, score: game.score })
+        }
+      }
       if (alive) raf = requestAnimationFrame(loop)
       else {
-        send({ t: 'score', game: id, score: game.score })
+        send({ t: 'score', game: id, score: game.score, final: true })
         setBest((b) => { const n = Math.max(b, game.score); saveLocal(`best_${id}`, n); return n })
         setState('over')
       }
@@ -349,7 +356,7 @@ function BlastBoard({ top }: { top: { name: string; score: number }[] }) {
       <p className="hint">Top score this hour wins <b>{BLAST.prize} coins</b>. Ends in <b>{mm}:{ss}</b>, then the board resets.</p>
       <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet this hour. Be first!</li>}</ol>
       <h3>Past winners</h3>
-      <ol className="past">{winners.length ? winners.slice(0, 8).map((w) => <li key={w.hour}><span>{w.name} <small>{hourName(w.hour)}</small></span><b>{w.score}</b></li>) : <li>No winners yet.</li>}</ol>
+      <ol className="past">{winners.length ? winners.slice(0, 8).map((w) => <li key={w.hour}><span>{w.name} <small>{hourName(w.hour)}{w.streak > 1 ? ` · ${w.streak}-hour streak` : ''}</small></span><b>{w.score}</b></li>) : <li>No winners yet.</li>}</ol>
     </>
   )
 }

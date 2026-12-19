@@ -61,10 +61,19 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warHit: [60, 0.02], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
+const FEST_PROMO_MS = 15 * 60_000
+const FEST_PROMOS = [
+  'Take a break and explore the carnival—play a game and win rewards!',
+  'Try a game around the fest for a chance to win rewards. Block Blast has a new hourly challenge!',
+  'Visit Spin the Wheel at the carnival and try your luck at winning a prize!',
+  'Stop by the Store area to claim free items, then visit the rewards tent for daily coins and more ways to earn!',
+  'Visit the charity booth if you would like to support a good cause.',
+  'Take a stroll through Market Street and visit the stalls to see what is on offer.',
+] as const
 /** A place kept for someone who was sent to a shard and has not said hello yet. */
 const HELD_MS = 10_000
 const ASK_TTL = 20_000
@@ -133,6 +142,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   adminOk = new Map<string, number>()
   logins = new Map<string, { who: Login; until: number }>()
   war = noWar()
+  promoAt = 0
+  promoIndex = 0
   /** Names the match in the ledger, so its tickets are charged once. */
   warId = ''
   warNews = 0
@@ -145,6 +156,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS blast_hour (hour INTEGER, uid TEXT, name TEXT, score INTEGER, acct INTEGER, ts INTEGER, PRIMARY KEY (hour, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS blast_winners (hour INTEGER PRIMARY KEY, uid TEXT, name TEXT, score INTEGER)`)
+    if (!sql.exec(`PRAGMA table_info(blast_winners)`).toArray().some((c) => c.name === 'streak')) sql.exec(`ALTER TABLE blast_winners ADD COLUMN streak INTEGER NOT NULL DEFAULT 1`)
     sql.exec(`CREATE TABLE IF NOT EXISTS blast_announcements (hour INTEGER, kind TEXT, PRIMARY KEY (hour, kind))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS war_top (uid TEXT PRIMARY KEY, name TEXT, splats INTEGER, wins INTEGER, mvps INTEGER, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS snaps (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, caption TEXT, img TEXT, aud TEXT, ts INTEGER)`)
@@ -180,6 +192,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.shownStalls = JSON.stringify(this.stalls())
     this.shownOwners = JSON.stringify(this.stallOwners())
     this.stage = JSON.parse(this.kv('stage') ?? 'null') as Stage | null
+    this.promoAt = Number(this.kv('festPromoAt')) || Date.now()
+    this.promoIndex = Number(this.kv('festPromoIndex')) || 0
   }
 
   sendTo(id: string, m: ServerMsg) {
@@ -432,6 +446,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepBots()
     this.stepWar()
     this.stepBlast()
+    this.stepFestPromo()
     this.biz.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
@@ -445,6 +460,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.moved.clear()
     this.shots = []
     for (const c of this.shards.values()) c.send(frame)
+  }
+
+  stepFestPromo() {
+    const now = Date.now()
+    if (now - this.promoAt < FEST_PROMO_MS) return
+    this.all({ t: 'announce', text: FEST_PROMOS[this.promoIndex % FEST_PROMOS.length] })
+    this.promoAt = now
+    this.promoIndex = (this.promoIndex + 1) % FEST_PROMOS.length
+    this.put('festPromoAt', String(this.promoAt))
+    this.put('festPromoIndex', String(this.promoIndex))
   }
 
   allow(p: Player, key: keyof typeof LIMITS): boolean {
@@ -582,10 +607,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.all({ t: 'wish', wish: { id: row.id, name: me.name, text, color } })
       }
       case 'gameStart':
-        if (GAMES.some((g) => g.id === m.game)) me.game = { id: m.game, at: Date.now() }
+        if (GAMES.some((g) => g.id === m.game)) {
+          me.game = { id: m.game, at: Date.now() }
+          if (m.game === BLAST.game && !me.account) this.sendTo(me.id, { t: 'notice', text: `Sign in to win the ${BLAST.prize}-coin hourly prize.` })
+        }
         return
       case 'score':
-        return this.score(me, m.game, m.score)
+        return this.score(me, m.game, m.score, m.final === true)
       case 'snap':
         return this.hushed(me) ? undefined : this.snap(me, m)
       case 'snapGet': {
@@ -1182,7 +1210,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     ? this.sql<Score & Record<string, string | number>>`SELECT name, score FROM blast_hour WHERE hour = ${BLAST.hourOf(Date.now())} ORDER BY score DESC, ts ASC LIMIT 8`
     : this.sql<Score & Record<string, string | number>>`SELECT name, score FROM scores WHERE game = ${game} ORDER BY score DESC, ts ASC LIMIT 8`
 
-  blastWinners = () => this.sql<BlastWinner & Record<string, string | number>>`SELECT hour, name, score FROM blast_winners ORDER BY hour DESC LIMIT ${BLAST.keep}`
+  blastWinners = () => this.sql<BlastWinner & Record<string, string | number>>`SELECT hour, name, score, streak FROM blast_winners ORDER BY hour DESC LIMIT ${BLAST.keep}`
   blastHour = 0
   /** Each new hour, the best signed-in Block Blast player of the hour before wins the prize, and the board starts over. */
   stepBlast() {
@@ -1193,9 +1221,17 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       for (const { hour: h } of old) {
         const best = this.sql<{ uid: string; name: string; score: number }>`SELECT uid, name, score FROM blast_hour WHERE hour = ${h} AND acct = 1 ORDER BY score DESC, ts ASC LIMIT 1`[0]
         if (best && !this.sql`SELECT 1 AS x FROM blast_winners WHERE hour = ${h}`.length) {
-          this.sql`INSERT INTO blast_winners (hour, uid, name, score) VALUES (${h}, ${best.uid}, ${best.name}, ${best.score})`
+          const previous = this.sql<{ hour: number; uid: string }>`SELECT hour, uid FROM blast_winners WHERE hour < ${h} ORDER BY hour DESC LIMIT ${BLAST.keep}`
+          let streak = 1
+          let expected = h - 1
+          for (const win of previous) {
+            if (win.hour !== expected || win.uid !== best.uid) break
+            streak++
+            expected--
+          }
+          this.sql`INSERT INTO blast_winners (hour, uid, name, score, streak) VALUES (${h}, ${best.uid}, ${best.name}, ${best.score}, ${streak})`
           this.book(best.uid, BLAST.prize, 'blast', `blast:${h}`)
-          this.all({ t: 'announce', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and received ${BLAST.prize} coins.` })
+          this.all({ t: 'announce', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and received ${BLAST.prize} coins.${streak > 1 ? ` That is ${streak} hours in a row!` : ''}` })
         }
         this.sql`DELETE FROM blast_hour WHERE hour = ${h}`
       }
@@ -1214,20 +1250,32 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.all({ t: 'announce', text })
     }
   }
-  score(me: Player, game: GameId, score: number) {
+  score(me: Player, game: GameId, score: number, final = false) {
     const g = GAMES.find((x) => x.id === game)
     const run = me.game
-    me.game = undefined
-    if (!g || !run || run.id !== game || !Number.isInteger(score) || score <= 0) return
+    if (!g || !run || run.id !== game) return
+    if (game !== BLAST.game || final) me.game = undefined
+    if (!Number.isInteger(score) || score <= 0) return
     // The games run in the browser, so this is a sanity check on pace, not real anti-cheat.
     if (score > ((Date.now() - run.at) / 1000 + 2) * g.maxPerSec) return
     if (game === BLAST.game) {
       this.stepBlast()
       const hour = BLAST.hourOf(Date.now())
+      const personal = this.sql<{ score: number }>`SELECT score FROM blast_hour WHERE hour = ${hour} AND uid = ${me.uid}`[0]
+      if (personal && score <= personal.score) return
+      const previousLeader = this.sql<{ uid: string; name: string }>`SELECT uid, name FROM blast_hour WHERE hour = ${hour} ORDER BY score DESC, ts ASC LIMIT 1`[0]
       this.sql`INSERT INTO blast_hour (hour, uid, name, score, acct, ts) VALUES (${hour}, ${me.uid}, ${me.name}, ${score}, ${me.account ? 1 : 0}, ${Date.now()})
         ON CONFLICT (hour, uid) DO UPDATE SET score = excluded.score, name = excluded.name, acct = excluded.acct, ts = excluded.ts WHERE excluded.score > blast_hour.score`
       this.all({ t: 'scores', game, top: this.top(game) })
-      if (!me.account) this.sendTo(me.id, { t: 'notice', text: `Sign in to win the ${BLAST.prize}-coin hourly prize.` })
+      const newLeader = this.sql<{ uid: string; name: string }>`SELECT uid, name FROM blast_hour WHERE hour = ${hour} ORDER BY score DESC, ts ASC LIMIT 1`[0]
+      if (newLeader?.uid === me.uid && previousLeader && previousLeader.uid !== me.uid) {
+        const now = Date.now()
+        const last = Number(this.kv('blastLeadAt')) || 0
+        if (now - last >= 90_000) {
+          this.put('blastLeadAt', String(now))
+          this.all({ t: 'announce', text: `${me.name} just overtook ${previousLeader.name} in Block Blast with ${score} points!` })
+        }
+      }
       return
     }
     const record = score > (this.top(game)[0]?.score ?? 0)
