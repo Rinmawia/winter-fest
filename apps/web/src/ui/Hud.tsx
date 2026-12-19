@@ -49,6 +49,7 @@ export function Hud() {
             <Chat />
           </div>
           <nav className="top-right" aria-label="Menu">
+            <Fps />
             {!touch && !war && <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
             {!touch && !war && <button className="icon-btn" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
@@ -437,4 +438,26 @@ function Connection() {
   if (conn === 'full')
     return <div className="scrim"><section className="sheet panel"><h2>The ground is full</h2><p>Every spot is taken right now. Try again in a minute.</p><button className="btn primary" onClick={() => location.reload()}>Try again</button></section></div>
   return <p className="conn" role="status">{conn === 'connecting' ? 'Joining the fest…' : 'Connection lost. Reconnecting…'}</p>
+}
+
+/** Frames per second, counted over half a second and written straight into the text, so it costs no re-render. */
+function Fps() {
+  const el = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let frames = 0
+    let from = performance.now()
+    let raf = 0
+    const tick = (now: number) => {
+      frames++
+      if (now - from >= 500) {
+        if (el.current) el.current.textContent = `${Math.round((frames * 1000) / (now - from))} fps`
+        frames = 0
+        from = now
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return <span className="fps" ref={el} aria-hidden="true">-- fps</span>
 }
