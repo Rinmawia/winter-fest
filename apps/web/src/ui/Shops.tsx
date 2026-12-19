@@ -1,4 +1,4 @@
-import { PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -10,6 +10,7 @@ import { tryOn } from './Editor.tsx'
 import { Piece } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { MapCards } from './WarLobby.tsx'
+import { Armory, FireworkShop } from './Arms.tsx'
 import { leavePod } from '../lib/pods.ts'
 
 const signUp = (why: string) => set({ modal: { k: 'account', why } })
@@ -39,14 +40,13 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Jackets', slots: ['outer'] }, { name: 'Tops and bottoms', slots: ['top', 'bottom'] }, { name: 'Shoes and socks', slots: ['shoes', 'legs'] }, { name: 'Hats and hair', slots: ['hat', 'hair'] },
   { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
-const GUNS = (Object.keys(BLASTERS) as ItemId[]).filter((i) => priceOf(i))
-const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !BLASTERS[i])
-const PLAY: Partial<Record<ItemId, string>> = { gelViper: 'Pistol. 2x sight, tighter aim, harder hits', gelRepeater: 'Rifle. 3x scope, faster and steadier', gelFrost: 'Sniper. 8x scope, half a player a shot', gelScatter: 'Shotgun. Five balls a shot', gelComet: 'Launcher. Huge splats, 2x sight', skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
-const TABS: Record<StoreTab, string> = { free: 'Free', clothes: 'Clothes', items: 'Guns and rides', emotes: 'Emotes', pets: 'Pets' }
+const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i))
+const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
+const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
-  const [tab, setTab] = useState(first)
+  const [tab, setTab] = useState<StoreTab>(first === 'items' ? 'weapons' : first)
   const coins = useStore((s) => s.coins)
   const owned = useStore((s) => s.owned)
   const look = useStore((s) => s.draft.look)
@@ -61,7 +61,7 @@ export function Store({ first }: { first: StoreTab }) {
   return (
     <>
       <div className="shop-top">
-        <div className="seg">{(Object.keys(TABS) as StoreTab[]).map((t) => <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>{TABS[t]}</button>)}</div>
+        <div className="seg shop-tabs" role="tablist" aria-label="Store">{(Object.keys(TABS) as StoreTab[]).map((t) => <button key={t} role="tab" aria-selected={t === tab} aria-pressed={t === tab} onClick={(e) => { setTab(t); e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }) }}>{TABS[t]}</button>)}</div>
         <button className="coin-chip" onClick={() => set({ modal: { k: 'coins' } })}><Icon n="coin" size={18} />{coins.toLocaleString('en-IN')}<b>Top up</b></button>
       </div>
       {tab === 'free' ? (
@@ -79,12 +79,16 @@ export function Store({ first }: { first: StoreTab }) {
           <p className="hint">Bought emotes show up with the others under the smile button, and stay yours for good.</p>
         </>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to three pets can follow you at once. More pets are won at the carnival games.</p></>
-      : tab === 'items' ? (
+      : tab === 'weapons' ? <Armory />
+      : tab === 'fun' ? (
         <>
-          <ul className="guns">{[...GUNS, ...GEAR].map((i) => (
-            <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small>{BLASTERS[i] && <span className="balls">{BLASTERS[i]!.colors.map((c) => <i key={c} style={{ background: c }} />)}</span>}</div><Buy k={i} /></li>
-          ))}</ul>
-          <p className="hint">A free pistol, rifle and sniper come with every match. Free guns have no scope, wander more and hit softer. Paid ones each have an edge, but aim and cover still win matches. Bought items stay in your wallet for good.</p>
+          <ul className="guns">
+            <FireworkShop />
+            {GEAR.map((i) => (
+              <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small></div><Buy k={i} /></li>
+            ))}
+          </ul>
+          <p className="hint">Rides stay yours for good. Fireworks go once each, so buy as many as you like.</p>
         </>
       ) : GROUPS.map((g) => (
         <section key={g.name} className="rack"><h3>{g.name}</h3>

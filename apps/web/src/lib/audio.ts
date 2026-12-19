@@ -86,7 +86,7 @@ function arcadeJingle(out: AudioNode, t: number, i: number) {
   for (let n = 0; n < 8; n++) note(out, t + n * 0.11, hz(SCALE[(n * (i + 2)) % SCALE.length] - 12), 0.1, 0.07, 'square')
 }
 
-export type Blip = 'ping' | 'good' | 'bad' | 'tap' | 'shutter' | 'pop' | 'jump' | 'gel' | 'splat' | 'mark' | 'tick' | 'rustle' | 'tada' | 'jackpot'
+export type Blip = 'ping' | 'good' | 'bad' | 'tap' | 'shutter' | 'pop' | 'jump' | 'gel' | 'splat' | 'mark' | 'tick' | 'rustle' | 'tada' | 'jackpot' | 'reload' | 'swoosh' | 'bonk' | 'hush' | 'fuse'
 export function blip(kind: Blip) {
   if (!ctx) return
   const t = ctx.currentTime
@@ -97,6 +97,11 @@ export function blip(kind: Blip) {
   else if (kind === 'jump') note(master, t, 300, 0.1, 0.05, 'triangle')
   else if (kind === 'splat') { burst(master, t, 0.14, 500, 0.5); burst(master, t + 0.03, 0.09, 1700, 0.2) }
   else if (kind === 'mark') note(master, t, 1500, 0.06, 0.07, 'triangle')
+  else if (kind === 'reload') { burst(master, t, 0.05, 2400, 0.25); note(master, t + 0.02, 300, 0.05, 0.06, 'square'); burst(master, t + 0.32, 0.06, 1600, 0.3); note(master, t + 0.34, 420, 0.06, 0.06, 'square') }
+  else if (kind === 'swoosh') { burst(master, t, 0.16, 1100, 0.28); burst(master, t + 0.04, 0.1, 2200, 0.16) }
+  else if (kind === 'bonk') { note(master, t, 180, 0.12, 0.2, 'triangle'); burst(master, t, 0.08, 600, 0.4) }
+  else if (kind === 'hush') burst(master, t, 0.05, 2600, 0.1)
+  else if (kind === 'fuse') { burst(master, t, 0.35, 4200, 0.18); burst(master, t + 0.1, 0.3, 3000, 0.14) }
   else if (kind === 'tick') { burst(master, t, 0.025, 2600, 0.18); note(master, t, 1800, 0.03, 0.03, 'square') }
   else if (kind === 'rustle') { burst(master, t, 0.16, 3200, 0.22); burst(master, t + 0.05, 0.12, 1800, 0.16) }
   else if (kind === 'tada') {
@@ -192,4 +197,30 @@ export function otbMusic(dancers: Map<string, Dancer>, listener: THREE.Vector3, 
     p.pan.positionY.value = d.pos.y + 1.4
     p.pan.positionZ.value = d.pos.z
   }
+}
+
+/** A firework going up from somewhere: a rising whistle. */
+export function whistleAt(x: number, y: number, z: number, len: number) {
+  if (ctx?.state !== 'running') return
+  const t = ctx.currentTime
+  const o = ctx.createOscillator()
+  const g = ctx.createGain()
+  o.type = 'sine'
+  o.frequency.setValueAtTime(900, t)
+  o.frequency.exponentialRampToValueAtTime(2600, t + len)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(0.05, t + 0.05)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  o.connect(g).connect(panner(x, y, z, 10))
+  o.start(t)
+  o.stop(t + len + 0.05)
+}
+/** Its burst: a deep boom, then crackle. */
+export function boomAt(x: number, y: number, z: number, crackle: boolean) {
+  if (ctx?.state !== 'running') return
+  const out = panner(x, y, z, 18)
+  const t = ctx.currentTime
+  burst(out, t, 0.7, 140, 1.4)
+  burst(out, t, 0.25, 700, 0.6)
+  if (crackle) for (let i = 0; i < 14; i++) burst(out, t + 0.5 + Math.random() * 0.9, 0.03, 2500 + Math.random() * 2500, 0.25)
 }

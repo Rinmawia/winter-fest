@@ -81,6 +81,6 @@ export function readFrame(buf: ArrayBuffer, onShot: (s: Shot) => void, onMove: (
 }
 
 /** number, id, public tag, name, look, item, phone, pets joined by commas, has an ID (0 or 1), status line, position */
-export type Entry = [number, string, string, string, string, PlayerInfo['hold'], number, string, number, string, ...Pos]
-export const toEntry = (p: PlayerInfo & { p: Pos }): Entry => [p.n, p.id, p.tag, p.name, packLook(p.look), p.hold, p.phone, p.pets.join(','), p.hasId ? 1 : 0, p.status, ...p.p]
-export const fromEntry = ([n, id, tag, name, look, hold, phone, pets, hasId, status, ...p]: Entry): { info: PlayerInfo; p: Pos } => ({ info: { n, id, tag, name, look: unpackLook(look), hold, phone, pets: pets ? pets.split(',').filter(isPet) : [], hasId: hasId === 1, status }, p })
+export type Entry = [number, string, string, string, string, PlayerInfo['hold'], number, string, number, string, number, ...Pos]
+export const toEntry = (p: PlayerInfo & { p: Pos }): Entry => [p.n, p.id, p.tag, p.name, packLook(p.look), p.hold, p.phone, p.pets.join(','), p.hasId ? 1 : 0, p.status, p.kit ?? 0, ...p.p]
+export const fromEntry = ([n, id, tag, name, look, hold, phone, pets, hasId, status, kit, ...p]: Entry): { info: PlayerInfo; p: Pos } => ({ info: { n, id, tag, name, look: unpackLook(look), hold, phone, pets: pets ? pets.split(',').filter(isPet) : [], hasId: hasId === 1, status, kit }, p })

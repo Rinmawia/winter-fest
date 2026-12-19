@@ -1,4 +1,4 @@
-import { ITEMS, ITEM_PRICE, type ItemId, PETS, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
+import { ITEMS, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -24,7 +24,7 @@ const SLOT_NAMES: Record<Slot, string> = {
 interface Thing { key: string; kind: Kind; name: string; sub: string; giftable: boolean }
 
 function listThings(items: ItemId[], owned: string[]): Thing[] {
-  const toys: Thing[] = items.map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'Always with you' : 'Found', giftable: owned.includes(id) }))
+  const toys: Thing[] = items.filter((id) => !isWeapon(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'Always with you' : 'Found', giftable: owned.includes(id) }))
   const pieces: Thing[] = owned.flatMap((k) => {
     const p = pieceOf(k)
     return p ? [{ key: k, kind: 'piece' as const, name: p.piece.name, sub: SLOT_NAMES[p.slot], giftable: true }] : []

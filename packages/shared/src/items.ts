@@ -27,35 +27,39 @@ export const ITEMS = {
   pinwheel: { name: 'Pinwheel', use: 'Blow', hint: 'Won at the carnival.' },
   skates: { name: 'Roller skates', use: 'Skate', hint: 'Glide on eight glowing wheels.' },
   hoverboard: { name: 'Hoverboard', use: 'Ride', hint: 'Floats over the snow on a cushion of light.' },
+  knife: { name: 'Foam knife', use: 'Swing', hint: 'Free melee. Quick little jabs up close.' },
+  bat: { name: 'Snow bat', use: 'Swing', hint: 'Slower swings that land hard.' },
+  sword: { name: 'Frost sword', use: 'Swing', hint: 'Long reach and a heavy slash.' },
+  firework: { name: 'Firework', use: 'Launch', hint: 'Aim at the sky and light it. Each one goes once.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
 export const STARTER_ITEMS: ItemId[] = ['glowstick', 'snowball', 'cocoa']
 
-/** How each blaster shoots. `every` is in ms, `loose` is how far shots wander, `size` how big the gel
+/** How each blaster shoots. `mag` is the shots in a full magazine and `reload` how long a fresh one takes, in ms. `every` is in ms, `loose` is how far shots wander, `size` how big the gel
  * lands, `power` what one ball takes in Gel Blaster War (10 is a player) and `cost` what it uses of the
  * gel tank, which refills at 9 a second. `scope` is the most zoom through the sight, 0 for none.
  * Free guns have no scope, wander more and hit softer. Paid ones each have their own edge, but none
  * of them wins on its own: aim and cover still matter more. */
 export type GunClass = 'pistol' | 'rifle' | 'sniper' | 'shotgun' | 'launcher'
-export interface Blaster { kind: GunClass; every: number; balls: number; speed: number; loose: number; size: number; power: number; cost: number; scope: number; colors: string[] }
+export interface Blaster { kind: GunClass; mag: number; reload: number; every: number; balls: number; speed: number; loose: number; size: number; power: number; cost: number; scope: number; colors: string[] }
 export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
-  gelPistol: { kind: 'pistol', every: 260, balls: 1, speed: 28, loose: 1.5, size: 0.8, power: 0.8, cost: 0.8, scope: 0, colors: ['#ffd166', '#ff9f43'] },
-  gelBlaster: { kind: 'rifle', every: 140, balls: 1, speed: 30, loose: 1, size: 1, power: 0.7, cost: 0.7, scope: 0, colors: ['#5ff0b0', '#38a3ff', '#ff5dc8'] },
-  gelLongshot: { kind: 'sniper', every: 1100, balls: 1, speed: 44, loose: 0.6, size: 1.3, power: 3, cost: 3, scope: 0, colors: ['#f4fbff', '#9fdcff'] },
-  gelViper: { kind: 'pistol', every: 220, balls: 1, speed: 34, loose: 0.45, size: 0.9, power: 1.1, cost: 0.9, scope: 2, colors: ['#ff5d5d', '#ffb3b3'] },
-  gelRepeater: { kind: 'rifle', every: 90, balls: 1, speed: 36, loose: 0.45, size: 0.9, power: 0.75, cost: 0.6, scope: 3, colors: ['#5ff0b0', '#4fd8e8', '#8a7bff', '#d06bff'] },
-  gelFrost: { kind: 'sniper', every: 1250, balls: 1, speed: 62, loose: 0.04, size: 1.6, power: 5, cost: 4, scope: 8, colors: ['#bfefff', '#5fc8ff'] },
-  gelScatter: { kind: 'shotgun', every: 620, balls: 5, speed: 26, loose: 3.4, size: 1.1, power: 0.7, cost: 2.5, scope: 0, colors: ['#f4fbff', '#9fdcff', '#7fb8ff'] },
-  gelComet: { kind: 'launcher', every: 900, balls: 1, speed: 24, loose: 0.1, size: 3, power: 5, cost: 5, scope: 2, colors: ['#ffb84d', '#ff7a3d'] },
+  gelPistol: { kind: 'pistol', mag: 12, reload: 1100, every: 260, balls: 1, speed: 28, loose: 1.5, size: 0.8, power: 0.8, cost: 0.8, scope: 0, colors: ['#ffd166', '#ff9f43'] },
+  gelBlaster: { kind: 'rifle', mag: 30, reload: 1800, every: 140, balls: 1, speed: 30, loose: 1, size: 1, power: 0.7, cost: 0.7, scope: 0, colors: ['#5ff0b0', '#38a3ff', '#ff5dc8'] },
+  gelLongshot: { kind: 'sniper', mag: 5, reload: 2400, every: 1100, balls: 1, speed: 170, loose: 0.6, size: 1.3, power: 3, cost: 3, scope: 0, colors: ['#f4fbff', '#9fdcff'] },
+  gelViper: { kind: 'pistol', mag: 15, reload: 1000, every: 220, balls: 1, speed: 34, loose: 0.45, size: 0.9, power: 1.1, cost: 0.9, scope: 2, colors: ['#ff5d5d', '#ffb3b3'] },
+  gelRepeater: { kind: 'rifle', mag: 36, reload: 1700, every: 90, balls: 1, speed: 36, loose: 0.45, size: 0.9, power: 0.75, cost: 0.6, scope: 3, colors: ['#5ff0b0', '#4fd8e8', '#8a7bff', '#d06bff'] },
+  gelFrost: { kind: 'sniper', mag: 4, reload: 2600, every: 1250, balls: 1, speed: 260, loose: 0.04, size: 1.6, power: 5, cost: 4, scope: 8, colors: ['#bfefff', '#5fc8ff'] },
+  gelScatter: { kind: 'shotgun', mag: 6, reload: 2200, every: 620, balls: 5, speed: 26, loose: 3.4, size: 1.1, power: 0.7, cost: 2.5, scope: 0, colors: ['#f4fbff', '#9fdcff', '#7fb8ff'] },
+  gelComet: { kind: 'launcher', mag: 3, reload: 2800, every: 900, balls: 1, speed: 24, loose: 0.1, size: 3, power: 5, cost: 5, scope: 2, colors: ['#ffb84d', '#ff7a3d'] },
 }
 /** Free guns everybody is handed for a match. */
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 350, gelScatter: 400, gelRepeater: 600, gelComet: 900, gelFrost: 1100, skates: 250, hoverboard: 750 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 350, gelScatter: 400, gelRepeater: 600, gelComet: 900, gelFrost: 1100, skates: 250, hoverboard: 750, bat: 300, sword: 650 }
 /** The store hands these out for nothing, once each. */
-export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'gelBlaster', 'gelPistol', 'gelLongshot', 'sparkler', 'foamHand']
+export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'sparkler', 'foamHand']
 /** What the carnival games and the wheel can give, besides pets. */
 export const PRIZE_ITEMS: ItemId[] = ['balloon', 'plush', 'cottonCandy', 'pinwheel']
 
@@ -78,6 +82,8 @@ const emoteOf = (key: string): PaidEmote | undefined => (key.startsWith('emote.'
 /** What a toy or a piece to wear costs. Undefined for free and unknown things. */
 export const priceOf = (key: string): number | undefined => {
   if (isItem(key)) return ITEM_PRICE[key]
+  const att = attachmentOf(key)
+  if (att) return ATTACHMENTS[att].price
   const em = emoteOf(key)
   if (em) return PAID_EMOTES[em].price
   const pet = petOf(key)
@@ -86,8 +92,52 @@ export const priceOf = (key: string): number | undefined => {
 }
 export const nameOf = (key: string): string => {
   if (isItem(key)) return ITEMS[key].name
+  const att = attachmentOf(key)
+  if (att) return ATTACHMENTS[att].name
   const em = emoteOf(key)
   if (em) return PAID_EMOTES[em].name
   const pet = petOf(key)
   return pet ? PETS[pet].name : (pieceOf(key)?.piece.name ?? '')
 }
+
+/** Close-up weapons, the secondary slot. `range` in metres, `power` as for blasters, `every` in ms between swings. */
+export interface Melee { every: number; range: number; power: number }
+export const MELEE: Partial<Record<ItemId, Melee>> = {
+  knife: { every: 380, range: 2, power: 2.5 },
+  bat: { every: 650, range: 2.4, power: 3.6 },
+  sword: { every: 540, range: 2.8, power: 4 },
+}
+export const isMelee = (i: ItemId | null): boolean => i !== null && i in MELEE
+/** Anything that goes in the weapon slots rather than the bag. */
+export const isWeapon = (i: ItemId | null): boolean => isBlaster(i) || isMelee(i)
+export const FREE_MELEE: ItemId[] = ['knife']
+
+/** Add-ons for the primary gun, bought once and switched on or off in the Weapons app. Magazines go up a level at a time. */
+export const ATTACHMENTS = {
+  laser: { name: 'Laser sight', price: 300, hint: 'A red beam shows where you point. Hip fire wanders 40% less.' },
+  suppressor: { name: 'Suppressor', price: 250, hint: 'Quieter shots and a smaller flash, so you are harder to find.' },
+  mag1: { name: 'Extended mag I', price: 150, hint: '25% more shots before a reload.' },
+  mag2: { name: 'Extended mag II', price: 300, hint: '50% more shots before a reload.' },
+  mag3: { name: 'Drum mag III', price: 550, hint: 'Double the shots before a reload.' },
+} as const
+export type AttachmentId = keyof typeof ATTACHMENTS
+export const MAG_BOOST = [1, 1.25, 1.5, 2] as const
+export const attachmentKey = (id: AttachmentId) => `att.${id}`
+export const attachmentOf = (key: string): AttachmentId | undefined => (key.startsWith('att.') && Object.hasOwn(ATTACHMENTS, key.slice(4)) ? (key.slice(4) as AttachmentId) : undefined)
+/** What you go into a fight with. `kit` is what others can see on your gun: KIT.laser and KIT.suppressor. */
+export interface Loadout { primary: ItemId; secondary: ItemId; laser: boolean; suppressor: boolean; mag: number }
+export const KIT = { laser: 1, suppressor: 2 } as const
+export const DEFAULT_LOADOUT: Loadout = { primary: 'gelBlaster', secondary: 'knife', laser: false, suppressor: false, mag: 0 }
+/** Only what this wallet really has: anything else falls back to the free choice. */
+export function cleanLoadout(l: Partial<Loadout> | null | undefined, owned: string[]): Loadout {
+  const has = (i: ItemId) => !ITEM_PRICE[i] || owned.includes(i)
+  const primary = l?.primary && isBlaster(l.primary) && has(l.primary) ? l.primary : DEFAULT_LOADOUT.primary
+  const secondary = l?.secondary && isMelee(l.secondary) && has(l.secondary) ? l.secondary : DEFAULT_LOADOUT.secondary
+  let mag = Number.isInteger(l?.mag) ? Math.max(0, Math.min(3, l!.mag!)) : 0
+  while (mag > 0 && !owned.includes(`att.mag${mag}`)) mag--
+  return { primary, secondary, laser: !!l?.laser && owned.includes('att.laser'), suppressor: !!l?.suppressor && owned.includes('att.suppressor'), mag }
+}
+export const kitOf = (l: Loadout) => (l.laser ? KIT.laser : 0) | (l.suppressor ? KIT.suppressor : 0)
+export const magOf = (gun: Blaster, mag = 0) => Math.max(1, Math.round(gun.mag * MAG_BOOST[mag]))
+/** Fireworks: bought one at a time, or picked up where they lie around the fest. */
+export const FIREWORK = { price: 25, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000 } as const

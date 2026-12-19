@@ -48,6 +48,8 @@ export interface PlayerInfo { n: number; id: string; name: string; look: AvatarL
   hasId: boolean
   /** Their status line, shown under the name tag. */
   status: string
+  /** What others can see on their gun, see KIT. */
+  kit?: number
 }
 /** The avatar a stall owner keeps, shown in their tent. */
 export interface StallOwner { name: string; look: AvatarLook }
@@ -68,6 +70,7 @@ export interface Link { kind: LinkKind; leader: string; follower: string }
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
 /** The winner of one hour of the Block Blast challenge. `hour` is BLAST.hourOf the time it was played. */
+export interface FireworkSpot { id: number; x: number; z: number }
 export interface BlastWinner { hour: number; name: string; score: number; streak: number }
 /** One line of the Gel Blaster War top scorers: splats, matches won and MVPs, all time. */
 export interface WarTop { name: string; splats: number; wins: number; mvps: number }
@@ -88,7 +91,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
-export const PROTOCOL = 6
+export const PROTOCOL = 7
 
 export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
@@ -139,6 +142,14 @@ export type ClientMsg =
   | { t: 'warInvite'; to: string }
   /** My gel landed on this player in a match. */
   | { t: 'warHit'; to: string }
+  /** A melee swing; `to` is a foe it reached in a match. */
+  | { t: 'swing'; to?: string }
+  /** Laser and suppressor on the primary gun, see KIT. */
+  | { t: 'kit'; kit: number }
+  /** Light one firework from your stock: where it leaves and how fast. */
+  | { t: 'firework'; p: [number, number, number]; v: [number, number, number] }
+  | { t: 'buyFirework' }
+  | { t: 'pickFirework'; id: number }
   | { t: 'wish'; text: string; color: string }
   | { t: 'gameStart'; game: GameId }
   | { t: 'score'; game: GameId; score: number; final?: boolean }
@@ -156,7 +167,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; fireworks?: number; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
   /** v is set when the real reason is a page and server from different updates. */
@@ -222,6 +233,14 @@ export type ServerMsg =
   | { t: 'warInvite'; from: string; pod: number }
   /** Sent to the two people it is about. `left` is the health of `to`. */
   | { t: 'warHit'; to: string; by: string; left: number }
+  | { t: 'swing'; id: string }
+  | { t: 'kit'; id: string; kit: number }
+  /** Somebody lit a firework. `hue` and `style` pick its burst. */
+  | { t: 'firework'; id: string; p: [number, number, number]; v: [number, number, number]; hue: number; style: number }
+  /** How many fireworks you have left. */
+  | { t: 'fireworks'; n: number }
+  /** Fireworks lying around the fest, to pick up. */
+  | { t: 'fireworkSpots'; spots: FireworkSpot[] }
   | { t: 'notice'; text: string }
   /** The richest players here, [player id, coins], richest first, at most RICH_MAX. For the player list. */
   | { t: 'rich'; list: [string, number][] }

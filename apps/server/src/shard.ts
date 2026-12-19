@@ -282,6 +282,7 @@ export class Shard extends DurableObject<Env> {
       e[5] = m.item
       e[6] = m.phone
     } else if (m.t === 'pets' && e) e[7] = m.pets.join(',')
+    else if (m.t === 'kit' && e) e[10] = m.kit
     this.news.push({ json, not })
   }
 

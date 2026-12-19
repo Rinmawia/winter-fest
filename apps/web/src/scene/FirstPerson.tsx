@@ -1,8 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { isBlaster } from '@winter-fest/shared'
+import { isMelee, isWeapon, kitOf } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
-import { inMatch } from '../lib/actions.ts'
+import { inMatch, myLoadout } from '../lib/actions.ts'
 import { input, me } from '../lib/runtime.ts'
 import { get, useStore } from '../lib/store.ts'
 import { HeldItem } from './Avatar.tsx'
@@ -15,6 +15,7 @@ export function FirstPersonGun() {
   const camera = useThree((s) => s.camera)
   const hold = useStore((s) => s.hold)
   const on = useStore((s) => inMatch(s) && !s.war.out.includes(s.myId))
+  const kit = useStore((s) => kitOf(myLoadout(s)))
   const root = useRef<THREE.Group>(null!)
   const t = useRef(0)
   const kick = useRef(0)
@@ -32,14 +33,19 @@ export function FirstPersonGun() {
     if (!gun) return
     // Through the scope the gun steps aside
     const scoped = s.scope ? 1 : 0
-    gun.position.set(0.26 - scoped * 0.26, -0.27 + Math.abs(Math.sin(t.current)) * (moving ? 0.018 : 0.006), -0.52 + kick.current * 0.07)
-    gun.rotation.set(kick.current * 0.12, Math.PI + Math.sin(t.current * 0.5) * 0.012, 0)
+    // A reload dips the gun and tips it over; a melee swing slashes across the view
+    const r = s.reload
+    const dip = r ? Math.sin(Math.min(1, (performance.now() - r.at) / (r.until - r.at)) * Math.PI) : 0
+    const sw = performance.now() - me.pose.kick
+    const slash = s.hold && isMelee(s.hold) && sw < 320 ? Math.sin((sw / 320) * Math.PI) : 0
+    gun.position.set(0.26 - scoped * 0.26 - slash * 0.22, -0.27 + Math.abs(Math.sin(t.current)) * (moving ? 0.018 : 0.006) - dip * 0.14 + slash * 0.08, -0.52 + kick.current * 0.07 - slash * 0.12)
+    gun.rotation.set(kick.current * 0.12 - dip * 0.5 - slash * 1.2, Math.PI + Math.sin(t.current * 0.5) * 0.012, dip * 0.7 + slash * 0.9)
     gun.visible = !scoped
   }, -1)
-  if (!on || !hold || !isBlaster(hold)) return null
+  if (!on || !hold || !isWeapon(hold)) return null
   return (
     <group ref={root}>
-      <group renderOrder={10}><HeldItem item={hold} /></group>
+      <group renderOrder={10}><HeldItem item={hold} kit={kit} /></group>
     </group>
   )
 }

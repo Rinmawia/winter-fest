@@ -1,9 +1,10 @@
-import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FREE_GUNS, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, isBlaster, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
-import { balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
-import { announce, collect, get, set, toast } from './store.ts'
+import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
+import { announce, get, set, toast } from './store.ts'
+import { saveLocal } from './cookies.ts'
 
 export const EMOTES = [
   { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Dance', code: Anim.dance },
@@ -47,11 +48,76 @@ export function syncHands(force = false) {
   send({ t: 'hold', item: s.hold, phone })
 }
 
+/** Something from the bag into the hand, or back. Weapons come from the loadout instead, see armWith. */
 export function equip(item: ItemId | null) {
+  if (item && isWeapon(item)) return armWith(MELEE[item] ? 'secondary' : 'primary')
   hopOff()
-  set({ hold: get().hold === item ? null : item, scope: false })
+  const next = get().hold === item ? null : item
+  set({ hold: next, scope: false, armed: false, reload: null })
+  if (next === 'firework') {
+    // Fireworks go up: the view tips back to the sky, and can be aimed anywhere from there
+    cam.pitch = -0.8
+    toast(`${get().fireworks} firework${get().fireworks === 1 ? '' : 's'}. Aim and fire to light one.`)
+  }
   blip('tap')
 }
+
+/** The loadout, with anything not owned swapped for the free choice. */
+export const myLoadout = (s = get()) => cleanLoadout(s.loadout, s.owned)
+/** Arm mode: the primary gun or the melee weapon in hand. */
+export function armWith(slot: 'primary' | 'secondary') {
+  const l = myLoadout()
+  const s = get()
+  hopOff()
+  emote.until = 0
+  set({ armed: true, slot, hold: l[slot], scope: false, reload: s.reload?.item === l[slot] ? s.reload : null, phone: s.phone === 'camera' ? null : s.phone })
+  blip('tap')
+}
+/** Between arm mode and regular mode: X, or the arm button. */
+export function toggleArms() {
+  const s = get()
+  if (s.armed) {
+    set({ armed: false, hold: null, scope: false, reload: null })
+    blip('tap')
+    return toast('Regular mode')
+  }
+  armWith(s.slot)
+  toast(`Arm mode: ${ITEMS[get().hold!].name}`)
+}
+export function setLoadout(p: Partial<Loadout>) {
+  const before = myLoadout()
+  const l = cleanLoadout({ ...before, ...p }, get().owned)
+  set({ loadout: l })
+  saveLocal('loadout', l)
+  if (kitOf(l) !== kitOf(before)) send({ t: 'kit', kit: kitOf(l) })
+  // A new magazine size starts full
+  if (l.mag !== before.mag || l.primary !== before.primary) set({ ammo: {}, reload: null })
+  if (get().armed) set({ hold: l[get().slot] })
+}
+/** Shots left in this gun's magazine. */
+export const ammoLeft = (item: ItemId, s = get()) => {
+  const g = BLASTERS[item]
+  return g ? (s.ammo[item] ?? magOf(g, myLoadout(s).mag)) : 0
+}
+export const magFull = (item: ItemId, s = get()) => { const g = BLASTERS[item]; return g ? magOf(g, myLoadout(s).mag) : 0 }
+/** A fresh magazine: R, the reload button, or by itself when the last shot is gone. */
+export function reload() {
+  const s = get()
+  const item = s.hold
+  const g = item && BLASTERS[item]
+  if (!g || !s.armed || s.reload || ammoLeft(item) >= magFull(item)) return
+  const at = performance.now()
+  set({ reload: { item, at, until: at + g.reload }, scope: false })
+  blip('reload')
+  setTimeout(() => {
+    const r = get().reload
+    if (r?.item !== item || r.at !== at) return
+    set({ reload: null, ammo: { ...get().ammo, [item]: magFull(item) } })
+    blip('mark')
+  }, g.reload)
+}
+/** Every magazine full again: a new round. */
+export const refill = () => set({ ammo: {}, reload: null })
 export function toggleLight() {
   const light = !get().light
   set({ light })
@@ -73,7 +139,7 @@ export function give(to: string, item: ItemId) {
 /** Blaster up: the camera moves over the shoulder, the avatar faces the crosshair, and holding fires. */
 export const aiming = () => {
   const s = get()
-  return isBlaster(s.hold) && !s.phone && !s.editing && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId && l.kind !== 'carry')
+  return (isWeapon(s.hold) || s.hold === 'firework') && !s.phone && !s.editing && !s.modal && s.phase === 'play' && !s.links.some((l) => l.follower === s.myId && l.kind !== 'carry')
 }
 /** The gun in hand, if any. */
 export const gunNow = () => { const h = get().hold; return h ? BLASTERS[h] : undefined }
@@ -86,7 +152,8 @@ export const isOut = (s = get()) => inMatch(s) && s.war.out.includes(s.myId)
 export const canFight = (s = get()) => inMatch(s) && s.war.stage === 'fight' && !s.war.out.includes(s.myId)
 export function toggleScope() {
   if (!aiming()) return
-  const gun = gunNow()!
+  const gun = gunNow()
+  if (!gun) return
   if (!gun.scope) {
     toast('This gun has no scope. Paid guns in the store have one.')
     return set({ scope: false })
@@ -95,16 +162,12 @@ export function toggleScope() {
   set((s) => ({ scope: !s.scope }))
   blip('tap')
 }
-/** Steps through the guns in your bag: Q, or the swap button in a match. */
+/** Primary to secondary and back: Q, or the swap button. Out of arm mode it arms you first. */
 export function nextGun() {
-  const guns = get().items.filter((i) => isBlaster(i))
-  if (!guns.length) return
-  const i = guns.indexOf(get().hold!)
-  const next = guns[(i + 1) % guns.length]
-  hopOff()
-  set({ hold: next, scope: false })
-  blip('tap')
-  toast(ITEMS[next].name)
+  const s = get()
+  if (!s.armed) return armWith(s.slot)
+  armWith(s.slot === 'primary' ? 'secondary' : 'primary')
+  toast(ITEMS[get().hold!].name)
 }
 export const GEL_GRAVITY = 7
 const AIM_RANGE = 60
@@ -133,28 +196,91 @@ let lastShot = 0
 export function fire(camera: THREE.Camera) {
   const now = performance.now()
   const item = get().hold!
+  if (item === 'firework') return launchFirework(camera)
+  if (isMelee(item)) return swing()
   const gun = BLASTERS[item]
   if (!gun || now - lastShot < gun.every || now < get().outUntil) return
   // In a match, only while the round is on and you are still standing
   if (inMatch() && !canFight()) return
+  if (get().reload) return
+  const left = ammoLeft(item)
+  if (left <= 0) {
+    // Dry: a click, and a fresh magazine on its way
+    if (now - lastShot > 300) { lastShot = now; blip('tick'); reload() }
+    return
+  }
   lastShot = now
+  set({ ammo: { ...get().ammo, [item]: left - 1 } })
+  if (left <= 1) setTimeout(reload, 240)
+  const kit = myLoadout()
   const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
   const p = me.pos.clone().addScaledVector(f, 0.95).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.3)).setY(me.pos.y + 1.32 + Math.sin(me.pose.aim) * 0.7)
   const to = target(camera).sub(p)
   const time = Math.max(0.02, to.length() / gun.speed)
   // The scope is for long shots, so it holds steadier
-  const loose = gun.loose * (scoped() ? 0.3 : 1)
+  const loose = gun.loose * (scoped() ? 0.3 : kit.laser ? 0.6 : 1)
   const spread = () => (Math.random() - 0.5) * loose
   to.divideScalar(time)
   // Lift that cancels the drop on the way there
   to.y += (GEL_GRAVITY * time) / 2
   for (let i = 0; i < gun.balls; i++) {
-    const v = to.clone().add(new THREE.Vector3(spread(), spread(), spread())).clampLength(0, 39)
+    // Snipers are fast enough to land almost at once
+    const v = to.clone().add(new THREE.Vector3(spread(), spread(), spread())).clampLength(0, Math.max(39, gun.speed * 1.1))
     balls.push({ p: p.clone(), v, born: now + i, mine: true, gel: item, by: '', from: me.id })
     sendShot(p, v, item)
   }
   me.pose.shot = now
-  blip('gel')
+  blip(kit.suppressor ? 'hush' : 'gel')
+}
+
+let lastSwing = 0
+/** A melee swing at whoever is right in front, within reach. In a match a foe takes the hit. */
+function swing() {
+  const item = get().hold!
+  const m = MELEE[item]!
+  const now = performance.now()
+  if (now - lastSwing < m.every || now < get().outUntil) return
+  if (inMatch() && !canFight()) return
+  lastSwing = now
+  me.pose.kick = now
+  const fx = Math.sin(me.ry)
+  const fz = Math.cos(me.ry)
+  let best: Ent | null = null
+  let bd = Infinity
+  for (const e of ents.values()) {
+    if (e.id === me.id) continue
+    const dx = e.pos.x - me.pos.x
+    const dz = e.pos.z - me.pos.z
+    const d = Math.hypot(dx, dz)
+    if (d > m.range || Math.abs(e.pos.y - me.pos.y) > 1.6 || (dx * fx + dz * fz) / (d || 1) < 0.4) continue
+    if (inMatch() && !foes(me.id, e.id)) continue
+    if (d < bd) { bd = d; best = e }
+  }
+  send(best && inMatch() ? { t: 'swing', to: best.id } : { t: 'swing' })
+  blip('swoosh')
+  if (best) {
+    best.pose.hit = now
+    marks.hit = now
+    setTimeout(() => blip('bonk'), 80)
+  }
+}
+
+let lastFw = 0
+/** Lights a firework where the crosshair points. It flies a little way, then bursts. */
+function launchFirework(camera: THREE.Camera) {
+  const now = performance.now()
+  if (now - lastFw < 800 || inMatch()) return
+  if (get().fireworks < 1) {
+    set({ hold: null })
+    return toast('No fireworks left. Buy more at the store, or find them around the fest.')
+  }
+  lastFw = now
+  const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
+  const p = me.pos.clone().addScaledVector(f, 0.7).setY(me.pos.y + 1.5)
+  const v = target(camera).sub(p).normalize().multiplyScalar(FIREWORK.speed)
+  send({ t: 'firework', p: [p.x, p.y, p.z], v: [v.x, v.y, v.z] })
+  me.pose.kick = now
+  blip('fuse')
 }
 function throwSnowball() {
   const now = performance.now()
@@ -172,7 +298,7 @@ export function useHeld() {
   const item = get().hold
   if (!item) return
   // The blaster has a trigger instead, see input.fire
-  if (isBlaster(item)) return
+  if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
   if (RIDES[item]) {
     if (get().links.some((l) => l.follower === get().myId)) return
@@ -229,13 +355,13 @@ export function warNews(war: War) {
   if (war.phase === 'play' && team >= 0 && (before < 0 || was.phase !== 'play' || was.round !== war.round || was.n !== war.n)) {
     const first = before < 0 || was.phase !== 'play' || was.n !== war.n
     hopOff()
-    set({ health: WAR.health, outUntil: 0, scope: false })
+    set({ health: WAR.health, outUntil: 0, scope: false, ammo: {}, reload: null })
     toBase(team)
     if (first) {
       follow(null)
       set({ modal: null, phone: null, bag: false, editing: false, emotes: false })
-      for (const g of FREE_GUNS) collect(g)
-      if (!isBlaster(get().hold)) equip('gelBlaster')
+      refill()
+      armWith('primary')
       announce(`You are on ${SIDE_NAMES[team]}. First team to ${WAR.rounds} rounds wins.`)
     }
     blip('good')

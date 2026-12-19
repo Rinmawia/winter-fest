@@ -1,8 +1,10 @@
 import { type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { kitOf } from '@winter-fest/shared'
+import { launch } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
-import { backInside, fought, hopOff, syncHands, warNews } from './actions.ts'
-import { blip } from './audio.ts'
+import { backInside, fought, hopOff, myLoadout, syncHands, warNews } from './actions.ts'
+import { blip, burstAt } from './audio.ts'
 import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
@@ -131,8 +133,10 @@ function handle(m: ServerMsg) {
         conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
-        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [],
+        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], fireworks: m.fireworks ?? 0, fwSpots: m.fireworkSpots ?? [],
       })
+      haveFireworks(m.fireworks ?? 0)
+      if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
       gotBiz(m.biz)
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
@@ -200,6 +204,24 @@ function handle(m: ServerMsg) {
       return
     case 'hold':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], hold: m.item, phone: m.phone }
+      return
+    case 'kit':
+      if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], kit: m.kit }
+      return
+    case 'swing': {
+      const e = ents.get(m.id)
+      if (!e) return
+      e.pose.kick = performance.now()
+      burstAt(e.pos.x, e.pos.y + 1.3, e.pos.z, 0.12, 1100, 0.3)
+      return
+    }
+    case 'firework':
+      return launch(m)
+    case 'fireworks':
+      set({ fireworks: m.n })
+      return haveFireworks(m.n)
+    case 'fireworkSpots':
+      set({ fwSpots: m.spots })
       return
     case 'pets':
       if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], pets: m.pets }
@@ -363,4 +385,11 @@ function handle(m: ServerMsg) {
     case 'adminAlert':
       return gotAdminAlert(m)
   }
+}
+
+/** The firework count decides whether one sits in the bag, and in the hand. */
+function haveFireworks(n: number) {
+  const s = get()
+  if (n > 0 && !s.items.includes('firework')) set({ items: [...s.items, 'firework'] })
+  if (n <= 0 && s.items.includes('firework')) set({ items: s.items.filter((i) => i !== 'firework'), hold: s.hold === 'firework' ? null : s.hold })
 }

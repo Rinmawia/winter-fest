@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { aiming, equip, gunNow, inMatch, nextGun, scoped, toggleLight, toggleScope, useHeld } from './actions.ts'
+import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggleArms, toggleLight, toggleScope, useHeld } from './actions.ts'
+import { isWeapon } from '@winter-fest/shared'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { droneSnapshot, drone, stopDrone, toggleRecording } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
@@ -96,11 +97,15 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (e.code === 'KeyK') set({ phone: s.phone === 'contacts' ? null : 'contacts', bag: false })
       else if (e.code === 'KeyO') openOutfits()
       else if (e.code === 'KeyG') { if (!inMatch(s)) set({ emotes: !s.emotes }) }
-      else if (e.code === 'KeyX') { if (s.hold) equip(s.hold) }
+      // X: arm mode on and off. Something from the bag in hand goes away first
+      else if (e.code === 'KeyX') { if (s.hold && !s.armed) equip(s.hold); else if (!inMatch(s)) toggleArms() }
+      else if (e.code === 'KeyR') reload()
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
-      else if (/^Digit[1-9]$/.test(e.code)) {
-        const item = s.items[Number(e.code[5]) - 1]
+      // In a match 1 and 2 are the primary and the melee weapon; otherwise they are the bag's first nine
+      else if (inMatch(s) && (e.code === 'Digit1' || e.code === 'Digit2')) armWith(e.code === 'Digit1' ? 'primary' : 'secondary')
+      else if (/^Digit[1-9]$/.test(e.code) && !inMatch(s)) {
+        const item = s.items.filter((i) => !isWeapon(i))[Number(e.code[5]) - 1]
         if (item) equip(item)
       }
     }

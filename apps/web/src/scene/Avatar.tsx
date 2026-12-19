@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
+import { Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -23,7 +23,7 @@ const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number }) {
+export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number }) {
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
   const armL = useRef<THREE.Group>(null!)
@@ -303,7 +303,7 @@ export function Avatar({ look, pose, hold, phone = 0 }: { look: AvatarLook; pose
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
           {limb('armR')}
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
-            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} /></group>}
+            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} /></group>}
             {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
           </group>
         </group>
@@ -452,9 +452,29 @@ function Vehicle({ item }: { item: ItemId }) {
   )
 }
 
-/** Origin is the grip, +y is up and +z is forward. */
-export function HeldItem({ item }: { item: ItemId }) {
-  return <Bake k={item}><Thing item={item} /></Bake>
+/** How far forward each gun's muzzle is, for what goes on the end of it. */
+const MUZZLE: Partial<Record<ItemId, number>> = { gelLongshot: 1.24, gelFrost: 1.38, gelRepeater: 0.78, gelScatter: 0.8, gelComet: 0.72, gelPistol: 0.5, gelViper: 0.52 }
+/** Origin is the grip, +y is up and +z is forward. `kit` adds a laser or a suppressor to a gun, see KIT. */
+export function HeldItem({ item, kit = 0 }: { item: ItemId; kit?: number }) {
+  const gun = isBlaster(item)
+  const laser = gun && (kit & KIT.laser) !== 0
+  const quiet = gun && (kit & KIT.suppressor) !== 0
+  const tip = MUZZLE[item] ?? 0.67
+  return (
+    <>
+      <Bake k={`${item}:${gun ? kit : 0}`}>
+        <Thing item={item} />
+        {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
+        {laser && <><Box s={[0.05, 0.05, 0.12]} at={[0, 0.05, Math.min(tip, 0.6) - 0.1]} c="#22262e" /><Box s={[0.03, 0.03, 0.01]} at={[0, 0.05, Math.min(tip, 0.6) - 0.035]} c="#ff2d2d" glow={1} /></>}
+      </Bake>
+      {laser && <LaserBeam from={Math.min(tip, 0.6) - 0.03} />}
+    </>
+  )
+}
+/** The laser's red line, faint so it does not hide what it points at. */
+function LaserBeam({ from }: { from: number }) {
+  const len = 18
+  return <mesh position={[0, 0.05, from + len / 2]} renderOrder={5}><boxGeometry args={[0.012, 0.012, len]} /><meshBasicMaterial color="#ff2d2d" transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} /></mesh>
 }
 function Thing({ item }: { item: ItemId }) {
   switch (item) {
@@ -474,6 +494,10 @@ function Thing({ item }: { item: ItemId }) {
     case 'gelRepeater': return <Blaster c="#26463a" trim="#f4f2ec" tank="#8a7bff"><Cyl s={[0.13, 0.22, 0.13]} at={[0, 0.14, 0.46]} rotation-x={Math.PI / 2} c="#f4f2ec" />{[0, 1, 2, 3, 4, 5].map((i) => <Cyl key={i} s={[0.03, 0.34, 0.03]} at={[Math.cos(i * 1.047) * 0.045, 0.14 + Math.sin(i * 1.047) * 0.045, 0.6]} rotation-x={Math.PI / 2} c={['#5ff0b0', '#4fd8e8', '#8a7bff'][i % 3]} glow={0.9} />)}</Blaster>
     case 'gelScatter': return <Blaster c="#eef6fb" trim="#7fb8ff" tank="#cfeeff">{[0.045, -0.045].map((x) => <Cyl key={x} s={[0.085, 0.42, 0.085]} at={[x, 0.145, 0.5]} rotation-x={Math.PI / 2} c="#9fdcff" glow={0.2} />)}<Cone s={[0.26, 0.16, 0.2]} at={[0, 0.145, 0.7]} rotation-x={-Math.PI / 2} c="#f4fbff" /></Blaster>
     case 'gelComet': return <Blaster c="#3a2620" trim="#f2bf2f" tank="#ff7a3d"><Cyl s={[0.24, 0.62, 0.24]} at={[0, 0.2, 0.4]} rotation-x={Math.PI / 2} c="#c83313" />{[0.16, 0.4, 0.68].map((z) => <Cyl key={z} s={[0.27, 0.04, 0.27]} at={[0, 0.2, z]} rotation-x={Math.PI / 2} c="#f2bf2f" />)}<Cyl s={[0.18, 0.02, 0.18]} at={[0, 0.2, 0.715]} rotation-x={Math.PI / 2} c="#ffcf7a" glow={1} /></Blaster>
+    case 'knife': return <><Box s={[0.05, 0.14, 0.06]} at={[0, 0.02, 0]} c="#3a2a20" /><Box s={[0.12, 0.025, 0.06]} at={[0, 0.1, 0]} c="#ffd166" /><Box s={[0.035, 0.28, 0.05]} at={[0, 0.25, 0.01]} c="#dfe9f2" glow={0.15} /><Cone s={[0.04, 0.07, 0.05]} at={[0, 0.42, 0.01]} c="#dfe9f2" /></>
+    case 'bat': return <><Cyl s={[0.05, 0.2, 0.05]} at={[0, 0, 0]} c="#5fc8ff" /><Cyl s={[0.07, 0.02, 0.07]} at={[0, -0.11, 0]} c="#16324a" /><Cyl s={[0.06, 0.35, 0.06]} at={[0, 0.27, 0]} c="#f4fbff" /><Cyl s={[0.11, 0.42, 0.11]} at={[0, 0.64, 0]} c="#f4fbff" glow={0.1} /><Cyl s={[0.115, 0.04, 0.115]} at={[0, 0.5, 0]} c="#9fdcff" /></>
+    case 'sword': return <><Cyl s={[0.045, 0.2, 0.045]} at={[0, 0, 0]} c="#16324a" /><Ball s={[0.07, 0.07, 0.07]} at={[0, -0.12, 0]} c="#5fc8ff" glow={0.8} /><Box s={[0.26, 0.04, 0.06]} at={[0, 0.11, 0]} c="#f2bf2f" /><Box s={[0.07, 0.8, 0.02]} at={[0, 0.53, 0]} c="#dff6ff" glow={0.35} /><Cone s={[0.07, 0.12, 0.02]} at={[0, 0.99, 0]} c="#dff6ff" glow={0.35} /><Box s={[0.012, 0.7, 0.025]} at={[0, 0.5, 0]} c="#5fc8ff" glow={1} /></>
+    case 'firework': return <><Cyl s={[0.09, 0.42, 0.09]} at={[0, 0.2, 0]} c="#e63e6d" />{[0.1, 0.28].map((y) => <Cyl key={y} s={[0.095, 0.03, 0.095]} at={[0, y, 0]} c="#ffd166" />)}<Cone s={[0.11, 0.18, 0.11]} at={[0, 0.5, 0]} c="#ffd166" /><Cyl s={[0.008, 0.16, 0.008]} at={[0, -0.06, 0]} c="#c9a46a" /></>
     // Carried on edge, deck against the leg
     case 'skateboard': return <group rotation-z={Math.PI / 2} position={[0.02, 0.02, 0.05]}><group position-y={-0.12}><Vehicle item={item} /></group></group>
     // Wheeled along by its handlebar

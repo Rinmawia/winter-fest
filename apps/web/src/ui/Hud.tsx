@@ -1,4 +1,4 @@
-import { AFK_MS, ARENA_MAPS, Anim, BLASTERS, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
+import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -14,6 +14,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
+import { ArmButton, ArmsBar } from './Arms.tsx'
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
@@ -69,7 +70,8 @@ export function Hud() {
       <WarHud />
       <Splats />
       <Crosshair />
-      {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><PhoneButton /></div>}
+      <ArmsHud />
+      {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><ArmButton /><PhoneButton /></div>}
       {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
@@ -143,7 +145,6 @@ function WarHud() {
           <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
         </div>
       </div>
-      {war.phase === 'play' && !out && <Guns />}
       {war.phase === 'play' && war.stage === 'ready' && <div className="result round-call"><small>{ARENA_MAPS[war.map]?.name}</small><b>Round {war.round}</b><span>Fight in {left}</span></div>}
       {war.phase === 'play' && war.stage === 'end' && <div className="result round-call" style={{ '--mine': war.roundWin >= 0 ? TEAMS[war.roundWin].color : undefined } as React.CSSProperties}><small>{war.roundWin < 0 ? 'Even' : war.roundWin === team ? 'Round won' : 'Round lost'}</small><b>{war.roundWin < 0 ? 'Draw round' : `${SIDE_NAMES[war.roundWin]} takes it`}</b><span>{a} : {b}</span></div>}
       {war.phase === 'play' && war.stage === 'fight' && out && <div className="result small"><b>You are out</b><span>Watching your team until the next round</span></div>}
@@ -151,18 +152,10 @@ function WarHud() {
     </>
   )
 }
-/** The guns you carry in a match: tap to switch, or press Q. Free ones have no scope. */
-function Guns() {
-  const items = useStore((s) => s.items)
-  const hold = useStore((s) => s.hold)
-  const touch = useStore((s) => s.touch)
-  const guns = items.filter((i) => isBlaster(i))
-  return (
-    <div className="guns-bar" aria-label="Guns">
-      {guns.map((g) => <button key={g} aria-pressed={hold === g} aria-label={ITEMS[g].name} onClick={() => hold !== g && equip(g)}><ItemIcon item={g} size={touch ? 26 : 30} />{!touch && <small>{ITEMS[g].name}</small>}{BLASTERS[g]!.scope ? <em>{BLASTERS[g]!.scope}x</em> : null}</button>)}
-      {!touch && <kbd>Q</kbd>}
-    </div>
-  )
+/** In arm mode, and always in a match while standing: the weapons bar. */
+function ArmsHud() {
+  const on = useStore((s) => s.armed && !(inMatch(s) && s.war.out.includes(s.myId)) && !s.phone && !s.editing)
+  return on ? <ArmsBar /> : null
 }
 function Announce() {
   const a = useStore((s) => s.announce)
@@ -230,6 +223,7 @@ function Bottom({ touch }: { touch: boolean }) {
   const items = useStore((s) => s.items)
   // In a match the guns bar takes the bottom of the screen, so the inventory steps aside
   const match = useStore(inMatch)
+  const armed = useStore((s) => s.armed)
   const hold = useStore((s) => s.hold)
   const following = useStore((s) => s.following && s.players[s.following]?.name)
   const myId = useStore((s) => s.myId)
@@ -240,9 +234,9 @@ function Bottom({ touch }: { touch: boolean }) {
       {link?.kind === 'dance' && <DanceMoves />}
       {link && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
-      {!touch && !match && (
+      {!touch && !match && !armed && (
         <div className="hotbar">
-          {items.slice(0, 9).map((id, i) => (
+          {items.filter((i) => !isWeapon(i)).slice(0, 9).map((id, i) => (
             <button key={id} aria-pressed={hold === id} title={ITEMS[id].name} aria-label={ITEMS[id].name} onClick={() => equip(id)}><kbd>{i + 1}</kbd><ItemIcon item={id} /></button>
           ))}
         </div>
@@ -342,12 +336,13 @@ function Bag() {
 }
 /** Also the Bag app on the phone. One tap holds the item and uses it, and closes the bag. On a computer, drag to reorder. */
 export function BagItems({ onClose, title }: { onClose: () => void; title?: boolean }) {
-  const items = useStore((s) => s.items)
+  const items = useStore((s) => s.items).filter((i) => !isWeapon(i))
+  const fireworks = useStore((s) => s.fireworks)
   const hold = useStore((s) => s.hold)
   const touch = useStore((s) => s.touch)
   const [drag, setDrag] = useState<ItemId | null>(null)
   const [over, setOver] = useState<ItemId | null>(null)
-  const total = Object.keys(ITEMS).length
+  const total = (Object.keys(ITEMS) as ItemId[]).filter((i) => !isWeapon(i)).length
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
     // A blaster is aimed and fired from the world, and a gift is shown off in the hand
@@ -372,7 +367,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
           onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDrag(null); setOver(null) }}
           onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(id) } }} onDrop={(e) => { e.preventDefault(); drop(id) }}>
           <button aria-pressed={hold === id} title={`${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => use(id)}>
-            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{ITEMS[id].use}</small>
+            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{id === 'firework' ? `${ITEMS[id].use} · ${fireworks} left` : ITEMS[id].use}</small>
           </button>
           {!ITEM_PRICE[id] && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
         </li>

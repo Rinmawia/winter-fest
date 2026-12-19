@@ -14,6 +14,7 @@ import { InventoryApp } from './Inventory.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { Camera, Snaps } from './Snap.tsx'
 import { ContactsApp, PetsApp } from './Fun.tsx'
+import { ArmsApp } from './Arms.tsx'
 import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
@@ -35,7 +36,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -105,6 +106,7 @@ function Home() {
         <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />
         <App n="hanger" label="Outfits" k="O" onClick={openOutfits} />
         <App n="paw" label="Pets" onClick={() => go('pets')} />
+        <App n="rifle" label="Weapons" onClick={() => go('arms')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
         <App n="gear" label="Settings" onClick={() => go('settings')} />
         <App n="bag" label="Inventory" k="B" onClick={() => go('bag')} />

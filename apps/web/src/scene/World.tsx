@@ -16,6 +16,7 @@ import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SideScreens } from './SideScreens.tsx'
 import { Snowballs } from './Snowballs.tsx'
+import { Fireworks } from './Fireworks.tsx'
 import { Stage } from './Stage.tsx'
 import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
@@ -102,6 +103,7 @@ export function World() {
           <NearLamp />
           <Pickups />
           <Snowballs />
+          <Fireworks />
           <Snow />
           <Drones />
           <Proximity />

@@ -166,3 +166,15 @@ test('the zip line stays in the world and lands in the back yard', () => {
   collide(b)
   assert.ok(b.z >= GROUND.z0)
 })
+
+test('loadouts only keep what the wallet owns', async () => {
+  const { cleanLoadout, magOf, BLASTERS, DEFAULT_LOADOUT, kitOf } = await import('../src/index.ts')
+  assert.deepEqual(cleanLoadout({ primary: 'gelFrost', secondary: 'sword', laser: true, suppressor: true, mag: 3 }, []), DEFAULT_LOADOUT)
+  const l = cleanLoadout({ primary: 'gelFrost', secondary: 'sword', laser: true, mag: 3 }, ['gelFrost', 'sword', 'att.laser', 'att.mag1'])
+  assert.equal(l.primary, 'gelFrost')
+  assert.equal(l.secondary, 'sword')
+  assert.equal(l.mag, 1)
+  assert.equal(kitOf(l), 1)
+  assert.equal(magOf(BLASTERS.gelBlaster!, 3), 60)
+  assert.ok(BLASTERS.gelFrost!.speed * 1.1 < 327, 'shot speeds must fit the int16 packing')
+})
