@@ -1,5 +1,6 @@
 import { CABINETS, TREE, streamGain } from '@winter-fest/shared'
 import type * as THREE from 'three'
+import otbUrl from '../assets/otb_track.mp3'
 import { get } from './store.ts'
 
 /**
@@ -135,4 +136,48 @@ export function updateListener(pos: THREE.Vector3, fwd: THREE.Vector3) {
   }
   const breathe = 0.8 + 0.2 * Math.sin(ctx.currentTime * 0.7)
   crowd.gain.setTargetAtTime(0.05 * streamGain(pos.x, pos.z) * breathe, ctx.currentTime, 0.3)
+}
+
+/**
+ * OTB's track, from wherever someone does the OTB dance: everyone nearby hears it, from that dancer, in
+ * step with the moves (both start at the dance's own start time). Fetched the first time anyone dances it.
+ */
+let otbBuf: Promise<AudioBuffer | null> | null = null
+let otbReady: AudioBuffer | null = null
+const loadOtb = () => (otbBuf ??= fetch(otbUrl).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).then((b) => (otbReady = b)).catch(() => null))
+const OTB_HEAR = 38
+const otbPlaying = new Map<string, { src: AudioBufferSourceNode; pan: PannerNode; at: number }>()
+export interface Dancer { pos: THREE.Vector3; since: number }
+/** Called every frame with everyone doing the OTB dance now. `now` is the server clock, like `since`. */
+export function otbMusic(dancers: Map<string, Dancer>, listener: THREE.Vector3, now: number) {
+  if (!ctx || ctx.state !== 'running') return
+  if (dancers.size && !otbReady) { void loadOtb(); return }
+  for (const [id, p] of otbPlaying) {
+    const d = dancers.get(id)
+    if (!d || d.since !== p.at || d.pos.distanceTo(listener) > OTB_HEAR + 4) {
+      try { p.src.stop() } catch { /* already stopped */ }
+      p.pan.disconnect()
+      otbPlaying.delete(id)
+    }
+  }
+  for (const [id, d] of dancers) {
+    let p = otbPlaying.get(id)
+    if (!p) {
+      if (d.pos.distanceTo(listener) > OTB_HEAR) continue
+      const pan = panner(d.pos.x, d.pos.y + 1.4, d.pos.z, 3)
+      pan.rolloffFactor = 1.3
+      const src = ctx.createBufferSource()
+      src.buffer = otbReady
+      src.loop = true
+      const g = ctx.createGain()
+      g.gain.value = 0.8
+      src.connect(g).connect(pan)
+      src.start(0, Math.max(0, (now - d.since) / 1000) % otbReady!.duration)
+      p = { src, pan, at: d.since }
+      otbPlaying.set(id, p)
+    }
+    p.pan.positionX.value = d.pos.x
+    p.pan.positionY.value = d.pos.y + 1.4
+    p.pan.positionZ.value = d.pos.z
+  }
 }

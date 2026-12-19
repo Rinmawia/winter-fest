@@ -3,7 +3,7 @@ import { Anim, BOUNCE, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, collide, gr
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
-import { blip, updateListener } from '../lib/audio.ts'
+import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
@@ -16,6 +16,8 @@ import { Avatar } from './Avatar.tsx'
 import { Crowd } from './Crowd.tsx'
 import { shotOf } from './feed.ts'
 import { FONT, makeCanvas, shadowTex, wrap } from './prims.tsx'
+/** Who is doing the OTB dance this frame, for its music. */
+const dancers = new Map<string, Dancer>()
 
 /** Where each pair's hands meet, by follower, kept so no vector is made every frame. */
 const grips = new Map<string, THREE.Vector3>()
@@ -243,7 +245,14 @@ function Simulation() {
       }
       b.ry = a.ry
     }
+    const now = serverNow()
+    dancers.clear()
     for (const e of [me, ...ents.values()]) {
+      // The OTB dance runs from the moment it began, so its moves and its music stay together
+      if (e.anim === Anim.otb) {
+        if (e.pose.anim !== Anim.otb || !e.pose.danceAt) e.pose.danceAt = now
+        if (!blocked.includes(e.id) && !gone.includes(e.id)) dancers.set(e.id, { pos: e.pos, since: e.pose.danceAt })
+      } else e.pose.danceAt = 0
       e.pose.anim = e.anim
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
@@ -264,6 +273,7 @@ function Simulation() {
     if (myId) sendMove(performance.now())
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw))
     updateListener(me.pos, fwd)
+    otbMusic(dancers, me.pos, now)
   }, -3)
   return null
 }
