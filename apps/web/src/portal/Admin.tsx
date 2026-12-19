@@ -33,7 +33,7 @@ type Act = (body: object, done?: string) => void
 
 const API = `/parties/${PARTY}/${ROOM}`
 const KEY = 'wf_admin_key'
-const MODES: Record<BotMode, string> = { wander: 'Wander', gather: 'Crowd the stage', still: 'Stand still', fight: 'Gel fight' }
+const MODES: Record<BotMode, string> = { wander: 'Explore attractions', gather: 'Crowd the stage', still: 'Stand still', fight: 'Gel fight' }
 const when = (ts: number) => new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 
 export default function Admin() {
@@ -132,7 +132,7 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
       </section>
       <section className="card">
         <h2>Bot players</h2>
-        <p className="small">{o.bots} of {MAX_BOTS} here. They say yes to being carried, holding hands and gifts, and they stand still while nobody is in the fest.</p>
+        <p className="small">{o.bots} of {MAX_BOTS} here. Exploring bots visit the arcade, rewards, stalls, wishing tree, park and carnival. They cheer, dance, chat, and respond to players.</p>
         <div className="acts"><label className="field num"><span>How many</span><input type="number" min={1} max={MAX_BOTS} value={n} onChange={(e) => setN(Number(e.target.value))} /></label>
           <button className="btn primary" disabled={o.bots >= MAX_BOTS || n < 1} onClick={() => act({ action: 'bots', amount: n }, 'Bots added.')}>Add bots</button>
           <button className="btn danger" disabled={!o.bots} onClick={() => act({ action: 'clearBots' }, 'Bots removed.')}>Remove all</button></div>

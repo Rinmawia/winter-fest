@@ -426,6 +426,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.byNumber[p.n] = undefined
     this.spare.push(p.n)
     this.moved.delete(p.n)
+    this.shots = this.shots.filter((shot) => shot.n !== p.n)
+    p.asks.clear()
+    p.offers.clear()
+    p.gifts.clear()
+    for (const other of this.players.values()) {
+      other.asks.delete(id)
+      other.offers.delete(id)
+      other.gifts.delete(id)
+    }
     this.unlink(id)
     this.all({ t: 'leave', id })
     this.quitWar(id)
@@ -537,6 +546,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         to.offers.set(me.id, { item: m.item, at: Date.now() })
         if (to.bot) {
           setTimeout(() => {
+            if (this.players.get(to.id) !== to || this.players.get(me.id) !== me) return
             this.take(to, me.id, true)
             to.hold = m.item
             to.phone = 0
@@ -583,7 +593,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const out: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, to: to.id, toName: to.name }
         this.sendTo(to.id, out)
         if (to.id !== me.id) this.sendTo(me.id, out)
-        if (to.bot) setTimeout(() => this.sendTo(me.id, { t: 'chat', id: to.id, name: to.name, text: 'hey! come find me by the stage', to: me.id, toName: me.name }), 1200)
+        if (to.bot) setTimeout(() => {
+          if (this.players.get(to.id) === to && this.players.get(me.id) === me) this.sendTo(me.id, { t: 'chat', id: to.id, name: to.name, text: 'hey! come find me by the stage', to: me.id, toName: me.name })
+        }, 1200)
         return
       }
       case 'ask': {
@@ -818,6 +830,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.botMode = mode
     for (const p of this.players.values()) {
       if (!p.bot) continue
+      p.bot.route = []
+      p.bot.goal = { x: p.p[0], z: p.p[2] }
+      p.bot.pause = 0
+      p.bot.dwell = mode === 'wander'
       p.hold = mode === 'fight' ? 'gelBlaster' : p.bot.kit.item
       p.phone = mode === 'fight' ? 0 : p.bot.kit.phone
       this.all({ t: 'hold', id: p.id, item: p.hold, phone: p.phone })
