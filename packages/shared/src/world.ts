@@ -5,7 +5,7 @@
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
-import { ZIP, BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
+import { COASTER, ZIP, BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** The festival itself. */
@@ -188,10 +188,42 @@ function around(x: number, z: number, ry: number, w: number, d: number, top: num
   const hz = (w * s + d * c) / 2
   return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top }
 }
+/** Places the direction signs point to. */
+export const PLACES = {
+  stage: { name: 'Main stage', x: 0, z: 8 },
+  entrance: { name: 'Entrance', x: SPAWN.x, z: SPAWN.z + 4 },
+  park: { name: 'Ngei Ngei Park', x: -80, z: 45 },
+  zip: { name: 'Zip line', x: ZIP.x, z: ZIP.z },
+  gym: { name: 'Open gym', x: -82, z: 41 },
+  carnival: { name: 'Carnival', x: -130, z: 30 },
+  ferris: { name: 'Ferris wheel', x: FERRIS.board.x, z: FERRIS.board.z },
+  coaster: { name: 'Roller coaster', x: COASTER.station.x, z: COASTER.station.z },
+  carousel: { name: 'Carousel', x: CAROUSEL.x, z: CAROUSEL.z },
+  kids: { name: 'Kids area', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2 },
+  shops: { name: 'Pet & couple shops', x: (SHOPS.x0 + SHOPS.x1) / 2, z: (SHOPS.z0 + SHOPS.z1) / 2 },
+  arcade: { name: 'Arcade & Gel War', x: (ARCADE.x0 + ARCADE.x1) / 2, z: ARCADE.z0 },
+  photo: { name: 'Photobooth', x: (PHOTO.x0 + PHOTO.x1) / 2, z: PHOTO.z0 },
+  yard: { name: 'Back yard', x: 0, z: -13 },
+  restrooms: { name: 'Restrooms', x: RESTROOMS.x1, z: -14 },
+  landing: { name: 'Zip line landing', x: ZIP.lines[0].x, z: ZIP.lines[0].z },
+  cosmos: { name: 'Cosmos garden', x: -20, z: -16.4 },
+} as const
+export type PlaceId = keyof typeof PLACES
+/** Fingerposts at the crossroads, each pointing to a few places with how far they are. */
+export const SIGNPOSTS: { x: number; z: number; to: PlaceId[] }[] = [
+  { x: -12, z: 52, to: ['stage', 'park', 'zip', 'carnival', 'arcade', 'photo'] },
+  { x: -25, z: 20, to: ['stage', 'yard', 'restrooms', 'entrance', 'park'] },
+  { x: -55.5, z: 61, to: ['park', 'zip', 'carnival', 'stage', 'entrance'] },
+  { x: -82, z: 52.5, to: ['zip', 'gym', 'carnival', 'entrance'] },
+  { x: -100, z: 44, to: ['coaster', 'ferris', 'kids', 'carousel', 'zip', 'entrance'] },
+  { x: -132, z: 33, to: ['ferris', 'coaster', 'carousel', 'kids', 'shops', 'park'] },
+  { x: -36, z: -12, to: ['restrooms', 'cosmos', 'landing', 'stage'] },
+]
 export const DISCS: Disc[] = [
   { x: TREE.x, z: TREE.z, r: TREE.r, top: 18 },
   { x: TREE.x - 7.5, z: TREE.z - 5.5, r: 0.9, top: 2.4 }, // snowman
   { x: WISH_BOARD.x, z: WISH_BOARD.z, r: 1, top: 3 },
+  ...SIGNPOSTS.map((p) => ({ x: p.x, z: p.z, r: 0.2, top: 3.2 })),
   // Feet of the arch, and the light towers
   ...[[-20.8, 5], [20.8, 5], [-32.4, 22], [32.4, 22]].map(([x, z]) => ({ x, z, r: 0.5, top: 9 })),
   ...PARK_TREES.map((t) => ({ x: t.x, z: t.z, r: TRUNK_R, top: t.h })),

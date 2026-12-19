@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /** Blocking kit: every primitive shares one geometry and materials are cached by look. */
-const GEO = {
+export const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
   cone: new THREE.ConeGeometry(0.5, 1, 10),
