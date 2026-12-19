@@ -1761,6 +1761,25 @@ function cleanPos(p: unknown): Pos | null {
 }
 
 /** Sends a player to a shard. Nobody outside can reach the hub's own socket, since every upgrade ends up here. */
+/** YouTube's thumbnails for a video, newest live frame first. */
+const STILLS = ['maxresdefault_live', 'hq720_live', 'hqdefault_live', 'maxresdefault', 'hq720', 'hqdefault']
+/**
+ * The newest frame YouTube publishes of a stream, from our own origin so the page may draw it into
+ * photos. A browser never lets a page read pixels out of the YouTube player itself.
+ */
+async function still(url: URL): Promise<Response> {
+  const id = url.searchParams.get('v') ?? ''
+  if (!/^[\w-]{11}$/.test(id)) return new Response('Bad id', { status: 400 })
+  // A fresh query every 10 seconds gets past YouTube's own cache of the live picture
+  const fresh = Math.floor(Date.now() / 10_000)
+  for (const name of STILLS) {
+    const r = await fetch(`https://i.ytimg.com/vi/${id}/${name}.jpg?t=${fresh}`, { cf: { cacheTtl: 10, cacheEverything: true } })
+    if (!r.ok || !r.headers.get('content-type')?.startsWith('image/')) continue
+    return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=10', 'access-control-allow-origin': '*', 'x-still': name } })
+  }
+  return new Response('No picture', { status: 404 })
+}
+
 async function join(request: Request, env: Env): Promise<Response> {
   const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
   const shard = await hub.place()
@@ -1785,6 +1804,7 @@ export default {
       const room = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub
       return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))
     }
+    if (pathname === '/api/still') return still(new URL(request.url))
     if (pathname === '/api/keep') {
       // Safari drops cookies written by scripts after a week. Sent back by the server, the one holding the coins lasts a year.
       const token = request.headers.get('cookie')?.match(/(?:^|; )wf_token=([0-9a-f]{32})(?:;|$)/)?.[1]

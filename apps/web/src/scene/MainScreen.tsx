@@ -72,8 +72,9 @@ export const streamSound = () => (player ? { muted: player.isMuted(), volume: pl
 
 const STILL_W = 1280
 const STILL_H = 720
-/** YouTube's live thumbnail advances slowly; refresh it while a live stream is playing. */
-const LIVE_STILL_REFRESH_MS = 15_000
+/** How often the live picture is fetched again: often while a camera is out, else now and then. */
+const LIVE_STILL_REFRESH_MS = 30_000
+const LIVE_STILL_CAMERA_MS = 10_000
 const still: { key: string; cv: ReturnType<typeof makeCanvas> | null } = { key: '', cv: null }
 const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => {
   const i = new Image()
@@ -92,7 +93,9 @@ async function refreshStill() {
   if (!id) return
   const live = get().stage?.live?.id === id
   const part = Math.min(3, Math.max(1, Math.round(((player!.getCurrentTime() || 0) / (player!.getDuration() || 1)) * 4)))
-  const bucket = Math.floor(Date.now() / LIVE_STILL_REFRESH_MS)
+  const s = get()
+  const every = s.phone === 'camera' || s.phone === 'booth' ? LIVE_STILL_CAMERA_MS : LIVE_STILL_REFRESH_MS
+  const bucket = Math.floor(Date.now() / every)
   const key = live ? `${id}/live/${bucket}` : `${id}/${part}`
   if (key === still.key) return
   const sameVideo = still.key.startsWith(`${id}/`)
@@ -100,7 +103,8 @@ async function refreshStill() {
   const at = `https://i.ytimg.com/vi/${id}/`
   let img: HTMLImageElement | null
   if (live) {
-    img = await picture(`${at}maxresdefault_live.jpg?refresh=${bucket}`)
+    // Our server fetches YouTube's newest live frame, so the page is allowed to draw it
+    img = (await picture(`/api/still?v=${id}&k=${bucket}`)) ?? (await picture(`${at}maxresdefault_live.jpg?refresh=${bucket}`))
     if (!img && !sameVideo) img = (await picture(`${at}maxresdefault.jpg`)) ?? (await picture(`${at}hq720.jpg`)) ?? (await picture(`${at}hqdefault.jpg`))
   } else {
     img = (await picture(`${at}maxres${part}.jpg`)) ?? null
