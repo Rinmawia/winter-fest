@@ -19,6 +19,7 @@ const P = {
   bolt: <path d="M13 2.5L5 13.5h6l-1 8 9-12h-6z" />,
   torch: <><path d="M7 3h10v3.5l-2.5 4V21h-5V10.5L7 6.5z" /><path d="M7 6.5h10M12 13v2.5" /></>,
   save: <path d="M12 3.5v12M7 10.5l5 5 5-5M4.5 20.5h15" />,
+  share: <><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="M8.2 10.8l7.6-4.5M8.2 13.2l7.6 4.5" /></>,
   eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
   text: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
   snaps: <><path d="M8 5.5V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-.5" /><rect x="3" y="6" width="13" height="15.5" rx="2" /></>,

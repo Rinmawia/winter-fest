@@ -5,7 +5,7 @@ import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
-import { savePhoto, shrink, watermark } from '../lib/photo.ts'
+import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
 import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
@@ -29,6 +29,28 @@ function deleteSnap(s: SnapMeta) {
 }
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
 const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
+let queuedSnap: { full: HTMLCanvasElement; img: string } | null = null
+
+/** Open the usual snap composer with a photo from the photobooth or gallery. */
+export async function shareAsSnap(source: HTMLCanvasElement | string) {
+  let full: HTMLCanvasElement
+  try {
+    if (typeof source === 'string') {
+      const image = new Image()
+      image.src = source
+      await image.decode()
+      full = document.createElement('canvas')
+      full.width = image.naturalWidth
+      full.height = image.naturalHeight
+      full.getContext('2d')!.drawImage(image, 0, 0)
+    } else full = source
+  } catch {
+    toast('Could not open this photo for snaps.')
+    return
+  }
+  queuedSnap = { full, img: shrinkAny(full, 540) }
+  set({ phone: 'camera', chatTo: null })
+}
 
 /** A run of snaps played one after the other, like a story. */
 function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void }) {
@@ -86,6 +108,7 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
         )}
         {!typing && !text && sender && <button className="pill tool" aria-label="Snap back" title="Snap back" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={20} /></button>}
         {!typing && !text && snap.mine && <button className="pill tool" aria-label="Delete snap for everyone" title="Delete for everyone" onClick={() => deleteSnap(snap)}><Icon n="trash" size={20} /></button>}
+        {!typing && !text && img && <button className="pill tool" aria-label="Share snap photo" title="Share photo" onClick={() => void sharePhoto(img, snap.caption || `Snap from ${snap.from}`)}><Icon n="share" size={20} /></button>}
         {!typing && !text && img && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
       </footer>
       {reading && live.mine && <Replies list={live.mine.replies} onClose={() => setReading(false)} />}
@@ -206,6 +229,11 @@ export function Camera() {
       strikePose(null)
     }
   }, [])
+  useEffect(() => {
+    if (!queuedSnap) return
+    setShot(queuedSnap)
+    queuedSnap = null
+  }, [])
   const [pose, setPose] = useState<number | null>(null)
   const posePick = (code: number) => { strikePose(code); setPose((v) => (v === code ? null : code)) }
   const flip = () => {
@@ -321,6 +349,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
           <button className="cam-btn tl" aria-label="Discard snap" onClick={onBack}><Icon n="close" /></button>
           <div className="cam-tools">
             <button className="cam-btn" aria-label="Add a caption" onClick={() => setTyping(true)}><Icon n="text" /></button>
+            <button className="cam-btn" aria-label="Share photo" onClick={() => void sharePhoto(full, caption || 'Photo at Winter Fest')}><Icon n="share" /></button>
             <button className="cam-btn" aria-label="Download photo" onClick={() => void savePhoto(full, caption)}><Icon n="save" /></button>
           </div>
           {(typing || caption) && (

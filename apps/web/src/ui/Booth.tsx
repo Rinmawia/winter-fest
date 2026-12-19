@@ -4,11 +4,12 @@ import { EMOTES, playEmote } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
-import { savePhoto, shrinkAny, wallPrint } from '../lib/photo.ts'
+import { savePhoto, sharePhoto, shrinkAny, wallPrint } from '../lib/photo.ts'
 import { boothView, cam, capture, me } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
 import { FONT } from '../scene/prims.tsx'
 import { Icon } from './Icon.tsx'
+import { shareAsSnap } from './Snap.tsx'
 
 /**
  * The official photo: the booth's own camera on its stand, looking at the platform. Pick a frame and
@@ -298,8 +299,10 @@ export function Booth() {
           <p className="small">Saved to your gallery.</p>
           <div className="row">
             <button className="btn" onClick={() => setDone(null)}><Icon n="back" size={18} />Retake</button>
+            <button className="btn primary" onClick={() => shareAsSnap(done.c)}><Icon n="snaps" size={18} />Share as snap</button>
+            <button className="btn" onClick={() => void sharePhoto(done.c, 'Photobooth photo at Winter Fest')}><Icon n="share" size={18} />Share photo</button>
             <button className="btn" onClick={() => void savePhoto(done.c)}><Icon n="save" size={18} />Download</button>
-            <button className="btn primary" disabled={hung} onClick={hang}><Icon n="gallery" size={18} />{hung ? 'On the wall' : 'Hang on the wall'}</button>
+            <button className="btn" disabled={hung} onClick={hang}><Icon n="gallery" size={18} />{hung ? 'On the wall' : 'Hang on the wall'}</button>
           </div>
           <button className="btn ghost" onClick={() => set({ phone: null })}>Done</button>
         </div>

@@ -66,7 +66,34 @@ export function shrink(c: HTMLCanvasElement): string {
   return s.toDataURL('image/jpeg', 0.2)
 }
 
-/** Saves a photo, with its caption, straight to the device as a download. No share sheet. */
+/** Sends a photo file to the device's share sheet, or downloads it when file sharing is unavailable. */
+export async function sharePhoto(src: string | HTMLCanvasElement, title = 'Photo at Winter Fest') {
+  if (!navigator.share) return savePhoto(src)
+  try {
+    let blob: Blob | null
+    if (typeof src === 'string') {
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = img.naturalWidth
+      c.height = img.naturalHeight
+      c.getContext('2d')!.drawImage(img, 0, 0)
+      blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.92))
+    } else blob = await new Promise((resolve) => src.toBlob(resolve, 'image/jpeg', 0.92))
+    if (!blob) throw new Error('no image')
+    const file = new File([blob], `winter-fest-${Date.now()}.jpg`, { type: 'image/jpeg' })
+    const data: ShareData = { files: [file], title, text: title }
+    if (navigator.canShare && !navigator.canShare({ files: [file] })) return savePhoto(src)
+    await navigator.share(data)
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return
+    console.warn('share failed', e)
+    await savePhoto(src)
+  }
+}
+
+/** Saves a photo, with its caption, straight to the device as a download. */
 export async function savePhoto(src: string | HTMLCanvasElement, caption = '') {
   try {
     let from: HTMLImageElement | HTMLCanvasElement
