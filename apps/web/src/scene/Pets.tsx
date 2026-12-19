@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber'
-import { PETS, type PetId, type PetKind } from '@winter-fest/shared'
+import { Anim, inArena, PETS, type PetId, type PetKind } from '@winter-fest/shared'
 import { memo, useRef } from 'react'
 import * as THREE from 'three'
+import { seat } from '../lib/fun.ts'
 import { type Ent, ents, me } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl } from './prims.tsx'
@@ -17,6 +18,10 @@ export function Pets() {
 
 /** Behind the owner, to the left, to the right, and further back. */
 const SLOTS: [number, number][] = [[-0.85, -1.05], [0.85, -1.15], [0, -1.9]]
+/** Pets wait out Gel Blaster War and the rides, and come back to the owner's side after. */
+const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide])
+const away = (o: Ent, mine: boolean) =>
+  inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
 const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: PetId; slot: number; mine: boolean }) {
   const ref = useRef<THREE.Group>(null!)
   const body = useRef<THREE.Group>(null!)
@@ -26,7 +31,10 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const dt = Math.min(raw, 0.05)
     const o: Ent | undefined = mine ? me : ents.get(owner)
     const g = ref.current
-    if (!o) return void (g.visible = false)
+    if (!o || away(o, mine)) {
+      st.current.ready = false
+      return void (g.visible = false)
+    }
     g.visible = true
     const [sx, sz] = SLOTS[slot % 3]
     const c = Math.cos(o.ry)
