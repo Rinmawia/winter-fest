@@ -31,3 +31,31 @@ export function youtubeId(input: string): string | null {
   }
   return id && /^[\w-]{11}$/.test(id) ? id : null
 }
+
+/** What YouTube tells us about a requested video. `category` and `tags` only come with the Data API key. */
+export interface SongFacts { id: string; title: string; author?: string; tags?: string[]; category?: string; adult?: boolean }
+
+/** Well known Rick Astley rickroll uploads. Reuploads are caught by their title. */
+const RICKROLLS = new Set(['dQw4w9WgXcQ', 'oHg5SJYRHA0', 'iik25wqIuFo'])
+const RICK = /rick\s*roll|rick\s*astley|never\s*gonna\s*give\s*you\s*up/i
+/** Memes, pranks, shock and adult content (Rin, 2026-12-20: songs only). */
+const BAD = /\b(memes?|meme\s*song|prank(s|ed)?|troll(ing|ed)?|jump\s*scares?|ear\s*rape|earrape|gore|gory|nsfw|porn|nude|nudity|18\+|cursed|shitpost|skibidi|try\s*not\s*to\s*laugh|funny\s*(moments|videos?)|fails?\s*compilation|compilation|bass\s*boosted|10\s*hours?|scream(er|ing)?\s*(prank|video)|beheading|blood(y)?\s*(video|footage)|horror|scary|creepy|disturbing|graphic\s*content|accident\s*(video|footage)|ytp|youtube\s*poop)\b/i
+/** Hints that a video is music, for uploads outside YouTube's Music category ("hla" is Mizo for song). */
+const MUSICY = /\b(song|songs|music|lyrics?|lyrical|official\s*(video|audio|mv|music)|audio|mv|m\/v|cover|remix|acoustic|unplugged|karaoke|instrumental|feat\.?|ft\.?|album|single|hla|hlate|vevo|records|band|choir|live\s*(session|performance|at))\b|-\s*topic$/i
+/** YouTube category ids: 10 Music. People & Blogs (22) and Entertainment (24) count when the video looks like music. */
+const MUSIC_CAT = '10', MAYBE_CATS = new Set(['22', '24'])
+
+/** Why a request is refused, in words for the player, or null for a song that may play. */
+export function notASong(v: SongFacts): string | null {
+  const text = [v.title, v.author ?? '', ...(v.tags ?? [])].join(' \n ')
+  if (RICKROLLS.has(v.id) || RICK.test(text)) return 'Nice try! Rickrolls are not allowed on the big screen.'
+  if (v.adult) return 'Age-restricted videos cannot play on the big screen.'
+  if (BAD.test(text)) return 'Only songs can play on the big screen, and that one looks like a meme, a prank or something upsetting.'
+  if (v.category !== undefined) {
+    if (v.category === MUSIC_CAT) return null
+    if (MAYBE_CATS.has(v.category) && MUSICY.test(text)) return null
+    return 'Only songs can play on the big screen. Pick a music video.'
+  }
+  // Without the API: the title or channel has to say it is music
+  return MUSICY.test(`${v.title} \n ${v.author ?? ''}`) ? null : 'Only songs can play on the big screen. Pick a music video (its title should say song, lyrics, official video or similar).'
+}

@@ -40,7 +40,7 @@ export function MusicApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNo
     <>
       <Bar title="Music" />
       <div className="music-app">
-        <p className="hint">Put a song on the big screen for everyone. Paste a YouTube link: {MUSIC.price.toLocaleString('en-IN')} coins a request, up to {MUSIC.maxSecs / 60} minutes long. After it plays, the screen goes back to the regular show.</p>
+        <p className="hint">Put a song on the big screen for everyone. Paste a YouTube link: {MUSIC.price.toLocaleString('en-IN')} coins a request, up to {MUSIC.maxSecs / 60} minutes long. After it plays, the screen goes back to the regular show. Songs only: memes, pranks, rickrolls and upsetting videos are turned down before you pay.</p>
         {onAir && <p className="note" role="status">The stage is live right now, so requests are closed. They open again when the show ends.</p>}
         <form className="music-ask" onSubmit={submit} hidden={onAir}>
           <input value={url} onChange={(e) => { setUrl(e.target.value); setSure(false) }} inputMode="url" autoComplete="off" spellCheck={false} aria-label="YouTube link" placeholder="https://youtu.be/…" />

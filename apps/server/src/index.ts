@@ -7,7 +7,7 @@ import {
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
-  MUSIC, type MusicState, youtubeId,
+  MUSIC, type MusicState, youtubeId, notASong,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -540,8 +540,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (info && !info.embeddable) return tell('The owner of that video does not let it play outside YouTube. Try another one.')
     if (info?.live) return tell('Live streams cannot be requested. Pick a video.')
     if (info && info.secs > MUSIC.maxSecs) return tell(`Pick something under ${MUSIC.maxSecs / 60} minutes long.`)
-    const title = cleanAndCensor(info?.title ?? '', 80)
-    const row = this.sql<{ id: number }>`INSERT INTO music (uid, name, vid, title, secs, status, ts) VALUES (${me.uid}, ${me.name}, ${vid}, ${title}, ${info?.secs || MUSIC.guessSecs}, 'queued', ${Date.now()}) RETURNING id`[0]
+    // Rin's call: songs only. Without a title we cannot tell, so nothing is charged and they try again.
+    if (!info) return tell('Could not check that video with YouTube just now. Try again in a minute.')
+    const why = notASong({ id: vid, ...info })
+    if (why) return tell(why)
+    const title = cleanAndCensor(info.title, 80)
+    const row = this.sql<{ id: number }>`INSERT INTO music (uid, name, vid, title, secs, status, ts) VALUES (${me.uid}, ${me.name}, ${vid}, ${title}, ${info.secs || MUSIC.guessSecs}, 'queued', ${Date.now()}) RETURNING id`[0]
     if (!this.book(me.uid, -MUSIC.price, 'music', `music:${row.id}`)) {
       this.sql`DELETE FROM music WHERE id = ${row.id}`
       return tell(`A request is ${MUSIC.price.toLocaleString('en-IN')} coins. Top up first.`)
