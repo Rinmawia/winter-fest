@@ -1,5 +1,5 @@
 import {
-  type AnnounceKind, type BoothPod, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot,
+  type AnnounceKind, type BoothPod, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot, type StockItem,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -159,7 +159,8 @@ interface State {
   /** Shots left in each gun's magazine; missing means full. */
   ammo: Partial<Record<ItemId, number>>
   reload: { item: ItemId; at: number; until: number } | null
-  fireworks: number
+  /** One-time things left: fireworks, fountain crackers, bombs. */
+  stock: Record<StockItem, number>
   fwSpots: FireworkSpot[]
   /** Phone app to open once inside, from a link such as /business or a sign-up email. */
   wants: PhoneApp | null
@@ -214,7 +215,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 export const useStore = create<State>(() => ({
   phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
-  modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, fireworks: 0, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
+  modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: { firework: 0, fountain: 0, bomb: 0 }, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,
 }))

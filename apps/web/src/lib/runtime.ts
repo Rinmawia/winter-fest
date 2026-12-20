@@ -46,8 +46,11 @@ export interface Pose {
   hidePhone: boolean
   /** When the feet last hit the ground after a jump, for a little squash. */
   land: number
+  /** A magazine change: when it started and when it ends (local ms). */
+  reloadAt: number
+  reloadUntil: number
 }
-export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0 })
+export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0, reloadAt: 0, reloadUntil: 0 })
 
 export const ents = new Map<string, Ent>()
 /** The same people by number. */

@@ -10,7 +10,7 @@ import { tryOn } from './Editor.tsx'
 import { Piece } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { MapCards } from './WarLobby.tsx'
-import { Armory, FireworkShop } from './Arms.tsx'
+import { Armory, StockShop } from './Arms.tsx'
 import { leavePod } from '../lib/pods.ts'
 
 const signUp = (why: string) => set({ modal: { k: 'account', why } })
@@ -83,12 +83,14 @@ export function Store({ first }: { first: StoreTab }) {
       : tab === 'fun' ? (
         <>
           <ul className="guns">
-            <FireworkShop />
+            <StockShop item="firework" />
+            <StockShop item="fountain" />
+            <StockShop item="bomb" />
             {GEAR.map((i) => (
               <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small></div><Buy k={i} /></li>
             ))}
           </ul>
-          <p className="hint">Rides stay yours for good. Fireworks go once each, so buy as many as you like.</p>
+          <p className="hint">Rides stay yours for good. Fireworks, fountain crackers and bombs go once each, so buy as many as you like.</p>
         </>
       ) : GROUPS.map((g) => (
         <section key={g.name} className="rack"><h3>{g.name}</h3>

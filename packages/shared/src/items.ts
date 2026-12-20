@@ -31,6 +31,8 @@ export const ITEMS = {
   bat: { name: 'Snow bat', use: 'Swing', hint: 'Slower swings that land hard.' },
   sword: { name: 'Frost sword', use: 'Swing', hint: 'Long reach and a heavy slash.' },
   firework: { name: 'Firework', use: 'Launch', hint: 'Aim at the sky and light it. Each one goes once.' },
+  fountain: { name: 'Fountain cracker', use: 'Plant', hint: 'Set it down, step back: a tall fountain of sparks.' },
+  bomb: { name: 'Snow bomb', use: 'Plant', hint: 'Set it down and run. A big bang and a cloud of glitter.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -141,3 +143,14 @@ export const kitOf = (l: Loadout) => (l.laser ? KIT.laser : 0) | (l.suppressor ?
 export const magOf = (gun: Blaster, mag = 0) => Math.max(1, Math.round(gun.mag * MAG_BOOST[mag]))
 /** Fireworks: bought one at a time, or picked up where they lie around the fest. */
 export const FIREWORK = { price: 25, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000 } as const
+/** One-time things kept as a count on the server: bought, or picked up around the fest. `fuse` is how long a planted one waits, in ms. */
+export const STOCK = {
+  firework: { price: 25, fuse: 0, burn: 0, odds: 0.5 },
+  fountain: { price: 50, fuse: 2500, burn: 7000, odds: 0.25 },
+  bomb: { price: 25, fuse: 3000, burn: 0, odds: 0.25 },
+} as const
+export type StockItem = keyof typeof STOCK
+export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
+export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
+/** Set down on the ground rather than thrown or aimed. */
+export const PLANTED: StockItem[] = ['fountain', 'bomb']

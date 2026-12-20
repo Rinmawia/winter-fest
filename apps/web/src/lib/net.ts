@@ -1,6 +1,6 @@
 import { Anim, type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
-import { kitOf } from '@winter-fest/shared'
-import { launch } from './fireworks.ts'
+import { STOCK_ITEMS, type StockItem, kitOf } from '@winter-fest/shared'
+import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
 import { KISS_MS, backInside, fought, hopOff, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
@@ -133,9 +133,9 @@ function handle(m: ServerMsg) {
         conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, stage: m.stage, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
-        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, fireworks: m.fireworks ?? 0, fwSpots: m.fireworkSpots ?? [],
+        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
-      haveFireworks(m.fireworks ?? 0)
+      for (const i of STOCK_ITEMS) haveStock(i, get().stock[i])
       if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
       gotBiz(m.biz)
       saveLocal('known', m.account?.id ?? '')
@@ -218,9 +218,18 @@ function handle(m: ServerMsg) {
     }
     case 'firework':
       return launch(m)
-    case 'fireworks':
-      set({ fireworks: m.n })
-      return haveFireworks(m.n)
+    case 'stock':
+      set({ stock: { ...s.stock, [m.item]: m.n } })
+      return haveStock(m.item, m.n)
+    case 'planted':
+      return planted(m)
+    case 'reload': {
+      const e = ents.get(m.id)
+      if (!e) return
+      e.pose.reloadAt = performance.now()
+      e.pose.reloadUntil = e.pose.reloadAt + m.ms
+      return
+    }
     case 'fireworkSpots':
       set({ fwSpots: m.spots })
       return
@@ -412,9 +421,9 @@ function handle(m: ServerMsg) {
   }
 }
 
-/** The firework count decides whether one sits in the bag, and in the hand. */
-function haveFireworks(n: number) {
+/** The count of a one-time thing decides whether it sits in the bag, and in the hand. */
+function haveStock(item: StockItem, n: number) {
   const s = get()
-  if (n > 0 && !s.items.includes('firework')) set({ items: [...s.items, 'firework'] })
-  if (n <= 0 && s.items.includes('firework')) set({ items: s.items.filter((i) => i !== 'firework'), hold: s.hold === 'firework' ? null : s.hold })
+  if (n > 0 && !s.items.includes(item)) set({ items: [...s.items, item] })
+  if (n <= 0 && s.items.includes(item)) set({ items: s.items.filter((i) => i !== item), hold: s.hold === item ? null : s.hold })
 }

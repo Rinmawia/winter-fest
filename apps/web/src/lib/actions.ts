@@ -1,4 +1,6 @@
-import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, teamOf, type ItemId, PhoneBit, RIDES, solidAt } from '@winter-fest/shared'
+import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem } from '@winter-fest/shared'
+/** A fountain cracker or bomb: set down, not aimed. */
+export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
 import { blip } from './audio.ts'
 import { send, sendShot } from './net.ts'
@@ -72,7 +74,12 @@ export function equip(item: ItemId | null) {
   if (next === 'firework') {
     // Fireworks go up: the view tips back to the sky, and can be aimed anywhere from there
     cam.pitch = -0.8
-    toast(`${get().fireworks} firework${get().fireworks === 1 ? '' : 's'}. Aim and fire to light one.`)
+    const n = get().stock.firework
+    toast(`${n} firework${n === 1 ? '' : 's'}. Aim and fire to light one.`)
+  }
+  if (next && isPlanted(next)) {
+    const n = get().stock[next]
+    toast(`${n} ${ITEMS[next].name.toLowerCase()}${n === 1 ? '' : 's'}. ${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to set one down, then step back.`)
   }
   blip('tap')
 }
@@ -123,6 +130,9 @@ export function reload() {
   if (!g || !s.armed || s.reload || ammoLeft(item) >= magFull(item)) return
   const at = performance.now()
   set({ reload: { item, at, until: at + g.reload }, scope: false })
+  me.pose.reloadAt = at
+  me.pose.reloadUntil = at + g.reload
+  send({ t: 'reload', ms: g.reload })
   blip('reload')
   setTimeout(() => {
     const r = get().reload
@@ -285,7 +295,7 @@ let lastFw = 0
 function launchFirework(camera: THREE.Camera) {
   const now = performance.now()
   if (now - lastFw < 800 || inMatch()) return
-  if (get().fireworks < 1) {
+  if (get().stock.firework < 1) {
     set({ hold: null })
     return toast('No fireworks left. Buy more at the store, or find them around the fest.')
   }
@@ -296,6 +306,24 @@ function launchFirework(camera: THREE.Camera) {
   send({ t: 'firework', p: [p.x, p.y, p.z], v: [v.x, v.y, v.z] })
   me.pose.kick = now
   blip('fuse')
+}
+let lastPlant = 0
+/** Sets a fountain cracker or a bomb down just in front of the feet. The server lights it for everyone. */
+function plant(item: StockItem) {
+  const now = performance.now()
+  if (now - lastPlant < 1200) return
+  if (inMatch()) return toast('Not during a match.')
+  if (get().stock[item] < 1) {
+    set({ hold: null })
+    return toast(`No ${ITEMS[item].name.toLowerCase()}s left. Buy more at the store, or find them around the fest.`)
+  }
+  lastPlant = now
+  const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
+  const p = me.pos.clone().addScaledVector(f, 0.9)
+  send({ t: 'plant', item, p: [p.x, me.pos.y, p.z] })
+  me.pose.kick = now
+  blip('fuse')
+  if (item === 'bomb') toast('Fuse lit. Run!')
 }
 function throwSnowball() {
   const now = performance.now()
@@ -315,6 +343,7 @@ export function useHeld() {
   // The blaster has a trigger instead, see input.fire
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
+  if (isPlanted(item)) return plant(item)
   if (RIDES[item]) {
     if (get().links.some((l) => l.follower === get().myId)) return
     ride.on = !ride.on

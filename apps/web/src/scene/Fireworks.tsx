@@ -1,14 +1,16 @@
 import { useFrame } from '@react-three/fiber'
-import { solidAt } from '@winter-fest/shared'
-import { useMemo, useRef } from 'react'
+import { STOCK, type StockItem, solidAt } from '@winter-fest/shared'
+import { useEffect, useMemo, useReducer, useRef } from 'react'
 import * as THREE from 'three'
-import { boomAt } from '../lib/audio.ts'
-import { type Rocket, rockets } from '../lib/fireworks.ts'
+import { bangAt, boomAt } from '../lib/audio.ts'
+import { type Plant, type Rocket, onPlants, plants, rockets } from '../lib/fireworks.ts'
 import { send } from '../lib/net.ts'
-import { me } from '../lib/runtime.ts'
+import { cam, ents, me } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 
 const MAX = 5000
+/** A short camera shake after a bomb goes off nearby. */
+const shake = { until: 0, k: 0, oy: 0, op: 0 }
 /** One glowing speck. `tw` makes it twinkle, `trail` leaves a few fading sparks behind. */
 interface Spark { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; c: THREE.Color; drag: number; fall: number; tw: boolean; trail: number }
 
@@ -104,6 +106,61 @@ export function Fireworks() {
         burst(r)
       }
     }
+    for (const pl of plants) {
+      const top = pl.p.y + (pl.item === 'bomb' ? 0.62 : 0.5)
+      if (now < pl.lit) {
+        // The fuse: a spitting orange point that creeps down
+        const left = (pl.lit - now) / STOCK[pl.item].fuse
+        const at = new THREE.Vector3(pl.p.x + (pl.item === 'bomb' ? 0.05 : 0), top + left * 0.18, pl.p.z)
+        for (let k = 0; k < 2; k++) add(at, onSphere(new THREE.Vector3()).multiplyScalar(1.2 + Math.random() * 1.5).setY(Math.random() * 2), new THREE.Color().setHSL(0.08 + Math.random() * 0.05, 1, 0.6), 0.25 + Math.random() * 0.2, { fall: 4, drag: 2 })
+        continue
+      }
+      if (pl.item === 'fountain' && now < pl.lit + STOCK.fountain.burn) {
+        // A fountain: a thick jet of sparks straight up, the colour drifting round the wheel, taller in the middle of the burn
+        const k = (now - pl.lit) / STOCK.fountain.burn
+        const tall = Math.sin(Math.min(1, k * 1.25) * Math.PI) * 0.6 + 0.55
+        const at = new THREE.Vector3(pl.p.x, top, pl.p.z)
+        const hue = pl.hue + k * 280
+        for (let j = 0; j < 9; j++) {
+          const a = Math.random() * Math.PI * 2
+          const r = Math.random() * 1.6
+          const c = Math.random() < 0.2 ? new THREE.Color('#fff6dc') : hsl(hue + (Math.random() - 0.5) * 50, 1, 0.62)
+          add(at, new THREE.Vector3(Math.cos(a) * r, (11 + Math.random() * 4) * tall, Math.sin(a) * r), c, 1.3 + Math.random() * 0.6, { drag: 0.5, fall: 11, tw: Math.random() < 0.3, trail: Math.random() < 0.15 ? 0.3 : 0 })
+        }
+        if (Math.random() < dt * 4) { flash.current = Math.max(flash.current, 0.12); light.current.color.copy(hsl(hue)); light.current.position.set(pl.p.x, top + 2, pl.p.z) }
+        continue
+      }
+      if (pl.item === 'bomb' && !pl.went) {
+        pl.went = true
+        const at = new THREE.Vector3(pl.p.x, pl.p.y + 0.4, pl.p.z)
+        const v = new THREE.Vector3()
+        const main = hsl(pl.hue)
+        // Fire at the core, then glitter flung out low and wide, and a slow drift of pale smoke-sparks
+        for (let j = 0; j < 90; j++) add(at, onSphere(v).multiplyScalar(5 + Math.random() * 4).clone(), new THREE.Color().setHSL(0.06 + Math.random() * 0.06, 1, 0.55 + Math.random() * 0.2), 0.5 + Math.random() * 0.4, { drag: 4, fall: 1 })
+        for (let j = 0; j < 220; j++) {
+          onSphere(v)
+          v.y = Math.abs(v.y) * 0.8 + 0.15
+          add(at, v.clone().multiplyScalar(7 + Math.random() * 7), (j % 3 ? main : hsl(pl.hue + 160)).clone(), 1.4 + Math.random() * 1.2, { drag: 1.8, fall: 5, tw: true })
+        }
+        for (let j = 0; j < 60; j++) add(at, onSphere(v).multiplyScalar(1 + Math.random() * 1.5).clone().setY(1 + Math.random() * 1.6), new THREE.Color(0.25, 0.27, 0.3), 2.5 + Math.random(), { drag: 1, fall: -0.4 })
+        bangAt(at.x, at.y, at.z)
+        flash.current = 1.4
+        light.current.color.setHSL(0.08, 1, 0.65)
+        light.current.position.copy(at).setY(at.y + 1.5)
+        // Everyone close jumps; the closer, the harder the camera shakes for you
+        for (const e of [...ents.values(), me]) if (e.pos.distanceTo(pl.p) < 6) e.pose.hit = now
+        const d = me.pos.distanceTo(pl.p)
+        if (d < 12) shake.until = now + 600 * (1 - d / 12) + 150, shake.k = 0.05 * (1 - d / 12)
+      }
+    }
+    // Shake around where the view was, so it settles back exactly
+    const k = now < shake.until ? shake.k * ((shake.until - now) / 600) : 0
+    const oy = Math.sin(now / 23) * k
+    const op = Math.cos(now / 31) * k
+    cam.yaw += oy - shake.oy
+    cam.pitch += op - shake.op
+    shake.oy = oy
+    shake.op = op
     let n = 0
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]
@@ -148,13 +205,14 @@ export function Fireworks() {
     <>
       <primitive object={points} />
       <pointLight ref={light} distance={70} decay={1.4} intensity={0} visible={false} />
-      {spots.map((s) => <Lying key={s.id} x={s.x} z={s.z} seed={s.id} />)}
+      {spots.map((s) => <Lying key={s.id} x={s.x} z={s.z} seed={s.id} item={s.item ?? 'firework'} />)}
+      <Planted />
     </>
   )
 }
 
 /** A firework on the ground, bobbing and sparkling so it is easy to spot. */
-function Lying({ x, z, seed }: { x: number; z: number; seed: number }) {
+function Lying({ x, z, seed, item }: { x: number; z: number; seed: number; item: StockItem }) {
   const g = useRef<THREE.Group>(null!)
   const hue = (seed * 67) % 360
   useFrame(({ clock }) => {
@@ -165,12 +223,70 @@ function Lying({ x, z, seed }: { x: number; z: number; seed: number }) {
   return (
     <group position={[x, 0, z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.02}><circleGeometry args={[0.8, 24]} /><meshBasicMaterial color={hsl(hue, 1, 0.6)} transparent opacity={0.28} depthWrite={false} /></mesh>
-      <group ref={g}>
+      <group ref={g}>{item === 'firework' ? <>
         <mesh><cylinderGeometry args={[0.11, 0.11, 0.55, 12]} /><meshStandardMaterial color={hsl(hue, 0.85, 0.5)} emissive={hsl(hue, 0.9, 0.35)} /></mesh>
         <mesh position-y={0.4}><coneGeometry args={[0.14, 0.25, 12]} /><meshStandardMaterial color="#ffd166" emissive="#7a5200" /></mesh>
         <mesh position-y={-0.45}><cylinderGeometry args={[0.012, 0.012, 0.4, 4]} /><meshBasicMaterial color="#c9a46a" /></mesh>
         <mesh position-y={-0.66}><sphereGeometry args={[0.05, 8, 6]} /><meshBasicMaterial color="#fff2b0" /></mesh>
-      </group>
+      </> : <group position-y={-0.3}><Thing item={item} lit={false} /></group>}</group>
+    </group>
+  )
+}
+
+/** A fountain cracker or bomb as a model, standing on its base at 0. */
+function Thing({ item, lit }: { item: StockItem; lit: boolean }) {
+  if (item === 'bomb') return (
+    <>
+      <mesh position-y={0.3} castShadow><sphereGeometry args={[0.3, 20, 14]} /><meshStandardMaterial color="#273347" roughness={0.35} metalness={0.3} /></mesh>
+      <mesh position-y={0.6}><cylinderGeometry args={[0.1, 0.11, 0.08, 12]} /><meshStandardMaterial color="#8a98ab" metalness={0.6} roughness={0.3} /></mesh>
+      <mesh position={[0.03, 0.7, 0]} rotation-z={-0.3}><cylinderGeometry args={[0.014, 0.014, 0.16, 5]} /><meshBasicMaterial color="#c9a46a" /></mesh>
+      {lit && <mesh position={[0.05, 0.78, 0]}><sphereGeometry args={[0.04, 8, 6]} /><meshBasicMaterial color="#ffb347" /></mesh>}
+    </>
+  )
+  return (
+    <>
+      <mesh position-y={0.22} castShadow><cylinderGeometry args={[0.08, 0.24, 0.44, 16]} /><meshStandardMaterial color="#2fb58a" roughness={0.5} /></mesh>
+      {[0.1, 0.26].map((y) => <mesh key={y} position-y={y}><cylinderGeometry args={[0.215 - y * 0.32, 0.225 - y * 0.32, 0.04, 16]} /><meshStandardMaterial color="#ffd166" emissive="#5a3d00" /></mesh>)}
+      <mesh position-y={0.46}><cylinderGeometry args={[0.07, 0.08, 0.05, 12]} /><meshStandardMaterial color="#ffd166" emissive="#5a3d00" /></mesh>
+      {lit && <mesh position-y={0.5}><sphereGeometry args={[0.04, 8, 6]} /><meshBasicMaterial color="#ffb347" /></mesh>}
+    </>
+  )
+}
+
+/** Fountains and bombs that have been set down: the model until it goes, and the bomb's shock ring. */
+function Planted() {
+  const [, bump] = useReducer((x: number) => x + 1, 0)
+  useEffect(() => onPlants(bump), [])
+  return <>{plants.map((p) => <OnePlant key={p.key} pl={p} />)}</>
+}
+function OnePlant({ pl }: { pl: Plant }) {
+  const model = useRef<THREE.Group>(null!)
+  const ring = useRef<THREE.Mesh>(null!)
+  const ringMat = useRef<THREE.MeshBasicMaterial>(null!)
+  const scorch = useRef<THREE.MeshBasicMaterial>(null!)
+  useFrame(() => {
+    const now = performance.now()
+    const waiting = now < pl.lit
+    // A little shiver while the fuse burns, faster near the end
+    if (waiting) {
+      const left = (pl.lit - now) / STOCK[pl.item].fuse
+      model.current.rotation.z = Math.sin(now / (40 + left * 80)) * 0.04 * (1 - left)
+      model.current.scale.setScalar(pl.item === 'bomb' ? 1 + (1 - left) * 0.12 * (0.5 + 0.5 * Math.sin(now / 50)) : 1)
+    }
+    model.current.visible = pl.item !== 'bomb' || waiting
+    const since = (now - pl.lit) / 1000
+    if (pl.item === 'bomb' && since > 0) {
+      ring.current.visible = since < 0.7
+      ring.current.scale.setScalar(0.5 + since * 13)
+      ringMat.current.opacity = Math.max(0, 0.75 * (1 - since / 0.7))
+    }
+    scorch.current.opacity = since > 0 ? Math.min(0.55, since * 2) * Math.max(0, Math.min(1, (pl.done - now) / 1500)) : 0
+  })
+  return (
+    <group position={pl.p}>
+      <group ref={model}><Thing item={pl.item} lit /></group>
+      <mesh rotation-x={-Math.PI / 2} position-y={0.03}><circleGeometry args={[pl.item === 'bomb' ? 1.6 : 0.6, 24]} /><meshBasicMaterial ref={scorch} color="#1a1410" transparent opacity={0} depthWrite={false} /></mesh>
+      {pl.item === 'bomb' && <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.25} visible={false}><ringGeometry args={[0.85, 1, 40]} /><meshBasicMaterial ref={ringMat} color={hsl(pl.hue, 1, 0.8)} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} /></mesh>}
     </group>
   )
 }

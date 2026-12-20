@@ -338,3 +338,22 @@ export function munchAt(x: number, y: number, z: number, secs = 3) {
   const out = panner(x, y, z, 2)
   for (let b = 0; b < secs; b += 0.28 + Math.random() * 0.2) burst(out, ctx.currentTime + b, 0.05, 2400 + Math.random() * 1200, 0.12)
 }
+
+/** A fountain cracker burning: a steady hiss with pops, for `secs`. */
+export function fizzAt(x: number, y: number, z: number, secs: number) {
+  if (ctx?.state !== 'running') return
+  const out = panner(x, y, z, 10)
+  const t = ctx.currentTime
+  for (let i = 0; i < secs * 6; i++) burst(out, t + i / 6, 0.32, 5200 + Math.random() * 1800, 0.16)
+  for (let i = 0; i < secs * 4; i++) burst(out, t + Math.random() * secs, 0.03, 2600 + Math.random() * 2000, 0.22)
+}
+/** A bomb going off close by: a heavy thump, a crack and debris. */
+export function bangAt(x: number, y: number, z: number) {
+  if (ctx?.state !== 'running') return
+  const out = panner(x, y, z, 16)
+  const t = ctx.currentTime
+  burst(out, t, 0.06, 2400, 1.2)
+  burst(out, t, 1.1, 90, 2)
+  burst(out, t + 0.02, 0.45, 420, 0.9)
+  for (let i = 0; i < 18; i++) burst(out, t + 0.15 + Math.random() * 1.2, 0.04, 1800 + Math.random() * 3000, 0.18)
+}

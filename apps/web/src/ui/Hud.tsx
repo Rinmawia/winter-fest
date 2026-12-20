@@ -1,6 +1,6 @@
-import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
+import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { DANCE_MOVES, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
@@ -339,7 +339,7 @@ function Bag() {
 /** Also the Bag app on the phone. One tap holds the item and uses it, and closes the bag. On a computer, drag to reorder. */
 export function BagItems({ onClose, title }: { onClose: () => void; title?: boolean }) {
   const items = useStore((s) => s.items).filter((i) => !isWeapon(i))
-  const fireworks = useStore((s) => s.fireworks)
+  const stock = useStore((s) => s.stock)
   const hold = useStore((s) => s.hold)
   const touch = useStore((s) => s.touch)
   const [drag, setDrag] = useState<ItemId | null>(null)
@@ -348,7 +348,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
     // A blaster is aimed and fired from the world, and a gift is shown off in the hand
-    if (!isBlaster(id) && id !== 'gift') {
+    if (!isBlaster(id) && id !== 'gift' && !isPlanted(id)) {
       if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()
     }
     onClose()
@@ -369,7 +369,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
           onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDrag(null); setOver(null) }}
           onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(id) } }} onDrop={(e) => { e.preventDefault(); drop(id) }}>
           <button aria-pressed={hold === id} title={`${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => use(id)}>
-            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{id === 'firework' ? `${ITEMS[id].use} · ${fireworks} left` : ITEMS[id].use}</small>
+            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
           </button>
           {!ITEM_PRICE[id] && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
         </li>

@@ -2,7 +2,7 @@ import type { AvatarLook } from './avatar.ts'
 import type { Entry } from './crowd.ts'
 import type { PackId, ShopMode, TopUp } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
-import type { ItemId } from './items.ts'
+import type { ItemId, StockItem } from './items.ts'
 import type { StallInfo } from './stalls.ts'
 import type { Stage } from './stage.ts'
 import type { War } from './war.ts'
@@ -73,7 +73,7 @@ export interface Link { kind: LinkKind; leader: string; follower: string }
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
 /** The winner of one hour of the Block Blast challenge. `hour` is BLAST.hourOf the time it was played. */
-export interface FireworkSpot { id: number; x: number; z: number }
+export interface FireworkSpot { id: number; x: number; z: number; item?: StockItem }
 export interface BlastWinner { hour: number; name: string; score: number; streak: number }
 /** One line of the Gel Blaster War top scorers: splats, matches won and MVPs, all time. */
 export interface WarTop { name: string; splats: number; wins: number; mvps: number }
@@ -167,7 +167,11 @@ export type ClientMsg =
   | { t: 'kit'; kit: number }
   /** Light one firework from your stock: where it leaves and how fast. */
   | { t: 'firework'; p: [number, number, number]; v: [number, number, number] }
-  | { t: 'buyFirework' }
+  | { t: 'buyStock'; item: StockItem }
+  /** Set a fountain or a bomb down where you stand. */
+  | { t: 'plant'; item: StockItem; p: [number, number, number] }
+  /** Reloading, so others see the gun come down. */
+  | { t: 'reload'; ms: number }
   | { t: 'pickFirework'; id: number }
   | { t: 'wish'; text: string; color: string }
   | { t: 'gameStart'; game: GameId }
@@ -190,7 +194,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; fireworks?: number; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
   /** v is set when the real reason is a page and server from different updates. */
@@ -270,8 +274,11 @@ export type ServerMsg =
   | { t: 'kit'; id: string; kit: number }
   /** Somebody lit a firework. `hue` and `style` pick its burst. */
   | { t: 'firework'; id: string; p: [number, number, number]; v: [number, number, number]; hue: number; style: number }
-  /** How many fireworks you have left. */
-  | { t: 'fireworks'; n: number }
+  /** How many of a one-time thing you have left. */
+  | { t: 'stock'; item: StockItem; n: number }
+  /** A fountain or bomb set down; it goes off `fuse` ms after this arrives. */
+  | { t: 'planted'; id: string; item: StockItem; p: [number, number, number]; hue: number; fuse: number }
+  | { t: 'reload'; id: string; ms: number }
   /** Fireworks lying around the fest, to pick up. */
   | { t: 'fireworkSpots'; spots: FireworkSpot[] }
   | { t: 'notice'; text: string }

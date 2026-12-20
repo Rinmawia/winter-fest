@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -67,7 +67,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyFirework: [8, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -834,29 +834,47 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         me.kit = kit
         return this.all({ t: 'kit', id: me.id, kit })
       }
-      case 'buyFirework': {
-        if (this.fireworks(me.uid) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} fireworks at most.` })
-        if (this.coins(me.uid) < FIREWORK.price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
-        this.addFireworks(me.uid, 1)
-        this.book(me.uid, -FIREWORK.price, 'item', `${me.uid}:firework:${crypto.randomUUID()}`)
-        return
+      case 'buyStock': {
+        if (!isStock(m.item)) return
+        const item = m.item
+        const name = ITEMS[item].name.toLowerCase()
+        if (this.stockOf(me.uid, item) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} of those at most.` })
+        if (this.coins(me.uid) < STOCK[item].price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
+        this.addStock(me.uid, item, 1)
+        this.book(me.uid, -STOCK[item].price, 'item', `${me.uid}:${item}:${crypto.randomUUID()}`)
+        return this.sendTo(me.id, { t: 'notice', text: `Got a ${name}.` })
       }
       case 'pickFirework': {
         const spot = this.fwSpots.find((s) => s.id === m.id)
         if (!spot || Math.hypot(me.p[0] - spot.x, me.p[2] - spot.z) > 4) return
+        const item = spot.item ?? 'firework'
         this.fwSpots = this.fwSpots.filter((s) => s !== spot)
         this.all({ t: 'fireworkSpots', spots: this.fwSpots })
-        if (this.fireworks(me.uid) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} fireworks at most.` })
-        this.addFireworks(me.uid, 1)
-        return this.sendTo(me.id, { t: 'notice', text: 'You found a firework!' })
+        if (this.stockOf(me.uid, item) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} of those at most.` })
+        this.addStock(me.uid, item, 1)
+        return this.sendTo(me.id, { t: 'notice', text: `You found a ${ITEMS[item].name.toLowerCase()}!` })
+      }
+      case 'plant': {
+        const p = m.p
+        const ok = Array.isArray(p) && p.length === 3 && p.every((x) => typeof x === 'number' && Number.isFinite(x))
+        if (!isStock(m.item) || !PLANTED.includes(m.item) || !ok || Math.hypot(p[0] - me.p[0], p[2] - me.p[2]) > 4 || Math.abs(p[1] - me.p[1]) > 3) return
+        if (inArena(p[2])) return this.sendTo(me.id, { t: 'notice', text: 'Not in the arena.' })
+        if (this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
+        this.addStock(me.uid, m.item, -1)
+        const r = (x: number) => Math.round(x * 100) / 100
+        return this.all({ t: 'planted', id: me.id, item: m.item, p: [r(p[0]), r(p[1]), r(p[2])], hue: Math.floor(Math.random() * 360), fuse: STOCK[m.item].fuse })
+      }
+      case 'reload': {
+        const ms = Math.max(300, Math.min(4000, Math.round(Number(m.ms) || 0)))
+        return this.all({ t: 'reload', id: me.id, ms }, me.id)
       }
       case 'firework': {
         const p = m.p
         const v = m.v
         const ok = (a: unknown): a is [number, number, number] => Array.isArray(a) && a.length === 3 && a.every((x) => typeof x === 'number' && Number.isFinite(x))
         if (!ok(p) || !ok(v) || Math.hypot(p[0] - me.p[0], p[2] - me.p[2]) > 5 || Math.hypot(...v) > FIREWORK.speed * 1.2) return
-        if (this.fireworks(me.uid) < 1) return this.sendTo(me.id, { t: 'fireworks', n: 0 })
-        this.addFireworks(me.uid, -1)
+        if (this.stockOf(me.uid, 'firework') < 1) return this.sendTo(me.id, { t: 'stock', item: 'firework', n: 0 })
+        this.addStock(me.uid, 'firework', -1)
         const r = (x: number) => Math.round(x * 100) / 100
         return this.all({ t: 'firework', id: me.id, p: [r(p[0]), r(p[1]), r(p[2])], v: [r(v[0]), r(v[1]), r(v[2])], hue: Math.floor(Math.random() * 360), style: Math.floor(Math.random() * 4) })
       }
@@ -1088,7 +1106,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
-      fireworks: this.fireworks(uid), fireworkSpots: this.fwSpots,
+      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), fireworkSpots: this.fwSpots,
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
@@ -1310,15 +1328,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.all({ t: 'warTop', top: this.warTop() })
   }
   /** Shots are worked out by whoever fired. This keeps the pace and the sides honest. */
-  fireworks = (uid: string) => this.sql<{ n: number }>`SELECT n FROM stock WHERE uid = ${uid} AND item = 'firework'`[0]?.n ?? 0
-  addFireworks(uid: string, d: number) {
-    this.sql`INSERT INTO stock (uid, item, n) VALUES (${uid}, 'firework', ${Math.max(0, d)}) ON CONFLICT (uid, item) DO UPDATE SET n = MAX(0, MIN(${FIREWORK.most}, stock.n + ${d}))`
-    this.sendAll(uid, { t: 'fireworks', n: this.fireworks(uid) })
+  stockOf = (uid: string, item: StockItem) => this.sql<{ n: number }>`SELECT n FROM stock WHERE uid = ${uid} AND item = ${item}`[0]?.n ?? 0
+  addStock(uid: string, item: StockItem, d: number) {
+    this.sql`INSERT INTO stock (uid, item, n) VALUES (${uid}, ${item}, ${Math.max(0, d)}) ON CONFLICT (uid, item) DO UPDATE SET n = MAX(0, MIN(${FIREWORK.most}, stock.n + ${d}))`
+    this.sendAll(uid, { t: 'stock', item, n: this.stockOf(uid, item) })
   }
   fwSpots: FireworkSpot[] = []
   fwId = 0
   fwAt = 0
-  /** Now and then a firework turns up somewhere around the fest, never more than a few at once. */
+  /** Now and then a firework, fountain or bomb turns up somewhere around the fest, never more than a few at once. */
   stepFireworks() {
     const now = Date.now()
     if (now < this.fwAt || this.fwSpots.length >= FIREWORK.spawns || !this.humans) return
@@ -1327,7 +1345,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const x = FEST.x0 + 4 + Math.random() * (FEST.x1 - FEST.x0 - 8)
       const z = 6 + Math.random() * (FEST.z1 - 10)
       if (inArena(z) || solidAt(x, 0.4, z) || solidAt(x, 1.2, z)) continue
-      this.fwSpots.push({ id: ++this.fwId, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 })
+      let roll = Math.random()
+      const item = STOCK_ITEMS.find((i) => (roll -= STOCK[i].odds) < 0) ?? 'firework'
+      this.fwSpots.push({ id: ++this.fwId, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, item })
       this.all({ t: 'fireworkSpots', spots: this.fwSpots })
       return
     }

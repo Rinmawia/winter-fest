@@ -1,4 +1,4 @@
-import { cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf } from '@winter-fest/shared'
+import { cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
 import { useEffect, useMemo, useState } from 'react'
 import { ammoLeft, armWith, inMatch, magFull, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -191,15 +191,21 @@ export function SwapButton() {
   return <button className="round small" aria-label="Switch weapon" onClick={nextGun}><ItemIcon item={slot === 'primary' ? l.secondary : l.primary} size={26} /></button>
 }
 
-/** Fireworks in the store: 25 coins each, as many as you like. */
-export function FireworkShop() {
-  const n = useStore((s) => s.fireworks)
+const STOCK_BLURB: Record<StockItem, string> = {
+  firework: 'Bursts in a random colour and shape.',
+  fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
+  bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
+}
+/** One-time things in the store: fireworks, fountain crackers and bombs, as many as you like. */
+export function StockShop({ item }: { item: StockItem }) {
+  const n = useStore((s) => s.stock[item])
   const coins = useStore((s) => s.coins)
+  const price = STOCK[item].price
   return (
     <li>
-      <ItemIcon item="firework" size={74} />
-      <div><b>Firework</b><small>{ITEMS.firework.hint} Bursts in a random colour and shape. More turn up around the fest now and then.</small><small>{n ? `You have ${n}.` : 'You have none yet.'}</small></div>
-      <button className="btn primary" disabled={coins < FIREWORK.price || n >= FIREWORK.most} onClick={() => { send({ t: 'buyFirework' }); blip('tap') }}><Icon n="coin" size={16} />Buy 1 · {FIREWORK.price}</button>
+      <ItemIcon item={item} size={74} />
+      <div><b>{ITEMS[item].name}</b><small>{ITEMS[item].hint} {STOCK_BLURB[item]} More turn up around the fest now and then.</small><small>{n ? `You have ${n}.` : 'You have none yet.'}</small></div>
+      <button className="btn primary" disabled={coins < price || n >= FIREWORK.most} onClick={() => { send({ t: 'buyStock', item }); blip('tap') }}><Icon n="coin" size={16} />Buy 1 · {price}</button>
     </li>
   )
 }
