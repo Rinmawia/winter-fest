@@ -10,6 +10,7 @@ import type { BizClientMsg, BizMsg, BizState } from './biz.ts'
 import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
+import type { MusicState } from './music.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -103,7 +104,7 @@ export const PROTOCOL = 7
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -189,6 +190,8 @@ export type ClientMsg =
   | { t: 'wallGet'; id: number }
   | { t: 'snapReply'; id: number; text: string }
   | { t: 'super'; text: string; tier: TierId; img?: string }
+  /** Pay for a YouTube video on the main screen: a link or a bare id. */
+  | { t: 'music'; url: string }
   | BizClientMsg
   | { t: 'buy'; pack: PackId }
   | { t: 'paid'; order: string; payment: string; sig: string }
@@ -196,7 +199,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner> }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** For admins in the game: something waits for them. Counts are what is still open. */
@@ -260,6 +263,8 @@ export type ServerMsg =
   /** A video an admin picked, or null to go back to the channel. */
   | { t: 'stream'; id: string | null }
   | { t: 'otb'; paused: boolean }
+  /** The music requests: what plays now and what waits. */
+  | ({ t: 'music' } & MusicState)
   | { t: 'stage'; stage: Stage }
   | { t: 'stalls'; stalls: StallInfo[]; stallOwners?: Record<number, StallOwner> }
   /** A moderator sent you out. */

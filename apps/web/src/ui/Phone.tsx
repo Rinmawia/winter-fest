@@ -18,6 +18,7 @@ import { ArmsApp } from './Arms.tsx'
 import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
+import { MusicApp } from './Music.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { startTour } from './Tour.tsx'
 
@@ -37,7 +38,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -112,6 +113,7 @@ function Home() {
         <App n="gear" label="Settings" onClick={() => go('settings')} />
         <App n="bag" label="Inventory" k="B" onClick={() => go('bag')} />
         <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
+        <App n="music" label="Music" onClick={() => go('music')} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
         {loadLocal('admin', false) && <App n="shield" label="Admin" badge={waiting ? waiting.topups + waiting.stalls + waiting.charity : 0} onClick={() => go('admin')} />}

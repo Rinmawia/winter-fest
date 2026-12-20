@@ -7,12 +7,13 @@ import {
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
+  MUSIC, type MusicState, youtubeId,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
 import { type SupabaseEnv, isAdmin, loadStalls, owners, supabase, testStall } from './stalls.ts'
 import { Biz } from './biz.ts'
-import { type YoutubeEnv, loadStage } from './youtube.ts'
+import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
@@ -67,7 +68,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -168,6 +169,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 
   onStart() {
     const sql = this.ctx.storage.sql
+    sql.exec(`CREATE TABLE IF NOT EXISTS music (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, name TEXT NOT NULL, vid TEXT NOT NULL, title TEXT NOT NULL, secs INTEGER NOT NULL, status TEXT NOT NULL, at INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS wishes (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, name TEXT, text TEXT, color TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS scores (game TEXT, uid TEXT, name TEXT, score INTEGER, ts INTEGER, PRIMARY KEY (game, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS stock (uid TEXT, item TEXT, n INTEGER, PRIMARY KEY (uid, item))`)
@@ -477,6 +479,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepBlast()
     this.stepFireworks()
     this.stepFestPromo()
+    this.stepMusic()
     this.biz.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
@@ -490,6 +493,63 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.moved.clear()
     this.shots = []
     for (const c of this.shards.values()) c.send(frame)
+  }
+
+  musicAt = 0
+  /** The request playing now, if any, and the ones waiting, oldest first. */
+  musicState(): MusicState {
+    const rows = this.sql<{ vid: string; title: string; name: string; secs: number; status: string; at: number }>`SELECT vid, title, name, secs, status, at FROM music WHERE status IN ('playing', 'queued') ORDER BY (status = 'playing') DESC, id LIMIT ${MUSIC.queue + 1}`
+    const track = (r: (typeof rows)[number]) => ({ vid: r.vid, title: r.title, name: r.name, secs: r.secs })
+    const on = rows.find((r) => r.status === 'playing')
+    return { now: on ? { ...track(on), at: on.at, until: on.at + on.secs * 1000 } : null, queue: rows.filter((r) => r.status === 'queued').map(track) }
+  }
+  /**
+   * Once a second: a request that has run its length ends, and the next one starts. An admin's pick
+   * or a live show keeps the screen, so requests wait for them.
+   */
+  stepMusic(force = false) {
+    const now = Date.now()
+    if (!force && now - this.musicAt < 1000) return
+    this.musicAt = now
+    const on = this.sql<{ id: number; at: number; secs: number }>`SELECT id, at, secs FROM music WHERE status = 'playing' LIMIT 1`[0]
+    if (on && now < on.at + on.secs * 1000) {
+      if (force) this.all({ t: 'music', ...this.musicState() })
+      return
+    }
+    if (on) this.sql`UPDATE music SET status = 'done' WHERE id = ${on.id}`
+    const next = this.kv('stream') || this.stage?.live ? undefined : this.sql<{ id: number; name: string; title: string }>`SELECT id, name, title FROM music WHERE status = 'queued' ORDER BY id LIMIT 1`[0]
+    if (next) {
+      this.sql`UPDATE music SET status = 'playing', at = ${now + MUSIC.leadMs} WHERE id = ${next.id}`
+      this.all({ t: 'announce', kind: 'fest', text: `Now on the big screen: ${next.title || 'a music request'}, requested by ${next.name}.` })
+    }
+    if (on || next || force) this.all({ t: 'music', ...this.musicState() })
+  }
+  /** A player pays for a YouTube video on the main screen. Checked with YouTube before any coins move. */
+  async requestMusic(me: Player, url: string) {
+    const tell = (text: string) => this.sendTo(me.id, { t: 'notice', text })
+    const vid = youtubeId(url)
+    // Rin's call: no requests while the channel is live on the stage
+    if (this.stage?.live) return tell('Requests are closed while the stage is live. Try again after the show.')
+    if (!vid) return tell('That does not look like a YouTube link. Copy it from the Share button on YouTube and paste it here.')
+    if (this.coins(me.uid) < MUSIC.price) return tell(`A request is ${MUSIC.price.toLocaleString('en-IN')} coins. Top up first.`)
+    const count = (rows: { n: number }[]) => rows[0]?.n ?? 0
+    if (count(this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM music WHERE status = 'queued'`) >= MUSIC.queue) return tell('The request list is full. Try again in a few minutes.')
+    if (count(this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM music WHERE status IN ('queued', 'playing') AND uid = ${me.uid}`) >= MUSIC.each) return tell(`You already have ${MUSIC.each} requests waiting. Ask again once one has played.`)
+    const info = await videoInfo(this.env, vid)
+    if (info === 'missing') return tell('YouTube has no video at that link.')
+    if (info && !info.embeddable) return tell('The owner of that video does not let it play outside YouTube. Try another one.')
+    if (info?.live) return tell('Live streams cannot be requested. Pick a video.')
+    if (info && info.secs > MUSIC.maxSecs) return tell(`Pick something under ${MUSIC.maxSecs / 60} minutes long.`)
+    const title = cleanAndCensor(info?.title ?? '', 80)
+    const row = this.sql<{ id: number }>`INSERT INTO music (uid, name, vid, title, secs, status, ts) VALUES (${me.uid}, ${me.name}, ${vid}, ${title}, ${info?.secs || MUSIC.guessSecs}, 'queued', ${Date.now()}) RETURNING id`[0]
+    if (!this.book(me.uid, -MUSIC.price, 'music', `music:${row.id}`)) {
+      this.sql`DELETE FROM music WHERE id = ${row.id}`
+      return tell(`A request is ${MUSIC.price.toLocaleString('en-IN')} coins. Top up first.`)
+    }
+    const ahead = count(this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM music WHERE status IN ('queued', 'playing') AND id < ${row.id}`)
+    tell(ahead ? `Requested! ${ahead} ${ahead === 1 ? 'song is' : 'songs are'} ahead of yours.` : 'Requested! It is up next on the big screen.')
+    this.all({ t: 'announce', kind: 'fest', text: `${me.name} requested ${title || 'a song'} for the big screen.` })
+    this.stepMusic(true)
   }
 
   stepFestPromo() {
@@ -730,6 +790,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'wallGet':
         return this.sendTo(me.id, { t: 'wallImg', id: Number(m.id) || 0, img: this.sql<{ img: string }>`SELECT img FROM wall WHERE id = ${Number(m.id) || 0}`[0]?.img ?? null })
+      case 'music':
+        return this.requestMusic(me, String(m.url ?? '').slice(0, 300))
       case 'super': {
         const text = cleanAndCensor(m.text, SUPER_MAX)
         const tier = SUPER_TIERS.find((t) => t.id === m.tier)
@@ -1116,7 +1178,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
-      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(),
+      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.sendTo(me.id, { t: 'rich', list: JSON.parse(this.rich.json) as [string, number][] })
@@ -1926,7 +1988,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return {
       found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true',
       shards: new Set(people.map((p) => p.at)).size,
-      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
+      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, music: this.musicState(), live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
       players: found.slice(0, 100).map((p) => ({ id: p.id, name: p.name, muted: p.muted, wallet: walletId(p.uid), coins: this.coins(p.uid) })),
       bans: this.sql<{ uid: string; kind: string; name: string; ts: number }>`SELECT uid, kind, name, ts FROM bans ORDER BY ts DESC LIMIT 200`.map(({ uid, ...b }) => ({ ...b, wallet: walletId(uid) })),
@@ -2013,8 +2075,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return Response.json({ ok: true })
       case 'stream': {
         // Without an id the stage goes back to the channel
-        const v = String(body.id ?? '')
-        if (v && !/^[\w-]{11}$/.test(v)) return Response.json({ ok: false, error: 'id must be an 11 character YouTube video id' }, { status: 400 })
+        // A full YouTube link works as well as the bare id
+        const raw = String(body.id ?? '').trim()
+        const v = raw ? (youtubeId(raw) ?? '') : ''
+        if (raw && !v) return Response.json({ ok: false, error: 'use a YouTube link or an 11 character video id' }, { status: 400 })
         this.put('stream', v)
         this.all({ t: 'stream', id: v || null })
         return done
@@ -2025,6 +2089,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.all({ t: 'otb', paused })
         return done
       }
+      case 'musicSkip':
+        // Ends the request on the screen now. The coins are not given back.
+        this.sql`UPDATE music SET status = 'skipped' WHERE status = 'playing'`
+        this.stepMusic(true)
+        return done
       case 'bots':
         this.addBots(Math.max(0, Math.min(MAX_BOTS, Math.floor(Number(body.amount)) || 0)))
         return done

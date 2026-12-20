@@ -177,15 +177,19 @@ export function unlockStream() {
 /** An admin's pick, else whatever the channel has on now. Checked every second, as recorded videos take turns. */
 function useProgramme(broken: string[]) {
   const pick = useStore((s) => s.stream)
+  const music = useStore((s) => s.music.now)
   const stage = useStore((s) => s.stage)
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(t)
   }, [])
-  if (pick) return { id: pick, live: true }
-  const now = stageNow(stage, serverNow(), broken)
-  return now && { id: now.id, live: now.at === null }
+  // Picked by an admin or paid for by a player: the badge says Requested, not Live
+  if (pick) return { id: pick, live: true, req: true }
+  const t = serverNow()
+  if (music && t >= music.at - 1500 && t < music.until) return { id: music.vid, live: false, req: true, from: music.at }
+  const now = stageNow(stage, t, broken)
+  return now && { id: now.id, live: now.at === null, req: false }
 }
 
 export function MainScreen() {
@@ -199,6 +203,9 @@ export function MainScreen() {
   const down = useStore((s) => s.streamState !== 'playing')
   const id = on?.id ?? null
   const live = on?.live ?? true
+  const req = on?.req ?? false
+  /** When a player's request started, so everyone is at the same point in it. */
+  const from = on && 'from' in on ? on.from : undefined
   const ref = useRef<THREE.Mesh>(null!)
 
   useEffect(() => {
@@ -222,7 +229,7 @@ export function MainScreen() {
     frame.style.border = '0'
     // Before the server knows the channel, YouTube's own list of its uploads will do
     // A live stream starts near the live edge, so people who join late do not watch from the start
-    const at = live ? (onAir ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
+    const at = from !== undefined ? Math.max(0, Math.floor((serverNow() - from) / 1000)) || null : live ? (onAir ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
     frame.src = `https://www.youtube.com/embed/${id ?? 'videoseries'}?${id ? '' : `list=UU${CHANNEL.id.slice(2)}&`}${at ? `start=${at}&` : ''}enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&origin=${encodeURIComponent(location.origin)}`
     const obj = new CSS3DObject(frame)
     obj.position.set(0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.02)
@@ -292,6 +299,8 @@ export function MainScreen() {
               unmutedAt = Date.now()
               applied = -1
               player?.unMute()
+            } else if (data === 0 && from !== undefined) {
+              // A request plays once; the screen goes back to the regular show when its time is up
             } else if (data === 0 && (get().stream || !live)) {
               // The same video again: from the top, or wherever the shared clock is
               player?.seekTo((get().stream ? 0 : stageNow(get().stage, serverNow(), broken)?.at) ?? 0, true)
@@ -314,7 +323,7 @@ export function MainScreen() {
       frame.remove()
       cssScene.remove(obj)
     }
-  }, [id, live, onAir, retry])
+  }, [id, live, onAir, retry, from])
 
   const acc = useRef(0)
   useFrame(({ camera }, dt) => {
@@ -350,13 +359,13 @@ export function MainScreen() {
       <mesh ref={ref} position={[0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.05]} material={holeMat} renderOrder={-10}>
         <planeGeometry args={[MAIN_SCREEN.w, MAIN_SCREEN.h]} />
       </mesh>
-      <ScreenBadge live={live} down={down} />
+      <ScreenBadge live={live} req={req} down={down} />
     </>
   )
 }
 
-/** A small strip across the top of the screen: red for the live stream, blue while recorded videos play. */
-function ScreenBadge({ live, down }: { live: boolean; down: boolean }) {
+/** A small strip across the top of the screen: red for the live stream, blue while recorded videos play, amber for a request. */
+function ScreenBadge({ live, req, down }: { live: boolean; req: boolean; down: boolean }) {
   const cv = useMemo(() => makeCanvas(512, 104), [])
   useEffect(() => {
     const { g } = cv
@@ -365,7 +374,7 @@ function ScreenBadge({ live, down }: { live: boolean; down: boolean }) {
     g.beginPath()
     g.roundRect(0, 0, 512, 104, 28)
     g.fill()
-    g.fillStyle = live ? '#ff3b30' : '#3d8bff'
+    g.fillStyle = req ? '#ffb020' : live ? '#ff3b30' : '#3d8bff'
     g.beginPath()
     g.arc(64, 52, 26, 0, 7)
     g.fill()
@@ -373,9 +382,9 @@ function ScreenBadge({ live, down }: { live: boolean; down: boolean }) {
     g.font = `800 54px ${FONT}`
     g.textAlign = 'left'
     g.textBaseline = 'middle'
-    g.fillText(live ? 'LIVE NOW' : 'PLAYBACK', 110, 54)
+    g.fillText(req ? 'REQUESTED' : live ? 'LIVE NOW' : 'PLAYBACK', 110, 54, 380)
     cv.tex.needsUpdate = true
-  }, [cv, live])
+  }, [cv, live, req])
   useEffect(() => () => cv.tex.dispose(), [cv])
   return (
     <mesh visible={!down} position={[0, MAIN_SCREEN.y + MAIN_SCREEN.h / 2 - 0.75, MAIN_SCREEN.z + 0.12]}>

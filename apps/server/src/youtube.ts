@@ -38,7 +38,7 @@ const seconds = (d: string | undefined) => {
 }
 interface ApiVideo {
   id: string
-  snippet?: { liveBroadcastContent?: string }
+  snippet?: { liveBroadcastContent?: string; title?: string }
   contentDetails?: { duration?: string }
   status?: { embeddable?: boolean }
   liveStreamingDetails?: { actualStartTime?: string }
@@ -125,4 +125,28 @@ export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: 
     return { id, secs: lengths.get(id) ?? 0 }
   }))
   return { stage: { live, videos: videos.filter((v) => v.secs > 0) }, sure }
+}
+
+/**
+ * One video a player asked to hear: its title, length in seconds (0 when unknown), and whether it is
+ * live or blocked from playing on other sites. 'missing' when YouTube has no such video; null when it
+ * could not be checked at all.
+ */
+export async function videoInfo(env: YoutubeEnv, id: string): Promise<{ title: string; secs: number; live: boolean; embeddable: boolean } | 'missing' | null> {
+  if (env.YOUTUBE_KEY) {
+    const api = env.YOUTUBE_API || 'https://www.googleapis.com/youtube/v3'
+    const got = await json<{ items?: ApiVideo[] }>(`${api}/videos?part=snippet,contentDetails,status&id=${id}&key=${encodeURIComponent(env.YOUTUBE_KEY)}`)
+    if (got) {
+      const v = got.items?.[0]
+      if (!v) return 'missing'
+      const on = v.snippet?.liveBroadcastContent
+      return { title: v.snippet?.title ?? '', secs: seconds(v.contentDetails?.duration), live: on === 'live' || on === 'upcoming', embeddable: v.status?.embeddable !== false }
+    }
+  }
+  // Without the API, oEmbed still says whether it exists, may be embedded, and what it is called
+  const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(8000) }).catch(() => null)
+  if (r?.status === 404 || r?.status === 400) return 'missing'
+  if (r?.status === 401 || r?.status === 403) return { title: '', secs: 0, live: false, embeddable: false }
+  const o = r?.ok ? await r.json().catch(() => null) as { title?: string } | null : null
+  return o ? { title: o.title ?? '', secs: 0, live: false, embeddable: true } : null
 }

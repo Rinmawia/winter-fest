@@ -1238,3 +1238,13 @@ input.cap::placeholder { color: #fffb; }
 .sheet .btn, .phone .btn { max-width: 100%; }
 .loadout-card .chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .near .btn { white-space: normal; text-align: left; min-width: 0; }
+/* Music app: request a YouTube video for the big screen */
+.music-app { display: grid; gap: 10px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; padding-bottom: 8px; }
+.music-ask { display: grid; gap: 8px; }
+.music-ask input { width: 100%; min-width: 0; }
+.music-ask img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+.music-app .bad { color: #ff9f8f; }
+.tracks { display: grid; gap: 8px; }
+.tracks .track { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.tracks .track img { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; flex: none; }
+.tracks .track span { display: grid; min-width: 0; } .tracks .track b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tracks .track small { color: var(--dim); }

@@ -50,6 +50,7 @@ const P = {
   pistol: <path d="M3 8h17v4h-8l-1 2h-3l-1 5H4l1-7H3z" />,
   rifle: <path d="M2 10h15l2-2h3v4h-6l-2 2v5h-3l-1-5H2z" />,
   sniper: <><path d="M2 12h17l3-1v3h-6l-2 1v4h-3l-1-4H2z" /><rect x="8" y="7.5" width="6" height="3" rx="1" /></>,
+  music: <><path d="M9 17V5l11-2v12" /><circle cx="6.5" cy="17" r="2.5" /><circle cx="17.5" cy="15" r="2.5" /></>,
   ticket: <path d="M3 8a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 8v2.2a1.9 1.9 0 0 0 0 3.6V16a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16v-2.2a1.9 1.9 0 0 0 0-3.6zM14.5 7v2M14.5 11v2M14.5 15v2" />,
 } as const
 export type IconName = keyof typeof P
