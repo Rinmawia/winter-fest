@@ -19,6 +19,7 @@ import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
+import { startTour } from './Tour.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 export function Phone() {
@@ -78,7 +79,7 @@ const TINT: Partial<Record<IconName, [string, string]>> = {
 function App({ n, label, badge, onClick, on, k }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void; k?: string }) {
   const [a, z] = TINT[n] ?? ['#f6f5f540', '#f6f5f51a']
   const touch = useStore((s) => s.touch)
-  return <button className="app" aria-pressed={on} onClick={onClick} title={k && !touch ? `${label} (${k})` : undefined}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}{k && !touch && <kbd className="k">{k}</kbd>}</i><span>{label}</span></button>
+  return <button className="app" data-tour={label} aria-pressed={on} onClick={onClick} title={k && !touch ? `${label} (${k})` : undefined}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}{k && !touch && <kbd className="k">{k}</kbd>}</i><span>{label}</span></button>
 }
 
 function Home() {
@@ -445,8 +446,8 @@ function MapApp() {
   )
 }
 
-function Pick<T extends string>({ label, all, now, pick, name }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string }) {
-  return <><span className="label">{label}</span><div className="seg">{all.map((v) => <button key={v} aria-pressed={v === now} onClick={() => pick(v)}>{name(v)}</button>)}</div></>
+function Pick<T extends string>({ label, all, now, pick, name, tour }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string; tour?: string }) {
+  return <><span className="label">{label}</span><div className="seg" data-tour={tour}>{all.map((v) => <button key={v} aria-pressed={v === now} onClick={() => pick(v)}>{name(v)}</button>)}</div></>
 }
 function Settings() {
   const volume = useStore((s) => s.volume)
@@ -477,9 +478,10 @@ function Settings() {
           <input type="range" min={0} max={100} value={stageVolume} onChange={(e) => { const v = Number(e.target.value); set({ stageVolume: v }); setStageVolume(v); saveLocal('stageVolume', v) }} />
         </label>
         <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui2', v) }} name={(v) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))} />
-        <Pick label="Graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
+        <Pick label="Graphics" tour="graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
         <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Fewer people in full detail.' : 'Auto picks this for you.'}</p>
         <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
+        <button className="btn" onClick={() => { set({ phone: null }); startTour() }}><Icon n="eye" size={18} />Show the tour again</button>
         <button className="btn" onClick={() => set({ modal: { k: 'account' }, phone: null })}><Icon n="user" size={18} />{login ? 'Your account' : 'Create ID or sign in'}</button>
         {/* Only on a device that has signed in to Admin once (the /admin page sets this) */}
         {loadLocal('admin', false) && <button className="btn" onClick={() => go('admin')}>Admin</button>}

@@ -86,7 +86,7 @@ export function PhoneButton() {
   const phone = useStore((s) => s.phone)
   const unread = useStore((s) => s.unreadDm + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
   const touch = useStore((s) => s.touch)
-  return <button className="round" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}{!touch && <kbd>P</kbd>}</button>
+  return <button className="round" data-tour="phone" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}{!touch && <kbd>P</kbd>}</button>
 }
 
 /**
@@ -109,12 +109,12 @@ export function TouchControls() {
           <div className="slot s-scope">{!phone && <ScopeButton />}</div>
           <div className="slot s-use">{!phone && <UseButton />}</div>
           <div className="slot s-phone"><PhoneButton /></div>
-          <div className="slot s-chat"><button className="round small" aria-label="Chat" aria-pressed={typing} onClick={() => set({ typing: !typing, phone: null, bag: false, emotes: false })}><Icon n="chat" size={22} /></button></div>
+          <div className="slot s-chat"><button className="round small" data-tour="chat" aria-label="Chat" aria-pressed={typing} onClick={() => set({ typing: !typing, phone: null, bag: false, emotes: false })}><Icon n="chat" size={22} /></button></div>
           {/* In a match the bag and emotes step aside, and the gun swap takes the bag's place */}
           {/* In arm mode (always, in a match) the bag and emotes step aside for swap and reload */}
           <div className="slot s-bag">{armed ? !phone && <SwapButton />
-            : <button className="round small" aria-label="Bag" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button>}</div>
-          <div className="slot s-emotes">{armed ? !phone && <ReloadButton /> : !war && <button className="round small" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button>}</div>
+            : <button className="round small" data-tour="bag" aria-label="Bag" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button>}</div>
+          <div className="slot s-emotes">{armed ? !phone && <ReloadButton /> : !war && <button className="round small" data-tour="emotes" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button>}</div>
           <div className="slot s-arm">{!phone && <ArmButton />}</div>
           <button className="round big s-jump" aria-label="Jump"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.jump = true; input.jumpHeld = true }}

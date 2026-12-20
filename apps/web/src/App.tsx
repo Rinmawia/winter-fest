@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Tour } from './ui/Tour.tsx'
 import { setUi } from './lib/fit.ts'
 import { GFX } from './lib/gfx.ts'
 import { UI_SIZES, useStore } from './lib/store.ts'
@@ -31,6 +32,7 @@ export function App() {
       {phase === 'play' ? !editing && (drone ? <DroneHud /> : <Hud />) : <Home />}
       {editing && <Editor />}
       <Modals />
+      {phase === 'play' && !editing && !drone && <Tour />}
       <Reveals />
       <Toasts />
     </>

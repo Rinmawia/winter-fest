@@ -44,20 +44,20 @@ export function Hud() {
         <>
           <div className="top-left">
             <div className="top-row">
-              {!touch && <button className="icon-btn" aria-label={chatOpen ? 'Hide chat' : 'Open chat'} title="Chat (Enter)" aria-pressed={chatOpen} onClick={() => set({ chatOpen: !chatOpen })}><Icon n="chat" /><kbd className="k">↵</kbd></button>}
+              {!touch && <button className="icon-btn" data-tour="chat" aria-label={chatOpen ? 'Hide chat' : 'Open chat'} title="Chat (Enter)" aria-pressed={chatOpen} onClick={() => set({ chatOpen: !chatOpen })}><Icon n="chat" /><kbd className="k">↵</kbd></button>}
               <p className="place"><b>{ZONE_NAMES[zone]}</b><span>{online} here</span></p>
             </div>
             <Chat />
           </div>
           <nav className="top-right" aria-label="Menu">
             <Fps />
-            {!touch && !war && <button className="icon-btn" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
-            {!touch && !war && <button className="icon-btn" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
+            {!touch && !war && <button className="icon-btn" data-tour="bag" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
+            {!touch && !war && <button className="icon-btn" data-tour="emotes" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             {touch && <button className="icon-btn" aria-label={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} title={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} aria-pressed={chatOverlay} onClick={() => set({ chatOverlay: !chatOverlay })}><Icon n="chat" /></button>}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
-            <button className="icon-btn" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
+            <button className="icon-btn" data-tour="players" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
             <PlayerMenu coins={coins} />
             {roster && <Roster />}
             {emotes && !touch && <div className="emotes panel">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
@@ -292,7 +292,7 @@ function PlayerMenu({ coins }: { coins: number }) {
   }, [open])
   const go = (v: Partial<ReturnType<typeof get>>) => { setOpen(false); set(v) }
   return (
-    <div className="me-menu" ref={box}>
+    <div className="me-menu" data-tour="me" ref={box}>
       <button className="me-pill" aria-expanded={open} aria-label={`${name}, ${coins} coins. Open your menu`} onClick={() => setOpen(!open)}>
         <Face name={name} look={look} size={32} />
         <span><b>{name}{verified && <i className="star" title="Signed in"> ★</i>}</b><small><Icon n="coin" size={14} />{coins.toLocaleString('en-IN')}</small></span>
