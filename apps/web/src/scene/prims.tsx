@@ -33,11 +33,13 @@ export interface PrimProps extends Omit<ThreeElements['mesh'], 'scale' | 'args'>
 }
 /** True inside a <Bake> whose primitives are already part of its merged mesh. */
 const Baked = createContext(false)
-const prim = (geo: keyof typeof GEO) =>
+/** A primitive of any shape, which a <Bake> folds into its mesh like the built-in ones. */
+export const primOf = (geometry: THREE.BufferGeometry) =>
   function Prim({ s, at, c, glow, ...rest }: PrimProps) {
     if (useContext(Baked)) return null
-    return <mesh userData={{ c, glow: glow ?? 0 }} geometry={GEO[geo]} material={mat(c, glow)} scale={s} position={at} {...rest} />
+    return <mesh userData={{ c, glow: glow ?? 0 }} geometry={geometry} material={mat(c, glow)} scale={s} position={at} {...rest} />
   }
+const prim = (geo: keyof typeof GEO) => primOf(GEO[geo])
 export const Box = prim('box')
 export const Cyl = prim('cyl')
 export const Cone = prim('cone')

@@ -1,6 +1,7 @@
 import { CABINETS, TREE, streamGain } from '@winter-fest/shared'
 import type * as THREE from 'three'
 import otbUrl from '../assets/otb_track.mp3'
+import { meowSamples, purrSamples } from './catVoice.ts'
 import { get } from './store.ts'
 
 /**
@@ -260,77 +261,50 @@ export function otbStageMusic(start: number | null, now: number, loud: number) {
   stageOtb.gain.gain.setTargetAtTime(loud * 0.9, ctx.currentTime, 0.2)
 }
 
+const meows = new Map<number, AudioBuffer[]>()
+const purrs = new Map<number, AudioBuffer>()
+const toBuffer = (d: Float32Array) => {
+  const b = ctx!.createBuffer(1, d.length, ctx!.sampleRate)
+  b.getChannelData(0).set(d)
+  return b
+}
 /**
- * A cat's meow, made like a voice: a buzzy tone that slides up and back down, shaped by two
- * mouth-like filters that open as it rises. `voice` raises or lowers it for each cat.
+ * A cat's meow (see catVoice.ts). Each voice keeps a few takes, from a short "mrrp" to a long
+ * "meeeoow", and plays one a touch higher or lower each time.
  */
-export function meowAt(x: number, y: number, z: number, voice = 1, vol = 0.22) {
+export function meowAt(x: number, y: number, z: number, voice = 1, vol = 0.22, mood = Math.random()) {
   if (ctx?.state !== 'running') return
+  const key = Math.round(voice * 100)
+  let takes = meows.get(key)
+  if (!takes) meows.set(key, (takes = []))
+  const want = Math.min(4, Math.floor(mood * 4))
+  takes[want] ??= toBuffer(meowSamples(ctx.sampleRate, voice, (want + Math.random()) / 4))
+  const s = ctx.createBufferSource()
+  s.buffer = takes[want]
+  s.playbackRate.value = 0.95 + Math.random() * 0.1
+  const g = ctx.createGain()
+  g.gain.value = vol * 1.6
+  s.connect(g).connect(panner(x, y, z, 3))
+  s.start()
+}
+/** A purr, `secs` long, from a few seconds of purring made once for each voice. */
+export function purrAt(x: number, y: number, z: number, secs = 3, vol = 0.32, voice = 1) {
+  if (ctx?.state !== 'running') return
+  const key = Math.round(voice * 100)
+  let buf = purrs.get(key)
+  if (!buf) purrs.set(key, (buf = toBuffer(purrSamples(ctx.sampleRate, 7, voice))))
   const t = ctx.currentTime
-  const len = 0.55 + Math.random() * 0.3
-  const out = panner(x, y, z, 3)
-  const o = ctx.createOscillator()
-  o.type = 'sawtooth'
-  const f0 = 430 * voice * (0.92 + Math.random() * 0.16)
-  o.frequency.setValueAtTime(f0, t)
-  o.frequency.exponentialRampToValueAtTime(f0 * 1.65, t + len * 0.35)
-  o.frequency.exponentialRampToValueAtTime(f0 * 0.85, t + len)
-  const vib = ctx.createOscillator()
-  const vibAmt = ctx.createGain()
-  vib.frequency.value = 6
-  vibAmt.gain.value = f0 * 0.02
-  vib.connect(vibAmt).connect(o.frequency)
+  const s = ctx.createBufferSource()
+  s.buffer = buf
+  s.loop = true
   const g = ctx.createGain()
   g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.06)
-  g.gain.setValueAtTime(vol, t + len * 0.6)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  for (const [lo, hi, q] of [[700, 1300, 6], [1800, 2600, 8]] as const) {
-    const f = ctx.createBiquadFilter()
-    f.type = 'bandpass'
-    f.Q.value = q
-    f.frequency.setValueAtTime(lo, t)
-    f.frequency.linearRampToValueAtTime(hi, t + len * 0.4)
-    f.frequency.linearRampToValueAtTime(lo * 1.1, t + len)
-    o.connect(f).connect(g)
-  }
-  g.connect(out)
-  o.start(t)
-  vib.start(t)
-  o.stop(t + len + 0.05)
-  vib.stop(t + len + 0.05)
-}
-/** A purr: low rumbling noise that throbs about 25 times a second, in and out with each breath. */
-export function purrAt(x: number, y: number, z: number, secs = 3, vol = 0.32) {
-  if (ctx?.state !== 'running') return
-  const t = ctx.currentTime
-  const out = panner(x, y, z, 2)
-  const s = ctx.createBufferSource()
-  s.buffer = noise
-  s.loop = true
-  const lp = ctx.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = 260
-  const throb = ctx.createGain()
-  throb.gain.value = 0.5
-  const lfo = ctx.createOscillator()
-  lfo.frequency.value = 24 + Math.random() * 4
-  const depth = ctx.createGain()
-  depth.gain.value = 0.5
-  lfo.connect(depth).connect(throb.gain)
-  const env = ctx.createGain()
-  env.gain.setValueAtTime(0.0001, t)
-  // Breathing in and out, about one breath a second
-  for (let b = 0; b < secs; b += 1.1) {
-    env.gain.exponentialRampToValueAtTime(vol, t + b + 0.45)
-    env.gain.exponentialRampToValueAtTime(vol * 0.45, t + b + 1.05)
-  }
-  env.gain.exponentialRampToValueAtTime(0.0001, t + secs + 0.3)
-  s.connect(lp).connect(throb).connect(env).connect(out)
-  s.start(t, Math.random() * 2)
-  lfo.start(t)
-  s.stop(t + secs + 0.4)
-  lfo.stop(t + secs + 0.4)
+  g.gain.exponentialRampToValueAtTime(vol * 1.5, t + 0.3)
+  g.gain.setValueAtTime(vol * 1.5, t + Math.max(0.3, secs - 0.4))
+  g.gain.exponentialRampToValueAtTime(0.0001, t + secs)
+  s.connect(g).connect(panner(x, y, z, 2))
+  s.start(t, Math.random() * 5)
+  s.stop(t + secs + 0.05)
 }
 /** Small crunchy bites, for a cat at its bowl. */
 export function munchAt(x: number, y: number, z: number, secs = 3) {
