@@ -72,7 +72,15 @@ test('every stall, booth and game can be reached, and nothing sticks out of the 
   }
   for (const b of BOXES) for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z1]]) assert.ok(inWorld(x, z), JSON.stringify(b))
   for (let i = 0; i < 500; i++) { const s = spot(Math.random); assert.ok(inWorld(s.x, s.z)) }
-  for (let i = 0; i < 200; i++) { const s = spawnAt(); assert.equal(zoneAt(s.x, s.z), 'plaza') }
+  // Newcomers appear at the entrance, the carnival, the zip line tower or the photobooth, all four in use
+  const seen = new Set<string>()
+  for (let i = 0; i < 400; i++) {
+    const s = spawnAt()
+    const z = zoneAt(s.x, s.z)
+    assert.ok(['plaza', 'carnival', 'park', 'photo'].includes(z), z)
+    seen.add(z)
+  }
+  assert.equal(seen.size, 4)
   // The park and carnival stretch west, as far as positions can be packed
   for (const r of [GROUND, ARENA]) assert.ok(r.x0 >= -160 && r.z0 > -80 && r.x1 < 61 && r.z1 < 83, JSON.stringify(r))
 })

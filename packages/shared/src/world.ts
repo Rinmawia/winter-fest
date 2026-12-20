@@ -32,12 +32,24 @@ export const PLAYER_H = 1.8
 export const STEP = 0.35
 export const SPAWN = { x: -2, z: 54.5 }
 /**
- * Somewhere on the plaza in front of the entrance, so a crowd that arrives together does not stand
- * in one heap. Spread over about 18 by 9 metres, and never inside anything.
+ * Where newcomers appear: one of four meeting spots, the entrance plaza, the carnival, the zip line
+ * tower in the park and the photobooth, so a crowd that arrives together is spread round the fest
+ * and nobody stands in one heap. Each spot is an area a few metres across, and never inside anything.
  */
+export const SPAWNS: { name: string; x: number; z: number; w: number; d: number; hole?: number }[] = [
+  { name: 'Entrance', x: SPAWN.x, z: SPAWN.z, w: 18, d: 9 },
+  { name: 'Carnival', x: -130, z: 30, w: 12, d: 8 },
+  // Round the zip line tower, clear of its legs
+  { name: 'Zip line', x: ZIP.x, z: ZIP.z, w: 14, d: 10, hole: 3.5 },
+  // Inside the photobooth, between the open front and the camera
+  { name: 'Photobooth', x: -13.6, z: 63.5, w: 16, d: 4 },
+]
 export function spawnAt(rnd: () => number = Math.random): { x: number; z: number } {
-  for (let i = 0; i < 12; i++) {
-    const p = { x: SPAWN.x + (rnd() - 0.5) * 18, y: 0, z: SPAWN.z + (rnd() - 0.5) * 9 }
+  const s = SPAWNS[Math.min(SPAWNS.length - 1, Math.floor(rnd() * SPAWNS.length))]
+  for (let i = 0; i < 16; i++) {
+    const p = { x: s.x + (rnd() - 0.5) * s.w, y: 0, z: s.z + (rnd() - 0.5) * s.d }
+    if (s.hole && Math.hypot(p.x - s.x, p.z - s.z) < s.hole) continue
+    p.y = hill(p.x)
     const q = { ...p }
     collide(q)
     if (Math.hypot(q.x - p.x, q.z - p.z) < 0.01) return { x: p.x, z: p.z }
