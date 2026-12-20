@@ -531,7 +531,7 @@ export function HeldItem({ item, kit = 0, beam = true }: { item: ItemId; kit?: n
       <Bake k={`${item}:${gun ? kit : 0}`}>
         <Thing item={item} />
         {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
-        {laser && <><Box s={[at[0] - 0.05, 0.035, 0.07]} at={[(at[0] + 0.05) / 2 - 0.025, at[1], at[2]]} c="#3a414d" /><Box s={[0.045, 0.045, 0.13]} at={at} c="#22262e" /><Box s={[0.05, 0.012, 0.1]} at={[at[0], at[1] + 0.028, at[2]]} c="#3a414d" /><Box s={[0.026, 0.026, 0.01]} at={[at[0], at[1], at[2] + 0.066]} c="#ff2d2d" glow={1} /></>}
+        {laser && <><Box s={[at[0] - 0.05, 0.035, 0.07]} at={[(at[0] + 0.05) / 2 - 0.025, at[1], at[2]]} c="#3a414d" /><Box s={[0.05, 0.05, 0.15]} at={at} c="#2b313b" /><Box s={[0.055, 0.012, 0.11]} at={[at[0], at[1] + 0.03, at[2]]} c="#59636f" /><Box s={[0.006, 0.014, 0.09]} at={[at[0] + 0.026, at[1] - 0.004, at[2]]} c="#ff3b3b" glow={1} /><Cyl s={[0.034, 0.02, 0.034]} at={[at[0], at[1], at[2] + 0.083]} rotation-x={Math.PI / 2} c="#ff2d2d" glow={1} /></>}
       </Bake>
       {laser && beam && <LaserBeam at={at} />}
     </>
@@ -554,7 +554,7 @@ const beamFade = (() => {
 function LaserBeam({ at }: { at: [number, number, number] }) {
   const len = 20
   return (
-    <group position={[at[0], at[1], at[2] + 0.07 + len / 2]} rotation-x={Math.PI / 2}>
+    <group position={[at[0], at[1], at[2] + 0.09 + len / 2]} rotation-x={Math.PI / 2}>
       <mesh renderOrder={5}><cylinderGeometry args={[0.01, 0.01, len, 6, 1, true]} /><meshBasicMaterial color="#ff4040" alphaMap={beamFade} transparent opacity={1} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
       <mesh renderOrder={5}><cylinderGeometry args={[0.035, 0.035, len, 8, 1, true]} /><meshBasicMaterial color="#ff2020" alphaMap={beamFade} transparent opacity={0.25} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
     </group>
