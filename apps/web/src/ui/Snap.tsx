@@ -1,5 +1,6 @@
 import { CAPTION_MAX, POSES, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
+import type React from 'react'
 import { askKiss, strikePose, toggleLight } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
@@ -53,14 +54,30 @@ export async function shareAsSnap(source: HTMLCanvasElement | string) {
   set({ phone: 'camera', chatTo: null })
 }
 
-/** A run of snaps played one after the other, like a story. */
-function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void }) {
+/**
+ * Stories played back to back, like Instagram or WhatsApp: one bar per snap of the
+ * person on screen, then straight on to the next person until X is tapped.
+ * Tap right/left to skip, hold to pause, swipe sideways to change person, swipe down to close.
+ */
+function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: number; onClose: () => void }) {
+  const [p, setP] = useState(start)
   const [i, setI] = useState(0)
+  const [dir, setDir] = useState<'next' | 'prev'>('next')
+  const all = runs[p] ?? []
   // Deleted snaps drop out of the run
   const ids = useStore((s) => s.snaps.map((x) => x.id).join())
   const list = all.filter((x) => ids.split(',').includes(String(x.id)))
-  useEffect(() => { if (!list.length) onClose() }, [list.length, onClose])
-  const snap = list[Math.min(i, list.length - 1)] ?? all[0]
+  const toPerson = (to: number, d: 'next' | 'prev' = to > p ? 'next' : 'prev') => {
+    if (to < 0 || to >= runs.length) return onClose()
+    setDir(d)
+    setP(to)
+    setI(0)
+  }
+  const nextPerson = () => toPerson(p + 1)
+  const prevPerson = () => (p > 0 ? toPerson(p - 1) : setI(0))
+  // A person whose snaps all expired or got deleted is skipped
+  useEffect(() => { if (!list.length) nextPerson() }, [list.length, p])
+  const snap = list[Math.min(i, list.length - 1)] ?? all[0] ?? runs.flat()[0]
   const img = useStore((s) => s.snapImgs[snap.id])
   const live = useStore((s) => s.snaps.find((x) => x.id === snap.id)) ?? snap
   const sender = useStore((s) => { const p = snap.mine ? undefined : named(snap.from); return p?.id === s.myId ? undefined : p })
@@ -69,27 +86,84 @@ function Viewer({ list: all, onClose }: { list: SnapMeta[]; onClose: () => void 
   const [reading, setReading] = useState(false)
   const [who, setWho] = useState(false)
   const [text, setText] = useState('')
+  const [hold, setHold] = useState(false)
+  const [drag, setDrag] = useState(0)
+  const touch = useRef<{ x: number; y: number; hold: boolean; timer: number } | null>(null)
   useEffect(() => {
     const { snapImgs, seenSnaps: seen } = get()
     if (!(snap.id in snapImgs)) send({ t: 'snapGet', id: snap.id })
+    // Fetch the next picture early so the run doesn't stall between snaps or people
+    const after = list[i + 1] ?? runs[p + 1]?.[0]
+    if (after && !(after.id in snapImgs)) send({ t: 'snapGet', id: after.id })
     if (seen.includes(snap.id)) return
     const seenSnaps = [...seen, snap.id].slice(-200)
     set({ seenSnaps })
     saveLocal('seen', seenSnaps)
   }, [snap.id])
-  const next = () => (i + 1 < list.length ? setI(i + 1) : onClose())
+  const next = () => (i + 1 < list.length ? setI(i + 1) : nextPerson())
+  const prev = () => (i > 0 ? setI(i - 1) : prevPerson())
+  // Keys on desktop: arrows skip, Escape closes
+  const keys = useRef({ next, prev, onClose })
+  keys.current = { next, prev, onClose }
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+      if (e.key === 'ArrowRight') keys.current.next()
+      else if (e.key === 'ArrowLeft') keys.current.prev()
+      else if (e.key === 'Escape') keys.current.onClose()
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', on, true)
+    return () => window.removeEventListener('keydown', on, true)
+  }, [])
+  const down = (e: React.PointerEvent) => {
+    const timer = window.setTimeout(() => { if (touch.current) { touch.current.hold = true; setHold(true) } }, 220)
+    touch.current = { x: e.clientX, y: e.clientY, hold: false, timer }
+  }
+  const move = (e: React.PointerEvent) => {
+    const t = touch.current
+    if (!t) return
+    const dy = e.clientY - t.y
+    if (dy > 12 && dy > Math.abs(e.clientX - t.x)) { setDrag(dy); if (!t.hold) { t.hold = true; setHold(true) } }
+  }
+  const lift = (e: React.PointerEvent | null, tap?: () => void) => {
+    const t = touch.current
+    touch.current = null
+    setHold(false)
+    setDrag(0)
+    if (!t) return
+    clearTimeout(t.timer)
+    if (!e) return
+    const dx = e.clientX - t.x
+    const dy = e.clientY - t.y
+    if (dy > 90 && dy > Math.abs(dx)) return onClose()
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? nextPerson() : prevPerson()
+    if (!t.hold && tap) tap()
+  }
+  const zone = (tap: () => void) => ({
+    onPointerDown: down,
+    onPointerMove: move,
+    onPointerUp: (e: React.PointerEvent) => lift(e, tap),
+    onPointerCancel: () => lift(null),
+    // Keyboard and screen readers still click
+    onClick: (e: React.MouseEvent) => { if (e.detail === 0) tap() },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  })
+  const paused = typing || text || reading || who || hold
   return (
-    <div className={typing || text || reading || who ? 'story paused' : 'story'}>
-      <div className="story-pic">
+    <div className={`story${paused ? ' paused' : ''}${hold ? ' holding' : ''}`} style={drag ? { transform: `translateY(${drag}px) scale(${Math.max(0.86, 1 - drag / 1400)})`, borderRadius: 18 } : undefined}>
+      <div className={`story-pic in-${dir}`} key={p}>
         {img ? <img key={snap.id} src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img === null ? 'This snap is gone.' : 'Opening…'}</p>}
         {snap.caption && <p className="cap">{snap.caption}</p>}
       </div>
-      <button className="tap prev" aria-label="Previous snap" onClick={() => setI(Math.max(0, i - 1))} />
-      <button className="tap next" aria-label="Next snap" onClick={next} />
-      <div className="story-bars">
+      <button className="tap prev" aria-label="Previous snap" {...zone(prev)} />
+      <button className="tap next" aria-label="Next snap" {...zone(next)} />
+      <div className="story-bars" key={`bars${p}`}>
         {list.map((s, n) => <i key={s.id} className={n < i ? 'done' : n === i && img ? 'now' : ''}><b onAnimationEnd={n === i ? next : undefined} /></i>)}
       </div>
-      <header><Face name={snap.from} size={36} /><p><b>{snap.mine ? 'Your snap' : snap.from}</b><small>{ago(snap.ts)}, {left(snap.ts)}</small></p><button aria-label="Close snap" onClick={onClose}><Icon n="close" /></button></header>
+      <header><Face name={snap.from} size={36} /><p><b>{snap.mine ? 'Your snap' : snap.from}</b><small>{ago(snap.ts)}, {left(snap.ts)}</small></p>{runs.length > 1 && <span className="story-count" aria-label={`Story ${p + 1} of ${runs.length}`}>{p + 1}/{runs.length}</span>}<button aria-label="Close snap" onClick={onClose}><Icon n="close" /></button></header>
       <footer>
         {live.mine ? (
           <>
@@ -170,8 +244,8 @@ export function Snaps() {
   const freshReplies = useStore((s) => s.freshReplies)
   const contacts = useStore((s) => s.contacts)
   const mine = useStore((s) => s.me!)
-  const [open, setOpen] = useState<SnapMeta[] | null>(null)
-  if (open) return <Viewer list={open} onClose={() => setOpen(null)} />
+  const [open, setOpen] = useState<{ runs: SnapMeta[][]; start: number } | null>(null)
+  if (open) return <Viewer runs={open.runs} start={open.start} onClose={() => setOpen(null)} />
   const live = snaps.filter((s) => Date.now() - s.ts < SNAP_TTL_MS)
   const isNew = (s: SnapMeta) => !s.mine && !seen.includes(s.id)
   // Public snaps become one story per person
@@ -190,7 +264,10 @@ export function Snaps() {
     for (const who of s.mine ? s.mine.to.split(', ').filter(Boolean) : [s.from]) threads.set(who, [...(threads.get(who) ?? []), s])
   }
   const direct = [...threads.entries()].sort((a, b) => b[1][b[1].length - 1].ts - a[1][a[1].length - 1].ts)
-  const story = (l: SnapMeta[]) => <li key={l[0].from}><button onClick={() => setOpen([...l.filter(isNew), ...l.filter((s) => !isNew(s))])}><span className={l.some(isNew) ? 'ring' : 'ring seen'}><Face name={l[0].from} size={54} /></span>{l[0].from}</button></li>
+  // Opening one story keeps playing everyone after it (contacts, then public) until X
+  const order = (l: SnapMeta[]) => [...l.filter(isNew), ...l.filter((s) => !isNew(s))]
+  const lineup = [...friends, ...others]
+  const story = (l: SnapMeta[]) => <li key={l[0].from}><button onClick={() => setOpen({ runs: lineup.map(order), start: lineup.indexOf(l) })}><span className={l.some(isNew) ? 'ring' : 'ring seen'}><Face name={l[0].from} size={54} /></span>{l[0].from}</button></li>
   const answered = own.some((s) => freshReplies.includes(s.id))
   const views = live.reduce((n, s) => n + (s.mine?.views ?? 0), 0)
   return (
@@ -204,7 +281,7 @@ export function Snaps() {
         <div className="me-card"><Face name={mine.name} size={48} /><p><b>{mine.name}</b><small>{live.filter((s) => s.mine).length} sent today, {people(views)}</small></p></div>
         <h3>Contacts</h3>
         <ul className="stories">
-          <li><button onClick={() => (own.length ? setOpen([...own.filter((s) => freshReplies.includes(s.id)), ...own.filter((s) => !freshReplies.includes(s.id))]) : set({ phone: 'camera', chatTo: null }))}><span className={answered ? 'ring' : own.length ? 'ring seen' : 'ring add'}><Face name={mine.name} size={54} />{!own.length && <em>+</em>}</span>{answered ? 'New reply' : own.length ? 'Your story' : 'Add story'}</button></li>
+          <li><button onClick={() => (own.length ? setOpen({ runs: [[...own.filter((s) => freshReplies.includes(s.id)), ...own.filter((s) => !freshReplies.includes(s.id))]], start: 0 }) : set({ phone: 'camera', chatTo: null }))}><span className={answered ? 'ring' : own.length ? 'ring seen' : 'ring add'}><Face name={mine.name} size={54} />{!own.length && <em>+</em>}</span>{answered ? 'New reply' : own.length ? 'Your story' : 'Add story'}</button></li>
           {friends.map(story)}
         </ul>
         <h3>Public snaps</h3>
@@ -221,7 +298,7 @@ export function Snaps() {
             const replied = l.some((x) => freshReplies.includes(x.id))
             return (
               <li key={who}>
-                <button onClick={() => setOpen(l)}>
+                <button onClick={() => setOpen({ runs: [l], start: 0 })}>
                   <Face name={who} size={44} />
                   <span><b>{who}</b><small className={unseen || replied ? 'new' : ''}><i className={last.mine ? 'sent' : ''} />{unseen ? (l.filter(isNew).length > 1 ? `${l.filter(isNew).length} new snaps` : 'New snap') : last.mine ? (replied ? 'New reply' : last.mine.views ? 'Opened' : 'Delivered') : 'Viewed'}, {ago(last.ts)}{l.length > 1 ? ` · ${l.length} snaps` : ''}</small></span>
                 </button>

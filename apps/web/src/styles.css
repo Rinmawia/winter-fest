@@ -601,7 +601,16 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .directs .empty { color: var(--dim); font-size: 14px; line-height: 1.45; }
 .snap-cta { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 22px; border-radius: 25px; background: var(--holly); color: #fff; font-weight: 600; white-space: nowrap; }
 
-.story { position: absolute; inset: 0; z-index: 3; background: #071410; color: #fff; --ink: #071410; }
+.story { position: absolute; inset: 0; z-index: 3; background: #071410; color: #fff; --ink: #071410; overflow: hidden; transition: transform .18s ease-out; -webkit-touch-callout: none; user-select: none; }
+.story::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 110px; background: linear-gradient(#0009, #0000); pointer-events: none; transition: opacity .2s; }
+.story > header, .story > footer, .story-bars { z-index: 1; transition: opacity .2s; }
+.story.holding > header, .story.holding > footer, .story.holding .story-bars, .story.holding::after { opacity: 0; }
+.story .tap { touch-action: none; -webkit-tap-highlight-color: transparent; }
+.story-pic.in-next { animation: storyNext .3s cubic-bezier(.2,.8,.2,1); }
+.story-pic.in-prev { animation: storyPrev .3s cubic-bezier(.2,.8,.2,1); }
+@keyframes storyNext { from { transform: translateX(-30%) scale(.94); opacity: .3; } }
+@keyframes storyPrev { from { transform: translateX(-70%) scale(.94); opacity: .3; } }
+.story-count { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 10px; background: #0006; }
 .story-pic { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; max-height: 534px; max-width: 100%; aspect-ratio: 9 / 16; border-radius: 0 0 18px 18px; overflow: hidden; }
 .story-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .story-wait { position: absolute; inset: 0; display: grid; place-items: center; }
