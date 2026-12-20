@@ -119,6 +119,15 @@ function develop(photo: HTMLCanvasElement, f: Frame, print: Print, name: string)
   if (print === 'portrait') {
     s.fillStyle = '#ffffffdd'; s.font = `700 ${shot.width * 0.04}px ${FONT}`; s.textAlign = 'right'; s.textBaseline = 'alphabetic'
     s.shadowColor = '#000a'; s.shadowBlur = 8
+    if (f === 'gold') {
+      // The gold frame signs "Winter Fest" bottom center: the name goes just above it
+      const u = Math.min(shot.width, shot.height) / 100
+      s.textAlign = 'center'; s.font = `700 ${u * 4.2}px ${FONT}`
+      s.fillText(name, shot.width / 2, shot.height - u * 17, shot.width * 0.8)
+      return shot
+    }
+    s.fillText(name, shot.width * 0.95, shot.height * 0.925, shot.width * 0.8)
+    s.font = `500 ${shot.width * 0.03}px ${FONT}`
     if (f !== 'gold') s.fillText(`Winter Fest · ${day()}`, shot.width * 0.95, shot.height * 0.965)
     return shot
   }

@@ -42,6 +42,15 @@ export async function watermark(c: HTMLCanvasElement) {
   g.shadowOffsetY = 2
   g.drawImage(fest, x0, y0, fw, fh)
   g.drawImage(tlang, x0 + fw + pad, y0 + (fh - th) / 2, tw, th)
+  g.textAlign = 'left'
+  g.textBaseline = 'alphabetic'
+  g.fillStyle = '#ffffff'
+  // Whose photo it is, over the logos
+  const who = get().players[get().myId]?.name ?? get().me?.name
+  if (who) {
+    g.font = `700 56px ${FONT}`
+    g.fillText(who, x0, y0 - 18, W - x0 * 2)
+  }
   g.restore()
   g.textAlign = 'left'
   g.textBaseline = 'alphabetic'
