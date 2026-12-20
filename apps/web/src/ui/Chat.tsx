@@ -1,5 +1,6 @@
 import { CHAT_MAX } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
+import { inMatch } from '../lib/actions.ts'
 import { send } from '../lib/net.ts'
 import { type ChatLine, set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
@@ -48,6 +49,7 @@ export function Chat() {
   const open = useStore((s) => s.chatOpen)
   const touch = useStore((s) => s.touch)
   const overlay = useStore((s) => s.chatOverlay)
+  const war = useStore((s) => inMatch(s))
   const list = useRef<HTMLUListElement>(null)
   const stick = useRef(true)
   const latest = shown.at(-1)?.key
@@ -60,7 +62,8 @@ export function Chat() {
   }, [latest, open])
   // Collapsed, the last few lines still float over the world. On touch screens the chat opens at the bottom instead.
   // Phones show more of the conversation, smaller, with the oldest lines fading out
-  if (touch) return overlay ? <ul className="chat-peek" aria-live="polite">{shown.slice(-7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul> : null
+  // In a Gel Blaster match a phone keeps only the last few, so the fight stays in view
+  if (touch) return overlay ? <ul className={war ? 'chat-peek war-peek' : 'chat-peek'} aria-live="polite">{shown.slice(war ? -4 : -7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul> : null
   if (!open) return <ul className="chat-peek desk" aria-live="polite">{shown.slice(-12).map((l) => <ChatLineView key={l.key} l={l} />)}</ul>
   return (
     <section className="chat panel" aria-label="Chat">

@@ -320,16 +320,18 @@ function hideLabels() {
   labelsHidden = cam.booth
   labels.forEach((l) => { l.visible = !labelsHidden })
 }
-export function Label({ text, y, bubble, color, star, subtitle }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string }) {
-  const { tex, w, h } = useMemo(() => {
+/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. */
+export function Label({ text, y, bubble, color, star, subtitle, badge }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string }) {
+  const { tex, w, h, badgeH } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
     probe.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
     const lines = bubble ? wrap(probe, text, 420).slice(0, 5) : [text]
     const name = star ? `${text} ★` : text
-    const w = Math.ceil(Math.max(...[...lines, name].map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20)
+    const badgeH = badge && !bubble ? 38 : 0
+    const w = Math.max(badgeH ? 150 : 0, Math.ceil(Math.max(...[...lines, name].map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20))
     const subH = subtitle ? 34 : 0
-    const h = bubble ? lines.length * 42 + 22 : 40 + subH
+    const h = bubble ? lines.length * 42 + 22 : 40 + subH + badgeH
     const { g, tex } = makeCanvas(w, h)
     if (bubble) {
       g.fillStyle = '#f6f5f5'
@@ -347,23 +349,40 @@ export function Label({ text, y, bubble, color, star, subtitle }: { text: string
     g.textBaseline = 'middle'
     if (bubble) lines.forEach((l, i) => g.fillText(l, w / 2, 32 + i * 42, w - 10))
     else {
-      const dy = subtitle ? 6 : 0
+      if (badgeH) {
+        // The pill: bright red, white capitals, readable at a glance mid-fight
+        g.save()
+        g.shadowBlur = 4
+        g.font = `800 22px ${FONT}`
+        const bw = Math.min(w - 4, g.measureText(badge!).width + 30)
+        g.fillStyle = '#e5383b'
+        g.beginPath()
+        g.roundRect((w - bw) / 2, 3, bw, 30, 15)
+        g.fill()
+        g.shadowBlur = 0
+        g.fillStyle = '#ffffff'
+        g.fillText(badge!, w / 2, 19, bw - 10)
+        g.restore()
+        g.font = `600 ${size}px ${FONT}`
+        g.fillStyle = color ?? '#ffffff'
+      }
+      const dy = (subtitle ? 6 : 0) + badgeH
       g.fillText(name, w / 2, 18 + dy, w - 10)
       if (subtitle) {
         g.shadowColor = 'rgba(0,0,0,.6)'
         g.font = `500 22px ${FONT}`
         g.fillStyle = '#ffe9a8'
-        g.fillText(subtitle, w / 2, 44, w - 10)
+        g.fillText(subtitle, w / 2, 44 + badgeH, w - 10)
       }
     }
-    return { tex, w, h }
-  }, [text, bubble, color, star, subtitle])
+    return { tex, w, h, badgeH }
+  }, [text, bubble, color, star, subtitle, badge])
   useEffect(() => () => tex.dispose(), [tex])
   const k = bubble ? 0.0072 : 0.0058
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
   return (
-    <sprite ref={ref} position={[0, y + (bubble ? (h * k) / 2 : 0), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
+    <sprite ref={ref} position={[0, y + (bubble ? (h * k) / 2 : (badgeH * k) / 2), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
     </sprite>
   )
@@ -374,6 +393,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const bubble = useStore((s) => s.bubbles[id])
   const mine = useStore((s) => s.myId === id)
   const team = useStore((s) => teamOf(s.war, id))
+  // In a match, the other team wears an ENEMY tag
+  const foe = useStore((s) => { const t = inMatch(s) ? teamOf(s.war, s.myId) : -1; const o = teamOf(s.war, id); return t >= 0 && o >= 0 && o !== t })
   const names = useStore((s) => s.names)
   const friend = useStore((s) => s.colorContacts && isContact(s, s.players[id]?.tag))
   const ref = useRef<THREE.Group>(null)
@@ -414,7 +435,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={info.status || undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       {bubble && <Label text={bubble.text} y={2.05 * sizeOf(info.look.tall) + 0.45} bubble />}
     </group>
