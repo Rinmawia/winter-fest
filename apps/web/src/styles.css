@@ -25,6 +25,11 @@
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* No text selection, long-press menus, magnifier, image drag or double-tap zoom anywhere in the experience; text boxes still work */
+html { touch-action: manipulation; }
+*, *::before, *::after { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+img, svg, canvas, a { -webkit-user-drag: none; user-drag: none; }
+input, textarea, select, [contenteditable='true'] { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; padding: 0; }
 button:disabled { opacity: .45; cursor: default; }
@@ -85,6 +90,10 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .home-page, .editor, .sheet, .toasts, .top-left, .top-right, .bottom, .stick, .touch-buttons, .desk-phone, .phone, .bag, .asks, .announce, .tap-sound, .conn, .reveal-stage, .reveal-text, .reveal-hint, .war, .war-lobby, .result { zoom: var(--ui); }
 .home-page { position: fixed; inset: 0; width: var(--vw); height: var(--vh); z-index: 20; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; background: var(--night); }
 .home-page > * { position: relative; }
+/* The page takes its size from the screen edges, not from vh units (some browsers size those or the zoom differently),
+   scrolls when it doesn't fit, and keeps the Enter button pinned to the bottom so it is always on screen */
+.home-page { height: auto; width: auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; grid-template-rows: auto minmax(120px, 1fr) auto auto; }
+.home-page > .home-bar { position: sticky; bottom: 0; z-index: 3; }
 .sky-back { position: absolute !important; inset: 0; background: linear-gradient(#071713, #0c211c 45%, #123c32); }
 .sky-back svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sky-back .glow { position: absolute; left: -20%; width: 140%; height: 34%; border-radius: 50%; filter: blur(46px); opacity: .34; animation: drift 16s ease-in-out infinite alternate; }
@@ -185,7 +194,7 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .chat:not(:focus-within) { text-shadow: 0 1px 3px #000c, 0 0 8px #0007; padding-inline: 2px; }
 .chat:not(:focus-within) ul { mask-image: linear-gradient(#0000, #000 30%); -webkit-mask-image: linear-gradient(#0000, #000 30%); scrollbar-width: none; }
 .chat ul { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
-.chat li, .chat-peek li, .thread li { line-height: 1.35; overflow-wrap: anywhere; font-size: 14.5px; user-select: text; -webkit-user-select: text; }
+.chat li, .chat-peek li, .thread li { line-height: 1.35; overflow-wrap: anywhere; font-size: 14.5px; }
 .chat li:first-child { margin-top: auto; }
 .sys { color: #cfe0d9; font-size: 13px !important; }
 .dm { background: #fff6bd1f; border-radius: 8px; padding: 3px 7px; }
@@ -361,7 +370,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 
 .stall-top { display: flex; gap: 14px; align-items: center; }
 .stall-top img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; flex: none; }
-.stall-about { white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.stall-about { white-space: pre-line; overflow-wrap: anywhere; }
 .goods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .goods li { border-radius: 16px; background: var(--raise); overflow: hidden; }
 .goods li.on { grid-column: 1 / -1; }
@@ -421,7 +430,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .sheet form { display: grid; gap: 14px; }
 .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .menu .btn { white-space: normal; line-height: 1.15; }
-.contact { font-size: 20px; font-weight: 650; color: var(--lamp); user-select: text; -webkit-user-select: text; }
+.contact { font-size: 20px; font-weight: 650; color: var(--lamp); }
 .wishes { display: grid; gap: 10px; max-height: 30dvh; overflow-y: auto; }
 .wishes li { display: flex; gap: 10px; overflow-wrap: anywhere; }
 .wishes i { width: 18px; height: 18px; border-radius: 50%; flex: none; margin-top: 3px; }
@@ -440,7 +449,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .note.warn { background: #fff6bd1f; } .note.bad { background: #c8331338; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--dim); }
 .links a { color: inherit; padding: 4px 0; }
-.wallet { user-select: text; -webkit-user-select: text; font-variant-numeric: tabular-nums; }
+.wallet { font-variant-numeric: tabular-nums; }
 .tiers b { color: var(--c); font-size: 18px; }
 .tiers button[aria-pressed='true'] { border-color: var(--c); }
 .arcade { display: grid; grid-template-columns: auto 1fr; gap: 20px; min-height: 0; }
