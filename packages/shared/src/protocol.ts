@@ -110,6 +110,9 @@ export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
 
 /** Positions and throws are not in here: they are binary, see crowd.ts. */
+/** A message an admin pinned at the top of everyone's chat. `name` is who wrote it, when it was a chat line. */
+export interface Pinned { text: string; name: string; ts: number }
+
 export type ClientMsg =
   /** `auth` is the access token of a signed-in player. `known` is the account this browser already took its avatar from. */
   | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos; items?: ItemId[]; auth?: string; known?: string }
@@ -196,6 +199,8 @@ export type ClientMsg =
   | { t: 'super'; text: string; tier: TierId; img?: string }
   /** Pay for a YouTube video on the main screen: a link or a bare id. */
   | { t: 'music'; url: string }
+  /** Admins only: pin a line at the top of everyone's chat, or null to take it down. */
+  | { t: 'pin'; text: string | null; name?: string }
   | BizClientMsg
   | { t: 'buy'; pack: PackId }
   | { t: 'paid'; order: string; payment: string; sig: string }
@@ -203,9 +208,11 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; pin?: Pinned | null }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
+  /** The pinned chat message changed, or null when an admin took it down. */
+  | { t: 'pin'; pin: Pinned | null }
   /** For admins in the game: something waits for them. Counts are what is still open. */
   | { t: 'adminAlert'; text?: string; topups: number; stalls: number; charity?: number }
   /** Everything that happened for everyone since the last one. */

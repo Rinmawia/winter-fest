@@ -221,9 +221,25 @@ await act({ action: 'testStall', id: 12, on: false })
 assert.ok(!(await a.wait('stalls')).stalls.some((x) => x.n === 11))
 await act({ action: 'announce', text: 'doors open' })
 assert.equal((await c.wait('announce', (m) => m.text === 'doors open')).text, 'doors open')
+// Pinned chat: players can't pin, admins can from the game or the admin page, and late joiners see it
+c.send({ t: 'pin', text: 'not allowed' })
+await wait(300)
+assert.ok(!a.log.some((m) => m.t === 'pin'))
+await act({ action: 'pin', text: 'Live music at 7' })
+assert.equal((await a.wait('pin')).pin?.text, 'Live music at 7')
+const late = new TestPlayer('Late', [3, 0, 40, 0, 0])
+await late.ready
+assert.equal(late.welcome.pin?.text, 'Live music at 7')
+c.send({ t: 'biz', do: 'admin', token: 'dev' })
+await c.wait('adminAlert')
+c.send({ t: 'pin', text: 'hello all', name: 'Cy' })
+assert.equal((await late.wait('pin', (m) => m.pin?.text === 'hello all')).pin!.name, 'Cy')
+c.send({ t: 'pin', text: null })
+assert.equal((await late.wait('pin', (m) => m.pin === null)).pin, null)
+late.close()
 await act({ action: 'testSuper', text: 'free one' })
 assert.equal((await c.wait('super', (m) => m.sc.text === 'free one')).sc.name, 'Winter Fest')
-ok('admins can fill stalls, announce and test the drones')
+ok('admins can fill stalls, announce, pin a chat message and test the drones')
 
 // The first to sit down hosts, the whole fest hears about it, and only the host starts early
 a.log.length = c.log.length = 0

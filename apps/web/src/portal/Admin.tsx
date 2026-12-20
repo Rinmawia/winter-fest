@@ -6,7 +6,7 @@ import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.t
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; live: boolean; chatOff: boolean; otbPaused: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -159,6 +159,10 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
       <section className="card">
         <h2>Announce</h2>
         <form className="line" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'announce', text }, 'Everyone in the fest can see it.') }}><input name="v" aria-label="Announcement" maxLength={200} placeholder="The next set starts in 5 minutes" required /><button className="btn primary">Send</button></form>
+        <h2>Pinned in chat</h2>
+        <p className="small">Stays at the top of everyone's chat until you take it down. In the game you can also tap the pin on any chat line, or type /pin your message.</p>
+        {o.pin && <div className="row"><p>📌 {o.pin.name && <b>{o.pin.name}: </b>}{o.pin.text}</p><button className="btn" onClick={() => act({ action: 'pin', on: false }, 'Unpinned.')}>Unpin</button></div>}
+        <form className="line" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'pin', text }, 'Pinned at the top of everyone\'s chat.') }}><input name="v" aria-label="Message to pin" maxLength={160} placeholder="Welcome! Live music starts at 7 PM" required /><button className="btn primary">{o.pin ? 'Replace' : 'Pin'}</button></form>
         <div className="row"><p>Public chat is {o.chatOff ? 'paused' : 'on'}.</p><button className="btn" onClick={() => act({ action: 'chat', on: o.chatOff })}>{o.chatOff ? 'Resume chat' : 'Pause chat'}</button></div>
       </section>
       <section className="card">

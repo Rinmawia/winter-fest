@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -664,6 +664,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'takeGift':
         return this.takeGift(me, String(m.from), m.ok === true)
+      case 'pin':
+        if (me.admin) this.setPin(m.text === null ? null : String(m.text ?? ''), typeof m.name === 'string' ? m.name : '')
+        return
       case 'chat': {
         const text = cleanAndCensor(m.text, CHAT_MAX)
         if (!text || this.hushed(me)) return
@@ -1033,6 +1036,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (me.muted) this.sendTo(me.id, { t: 'notice', text: 'A moderator has muted you, so others cannot see what you post.' })
     return me.muted
   }
+  /** The admin's pinned chat message, kept until an admin takes it down. */
+  pinned(): Pinned | null {
+    try { return JSON.parse(this.kv('pin') ?? 'null') as Pinned | null } catch { return null }
+  }
+  /** Pins a message for everyone, or takes it down with null. False when there is nothing to pin. */
+  setPin(text: string | null, name = ''): boolean {
+    const clean = text === null ? null : cleanAndCensor(String(text), CHAT_MAX)
+    if (text !== null && !clean) return false
+    const pin: Pinned | null = clean ? { text: clean, name: String(name).slice(0, NAME_MAX).trim(), ts: Date.now() } : null
+    this.put('pin', pin && JSON.stringify(pin))
+    this.all({ t: 'pin', pin })
+    return true
+  }
   kv = (k: string) => this.sql<{ v: string }>`SELECT v FROM kv WHERE k = ${k}`[0]?.v ?? null
   put(k: string, v: string | null) {
     if (v === null) this.sql`DELETE FROM kv WHERE k = ${k}`
@@ -1204,7 +1220,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
-      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(),
+      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), pin: this.pinned(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.sendTo(me.id, { t: 'rich', list: JSON.parse(this.rich.json) as [string, number][] })
@@ -2033,7 +2049,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return {
       found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true',
       shards: new Set(people.map((p) => p.at)).size,
-      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, music: this.musicState(), live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
+      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, music: this.musicState(), live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null, pin: this.pinned(),
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
       players: found.slice(0, 100).map((p) => ({ id: p.id, name: p.name, muted: p.muted, wallet: walletId(p.uid), coins: this.coins(p.uid) })),
       bans: this.sql<{ uid: string; kind: string; name: string; ts: number }>`SELECT uid, kind, name, ts FROM bans ORDER BY ts DESC LIMIT 200`.map(({ uid, ...b }) => ({ ...b, wallet: walletId(uid) })),
@@ -2172,6 +2188,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.all({ t: 'announce', text, kind: 'admin' })
         return done
       }
+      case 'pin':
+        if (!this.setPin(body.on === false ? null : String(body.text ?? ''))) return no('write a message first')
+        return done
       case 'chat':
         this.put('chatOff', body.on === false ? '1' : null)
         this.all({ t: 'announce', kind: 'admin', text: body.on === false ? 'Public chat is paused.' : 'Public chat is back.' })

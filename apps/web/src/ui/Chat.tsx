@@ -1,6 +1,7 @@
 import { CHAT_MAX } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { inMatch } from '../lib/actions.ts'
+import { useAdminWaiting } from '../lib/biz.ts'
 import { send } from '../lib/net.ts'
 import { type ChatLine, set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
@@ -8,11 +9,28 @@ import { Icon } from './Icon.tsx'
 const HUES = ['#ff8f8f', '#ffc27a', '#ffe08a', '#8ff0c4', '#8fd6ff', '#b7b0ff', '#ff9fd6']
 const hue = (id: string) => HUES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length]
 
-export function ChatLineView({ l }: { l: ChatLine }) {
+/** `pinnable` lists let admins pin a line for everyone. */
+export function ChatLineView({ l, pinnable }: { l: ChatLine; pinnable?: boolean }) {
   const myId = useStore((s) => s.myId)
-  if (l.system) return <li className={l.tone ? `sys tone tone-${l.tone}` : 'sys'}>{l.text}</li>
+  const admin = useAdminWaiting((s) => s !== null)
+  const pin = pinnable && admin && !l.to && <button className="pin-it" aria-label="Pin for everyone" title="Pin for everyone" onClick={() => send({ t: 'pin', text: l.text, name: l.system ? '' : l.name })}><Icon n="pin" size={14} /></button>
+  if (l.system) return <li className={l.tone ? `sys tone tone-${l.tone}` : 'sys'}>{l.text}{pin}</li>
   const mine = l.id === myId
-  return <li className={l.to ? 'dm' : undefined}><b style={{ color: hue(l.id) }}>{mine && l.to ? 'You' : l.name}</b> {l.text}</li>
+  return <li className={l.to ? 'dm' : undefined}><b style={{ color: hue(l.id) }}>{mine && l.to ? 'You' : l.name}</b> {l.text}{pin}</li>
+}
+
+/** The message an admin pinned, on top of the chat for everyone. Admins can take it down from the open chat. */
+function PinBar({ peek }: { peek?: boolean }) {
+  const pin = useStore((s) => s.pin)
+  const admin = useAdminWaiting((s) => s !== null)
+  if (!pin) return null
+  return (
+    <div className={peek ? 'chat-pin peek' : 'chat-pin'} role="note" aria-label="Pinned message">
+      <Icon n="pin" size={15} />
+      <p>{pin.name && <b>{pin.name} </b>}{pin.text}</p>
+      {admin && !peek && <button aria-label="Unpin for everyone" title="Unpin" onClick={() => send({ t: 'pin', text: null })}><Icon n="close" size={14} /></button>}
+    </div>
+  )
 }
 
 /** One box for the global chat, or for a private chat inside the Messages app when `to` is given. */
@@ -24,7 +42,10 @@ export function ChatBox({ to, onSent, id, autoFocus }: { to: string | null; onSe
     e.preventDefault()
     const t = text.trim()
     if (!t) return (document.activeElement as HTMLElement)?.blur()
-    send(to ? { t: 'chat', text: t, to } : { t: 'chat', text: t })
+    // Admins: "/pin message" pins it for everyone, "/unpin" takes it down
+    const cmd = !to && useAdminWaiting.getState() && t.match(/^\/(pin|unpin)\b\s*([\s\S]*)$/i)
+    if (cmd) send({ t: 'pin', text: cmd[1].toLowerCase() === 'unpin' ? null : cmd[2].trim() || null })
+    else send(to ? { t: 'chat', text: t, to } : { t: 'chat', text: t })
     setText('')
     onSent?.()
   }
@@ -63,12 +84,13 @@ export function Chat() {
   // Collapsed, the last few lines still float over the world. On touch screens the chat opens at the bottom instead.
   // Phones show more of the conversation, smaller, with the oldest lines fading out
   // In a Gel Blaster match a phone keeps only the last few, so the fight stays in view
-  if (touch) return overlay ? <ul className={war ? 'chat-peek war-peek' : 'chat-peek'} aria-live="polite">{shown.slice(war ? -4 : -7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul> : null
-  if (!open) return <ul className="chat-peek desk" aria-live="polite">{shown.slice(-12).map((l) => <ChatLineView key={l.key} l={l} />)}</ul>
+  if (touch) return overlay ? <><PinBar peek /><ul className={war ? 'chat-peek war-peek' : 'chat-peek'} aria-live="polite">{shown.slice(war ? -4 : -7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul></> : null
+  if (!open) return <><PinBar peek /><ul className="chat-peek desk" aria-live="polite">{shown.slice(-12).map((l) => <ChatLineView key={l.key} l={l} />)}</ul></>
   return (
     <section className="chat panel" aria-label="Chat">
+      <PinBar />
       <ul ref={list} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30 }}>
-        {shown.length ? shown.map((l) => <ChatLineView key={l.key} l={l} />) : <li className="sys">Say hi to everyone at the fest. Private chats are in the Messages app on your phone.</li>}
+        {shown.length ? shown.map((l) => <ChatLineView key={l.key} l={l} pinnable />) : <li className="sys">Say hi to everyone at the fest. Private chats are in the Messages app on your phone.</li>}
       </ul>
       <ChatBox to={null} id="chat-input" onSent={() => (document.activeElement as HTMLElement)?.blur()} />
     </section>
@@ -85,7 +107,8 @@ export function TouchChat() {
   return (
     <div className="touch-chat" onPointerDown={(e) => e.target === e.currentTarget && set({ typing: false })}>
       <section className="panel" aria-label="Chat">
-        <ul ref={list}>{shown.length ? shown.slice(-40).map((l) => <ChatLineView key={l.key} l={l} />) : <li className="sys">Say hi to everyone at the fest.</li>}</ul>
+        <PinBar />
+        <ul ref={list}>{shown.length ? shown.slice(-40).map((l) => <ChatLineView key={l.key} l={l} pinnable />) : <li className="sys">Say hi to everyone at the fest.</li>}</ul>
         <div className="touch-chat-bar">
           <ChatBox to={null} id="chat-input" autoFocus />
           <button className="icon-btn" aria-label="Close chat" onClick={() => set({ typing: false })}><Icon n="close" size={18} /></button>
