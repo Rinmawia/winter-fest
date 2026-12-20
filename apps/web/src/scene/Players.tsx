@@ -388,7 +388,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   if (!info || !ent) return null
   return (
     <group ref={ref}>
-      <Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} />
+      <Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine} />
       <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3} raycast={() => null}>
         <planeGeometry />
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />

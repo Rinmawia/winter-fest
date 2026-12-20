@@ -8,6 +8,7 @@ import { GFX } from '../lib/gfx.ts'
 import { get, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
 import { FirstPersonGun } from './FirstPerson.tsx'
+import { LaserSight } from './Laser.tsx'
 import { CameraRig } from './CameraRig.tsx'
 import { Drones } from './Drones.tsx'
 import { FestInfo, StallDressing } from './BizScene.tsx'
@@ -81,6 +82,7 @@ export function World() {
           <Players />
           <CameraRig />
           <FirstPersonGun />
+          <LaserSight />
           <Ground />
           <Stage />
           <MainScreen />

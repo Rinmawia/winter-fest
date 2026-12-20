@@ -23,7 +23,7 @@ const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number }) {
+export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
   const armL = useRef<THREE.Group>(null!)
@@ -31,6 +31,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
   const legL = useRef<THREE.Group>(null!)
   const legR = useRef<THREE.Group>(null!)
   const hand = useRef<THREE.Group>(null!)
+  const mag = useRef<THREE.Group>(null!)
   const item = useRef<THREE.Group>(null)
   const mobile = useRef<THREE.Group>(null)
   const wheels = useRef<THREE.Group>(null)
@@ -215,6 +216,19 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
     }
     const since = performance.now() - pose.kick
     if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
+    // A magazine change: the gun comes down and tips, the left hand pulls the old one, fetches a new one and slaps it in
+    const nowMs = performance.now()
+    const rl = isBlaster(pose.hold) && nowMs < pose.reloadUntil ? (nowMs - pose.reloadAt) / Math.max(1, pose.reloadUntil - pose.reloadAt) : -1
+    const bell = rl >= 0 ? Math.sin(rl * Math.PI) : 0
+    if (rl >= 0) {
+      p[1] += bell * 0.75
+      p[3] += bell * 0.15
+      p[8] += bell * 0.4
+      if (rl < 0.35) { const k = rl / 0.35; p[0] = p[0] + (-0.25 - p[0]) * k; p[2] = p[2] + (-0.3 - p[2]) * k }
+      else if (rl < 0.75) { const k = (rl - 0.35) / 0.4; p[0] = -0.25 + (-0.95 - -0.25) * k; p[2] = -0.3 + (-0.8 - -0.3) * k }
+      else { const k = (rl - 0.75) / 0.25; p[0] = -0.95 + (p[0] - -0.95) * k; p[2] = -0.8 + (p[2] - -0.8) * k }
+    }
+    mag.current.visible = rl >= 0.12 && rl < 0.72
     const recoil = Math.max(0, 1 - (performance.now() - pose.shot) / 110)
     const flinch = Math.max(0, 1 - (performance.now() - pose.hit) / 320)
     p[8] -= flinch * 0.35
@@ -244,6 +258,8 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
     const aimed = isBlaster(pose.hold) && !inHand
     hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
+    hand.current.rotation.x += bell * 0.7
+    hand.current.rotation.z = bell * -0.55
     lean.current = ease(lean.current, p[12] ?? 0)
     body.current.rotation.x = lean.current - flinch * 0.16
     // A little squash on landing
@@ -300,6 +316,9 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
         {look.back === 'aurora' && <AuroraWings />}
         <group ref={armL} position={[x, JOINT.shoulder, 0]} scale={[BODY.limb * limbBulk, BODY.arm, BODY.limb * limbBulk]}>
           {limb('armL')}
+          <group ref={mag} visible={false} position={[0, JOINT.hand - 0.06, 0.04]} scale={[1.1, 0.95, 1.1]}>
+            <Bake k="mag"><Box s={[0.07, 0.16, 0.1]} at={[0, 0, 0]} c="#2a303b" /><Box s={[0.074, 0.03, 0.104]} at={[0, 0.07, 0]} c="#5fe9ff" glow={0.6} /></Bake>
+          </group>
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
             {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
           </group>
@@ -310,7 +329,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0 }: { look: AvatarL
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
           {limb('armR')}
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
-            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} /></group>}
+            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} beam={beam} /></group>}
             {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
           </group>
         </group>
@@ -462,7 +481,7 @@ function Vehicle({ item }: { item: ItemId }) {
 /** How far forward each gun's muzzle is, for what goes on the end of it. */
 const MUZZLE: Partial<Record<ItemId, number>> = { gelLongshot: 1.24, gelFrost: 1.38, gelRepeater: 0.78, gelScatter: 0.8, gelComet: 0.72, gelPistol: 0.5, gelViper: 0.52 }
 /** Origin is the grip, +y is up and +z is forward. `kit` adds a laser or a suppressor to a gun, see KIT. */
-export function HeldItem({ item, kit = 0 }: { item: ItemId; kit?: number }) {
+export function HeldItem({ item, kit = 0, beam = true }: { item: ItemId; kit?: number; beam?: boolean }) {
   const gun = isBlaster(item)
   const laser = gun && (kit & KIT.laser) !== 0
   const quiet = gun && (kit & KIT.suppressor) !== 0
@@ -474,14 +493,32 @@ export function HeldItem({ item, kit = 0 }: { item: ItemId; kit?: number }) {
         {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
         {laser && <><Box s={[0.05, 0.05, 0.12]} at={[0, 0.05, Math.min(tip, 0.6) - 0.1]} c="#22262e" /><Box s={[0.03, 0.03, 0.01]} at={[0, 0.05, Math.min(tip, 0.6) - 0.035]} c="#ff2d2d" glow={1} /></>}
       </Bake>
-      {laser && <LaserBeam from={Math.min(tip, 0.6) - 0.03} />}
+      {laser && beam && <LaserBeam from={Math.min(tip, 0.6) - 0.03} />}
     </>
   )
 }
-/** The laser's red line, faint so it does not hide what it points at. */
+/** The laser's red line: a bright core in a soft glow, fading out towards the far end. */
+const beamFade = (() => {
+  const c = document.createElement('canvas')
+  c.width = 4
+  c.height = 64
+  const g = c.getContext('2d')!
+  const r = g.createLinearGradient(0, 0, 0, 64)
+  r.addColorStop(0, '#ffffff00')
+  r.addColorStop(0.6, '#ffffff99')
+  r.addColorStop(1, '#ffffff')
+  g.fillStyle = r
+  g.fillRect(0, 0, 4, 64)
+  return new THREE.CanvasTexture(c)
+})()
 function LaserBeam({ from }: { from: number }) {
-  const len = 18
-  return <mesh position={[0, 0.05, from + len / 2]} renderOrder={5}><boxGeometry args={[0.012, 0.012, len]} /><meshBasicMaterial color="#ff2d2d" transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} /></mesh>
+  const len = 20
+  return (
+    <group position={[0, 0.05, from + len / 2]} rotation-x={Math.PI / 2}>
+      <mesh renderOrder={5}><cylinderGeometry args={[0.01, 0.01, len, 6, 1, true]} /><meshBasicMaterial color="#ff4040" alphaMap={beamFade} transparent opacity={1} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
+      <mesh renderOrder={5}><cylinderGeometry args={[0.035, 0.035, len, 8, 1, true]} /><meshBasicMaterial color="#ff2020" alphaMap={beamFade} transparent opacity={0.25} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
+    </group>
+  )
 }
 function Thing({ item }: { item: ItemId }) {
   switch (item) {

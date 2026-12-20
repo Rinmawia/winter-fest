@@ -19,6 +19,7 @@ export function FirstPersonGun() {
   const root = useRef<THREE.Group>(null!)
   const t = useRef(0)
   const kick = useRef(0)
+  const mag = useRef<THREE.Group>(null!)
   useFrame((_, dt) => {
     const g = root.current
     if (!g) return
@@ -41,11 +42,23 @@ export function FirstPersonGun() {
     gun.position.set(0.26 - scoped * 0.26 - slash * 0.22, -0.27 + Math.abs(Math.sin(t.current)) * (moving ? 0.018 : 0.006) - dip * 0.14 + slash * 0.08, -0.52 + kick.current * 0.07 - slash * 0.12)
     gun.rotation.set(kick.current * 0.12 - dip * 0.5 - slash * 1.2, Math.PI + Math.sin(t.current * 0.5) * 0.012, dip * 0.7 + slash * 0.9)
     gun.visible = !scoped
+    // The old magazine drops out of sight, a fresh one comes up and clicks home
+    const k = r ? Math.min(1, (performance.now() - r.at) / (r.until - r.at)) : -1
+    const m = mag.current
+    m.visible = k >= 0 && (k < 0.3 || (k > 0.5 && k < 0.82))
+    m.position.y = 0.02 - (k < 0.3 ? (k / 0.3) ** 2 * 0.4 : k < 0.82 ? Math.max(0, 1 - (k - 0.5) / 0.32) * 0.34 : 0)
+    m.rotation.x = k < 0.3 ? k * 1.2 : 0
   }, -1)
   if (!on || !hold || !isWeapon(hold)) return null
   return (
     <group ref={root}>
-      <group renderOrder={10}><HeldItem item={hold} kit={kit} /></group>
+      <group renderOrder={10}>
+        <HeldItem item={hold} kit={kit} />
+        <group ref={mag} visible={false} position={[0, 0.02, 0.2]}>
+          <mesh position-y={-0.08}><boxGeometry args={[0.06, 0.16, 0.09]} /><meshStandardMaterial color="#2a303b" roughness={0.5} /></mesh>
+          <mesh position-y={-0.01}><boxGeometry args={[0.064, 0.025, 0.094]} /><meshStandardMaterial color="#5fe9ff" emissive="#5fe9ff" emissiveIntensity={0.6} /></mesh>
+        </group>
+      </group>
     </group>
   )
 }

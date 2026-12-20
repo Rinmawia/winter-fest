@@ -198,7 +198,7 @@ export const GEL_GRAVITY = 7
 const AIM_RANGE = 60
 const ray = new THREE.Vector3()
 /** What the crosshair is on: the first player or solid thing along the middle of the view. */
-function target(camera: THREE.Camera): THREE.Vector3 {
+export function target(camera: THREE.Camera): THREE.Vector3 {
   camera.getWorldDirection(ray)
   const p = camera.position.clone()
   // Start level with the avatar, so nothing between it and the camera counts
@@ -216,6 +216,12 @@ function target(camera: THREE.Camera): THREE.Vector3 {
 /** Is this point inside a player standing at `feet`? */
 export const touches = (p: THREE.Vector3, feet: THREE.Vector3) => Math.hypot(feet.x - p.x, feet.z - p.z) < 0.48 && p.y > feet.y && p.y < feet.y + 1.95
 
+/** Where your gel balls leave from: the gun's muzzle, near enough, wherever the arms point it. */
+export function muzzle(out = new THREE.Vector3()) {
+  const fx = Math.sin(me.ry)
+  const fz = Math.cos(me.ry)
+  return out.set(me.pos.x + fx * 0.95 - fz * 0.3, me.pos.y + 1.32 + Math.sin(me.pose.aim) * 0.7, me.pos.z + fz * 0.95 + fx * 0.3)
+}
 let lastShot = 0
 /** One gel ball from the muzzle to the crosshair. Called every frame while the trigger is held. */
 export function fire(camera: THREE.Camera) {
@@ -238,8 +244,7 @@ export function fire(camera: THREE.Camera) {
   set({ ammo: { ...get().ammo, [item]: left - 1 } })
   if (left <= 1) setTimeout(reload, 240)
   const kit = myLoadout()
-  const f = new THREE.Vector3(Math.sin(me.ry), 0, Math.cos(me.ry))
-  const p = me.pos.clone().addScaledVector(f, 0.95).add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.3)).setY(me.pos.y + 1.32 + Math.sin(me.pose.aim) * 0.7)
+  const p = muzzle()
   const to = target(camera).sub(p)
   const time = Math.max(0.02, to.length() / gun.speed)
   // The scope is for long shots, so it holds steadier
