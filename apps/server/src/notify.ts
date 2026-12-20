@@ -16,7 +16,7 @@ export interface TelegramButton {
 export type TelegramAction =
   | { kind: 'topup'; id: string }
   | { kind: 'charity'; id: string }
-  | { kind: 'stall'; owner: string; slot: number }
+  | { kind: 'stall'; owner: string; slot: number; biz?: string }
 
 /** True when both keys are set, so the admin page can show whether phone alerts work. */
 export const telegramOn = (env: TelegramEnv) => Boolean(env.TELEGRAM_BOT?.trim() && env.TELEGRAM_CHAT?.trim())

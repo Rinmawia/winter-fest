@@ -17,15 +17,17 @@ export async function isAdmin(env: SupabaseEnv, token: string): Promise<boolean>
 }
 
 interface Row {
-  owner?: string; stall: number; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string
+  owner?: string; id: string; stall: number; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string
   products: { id: string; name: string; about: string; price_paise: number | null; image_path: string | null; created_at: string }[]
 }
-const COLUMNS = 'stall,name,tagline,about,color,logo_path,phone,email,website,instagram,products(id,name,about,price_paise,image_path,created_at)'
+const COLUMNS = 'id,stall,name,tagline,about,color,logo_path,phone,email,website,instagram,products(id,name,about,price_paise,image_path,created_at)'
 /**
  * Which account owns each booked stall, by stall index. Ads and decorations are bought by the owner
  * in the game, so the server needs to know whose stall is whose. Never sent to players.
  */
 export const owners = new Map<number, string>()
+/** Which business is at each booked stall, by stall index. One account can run several. */
+export const bizAt = new Map<number, string>()
 /** Reading `owner` needs the 20261218120000 migration. Until it has run, stalls load without it, and it is tried again now and then. */
 let ownerOffUntil = 0
 /** Approved businesses that have a stall. Null when Supabase cannot be reached, so the old list stays up. */
@@ -47,7 +49,11 @@ export async function loadStalls(env: SupabaseEnv): Promise<StallInfo[] | null> 
   const img = (path: string | null) => (path ? `${sb.url}/storage/v1/object/public/business/${path}` : null)
   const rows = ((await r.json()) as Row[]).filter((b) => b.stall >= 1 && b.stall <= STALLS.length)
   owners.clear()
-  for (const b of rows) if (b.owner) owners.set(b.stall - 1, b.owner)
+  bizAt.clear()
+  for (const b of rows) {
+    if (b.owner) owners.set(b.stall - 1, b.owner)
+    bizAt.set(b.stall - 1, b.id)
+  }
   return rows.map((b) => ({
     n: b.stall - 1, name: cleanAndCensor(b.name, 40), tagline: cleanAndCensor(b.tagline, 60), about: cleanAndCensor(b.about, 600), color: b.color, logo: img(b.logo_path),
     phone: b.phone, email: b.email, website: /^https?:\/\//i.test(b.website) ? b.website : '', instagram: b.instagram,

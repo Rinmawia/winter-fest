@@ -1,6 +1,6 @@
 /** Checks the business, ads, stats and charity parts of the server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
-import { SOCIAL_REWARD, stallFee } from '@winter-fest/shared'
+import { SOCIAL_REWARD, donationCoins, stallFee } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -77,7 +77,7 @@ if (g.welcome.account) {
   const coins = g.welcome.coins
   assert.equal((await admin({ action: 'donate', id, on: true })).ok, true)
   assert.match((await g.wait('announce', (m) => /donated ₹200 to charity/.test(m.text))).text, /Giver|Owner/)
-  assert.equal((await g.wait('coins', (m) => m.coins > coins)).coins, coins + 408)
+  assert.equal((await g.wait('coins', (m) => m.coins > coins)).coins, coins + donationCoins(200))
   assert.equal((await g.wait('biz', (m) => !!m.donation)).donation!.raised, raised + 200)
   assert.equal((await admin({ action: 'donate', id, on: true })).ok, false)
   ok('an approved charity gift is announced, counted on the booth and pays coins once')
@@ -107,7 +107,35 @@ if (g.welcome.account) {
   assert.ok(!g.log.some((m) => m.t === 'notice' && /coins added/.test(m.text)))
   ok(`following on Instagram pays ${SOCIAL_REWARD} coins once`)
 }
+// One account, two businesses at stalls 5 and 9 (see mock-supabase.mjs): each has its own stall, decorations and ads
 g.ws.close()
+const own = new TestPlayer('Owner', [0, 0, 40, 0, 0], undefined, { auth: 'tok-owner' })
+await own.ready
+if (own.welcome.account) {
+  const B1 = '00000000-0000-4000-8000-0000000000b1'
+  const B2 = '00000000-0000-4000-8000-0000000000b2'
+  own.send({ t: 'biz', do: 'mine', biz: B2 })
+  assert.equal((await own.wait('biz', (m) => m.mine?.biz === B2)).mine!.stall, 9)
+  own.send({ t: 'biz', do: 'mine', biz: B1 })
+  assert.equal((await own.wait('biz', (m) => m.mine?.biz === B1)).mine!.stall, 5)
+  own.send({ t: 'biz', do: 'request', slot: 9, biz: '00000000-0000-4000-8000-0000000000b3' })
+  assert.match((await own.wait('notice', (m) => /taken/.test(m.text))).text, /Stall 9 is taken/)
+  own.send({ t: 'biz', do: 'request', slot: 12, biz: B1 })
+  assert.match((await own.wait('notice', (m) => /already has a stall/.test(m.text))).text, /already has a stall/)
+  await admin({ action: 'coins', id: own.welcome.wallet, amount: 3000 })
+  await own.wait('coins', (m) => m.coins >= 3000)
+  own.send({ t: 'biz', do: 'decor', id: 'lights', biz: B2 })
+  const lit = (await own.wait('biz', (m) => !!m.decor?.[8]?.includes('lights'))).decor!
+  assert.ok(!lit[4]?.includes('lights'), 'stall 5 stays as it was')
+  own.send({ t: 'biz', do: 'ad', tier: 'pro', text: 'Shawls tonight', biz: B2 })
+  const ads = (await own.wait('biz', (m) => !!m.ads?.some((x) => x.text === 'Shawls tonight'))).ads!
+  assert.equal(ads.find((x) => x.text === 'Shawls tonight')!.n, 8)
+  ok('one account runs two stalls, each with its own decorations and ads')
+  const note = await own.wait('notice', (m) => /stall 9 ad is/.test(m.text), 45_000)
+  assert.match(note.text, /Shown 1 time so far/)
+  ok(`stall owners hear each time their ad comes on: "${note.text}"`)
+}
+own.ws.close()
 
 const nb = new TestPlayer('Newbiz', [0, 0, 40, 0, 0], undefined, { auth: 'tok-new' })
 await nb.ready

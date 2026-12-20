@@ -32,8 +32,25 @@ export const AD_MS = 24 * 60 * 60 * 1000
 export const AD_TEXT_MAX = 60
 /** How long an ad stays on a side screen each time it comes round. */
 export const AD_SLOT_MS = 12_000
-/** `n` is the stall, which brings the name, logo and color. */
-export interface Ad { id: number; n: number; tier: AdTier; text: string; from: number; until: number }
+/** `n` is the stall, which brings the name, logo and color. `shows` counts how often it came on. */
+export interface Ad { id: number; n: number; tier: AdTier; text: string; from: number; until: number; shows?: number }
+/** The drone show puts a pro ad up after every this many of its own frames. */
+export const DRONE_AD_EVERY = 3
+/**
+ * What the drones show now, from the shared clock: one of the show's own `show` frames, or one of the
+ * `ads` running pro ads. The game and the server both work it out, so the owner hears when it is on.
+ */
+export function droneSlot(now: number, frameMs: number, show: number, ads: number): { show: number } | { ad: number } {
+  const i = Math.floor(now / frameMs)
+  if (!ads) return { show: i % show }
+  const g = Math.floor(i / (DRONE_AD_EVERY + 1))
+  const k = i % (DRONE_AD_EVERY + 1)
+  return k === DRONE_AD_EVERY ? { ad: g % ads } : { show: (g * DRONE_AD_EVERY + k) % show }
+}
+/** The ad screen gives every running ad a turn, with the house card in between. */
+export const screenAd = (now: number, ads: number): number | null => { const i = Math.floor(now / AD_SLOT_MS) % (ads + 1); return i < ads ? i : null }
+/** The camera screen hands over to an ad for ten seconds of every minute. */
+export const camAd = (now: number, ads: number): number | null => (ads && now % 60_000 < 10_000 ? Math.floor(now / 60_000) % ads : null)
 
 /** Things a business can buy for its tent. Each is bought once and can be switched off. */
 export const DECOR = {
@@ -129,18 +146,19 @@ export interface BizState {
   claimed: SocialKind[]
   /** Your own donation claims, newest first. */
   donations: DonationClaim[]
-  mine: { stall: number | null; request: StallRequest | null; decor: Record<string, boolean> } | null
+  /** About one of your businesses, `biz` (its id): an account can run several stalls. */
+  mine: { biz: string | null; stall: number | null; request: StallRequest | null; decor: Record<string, boolean> } | null
 }
 export type BizMsg = { t: 'biz' } & Partial<BizState>
 
 export type BizAction =
   /** Pay the stall fee, or change the stall asked for after paying. `slot` counts from 1. */
-  | { do: 'request'; slot: number }
-  | { do: 'ad'; tier: AdTier; text: string }
-  | { do: 'decor'; id: DecorId; on?: boolean }
+  | { do: 'request'; slot: number; biz?: string }
+  | { do: 'ad'; tier: AdTier; text: string; biz?: string }
+  | { do: 'decor'; id: DecorId; on?: boolean; biz?: string }
   | { do: 'social'; kind: SocialKind }
   /** What the My stall app needs to know. */
-  | { do: 'mine' }
+  | { do: 'mine'; biz?: string }
   /** After paying the charity by UPI: how much, and the UPI reference so an admin can find it. */
   | { do: 'donate'; rupees: number; ref: string; anon?: boolean }
   /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or Supabase token. */

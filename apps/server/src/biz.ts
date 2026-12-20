@@ -1,8 +1,9 @@
 import {
   AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
+  DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd,
 } from '@winter-fest/shared'
-import { owners } from './stalls.ts'
+import { bizAt, owners } from './stalls.ts'
 import type { TelegramAction } from './notify.ts'
 
 type Sql = <T = Record<string, string | number | boolean | null>>(strings: TemplateStringsArray, ...values: (string | number | boolean | null)[]) => T[]
@@ -32,12 +33,32 @@ const dayStart = (now: number) => indiaDay(now) * 86_400_000 - 5.5 * 3_600_000
 export class Biz {
   statsAt = 0
   shown = { stats: '', decor: '' }
+  /** Running ads and whether a super chat is in the sky, read again every few seconds for the ad counter. */
+  live = { at: 0, ads: [] as Ad[], superUntil: 0 }
+  /** The ad last seen on each surface, so each time one comes on counts once. */
+  onAir: Record<'drones' | 'screen' | 'cam', number | null> = { drones: null, screen: null, cam: null }
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_requests (sub TEXT PRIMARY KEY, uid TEXT NOT NULL, slot INTEGER NOT NULL, paid INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS ads (id INTEGER PRIMARY KEY AUTOINCREMENT, sub TEXT NOT NULL, uid TEXT NOT NULL, tier TEXT NOT NULL, text TEXT NOT NULL, from_ts INTEGER NOT NULL, until INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS decor (sub TEXT NOT NULL, item TEXT NOT NULL, lit INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (sub, item))`)
+    // One account can run several stalls, so requests, ads and decorations belong to a business (its
+    // Supabase id). Rows from before that are keyed by the owner's account and get their business
+    // once it is known (claim()).
+    const fresh = !sql.exec(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'stall_reqs'`).toArray().length
+    sql.exec(`CREATE TABLE IF NOT EXISTS stall_reqs (biz TEXT PRIMARY KEY, sub TEXT NOT NULL, uid TEXT NOT NULL, slot INTEGER NOT NULL, paid INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS stall_decor (biz TEXT NOT NULL, sub TEXT NOT NULL, item TEXT NOT NULL, lit INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (biz, item))`)
+    if (fresh) {
+      sql.exec(`INSERT OR IGNORE INTO stall_reqs SELECT sub, sub, uid, slot, paid, ref, status, ts FROM stall_requests`)
+      sql.exec(`INSERT OR IGNORE INTO stall_decor SELECT sub, sub, item, lit, ts FROM decor`)
+    }
+    const adCols = sql.exec(`PRAGMA table_info(ads)`).toArray().map((c) => c.name)
+    if (!adCols.includes('biz')) {
+      sql.exec(`ALTER TABLE ads ADD COLUMN biz TEXT NOT NULL DEFAULT ''`)
+      sql.exec(`UPDATE ads SET biz = sub`)
+    }
+    if (!adCols.includes('shows')) sql.exec(`ALTER TABLE ads ADD COLUMN shows INTEGER NOT NULL DEFAULT 0`)
     sql.exec(`CREATE TABLE IF NOT EXISTS donations (id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL, rupees INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     if (!sql.exec(`PRAGMA table_info(donations)`).toArray().some((c) => c.name === 'anon')) sql.exec(`ALTER TABLE donations ADD COLUMN anon INTEGER NOT NULL DEFAULT 0`)
     if (!sql.exec(`PRAGMA table_info(supers)`).toArray().some((c) => c.name === 'img')) sql.exec(`ALTER TABLE supers ADD COLUMN img TEXT`)
@@ -49,20 +70,44 @@ export class Biz {
     return null
   }
   subAt = (n: number) => owners.get(n) ?? null
+  /** The stall a business has, counting from 0. A key that is still the owner's account means their only one. */
+  stallOfBiz(biz: string, sub: string): number | null {
+    for (const [n, b] of bizAt) if (b === biz) return n
+    return biz === sub ? this.stallOf(sub) : null
+  }
+  /** The businesses an account has live, by stall. */
+  liveOf = (sub: string) => [...owners].filter(([, s]) => s === sub).map(([n]) => ({ n, biz: bizAt.get(n) ?? sub }))
+  /** Which business a message is about: the one it names, or else the account's first live one. */
+  pick(sub: string, biz: unknown): string {
+    if (typeof biz === 'string' && /^[0-9a-f-]{36}$/i.test(biz)) return biz
+    return this.liveOf(sub)[0]?.biz ?? sub
+  }
+  /** Rows from before several stalls: an account with one live business gives them to it. */
+  claim() {
+    const by = new Map<string, string[]>()
+    for (const [n, s] of owners) { const b = bizAt.get(n); if (b) by.set(s, [...(by.get(s) ?? []), b]) }
+    for (const [s, list] of by) {
+      if (list.length !== 1) continue
+      const b = list[0]
+      this.h.sql`UPDATE stall_reqs SET biz = ${b} WHERE biz = ${s} AND NOT EXISTS (SELECT 1 FROM stall_reqs WHERE biz = ${b})`
+      this.h.sql`UPDATE OR IGNORE stall_decor SET biz = ${b} WHERE biz = ${s}`
+      this.h.sql`UPDATE ads SET biz = ${b} WHERE biz = ${s}`
+    }
+  }
 
   ads(): Ad[] {
     const now = Date.now()
     const out: Ad[] = []
-    for (const a of this.h.sql<{ id: number; sub: string; tier: string; text: string; from_ts: number; until: number }>`SELECT id, sub, tier, text, from_ts, until FROM ads WHERE status = 'on' AND until > ${now} ORDER BY from_ts LIMIT 200`) {
-      const n = this.stallOf(a.sub)
-      if (n !== null) out.push({ id: a.id, n, tier: a.tier as AdTier, text: a.text, from: a.from_ts, until: a.until })
+    for (const a of this.h.sql<{ id: number; sub: string; biz: string; tier: string; text: string; from_ts: number; until: number; shows: number }>`SELECT id, sub, biz, tier, text, from_ts, until, shows FROM ads WHERE status = 'on' AND until > ${now} ORDER BY from_ts LIMIT 200`) {
+      const n = this.stallOfBiz(a.biz, a.sub)
+      if (n !== null) out.push({ id: a.id, n, tier: a.tier as AdTier, text: a.text, from: a.from_ts, until: a.until, shows: a.shows })
     }
     return out
   }
   decor(): Record<number, DecorId[]> {
     const out: Record<number, DecorId[]> = {}
-    for (const d of this.h.sql<{ sub: string; item: string }>`SELECT sub, item FROM decor WHERE lit = 1`) {
-      const n = this.stallOf(d.sub)
+    for (const d of this.h.sql<{ biz: string; sub: string; item: string }>`SELECT biz, sub, item FROM stall_decor WHERE lit = 1`) {
+      const n = this.stallOfBiz(d.biz, d.sub)
       if (n !== null && isDecor(d.item)) (out[n] ??= []).push(d.item)
     }
     return out
@@ -72,14 +117,16 @@ export class Biz {
   }
   discord = () => this.h.kv('discord') ?? ''
   claimed = (uid: string): SocialKind[] => this.h.sql<{ ref: string }>`SELECT ref FROM ledger WHERE kind = 'social' AND uid = ${uid}`.map((r) => r.ref.split(':')[0] as SocialKind).filter((k) => SOCIAL_KINDS.includes(k))
-  request(sub: string): StallRequest | null {
-    const r = this.h.sql<{ slot: number; paid: number; status: string; ts: number }>`SELECT slot, paid, status, ts FROM stall_requests WHERE sub = ${sub}`[0]
+  request(sub: string, biz: string): StallRequest | null {
+    let r = this.h.sql<{ slot: number; paid: number; status: string; ts: number }>`SELECT slot, paid, status, ts FROM stall_reqs WHERE biz = ${biz}`[0]
+    // A request paid before several stalls were possible belongs to the business that asks about it first
+    if (!r && biz !== sub && this.stallOf(sub) === null && this.h.sql`UPDATE stall_reqs SET biz = ${biz} WHERE biz = ${sub} RETURNING biz`.length) return this.request(sub, biz)
     return r ? { slot: r.slot, paid: r.paid, status: r.status as StallRequest['status'], ts: r.ts } : null
   }
-  mine(sub: string): BizState['mine'] {
-    const n = this.stallOf(sub)
-    const decor = Object.fromEntries(this.h.sql<{ item: string; lit: number }>`SELECT item, lit FROM decor WHERE sub = ${sub}`.map((d) => [d.item, d.lit === 1]))
-    return { stall: n === null ? null : n + 1, request: this.request(sub), decor }
+  mine(sub: string, biz = this.pick(sub, null)): BizState['mine'] {
+    const n = this.stallOfBiz(biz, sub)
+    const decor = Object.fromEntries(this.h.sql<{ item: string; lit: number }>`SELECT item, lit FROM stall_decor WHERE biz = ${biz}`.map((d) => [d.item, d.lit === 1]))
+    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor }
   }
 
   stats(): FestStats {
@@ -115,6 +162,7 @@ export class Biz {
 
   /** Every tick of the hub. Cheap until the board is due. */
   tick() {
+    this.countAds()
     if (Date.now() - this.statsAt < STATS_MS) return
     this.statsAt = Date.now()
     const stats = this.stats()
@@ -124,8 +172,44 @@ export class Biz {
       this.h.all({ t: 'biz', stats })
     }
   }
+  /**
+   * Works out which ads the drones and the two side screens show right now, the same way the game
+   * does, and tells the owner each time theirs comes on. A super chat in the sky takes the drones and
+   * the ad screen, so those do not count then.
+   */
+  countAds() {
+    const now = Date.now()
+    if (now - this.live.at > 5000) {
+      const last = this.h.sql<{ tier: string; start_at: number }>`SELECT tier, start_at FROM supers WHERE status = 'approved' AND start_at <= ${now} ORDER BY start_at DESC LIMIT 1`[0]
+      this.live = { at: now, ads: this.ads(), superUntil: last ? last.start_at + (SUPER_TIERS.find((t) => t.id === last.tier) ?? SUPER_TIERS[0]).seconds * 1000 : 0 }
+    }
+    const running = this.live.ads.filter((a) => now >= a.from && now < a.until)
+    const sky = now < this.live.superUntil
+    const pro = running.filter((a) => AD_TIERS.some((t) => t.id === a.tier && t.drones))
+    const drone = sky ? null : droneSlot(now, DRONE_FRAME_MS, DRONE_SEQUENCE.length, pro.length)
+    const screen = sky ? null : screenAd(now, running.length)
+    const cam = camAd(now, running.length)
+    const on = {
+      drones: drone && 'ad' in drone ? pro[drone.ad] : null,
+      screen: screen === null ? null : running[screen],
+      cam: cam === null ? null : running[cam],
+    }
+    const where = { drones: 'on the drone show', screen: 'on the ad screen by the stage', cam: 'on the stage camera screen' }
+    for (const k of ['drones', 'screen', 'cam'] as const) {
+      const a = on[k]
+      if ((a?.id ?? null) === this.onAir[k]) continue
+      this.onAir[k] = a?.id ?? null
+      if (!a) continue
+      const row = this.h.sql<{ uid: string; shows: number }>`UPDATE ads SET shows = shows + 1 WHERE id = ${a.id} RETURNING uid, shows`[0]
+      if (!row) continue
+      a.shows = row.shows
+      this.h.sendAll(row.uid, { t: 'notice', text: `Your stall ${a.n + 1} ad is ${where[k]} now. Shown ${row.shows.toLocaleString('en-IN')} ${row.shows === 1 ? 'time' : 'times'} so far.` })
+    }
+  }
   /** After the stall list was read again: decorations and ads follow stalls that moved or closed. */
   stallsChanged() {
+    this.claim()
+    this.live.at = 0
     const decor = this.decor()
     const ads = this.ads()
     // Ads count too: a stall that just went live brings back the ads its owner bought
@@ -163,14 +247,16 @@ export class Biz {
       return this.h.sendAll(me.uid, { t: 'biz', donations: this.donations(me.uid) })
     }
     if (!sub) return tell('Sign in with your business ID first.')
-    const mine = () => this.h.sendAll(me.uid, { t: 'biz', mine: this.mine(sub) })
+    if (m.do === 'admin') return
+    const biz = this.pick(sub, m.biz)
+    const mine = () => this.h.sendAll(me.uid, { t: 'biz', mine: this.mine(sub, biz) })
     if (m.do === 'mine') return mine()
     if (m.do === 'request') {
       if (!stallOk(m.slot)) return
-      const holder = this.subAt(m.slot - 1)
-      if (holder && holder !== sub) return tell(`Stall ${m.slot} is taken. Pick a free one.`)
-      if (this.stallOf(sub) !== null) return tell('You already have a stall. Ask us if you want to move.')
-      const old = this.request(sub)
+      const holder = bizAt.get(m.slot - 1) ?? this.subAt(m.slot - 1)
+      if (holder && holder !== biz) return tell(`Stall ${m.slot} is taken. Pick a free one.`)
+      if (this.stallOfBiz(biz, sub) !== null) return tell('This business already has a stall. Ask us if you want to move.')
+      const old = this.request(sub, biz)
       const fee = stallFee(m.slot)
       if (old?.status === 'paid') {
         // Moving the request settles the difference: pay more for a dearer stall, get some back for a cheaper one
@@ -178,25 +264,25 @@ export class Biz {
         const at = Date.now()
         if (diff > 0) {
           if (this.h.coins(me.uid) < diff) return tell(`Stall ${m.slot} is ${fee.toLocaleString('en-IN')} coins, ${diff.toLocaleString('en-IN')} more than you paid. Top up first.`)
-          if (!this.h.book(me.uid, -diff, 'stall', `fee:${sub}:${old.ts}:+${at}`)) return
-        } else if (diff < 0) this.h.book(me.uid, -diff, 'stallBack', `fee:${sub}:${old.ts}:-${at}`)
-        this.h.sql`UPDATE stall_requests SET slot = ${m.slot}, paid = ${fee} WHERE sub = ${sub}`
+          if (!this.h.book(me.uid, -diff, 'stall', `fee:${biz}:${old.ts}:+${at}`)) return
+        } else if (diff < 0) this.h.book(me.uid, -diff, 'stallBack', `fee:${biz}:${old.ts}:-${at}`)
+        this.h.sql`UPDATE stall_reqs SET slot = ${m.slot}, paid = ${fee} WHERE biz = ${biz}`
         tell(`You asked for stall ${m.slot} instead.${diff > 0 ? ` ${diff.toLocaleString('en-IN')} more coins paid.` : diff < 0 ? ` ${(-diff).toLocaleString('en-IN')} coins back.` : ''}`)
         return mine()
       }
       if (this.h.coins(me.uid) < fee) return tell(`Stall ${m.slot} is ${fee.toLocaleString('en-IN')} coins. Top up first.`)
       const now = Date.now()
-      const ref = `fee:${sub}:${now}`
+      const ref = `fee:${biz}:${now}`
       if (!this.h.book(me.uid, -fee, 'stall', ref)) return
-      this.h.sql`INSERT INTO stall_requests (sub, uid, slot, paid, ref, status, ts) VALUES (${sub}, ${me.uid}, ${m.slot}, ${fee}, ${ref}, 'paid', ${now})
-        ON CONFLICT (sub) DO UPDATE SET uid = excluded.uid, slot = excluded.slot, paid = excluded.paid, ref = excluded.ref, status = 'paid', ts = excluded.ts`
+      this.h.sql`INSERT INTO stall_reqs (biz, sub, uid, slot, paid, ref, status, ts) VALUES (${biz}, ${sub}, ${me.uid}, ${m.slot}, ${fee}, ${ref}, 'paid', ${now})
+        ON CONFLICT (biz) DO UPDATE SET sub = excluded.sub, uid = excluded.uid, slot = excluded.slot, paid = excluded.paid, ref = excluded.ref, status = 'paid', ts = excluded.ts`
       tell(`Paid. We will look at your request for stall ${m.slot} soon.`)
       const email = this.h.sql<{ email: string | null }>`SELECT email FROM accounts WHERE sub = ${sub}`[0]?.email
-      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for stall ${m.slot}. Review it in Admin → Shops.`, { kind: 'stall', owner: sub, slot: m.slot })
+      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for stall ${m.slot}. Review it in Admin → Shops.`, { kind: 'stall', owner: sub, slot: m.slot, ...(biz !== sub && { biz }) })
       return mine()
     }
-    const n = this.stallOf(sub)
-    if (n === null) return tell('This opens once your stall is live.')
+    const n = this.stallOfBiz(biz, sub)
+    if (n === null || owners.get(n) !== sub) return tell('This opens once your stall is live.')
     if (m.do === 'ad') {
       const tier = AD_TIERS.find((t) => t.id === m.tier)
       if (!tier) return
@@ -204,23 +290,24 @@ export class Biz {
       if (this.h.coins(me.uid) < tier.coins) return tell(`A ${tier.label.toLowerCase()} ad is ${tier.coins} coins. Top up first.`)
       const now = Date.now()
       // A second ad of the same kind starts when the one running ends
-      const last = this.h.sql<{ until: number }>`SELECT MAX(until) AS until FROM ads WHERE sub = ${sub} AND tier = ${tier.id} AND status = 'on'`[0]?.until ?? 0
+      const last = this.h.sql<{ until: number }>`SELECT MAX(until) AS until FROM ads WHERE biz = ${biz} AND tier = ${tier.id} AND status = 'on'`[0]?.until ?? 0
       const from = Math.max(now, last)
-      const { id } = this.h.sql<{ id: number }>`INSERT INTO ads (sub, uid, tier, text, from_ts, until, status, ts) VALUES (${sub}, ${me.uid}, ${tier.id}, ${text}, ${from}, ${from + AD_MS}, 'on', ${now}) RETURNING id`[0]
+      const { id } = this.h.sql<{ id: number }>`INSERT INTO ads (sub, biz, uid, tier, text, from_ts, until, status, ts) VALUES (${sub}, ${biz}, ${me.uid}, ${tier.id}, ${text}, ${from}, ${from + AD_MS}, 'on', ${now}) RETURNING id`[0]
+      this.live.at = 0
       this.h.book(me.uid, -tier.coins, 'ad', String(id))
       tell(from > now ? 'Booked. It starts when your current ad ends.' : 'Your ad is on.')
       return this.h.all({ t: 'biz', ads: this.ads() })
     }
     if (m.do === 'decor') {
       if (!isDecor(m.id)) return
-      const has = this.h.sql`SELECT 1 AS x FROM decor WHERE sub = ${sub} AND item = ${m.id}`.length > 0
-      if (has) this.h.sql`UPDATE decor SET lit = ${m.on === false ? 0 : 1} WHERE sub = ${sub} AND item = ${m.id}`
+      const has = this.h.sql`SELECT 1 AS x FROM stall_decor WHERE biz = ${biz} AND item = ${m.id}`.length > 0
+      if (has) this.h.sql`UPDATE stall_decor SET lit = ${m.on === false ? 0 : 1} WHERE biz = ${biz} AND item = ${m.id}`
       else {
         if (m.on === false) return
         const price = DECOR[m.id].coins
         if (this.h.coins(me.uid) < price) return tell(`${DECOR[m.id].name} is ${price} coins. Top up first.`)
-        if (!this.h.book(me.uid, -price, 'decor', `${sub}:${m.id}`)) return
-        this.h.sql`INSERT INTO decor (sub, item, lit, ts) VALUES (${sub}, ${m.id}, 1, ${Date.now()})`
+        if (!this.h.book(me.uid, -price, 'decor', `${biz}:${m.id}`)) return
+        this.h.sql`INSERT INTO stall_decor (biz, sub, item, lit, ts) VALUES (${biz}, ${sub}, ${m.id}, 1, ${Date.now()})`
       }
       this.shown.decor = ''
       this.stallsChanged()
@@ -230,11 +317,11 @@ export class Biz {
 
   /** For the admin page. */
   overview() {
-    const reqs = this.h.sql<{ sub: string; uid: string; slot: number; paid: number; status: string; ts: number; name: string | null; email: string | null }>`SELECT r.sub, r.uid, r.slot, r.paid, r.status, r.ts, p.name, a.email FROM stall_requests r LEFT JOIN people p ON p.uid = r.uid LEFT JOIN accounts a ON a.sub = r.sub ORDER BY r.ts DESC LIMIT 200`
-    const ads = this.h.sql<{ id: number; sub: string; tier: string; text: string; from_ts: number; until: number }>`SELECT id, sub, tier, text, from_ts, until FROM ads WHERE status = 'on' AND until > ${Date.now()} ORDER BY from_ts LIMIT 200`
+    const reqs = this.h.sql<{ biz: string; sub: string; uid: string; slot: number; paid: number; status: string; ts: number; name: string | null; email: string | null }>`SELECT r.biz, r.sub, r.uid, r.slot, r.paid, r.status, r.ts, p.name, a.email FROM stall_reqs r LEFT JOIN people p ON p.uid = r.uid LEFT JOIN accounts a ON a.sub = r.sub ORDER BY r.ts DESC LIMIT 200`
+    const ads = this.h.sql<{ id: number; sub: string; biz: string; tier: string; text: string; from_ts: number; until: number; shows: number }>`SELECT id, sub, biz, tier, text, from_ts, until, shows FROM ads WHERE status = 'on' AND until > ${Date.now()} ORDER BY from_ts LIMIT 200`
     return {
       requests: reqs.map(({ uid: _, ...r }) => r),
-      ads: ads.map((a) => { const n = this.stallOf(a.sub); return { id: a.id, tier: a.tier, text: a.text, from: a.from_ts, until: a.until, stall: n === null ? null : n + 1 } }),
+      ads: ads.map((a) => { const n = this.stallOfBiz(a.biz, a.sub); return { id: a.id, tier: a.tier, text: a.text, from: a.from_ts, until: a.until, shows: a.shows, stall: n === null ? null : n + 1 } }),
       discord: this.discord(), donation: this.donation(), stats: this.stats(),
       gifts: this.h.sql`SELECT id, name, rupees, ref, status, ts, anon FROM donations ORDER BY (status = 'waiting') DESC, ts DESC LIMIT 100`,
       // Everyone whose gift was approved, biggest givers first. Admins see names even for anonymous gifts.
@@ -243,19 +330,20 @@ export class Biz {
   }
 
   /** Admin actions this file owns. Null when it is somebody else's. */
-  admin(body: { action?: string; id?: string | number; text?: string; on?: boolean; donation?: Partial<Donation> }): Response | null {
+  admin(body: { action?: string; id?: string | number; owner?: string; text?: string; on?: boolean; donation?: Partial<Donation> }): Response | null {
     const done = Response.json({ ok: true })
     const no = (error: string) => Response.json({ ok: false, error }, { status: 400 })
     switch (body.action) {
       case 'stallFee': {
-        // id is the owner's account; on: true marks the fee used by an approval, false gives it back
-        const sub = String(body.id ?? '')
-        const r = this.h.sql<{ uid: string; paid: number; ref: string; status: string }>`SELECT uid, paid, ref, status FROM stall_requests WHERE sub = ${sub}`[0]
+        // id is the business (or, for a fee paid before several stalls, the owner's account), with
+        // the owner's account as a fallback; on: true marks the fee used by an approval, false gives it back
+        const row = (k: string) => this.h.sql<{ biz: string; sub: string; uid: string; paid: number; ref: string; status: string }>`SELECT biz, sub, uid, paid, ref, status FROM stall_reqs WHERE biz = ${k}`[0]
+        const r = row(String(body.id ?? '')) ?? (body.owner ? row(String(body.owner)) : undefined)
         if (!r) return body.on === true ? done : no('this business has not paid a stall fee')
         if (r.status !== 'paid') return (body.on === true && r.status === 'used') || (body.on === false && r.status === 'refunded') ? done : no('that fee is already settled')
         if (body.on === false) this.h.book(r.uid, r.paid, 'stallBack', r.ref)
-        this.h.sql`UPDATE stall_requests SET status = ${body.on === false ? 'refunded' : 'used'} WHERE sub = ${sub}`
-        this.h.sendAll(r.uid, { t: 'biz', mine: this.mine(sub) })
+        this.h.sql`UPDATE stall_reqs SET status = ${body.on === false ? 'refunded' : 'used'} WHERE biz = ${r.biz}`
+        this.h.sendAll(r.uid, { t: 'biz', mine: this.mine(r.sub, r.biz) })
         this.h.notify('')
         return done
       }
@@ -268,6 +356,7 @@ export class Biz {
         const used = Math.max(0, Math.min(1, (Date.now() - r.from_ts) / AD_MS))
         const back = Math.round(-paid * (1 - used))
         if (back > 0) this.h.book(r.uid, back, 'adBack', String(id))
+        this.live.at = 0
         this.h.all({ t: 'biz', ads: this.ads() })
         return done
       }

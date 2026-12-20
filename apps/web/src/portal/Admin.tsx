@@ -18,7 +18,7 @@ interface Overview {
   topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string }[]
   biz?: {
     requests: Fee[]
-    ads: { id: number; tier: string; text: string; from: number; until: number; stall: number | null }[]
+    ads: { id: number; tier: string; text: string; from: number; until: number; shows?: number; stall: number | null }[]
     discord: string; donation: Donation; stats: FestStats
     /** Charity gifts players say they made, waiting ones first. */
     gifts?: { id: string; name: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number; anon?: number }[]
@@ -27,7 +27,7 @@ interface Overview {
   }
 }
 /** A stall fee paid in the game, by the business owner's account. */
-interface Fee { sub: string; slot: number; paid: number; status: 'paid' | 'used' | 'refunded'; ts: number; name: string | null; email: string | null }
+interface Fee { biz?: string; sub: string; slot: number; paid: number; status: 'paid' | 'used' | 'refunded'; ts: number; name: string | null; email: string | null }
 interface Person { wallet: string; name: string | null; email: string | null; seen: number | null; here: boolean; coins: number }
 type Act = (body: object, done?: string) => void
 
@@ -300,19 +300,21 @@ function Businesses({ o, act, reviews }: { o: Overview; act: Act; reviews: boole
   useEffect(() => { if (reviews) void run(load) }, [reviews, load])
   if (!sb || !o.supabase) return <section className="card"><h2>Businesses</h2><p>Supabase is not connected yet. The README says how.</p></section>
   if (!reviews) return <section className="card"><h2>Businesses</h2><p>To review businesses, sign out and sign in with your admin account instead of the key.</p></section>
-  const fees = new Map((o.biz?.requests ?? []).map((f) => [f.sub, f]))
+  // Keyed by business; a fee paid before one account could run several stalls is keyed by the owner
+  const fees = new Map((o.biz?.requests ?? []).map((f) => [f.biz ?? f.sub, f]))
+  const feeOf = (b: Business) => fees.get(b.id) ?? fees.get(b.owner)
   const review = (b: Full, status: string, stall: number | null, text: string) => void run(async () => {
     const r = await sb!.rpc('review_business', { business_id: b.id, new_status: status, new_stall: stall, new_note: text })
     if (r.error) throw new Error(r.error.code === '23505' ? `Stall ${stall} is already taken.` : r.error.code === '23514' ? `Stall ${stall} is over the limit the database still has. Run the newest migration in supabase/migrations, see docs/supabase.md.` : r.error.message)
     await load()
     // An approval uses the stall fee up; turning a request down gives it back
-    const fee = fees.get(b.owner)
-    if (fee?.status === 'paid' && status === 'approved' && stall) act({ action: 'stallFee', id: b.owner, on: true })
-    if (fee?.status === 'paid' && status === 'rejected') act({ action: 'stallFee', id: b.owner, on: false })
+    const fee = feeOf(b)
+    if (fee?.status === 'paid' && status === 'approved' && stall) act({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: true })
+    if (fee?.status === 'paid' && status === 'rejected') act({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: false })
     act({ action: 'refreshStalls' }, `${b.name} is updated.`)
   })
   const taken = new Set(list?.map((b) => b.stall))
-  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My stall app.</p></section>}<div className="cols">{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} fee={fees.get(b.owner)} taken={taken} review={review} />)}</div></>
+  return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My stall app.</p></section>}<div className="cols">{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} fee={feeOf(b)} taken={taken} review={review} />)}</div></>
 }
 function Review({ b, fee, taken, review }: { b: Full; fee?: Fee; taken: Set<number | null | undefined>; review: (b: Full, status: string, stall: number | null, note: string) => void }) {
   const [stall, setStall] = useState(b.stall ? String(b.stall) : fee?.status === 'paid' && !taken.has(fee.slot) ? String(fee.slot) : '')
@@ -370,12 +372,12 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
       <section className="card">
         <h2>Ads running</h2>
         {!b.ads.length && <p className="small">None right now. Businesses buy them in My stall.</p>}
-        <ul className="list">{b.ads.map((a) => <li key={a.id}><div><b>Stall {a.stall ?? '?'}, {AD_TIERS.find((t) => t.id === a.tier)?.label ?? a.tier}</b><small>{a.text || 'Name and logo only'}</small><small>{when(a.from)} to {when(a.until)}</small></div><Sure label="Take down" ask="Tap to take down and refund the rest" onClick={() => act({ action: 'removeAd', id: a.id }, 'Ad taken down, unused hours refunded.')} /></li>)}</ul>
+        <ul className="list">{b.ads.map((a) => <li key={a.id}><div><b>Stall {a.stall ?? '?'}, {AD_TIERS.find((t) => t.id === a.tier)?.label ?? a.tier}</b><small>{a.text || 'Name and logo only'}</small><small>{when(a.from)} to {when(a.until)}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} times` : ''}</small></div><Sure label="Take down" ask="Tap to take down and refund the rest" onClick={() => act({ action: 'removeAd', id: a.id }, 'Ad taken down, unused hours refunded.')} /></li>)}</ul>
       </section>
       <section className="card">
         <h2>Stall fees</h2>
         {!b.requests.length && <p className="small">Nobody has paid one yet.</p>}
-        <ul className="list">{b.requests.map((f) => <li key={f.sub}><div><b>{f.name ?? 'Unknown'}, stall {f.slot}</b><small>{f.email ?? f.sub}</small><small>{f.paid} coins, {f.status === 'paid' ? 'waiting for review' : f.status === 'used' ? 'approved' : 'refunded'}, {when(f.ts)}</small></div>{f.status === 'paid' && <Sure label="Refund" ask="Tap to give the coins back" onClick={() => act({ action: 'stallFee', id: f.sub, on: false }, 'Fee refunded.')} />}</li>)}</ul>
+        <ul className="list">{b.requests.map((f) => <li key={f.biz ?? f.sub}><div><b>{f.name ?? 'Unknown'}, stall {f.slot}</b><small>{f.email ?? f.sub}</small><small>{f.paid} coins, {f.status === 'paid' ? 'waiting for review' : f.status === 'used' ? 'approved' : 'refunded'}, {when(f.ts)}</small></div>{f.status === 'paid' && <Sure label="Refund" ask="Tap to give the coins back" onClick={() => act({ action: 'stallFee', id: f.biz ?? f.sub, on: false }, 'Fee refunded.')} />}</li>)}</ul>
       </section>
     </div>
   )

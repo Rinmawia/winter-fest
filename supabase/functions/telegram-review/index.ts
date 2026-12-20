@@ -27,7 +27,10 @@ Deno.serve(async (req) => {
 
   if (body.action === 'lookup') {
     if (!body.owner || !uuid.test(body.owner)) return json({ error: 'Invalid business owner.' }, 400)
-    const { data: business, error } = await db.from('businesses').select('id, owner, name, status, stall').eq('owner', body.owner).maybeSingle()
+    // One owner can run several businesses: the one named, or else their newest pending one
+    let q = db.from('businesses').select('id, owner, name, status, stall').eq('owner', body.owner)
+    q = body.businessId && uuid.test(body.businessId) ? q.eq('id', body.businessId) : q.eq('status', 'pending').order('created_at', { ascending: false })
+    const { data: business, error } = await q.limit(1).maybeSingle()
     if (error) return json({ error: 'Could not load the business profile.' }, 500)
     if (!business) return json({ business: null, availableStalls: [] })
     const { data: allocated, error: slotsError } = await db.from('businesses').select('stall').not('stall', 'is', null).neq('id', business.id)

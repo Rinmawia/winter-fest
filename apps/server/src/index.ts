@@ -262,15 +262,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       ]]))
     } else if (text && action?.kind === 'topup') this.ctx.waitUntil(telegram(this.env, text))
     else if (text && action?.kind === 'stall' && telegramApprovalsOn(this.env)) {
-      this.ctx.waitUntil(this.telegramStall(text, action.owner, action.slot))
+      this.ctx.waitUntil(this.telegramStall(text, action.owner, action.slot, action.biz))
     } else if (text) this.ctx.waitUntil(telegram(this.env, text))
     const counts = this.waiting()
     const short = text.split('\n')[0]
     for (const p of this.players.values()) if (p.admin) this.sendTo(p.id, { t: 'adminAlert', ...(short && { text: short }), ...counts })
   }
   /** Adds secure business-review buttons after asking the scoped Supabase function for the pending profile. */
-  async telegramStall(text: string, owner: string, requestedSlot: number) {
-    const info = await this.telegramReview({ action: 'lookup', owner }).catch((e) => { console.error('Telegram stall lookup failed', e); return null })
+  async telegramStall(text: string, owner: string, requestedSlot: number, biz?: string) {
+    const info = await this.telegramReview({ action: 'lookup', owner, ...(biz && { businessId: biz }) }).catch((e) => { console.error('Telegram stall lookup failed', e); return null })
     const business = info?.business as { id?: string; name?: string; status?: string } | null | undefined
     if (!info || !business?.id || business.status !== 'pending') {
       await telegram(this.env, `${text}\nNo pending business profile was found. Review the shop in Admin → Shops.`)
@@ -349,14 +349,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const approved = business[1] === 'approve'
       const slot = approved ? Number(business[3]) : null
       const reviewed = await this.telegramReview({ action: 'review', businessId: business[2], status: approved ? 'approved' : 'rejected', stall: slot, reviewerTelegramId: user }).catch((e) => { console.error('Telegram business review failed', e); return null })
-      const record = reviewed?.business as { owner?: string; status?: string; stall?: number | null; name?: string } | undefined
+      const record = reviewed?.business as { id?: string; owner?: string; status?: string; stall?: number | null; name?: string } | undefined
       const expected = approved ? 'approved' : 'rejected'
       if (!record?.owner || record.status !== expected) {
         message = typeof reviewed?.error === 'string' ? String(reviewed.error) : 'Could not review this shop. It may already have been handled.'
         const lower = message.toLowerCase()
         clearButtons = Boolean(reviewed && !lower.includes('taken') && !lower.includes('temporarily') && !lower.includes('could not'))
       } else {
-        const feeResponse = this.biz.admin({ action: 'stallFee', id: record.owner, on: approved })
+        const feeResponse = this.biz.admin({ action: 'stallFee', id: record.id ?? record.owner, owner: record.owner, on: approved })
         const feeResult = feeResponse ? await feeResponse.json().catch(() => null) as { ok?: boolean; error?: string } | null : null
         if (!feeResult?.ok) {
           clearButtons = false

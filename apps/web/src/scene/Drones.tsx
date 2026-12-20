@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS } from '@winter-fest/shared'
+import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS, droneSlot } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useBiz } from '../lib/biz.ts'
@@ -189,10 +189,9 @@ export function currentFrame(now: number): { key: string; frame: Frame; voice?: 
   const stalls = get().stalls
   const pro = useBiz.getState().ads.filter((a) => a.tier === 'pro' && now >= a.from && now < a.until && AD_TIERS.some((t) => t.id === a.tier && t.drones))
     .map((a) => ({ a, s: stalls.find((x) => x.n === a.n) })).filter((x) => x.s)
-  const all = DRONE_SEQUENCE.length + pro.length
-  const i = Math.floor(now / DRONE_FRAME_MS) % all
-  if (i < DRONE_SEQUENCE.length) return { key: `p${i}`, frame: DRONE_SEQUENCE[i] }
-  const { a, s } = pro[i - DRONE_SEQUENCE.length]
+  const slot = droneSlot(now, DRONE_FRAME_MS, DRONE_SEQUENCE.length, pro.length)
+  if ('show' in slot) return { key: `p${slot.show}`, frame: DRONE_SEQUENCE[slot.show] }
+  const { a, s } = pro[slot.ad]
   const color = s!.color
   const text = a.text ? `${s!.name}. ${a.text}` : s!.name
   const img = s!.logo ? pic(s!.logo) : null

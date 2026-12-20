@@ -17,17 +17,18 @@ export default function Shop({ slot }: { slot?: number }) {
 }
 
 const TABS = ['Profile', 'Products', 'Stall and ads'] as const
+/** One account can run several businesses, each with its own profile, products and stall. */
 function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: number }) {
-  const [biz, setBiz] = useState<Business | null | undefined>()
+  const [list, setList] = useState<Business[] | undefined>()
   const [error, setError] = useState('')
+  const [picked, setPicked] = useState<string | null>(null)
   const load = useCallback(async () => {
-    const r = await sb!.from('businesses').select('*').eq('owner', uid).maybeSingle()
+    const r = await sb!.from('businesses').select('*').eq('owner', uid).order('created_at')
     if (r.error) setError(r.error.message)
-    else { setError(''); setBiz(r.data as Business | null) }
+    else { setError(''); setList(r.data as Business[]) }
   }, [uid])
   useEffect(() => void load(), [load])
   const [boss, setBoss] = useState(false)
-  const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall and ads' : 'Profile')
   useEffect(() => {
     void sb!.rpc('is_admin').then((r) => {
       if (r.data !== true) return
@@ -38,16 +39,39 @@ function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: nu
   }, [])
   const out = <button className="btn" onClick={() => void sb!.auth.signOut()}>Sign out</button>
   if (error) return <><p className="note bad" role="alert">Your profile could not load: {error}</p><button className="btn" onClick={() => void load()}>Try again</button>{out}</>
-  if (biz === undefined) return <p>Loading…</p>
+  if (list === undefined) return <p>Loading…</p>
+  // Walking up to a free stall opens a business that has no stall yet, or a new one
+  const wanted = picked ?? (slot ? (list.find((b) => !(b.status === 'approved' && b.stall))?.id ?? 'new') : (list[0]?.id ?? 'new'))
+  const biz = list.find((b) => b.id === wanted) ?? null
+  const saved = (b: Business) => {
+    setList((l) => (l?.some((x) => x.id === b.id) ? l.map((x) => (x.id === b.id ? b : x)) : [...(l ?? []), b]))
+    setPicked(b.id)
+  }
   return (
     <>
       {boss && <button className="btn primary" onClick={() => set({ modal: { k: 'admin' }, phone: null })}>Open Admin</button>}
-      {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={TABS} tab={tab} pick={setTab} /></> : <p>Tell us about your business. You can change all of this later.{slot ? ` Once you are registered, ask for stall ${slot} in Stall and ads.` : ''}</p>}
+      {list.length > 0 && (
+        <div className="biz-pick" role="group" aria-label="Your businesses">
+          {list.map((b) => <button key={b.id} type="button" aria-pressed={b.id === biz?.id} onClick={() => setPicked(b.id)}><b>{b.name}</b><small>{b.status === 'approved' && b.stall ? `Stall ${b.stall}` : b.status === 'approved' ? 'Approved' : b.status === 'pending' ? 'In review' : b.status === 'rejected' ? 'Not accepted' : 'Suspended'}</small></button>)}
+          <button type="button" aria-pressed={!biz} onClick={() => setPicked('new')}><b>+ Add a business</b><small>Another stall</small></button>
+        </div>
+      )}
+      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} uid={uid} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} />
+      {out}
+    </>
+  )
+}
+
+function OneBusiness({ biz, first, uid, email, slot, saved }: { biz: Business | null; first: boolean; uid: string; email: string; slot?: number; saved: (b: Business) => void }) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall and ads' : 'Profile')
+  return (
+    <>
+      {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={TABS} tab={tab} pick={setTab} /></>
+        : <p>{first ? 'Tell us about your business. You can change all of this later.' : 'Add another business. It gets its own profile, products and stall, and is reviewed on its own.'}{slot ? ` Once you are registered, ask for stall ${slot} in Stall and ads.` : ''}</p>}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
-      <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { const fresh = !biz; setBiz(b); if (fresh) setTab('Stall and ads') }} /></div>
+      <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall and ads') }} /></div>
       {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} />}
       {biz && tab === 'Stall and ads' && <StallTab b={biz} slot={slot} />}
-      {out}
     </>
   )
 }
@@ -231,12 +255,13 @@ const left = (until: number) => { const h = Math.max(0, (until - Date.now()) / 3
 function StallTab({ b, slot }: { b: Business; slot?: number }) {
   const mine = useBiz((s) => s.mine)
   const account = useStore((s) => s.account)
-  useEffect(() => { if (account) sendBiz({ do: 'mine' }) }, [account, b.status, b.stall])
+  useEffect(() => { if (account) sendBiz({ do: 'mine', biz: b.id }) }, [account, b.id, b.status, b.stall])
   if (!account) return <section className="card"><p>Connecting your ID to the fest. If this does not go away, reload the page.</p></section>
-  if (!mine) return <p>Loading…</p>
+  // Only what the server said about this business
+  if (mine?.biz !== b.id) return <p>Loading…</p>
   const live = b.status === 'approved' && b.stall ? b.stall : null
   if (!live) return <Request b={b} slot={slot} />
-  return <><Ads stall={live} /><Decorations /></>
+  return <><Ads stall={live} biz={b.id} /><Decorations biz={b.id} /></>
 }
 
 function Request({ b, slot }: { b: Business; slot?: number }) {
@@ -253,7 +278,7 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
   const go = () => {
     if (!paid && !sure) return setSure(true)
     setSure(false)
-    sendBiz({ do: 'request', slot: pick })
+    sendBiz({ do: 'request', slot: pick, biz: b.id })
   }
   return (
     <section className="card">
@@ -275,7 +300,7 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
   )
 }
 
-function Ads({ stall }: { stall: number }) {
+function Ads({ stall, biz }: { stall: number; biz: string }) {
   // Select the stored list and filter outside: a selector that builds a new array every time makes
   // zustand 5 re-render forever, which crashed this tab
   const all = useBiz((s) => s.ads)
@@ -289,23 +314,23 @@ function Ads({ stall }: { stall: number }) {
     if (coins < t.coins) return set({ modal: { k: 'coins' } })
     if (!sure) return setSure(true)
     setSure(false)
-    sendBiz({ do: 'ad', tier, text })
+    sendBiz({ do: 'ad', tier, text, biz })
     setText('')
   }
   return (
     <section className="card">
       <h2>Run an ad</h2>
-      <p className="small">An ad runs for {AD_MS / 3_600_000} hours with your logo, name and a short line. It takes turns with other ads in between the camera and super chats.</p>
+      <p className="small">An ad runs for {AD_MS / 3_600_000} hours with your logo, name and a short line. It takes turns with other ads in between the camera and super chats, and you get a note in the game each time it comes on.</p>
       <div className="tiers">{AD_TIERS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === tier} onClick={() => { setTier(x.id); setSure(false) }}><b>{x.label}</b><span>{x.where}</span><span>{x.coins} coins a day</span></button>)}</div>
       <label className="field"><span>Line under your name<i> optional</i></span><input value={text} maxLength={AD_TEXT_MAX} placeholder="Hot momos, 10% off tonight" onChange={(e) => { setText(e.target.value); setSure(false) }} /></label>
       <button className="btn primary" onClick={buy}>{coins < t.coins ? `Top up: ${t.coins} coins needed` : sure ? `Pay ${t.coins} coins?` : `Run a ${t.label.toLowerCase()} ad for ${t.coins} coins`}</button>
-      {ads.length > 0 && <ul className="list">{ads.map((a) => <li key={a.id}><div><b>{AD_TIERS.find((x) => x.id === a.tier)?.label} ad</b><small>{a.text || 'Name and logo'}</small><small>{a.from > Date.now() ? `Starts ${new Date(a.from).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : left(a.until)}</small></div></li>)}</ul>}
+      {ads.length > 0 && <ul className="list">{ads.map((a) => <li key={a.id}><div><b>{AD_TIERS.find((x) => x.id === a.tier)?.label} ad</b><small>{a.text || 'Name and logo'}</small><small>{a.from > Date.now() ? `Starts ${new Date(a.from).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : left(a.until)}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} ${a.shows === 1 ? 'time' : 'times'}` : ''}</small></div></li>)}</ul>}
     </section>
   )
 }
 
 const NONE: Record<string, boolean> = {}
-function Decorations() {
+function Decorations({ biz }: { biz: string }) {
   const owned = useBiz((s) => s.mine?.decor) ?? NONE
   const coins = useStore((s) => s.coins)
   const [sure, setSure] = useState<string | null>(null)
@@ -318,8 +343,8 @@ function Decorations() {
         const has = id in owned
         return (
           <li key={id}><div><b>{d.name}</b><small>{d.hint}</small></div>
-            {has ? <button className={owned[id] ? 'btn primary' : 'btn'} onClick={() => sendBiz({ do: 'decor', id, on: !owned[id] })}>{owned[id] ? 'On' : 'Off'}</button>
-              : <button className={sure === id ? 'btn primary' : 'btn'} onClick={() => { if (coins < d.coins) return set({ modal: { k: 'coins' } }); if (sure !== id) return setSure(id); setSure(null); sendBiz({ do: 'decor', id }) }}>{sure === id ? `Buy for ${d.coins}?` : `${d.coins} coins`}</button>}
+            {has ? <button className={owned[id] ? 'btn primary' : 'btn'} onClick={() => sendBiz({ do: 'decor', id, on: !owned[id], biz })}>{owned[id] ? 'On' : 'Off'}</button>
+              : <button className={sure === id ? 'btn primary' : 'btn'} onClick={() => { if (coins < d.coins) return set({ modal: { k: 'coins' } }); if (sure !== id) return setSure(id); setSure(null); sendBiz({ do: 'decor', id, biz }) }}>{sure === id ? `Buy for ${d.coins}?` : `${d.coins} coins`}</button>}
           </li>
         )
       })}</ul>

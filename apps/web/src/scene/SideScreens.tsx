@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_CONTACT, AD_HEADLINE, AD_SLOT_MS, type Ad, type Donation, SIDE_SCREEN, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
+import { AD_CONTACT, AD_HEADLINE, type Ad, camAd, screenAd, type Donation, SIDE_SCREEN, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { serverNow } from '../lib/runtime.ts'
@@ -27,9 +27,8 @@ function adNow(now: number, cam: boolean): { ad: Ad; s: StallInfo } | null {
   const stalls = get().stalls
   const ads = useBiz.getState().ads.filter((a) => now >= a.from && now < a.until).map((ad) => ({ ad, s: stalls.find((x) => x.n === ad.n)! })).filter((x) => x.s)
   if (!ads.length) return null
-  if (cam) return now % 60_000 < 10_000 ? ads[Math.floor(now / 60_000) % ads.length] : null
-  const i = Math.floor(now / AD_SLOT_MS) % (ads.length + 1)
-  return i < ads.length ? ads[i] : null
+  const i = cam ? camAd(now, ads.length) : screenAd(now, ads.length)
+  return i === null ? null : ads[i]
 }
 const W = 960
 const H = 540
