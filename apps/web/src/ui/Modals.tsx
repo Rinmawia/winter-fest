@@ -374,6 +374,7 @@ function BlastBoard({ top }: { top: { name: string; score: number }[] }) {
   const ss = String(Math.floor(left / 1000) % 60).padStart(2, '0')
   return (
     <>
+      <p className="blast-prize"><Icon n="sky" size={18} />Win {BLAST.prize} coins: the top score each hour takes the prize!</p>
       <h3>Hourly challenge</h3>
       <p className="hint">Top score this hour wins <b>{BLAST.prize} coins</b>. Ends in <b>{mm}:{ss}</b>, then the board resets.</p>
       <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet this hour. Be first!</li>}</ol>

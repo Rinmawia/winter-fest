@@ -9,7 +9,7 @@ const hue = (id: string) => HUES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0
 
 export function ChatLineView({ l }: { l: ChatLine }) {
   const myId = useStore((s) => s.myId)
-  if (l.system) return <li className="sys">{l.text}</li>
+  if (l.system) return <li className={l.tone ? `sys tone tone-${l.tone}` : 'sys'}>{l.text}</li>
   const mine = l.id === myId
   return <li className={l.to ? 'dm' : undefined}><b style={{ color: hue(l.id) }}>{mine && l.to ? 'You' : l.name}</b> {l.text}</li>
 }

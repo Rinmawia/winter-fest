@@ -288,7 +288,7 @@ export class Biz {
           const next = { ...d, raised: d.raised + g.rupees, donors: d.donors + 1 }
           this.h.put('donation', JSON.stringify(next))
           this.h.all({ t: 'biz', donation: next })
-          this.h.all({ t: 'announce', text: g.anon ? `Someone donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` : `${g.name} donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` })
+          this.h.all({ t: 'announce', kind: 'charity', cam: 'charity', text: g.anon ? `Someone donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` : `${g.name} donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` })
         }
         this.h.sendAll(g.uid, { t: 'biz', donations: this.donations(g.uid) })
         this.h.notify('')

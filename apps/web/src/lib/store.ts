@@ -1,11 +1,11 @@
 import {
-  type BoothPod, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot,
+  type AnnounceKind, type BoothPod, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
 import { GFX, type Quality, type Level, detect } from './gfx.ts'
 
-export interface ChatLine { key: number; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string; system?: boolean }
+export interface ChatLine { key: number; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string; system?: boolean; tone?: AnnounceKind }
 export type Modal =
   | { k: 'player'; id: string }
   | { k: 'stall'; n: number }
@@ -117,7 +117,7 @@ interface State {
   /** The avatar each stall's owner keeps, by stall index, when they have a game account. */
   stallOwners: Record<number, StallOwner>
   /** A message from the organisers. */
-  announce: { key: number; text: string } | null
+  announce: { key: number; text: string; kind?: AnnounceKind } | null
   coins: number
   /** Short id support can look a wallet up by. */
   wallet: string
@@ -248,9 +248,9 @@ export function toast(text: string) {
   set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), { key: k, text }].slice(-3) }))
   setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.key !== k) })), 4200)
 }
-export function announce(text: string) {
+export function announce(text: string, kind?: AnnounceKind) {
   const k = nextKey()
-  set({ announce: { key: k, text } })
+  set({ announce: { key: k, text, kind } })
   setTimeout(() => set((s) => (s.announce?.key === k ? { announce: null } : {})), 12_000)
 }
 /** Near the edges, so you can still see who is shooting. */

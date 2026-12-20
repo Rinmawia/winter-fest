@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -72,14 +72,20 @@ const LIMITS = {
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
 const FEST_PROMO_MS = 15 * 60_000
-const FEST_PROMOS = [
-  'Take a break and explore the carnival—play a game and win rewards!',
-  'Try a game around the fest for a chance to win rewards. Block Blast has a new hourly challenge!',
-  'Visit Spin the Wheel at the carnival and try your luck at winning a prize!',
-  'Stop by the Store area to claim free items, then visit the rewards tent for daily coins and more ways to earn!',
-  'Visit the charity booth if you would like to support a good cause.',
-  'Take a stroll through Market Street and visit the stalls to see what is on offer.',
-] as const
+/** Every 15 minutes the next one goes out. Ones with a `cam` send the stage cam there while they are up. */
+const FEST_PROMOS: { text: string; kind: AnnounceKind; cam?: CamSpot }[] = [
+  { kind: 'ride', cam: 'zip', text: 'Fly the zip line in Ngei Ngei Park! Take the glass elevator up the tower and ride the cable all the way to the stage.' },
+  { kind: 'fest', text: 'Take a break and explore the carnival. Play a game and win rewards!' },
+  { kind: 'ride', cam: 'coaster', text: 'The roller coaster is running at the carnival. Grab a seat at the station and hold on tight!' },
+  { kind: 'game', text: 'Try a game around the fest for a chance to win rewards. Block Blast has a new hourly challenge!' },
+  { kind: 'ride', cam: 'ferris', text: 'The ferris wheel is turning at the carnival. Ride it for the best view of the whole fest!' },
+  { kind: 'fest', text: 'Visit Spin the Wheel at the carnival and try your luck at winning a prize!' },
+  { kind: 'game', cam: 'carnival', text: 'Carnival games are open: Ring Toss, Duck Shoot, Balloon Pop and High Striker. Win prizes to take home!' },
+  { kind: 'fest', text: 'Stop by the Store area to claim free items, then visit the rewards tent for daily coins and more ways to earn!' },
+  { kind: 'charity', cam: 'charity', text: 'Visit the charity booth in the photobooth if you would like to support a good cause.' },
+  { kind: 'ride', cam: 'carousel', text: 'Hop on the carousel at the carnival for a gentle spin.' },
+  { kind: 'fest', text: 'Take a stroll through Market Street and visit the stalls to see what is on offer.' },
+]
 /** A place kept for someone who was sent to a shard and has not said hello yet. */
 const HELD_MS = 10_000
 const ASK_TTL = 20_000
@@ -309,7 +315,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         await reply('Usage: /announce <message>')
         return Response.json({ ok: true })
       }
-      this.all({ t: 'announce', text })
+      this.all({ t: 'announce', text, kind: 'admin' })
       await reply('Announcement sent to everyone in the fest.')
       return Response.json({ ok: true })
     }
@@ -488,7 +494,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   stepFestPromo() {
     const now = Date.now()
     if (now - this.promoAt < FEST_PROMO_MS) return
-    this.all({ t: 'announce', text: FEST_PROMOS[this.promoIndex % FEST_PROMOS.length] })
+    const promo = FEST_PROMOS[this.promoIndex % FEST_PROMOS.length]
+    this.all({ t: 'announce', ...promo })
     this.promoAt = now
     this.promoIndex = (this.promoIndex + 1) % FEST_PROMOS.length
     this.put('festPromoAt', String(this.promoAt))
@@ -1142,7 +1149,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!lobbyReady(l)) l.startAt = 0
     if (!l.host) {
       l.host = me.id
-      this.all({ t: 'announce', text: `${me.name} is hosting a ${POD_NAMES[pod]} Gel Blaster match. Pick a side at the pods by the arcade.` })
+      this.all({ t: 'announce', kind: 'invite', text: `${me.name} is hosting a ${POD_NAMES[pod]} Gel Blaster match. Pick a side at the pods by the arcade.` })
     }
     // A full pod starts by itself
     if (!l.startAt && l.sides.every((s) => s.length >= POD_SIZES[pod])) l.startAt = Date.now() + WAR.fullMs
@@ -1159,7 +1166,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (l.host === id) {
       const name = this.players.get(id)?.name ?? 'The host'
       const next = lobbyCrew(l)[0] ?? ''
-      this.all({ t: 'announce', text: `${name} forfeited the ${POD_NAMES[at.pod]} Gel Blaster match before it started.${next ? ` ${this.players.get(next)?.name ?? 'Someone'} hosts it now.` : ''}` })
+      this.all({ t: 'announce', kind: 'game', text: `${name} forfeited the ${POD_NAMES[at.pod]} Gel Blaster match before it started.${next ? ` ${this.players.get(next)?.name ?? 'Someone'} hosts it now.` : ''}` })
       l.host = next
       l.startAt = 0
     }
@@ -1267,7 +1274,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     Object.assign(w, { phase: 'play', n: ++this.warCount, pod, host: l.host, map, teams, score: [0, 0], round: 0, tally: Object.fromEntries(teams.flat().map((id) => [id, 0])) })
     for (const id of teams.flat()) this.unlink(id)
     this.newRound(now)
-    this.all({ t: 'announce', text: `Gel Blaster match ${w.n} (${POD_NAMES[pod]}) is on, on ${ARENA_MAPS[map].name}. First team to ${WAR.rounds} rounds wins.` })
+    this.all({ t: 'announce', kind: 'game', text: `Gel Blaster match ${w.n} (${POD_NAMES[pod]}) is on, on ${ARENA_MAPS[map].name}. First team to ${WAR.rounds} rounds wins.` })
     this.tellWar()
   }
   /** The match is over: coins, and the winner and MVP in the chat. */
@@ -1280,7 +1287,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.keepWarTop(win, mvp)
     const mvpLine = mvp ? ` MVP: ${this.players.get(mvp)?.name ?? 'a player who left'} with ${w.tally[mvp]} splat${w.tally[mvp] === 1 ? '' : 's'}.` : ''
     const [a, b] = w.score
-    this.all({ t: 'announce', text: forfeit ? `${SIDE_NAMES[win]} won Gel Blaster match ${w.n}: the other team left.${mvpLine}` : `${SIDE_NAMES[win]} won Gel Blaster match ${w.n} (${POD_NAMES[w.pod]}), ${Math.max(a, b)} rounds to ${Math.min(a, b)} on ${ARENA_MAPS[w.map].name}.${mvpLine}` })
+    this.all({ t: 'announce', kind: 'game', text: forfeit ? `${SIDE_NAMES[win]} won Gel Blaster match ${w.n}: the other team left.${mvpLine}` : `${SIDE_NAMES[win]} won Gel Blaster match ${w.n} (${POD_NAMES[w.pod]}), ${Math.max(a, b)} rounds to ${Math.min(a, b)} on ${ARENA_MAPS[w.map].name}.${mvpLine}` })
     Object.assign(w, { phase: 'over', at: Date.now() + WAR.overMs, roundWin: win })
   }
   /** The top scorers of Gel Blaster War: most splats all time, then most wins. */
@@ -1410,7 +1417,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
           }
           this.sql`INSERT INTO blast_winners (hour, uid, name, score, streak) VALUES (${h}, ${best.uid}, ${best.name}, ${best.score}, ${streak})`
           this.book(best.uid, BLAST.prize, 'blast', `blast:${h}`)
-          this.all({ t: 'announce', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and received ${BLAST.prize} coins.${streak > 1 ? ` That is ${streak} hours in a row!` : ''}` })
+          this.all({ t: 'announce', kind: 'game', text: `${best.name} won the Block Blast hourly challenge with ${best.score} points and received ${BLAST.prize} coins.${streak > 1 ? ` That is ${streak} hours in a row!` : ''}` })
         }
         this.sql`DELETE FROM blast_hour WHERE hour = ${h}`
       }
@@ -1425,10 +1432,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const left = BLAST.endOf(hour) - Date.now()
     const minutes = Math.ceil(left / 60_000)
     if (minutes > 0 && minutes <= 10) this.announceBlast(hour, '10min', `${minutes} minute${minutes === 1 ? '' : 's'} remain in this Block Blast challenge! The top score wins ${BLAST.prize} coins.`)
+    // The board every 15 minutes, at a quarter, half and three quarters past
+    const into = 60 - minutes
+    const quarter = into >= 45 ? 45 : into >= 30 ? 30 : into >= 15 ? 15 : 0
+    if (quarter && minutes > 0 && !this.sql`SELECT 1 AS x FROM blast_announcements WHERE hour = ${hour} AND kind = ${`q${quarter}`}`.length) {
+      const top = this.sql<{ name: string; score: number }>`SELECT name, score FROM blast_hour WHERE hour = ${hour} ORDER BY score DESC, ts ASC LIMIT 3`
+      this.announceBlast(hour, `q${quarter}`, top.length
+        ? `Block Blast leaderboard with ${minutes} minutes to go: ${top.map((t, i) => `${i + 1}. ${t.name} ${t.score}`).join(', ')}. The top score this hour wins ${BLAST.prize} coins!`
+        : `Nobody has played Block Blast this hour yet. Set the first score at the arcade and win ${BLAST.prize} coins!`)
+    }
   }
-  announceBlast(hour: number, kind: 'start' | '10min', text: string) {
+  announceBlast(hour: number, kind: string, text: string) {
     if (this.sql`INSERT INTO blast_announcements (hour, kind) VALUES (${hour}, ${kind}) ON CONFLICT DO NOTHING RETURNING hour`.length) {
-      this.all({ t: 'announce', text })
+      this.all({ t: 'announce', text, kind: 'game' })
     }
   }
   score(me: Player, game: GameId, score: number, final = false) {
@@ -1454,7 +1470,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const last = Number(this.kv('blastLeadAt')) || 0
         if (now - last >= 90_000) {
           this.put('blastLeadAt', String(now))
-          this.all({ t: 'announce', text: `${me.name} just overtook ${previousLeader.name} in Block Blast with ${score} points!` })
+          this.all({ t: 'announce', kind: 'game', text: `${me.name} just overtook ${previousLeader.name} in Block Blast with ${score} points!` })
         }
       }
       return
@@ -2010,12 +2026,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'announce': {
         const text = cleanAndCensor(String(body.text ?? ''), CHAT_MAX)
         if (!text) return no('write a message first')
-        this.all({ t: 'announce', text })
+        this.all({ t: 'announce', text, kind: 'admin' })
         return done
       }
       case 'chat':
         this.put('chatOff', body.on === false ? '1' : null)
-        this.all({ t: 'announce', text: body.on === false ? 'Public chat is paused.' : 'Public chat is back.' })
+        this.all({ t: 'announce', kind: 'admin', text: body.on === false ? 'Public chat is paused.' : 'Public chat is back.' })
         return done
       case 'kick':
       case 'ban':

@@ -7,7 +7,7 @@ import { KISS_MS, backInside, fought, hopOff, myLoadout, playEmote, syncHands, w
 import { blip, burstAt } from './audio.ts'
 import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
-import { addEnt, balls, byNumber, dropEnt, ents, heard, me, syncClock } from './runtime.ts'
+import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { spun, won } from './fun.ts'
 import { adminHello, gotAdminAlert, gotBiz } from './biz.ts'
@@ -171,8 +171,9 @@ function handle(m: ServerMsg) {
       return
     case 'announce':
       blip('ping')
-      announce(m.text)
-      addLine({ id: '', name: '', text: m.text, system: true })
+      announce(m.text, m.kind)
+      addLine({ id: '', name: '', text: m.text, system: true, tone: m.kind ?? 'fest' })
+      if (m.cam) Object.assign(camFocus, { spot: m.cam, until: serverNow() + 21_000 })
       return
     case 'join': {
       const { info, p } = fromEntry(m.p)

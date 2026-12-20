@@ -386,7 +386,9 @@ export function Arcade() {
       {GAMES.map((g, i) => (
         <group key={g.id}>
           <group position={[CABINETS[i].x, 0, CABINETS[i].z]} rotation-y={Math.PI}><Sign text={g.name} w={1.3} h={0.95} bg="#0a1420" fg={g.color} at={[0, 1.65, 0.21]} /></group>
-          <Board game={i} at={[CABINETS[i].x, 4.2, ARCADE.z1 - 0.45]} />
+          {/* Block Blast's board sits a little lower to make room for its prize banner under the roof */}
+          <Board game={i} at={[CABINETS[i].x, g.id === BLAST.game ? 4 : 4.2, ARCADE.z1 - 0.45]} />
+          {g.id === BLAST.game && <Sign text={`Top score each hour wins ${BLAST.prize} coins!`} w={4.4} h={0.48} bg="#ffd166" fg="#1d1638" at={[CABINETS[i].x, 5.72, ARCADE.z1 - 0.44]} ry={Math.PI} />}
         </group>
       ))}
       <WarBoard />

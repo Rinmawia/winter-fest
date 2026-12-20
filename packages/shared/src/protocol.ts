@@ -99,6 +99,10 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 export const RICH_MAX = 200
 export const PROTOCOL = 7
 
+/** What a server announcement is about, so chat and the banner can colour it. */
+export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin'
+/** Places the stage cam cuts to while an announcement about them is up. */
+export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity'
 export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
@@ -255,7 +259,8 @@ export type ServerMsg =
   | { t: 'stalls'; stalls: StallInfo[]; stallOwners?: Record<number, StallOwner> }
   /** A moderator sent you out. */
   | { t: 'removed'; banned: boolean; afk?: boolean }
-  | { t: 'announce'; text: string }
+  /** `kind` colours it in chat and on the banner; `cam` sends the stage cam to that spot while it is up. */
+  | { t: 'announce'; text: string; kind?: AnnounceKind; cam?: CamSpot }
   | { t: 'war'; war: War }
   /** Someone on a pod wants you in their match. You pick the side when you say yes. */
   | { t: 'warInvite'; from: string; pod: number }

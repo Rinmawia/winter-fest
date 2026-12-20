@@ -1,6 +1,6 @@
-import { CAROUSEL, COASTER, DANCES, FERRIS, type Link, STAGE } from '@winter-fest/shared'
+import { CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOOTH, FERRIS, GAME_BOOTHS, type Link, STAGE, ZIP } from '@winter-fest/shared'
 import * as THREE from 'three'
-import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
+import { type Ent, camFocus, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, toast } from '../lib/store.ts'
 import { DRONES, droneFace } from './Drones.tsx'
@@ -22,8 +22,8 @@ export const feed = {
 }
 let last = 0
 
-type Kind = 'pit' | 'carnival' | 'player' | 'drones'
-let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '' }
+type Kind = 'pit' | 'carnival' | 'player' | 'drones' | 'spot'
+let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '', spot: null as CamSpot | null }
 /** Who the stage cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
 export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
 /** The last shot in which I was featured, so the toast comes at most once per shot and not too often. */
@@ -36,6 +36,19 @@ const RIDES_CAM = [
   { x: CAROUSEL.x, y: 2.4, z: CAROUSEL.z, r: 12, up: 4, name: 'Live from the carousel' },
   { x: COASTER.station.x, y: 5, z: COASTER.station.z + 8, r: 26, up: 10, name: 'Live from the roller coaster' },
 ]
+const midBooths = (GAME_BOOTHS[0].x + GAME_BOOTHS[GAME_BOOTHS.length - 1].x) / 2
+/**
+ * Where the cam goes while an announcement about a place is up: a slow orbit round it, or for the
+ * charity booth (indoors) a gentle drift in front of it.
+ */
+const SPOTS: Record<CamSpot, { x: number; y: number; z: number; r: number; up: number; name: string; front?: number }> = {
+  zip: { x: ZIP.x, y: ZIP.y * 0.62, z: ZIP.z, r: 30, up: 16, name: 'Live from the zip line' },
+  coaster: { ...RIDES_CAM[2], name: 'Live from the roller coaster' },
+  ferris: { ...RIDES_CAM[0], name: 'Live from the ferris wheel' },
+  carousel: { ...RIDES_CAM[1], name: 'Live from the carousel' },
+  carnival: { x: midBooths, y: 2, z: GAME_BOOTHS[0].z, r: 22, up: 6, name: 'Live from the carnival games' },
+  charity: { x: DONATION_BOOTH.x, y: 2.2, z: DONATION_BOOTH.z, r: 5.5, up: 2.6, name: 'The charity booth', front: DONATION_BOOTH.ry },
+}
 
 /**
  * Same slot and same sorted lists give everyone the same shot. Couples come first: people holding
@@ -49,25 +62,28 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
   // A super chat in the sky takes the cam for as long as it flies
   const sc = s.supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000)
   if (sc) {
-    if (shot.kind !== 'drones' || shot.slot !== slot) shot = { slot, id: null, kind: 'drones', caption: `Super chat from ${sc.name}` }
-  } else if (shot.slot !== slot || shot.kind === 'drones' || (shot.id && !s.players[shot.id])) {
+    if (shot.kind !== 'drones' || shot.slot !== slot) shot = { slot, id: null, kind: 'drones', caption: `Super chat from ${sc.name}`, spot: null }
+  } else if (camFocus.spot && now < camFocus.until) {
+    const spot = camFocus.spot
+    if (shot.kind !== 'spot' || shot.spot !== spot) shot = { slot, id: null, kind: 'spot', caption: SPOTS[spot].name, spot }
+  } else if (shot.slot !== slot || shot.kind === 'drones' || shot.kind === 'spot' || (shot.id && !s.players[shot.id])) {
     const ok = (id: string) => !s.blocked.includes(id) && !!s.players[id]
     const ids = Object.keys(s.players).filter(ok).sort()
     const pairs = s.links.filter((l) => ok(l.leader) && ok(l.follower)).sort((a, b) => (a.leader < b.leader ? -1 : 1))
     const dancers = ids.filter((id) => !pairs.some((l) => l.leader === id || l.follower === id) && DANCES.includes((id === s.myId ? me : ents.get(id))?.anim ?? -1))
     const h = Math.abs(Math.imul(slot, 2654435761) >> 8)
     const r = h % 10
-    if (!ids.length || r === 0) shot = { slot, id: null, kind: 'pit', caption: 'Live from the pit' }
-    else if (r === 1 || (r === 2 && !pairs.length && !dancers.length)) shot = { slot, id: null, kind: 'carnival', caption: RIDES_CAM[(h >> 4) % RIDES_CAM.length].name }
+    if (!ids.length || r === 0) shot = { slot, id: null, kind: 'pit', caption: 'Live from the pit', spot: null }
+    else if (r === 1 || (r === 2 && !pairs.length && !dancers.length)) shot = { slot, id: null, kind: 'carnival', caption: RIDES_CAM[(h >> 4) % RIDES_CAM.length].name, spot: null }
     else if (r <= 8 && pairs.length) {
       const l = pairs[(h >> 4) % pairs.length]
-      shot = { slot, id: l.leader, kind: 'player', caption: `${s.players[l.leader].name} and ${s.players[l.follower].name}, ${LINKED[l.kind]}` }
+      shot = { slot, id: l.leader, kind: 'player', caption: `${s.players[l.leader].name} and ${s.players[l.follower].name}, ${LINKED[l.kind]}`, spot: null }
     } else if (r <= 8 && dancers.length) {
       const id = dancers[(h >> 4) % dancers.length]
-      shot = { slot, id, kind: 'player', caption: `${s.players[id].name} dancing` }
+      shot = { slot, id, kind: 'player', caption: `${s.players[id].name} dancing`, spot: null }
     } else {
       const id = ids[h % ids.length]
-      shot = { slot, id, kind: 'player', caption: s.players[id].name }
+      shot = { slot, id, kind: 'player', caption: s.players[id].name, spot: null }
     }
   }
   // A little wave to whoever the cam is on, when the cam slot is actually on a screen
@@ -96,6 +112,18 @@ export function updateFeed(): boolean {
     const sz = Math.cos(droneFace.ry + Math.sin(a) * 0.12)
     feed.camera.position.set(DRONES.x + sx * d, DRONES.y - 6, DRONES.z + sz * d)
     feed.camera.lookAt(DRONES.x, DRONES.y, DRONES.z)
+  } else if (kind === 'spot' && shot.spot) {
+    const p = SPOTS[shot.spot]
+    const k = ((serverNow() - camFocus.until + 21_000) / 21_000)
+    if (p.front !== undefined) {
+      // Indoors: in front of it, sliding a little side to side
+      const b = p.front + Math.sin(k * 2.4) * 0.35
+      feed.camera.position.set(p.x + Math.sin(b) * p.r, p.up, p.z + Math.cos(b) * p.r)
+    } else {
+      const b = k * 1.6
+      feed.camera.position.set(p.x + Math.sin(b) * p.r, p.up, p.z + Math.cos(b) * p.r)
+    }
+    feed.camera.lookAt(p.x, p.y, p.z)
   } else if (kind === 'carnival') {
     // A slow pan round a ride
     const h = Math.abs(Math.imul(slot, 2654435761) >> 8)

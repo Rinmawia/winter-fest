@@ -1,4 +1,4 @@
-import { Anim, type ItemId, MOVE_MS, type Pos, spawnAt } from '@winter-fest/shared'
+import { Anim, type CamSpot, type ItemId, MOVE_MS, type Pos, spawnAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 
 /** Per-frame state. It changes 60 times a second, so it lives outside React and the store. */
@@ -87,6 +87,8 @@ export function glide(e: Ent, now: number) {
 /** How many people get a full avatar, as a share of the usual. Lowered on devices that cannot keep up. */
 export const detail = { share: 1 }
 
+/** Where the stage cam goes while an announcement about a place is up, and until when (server time). */
+export const camFocus: { spot: CamSpot | null; until: number } = { spot: null, until: 0 }
 export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4, booth: false, lens: 1 }
 /** How far the phone camera zooms, out and in. */
 export const LENS_RANGE = [0.8, 2] as const
