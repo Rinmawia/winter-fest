@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES } from '@winter-fest/shared'
+import { Anim, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -206,6 +206,7 @@ const LOOKS: Record<ItemId, [number, string, number]> = {
   gift: [ITEM.thing, '#2fb58a', 0], guitar: [ITEM.thing, '#e5383b', 0], gelBlaster: [ITEM.thing, '#2f6fed', 0.1], gelPistol: [ITEM.thing, '#c8742a', 0.1], gelViper: [ITEM.thing, '#1d2330', 0.2], gelLongshot: [ITEM.thing, '#6b7a88', 0.1], gelFrost: [ITEM.thing, '#5fc8ff', 0.3], gelRepeater: [ITEM.thing, '#8a7bff', 0.3], gelScatter: [ITEM.thing, '#cfeeff', 0.3], gelComet: [ITEM.thing, '#c83313', 0.2], skateboard: [ITEM.none, '#e5383b', 0], scooter: [ITEM.none, '#2f6fed', 0],
   balloon: [ITEM.stick, '#ff3b6b', 0.2], plush: [ITEM.thing, '#b98e62', 0], cottonCandy: [ITEM.stick, '#ff9fd6', 0.15], popcorn: [ITEM.thing, '#e5383b', 0], pinwheel: [ITEM.stick, '#5fd3ff', 0.2], skates: [ITEM.none, '#ff5dc8', 0], hoverboard: [ITEM.none, '#8a7bff', 0.4],
   knife: [ITEM.thing, '#dfe9f2', 0.1], bat: [ITEM.stick, '#f4fbff', 0.2], sword: [ITEM.stick, '#bfefff', 0.4], zopaChem: [ITEM.stick, '#cfd8e0', 0.2], firework: [ITEM.thing, '#e63e6d', 0.3], fountain: [ITEM.thing, '#2fb58a', 0.3], bomb: [ITEM.thing, '#273347', 0.4],
+  ...Object.fromEntries(FOOD_ITEMS.map((f) => [f, [ITEM.thing, FOODS[f].c, 0]])) as Record<(typeof FOOD_ITEMS)[number], [number, string, number]>,
 }
 /** Alpha of zero would mean no color, so nothing glows by a hair. */
 function itemOf({ hold, phone }: PlayerInfo): [number, string, number] {

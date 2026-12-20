@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, FOOD_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -171,7 +171,7 @@ const TENT_TOP = (() => {
   return g
 })()
 const ROOFS = ['#c83313', '#0f5a44', '#e9a93a', '#2c6fa8', '#8a3b6b']
-interface Tent { x: number; z: number; ry: number; c: string }
+interface Tent { x: number; z: number; ry: number; c: string; /** Smaller than a stall when under 1. */ k?: number }
 function Tents({ at }: { at: Tent[] }) {
   const { roofs, white, color, wood, bulbs } = useMemo(() => {
     const roofs = new THREE.InstancedMesh(TENT_TOP, new THREE.MeshLambertMaterial({ color: '#f7f1e6', emissive: '#ffdca8', emissiveIntensity: 0.2, side: THREE.DoubleSide }), at.length)
@@ -183,11 +183,13 @@ function Tents({ at }: { at: Tent[] }) {
     const H = STALL_HALF
     const L = TENT_LIFT
     at.forEach((t, i) => {
-      o.position.set(t.x, L, t.z)
+      const k = t.k ?? 1
+      o.position.set(t.x, L * k, t.z)
       o.rotation.set(0, t.ry, 0)
+      o.scale.setScalar(k)
       o.updateMatrix()
       roofs.setMatrixAt(i, o.matrix)
-      const put = (list: Placed[], [x, y, z]: V3, s: V3, c?: string) => list.push({ at: [t.x + Math.cos(t.ry) * x + Math.sin(t.ry) * z, y, t.z - Math.sin(t.ry) * x + Math.cos(t.ry) * z], s, ry: t.ry, c })
+      const put = (list: Placed[], [x, y, z]: V3, s: V3, c?: string) => list.push({ at: [t.x + (Math.cos(t.ry) * x + Math.sin(t.ry) * z) * k, y * k, t.z + (-Math.sin(t.ry) * x + Math.cos(t.ry) * z) * k], s: [s[0] * k, s[1] * k, s[2] * k], ry: t.ry, c })
       for (const x of [-H, H]) { for (const z of [-H, H]) put(wood, [x, (3.1 + L) / 2, z], [0.14, 3.1 + L, 0.14], '#8c929c'); put(white, [x, (3 + L) / 2, -0.6], [0.06, 3 + L, 2 * H - 1.2]) }
       put(white, [0, (3 + L) / 2, -H], [2 * H, 3 + L, 0.06])
       put(wood, [0, 0.06, 0], [2 * H, 0.12, 2 * H], '#6b5140')
@@ -312,7 +314,7 @@ const SHOW = [
 const WHEEL = ['#c83313', '#f6f4ee', '#2c6fa8', '#f2bf2f', '#2f8f5f', '#f6f4ee', '#8a3b6b', '#f2bf2f']
 const standing = newPose()
 export function Booths() {
-  const tents = useMemo(() => BOOTHS.map((b): Tent => ({ ...b, c: BOOTH_LOOK[b.id].c })), [])
+  const tents = useMemo(() => BOOTHS.map((b): Tent => ({ ...b, c: BOOTH_LOOK[b.id].c, k: BOOTH_SCALE })), [])
   const spin = useRef<THREE.Group[]>([])
   const wheel = useRef<THREE.Group>(null!)
   useFrame((_, dt) => {
@@ -324,7 +326,7 @@ export function Booths() {
     <group>
       <Tents at={tents} />
       {BOOTHS.map((b) => (
-        <group key={b.id} position={[b.x, 0, b.z]} rotation-y={b.ry}>
+        <group key={b.id} position={[b.x, 0, b.z]} rotation-y={b.ry} scale={BOOTH_SCALE}>
           <Sign text={b.name} sub={BOOTH_LOOK[b.id].sub} w={5.4} h={1.5} bg={BOOTH_LOOK[b.id].c} fg="#ffffff" at={[0, 4.15 + TENT_LIFT, STALL_HALF + 0.3]} />
           {b.id === 'recharge' && <group ref={turn(1)} position={[-1.2, 1.2, 0.8]}><Bake>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Cyl key={i} s={[1.1, 0.14, 1.1]} at={[Math.sin(i * 2.1) * 0.05, 0.08 + i * 0.16, Math.cos(i * 1.7) * 0.05]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}<Cyl s={[1.5, 0.2, 1.5]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#ffd76a" glow={0.35} /><Cyl s={[1.15, 0.24, 1.15]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.3} /></Bake></group>}
           {b.id === 'recharge' && <group ref={turn(0)} position={[1.4, 1.6, 0.6]}><Bake><Box s={[1.2, 1.05, 1.2]} c="#ff5a2a" glow={0.2} /><Box s={[1.3, 0.26, 1.3]} at={[0, 0.6, 0]} c="#ff6d3d" glow={0.2} /><Box s={[0.26, 1.32, 1.32]} at={[0, 0.06, 0]} c="#f6f4ee" /><Box s={[1.32, 1.32, 0.26]} at={[0, 0.06, 0]} c="#f6f4ee" />{[1, -1].map((s) => <Ball key={s} s={[0.6, 0.3, 0.26]} at={[0.27 * s, 0.85, 0]} rotation-z={0.5 * s} c="#f6f4ee" />)}</Bake></group>}
@@ -346,6 +348,29 @@ export function Booths() {
           )}
         </group>
       ))}
+    </group>
+  )
+}
+
+/** Thingpui Dawr, the Mizo cafe in the tent next to Recharge: a warm wooden stall with food on the counter and a kettle on the fire. */
+const CAFE_TENT: Tent[] = [{ ...CAFE, c: '#7a3e1d' }]
+const ON_COUNTER = FOOD_ITEMS.filter((_, i) => i % 2 === 0).slice(0, 7)
+export function Cafe() {
+  const steam = useRef<THREE.Group>(null!)
+  useFrame(({ clock }) => { const t = clock.elapsedTime; steam.current.children.forEach((c, i) => { const u = (t * 0.5 + i / 3) % 1; c.position.y = 0.3 + u * 0.7; c.scale.setScalar(0.06 + u * 0.08) }) })
+  return (
+    <group>
+      <Tents at={CAFE_TENT} />
+      <group position={[CAFE.x, 0, CAFE.z]} rotation-y={CAFE.ry}>
+        <Sign text="Thingpui Dawr" sub="Authentic Mizo food" w={5.6} h={1.5} bg="#7a3e1d" fg="#fff3d6" at={[0, 4.15 + TENT_LIFT, STALL_HALF + 0.3]} />
+        <Sign text="Thingpui Dawr" sub="Chhangban · Thingpui · Chow · Vawksa rep · and more" w={6} h={2} bg="#2a1a10" fg="#ffd9a0" at={[0, 1.95, -STALL_HALF + 0.08]} />
+        {ON_COUNTER.map((f, i) => <group key={f} position={[-2.7 + i * 0.9, 1.22, STALL_HALF - 0.5]} scale={1.6}><HeldItem item={f} /></group>)}
+        {/* A kettle on a little fire at the back */}
+        <group position={[2.2, 0.12, -STALL_HALF + 0.9]}>
+          <Bake><Cyl s={[0.7, 0.5, 0.7]} at={[0, 0.25, 0]} c="#4a3a30" /><Ball s={[0.5, 0.42, 0.5]} at={[0, 0.72, 0]} c="#3a3f4a" /><Cyl s={[0.06, 0.32, 0.06]} at={[0.3, 0.78, 0]} rotation-z={-0.9} c="#3a3f4a" /><Ball s={[0.36, 0.12, 0.36]} at={[0, 0.5, 0]} c="#ff7a2a" glow={1} /></Bake>
+          <group ref={steam} position={[0.42, 0.6, 0]}>{[0, 1, 2].map((i) => <mesh key={i}><sphereGeometry args={[1, 8, 6]} /><meshBasicMaterial color="#e8eef2" transparent opacity={0.35} depthWrite={false} /></mesh>)}</group>
+        </group>
+      </group>
     </group>
   )
 }
@@ -914,7 +939,8 @@ export function Proximity() {
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
         STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? `Rent stall ${n + 1}`, open({ k: 'stall', n }), 3.2) })
-        BOOTHS.forEach((p) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4.4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' }), 3.2) })
+        { const f = before(CAFE, STALL_HALF); offer(f.x, f.z, 4, 'cafe', 'Thingpui Dawr: Mizo food', open({ k: 'cafe' }), 3.2) }
+        BOOTHS.forEach((p) => { const f = before(p, BOOTH_TENT); offer(f.x, f.z, 4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' }), 3.2) })
         parkOffers(offer, x, z)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)

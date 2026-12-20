@@ -141,6 +141,14 @@ const SOCIAL_LOOK = {
   share: { bg: '#c83313', title: 'Share Winter Fest', sub: 'Bring your friends' },
   instagram: { bg: '#d62976', title: 'Follow tlangmi', sub: '@tlangmi.co on Instagram' },
 }
+/** A glowing blurple frame that breathes, so the Discord banner stands out from across the corner. */
+function DiscordGlow() {
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#7f8bff', toneMapped: false }), [])
+  useFrame(({ clock }) => { mat.color.setHSL(0.65, 1, 0.62 + Math.sin(clock.elapsedTime * 3) * 0.14) })
+  useEffect(() => () => mat.dispose(), [mat])
+  const bar = (s: [number, number, number], at: [number, number, number]) => <mesh position={at} scale={s} material={mat}><boxGeometry /></mesh>
+  return <>{bar([2.8, 0.1, 0.06], [0, 3.6, 0.02])}{bar([2.8, 0.1, 0.06], [0, 0.52, 0.02])}{bar([0.1, 3.18, 0.06], [-1.38, 2.06, 0.02])}{bar([0.1, 3.18, 0.06], [1.38, 2.06, 0.02])}</>
+}
 function SocialBanner({ id }: { id: SocialKind }) {
   const look = SOCIAL_LOOK[id]
   const tex = useBoard(512, 600, id, (g) => {
@@ -168,6 +176,7 @@ function SocialBanner({ id }: { id: SocialKind }) {
     <>
       <Bake><Cyl s={[0.12, 3.4, 0.12]} at={[-1.3, 1.7, 0]} c="#3a3f4a" /><Cyl s={[0.12, 3.4, 0.12]} at={[1.3, 1.7, 0]} c="#3a3f4a" /><Box s={[2.7, 3.12, 0.08]} at={[0, 2.06, -0.06]} c="#1d2230" /></Bake>
       <mesh position={[0, 2.06, 0]} scale={[2.56, 3, 1]}><planeGeometry /><meshBasicMaterial map={tex} toneMapped={false} /></mesh>
+      {id === 'discord' && <DiscordGlow />}
       <group ref={coin} position={[0, 4.05, 0]}><mesh rotation-x={Math.PI / 2}><cylinderGeometry args={[0.36, 0.36, 0.08, 24]} /><meshLambertMaterial color="#f2bf2f" emissive="#a56d00" emissiveIntensity={0.6} /></mesh></group>
     </>
   )
@@ -363,7 +372,7 @@ function StatsKiosk() {
 export function FestInfo() {
   return (
     <group>
-      {SOCIAL_SPOTS.map((s) => <group key={s.id} position={[s.x, 0, s.z]} rotation-y={s.ry}><SocialBanner id={s.id} /></group>)}
+      {SOCIAL_SPOTS.map((s) => <group key={s.id} position={[s.x, 0, s.z]} rotation-y={s.ry} scale={s.id === 'discord' ? 1.3 : 1}><SocialBanner id={s.id} /></group>)}
       <group position={[STATS_BOARD.x, 0, STATS_BOARD.z]} rotation-y={STATS_BOARD.ry}><StatsBoard /></group>
       <group position={[STATS_KIOSK.x, 0, STATS_KIOSK.z]} rotation-y={STATS_KIOSK.ry}><StatsKiosk /></group>
       <group position={[DONATION_BOOTH.x, 0, DONATION_BOOTH.z]} rotation-y={DONATION_BOOTH.ry - Math.PI / 2}><DonationBooth /></group>

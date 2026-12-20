@@ -187,10 +187,10 @@ function Announce() {
   const discord = useBiz((s) => s.discord)
   if (!a) return null
   return (
-    <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}`} role="status">
+    <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}${a.discord ? ' announce-discord' : ''}`} role="status">
       <Icon n={a.pod !== undefined ? 'rifle' : a.kind === 'music' ? 'music' : a.discord ? 'chat' : 'sky'} />{a.text}
       {open && <button className="btn announce-join" onClick={() => joinFromAfar(a.pod!)}>Join</button>}
-      {a.discord && discord && <a className="btn announce-join" href={discord} target="_blank" rel="noopener noreferrer">Join</a>}
+      {a.discord && discord && <a className="btn announce-join" href={discord} target="_blank" rel="noopener noreferrer">Join Discord</a>}
     </p>
   )
 }

@@ -236,7 +236,7 @@ export function SwapButton() {
   return <button className="round small" aria-label="Switch weapon" onClick={nextGun}><ItemIcon item={slot === 'primary' ? l.secondary : l.primary} size={26} /></button>
 }
 
-const STOCK_BLURB: Record<StockItem, string> = {
+const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   firework: 'Bursts in a random colour and shape.',
   fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',

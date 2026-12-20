@@ -1,4 +1,4 @@
-import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem } from '@winter-fest/shared'
+import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood } from '@winter-fest/shared'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
@@ -342,6 +342,7 @@ function throwSnowball() {
   sendShot(p, v, null)
   blip('jump')
 }
+let lastBite = -1e9
 export function useHeld() {
   const item = get().hold
   if (!item) return
@@ -349,6 +350,13 @@ export function useHeld() {
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
   if (isPlanted(item)) return plant(item)
+  // Thingpui Dawr food: one bite or sip uses it up, so not while the last one is still going down
+  if (isFood(item)) {
+    if (performance.now() < lastBite + 2400) return
+    lastBite = performance.now()
+    playEmote(Anim.sip, 2400)
+    return send({ t: 'eat', item })
+  }
   if (RIDES[item]) {
     if (get().links.some((l) => l.follower === get().myId)) return
     ride.on = !ride.on

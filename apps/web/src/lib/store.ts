@@ -1,5 +1,5 @@
 import {
-  type AnnounceKind, type MusicState, type BoothPod, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot, type StockItem,
+  type AnnounceKind, type MusicState, type BoothPod, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot, type StockItem, STOCK_ITEMS,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -35,6 +35,8 @@ export type Modal =
   | { k: 'social'; kind: SocialKind }
   | { k: 'stats' }
   | { k: 'donate' }
+  /** Thingpui Dawr, the Mizo cafe. */
+  | { k: 'cafe' }
   /** Someone's outfit, with prices, and a button to copy it. */
   | { k: 'outfit'; id: string }
   /** Everyone's photos on the photobooth wall, big enough to look at. */
@@ -218,7 +220,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 export const useStore = create<State>(() => ({
   phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, music: { now: null, queue: [] }, stage: null, otbPaused: false, streamState: 'loading', needsTap: false,
-  modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: { firework: 0, fountain: 0, bomb: 0 }, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
+  modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,
 }))
@@ -256,7 +258,7 @@ export function announce(text: string, kind?: AnnounceKind, pod?: number, discor
   const k = nextKey()
   set({ announce: { key: k, text, kind, pod, discord } })
   // One with a Join button stays up a little longer, so there is time to tap it
-  setTimeout(() => set((s) => (s.announce?.key === k ? { announce: null } : {})), pod === undefined && !discord ? 12_000 : 20_000)
+  setTimeout(() => set((s) => (s.announce?.key === k ? { announce: null } : {})), discord ? 30_000 : pod === undefined ? 12_000 : 20_000)
 }
 /** Near the edges, so you can still see who is shooting. */
 export function splat(color: string) {

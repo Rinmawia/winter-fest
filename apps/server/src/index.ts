@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong,
 } from '@winter-fest/shared'
@@ -632,6 +632,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const to = this.players.get(String(m.to))
         if (!to || to.id === me.id || !isItem(m.item)) return
         if (ITEM_PRICE[m.item]) return this.sendTo(me.id, { t: 'notice', text: 'Bought items stay with you.' })
+        // Food is a count on the server: you need one to hand over
+        if (isFood(m.item) && this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
         if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > ASK_RANGE) return this.sendTo(me.id, { t: 'notice', text: `Get closer to ${to.name} first.` })
         to.offers.set(me.id, { item: m.item, at: Date.now() })
         if (to.bot) {
@@ -920,6 +922,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.book(me.uid, -STOCK[item].price, 'item', `${me.uid}:${item}:${crypto.randomUUID()}`)
         return this.sendTo(me.id, { t: 'notice', text: `Got a ${name}.` })
       }
+      case 'eat': {
+        if (!isFood(m.item) || this.stockOf(me.uid, m.item) < 1) return
+        this.addStock(me.uid, m.item, -1)
+        return
+      }
       case 'pickFirework': {
         const spot = this.fwSpots.find((s) => s.id === m.id)
         if (!spot || Math.hypot(me.p[0] - spot.x, me.p[2] - spot.z) > 4) return
@@ -1012,6 +1019,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const offer = me.offers.get(fromId)
     me.offers.delete(fromId)
     if (!from || !offer || Date.now() - offer.at > ASK_TTL) return
+    if (ok && isFood(offer.item)) {
+      // One moves from their stock to yours
+      if (this.stockOf(from.uid, offer.item) < 1) return this.sendTo(me.id, { t: 'notice', text: `${from.name} has none left to give.` })
+      this.addStock(from.uid, offer.item, -1)
+      this.addStock(me.uid, offer.item, 1)
+    }
     if (ok) return this.sendTo(from.id, { t: 'gave', to: me.id, item: offer.item })
     this.sendTo(from.id, { t: 'notice', text: has ? `${me.name} already has a ${ITEMS[offer.item].name.toLowerCase()}.` : `${me.name} said no thanks.` })
   }

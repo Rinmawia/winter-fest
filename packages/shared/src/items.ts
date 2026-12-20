@@ -34,6 +34,23 @@ export const ITEMS = {
   firework: { name: 'Firework', use: 'Launch', hint: 'Aim at the sky and light it. Each one goes once.' },
   fountain: { name: 'Fountain cracker', use: 'Plant', hint: 'Set it down, step back: a tall fountain of sparks.' },
   bomb: { name: 'Snow bomb', use: 'Plant', hint: 'Set it down and run. A big bang and a cloud of glitter.' },
+  // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
+  chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
+  thingpui: { name: 'Thingpui', use: 'Sip', hint: 'A hot cup of Mizo tea.' },
+  aluPapawr: { name: 'Alu papawr', use: 'Eat', hint: 'Crispy fried potato, a street favourite.' },
+  vaipaMix: { name: 'Vaipa mix', use: 'Eat', hint: 'A crunchy, spicy snack mix.' },
+  paratha: { name: 'Paratha', use: 'Eat', hint: 'Flaky flatbread, hot off the pan.' },
+  pulau: { name: 'Pulau', use: 'Eat', hint: 'Fragrant rice cooked with spices.' },
+  chowSaTuiLeih: { name: 'Chow sa tui leih', use: 'Eat', hint: 'Noodles with meat in a hot soup.' },
+  riceBeer: { name: 'Rice beer', use: 'Sip', hint: 'Home-brewed from rice, the old way.' },
+  chawKan: { name: 'Chaw kan', use: 'Eat', hint: 'Fried rice.' },
+  vawksaRep: { name: 'Vawksa rep', use: 'Eat', hint: 'Smoked pork, dark and smoky.' },
+  bawngsaRep: { name: 'Bawngsa rep', use: 'Eat', hint: 'Smoked beef, slow dried over the fire.' },
+  antam: { name: 'Antam', use: 'Eat', hint: 'Mustard greens.' },
+  bai: { name: 'Bai', use: 'Eat', hint: 'The everyday Mizo vegetable stew.' },
+  rawt: { name: 'Rawt', use: 'Eat', hint: 'A pounded side dish with a kick.' },
+  bawl: { name: 'Bawl', use: 'Eat', hint: 'A mixed side dish, made the Mizo way.' },
+  chaw: { name: 'Chaw', use: 'Eat', hint: 'A bowl of steamed rice.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -150,9 +167,53 @@ export const STOCK = {
   firework: { price: 40, fuse: 0, burn: 0, odds: 0.5 },
   fountain: { price: 75, fuse: 2500, burn: 7000, odds: 0.25 },
   bomb: { price: 40, fuse: 3000, burn: 0, odds: 0.25 },
+  chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  thingpui: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  aluPapawr: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  vaipaMix: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  paratha: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  pulau: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  chowSaTuiLeih: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  riceBeer: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  chawKan: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  vawksaRep: { price: 20, fuse: 0, burn: 0, odds: 0 },
+  bawngsaRep: { price: 20, fuse: 0, burn: 0, odds: 0 },
+  antam: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  bai: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  rawt: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  bawl: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  chaw: { price: 5, fuse: 0, burn: 0, odds: 0 },
 } as const
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']
+
+/**
+ * Thingpui Dawr serves these, cheap (Rin, 2026-12-20). They are kept as a count like fireworks: eating or
+ * drinking one uses it up, and one can be handed to a friend. `kind` is the dish it comes in, `c` the food
+ * and `d` the dish, for the hand model and the icon.
+ */
+export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf'
+export const FOODS = {
+  chhangban: { kind: 'leaf', c: '#f4efe0', d: '#4f8f3a' },
+  thingpui: { kind: 'cup', c: '#b5703a', d: '#f4f2ec' },
+  aluPapawr: { kind: 'plate', c: '#e8b44a', d: '#f4f2ec' },
+  vaipaMix: { kind: 'bowl', c: '#d9862f', d: '#c83313' },
+  paratha: { kind: 'plate', c: '#e2b36a', d: '#d8d2c4' },
+  pulau: { kind: 'plate', c: '#f2d27a', d: '#f4f2ec' },
+  chowSaTuiLeih: { kind: 'bowl', c: '#e9c46a', d: '#2c6fa8' },
+  riceBeer: { kind: 'glass', c: '#efe6c8', d: '#a8743a' },
+  chawKan: { kind: 'plate', c: '#e9c46a', d: '#f4f2ec' },
+  vawksaRep: { kind: 'plate', c: '#5a2c1a', d: '#d8d2c4' },
+  bawngsaRep: { kind: 'plate', c: '#4a2418', d: '#f4f2ec' },
+  antam: { kind: 'bowl', c: '#4f9a3a', d: '#f4f2ec' },
+  bai: { kind: 'bowl', c: '#7fae5a', d: '#d8d2c4' },
+  rawt: { kind: 'bowl', c: '#c8321e', d: '#f4f2ec' },
+  bawl: { kind: 'bowl', c: '#a5c45a', d: '#e8e0cc' },
+  chaw: { kind: 'bowl', c: '#fbfaf5', d: '#2c6fa8' },
+} as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
+export type FoodItem = keyof typeof FOODS
+export const FOOD_ITEMS = Object.keys(FOODS) as FoodItem[]
+export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)

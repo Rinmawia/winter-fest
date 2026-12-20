@@ -1,4 +1,4 @@
-import { type ItemId } from '@winter-fest/shared'
+import { type ItemId, FOODS, FOOD_ITEMS, type FoodItem, type FoodKind } from '@winter-fest/shared'
 
 const dot = (x: number, y: number) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.15" fill="currentColor" stroke="none" />
 const P = {
@@ -59,6 +59,16 @@ export function Icon({ n, size = 22 }: { n: IconName; size?: number }) {
   return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{P[n]}</svg>
 }
 
+/** Thingpui Dawr food: the dish from the side, with the food showing. */
+const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string }): React.ReactNode => {
+  switch (kind) {
+    case 'cup': return <><path d="M5 9h11v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill={d} /><path d="M16 11h2.5a2 2 0 0 1 0 4H16" fill="none" stroke={d} strokeWidth="1.8" /><ellipse cx="10.5" cy="9.5" rx="5" ry="1.3" fill={c} /><path d="M8 6c0-1.5 1.5-1.5 1.5-3M12 6c0-1.5 1.5-1.5 1.5-3" stroke="#cfd8e0" strokeWidth="1.2" fill="none" /></>
+    case 'glass': return <><path d="M7 4h10l-1 16H8z" fill={d} /><path d="M7.3 8h9.4M7.8 16h8.4" stroke="#6b4426" strokeWidth="1.4" /><ellipse cx="12" cy="4.6" rx="4.8" ry="1.2" fill={c} /></>
+    case 'bowl': return <><ellipse cx="12" cy="11" rx="8.5" ry="3" fill={c} /><path d="M3.5 11h17a8.5 8 0 0 1-17 0z" fill={d} /><rect x="9" y="18" width="6" height="2" rx="1" fill={d} /></>
+    case 'plate': return <><ellipse cx="12" cy="15" rx="10" ry="4" fill={d} /><ellipse cx="12" cy="12.5" rx="6.5" ry="3.5" fill={c} /></>
+    case 'leaf': return <><path d="M3 14l9-7 9 7-9 6z" fill={d} /><path d="M7 11.5h10" stroke="#c9a46a" strokeWidth="1.6" /><path d="M12 7v13" stroke="#3a6b2a" strokeWidth="1" /></>
+  }
+}
 const I: Record<ItemId, React.ReactNode> = {
   glowstick: <rect x="10" y="3" width="4" height="18" rx="2" fill="#5ff0b0" transform="rotate(30 12 12)" />,
   snowball: <circle cx="12" cy="12" r="8" fill="#f4fbff" />,
@@ -92,5 +102,6 @@ const I: Record<ItemId, React.ReactNode> = {
   bomb: <><circle cx="11" cy="14.5" r="7" fill="#273347" /><circle cx="8.6" cy="12" r="2" fill="#ffffff" opacity=".35" /><rect x="9" y="5.6" width="4" height="3" rx=".8" fill="#8a98ab" /><path d="M11 5.6c0-2 1.6-3.2 3.6-2.6" stroke="#c9a46a" strokeWidth="1.4" fill="none" strokeLinecap="round" /><path d="M16.5 3l3-1.5M17 4.8l3 .4M16 1.2l.6-1" stroke="#ffd166" strokeWidth="1.5" strokeLinecap="round" /><circle cx="15.6" cy="3" r="1.3" fill="#ff8a3c" /></>,
   firework: <><path d="M12 22v-6" stroke="#c9a46a" strokeWidth="1.4" /><rect x="9" y="7" width="6" height="10" rx="1" fill="#e63e6d" /><path d="M9 10h6M9 13.5h6" stroke="#ffd166" strokeWidth="1.4" /><path d="M8.5 7L12 2l3.5 5z" fill="#ffd166" /><path d="M4 4l2 2M20 4l-2 2M3 10h2.5M21 10h-2.5" stroke="#5fe9ff" strokeWidth="1.6" strokeLinecap="round" /></>,
   hoverboard: <><rect x="2" y="9" width="20" height="5" rx="2.5" fill="#1d2530" /><rect x="3" y="9.5" width="18" height="1.6" rx=".8" fill="#8a7bff" /><path d="M5 17h14" stroke="#5fe9ff" strokeWidth="2.4" strokeLinecap="round" opacity=".8" /></>,
+  ...Object.fromEntries(FOOD_ITEMS.map((f) => [f, foodIcon(FOODS[f])])) as Record<FoodItem, React.ReactNode>,
 }
 export const ItemIcon = ({ item, size = 30 }: { item: ItemId; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{I[item]}</svg>

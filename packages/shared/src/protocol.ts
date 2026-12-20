@@ -171,6 +171,8 @@ export type ClientMsg =
   /** Light one firework from your stock: where it leaves and how fast. */
   | { t: 'firework'; p: [number, number, number]; v: [number, number, number] }
   | { t: 'buyStock'; item: StockItem }
+  /** Eat or drink one Thingpui Dawr food from your stock. */
+  | { t: 'eat'; item: StockItem }
   /** Set a fountain or a bomb down where you stand. */
   | { t: 'plant'; item: StockItem; p: [number, number, number] }
   /** Reloading, so others see the gun come down. */

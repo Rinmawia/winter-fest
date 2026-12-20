@@ -78,13 +78,22 @@ const EAST = Math.PI / 2
 /** Where somebody stands to look at a tent. */
 export const before = (p: { x: number; z: number; ry: number }, d = STALL_HALF + 1.4) => ({ x: p.x + Math.sin(p.ry) * d, z: p.z + Math.cos(p.ry) * d })
 const rows = Array.from({ length: 6 }, (_, i) => -2.1 + i * 9.84)
-/** Thirty tents: two streets of twelve, left and right of the pit, and six along the bottom of it. */
+/**
+ * Twenty-nine tents: two streets of twelve, left and right of the pit, six along the bottom of it, and the
+ * outer rows. The last tent of the east outer row, next to Recharge, is the Thingpui Dawr cafe since 2026-12-20.
+ */
 export const STALLS = [
   ...rows.map((z) => at(-37.9, z, WEST)), ...rows.map((z) => at(37.9, z, EAST)),
   ...[-28.3, -18.9, -9.4, 9.4, 18.9, 28.3].map((x) => at(x, 47.1, 0)),
-  ...rows.map((z) => at(-52.1, z, EAST)), ...rows.map((z) => at(52.1, z, WEST)),
+  ...rows.map((z) => at(-52.1, z, EAST)), ...rows.slice(0, 5).map((z) => at(52.1, z, WEST)),
 ]
+/** Thingpui Dawr, the Mizo cafe, in the tent that was stall 30. */
+export const CAFE = at(52.1, rows[5], WEST)
 export type BoothId = 'store' | 'recharge' | 'spin'
+/** The Recharge, Store and Spin tents are this much smaller than a stall (Rin, 2026-12-20). */
+export const BOOTH_SCALE = 0.72
+/** Half the width of one of those tents. */
+export const BOOTH_TENT = STALL_HALF * BOOTH_SCALE
 /** Rewards and recharge station, in the bottom right corner. */
 export const BOOTHS: { id: BoothId; name: string; x: number; z: number; ry: number }[] = [
   { id: 'recharge', name: 'Recharge', x: 52.6, z: 56.9, ry: WEST },
@@ -130,7 +139,7 @@ export function streamGain(x: number, z: number): number {
 export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number }
 export interface Disc { x: number; z: number; r: number; top: number }
 
-const tent = (p: { x: number; z: number }, top = 3.4 + TENT_LIFT): Box => ({ x0: p.x - STALL_HALF, x1: p.x + STALL_HALF, z0: p.z - STALL_HALF, z1: p.z + STALL_HALF, top })
+const tent = (p: { x: number; z: number }, top = 3.4 + TENT_LIFT, h = STALL_HALF): Box => ({ x0: p.x - h, x1: p.x + h, z0: p.z - h, z1: p.z + h, top })
 export const TEAMS = [
   { name: 'Aurora', color: '#4fe3c1', x: -22, ry: EAST },
   { name: 'Ember', color: '#ff7a3d', x: 22, ry: WEST },
@@ -150,7 +159,8 @@ export const BOXES: Box[] = [
   // Speaker stacks
   ...[1, -1].map((s) => ({ x0: s * 16.6 - 1.1, x1: s * 16.6 + 1.1, z0: 1.2, z1: 3.4, top: 6.8 })),
   ...STALLS.map((p) => tent(p)),
-  ...BOOTHS.map((p) => tent(p)),
+  ...BOOTHS.map((p) => tent(p, (3.4 + TENT_LIFT) * BOOTH_SCALE, BOOTH_TENT)),
+  tent(CAFE),
   // Photobooth
   { x0: PHOTO.x0, x1: PHOTO.x0 + PHOTO.wall, z0: PHOTO.z0, z1: PHOTO.z1, top: PHOTO.h },
   // with presents stacked up its inside
@@ -325,7 +335,7 @@ export function spot(rnd: () => number, pit = 0.6): { x: number; z: number } {
     const c = CLEARINGS[Math.floor(rnd() * CLEARINGS.length)]
     return { x: c.x + (rnd() - 0.5) * c.r, z: c.z + (rnd() - 0.5) * c.r }
   }
-  const all = [...STALLS, ...BOOTHS, ...CABINETS, TICKETS]
+  const all = [...STALLS, CAFE, ...BOOTHS, ...CABINETS, TICKETS]
   const p = before(all[Math.floor(rnd() * all.length)], STALL_HALF + 1 + rnd() * 2)
   return rnd() < 0.25 ? { x: -13.6 + (rnd() - 0.5) * 24, z: 64 + rnd() * 10 } : { x: p.x + (rnd() - 0.5) * 4, z: p.z + (rnd() - 0.5) * 2 }
 }

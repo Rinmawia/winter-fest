@@ -1,4 +1,4 @@
-import { BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, hill, inArena, inWorld, solidAt, teamOf } from '@winter-fest/shared'
+import { CAFE, BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, hill, inArena, inWorld, solidAt, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { myEmotes, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster, setStageVolume } from '../lib/audio.ts'
@@ -297,7 +297,8 @@ function MapApp() {
       box(PHOTO.x0, PHOTO.z0, PHOTO.x1, PHOTO.z1, '#2f7a66')
       box(ARCADE.x0, ARCADE.z0, ARCADE.x1, ARCADE.z1, '#4a3a8a')
       for (const st of STALLS) box(st.x - 2.6, st.z - 2.6, st.x + 2.6, st.z + 2.6, '#f6ead2')
-      for (const b of BOOTHS) box(b.x - 2.8, b.z - 2.8, b.x + 2.8, b.z + 2.8, '#f2bf2f')
+      for (const b of BOOTHS) box(b.x - 2, b.z - 2, b.x + 2, b.z + 2, '#f2bf2f')
+      box(CAFE.x - 2.6, CAFE.z - 2.6, CAFE.x + 2.6, CAFE.z + 2.6, '#c9772f')
       disc(TREE.x, TREE.z, 5.7 * v.s, '#4fc06a')
       box(PARK.x0, PARK.z0, PARK.x1, PARK.z1, '#0f3a30', 0)
       g.strokeStyle = '#a8a294'; g.lineWidth = PATH_W * v.s; g.lineCap = 'round'

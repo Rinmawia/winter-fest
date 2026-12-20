@@ -1284,3 +1284,8 @@ input.cap::placeholder { color: #fffb; }
 /* Host's note on a Gel Blaster pod */
 .war-lobby .wl-hint { display: flex; gap: 8px; align-items: center; margin: 0; padding: 8px 12px; border-radius: 12px; background: #f0c24b1f; color: #ffe39a; font-size: 13px; line-height: 1.35; }
 .war-lobby.min .wl-hint { display: none; }
+
+/* The hourly Discord invite: Discord's own blurple, a bit bigger, with a soft pulse so it is hard to miss */
+.announce.announce-discord { --tone: #5865f2; color: #fff; font-size: 1.08em; padding: 14px 20px; border: 2px solid #fff6; box-shadow: 0 0 0 0 #5865f2aa; animation: pop .3s ease-out, discord-pulse 1.6s ease-in-out .3s infinite; }
+.announce.announce-discord .announce-join { background: #fff; color: #3c45c7; font-size: 1.02em; padding: 8px 18px; }
+@keyframes discord-pulse { 50% { box-shadow: 0 0 0 10px #5865f200, 0 0 26px #5865f2cc; } }

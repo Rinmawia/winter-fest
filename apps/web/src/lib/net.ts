@@ -1,5 +1,5 @@
 import { Anim, type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
-import { STOCK_ITEMS, type StockItem, kitOf } from '@winter-fest/shared'
+import { STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
@@ -249,7 +249,7 @@ function handle(m: ServerMsg) {
       return won(m)
     case 'offer':
       if (s.blocked.includes(m.from)) return send({ t: 'take', from: m.from, ok: false })
-      if (s.items.includes(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
+      if (s.items.includes(m.item) && !isFood(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
       blip('ping')
       set({ offers: [...s.offers.filter((a) => a.from !== m.from), { from: m.from, item: m.item, until: Date.now() + 18000 }].slice(-3) })
       return
@@ -271,7 +271,8 @@ function handle(m: ServerMsg) {
     case 'gave':
       blip('good')
       toast(`${s.players[m.to]?.name ?? 'They'} took your ${ITEMS[m.item].name.toLowerCase()}`)
-      if (!keepsCopy(m.item)) {
+      // Food counts come from the server, which already took one off
+      if (!keepsCopy(m.item) && !isFood(m.item)) {
         if (s.hold === m.item) hopOff()
         dropItem(m.item)
       }
