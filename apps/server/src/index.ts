@@ -757,11 +757,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const id = Number(m.id) || 0
         const row = this.sql<{ aud: string; uid: string }>`SELECT aud, uid FROM snaps WHERE id = ${id} AND ts > ${Date.now() - SNAP_TTL_MS}`[0]
         if (!row || row.uid === me.uid || !canSee(row, me.uid)) return
+        const had = this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM snap_likes WHERE snap = ${id} AND uid = ${me.uid}`[0].n > 0
         if (m.on) this.sql`INSERT INTO snap_likes (snap, uid, name, ts) VALUES (${id}, ${me.uid}, ${me.name}, ${Date.now()}) ON CONFLICT DO NOTHING`
         else this.sql`DELETE FROM snap_likes WHERE snap = ${id} AND uid = ${me.uid}`
         const likes = this.likes(id)
+        // The owner hears who it was, once per new heart
+        const by = m.on && !had ? me.name : undefined
         for (const p of this.players.values()) {
-          if (p.uid === row.uid) this.sendTo(p.id, { t: 'snapLikes', id, likes })
+          if (p.uid === row.uid) this.sendTo(p.id, { t: 'snapLikes', id, likes, ...(by && { by }) })
           else if (p.uid === me.uid) this.sendTo(p.id, { t: 'snapLikes', id, likes, liked: !!m.on })
         }
         return

@@ -244,7 +244,7 @@ export type ServerMsg =
   | { t: 'snap'; snap: SnapMeta }
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }
-  | { t: 'snapLikes'; id: number; likes: number; liked?: boolean }
+  | { t: 'snapLikes'; id: number; likes: number; liked?: boolean; /** To the owner: who just liked it. */ by?: string }
   /** Newest first. Hearted ones are in both lists. */
   | { t: 'snapWho'; id: number; views: string[]; likes: string[] }
   | { t: 'wall'; items: WallPhoto[] }

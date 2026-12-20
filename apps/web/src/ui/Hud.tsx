@@ -1,6 +1,6 @@
 import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { DANCE_MOVES, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { joinFromAfar } from '../lib/pods.ts'
@@ -264,6 +264,7 @@ function Bottom({ touch }: { touch: boolean }) {
   return (
     <div className="bottom">
       {link?.kind === 'dance' && <DanceMoves />}
+      {link?.kind === 'hands' && <button className="status kiss" onClick={askKiss}><Icon n="heart" size={18} />Kiss</button>}
       {link && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
       {!touch && !match && !armed && (
@@ -447,7 +448,7 @@ function Asks() {
       ))}
       {asks.map((a) => (
         <div key={a.from} className="panel" role="alertdialog" aria-label="Request">
-          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you in their selfie' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
+          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
           <div><button className="btn" onClick={() => answer(a.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(a.from, true)}>Accept</button></div>
         </div>
       ))}

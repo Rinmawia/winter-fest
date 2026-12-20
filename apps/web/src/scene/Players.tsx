@@ -13,7 +13,7 @@ import { stickToRide } from '../lib/rides.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
-import { sizeOf } from './body.ts'
+import { MOUTH, MOUTH_HIP, kissBend, sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
 import { Crowd } from './Crowd.tsx'
 import { feed, shotOf } from './feed.ts'
@@ -246,7 +246,15 @@ function Simulation() {
         // unless only the follower is taking a selfie: then sides swap, so their right hand is free for it
         // Kissing, they step in close: each turns to the other and leans in
         const kissing = a.anim === Anim.kiss || b.anim === Anim.kiss
-        const gap = (kissing ? 0.56 : 0.74) * (k + sizeOf(players[b.id]?.look.tall)) / 2
+        // Different heights: the taller one bows at the waist and the shorter one lifts the chin, so the lips meet.
+        // Bowing also brings the face forward, so they stand that much further apart
+        const kb0 = sizeOf(players[b.id]?.look.tall)
+        const dh = kissing ? MOUTH * (k - kb0) : 0
+        const chin = Math.min(Math.abs(dh), 0.12)
+        a.pose.kissDip = dh > 0 ? dh - chin * 0.4 : -chin
+        b.pose.kissDip = dh < 0 ? -dh - chin * 0.4 : -chin
+        const reach = (dip: number, size: number) => MOUTH_HIP * size * Math.sin(kissBend(dip, size)) * 0.35
+        const gap = kissing ? 0.56 * (k + kb0) / 2 + reach(a.pose.kissDip, k) + reach(b.pose.kissDip, kb0) : 0.74 * (k + kb0) / 2
         const selfie = (id: string) => ((players[id]?.phone ?? 0) & 3) === PhoneBit.selfie
         const swap = selfie(b.id) && !selfie(a.id) ? -1 : 1
         b.pos.set(a.pos.x + cos * gap * swap, a.pos.y, a.pos.z - sin * gap * swap)

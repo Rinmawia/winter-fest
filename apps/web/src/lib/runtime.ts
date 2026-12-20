@@ -33,6 +33,8 @@ export interface Pose {
   danceAt: number
   /** Holding hands: where in the world the two hands meet, so both arms reach the same spot whatever their sizes. */
   grip: THREE.Vector3 | null
+  /** Kissing: metres to lower the mouth (the taller one bows) or, below zero, to raise it (the shorter one lifts the chin). */
+  kissDip?: number
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */

@@ -350,6 +350,7 @@ function handle(m: ServerMsg) {
       return
     case 'snapLikes':
       set({ snaps: s.snaps.map((x) => (x.id === m.id ? { ...x, likes: m.likes, ...(m.liked !== undefined && { liked: m.liked }) } : x)) })
+      if (m.by) { toast(`❤ ${m.by} liked your snap`); blip('ping') }
       return
     case 'snapWho':
       set({ snapWho: { id: m.id, views: m.views, likes: m.likes } })

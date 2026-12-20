@@ -9,7 +9,7 @@ import { shade } from './clay.ts'
 import { OPEN, SHUT, faceOf } from './face.ts'
 import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
 import { JOINT, dressed } from './wardrobe.ts'
-import { BODY, RAISE, sizeOf } from './body.ts'
+import { BODY, RAISE, kissBend, sizeOf } from './body.ts'
 
 /** Extra animation codes that only the band uses. */
 export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
@@ -45,6 +45,8 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
   const q = useStore((s) => s.quality)
   const seed = useRef(Math.random() * 10)
   const lean = useRef(0)
+  /** Bowing at the waist: the upper body turns around the hips. */
+  const waist = useRef<THREE.Group>(null!)
   const { geo, hold: keep } = useMemo(() => dressed(look), [look, q])
   useEffect(() => keep(), [keep])
 
@@ -139,7 +141,10 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
     else if (a === Anim.kiss) {
       // Turned to the one whose hand you hold, leaning in, head tilted to one side so the two meet
       const turn = pose.link === 'handL' ? 1.15 : pose.link === 'handR' ? -1.15 : 0
-      p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16, turn * 0.22, 0.2, 0, 0.12]
+      // The taller one bows (see waist below) and looks up a little from the bow; the shorter one lifts the chin
+      const dip = pose.kissDip ?? 0
+      const chin = dip < 0 ? Math.min(0.5, -dip * 3.2) : kissBend(dip, sizeOf(look.tall)) * 0.95
+      p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16 - chin, turn * 0.22, 0.2, 0, dip > 0 ? 0.02 : 0.12]
     }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
@@ -285,6 +290,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
     hand.current.rotation.z = bell * -0.55
     // Mid-swing the blade leads the arm instead of staying upright
     if (swingW > 0) hand.current.rotation.x = hand.current.rotation.x * (1 - swingW) + (chop - armR.current.rotation.x) * swingW
+    waist.current.rotation.x = ease(waist.current.rotation.x, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : 0)
     lean.current = ease(lean.current, p[12] ?? 0)
     body.current.rotation.x = lean.current - flinch * 0.16
     // A little squash on landing
@@ -334,6 +340,8 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
       <group ref={body}>
         <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
         <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group ref={waist} position-y={JOINT.hip}>
+        <group position-y={-JOINT.hip}>
         <group scale={[bulk, 1, bulk ** 1.15]}>{limb('torso')}</group>
         {hold === 'guitar' && <group ref={strap} position={[-0.06, 0.92 - RAISE, 0.12 + 0.15 * bulk]} rotation-z={-1.15}><Bake k="guitar"><Guitar c="#e5383b" /></Bake></group>}
         <group ref={bar} visible={false}><Bake k="barbell"><Cyl s={[0.035, 1.5, 0.035]} rotation-z={Math.PI / 2} c="#9aa6b2" />{[1, -1].map((k) => <Cyl key={k} s={[0.34, 0.07, 0.34]} at={[k * 0.62, 0, 0]} rotation-z={Math.PI / 2} c="#1b1c20" />)}</Bake></group>
@@ -367,6 +375,8 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
           {limb('head')}
           <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
+        </group>
+        </group>
         </group>
       </group>
     </group>

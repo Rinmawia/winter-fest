@@ -1263,3 +1263,4 @@ input.cap::placeholder { color: #fffb; }
 .chat-peek.desk li { flex: none; }
 /* Join button on a Gel Blaster host banner */
 .announce .announce-join { flex: none; padding: 6px 16px; min-height: 34px; border-radius: 999px; background: var(--night); color: #fff; font-weight: 700; }
+.status.kiss { gap: 8px; padding: 5px 16px; background: #ff5c8a2e; border-color: #ff8fb066; }
