@@ -37,10 +37,14 @@ export function FirstPersonGun() {
     // A reload dips the gun and tips it over; a melee swing slashes across the view
     const r = s.reload
     const dip = r ? Math.sin(Math.min(1, (performance.now() - r.at) / (r.until - r.at)) * Math.PI) : 0
-    const sw = performance.now() - me.pose.kick
-    const slash = s.hold && isMelee(s.hold) && sw < 320 ? Math.sin((sw / 320) * Math.PI) : 0
-    gun.position.set(0.26 - scoped * 0.26 - slash * 0.22, -0.27 + Math.abs(Math.sin(t.current)) * (moving ? 0.018 : 0.006) - dip * 0.14 + slash * 0.08, -0.52 + kick.current * 0.07 - slash * 0.12)
-    gun.rotation.set(kick.current * 0.12 - dip * 0.5 - slash * 1.2, Math.PI + Math.sin(t.current * 0.5) * 0.012, dip * 0.7 + slash * 0.9)
+    // Melee: the blade winds up to the upper right, then chops down and across to the lower left
+    const u = (performance.now() - me.pose.kick) / 420
+    const sm = (x: number) => x * x * (3 - 2 * x)
+    const on = !!s.hold && isMelee(s.hold) && u < 1
+    const wind = !on ? 0 : u < 0.3 ? sm(u / 0.3) : u < 0.55 ? 1 - sm((u - 0.3) / 0.25) : 0
+    const strike = !on ? 0 : u < 0.3 ? 0 : u < 0.55 ? sm((u - 0.3) / 0.25) : 1 - sm((u - 0.55) / 0.45)
+    gun.position.set(0.26 - scoped * 0.26 + wind * 0.12 - strike * 0.42, -0.27 + Math.abs(Math.sin(t.current)) * (moving ? 0.018 : 0.006) - dip * 0.14 + wind * 0.16 - strike * 0.1, -0.52 + kick.current * 0.07 - strike * 0.1)
+    gun.rotation.set(kick.current * 0.12 - dip * 0.5 + wind * 0.8 - strike * 1.35, Math.PI + Math.sin(t.current * 0.5) * 0.012, dip * 0.7 - wind * 0.5 + strike * 1.15)
     gun.visible = !scoped
     // The old magazine drops out of sight, a fresh one comes up and clicks home
     const k = r ? Math.min(1, (performance.now() - r.at) / (r.until - r.at)) : -1

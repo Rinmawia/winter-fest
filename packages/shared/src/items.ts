@@ -30,6 +30,7 @@ export const ITEMS = {
   knife: { name: 'Foam knife', use: 'Swing', hint: 'Free melee. Quick little jabs up close.' },
   bat: { name: 'Snow bat', use: 'Swing', hint: 'Slower swings that land hard.' },
   sword: { name: 'Frost sword', use: 'Swing', hint: 'Long reach and a heavy slash.' },
+  zopaChem: { name: 'Zopa Chem', use: 'Swing', hint: 'The Mizo machete: a blade that widens to a broad, squared tip, so every chop lands heavy.' },
   firework: { name: 'Firework', use: 'Launch', hint: 'Aim at the sky and light it. Each one goes once.' },
   fountain: { name: 'Fountain cracker', use: 'Plant', hint: 'Set it down, step back: a tall fountain of sparks.' },
   bomb: { name: 'Snow bomb', use: 'Plant', hint: 'Set it down and run. A big bang and a cloud of glitter.' },
@@ -59,7 +60,7 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 350, gelScatter: 400, gelRepeater: 600, gelComet: 900, gelFrost: 1100, skates: 250, hoverboard: 750, bat: 300, sword: 650 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 350, gelScatter: 400, gelRepeater: 600, gelComet: 900, gelFrost: 1100, skates: 250, hoverboard: 750, bat: 300, sword: 650, zopaChem: 750 }
 /** The store hands these out for nothing, once each. */
 export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'sparkler', 'foamHand']
 /** What the carnival games and the wheel can give, besides pets. */
@@ -108,6 +109,7 @@ export const MELEE: Partial<Record<ItemId, Melee>> = {
   knife: { every: 380, range: 2, power: 2.5 },
   bat: { every: 650, range: 2.4, power: 3.6 },
   sword: { every: 540, range: 2.8, power: 4 },
+  zopaChem: { every: 600, range: 2.6, power: 4.6 },
 }
 export const isMelee = (i: ItemId | null): boolean => i !== null && i in MELEE
 /** Anything that goes in the weapon slots rather than the bag. */

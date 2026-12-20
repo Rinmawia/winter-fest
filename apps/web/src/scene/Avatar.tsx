@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster } from '@winter-fest/shared'
+import { Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -32,6 +32,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
   const legR = useRef<THREE.Group>(null!)
   const hand = useRef<THREE.Group>(null!)
   const mag = useRef<THREE.Group>(null!)
+  const trailMat = useRef<THREE.MeshBasicMaterial>(null)
   const item = useRef<THREE.Group>(null)
   const mobile = useRef<THREE.Group>(null)
   const wheels = useRef<THREE.Group>(null)
@@ -215,7 +216,27 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
       else { p[1] = -0.18; p[3] = -0.42 }
     }
     const since = performance.now() - pose.kick
-    if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
+    // A melee swing: wind up over the right shoulder, chop down and across the body, then recover
+    const melee = isMelee(pose.hold) && since < SWING_MS
+    let chop = 0
+    let swingW = 0
+    if (melee) {
+      const u = since / SWING_MS
+      const sm = (x: number) => x * x * (3 - 2 * x)
+      const lerp = (a0: number, b0: number, x: number) => a0 + (b0 - a0) * sm(Math.max(0, Math.min(1, x)))
+      const base1 = p[1]
+      const base3 = p[3]
+      const base7 = p[7]
+      if (u < 0.3) { const x = u / 0.3; p[1] = lerp(base1, -2.75, x); p[3] = lerp(base3, 0.55, x); p[7] = lerp(base7, 0.5, x); chop = lerp(0, -1.7, x) }
+      else if (u < 0.55) { const x = (u - 0.3) / 0.25; p[1] = lerp(-2.75, -0.85, x); p[3] = lerp(0.55, -0.7, x); p[7] = lerp(0.5, -0.55, x); chop = lerp(-1.7, 1.7, x) }
+      else { const x = (u - 0.55) / 0.45; p[1] = lerp(-0.85, base1, x); p[3] = lerp(-0.7, base3, x); p[7] = lerp(-0.55, base7, x); chop = lerp(1.7, 0, x) }
+      swingW = u < 0.55 ? 1 : 1 - sm((u - 0.55) / 0.45)
+      p[8] += Math.sin(u * Math.PI) * 0.15
+      if (trailMat.current) trailMat.current.opacity = u > 0.32 && u < 0.7 ? Math.sin(((u - 0.32) / 0.38) * Math.PI) * 0.55 : 0
+    } else {
+      if (trailMat.current) trailMat.current.opacity = 0
+      if (since < 260) p[1] = -2.6 + (since / 260) * 2.2
+    }
     // A magazine change: the gun comes down and tips, the left hand pulls the old one, fetches a new one and slaps it in
     const nowMs = performance.now()
     const rl = isBlaster(pose.hold) && nowMs < pose.reloadUntil ? (nowMs - pose.reloadAt) / Math.max(1, pose.reloadUntil - pose.reloadAt) : -1
@@ -235,8 +256,10 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
 
     const k = 1 - Math.exp(-16 * dt)
     const ease = (cur: number, to: number) => cur + (to - cur) * k
+    // The swing arm follows closely, or the chop would be smeared away
+    const kSwing = 1 - Math.exp(-45 * dt)
     armL.current.rotation.x = ease(armL.current.rotation.x, p[0])
-    armR.current.rotation.x = ease(armR.current.rotation.x, p[1])
+    armR.current.rotation.x = melee ? armR.current.rotation.x + (p[1] - armR.current.rotation.x) * kSwing : ease(armR.current.rotation.x, p[1])
     armL.current.rotation.z = ease(armL.current.rotation.z, p[2])
     armR.current.rotation.z = ease(armR.current.rotation.z, p[3])
     // Keep the finger-heart upright in the photo even while its arm is tilted.
@@ -260,6 +283,8 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     hand.current.rotation.x += bell * 0.7
     hand.current.rotation.z = bell * -0.55
+    // Mid-swing the blade leads the arm instead of staying upright
+    if (swingW > 0) hand.current.rotation.x = hand.current.rotation.x * (1 - swingW) + (chop - armR.current.rotation.x) * swingW
     lean.current = ease(lean.current, p[12] ?? 0)
     body.current.rotation.x = lean.current - flinch * 0.16
     // A little squash on landing
@@ -326,6 +351,12 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
             <Bake k="fheart">{[1, -1].map((k) => <Ball key={k} s={[0.035, 0.035, 0.02]} at={[k * 0.014, 0.01, 0]} c="#ff3b6b" glow={0.8} />)}<Box s={[0.03, 0.03, 0.018]} at={[0, -0.006, 0]} rotation-z={Math.PI / 4} c="#ff3b6b" glow={0.8} /></Bake>
           </group>
         </group>
+        {hold && isMelee(hold) && (
+          // The swoosh a blade leaves in the air, from over the shoulder down in front
+          <group position={[-x, JOINT.shoulder, 0]} rotation={[0, -Math.PI / 2, 0.35]}>
+            <mesh renderOrder={4}><ringGeometry args={[0.55, 1.05 + (hold === 'knife' ? -0.3 : 0), 28, 1, -0.9, 2.9]} /><meshBasicMaterial ref={trailMat} color="#e6f7ff" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} toneMapped={false} /></mesh>
+          </group>
+        )}
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
           {limb('armR')}
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
@@ -480,20 +511,29 @@ function Vehicle({ item }: { item: ItemId }) {
 
 /** How far forward each gun's muzzle is, for what goes on the end of it. */
 const MUZZLE: Partial<Record<ItemId, number>> = { gelLongshot: 1.24, gelFrost: 1.38, gelRepeater: 0.78, gelScatter: 0.8, gelComet: 0.72, gelPistol: 0.5, gelViper: 0.52 }
+/** How long a melee swing takes, wind-up to recovery. */
+const SWING_MS = 420
+/**
+ * Where the laser module clamps on: the right side of the body, just behind the barrel, in the gun's own space
+ * (pistols are drawn smaller and further back). Wider barrels push it out a little.
+ */
+const SIDE = (x: number, scale = 1, back = 0): [number, number, number] => [x * scale, 0.115 * scale, 0.3 * scale + back]
+const LASER_AT: Partial<Record<ItemId, [number, number, number]>> = { gelPistol: SIDE(0.082, 0.68, -0.06), gelViper: SIDE(0.082, 0.72, -0.05), gelScatter: SIDE(0.112), gelComet: SIDE(0.152) }
 /** Origin is the grip, +y is up and +z is forward. `kit` adds a laser or a suppressor to a gun, see KIT. */
 export function HeldItem({ item, kit = 0, beam = true }: { item: ItemId; kit?: number; beam?: boolean }) {
   const gun = isBlaster(item)
   const laser = gun && (kit & KIT.laser) !== 0
   const quiet = gun && (kit & KIT.suppressor) !== 0
   const tip = MUZZLE[item] ?? 0.67
+  const at = LASER_AT[item] ?? SIDE(0.082)
   return (
     <>
       <Bake k={`${item}:${gun ? kit : 0}`}>
         <Thing item={item} />
         {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
-        {laser && <><Box s={[0.05, 0.05, 0.12]} at={[0, 0.05, Math.min(tip, 0.6) - 0.1]} c="#22262e" /><Box s={[0.03, 0.03, 0.01]} at={[0, 0.05, Math.min(tip, 0.6) - 0.035]} c="#ff2d2d" glow={1} /></>}
+        {laser && <><Box s={[at[0] - 0.05, 0.035, 0.07]} at={[(at[0] + 0.05) / 2 - 0.025, at[1], at[2]]} c="#3a414d" /><Box s={[0.045, 0.045, 0.13]} at={at} c="#22262e" /><Box s={[0.05, 0.012, 0.1]} at={[at[0], at[1] + 0.028, at[2]]} c="#3a414d" /><Box s={[0.026, 0.026, 0.01]} at={[at[0], at[1], at[2] + 0.066]} c="#ff2d2d" glow={1} /></>}
       </Bake>
-      {laser && beam && <LaserBeam from={Math.min(tip, 0.6) - 0.03} />}
+      {laser && beam && <LaserBeam at={at} />}
     </>
   )
 }
@@ -511,10 +551,10 @@ const beamFade = (() => {
   g.fillRect(0, 0, 4, 64)
   return new THREE.CanvasTexture(c)
 })()
-function LaserBeam({ from }: { from: number }) {
+function LaserBeam({ at }: { at: [number, number, number] }) {
   const len = 20
   return (
-    <group position={[0, 0.05, from + len / 2]} rotation-x={Math.PI / 2}>
+    <group position={[at[0], at[1], at[2] + 0.07 + len / 2]} rotation-x={Math.PI / 2}>
       <mesh renderOrder={5}><cylinderGeometry args={[0.01, 0.01, len, 6, 1, true]} /><meshBasicMaterial color="#ff4040" alphaMap={beamFade} transparent opacity={1} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
       <mesh renderOrder={5}><cylinderGeometry args={[0.035, 0.035, len, 8, 1, true]} /><meshBasicMaterial color="#ff2020" alphaMap={beamFade} transparent opacity={0.25} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
     </group>
@@ -540,6 +580,15 @@ function Thing({ item }: { item: ItemId }) {
     case 'gelComet': return <Blaster c="#3a2620" trim="#f2bf2f" tank="#ff7a3d"><Cyl s={[0.24, 0.62, 0.24]} at={[0, 0.2, 0.4]} rotation-x={Math.PI / 2} c="#c83313" />{[0.16, 0.4, 0.68].map((z) => <Cyl key={z} s={[0.27, 0.04, 0.27]} at={[0, 0.2, z]} rotation-x={Math.PI / 2} c="#f2bf2f" />)}<Cyl s={[0.18, 0.02, 0.18]} at={[0, 0.2, 0.715]} rotation-x={Math.PI / 2} c="#ffcf7a" glow={1} /></Blaster>
     case 'knife': return <><Box s={[0.05, 0.14, 0.06]} at={[0, 0.02, 0]} c="#3a2a20" /><Box s={[0.12, 0.025, 0.06]} at={[0, 0.1, 0]} c="#ffd166" /><Box s={[0.035, 0.28, 0.05]} at={[0, 0.25, 0.01]} c="#dfe9f2" glow={0.15} /><Cone s={[0.04, 0.07, 0.05]} at={[0, 0.42, 0.01]} c="#dfe9f2" /></>
     case 'bat': return <><Cyl s={[0.05, 0.2, 0.05]} at={[0, 0, 0]} c="#5fc8ff" /><Cyl s={[0.07, 0.02, 0.07]} at={[0, -0.11, 0]} c="#16324a" /><Cyl s={[0.06, 0.35, 0.06]} at={[0, 0.27, 0]} c="#f4fbff" /><Cyl s={[0.11, 0.42, 0.11]} at={[0, 0.64, 0]} c="#f4fbff" glow={0.1} /><Cyl s={[0.115, 0.04, 0.115]} at={[0, 0.5, 0]} c="#9fdcff" /></>
+    // Zopa Chem, the Mizo machete: cane-bound wooden grip, a straight spine, and a blade that widens to a broad, squared-off tip
+    case 'zopaChem': return <>
+      <Cyl s={[0.05, 0.28, 0.05]} at={[0, 0, 0]} c="#6b4426" />{[-0.09, 0.02, 0.1].map((y) => <Cyl key={y} s={[0.054, 0.025, 0.054]} at={[0, y, 0]} c="#d9b77a" />)}
+      <Cyl s={[0.058, 0.05, 0.058]} at={[0, 0.16, 0]} c="#9aa6b2" />
+      {[[0.045, 0.3], [0.06, 0.48], [0.078, 0.64], [0.095, 0.78]].map(([w, y]) => <Box key={y} s={[w, 0.19, 0.014]} at={[-0.022 + w / 2, y, 0]} c="#cfd8e0" glow={0.12} />)}
+      <Box s={[0.012, 0.74, 0.02]} at={[-0.022, 0.53, 0]} c="#5d6772" />
+      {[[0.045, 0.3], [0.06, 0.48], [0.078, 0.64], [0.095, 0.78]].map(([w, y]) => <Box key={y} s={[0.008, 0.19, 0.016]} at={[-0.022 + w, y, 0]} c="#ffffff" glow={0.4} />)}
+      <Box s={[0.1, 0.05, 0.014]} at={[0.026, 0.88, 0]} rotation-z={-0.35} c="#cfd8e0" glow={0.12} />
+    </>
     case 'sword': return <><Cyl s={[0.045, 0.2, 0.045]} at={[0, 0, 0]} c="#16324a" /><Ball s={[0.07, 0.07, 0.07]} at={[0, -0.12, 0]} c="#5fc8ff" glow={0.8} /><Box s={[0.26, 0.04, 0.06]} at={[0, 0.11, 0]} c="#f2bf2f" /><Box s={[0.07, 0.8, 0.02]} at={[0, 0.53, 0]} c="#dff6ff" glow={0.35} /><Cone s={[0.07, 0.12, 0.02]} at={[0, 0.99, 0]} c="#dff6ff" glow={0.35} /><Box s={[0.012, 0.7, 0.025]} at={[0, 0.5, 0]} c="#5fc8ff" glow={1} /></>
     case 'firework': return <><Cyl s={[0.09, 0.42, 0.09]} at={[0, 0.2, 0]} c="#e63e6d" />{[0.1, 0.28].map((y) => <Cyl key={y} s={[0.095, 0.03, 0.095]} at={[0, y, 0]} c="#ffd166" />)}<Cone s={[0.11, 0.18, 0.11]} at={[0, 0.5, 0]} c="#ffd166" /><Cyl s={[0.008, 0.16, 0.008]} at={[0, -0.06, 0]} c="#c9a46a" /></>
     case 'fountain': return <><Cone s={[0.13, 0.36, 0.13]} at={[0, 0.16, 0]} c="#2fb58a" />{[0.06, 0.18].map((y) => <Cyl key={y} s={[0.115 - y * 0.25, 0.025, 0.115 - y * 0.25]} at={[0, y, 0]} c="#ffd166" />)}<Cyl s={[0.05, 0.04, 0.05]} at={[0, 0.34, 0]} c="#ffd166" /><Cyl s={[0.008, 0.1, 0.008]} at={[0, 0.4, 0]} c="#c9a46a" /></>
