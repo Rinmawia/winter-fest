@@ -158,6 +158,8 @@ export type ClientMsg =
   | { t: 'warVote'; map: number }
   /** The host starts the countdown's last few seconds now. */
   | { t: 'warGo' }
+  /** On a pod that is counting down: more time, for others to join. */
+  | { t: 'warWait' }
   /** From a pod: ask someone to come and play. */
   | { t: 'warInvite'; to: string }
   /** My gel landed on this player in a match. */

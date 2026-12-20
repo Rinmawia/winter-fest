@@ -57,10 +57,14 @@ export function WarLobby() {
   const left = Math.max(0, Math.ceil((l.startAt - serverNow()) / 1000))
   const busy = war.phase !== 'idle'
   const ready = lobbyReady(l)
+  const full = l.sides.every((s) => s.length >= n)
   const title = l.startAt ? (left > 0 ? `Starting in ${left}s` : busy ? 'Next up, after the match in the arena' : 'Starting') : ready ? (host ? 'Ready when you are' : 'Waiting for the host to start') : `Needs a player on ${l.sides[0].length ? SIDE_NAMES[1] : SIDE_NAMES[0]}`
+  // More time can be asked for while the clock runs and there is still room
+  const canWait = !!l.startAt && left > 0 && !full && left < WAR.waitMax / 1000
+  const canGo = host && ready && (!l.startAt || left > WAR.startMs / 1000)
   const hostName = host ? 'You host' : `Hosted by ${players[l.host]?.name ?? 'a player'}`
   // The ring empties as the countdown runs out
-  const frac = l.startAt ? Math.min(1, left / (WAR.startMs / 1000)) : 0
+  const frac = l.startAt ? Math.min(1, left / (WAR.autoMs / 1000)) : 0
   return (
     <div className={min ? 'war-lobby panel min' : 'war-lobby panel'} role="status">
       <div className="wl-head">
@@ -82,9 +86,12 @@ export function WarLobby() {
           </div>
         ))}
       </div>
+      {host && !full && <p className="wl-hint"><Icon n="users" size={16} />{ready ? 'Wait for others to join, or invite others. The match starts when the countdown ends.' : 'Wait for others to join, or invite others. The countdown starts once each team has a player.'}</p>}
       <MapCards compact />
       <div className="wl-foot">
         {host && !l.startAt && <button className="btn primary" disabled={!ready} onClick={() => send({ t: 'warGo' })}>Start match</button>}
+        {host && l.startAt > 0 && canGo && <button className="btn primary" onClick={() => send({ t: 'warGo' })}>Start now</button>}
+        {canWait && <button className="btn" onClick={() => { send({ t: 'warWait' }); blip('tap') }}><Icon n="clock" size={18} />Wait +{WAR.waitMs / 1000}s</button>}
         <button className="btn" disabled={l.sides[1 - at.side].length >= n} onClick={switchSide}>Switch to {SIDE_NAMES[1 - at.side]}</button>
         <button className="btn" disabled={lobbyCrew(l).length >= n * 2} onClick={() => set({ modal: { k: 'warInvite' } })}><Icon n="users" size={18} />Invite</button>
         <button className="btn" onClick={leavePod}>Leave pod</button>

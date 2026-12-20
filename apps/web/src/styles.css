@@ -1272,3 +1272,6 @@ input.cap::placeholder { color: #fffb; }
 /* A soft dark fade in the top-left corner behind the chat overlay, so its lines read on snow and bright stalls */
 .hud:has(.top-left .chat-peek li)::before { content: ''; position: absolute; left: 0; top: 0; width: min(620px, 80vw); height: min(560px, 60vh); pointer-events: none; background: radial-gradient(110% 100% at 0 0, #000000b8, #00000075 45%, #0000 88%); }
 .hud.touch:has(.top-left .chat-peek li)::before { width: 92vw; height: min(460px, 52vh); }
+/* Host's note on a Gel Blaster pod */
+.war-lobby .wl-hint { display: flex; gap: 8px; align-items: center; margin: 0; padding: 8px 12px; border-radius: 12px; background: #f0c24b1f; color: #ffe39a; font-size: 13px; line-height: 1.35; }
+.war-lobby.min .wl-hint { display: none; }

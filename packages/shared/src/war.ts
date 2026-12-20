@@ -14,8 +14,12 @@
 export const WAR = {
   /** Rounds a team needs to win the match. */
   rounds: 3, readyMs: 3500, roundMs: 75_000, endMs: 4000, overMs: 6000,
-  /** The countdown once the host starts, or once a pod is full. */
-  startMs: 5000, fullMs: 10_000,
+  /**
+   * Countdowns: `autoMs` starts by itself once each team has a player, `startMs` when the host starts now,
+   * `fullMs` once a pod is full. Anyone on the pod can ask to wait: `waitMs` more each time, never more than
+   * `waitMax` left on the clock.
+   */
+  startMs: 5000, fullMs: 10_000, autoMs: 30_000, waitMs: 15_000, waitMax: 90_000,
   health: 10, win: 30, draw: 15, lose: 10, best: 10, perDay: 5,
 } as const
 /** The three pods, by how many play on each side. */

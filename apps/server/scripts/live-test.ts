@@ -235,10 +235,16 @@ assert.equal(pod.host, a.id)
 assert.deepEqual(pod.sides[0], [a.id])
 c.send({ t: 'warVote', map: 2 })
 await a.wait('war', (m) => m.war.lobbies[0].votes[c.id] === 2)
+// One on each team: the countdown runs by itself
+assert.ok(pod.startAt > Date.now() + WAR.autoMs - 5000, 'the countdown starts once each team has a player')
 c.send({ t: 'warGo' })
 await wait(300)
-const last = a.log.filter((m) => m.t === 'war').at(-1) as { war: { lobbies: { startAt: number }[] } }
-assert.equal(last.war.lobbies[0].startAt, 0, 'only the host starts early')
+assert.ok(!a.log.some((m) => m.t === 'war' && m.war.lobbies[0].startAt > 0 && m.war.lobbies[0].startAt < pod.startAt), 'only the host starts early')
+// Anyone on the pod can ask to wait longer
+c.send({ t: 'warWait' })
+const waited = (await a.wait('war', (m) => m.war.lobbies[0].startAt > pod.startAt)).war.lobbies[0]
+assert.equal(waited.startAt, pod.startAt + WAR.waitMs)
+assert.match((await a.wait('notice', (m) => m.text.includes('asked to wait'))).text, /Cy|wait/)
 a.send({ t: 'warGo' })
 const game = (await a.wait('war', (m) => m.war.phase === 'play', 15_000)).war
 assert.deepEqual(game.teams, [[a.id], [c.id]])
@@ -263,7 +269,7 @@ await wait(300)
 assert.ok(!a.log.some((m) => m.t === 'coins'))
 const reset = (await a.wait('war', (m) => m.war.phase === 'idle', WAR.overMs + 3000)).war
 assert.equal(reset.teams.flat().includes(a.id), false, 'players are removed from the finished match')
-ok('the first on a pod hosts and is announced, maps are voted, only the host starts early, a match is free, counts a splat as a round, spares whoever is out, and pays nothing when the rival walks off')
+ok('the first on a pod hosts and is announced, maps are voted, the countdown runs by itself, anyone can ask to wait, only the host starts early, a match is free, counts a splat as a round, spares whoever is out, and pays nothing when the rival walks off')
 
 c.log.length = 0
 await act({ action: 'chat', on: false })

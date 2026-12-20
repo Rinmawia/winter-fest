@@ -68,7 +68,7 @@ interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], score: [8, 0.25], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -885,6 +885,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.voteWar(me, Number(m.map))
       case 'warGo':
         return this.goWar(me)
+      case 'warWait':
+        return this.waitWar(me)
       case 'warInvite': {
         const at = seatOf(this.war, me.id)
         const to = this.players.get(String(m.to))
@@ -1238,9 +1240,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!l.host) {
       l.host = me.id
       this.all({ t: 'announce', kind: 'invite', pod, text: `${me.name} is hosting a ${POD_NAMES[pod]} Gel Blaster match. Join from here, or pick a side at the pods by the arcade.` })
+      this.sendTo(me.id, { t: 'notice', text: 'You are hosting. Wait for others to join, or invite others.' })
     }
-    // A full pod starts by itself
-    if (!l.startAt && l.sides.every((s) => s.length >= POD_SIZES[pod])) l.startAt = Date.now() + WAR.fullMs
+    // Once each team has a player the countdown runs by itself; a full pod goes sooner
+    const now = Date.now()
+    if (!l.startAt && lobbyReady(l)) l.startAt = now + WAR.autoMs
+    if (l.startAt && l.sides.every((s) => s.length >= POD_SIZES[pod])) l.startAt = Math.min(l.startAt, now + WAR.fullMs)
     this.tellWar()
   }
   /** Takes somebody off the pods. If they hosted a pod that had not started, they forfeit it. */
@@ -1289,9 +1294,25 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const at = seatOf(this.war, me.id)
     if (!at) return
     const l = this.war.lobbies[at.pod]
-    if (l.host !== me.id || l.startAt) return
+    if (l.host !== me.id) return
     if (!lobbyReady(l)) return this.sendTo(me.id, { t: 'notice', text: 'Both teams need at least one player.' })
-    l.startAt = Date.now() + WAR.startMs
+    const soon = Date.now() + WAR.startMs
+    if (l.startAt && l.startAt <= soon) return
+    l.startAt = soon
+    this.tellWar()
+  }
+  /** Anyone on a pod that is counting down can ask for more time, so others can still join. */
+  waitWar(me: Player) {
+    const at = seatOf(this.war, me.id)
+    if (!at) return
+    const l = this.war.lobbies[at.pod]
+    const now = Date.now()
+    if (!l.startAt || l.startAt <= now) return
+    if (l.sides.every((s) => s.length >= POD_SIZES[at.pod])) return this.sendTo(me.id, { t: 'notice', text: 'The pod is full, so it starts now.' })
+    const to = Math.min(l.startAt + WAR.waitMs, now + WAR.waitMax)
+    if (to <= l.startAt) return this.sendTo(me.id, { t: 'notice', text: 'That is as long as the countdown can wait.' })
+    l.startAt = to
+    for (const id of lobbyCrew(l)) if (id !== me.id) this.sendTo(id, { t: 'notice', text: `${me.name} asked to wait a little longer for others.` })
     this.tellWar()
   }
   /** Scores change all the time, so most of the ground hears of them every few seconds only. */
