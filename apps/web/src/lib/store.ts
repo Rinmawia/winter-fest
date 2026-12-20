@@ -140,6 +140,7 @@ interface State {
   /** A video an admin picked. Without one the stage follows the YouTube channel. */
   stream: string | null
   stage: Stage | null
+  otbPaused: boolean
   streamState: 'loading' | 'playing' | 'error'
   needsTap: boolean
   modal: Modal | null
@@ -214,7 +215,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
   phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, warInvites: [], offers: [], gifts: [], reveals: [],
-  wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, streamState: 'loading', needsTap: false,
+  wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, stage: null, otbPaused: false, streamState: 'loading', needsTap: false,
   modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: { firework: 0, fountain: 0, bomb: 0 }, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,

@@ -1112,7 +1112,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
-      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage,
+      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true',
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
@@ -1924,7 +1924,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const people = [...this.players.values()].filter((p) => !p.bot)
     const found = people.filter((p) => p.name.toLowerCase().includes(want))
     return {
-      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env),
+      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true',
       shards: new Set(people.map((p) => p.at)).size,
       online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null,
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
@@ -2017,6 +2017,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (v && !/^[\w-]{11}$/.test(v)) return Response.json({ ok: false, error: 'id must be an 11 character YouTube video id' }, { status: 400 })
         this.put('stream', v)
         this.all({ t: 'stream', id: v || null })
+        return done
+      }
+      case 'otb': {
+        const paused = body.on === true
+        this.put('otbPaused', JSON.stringify(paused))
+        this.all({ t: 'otb', paused })
         return done
       }
       case 'bots':

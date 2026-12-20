@@ -50,9 +50,14 @@ export function Chat() {
   const overlay = useStore((s) => s.chatOverlay)
   const list = useRef<HTMLUListElement>(null)
   const stick = useRef(true)
+  const latest = shown.at(-1)?.key
   useEffect(() => {
+    if (!open) {
+      stick.current = true
+      return
+    }
     if (list.current && stick.current) list.current.scrollTop = list.current.scrollHeight
-  }, [shown.length, open])
+  }, [latest, open])
   // Collapsed, the last few lines still float over the world. On touch screens the chat opens at the bottom instead.
   // Phones show more of the conversation, smaller, with the oldest lines fading out
   if (touch) return overlay ? <ul className="chat-peek" aria-live="polite">{shown.slice(-7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul> : null

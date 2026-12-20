@@ -34,7 +34,7 @@ const otbTv = { target: new THREE.WebGLRenderTarget(800, 450, { samples: 0 }), c
 const otbMat = new THREE.MeshBasicMaterial({ map: otbTv.target.texture, toneMapped: false, fog: false })
 export function otbOnScreen(now = serverNow()) {
   const s = get()
-  return !s.stage?.live && !s.stream && otbShow(now).live
+  return !s.otbPaused && !s.stage?.live && !s.stream && otbShow(now).live
 }
 const SHOT = 4200
 const at = new THREE.Vector3()

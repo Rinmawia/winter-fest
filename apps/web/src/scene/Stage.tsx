@@ -7,7 +7,7 @@ import tlangmi from '../assets/tlangmi.svg'
 import logo from '../assets/winterfest.svg'
 import { OTB_WARN, otbShow } from '../lib/otb.ts'
 import { newPose, serverNow } from '../lib/runtime.ts'
-import { announce } from '../lib/store.ts'
+import { announce, useStore } from '../lib/store.ts'
 import { Label } from './Players.tsx'
 import { Avatar, Band, Guitar } from './Avatar.tsx'
 import { Clay, type P3, blend } from './clay.ts'
@@ -170,12 +170,15 @@ const BAND: { at: [number, number, number]; ry?: number; anim: number; look: Ava
 /** Takes the stage from the band while OTB dance, and tells everyone it is coming. */
 function useOtb(band: RefObject<THREE.Group | null>, otb: RefObject<THREE.Group | null>, poses: ReturnType<typeof newPose>[]) {
   const told = useRef(new Set<string>())
+  const paused = useStore((s) => s.otbPaused)
   useFrame(() => {
     const now = serverNow()
-    const { start, live } = otbShow(now)
+    const { start, live: scheduled } = otbShow(now)
+    const live = !paused && scheduled
     if (band.current) band.current.visible = !live
     if (otb.current) otb.current.visible = live
     for (const p of poses) p.danceAt = start
+    if (paused) return
     const tell = (key: string, text: string) => {
       if (told.current.has(key)) return
       told.current.add(key)

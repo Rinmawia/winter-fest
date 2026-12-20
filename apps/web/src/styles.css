@@ -180,7 +180,7 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 .emotes { z-index: 1; position: absolute; top: 54px; right: 0; padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
 /* Chat floats over the world without a background until you write in it */
-.chat { display: flex; flex-direction: column; max-height: min(280px, calc(var(--vh) * .4)); padding: 10px; gap: 8px; border-radius: 20px; border: 1px solid transparent; transition: background .18s; }
+.chat { display: flex; flex-direction: column; max-height: min(540px, calc(var(--vh) * .58)); padding: 10px; gap: 8px; border-radius: 20px; border: 1px solid transparent; transition: background .18s; }
 .chat:focus-within { background: var(--panel); border-color: var(--edge); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
 .chat:not(:focus-within) { text-shadow: 0 1px 3px #000c, 0 0 8px #0007; padding-inline: 2px; }
 .chat:not(:focus-within) ul { mask-image: linear-gradient(#0000, #000 30%); -webkit-mask-image: linear-gradient(#0000, #000 30%); scrollbar-width: none; }
