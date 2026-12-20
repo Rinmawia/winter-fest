@@ -128,7 +128,7 @@ function develop(photo: HTMLCanvasElement, f: Frame, print: Print, name: string)
     }
     s.fillText(name, shot.width * 0.95, shot.height * 0.925, shot.width * 0.8)
     s.font = `500 ${shot.width * 0.03}px ${FONT}`
-    if (f !== 'gold') s.fillText(`Winter Fest · ${day()}`, shot.width * 0.95, shot.height * 0.965)
+    s.fillText(`Winter Fest · ${day()}`, shot.width * 0.95, shot.height * 0.965)
     return shot
   }
   const pad = 60
