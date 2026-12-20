@@ -1261,3 +1261,5 @@ input.cap::placeholder { color: #fffb; }
 /* Desktop, chat closed: the last dozen lines float over the world, newest at the bottom, the oldest fading out at the top */
 .chat-peek.desk { display: flex; flex-direction: column; justify-content: flex-end; width: min(440px, calc(var(--vw) - 420px)); min-width: 300px; max-height: min(360px, calc(var(--vh) * .45)); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%); mask-image: linear-gradient(to bottom, transparent, #000 22%); }
 .chat-peek.desk li { flex: none; }
+/* Join button on a Gel Blaster host banner */
+.announce .announce-join { flex: none; padding: 6px 16px; min-height: 34px; border-radius: 999px; background: var(--night); color: #fff; font-weight: 700; }

@@ -1,8 +1,9 @@
-import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf } from '@winter-fest/shared'
+import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
+import { joinFromAfar } from '../lib/pods.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
@@ -176,7 +177,19 @@ function ArmsHud() {
 }
 function Announce() {
   const a = useStore((s) => s.announce)
-  return a ? <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}`} role="status"><Icon n={a.kind === 'music' ? 'music' : 'sky'} />{a.text}</p> : null
+  // A pod looking for players: Join, while it still has room and you are not already on a pod or in a match
+  const open = useStore((s) => {
+    if (a?.pod === undefined) return false
+    const l = s.war.lobbies[a.pod]
+    return !!l?.host && teamOf(s.war, s.myId) < 0 && !seatOf(s.war, s.myId) && l.sides.some((x) => x.length < POD_SIZES[a.pod!])
+  })
+  if (!a) return null
+  return (
+    <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}`} role="status">
+      <Icon n={a.pod !== undefined ? 'rifle' : a.kind === 'music' ? 'music' : 'sky'} />{a.text}
+      {open && <button className="btn announce-join" onClick={() => joinFromAfar(a.pod!)}>Join</button>}
+    </p>
+  )
 }
 function Splats() {
   const splats = useStore((s) => s.splats)

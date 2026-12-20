@@ -3,7 +3,7 @@ import { blip } from './audio.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { me } from './runtime.ts'
-import { get, toast } from './store.ts'
+import { get, set, toast } from './store.ts'
 
 /**
  * The three sign-up pods of Gel Blaster War by the arcade: 2v2, 5v5 and 8v8. Each pod has two sides,
@@ -73,6 +73,17 @@ export function joinPod(i: number, side: number) {
     },
   })
   toast(host ? `You host the ${POD_NAMES[i]} pod, on ${SIDE_NAMES[side]}. Start once each team has a player.` : `You are on ${SIDE_NAMES[side]} for the ${POD_NAMES[i]} match.`)
+}
+/** Join a pod from afar (a banner or an invite): onto the side with room, the smaller one if both have it. */
+export function joinFromAfar(pod: number, side?: number) {
+  const s = get()
+  if (teamOf(s.war, s.myId) >= 0) return toast('Finish your match first.')
+  const l = s.war.lobbies[pod]
+  if (!l) return
+  const pick = side ?? (l.sides[0].length <= l.sides[1].length ? 0 : 1)
+  set({ modal: null, phone: null, bag: false, emotes: false, typing: false, announce: null })
+  joinPod(pod, pick)
+  blip('good')
 }
 /** Moves to the other side of the same pod. */
 export function switchSide() {

@@ -1234,7 +1234,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!lobbyReady(l)) l.startAt = 0
     if (!l.host) {
       l.host = me.id
-      this.all({ t: 'announce', kind: 'invite', text: `${me.name} is hosting a ${POD_NAMES[pod]} Gel Blaster match. Pick a side at the pods by the arcade.` })
+      this.all({ t: 'announce', kind: 'invite', pod, text: `${me.name} is hosting a ${POD_NAMES[pod]} Gel Blaster match. Join from here, or pick a side at the pods by the arcade.` })
     }
     // A full pod starts by itself
     if (!l.startAt && l.sides.every((s) => s.length >= POD_SIZES[pod])) l.startAt = Date.now() + WAR.fullMs
