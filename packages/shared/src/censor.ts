@@ -10,7 +10,7 @@ export const BLOCKED = [
   'cum', 'jizz', 'dildo', 'blowjob', 'rape', 'rapist', 'nigger', 'nigga', 'faggot', 'fag', 'retard', 'retarded', 'tranny', 'kike', 'chink', 'spic', 'paki', 'kys',
   'chutiya', 'bhenchod', 'behenchod', 'madarchod', 'gandu', 'randi', 'bhosdike',
   'zawnga', 'chhu', 'zanga', 'zang', 'chhui', 'chhu uih', 'zaga', 'zwnga', 'zonga', 'zoga',
-  'tilte', 'nei lian', 'hurherh', 'huri', 'hura', 'dep dep', 'til',
+  'tilte', 'nei lian', 'hurherh', 'huri', 'hura', 'dep dep', 'til', 'eka', 'zuna', 'eki', 'tili',
 ]
 const set = new Set(BLOCKED)
 const PHRASES = BLOCKED.filter((word) => /\s/.test(word))
