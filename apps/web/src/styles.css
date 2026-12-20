@@ -801,6 +801,22 @@ input.cap::placeholder { color: #fffb; }
 .contacts .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #ffffff14; }
 .contacts .row > span { flex: 1; }
 .contacts .icon-btn { width: 38px; height: 38px; background: var(--raise); }
+.contact-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; padding: 10px 12px; }
+.contact-cards .empty { grid-column: 1 / -1; color: var(--dim); text-align: center; padding: 24px 8px; }
+.contact-card { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--raise); border: 1px solid #ffffff14; min-width: 0; }
+.contact-card.on { border-color: #6ee7a055; background: linear-gradient(160deg, #6ee7a014, var(--raise) 60%); }
+.contact-card .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.contact-card .face-wrap { position: relative; flex: none; }
+.contact-card .face-wrap .dot { position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; background: #6ee7a0; box-shadow: 0 0 0 2px var(--panel, #1b1f2a); }
+.contact-card .txt { display: grid; min-width: 0; }
+.contact-card .txt b, .contact-card .txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-card .txt small { color: var(--dim); }
+.contact-card .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.contact-card .act { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; border-radius: 12px; background: #ffffff0d; font-size: 12px; min-width: 0; }
+.contact-card .act:disabled { opacity: .35; }
+.contact-card .act.del { color: #ff8a8a; }
+.contact-card .acts.confirm { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; font-size: 13px; }
+.contact-card .acts.confirm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outfits { display: grid; gap: 14px; align-content: start; overflow-y: auto; }
 .save-row { display: flex; gap: 8px; }
 .save-row input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--edge); background: #0c211c80; }

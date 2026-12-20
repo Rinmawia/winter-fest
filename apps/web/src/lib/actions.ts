@@ -1,4 +1,4 @@
-import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem } from '@winter-fest/shared'
+import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem } from '@winter-fest/shared'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
@@ -436,4 +436,33 @@ export function fought(m: Extract<ServerMsg, { t: 'warHit' }>) {
   // Out until the next round: the camera follows a teammate
   blip('bad')
   set({ scope: false })
+}
+
+/** The nearest spot to (x, z) where someone can stand: in the fest, outside the arena, not inside anything. */
+export function standSpot(x: number, z: number): { x: number; z: number } | null {
+  const ok = (a: number, b: number) => inWorld(a, b) && !inArena(b) && !solidAt(a, hill(a) + 0.6, b)
+  if (ok(x, z)) return { x, z }
+  for (let r = 1; r <= 8; r++) for (let i = 0; i < 16; i++) {
+    const a = x + Math.cos((i / 16) * Math.PI * 2) * r
+    const b = z + Math.sin((i / 16) * Math.PI * 2) * r
+    if (ok(a, b)) return { x: a, z: b }
+  }
+  return null
+}
+/** Next to someone who is here, a step in front of them. Not while you are in a match. */
+export function teleportToPlayer(id: string) {
+  const s = get()
+  const e = ents.get(id)
+  const name = s.players[id]?.name ?? 'them'
+  if (!e) return toast(`${name} is not here right now.`)
+  if (teamOf(s.war, s.myId) >= 0) return toast('You are in a match. Finish it first.')
+  if (teamOf(s.war, id) >= 0) return toast(`${name} is in a Gel Blaster match.`)
+  const spot = standSpot(e.pos.x + Math.sin(e.ry) * 1.3, e.pos.z + Math.cos(e.ry) * 1.3)
+  if (!spot) return toast(`Could not find a spot next to ${name}.`)
+  hopOff()
+  follow(null)
+  me.pos.set(spot.x, hill(spot.x), spot.z)
+  me.ry = Math.atan2(e.pos.x - spot.x, e.pos.z - spot.z)
+  set({ phone: null })
+  toast(`Teleported to ${name}`)
 }

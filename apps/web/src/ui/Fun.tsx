@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { revealSpin, spinText, startCarnival, toggleContact, togglePet, wearOutfit, winCarnival } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
-import { serverNow } from '../lib/runtime.ts'
+import { ents, me, serverNow } from '../lib/runtime.ts'
+import { teleportToPlayer } from '../lib/actions.ts'
 import { unlock } from '../lib/shop.ts'
 import { get, hueOf, set, toast, useStore } from '../lib/store.ts'
 import { BOOTHS, BOOTH_HOW, CH, CW, type Touch } from './carnival.ts'
@@ -199,32 +200,51 @@ export function Spin() {
   )
 }
 
-/** Saved people. Online ones can be messaged. */
+/** Saved people as cards. People at the fest can be messaged or visited. */
 export function ContactsApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNode }) {
   const contacts = useStore((s) => s.contacts)
   const players = useStore((s) => s.players)
   const colorContacts = useStore((s) => s.colorContacts)
+  const [ask, setAsk] = useState<string | null>(null)
   const here = useMemo(() => new Map(Object.values(players).filter((p) => p.tag).map((p) => [p.tag, p])), [players])
   const list = [...contacts].sort((a, b) => Number(here.has(b.tag)) - Number(here.has(a.tag)) || a.name.localeCompare(b.name))
+  const away = (id: string) => {
+    const e = ents.get(id)
+    if (!e) return ''
+    const d = Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z)
+    return d < 3 ? ' · right next to you' : ` · ${Math.round(d)} m away`
+  }
   return (
     <>
       <Bar title="Contacts" />
-      <ul className="rows contacts">
-        {!list.length && <li className="empty">Nobody saved yet. Walk up to someone, interact, and pick Save to contacts.</li>}
+      <div className="contact-cards">
+        {!list.length && <p className="empty">Nobody saved yet. Walk up to someone, interact, and pick Save to contacts.</p>}
         {list.map((c) => {
           const p = here.get(c.tag)
+          const name = p?.name ?? c.name
           return (
-            <li key={c.tag}>
-              <div className="row">
-                <Face name={p?.name ?? c.name} look={p?.look} size={44} />
-                <span><b style={colorContacts ? { color: hueOf(c.tag) } : undefined}>{p?.name ?? c.name}</b><small>{p ? 'At the fest now' : 'Not here right now'}</small></span>
-                {p && <button className="icon-btn" aria-label={`Message ${p.name}`} onClick={() => set({ dmWith: p.id, phone: 'messages' })}><Icon n="chat" size={20} /></button>}
-                <button className="icon-btn" aria-label={`Remove ${c.name}`} onClick={() => toggleContact(c.tag, false, c.name)}><Icon n="close" size={18} /></button>
+            <article key={c.tag} className={`contact-card${p ? ' on' : ''}`}>
+              <div className="who">
+                <span className="face-wrap"><Face name={name} look={p?.look} size={52} />{p && <i className="dot" aria-hidden />}</span>
+                <span className="txt"><b style={colorContacts ? { color: hueOf(c.tag) } : undefined}>{name}</b><small>{p ? `At the fest now${away(p.id)}` : 'Not here right now'}</small></span>
               </div>
-            </li>
+              {ask === c.tag ? (
+                <div className="acts confirm">
+                  <span>Remove {name}?</span>
+                  <button className="btn" onClick={() => setAsk(null)}>Keep</button>
+                  <button className="btn danger" onClick={() => { setAsk(null); toggleContact(c.tag, false, c.name) }}>Remove</button>
+                </div>
+              ) : (
+                <div className="acts">
+                  <button className="act" disabled={!p} onClick={() => p && set({ dmWith: p.id, phone: 'messages' })}><Icon n="chat" size={20} /><span>Message</span></button>
+                  <button className="act" disabled={!p} onClick={() => p && teleportToPlayer(p.id)}><Icon n="map" size={20} /><span>Teleport</span></button>
+                  <button className="act del" onClick={() => setAsk(c.tag)}><Icon n="trash" size={20} /><span>Delete</span></button>
+                </div>
+              )}
+            </article>
           )
         })}
-      </ul>
+      </div>
       <p className="hint">Contacts are kept with your ID, so they are still here next time.{colorContacts ? ' Their names show in color over their heads.' : ''}</p>
     </>
   )
