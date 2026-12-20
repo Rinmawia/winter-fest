@@ -51,81 +51,126 @@ function useSure() {
  * Every weapon and attachment: pick what you carry, and buy what you do not have yet. The Weapons app
  * on the phone and the store's Weapons tab are both this.
  */
-export function Armory() {
+type ArmTab = 'primary' | 'attachments' | 'secondary'
+let lastTab: ArmTab = 'primary'
+/** What you carry right now, at a glance: the gun and its magazine, what is fitted, and the melee weapon. Tap a part to change it. */
+function LoadoutCard({ go, children }: { go: (t: ArmTab) => void; children?: React.ReactNode }) {
+  const l = useLoadout()
+  const full = useStore((s) => magFull(l.primary, s))
+  const b = BLASTERS[l.primary]!
+  const chip = (on: boolean, label: string) => <span className={on ? 'chip on' : 'chip'}>{label}</span>
+  return (
+    <div className="loadout-card">
+      <button className="part main" onClick={() => go('primary')} aria-label={`Primary: ${ITEMS[l.primary].name}. Change`}>
+        <ItemIcon item={l.primary} size={64} />
+        <span><small>Primary</small><b>{ITEMS[l.primary].name}</b><em>{KIND[b.kind]} · {full} per magazine</em></span>
+      </button>
+      <button className="part kit" onClick={() => go('attachments')} aria-label="Attachments. Change">
+        {chip(l.laser, 'Laser')}{chip(l.suppressor, 'Suppressor')}{chip(l.mag > 0, l.mag ? `Mag ${['I', 'II', 'III'][l.mag - 1]}` : 'Std mag')}
+      </button>
+      <button className="part side" onClick={() => go('secondary')} aria-label={`Secondary: ${ITEMS[l.secondary].name}. Change`}>
+        <ItemIcon item={l.secondary} size={36} /><span><small>Secondary</small><b>{ITEMS[l.secondary].name}</b></span>
+      </button>
+      {children}
+    </div>
+  )
+}
+
+/** Guns, attachments and melee weapons: equip what you own, buy the rest. One tab at a time, with your loadout on top. */
+export function Armory({ card }: { card?: React.ReactNode } = {}) {
   const owned = useStore((s) => s.owned)
+  const coins = useStore((s) => s.coins)
   const l = useLoadout()
   const buy = useSure()
+  const [tab, setTab] = useState<ArmTab>(lastTab)
+  const go = (t: ArmTab) => { lastTab = t; setTab(t); blip('tap') }
   const has = (k: string) => !ITEM_PRICE[k as ItemId] || owned.includes(k)
   const hasAtt = (a: AttachmentId) => owned.includes(attachmentKey(a))
   const nextMag = MAGS.find((a) => !hasAtt(a))
+  // A row you own equips with one tap anywhere on it
+  const row = (on: boolean, own: boolean, pick: () => void) => ({ className: [on && 'on', own && !on && 'pick'].filter(Boolean).join(' ') || undefined, onClick: own && !on ? pick : undefined })
+  const state = (on: boolean, own: boolean, key: string, price: number) => on ? <span className="state on"><Icon n="check" size={15} />Equipped</span> : own ? <span className="state">Tap to equip</span> : buy(key, price)
   return (
     <div className="armory">
-      <section>
-        <h3><Icon n="rifle" size={18} />Primary <small>guns, with attachments</small></h3>
+      {card ?? <LoadoutCard go={go} />}
+      <div className="seg" role="tablist" aria-label="Weapons">
+        {([['primary', 'Guns'], ['attachments', 'Attachments'], ['secondary', 'Melee']] as const).map(([k, name]) => <button key={k} role="tab" aria-selected={tab === k} aria-pressed={tab === k} onClick={() => go(k)}>{name}</button>)}
+      </div>
+      {tab === 'primary' && (
         <ul className="arm-list">{GUNS.map((g) => {
           const b = BLASTERS[g]!
           const on = l.primary === g
+          const own = has(g)
           return (
-            <li key={g} className={on ? 'on' : undefined}>
+            <li key={g} {...row(on, own, () => { setLoadout({ primary: g }); blip('tap') })}>
               <ItemIcon item={g} size={56} />
-              <div><b>{ITEMS[g].name}</b><small>{KIND[b.kind]}{b.scope ? `, ${b.scope}x scope` : ''}{FREE_GUNS.includes(g) ? ', free' : ''}</small><span className="meters"><GunMeters id={g} mag={l.mag} /></span></div>
-              {has(g) ? <button className={on ? 'btn on' : 'btn primary'} disabled={on} onClick={() => { setLoadout({ primary: g }); blip('tap') }}>{on ? 'Equipped' : 'Equip'}</button> : buy(g, ITEM_PRICE[g]!)}
+              <div><b>{ITEMS[g].name}{FREE_GUNS.includes(g) && <i className="tag">Free</i>}</b><small>{KIND[b.kind]}{b.scope ? `, ${b.scope}x scope` : ''}</small><span className="meters"><GunMeters id={g} mag={l.mag} /></span></div>
+              {state(on, own, g, ITEM_PRICE[g] ?? 0)}
             </li>
           )
         })}</ul>
-      </section>
-      <section>
-        <h3><Icon n="scope" size={18} />Attachments <small>fit whichever primary you carry</small></h3>
+      )}
+      {tab === 'attachments' && (
         <ul className="arm-list atts">
           {(['laser', 'suppressor'] as const).map((a) => {
             const on = l[a]
+            const own = hasAtt(a)
             return (
               <li key={a} className={on ? 'on' : undefined}>
                 <span className={`att-ico ${a}`} aria-hidden="true" />
                 <div><b>{ATTACHMENTS[a].name}</b><small>{ATTACHMENTS[a].hint}</small></div>
-                {hasAtt(a) ? <button className={on ? 'btn on' : 'btn primary'} aria-pressed={on} onClick={() => { setLoadout({ [a]: !on }); blip('tap') }}>{on ? 'On' : 'Off'}</button> : buy(attachmentKey(a), ATTACHMENTS[a].price)}
+                {own ? <button className={on ? 'switch on' : 'switch'} role="switch" aria-checked={on} aria-label={ATTACHMENTS[a].name} onClick={() => { setLoadout({ [a]: !on }); blip('tap') }}><i /></button> : buy(attachmentKey(a), ATTACHMENTS[a].price)}
               </li>
             )
           })}
           <li className={l.mag ? 'on' : undefined}>
             <span className="att-ico mag" aria-hidden="true" />
             <div>
-              <b>Magazine</b><small>{l.mag ? `${ATTACHMENTS[MAGS[l.mag - 1]].name}: ${Math.round((MAG_BOOST[l.mag] - 1) * 100)}% more shots.` : 'Standard. Upgrade one level at a time.'}</small>
+              <b>Magazine</b><small>{l.mag ? `${ATTACHMENTS[MAGS[l.mag - 1]].name}: ${Math.round((MAG_BOOST[l.mag] - 1) * 100)}% more shots.` : 'Standard. Bigger ones are bought one level at a time.'}</small>
               <span className="mag-levels" role="radiogroup" aria-label="Magazine">{[0, 1, 2, 3].map((n) => (
                 <button key={n} role="radio" aria-checked={l.mag === n} disabled={n > 0 && !hasAtt(MAGS[n - 1])} onClick={() => { setLoadout({ mag: n }); blip('tap') }}>{n ? ['I', 'II', 'III'][n - 1] : 'Std'}</button>
               ))}</span>
             </div>
-            {nextMag ? buy(attachmentKey(nextMag), ATTACHMENTS[nextMag].price, `${['I', 'II', 'III'][MAGS.indexOf(nextMag)]} · ${ATTACHMENTS[nextMag].price}`) : <span className="have"><Icon n="check" size={16} />All levels</span>}
+            {nextMag ? buy(attachmentKey(nextMag), ATTACHMENTS[nextMag].price, `${['I', 'II', 'III'][MAGS.indexOf(nextMag)]} · ${ATTACHMENTS[nextMag].price}`) : <span className="state on"><Icon n="check" size={15} />All levels</span>}
           </li>
         </ul>
-      </section>
-      <section>
-        <h3><Icon n="shield" size={18} />Secondary <small>melee, for close calls</small></h3>
+      )}
+      {tab === 'secondary' && (
         <ul className="arm-list">{BLADES.map((m) => {
           const on = l.secondary === m
+          const own = has(m)
           return (
-            <li key={m} className={on ? 'on' : undefined}>
+            <li key={m} {...row(on, own, () => { setLoadout({ secondary: m }); blip('tap') })}>
               <ItemIcon item={m} size={56} />
-              <div><b>{ITEMS[m].name}</b><small>{ITEMS[m].hint}</small><span className="meters"><BladeMeters id={m} /></span></div>
-              {has(m) ? <button className={on ? 'btn on' : 'btn primary'} disabled={on} onClick={() => { setLoadout({ secondary: m }); blip('tap') }}>{on ? 'Equipped' : 'Equip'}</button> : buy(m, ITEM_PRICE[m]!)}
+              <div><b>{ITEMS[m].name}{!ITEM_PRICE[m] && <i className="tag">Free</i>}</b><small>{ITEMS[m].hint}</small><span className="meters"><BladeMeters id={m} /></span></div>
+              {state(on, own, m, ITEM_PRICE[m] ?? 0)}
             </li>
           )
         })}</ul>
-      </section>
-      <p className="hint">Free for everyone: the Pocket pistol, Gel rifle, Longshot and Foam knife. Paid guns, the bat, the sword and every attachment are bought once with coins and stay yours. Press X (or the arm button) for arm mode anywhere at the fest; in a match, Q or 1 and 2 switch between primary and secondary, and R reloads.</p>
+      )}
+      <p className="hint">{tab === 'primary' ? 'Free guns are yours already. Paid ones are bought once and stay yours.' : tab === 'attachments' ? 'Attachments fit whichever gun you carry. The laser shows a red beam and dot, and steadies your aim.' : 'Melee is for close calls: swing with the trigger when someone is right in front of you.'} You have {coins} coins.</p>
     </div>
   )
 }
 
-/** The Weapons app on the phone. */
+/** The Weapons app on the phone: your loadout with the arm toggle on top, then the armory. */
 export function ArmsApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNode }) {
   const armed = useStore((s) => s.armed)
+  const touch = useStore((s) => s.touch)
+  const [, force] = useState(0)
+  const go = (t: ArmTab) => { lastTab = t; force((n) => n + 1); blip('tap') }
   return (
     <>
       <Bar title="Weapons" />
       <div className="work arms-app">
-        <button className={armed ? 'btn on grow' : 'btn primary grow'} onClick={() => { toggleArms(); set({ phone: null }) }}>{armed ? 'Back to regular mode' : 'Arm up'}</button>
-        <Armory />
+        <Armory key={lastTab} card={
+          <LoadoutCard go={go}>
+            <button className={armed ? 'btn on arm-toggle' : 'btn primary arm-toggle'} onClick={() => { toggleArms(); set({ phone: null }) }}>
+              <Icon n="rifle" size={20} />{armed ? 'Put weapons away' : 'Arm up'}{!touch && <kbd>X</kbd>}
+            </button>
+          </LoadoutCard>
+        } />
+        {!touch && <p className="hint keys"><kbd>X</kbd> arm mode · <kbd>1</kbd><kbd>2</kbd> or <kbd>Q</kbd> switch · <kbd>R</kbd> reload · <kbd>Z</kbd> scope</p>}
       </div>
     </>
   )
@@ -177,7 +222,7 @@ export function ArmButton() {
   const match = useStore(inMatch)
   const touch = useStore((s) => s.touch)
   if (match) return null
-  return <button className={touch ? 'round small' : 'round'} aria-label={armed ? 'Regular mode' : 'Arm mode'} title={armed ? 'Regular mode (X)' : 'Arm mode (X)'} aria-pressed={armed} onClick={toggleArms}><Icon n={armed ? 'hanger' : 'rifle'} size={touch ? 22 : 26} />{!touch && <kbd>X</kbd>}</button>
+  return <button className={[touch ? 'round small' : 'round', 'arm-btn', armed && 'armed'].filter(Boolean).join(' ')} aria-label={armed ? 'Regular mode' : 'Arm mode'} title={armed ? 'Regular mode (X)' : 'Arm mode (X)'} aria-pressed={armed} onClick={toggleArms}><Icon n="rifle" size={touch ? 22 : 26} />{!touch && <kbd>X</kbd>}</button>
 }
 /** On touch screens, in arm mode: reload and swap. */
 export function ReloadButton() {
