@@ -422,6 +422,13 @@ export function warNews(war: War) {
   if (war.phase === 'over' && was.phase === 'play' && team >= 0) {
     blip(war.roundWin === team ? 'good' : 'bad')
     if (document.pointerLockElement) document.exitPointerLock()
+    // Straight back to the fest: out of the arena, weapons away, the result card shows there
+    hopOff()
+    follow(null)
+    set({ armed: false, hold: null, scope: false, reload: null, health: WAR.health })
+    leaveArena()
+    cam.yaw = me.ry + Math.PI
+    cam.pitch = 0.12
   }
 }
 export function fought(m: Extract<ServerMsg, { t: 'warHit' }>) {

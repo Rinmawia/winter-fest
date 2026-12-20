@@ -159,7 +159,7 @@ function WarHud() {
         <div className="war-me">
           <small>{SIDE_NAMES[team]}</small>
           <i aria-label={`Health ${health} of ${WAR.health}`}><u style={{ width: `${(health / WAR.health) * 100}%` }} /></i>
-          <button onClick={() => send({ t: 'war', on: false })}>Leave</button>
+          {war.phase === 'play' && <button onClick={() => send({ t: 'war', on: false })}>Leave</button>}
         </div>
       </div>
       {war.phase === 'play' && war.stage === 'ready' && <div className="result round-call"><small>{ARENA_MAPS[war.map]?.name}</small><b>Round {war.round}</b><span>Fight in {left}</span></div>}

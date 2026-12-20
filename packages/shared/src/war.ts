@@ -13,7 +13,7 @@
  */
 export const WAR = {
   /** Rounds a team needs to win the match. */
-  rounds: 3, readyMs: 3500, roundMs: 75_000, endMs: 4000, overMs: 12_000,
+  rounds: 3, readyMs: 3500, roundMs: 75_000, endMs: 4000, overMs: 6000,
   /** The countdown once the host starts, or once a pod is full. */
   startMs: 5000, fullMs: 10_000,
   health: 10, win: 30, draw: 15, lose: 10, best: 10, perDay: 5,
