@@ -1,4 +1,4 @@
-import { Anim, CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOOTH, FERRIS, GAME_BOOTHS, type Link, STAGE, ZIP } from '@winter-fest/shared'
+import { Anim, BOOTH_SPOT, CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOOTH, FERRIS, GAME_BOOTHS, type Link, STAGE, ZIP } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { type Ent, camFocus, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
@@ -48,6 +48,7 @@ const SPOTS: Record<CamSpot, { x: number; y: number; z: number; r: number; up: n
   carousel: { ...RIDES_CAM[1], name: 'Live from the carousel' },
   carnival: { x: midBooths, y: 2, z: GAME_BOOTHS[0].z, r: 22, up: 6, name: 'Live from the carnival games' },
   charity: { x: DONATION_BOOTH.x, y: 2.2, z: DONATION_BOOTH.z, r: 5.5, up: 2.6, name: 'The charity booth', front: DONATION_BOOTH.ry },
+  photobooth: { x: BOOTH_SPOT.x, y: 2, z: BOOTH_SPOT.z, r: 8, up: 4.5, name: 'Official Winter Fest photobooth', front: Math.PI },
 }
 
 /**

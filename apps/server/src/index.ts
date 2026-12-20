@@ -83,6 +83,7 @@ const FEST_PROMOS: { text: string; kind: AnnounceKind; cam?: CamSpot }[] = [
   { kind: 'game', cam: 'carnival', text: 'Carnival games are open: Ring Toss, Duck Shoot, Balloon Pop and High Striker. Win prizes to take home!' },
   { kind: 'fest', text: 'Stop by the Store area to claim free items, then visit the rewards tent for daily coins and more ways to earn!' },
   { kind: 'charity', cam: 'charity', text: 'Visit the charity booth in the photobooth if you would like to support a good cause.' },
+  { kind: 'fest', cam: 'photobooth', text: 'Get your official Winter Fest photo at the photobooth! Bring your friends, strike a pose and add your picture to the photo wall.' },
   { kind: 'ride', cam: 'carousel', text: 'Hop on the carousel at the carnival for a gentle spin.' },
   { kind: 'fest', text: 'Take a stroll through Market Street and visit the stalls to see what is on offer.' },
 ]
