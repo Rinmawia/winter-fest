@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, CATWALK, HAIR_COLORS, RAMP, SIDE_SCREEN, SKINS, STAGE, TINTS, sanitizeLook } from '@winter-fest/shared'
+import { Anim, OTB_SKINS, type AvatarLook, CATWALK, HAIR_COLORS, RAMP, SIDE_SCREEN, SKINS, STAGE, TINTS, sanitizeLook } from '@winter-fest/shared'
 import { type RefObject, useMemo, useRef } from 'react'
 import type * as THREE from 'three'
 import { ExtrudeGeometry, Shape } from 'three'
@@ -167,16 +167,6 @@ const BAND: { at: [number, number, number]; ry?: number; anim: number; look: Ava
   { at: [-10.4, 0, -1.6], ry: 0.4, anim: Band.keys, kit: 'keys', look: L({ skin: SKINS[1], hair: 'buns', eyes: 'smile', lips: 'smile', top: 'shoulder', bottom: 'mini', legs: 'warmers', shoes: 'platform', colors: { hair: HAIR_COLORS[8], top: TINTS[3], bottom: TINTS[1], legs: TINTS[4], shoes: TINTS[0] } }) },
 ]
 
-/** OTB, the boy band, as they stand in their debut photo, left to right. */
-const OTB_FACE = { brows: 'straight', eyes: 'hooded', lips: 'line', beard: 'none', head: 'oval', tall: 12, wide: 10 } as const
-const OTB: { name: string; look: AvatarLook }[] = [
-  { name: '.KARMA', look: L({ ...OTB_FACE, skin: SKINS[3], hair: 'wolf', eyes: 'narrow', top: 'tank', outer: 'bomber', bottom: 'cargo', shoes: 'chunky', neck: 'chain', ears: 'studs', colors: { hair: HAIR_COLORS[2], top: TINTS[0], outer: TINTS[11], bottom: TINTS[0], shoes: TINTS[0], neck: '#d5dae2' } }) },
-  { name: '.AYEDEN', look: L({ ...OTB_FACE, skin: SKINS[4], hair: 'messy', top: 'tee', outer: 'bomber', bottom: 'wide', shoes: 'sneaker', colors: { hair: HAIR_COLORS[0], top: TINTS[3], outer: TINTS[12], bottom: TINTS[1], shoes: TINTS[3] } }) },
-  { name: '.LEON', look: L({ ...OTB_FACE, skin: SKINS[2], hair: 'curtain', lips: 'calm', glasses: 'square', top: 'tee', outer: 'overshirt', bottom: 'slim', shoes: 'high', colors: { hair: HAIR_COLORS[0], top: TINTS[3], outer: TINTS[14], bottom: TINTS[0], shoes: TINTS[3], glasses: TINTS[0] } }) },
-  { name: "JAY'S", look: L({ ...OTB_FACE, skin: SKINS[2], hair: 'part', eyes: 'kind', top: 'tee', outer: 'leather', bottom: 'baggy', shoes: 'chunky', colors: { hair: HAIR_COLORS[1], top: TINTS[3], outer: TINTS[1], bottom: TINTS[0], shoes: TINTS[0] } }) },
-  { name: '.TONY', look: L({ ...OTB_FACE, skin: SKINS[3], hair: 'curtain', top: 'tee', outer: 'overshirt', bottom: 'cargo', shoes: 'work', ears: 'studs', colors: { hair: HAIR_COLORS[2], top: TINTS[3], outer: TINTS[11], bottom: TINTS[12], shoes: TINTS[0] } }) },
-]
-
 /** Takes the stage from the band while OTB dance, and tells everyone it is coming. */
 function useOtb(band: RefObject<THREE.Group | null>, otb: RefObject<THREE.Group | null>, poses: ReturnType<typeof newPose>[]) {
   const told = useRef(new Set<string>())
@@ -199,12 +189,12 @@ function useOtb(band: RefObject<THREE.Group | null>, otb: RefObject<THREE.Group 
 function Performers() {
   const band = useRef<THREE.Group>(null)
   const otb = useRef<THREE.Group>(null)
-  const poses = useMemo(() => OTB.map(() => newPose(Anim.otb)), [])
+  const poses = useMemo(() => OTB_SKINS.map(() => newPose(Anim.otb)), [])
   useOtb(band, otb, poses)
   return (
     <group position-y={STAGE.h}>
       <group ref={otb} visible={false}>
-        {OTB.map((m, i) => (
+        {OTB_SKINS.map((m, i) => (
           <group key={m.name} position={[OTB_SPOTS[i].x, 0, OTB_SPOTS[i].z]}>
             <Avatar look={m.look} pose={poses[i]} hold={null} />
             <Label text={m.name} y={2.35} />

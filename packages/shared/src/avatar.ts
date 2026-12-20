@@ -210,6 +210,16 @@ export function sanitizeLook(input: unknown): AvatarLook {
   return out as unknown as AvatarLook
 }
 
+/** OTB's five member looks, shared by the stage cast and the avatar skin picker. */
+const OTB_FACE = { brows: 'straight', eyes: 'hooded', lips: 'line', beard: 'none', head: 'oval', tall: 12, wide: 10 } as const
+export const OTB_SKINS: { name: string; look: AvatarLook }[] = [
+  { name: '.KARMA', look: sanitizeLook({ ...OTB_FACE, skin: SKINS[3], hair: 'wolf', eyes: 'narrow', top: 'tank', outer: 'bomber', bottom: 'cargo', shoes: 'chunky', neck: 'chain', ears: 'studs', colors: { hair: HAIR_COLORS[2], top: TINTS[0], outer: TINTS[11], bottom: TINTS[0], shoes: TINTS[0], neck: '#d5dae2' } }) },
+  { name: '.AYEDEN', look: sanitizeLook({ ...OTB_FACE, skin: SKINS[4], hair: 'messy', top: 'tee', outer: 'bomber', bottom: 'wide', shoes: 'sneaker', colors: { hair: HAIR_COLORS[0], top: TINTS[3], outer: TINTS[12], bottom: TINTS[1], shoes: TINTS[3] } }) },
+  { name: '.LEON', look: sanitizeLook({ ...OTB_FACE, skin: SKINS[2], hair: 'curtain', lips: 'calm', glasses: 'square', top: 'tee', outer: 'overshirt', bottom: 'slim', shoes: 'high', colors: { hair: HAIR_COLORS[0], top: TINTS[3], outer: TINTS[14], bottom: TINTS[0], shoes: TINTS[3], glasses: TINTS[0] } }) },
+  { name: "JAY'S", look: sanitizeLook({ ...OTB_FACE, skin: SKINS[2], hair: 'part', eyes: 'kind', top: 'tee', outer: 'leather', bottom: 'baggy', shoes: 'chunky', colors: { hair: HAIR_COLORS[1], top: TINTS[3], outer: TINTS[1], bottom: TINTS[0], shoes: TINTS[0] } }) },
+  { name: '.TONY', look: sanitizeLook({ ...OTB_FACE, skin: SKINS[3], hair: 'curtain', top: 'tee', outer: 'overshirt', bottom: 'cargo', shoes: 'work', ears: 'studs', colors: { hair: HAIR_COLORS[2], top: TINTS[3], outer: TINTS[11], bottom: TINTS[12], shoes: TINTS[0] } }) },
+]
+
 /** A look as about 40 characters, so a thousand players fit in one welcome. */
 export function packLook(l: AvatarLook): string {
   const d = (list: readonly string[], v: string | undefined) => Math.max(0, list.indexOf(v ?? '')).toString(36)

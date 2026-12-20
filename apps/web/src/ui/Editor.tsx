@@ -1,7 +1,7 @@
-import { type AvatarLook, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, SKINS, type Slot, cleanText, pieceKey, pieceOf, piecesOf, randomLook, unpaid, wearable } from '@winter-fest/shared'
+import { type AvatarLook, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, unpaid, wearable } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { saveCharacter } from '../lib/cookies.ts'
+import { getToken, loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { saveOutfit } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { unlock } from '../lib/shop.ts'
@@ -10,13 +10,14 @@ import { Face, Piece } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { Model } from './Model.tsx'
 
-type Part = Slot | 'skin' | 'shape' | 'size' | 'saved'
+type Part = Slot | 'skin' | 'shape' | 'size' | 'saved' | 'skins'
 const TABS: { name: string; parts: [Part, string][] }[] = [
   { name: 'Head', parts: [['face', 'Face'], ['hair', 'Hair'], ['beard', 'Beard'], ['eyes', 'Eye'], ['brows', 'Brows'], ['lips', 'Lips']] },
   { name: 'Body', parts: [['skin', 'Skin'], ['shape', 'Head shape'], ['size', 'Body and size']] },
   { name: 'Clothes', parts: [['top', 'Tops'], ['outer', 'Jackets'], ['bottom', 'Bottoms'], ['legs', 'Socks'], ['shoes', 'Shoes']] },
   { name: 'Accessories', parts: [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['ears', 'Ears'], ['bag', 'Bags'], ['back', 'Back']] },
   { name: 'Outfits', parts: [['saved', 'Saved looks']] },
+  { name: 'Skins', parts: [['skins', 'OTB members']] },
 ]
 const SIZES: ['tall' | 'wide' | 'headSize' | 'feet', string, string[]][] = [
   ['tall', 'Height', ['Tiny', 'Short', 'Average', 'Tall', 'Towering']],
@@ -45,6 +46,9 @@ export function Editor() {
   const { name, look } = useStore((s) => s.draft)
   const owned = useStore((s) => s.owned)
   const inside = useStore((s) => s.phase === 'play')
+  const [skinBackupKey] = useState(() => `skin-outfit-${getToken()}`)
+  const [skinBackup, setSkinBackup] = useState<AvatarLook | null>(() => loadLocal<AvatarLook | null>(skinBackupKey, null))
+  const [restoringSkin, setRestoringSkin] = useState(false)
   const [part, setPart] = useState<Part>((start as Part) ?? 'face')
   const [naming, setNaming] = useState(false)
   const tab = TABS.find((t) => t.parts.some(([p]) => p === part))!
@@ -59,10 +63,11 @@ export function Editor() {
     const me = { name: cleanText(name, NAME_MAX) || was?.name || '', look: wearable(look, owned) }
     if (trying.length) toast(trying.length === 1 ? `${pieceOf(trying[0])!.piece.name} went back to the shop` : 'Pieces you have not bought went back to the shop')
     saveCharacter(me)
+    if (restoringSkin) { saveLocal(skinBackupKey, null); setSkinBackup(null); setRestoringSkin(false) }
     set({ draft: me, editing: false, ...(inside && { me }) })
     if (inside) send({ t: 'look', name: me.name, look: me.look })
   }
-  const slot = part !== 'skin' && part !== 'shape' && part !== 'size' && part !== 'saved' ? part : null
+  const slot = part !== 'skin' && part !== 'shape' && part !== 'size' && part !== 'saved' && part !== 'skins' ? part : null
   const now = slot && look[slot]
   const piece = slot && now ? piecesOf(slot)[now] : null
   const buying = slot && now && piece?.price && !owned.includes(pieceKey(slot, now)) ? pieceKey(slot, now) : null
@@ -81,7 +86,7 @@ export function Editor() {
           <nav className="rail" aria-label={tab.name}>
             {tab.parts.map(([p, label]) => (
               <button key={p} aria-pressed={p === part} onClick={() => setPart(p)}>
-                <i>{p === 'saved' ? <Icon n="hanger" /> : p === 'skin' ? <b style={{ background: look.skin }} /> : p === 'shape' ? <Icon n="smile" /> : p === 'size' ? <Icon n="user" /> : look[p] === 'none' && p !== 'hair' ? <Icon n="hanger" size={18} /> : <Piece slot={p} id={look[p]} look={look} />}</i>{label}
+                <i>{p === 'saved' || p === 'skins' ? <Icon n="hanger" /> : p === 'skin' ? <b style={{ background: look.skin }} /> : p === 'shape' ? <Icon n="smile" /> : p === 'size' ? <Icon n="user" /> : look[p] === 'none' && p !== 'hair' ? <Icon n="hanger" size={18} /> : <Piece slot={p} id={look[p]} look={look} />}</i>{label}
               </button>
             ))}
           </nav>
@@ -97,6 +102,27 @@ export function Editor() {
               </div>
             )}
             {part === 'saved' && <Saved look={look} put={(l) => set({ draft: { name, look: l } })} />}
+            {part === 'skins' && (
+              <div className="skin-picker">
+                <p className="hint">Become an OTB member. Your full avatar, including clothes and accessories, will change. Your current outfit is saved first and can be restored here.</p>
+                {skinBackup && <button className="btn" onClick={() => { put(skinBackup); setRestoringSkin(true); blip('tap') }}>Restore my saved outfit</button>}
+                <ul className="skin-grid">
+                  {OTB_SKINS.map((skin) => {
+                    const wearing = packLook(look) === packLook(skin.look)
+                    return <li key={skin.name}>
+                      <Face name={skin.name} look={skin.look} size={76} />
+                      <b>{skin.name}</b>
+                      <button className={wearing ? 'btn' : 'btn primary'} disabled={wearing} onClick={() => {
+                        if (!skinBackup) { saveLocal(skinBackupKey, look); setSkinBackup(look) }
+                        setRestoringSkin(false)
+                        put(skin.look)
+                        blip('good')
+                      }}>{wearing ? 'Wearing' : 'Wear skin'}</button>
+                    </li>
+                  })}
+                </ul>
+              </div>
+            )}
             {slot && COLORS[slot] && (now !== 'none' || slot === 'hair') && <div className="shades">{COLORS[slot].map((c, i) => <button key={c} style={{ background: c }} aria-label={`Color ${i + 1}`} aria-pressed={c === look.colors[slot]} onClick={() => put({ colors: { ...look.colors, [slot]: c } })} />)}</div>}
             {slot && (
               <div className="tiles">

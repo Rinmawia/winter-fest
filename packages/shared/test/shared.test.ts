@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -31,6 +31,13 @@ test('pieces that were not paid for come off', () => {
   assert.equal(priceOf('gelComet'), 900)
   for (const k of ['outer.zip', 'outer.nope', 'toString.x', 'outer.constructor', 'cocoa', '']) assert.equal(priceOf(k), undefined, k)
   for (let i = 0; i < 100; i++) assert.deepEqual(unpaid(randomLook(), []), [])
+})
+test('OTB skins cover the five band members and use complete, wearable looks', () => {
+  assert.deepEqual(OTB_SKINS.map((s) => s.name), ['.KARMA', '.AYEDEN', '.LEON', "JAY'S", '.TONY'])
+  for (const skin of OTB_SKINS) {
+    assert.deepEqual(unpaid(skin.look, []), [])
+    assert.equal(packLook(sanitizeLook(skin.look)), packLook(skin.look))
+  }
 })
 test('you can walk up the ramp but not through the stage', () => {
   const p = { x: 0, y: 0, z: RAMP.z1 + 2 }
