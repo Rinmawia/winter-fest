@@ -220,7 +220,7 @@ assert.equal((await act({ action: 'testStall', id: 31 })).ok, false)
 await act({ action: 'testStall', id: 12, on: false })
 assert.ok(!(await a.wait('stalls')).stalls.some((x) => x.n === 11))
 await act({ action: 'announce', text: 'doors open' })
-assert.equal((await c.wait('announce')).text, 'doors open')
+assert.equal((await c.wait('announce', (m) => m.text === 'doors open')).text, 'doors open')
 await act({ action: 'testSuper', text: 'free one' })
 assert.equal((await c.wait('super', (m) => m.sc.text === 'free one')).sc.name, 'Winter Fest')
 ok('admins can fill stalls, announce and test the drones')
@@ -261,6 +261,8 @@ assert.equal((await a.wait('war', (m) => m.war.phase === 'over')).war.roundWin, 
 assert.match((await a.wait('announce', (m) => m.text.startsWith('Team A won'))).text, /the other team left/)
 await wait(300)
 assert.ok(!a.log.some((m) => m.t === 'coins'))
+const reset = (await a.wait('war', (m) => m.war.phase === 'idle', WAR.overMs + 3000)).war
+assert.equal(reset.teams.flat().includes(a.id), false, 'players are removed from the finished match')
 ok('the first on a pod hosts and is announced, maps are voted, only the host starts early, a match is free, counts a splat as a round, spares whoever is out, and pays nothing when the rival walks off')
 
 c.log.length = 0
