@@ -121,10 +121,12 @@ export function Fireworks() {
         const tall = Math.sin(Math.min(1, k * 1.25) * Math.PI) * 0.6 + 0.55
         const at = new THREE.Vector3(pl.p.x, top, pl.p.z)
         const hue = pl.hue + k * 280
-        for (let j = 0; j < 9; j++) {
+        // About 330 a second whatever the frame rate, so it stays colourful instead of washing out white
+        const many = Math.min(20, Math.round(dt * 330 + Math.random()))
+        for (let j = 0; j < many; j++) {
           const a = Math.random() * Math.PI * 2
           const r = Math.random() * 1.6
-          const c = Math.random() < 0.2 ? new THREE.Color('#fff6dc') : hsl(hue + (Math.random() - 0.5) * 50, 1, 0.62)
+          const c = Math.random() < 0.08 ? new THREE.Color('#fff6dc') : hsl(hue + (Math.random() - 0.5) * 50, 1, 0.5)
           add(at, new THREE.Vector3(Math.cos(a) * r, (11 + Math.random() * 4) * tall, Math.sin(a) * r), c, 1.3 + Math.random() * 0.6, { drag: 0.5, fall: 11, tw: Math.random() < 0.3, trail: Math.random() < 0.15 ? 0.3 : 0 })
         }
         if (Math.random() < dt * 4) { flash.current = Math.max(flash.current, 0.12); light.current.color.copy(hsl(hue)); light.current.position.set(pl.p.x, top + 2, pl.p.z) }

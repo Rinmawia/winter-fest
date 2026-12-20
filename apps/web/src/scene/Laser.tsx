@@ -55,8 +55,8 @@ export function LaserSight() {
   return (
     <>
       <group ref={beam}>
-        <mesh renderOrder={6}><cylinderGeometry args={[0.009, 0.009, 1, 6, 1, true]} /><meshBasicMaterial color="#ff4040" transparent opacity={0.95} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
-        <mesh renderOrder={6}><cylinderGeometry args={[0.03, 0.03, 1, 8, 1, true]} /><meshBasicMaterial color="#ff2020" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
+        <mesh renderOrder={6}><cylinderGeometry args={[0.012, 0.012, 1, 6, 1, true]} /><meshBasicMaterial color="#ff4040" transparent opacity={0.95} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
+        <mesh renderOrder={6}><cylinderGeometry args={[0.045, 0.045, 1, 8, 1, true]} /><meshBasicMaterial color="#ff2020" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></mesh>
       </group>
       <sprite ref={dot} renderOrder={7}><spriteMaterial map={tex} transparent depthWrite={false} depthTest={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} /></sprite>
     </>
