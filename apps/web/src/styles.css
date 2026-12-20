@@ -1264,3 +1264,8 @@ input.cap::placeholder { color: #fffb; }
 /* Join button on a Gel Blaster host banner */
 .announce .announce-join { flex: none; padding: 6px 16px; min-height: 34px; border-radius: 999px; background: var(--night); color: #fff; font-weight: 700; }
 .status.kiss { gap: 8px; padding: 5px 16px; background: #ff5c8a2e; border-color: #ff8fb066; }
+/* Photobooth, waiting: a smaller live preview above the pod controls, so frame and print changes show at once */
+.cam.booth.pre { grid-template-rows: minmax(0, 1fr) auto; }
+.hud .cam.booth.pre .cam-body { --h: clamp(140px, 100dvh - 420px, 560px); }
+.hud .cam.booth.pre .cam-body.polaroid { --h: clamp(130px, min(100dvh - 430px, 100vw - 60px), 460px); }
+.hud .cam.booth.pre .cam-body.strip { --h: clamp(110px, min(100dvh - 490px, (100vw - 60px) * 3 / 4), 340px); }

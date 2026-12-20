@@ -43,10 +43,10 @@ const mix = (a: number) => {
 }
 /**
  * For strip shot `shot`: which place and which pose each member takes, by their order in the pod.
- * The first shot keeps everyone where they came in; after that places and poses are shuffled.
+ * Every shot, the first too, shuffles places and poses; the seed is new for each shoot.
  */
 export function boothShuffle(seed: number, shot: number, n: number): { slot: number; pose: number }[] {
   const slots = [...Array(n).keys()]
-  if (shot > 0) for (let i = n - 1; i > 0; i--) { const j = mix(seed + shot * 31 + i) % (i + 1); [slots[i], slots[j]] = [slots[j], slots[i]] }
+  for (let i = n - 1; i > 0; i--) { const j = mix(seed + shot * 31 + i) % (i + 1); [slots[i], slots[j]] = [slots[j], slots[i]] }
   return slots.map((slot, i) => ({ slot, pose: mix(seed * 7 + shot * 131 + i * 17) }))
 }

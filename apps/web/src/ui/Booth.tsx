@@ -203,6 +203,63 @@ export function Booth() {
   return <Pod pod={pod} onInvite={() => setInviting(true)} />
 }
 
+/**
+ * The booth camera's live view, shaped like the chosen print, with the chosen frame (and for a portrait,
+ * its caption) drawn over it. Shown while waiting, so changes are seen at once, and for the shoot.
+ */
+function LiveView({ pod, glass, label, children }: { pod: BoothPod; glass: React.RefObject<HTMLDivElement | null>; label: string; children?: React.ReactNode }) {
+  const name = useStore((s) => s.players[s.myId]?.name ?? 'Me')
+  const over = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const yaw = cam.yaw
+    cam.booth = true
+    cam.yaw = Math.atan2(BOOTH_CAM.x - BOOTH_SPOT.x, BOOTH_CAM.z - BOOTH_SPOT.z)
+    return () => { cam.booth = false; cam.yaw = yaw; boothView.h = boothView.cy = 0; boothView.zoom = 1; boothView.pan.x = boothView.pan.y = 0 }
+  }, [])
+  useEffect(() => {
+    const c = over.current
+    const box = glass.current
+    if (!c || !box) return
+    const draw = () => {
+      const r = box.getBoundingClientRect()
+      boothView.cy = r.top + r.height / 2
+      boothView.h = r.height
+      c.width = r.width * devicePixelRatio
+      c.height = r.height * devicePixelRatio
+      const g = c.getContext('2d')!
+      g.clearRect(0, 0, c.width, c.height)
+      drawFrame(g, c.width, c.height, pod.frame)
+      if (pod.print === 'portrait') {
+        // The same caption the print gets
+        const w = c.width
+        const h = c.height
+        g.save(); g.fillStyle = '#ffffffdd'; g.textBaseline = 'alphabetic'; g.shadowColor = '#000a'; g.shadowBlur = 8
+        if (pod.frame === 'gold') {
+          const u = Math.min(w, h) / 100
+          g.textAlign = 'center'; g.font = `700 ${u * 4.2}px ${FONT}`; g.fillText(name, w / 2, h - u * 17, w * 0.8)
+        } else {
+          g.textAlign = 'right'; g.font = `700 ${w * 0.04}px ${FONT}`; g.fillText(name, w * 0.95, h * 0.925, w * 0.8)
+          g.font = `500 ${w * 0.03}px ${FONT}`; g.fillText(`Winter Fest · ${day()}`, w * 0.95, h * 0.965)
+        }
+        g.restore()
+      }
+    }
+    draw()
+    const o = new ResizeObserver(draw)
+    o.observe(box)
+    return () => o.disconnect()
+  }, [pod.frame, pod.print, name, glass])
+  return (
+    <div className={`cam-body ${pod.print}`}>
+      <div className="glass" ref={glass}>
+        <canvas ref={over} className="frame-over" aria-hidden="true" />
+        {children}
+        <span className="cam-mode">{label}</span>
+      </div>
+    </div>
+  )
+}
+
 function StripSlots({ shots }: { shots: string[] }) {
   return (
     <div className="strip-slots" aria-label={`Strip: ${shots.length} of ${STRIP_SHOTS} photos`}>
@@ -215,8 +272,10 @@ function StripSlots({ shots }: { shots: string[] }) {
 function Pod({ pod, onInvite }: { pod: BoothPod; onInvite: () => void }) {
   const players = useStore((s) => s.players)
   const pick = (print: BoothPrint, frame: BoothFrame) => send({ t: 'podSet', print, frame })
+  const glass = useRef<HTMLDivElement>(null)
   return (
-    <div className="cam booth">
+    <div className="cam booth pre">
+      <LiveView pod={pod} glass={glass} label="Preview" />
       <div className="booth-bar pod-panel" role="dialog" aria-label="Photobooth pod">
         <header className="pod-head"><b>Photobooth pod</b><small>{pod.members.length} of {BOOTH_MAX} inside</small></header>
         <ul className="pod-people">
@@ -283,38 +342,11 @@ function Shoot({ pod, onDone }: { pod: BoothPod; onDone: (c: HTMLCanvasElement) 
   const name = useStore((s) => s.players[s.myId]?.name ?? 'Me')
   const myId = useStore((s) => s.myId)
   const glass = useRef<HTMLDivElement>(null)
-  const over = useRef<HTMLCanvasElement>(null)
   const [count, setCount] = useState(0)
   const [blink, setBlink] = useState(false)
   const [thumbs, setThumbs] = useState<string[]>([])
   const strip = pod.print === 'strip'
   const shots = strip ? STRIP_SHOTS : 1
-  useEffect(() => {
-    const yaw = cam.yaw
-    cam.booth = true
-    cam.yaw = Math.atan2(BOOTH_CAM.x - BOOTH_SPOT.x, BOOTH_CAM.z - BOOTH_SPOT.z)
-    return () => { cam.booth = false; cam.yaw = yaw; boothView.h = boothView.cy = 0; boothView.zoom = 1; boothView.pan.x = boothView.pan.y = 0 }
-  }, [])
-  // The frame over the live view
-  useEffect(() => {
-    const c = over.current
-    const box = glass.current
-    if (!c || !box) return
-    const draw = () => {
-      const r = box.getBoundingClientRect()
-      boothView.cy = r.top + r.height / 2
-      boothView.h = r.height
-      c.width = r.width * devicePixelRatio
-      c.height = r.height * devicePixelRatio
-      const g = c.getContext('2d')!
-      g.clearRect(0, 0, c.width, c.height)
-      drawFrame(g, c.width, c.height, pod.frame)
-    }
-    draw()
-    const o = new ResizeObserver(draw)
-    o.observe(box)
-    return () => o.disconnect()
-  }, [pod.frame])
   useEffect(() => {
     const photos: HTMLCanvasElement[] = []
     let posed = -1
@@ -330,7 +362,8 @@ function Shoot({ pod, onDone }: { pod: BoothPod; onDone: (c: HTMLCanvasElement) 
         const mine = pod.members.indexOf(myId)
         const { slot, pose } = boothShuffle(pod.seed, i, n)[Math.max(0, mine)]
         standAt(slot)
-        if (strip) playEmote(STRIP_POSES[pose % STRIP_POSES.length], 2 * BOOTH_TICK_MS + STRIP_GAP_MS + 600)
+        // Every photo, strip or not, gets fresh places and poses (alone, just a pose)
+        playEmote(STRIP_POSES[pose % STRIP_POSES.length], (i ? 2 : 3) * BOOTH_TICK_MS + STRIP_GAP_MS + 600)
         // Close-ups only go as close as a crowd allows
         boothView.zoom = strip ? 1 + (STRIP_ZOOM[i % STRIP_ZOOM.length] - 1) * (n <= 2 ? 1 : n <= 4 ? 0.5 : 0.2) : 1
       }
@@ -357,15 +390,11 @@ function Shoot({ pod, onDone }: { pod: BoothPod; onDone: (c: HTMLCanvasElement) 
   }, [])
   return (
     <div className="cam booth">
-      <div className={`cam-body ${pod.print}`}>
-        <div className="glass" ref={glass}>
-          <canvas ref={over} className="frame-over" aria-hidden="true" />
-          {blink && <div className="blink" />}
-          {count > 0 && <b key={`${thumbs.length}-${count}`} className="count">{count}</b>}
-          {strip && <span className="strip-n">Photo {Math.min(thumbs.length + 1, STRIP_SHOTS)} of {STRIP_SHOTS}</span>}
-          <span className="cam-mode">Official photo</span>
-        </div>
-      </div>
+      <LiveView pod={pod} glass={glass} label="Official photo">
+        {blink && <div className="blink" />}
+        {count > 0 && <b key={`${thumbs.length}-${count}`} className="count">{count}</b>}
+        {strip && <span className="strip-n">Photo {Math.min(thumbs.length + 1, STRIP_SHOTS)} of {STRIP_SHOTS}</span>}
+      </LiveView>
       <div className="booth-bar">
         {strip ? <StripSlots shots={thumbs} /> : <p className="small">Smile! Everyone in the pod is in this one.</p>}
       </div>
