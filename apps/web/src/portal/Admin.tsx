@@ -86,10 +86,13 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
     const t = setInterval(() => { if (!document.hidden) void load() }, 4000)
     return () => clearInterval(t)
   }, [load])
-  const act: Act = (body, done) => void run(async () => {
+  const action = useCallback(async (body: object) => {
     const r = await call('', { method: 'POST', body: JSON.stringify(body) })
     const v = await r.json().catch(() => ({})) as { ok?: boolean; error?: string }
     if (!v.ok) throw new Error(v.error ?? (r.status === 401 ? 'You are signed out.' : 'The server refused that.'))
+  }, [call])
+  const act: Act = (body, done) => void run(async () => {
+    await action(body)
     await load()
     return done
   })
@@ -101,7 +104,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
-        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : tab === 'Fest' ? <Fest o={o} act={act} /> : <Businesses o={o} act={act} reviews={reviews} />}
+        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : tab === 'Fest' ? <Fest o={o} act={act} /> : <Businesses o={o} action={action} reviews={reviews} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>
@@ -288,7 +291,7 @@ function Thumb({ id, image }: { id: number; image: (id: number) => Promise<strin
 }
 
 type Full = Business & { products: ProductRow[] }
-function Businesses({ o, act, reviews }: { o: Overview; act: Act; reviews: boolean }) {
+function Businesses({ o, action, reviews }: { o: Overview; action: (body: object) => Promise<void>; reviews: boolean }) {
   const [list, setList] = useState<Full[] | null>(null)
   const { run, note } = useTask()
   const load = useCallback(async () => {
@@ -306,12 +309,14 @@ function Businesses({ o, act, reviews }: { o: Overview; act: Act; reviews: boole
   const review = (b: Full, status: string, stall: number | null, text: string) => void run(async () => {
     const r = await sb!.rpc('review_business', { business_id: b.id, new_status: status, new_stall: stall, new_note: text })
     if (r.error) throw new Error(r.error.code === '23505' ? `Stall ${stall} is already taken.` : r.error.code === '23514' ? `Stall ${stall} is over the limit the database still has. Run the newest migration in supabase/migrations, see docs/supabase.md.` : r.error.message)
-    await load()
     // An approval uses the stall fee up; turning a request down gives it back
     const fee = feeOf(b)
-    if (fee?.status === 'paid' && status === 'approved' && stall) act({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: true })
-    if (fee?.status === 'paid' && status === 'rejected') act({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: false })
-    act({ action: 'refreshStalls' }, `${b.name} is updated.`)
+    if (fee?.status === 'paid' && status === 'approved' && stall) await action({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: true })
+    if (fee?.status === 'paid' && status === 'rejected') await action({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: false })
+    // Refresh only after the review and fee settlement complete, so the game server sees the final approved stall.
+    await action({ action: 'refreshStalls' })
+    await load()
+    return `${b.name} is updated.`
   })
   const taken = new Set(list?.map((b) => b.stall))
   return <>{note}{list?.length === 0 && <section className="card"><p>No business has registered yet. They sign up in the My stall app.</p></section>}<div className="cols">{list?.map((b) => <Review key={b.id + b.status + b.stall} b={b} fee={feeOf(b)} taken={taken} review={review} />)}</div></>
