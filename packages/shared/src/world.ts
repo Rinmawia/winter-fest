@@ -50,7 +50,7 @@ export const CATWALK = { x: 3.3, z0: 4, z1: 13.4 }
 export const RAMP = { x: 2, z0: 13.4, z1: 19 }
 /** Three screens: one big one for the stream, and a small one on either side of the stage for cam, ads and super chats. */
 export const MAIN_SCREEN = { w: 21.4, h: 12.04, y: 8.2, z: -5.4 }
-export const SIDE_SCREEN = { w: 10.6, h: 5.95, x: 28.4, y: 7.2, z: 1.6, tilt: 0.16 }
+export const SIDE_SCREEN = { w: 12.4, h: 6.97, x: 27.6, y: 7.2, z: 1.6, tilt: 0.16 }
 
 export const PIT: Rect = { x0: -33.5, x1: 33.5, z0: -2.3, z1: 43.3 }
 export const TREE = { x: -45.6, z: 68.6, r: 3.2, ring: 12 }
@@ -132,7 +132,7 @@ export const BOXES: Box[] = [
   // Scaffolds with the outer screens
   ...[1, -1].map((s) => ({ x0: s > 0 ? STAGE.x : -33.5, x1: s > 0 ? 33.5 : -STAGE.x, z0: STAGE.back, z1: -2.3, top: 12 })),
   // Platforms that carry the small screens, in front of the roof's legs so those never cover them
-  ...[1, -1].map((s) => ({ x0: s > 0 ? 22.9 : -33.5, x1: s > 0 ? 34.0 : -22.9, z0: -2.3, z1: 2.2, top: 3.4 })),
+  ...[1, -1].map((s) => ({ x0: s > 0 ? 21.2 : -34.0, x1: s > 0 ? 34.0 : -21.2, z0: -2.3, z1: 2.2, top: 3.4 })),
   // Crowd barriers, with the runway between them
   ...[1, -1].map((s) => ({ x0: s > 0 ? 4.4 : -18.4, x1: s > 0 ? 18.4 : -4.4, z0: 6.3, z1: 6.5, top: 1.15 })),
   // Speaker stacks

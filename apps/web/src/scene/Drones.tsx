@@ -22,6 +22,7 @@ export const droneFace = { ry: 0 }
 const FLEET = { low: 4500, mid: 7500, high: 11000, super: 15000 } as const
 const pad = makeCanvas(CW, CH, true)
 const small = makeCanvas(96, 96, true)
+const srgbLinear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
 
 /** A picture in the sky: a super chat's own, or a business logo. Text goes beside it. */
 type Frame = DroneFrame | { kind: 'image'; img: HTMLImageElement; text: string; color: string }
@@ -95,7 +96,7 @@ function along(lines: Line[], step: number) {
 
 /** Where each drone goes and its color, as r, g, b. Drones that are not needed switch their light off. */
 interface Goal { at: Float32Array; col: Float32Array; lit: number }
-const WHITE = new THREE.Color(0.86, 0.94, 1)
+const WHITE = new THREE.Color(0.52, 0.62, 0.72)
 function formation(f: Frame, n: number): Goal {
   // x, y, r, g, b for every lit drone
   let on: number[] = []
@@ -145,10 +146,12 @@ function formation(f: Frame, n: number): Goal {
           const b = px[q + 2] / 255
           // Black stays dark: a drone with its light off is the sky behind it
           if (0.3 * r + 0.59 * gg + 0.11 * b < 0.09) continue
-          on.push(ox + (i + 0.5) * step, 6 + (j + 0.5) * step, r, gg, b)
+          // Canvas pixels are sRGB; convert to linear light before feeding the additive drone shader.
+          // Capping the linear output keeps bright logos from blooming into the neighboring words.
+          on.push(ox + (i + 0.5) * step, 6 + (j + 0.5) * step, srgbLinear(r) * 0.72, srgbLinear(gg) * 0.72, srgbLinear(b) * 0.72)
         }
       }
-      if (words) for (let y = step >> 1; y < CH; y += step) for (let x = side + 16; x < CW; x += step) if (words.data[(y * CW + x) * 4 + 3] > 120) dot(x, y, 1)
+      if (words) for (let y = step >> 1; y < CH; y += step) for (let x = side + 16; x < CW; x += step) if (words.data[(y * CW + x) * 4 + 3] > 120) dot(x, y, 0)
       if (on.length / 5 <= n) break
     }
   }

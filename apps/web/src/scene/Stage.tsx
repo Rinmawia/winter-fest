@@ -44,11 +44,11 @@ export function Stage() {
             <Box s={[0.08, 0.08, Math.hypot(rampLen, STAGE.h)]} at={[RAMP.x * s, STAGE.h / 2, (RAMP.z0 + RAMP.z1) / 2]} rotation-x={slope} c={BLUE} glow={1} />
             <Box s={[CATWALK.x - RAMP.x, 0.08, 0.08]} at={[((CATWALK.x + RAMP.x) / 2) * s, STAGE.h, CATWALK.z1]} c={BLUE} glow={1} />
             {/* The small screen on its platform, then the scaffold behind */}
-            <Box s={[10.2, 3.4, 4.5]} at={[28.4 * s, 1.7, -0.05]} c="#10141f" />
-            <Box s={[10.2, 0.08, 0.08]} at={[28.4 * s, 3.4, 2.22]} c={VIOLET} glow={1} />
+            <Box s={[12.8, 3.4, 4.5]} at={[SIDE_SCREEN.x * s, 1.7, -0.05]} c="#10141f" />
+            <Box s={[12.8, 0.08, 0.08]} at={[SIDE_SCREEN.x * s, 3.4, 2.22]} c={VIOLET} glow={1} />
             <group position={[s * SIDE_SCREEN.x, 0, SIDE_SCREEN.z]} rotation-y={-s * SIDE_SCREEN.tilt}>
               <Box s={[SIDE_SCREEN.w + 0.4, SIDE_SCREEN.h + 0.4, 0.3]} at={[0, SIDE_SCREEN.y, -0.2]} c="#080b12" />
-              {[-3.6, 3.6].map((x) => <Box key={x} s={[0.3, 1.6, 0.3]} at={[x, 3.9, -0.2]} c={STEEL} />)}
+              {[-1, 1].map((dir) => <Box key={dir} s={[0.3, 1.6, 0.3]} at={[dir * (SIDE_SCREEN.w / 2 - 0.4), 3.9, -0.2]} c={STEEL} />)}
             </group>
             <Box s={[14.4, 3.6, 4]} at={[26 * s, 1.8, -4.8]} c="#10141f" />
             {/* Light bars up the towers */}

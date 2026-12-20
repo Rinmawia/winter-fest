@@ -124,15 +124,19 @@ function drawAd(g: CanvasRenderingContext2D, ad: Ad, s: StallInfo, logo: HTMLIma
   g.fillRect(0, 0, W, H)
   let x = 40
   if (logo) {
-    drawLogo(g, logo, 40, 70, 300)
-    x = 380
+    drawLogo(g, logo, 40, 90, 250)
+    x = 325
   }
   const w = W - x - 40
+  g.fillStyle = '#07131ed9'
+  g.beginPath()
+  g.roundRect(x - 14, 70, w + 28, 340, 24)
+  g.fill()
   g.fillStyle = '#ffffff'
-  fitText(g, s.name, x + w / 2, ad.text || s.tagline ? 170 : 220, w, 200, 110, 900)
+  fitText(g, s.name, x + w / 2, ad.text || s.tagline ? 160 : 220, w - 24, 150, 78, 800)
   if (ad.text || s.tagline) {
     g.fillStyle = '#fff6bd'
-    fitText(g, ad.text || s.tagline, x + w / 2, 320, w, 110, 54, 600)
+    fitText(g, ad.text || s.tagline, x + w / 2, 315, w - 24, 175, 70, 650)
   }
   g.fillStyle = '#0008'
   g.fillRect(0, H - 64, W, 64)
