@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, inArena, PETS, type PetId, type PetKind } from '@winter-fest/shared'
-import { memo, useRef } from 'react'
+import { Anim, DANCES, inArena, PETS, type PetId, type PetKind } from '@winter-fest/shared'
+import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { seat } from '../lib/fun.ts'
+import type { Quality } from '../lib/gfx.ts'
 import { type Ent, ents, me } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
-import { Bake, Ball, Box, Cone, Cyl } from './prims.tsx'
+import { Bake, Ball, Box, Cone, Cyl, glowDot } from './prims.tsx'
 
 /** Everybody drawn in full brings their pets along. */
 export function Pets() {
@@ -13,72 +14,336 @@ export function Pets() {
   const myId = useStore((s) => s.myId)
   const players = useStore((s) => s.players)
   const list = [myId, ...near].flatMap((id) => (players[id]?.pets ?? []).map((pet, i) => ({ id, pet, i })))
-  return <>{list.map((p) => <Pet key={`${p.id}.${p.pet}`} owner={p.id} pet={p.pet} slot={p.i} mine={p.id === myId} />)}</>
+  return (
+    <>
+      {list.map((p) => <Pet key={`${p.id}.${p.pet}`} owner={p.id} pet={p.pet} slot={p.i} mine={p.id === myId} />)}
+      <Dust />
+    </>
+  )
 }
 
-/** Behind the owner, to the left, to the right, and further back. */
-const SLOTS: [number, number][] = [[-0.85, -1.05], [0.85, -1.15], [0, -1.9]]
+/** Behind the owner: left, right, further back, then two wider spots for a fourth and fifth pet. */
+const SLOTS: [number, number][] = [[-0.85, -1.05], [0.85, -1.15], [0, -1.9], [-1.6, -1.8], [1.6, -1.9]]
 /** Pets wait out Gel Blaster War and the rides, and come back to the owner's side after. */
 const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide])
+/** The owner is dancing or cheering: the pets bounce along. */
+const PARTY: ReadonlySet<number> = new Set([...DANCES, Anim.cheer, Anim.wave])
 const away = (o: Ent, mine: boolean) =>
   inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
+
+// ---- Sparkles, snowflakes, leaves and wisps: one pool of soft dots shared by every pet ----
+
+const N = 900
+const dPos = new Float32Array(N * 3)
+const dVel = new Float32Array(N * 3)
+const dCol = new Float32Array(N * 3)
+const dSize = new Float32Array(N)
+const dLife = new Float32Array(N)
+const dMax = new Float32Array(N).fill(1)
+const dGrav = new Float32Array(N)
+const dSway = new Float32Array(N)
+const dAlpha = new Float32Array(N)
+let dHead = 0
+const tmp = new THREE.Color()
+/** One dot: where, how fast, its color, how long it lives, how big, and how much it falls (negative) or rises. */
+function emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, c: string | THREE.Color, life: number, size: number, grav = 0, sway = 0) {
+  const i = dHead
+  dHead = (dHead + 1) % N
+  dPos.set([x, y, z], i * 3)
+  dVel.set([vx, vy, vz], i * 3)
+  const k = typeof c === 'string' ? tmp.set(c) : c
+  dCol.set([k.r, k.g, k.b], i * 3)
+  dLife[i] = dMax[i] = life
+  dSize[i] = size * 1.5
+  dGrav[i] = grav
+  dSway[i] = sway
+}
+const rnd = (k = 1) => (Math.random() - 0.5) * 2 * k
+
+const dustMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: glowDot }, scale: { value: 600 } },
+  vertexShader: `
+    attribute float size; attribute float alpha; attribute vec3 tint;
+    varying float vA; varying vec3 vC;
+    uniform float scale;
+    void main() {
+      vA = alpha; vC = tint;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = alpha > 0.0 ? size * scale / -mv.z : 0.0;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform sampler2D map; varying float vA; varying vec3 vC;
+    void main() {
+      vec4 t = texture2D(map, gl_PointCoord);
+      gl_FragColor = vec4(vC * t.rgb * vA, t.a * vA);
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+})
+
+function Dust() {
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(dPos, 3).setUsage(THREE.DynamicDrawUsage))
+    g.setAttribute('tint', new THREE.BufferAttribute(dCol, 3).setUsage(THREE.DynamicDrawUsage))
+    g.setAttribute('size', new THREE.BufferAttribute(dSize, 1).setUsage(THREE.DynamicDrawUsage))
+    g.setAttribute('alpha', new THREE.BufferAttribute(dAlpha, 1).setUsage(THREE.DynamicDrawUsage))
+    return g
+  }, [])
+  useFrame(({ size, camera, clock }, raw) => {
+    const dt = Math.min(raw, 0.05)
+    const fov = (camera as THREE.PerspectiveCamera).fov ?? 50
+    dustMat.uniforms.scale.value = size.height / (2 * Math.tan((fov * Math.PI) / 360))
+    const t = clock.elapsedTime
+    let live = 0
+    for (let i = 0; i < N; i++) {
+      if (dLife[i] <= 0) { dAlpha[i] = 0; continue }
+      live++
+      dLife[i] -= dt
+      const j = i * 3
+      dVel[j + 1] += dGrav[i] * dt
+      const drag = 1 - Math.min(1, 1.6 * dt)
+      dVel[j] *= drag
+      dVel[j + 2] *= drag
+      dPos[j] += (dVel[j] + Math.sin(t * 2.3 + i) * dSway[i]) * dt
+      dPos[j + 1] += dVel[j + 1] * dt
+      dPos[j + 2] += (dVel[j + 2] + Math.cos(t * 1.9 + i) * dSway[i]) * dt
+      const u = dLife[i] / dMax[i]
+      // Fades in fast, out slowly, and twinkles a little
+      dAlpha[i] = Math.max(0, Math.min(1, (1 - u) * 8) * u * (0.75 + 0.25 * Math.sin(t * 13 + i * 7)))
+    }
+    for (const k of ['position', 'tint', 'size', 'alpha']) (geo.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true
+    geo.setDrawRange(0, live ? N : 0)
+  })
+  return <points geometry={geo} material={dustMat} frustumCulled={false} renderOrder={6} />
+}
+
+// ---- What each paid pet does on top of following you ----
+
+type Trick = 'spin' | 'stretch' | 'pounce' | 'twirl' | 'prance' | 'loop' | 'breath' | 'rear'
+/** Where the pet is this frame, for its effects. */
+type Here = { x: number; y: number; z: number; fx: number; fz: number; v: number; t: number }
+interface Fx {
+  /** Halo color, and how big. */
+  aura?: [string, number]
+  /** How high the halo sits. */
+  auraY?: number
+  /** Dots a second standing still, and running. */
+  rate: number
+  run: number
+  dot: (h: Here) => void
+  tricks: Trick[]
+}
+const RAINBOW = ['#ff6bc8', '#b06bff', '#6d8bff', '#3fd3e6', '#4ff0b4', '#ffe08a']
+const paws = (h: Here, k = 0.18) => [h.x + rnd(k), h.y + 0.04, h.z + rnd(k)] as const
+const FX: Partial<Record<PetId, Fx>> = {
+  corgi: { aura: ['#ffd27a', 1.1], auraY: 0.3, rate: 0.8, run: 9, tricks: ['spin', 'twirl'],
+    dot: (h) => { const [x, y, z] = paws(h); emit(x, y, z, rnd(0.2), 0.5 + Math.random() * 0.4, rnd(0.2), Math.random() < 0.5 ? '#ffd27a' : '#fff4d6', 0.8, 0.09) } },
+  blackcat: { aura: ['#7dffb0', 0.9], auraY: 0.35, rate: 2.5, run: 4, tricks: ['stretch', 'pounce'],
+    dot: (h) => emit(h.x + rnd(0.2), h.y + 0.15 + Math.random() * 0.35, h.z + rnd(0.2), 0, 0.3, 0, Math.random() < 0.7 ? '#4dff9a' : '#c9ffe0', 1.5, 0.1, 0.05, 0.15) },
+  penguin: { aura: ['#bfe8ff', 1], auraY: 0.3, rate: 0.8, run: 14, tricks: ['spin'],
+    dot: (h) => h.v > 0.5
+      ? emit(h.x - h.fx * 0.25 + rnd(0.12), h.y + 0.05, h.z - h.fz * 0.25 + rnd(0.12), -h.fx * 0.6 + rnd(0.5), 0.9 + Math.random() * 0.7, -h.fz * 0.6 + rnd(0.5), '#ffffff', 0.6, 0.08, -3.5)
+      : emit(h.x + rnd(0.25), h.y + 0.6, h.z + rnd(0.25), 0, 0.2, 0, '#bfe8ff', 1, 0.07, 0, 0.1) },
+  fox: { aura: ['#dfe9ff', 1], auraY: 0.35, rate: 0.8, run: 10, tricks: ['pounce', 'spin'],
+    dot: (h) => { const [x, y, z] = paws(h, 0.2); emit(x, y, z, rnd(0.35), 0.6, rnd(0.35), h.v > 0.5 ? '#ffffff' : '#cfe0ff', 0.8, 0.12, -1.6) } },
+  owl: { aura: ['#ffd98a', 1], auraY: 0, rate: 1.6, run: 4, tricks: ['spin'],
+    dot: (h) => emit(h.x + rnd(0.3), h.y, h.z + rnd(0.3), 0, -0.1, 0, Math.random() < 0.5 ? '#ffd98a' : '#fff3cf', 1.6, 0.07, -0.35, 0.2) },
+  panda: { aura: ['#ffb070', 1], auraY: 0.35, rate: 1, run: 2, tricks: ['twirl', 'stretch'],
+    dot: (h) => emit(h.x + rnd(0.5), h.y + 1 + Math.random() * 0.3, h.z + rnd(0.5), 0, -0.1, 0, ['#e07a3a', '#ff9f43', '#c8542a', '#ffd166'][(Math.random() * 4) | 0], 2.2, 0.09, -0.25, 0.35) },
+  reindeer: { aura: ['#ff5a4a', 1.3], auraY: 0.45, rate: 2.5, run: 14, tricks: ['prance', 'spin'],
+    dot: (h) => { const [x, y, z] = paws(h, 0.22); emit(x, y, z, rnd(0.25), 0.7 + Math.random() * 0.6, rnd(0.25), Math.random() < 0.5 ? '#ff4a3a' : '#ffd166', 1, 0.09, -0.3) } },
+  dragon: { aura: ['#5fd3ff', 1.6], auraY: 0, rate: 6, run: 16, tricks: ['loop', 'breath'],
+    dot: (h) => emit(h.x + rnd(0.35), h.y - 0.05, h.z + rnd(0.35), -h.fx * h.v * 0.15, -0.15, -h.fz * h.v * 0.15, Math.random() < 0.6 ? '#ffffff' : '#9fe8ff', 2, 0.1, -0.35, 0.25) },
+  unicorn: { aura: ['#b06bff', 1.5], auraY: 0.5, rate: 6, run: 18, tricks: ['rear', 'prance'],
+    dot: (h) => emit(h.x + rnd(0.3) - h.fx * 0.3, h.y + 0.2 + Math.random() * 0.6, h.z + rnd(0.3) - h.fz * 0.3, rnd(0.15), 0.25, rnd(0.15), RAINBOW[(((h.t * 3) | 0) + ((Math.random() * 2) | 0)) % RAINBOW.length], 1.3, 0.1, 0, 0.1) },
+}
+const TRICK_S: Record<Trick, number> = { spin: 0.9, stretch: 1.6, pounce: 0.8, twirl: 1.1, prance: 1, loop: 1.2, breath: 1.4, rear: 1.4 }
+/** Dots per second on each graphics setting. */
+const DUST: Record<Quality, number> = { low: 0, mid: 0.5, high: 1, super: 1.4 }
+const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2)
+
+/** The parts that move on their own: wings and tails. */
+type Parts = { tail?: THREE.Group; wl?: THREE.Group; wr?: THREE.Group }
+
 const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: PetId; slot: number; mine: boolean }) {
   const ref = useRef<THREE.Group>(null!)
   const body = useRef<THREE.Group>(null!)
+  const aura = useRef<THREE.Sprite>(null)
+  const nose = useRef<THREE.Sprite>(null)
+  const light = useRef<THREE.PointLight>(null)
+  const parts = useRef<Parts>({})
   const kind = PETS[pet] as PetKind
-  const st = useRef({ ready: false, v: 0, t: Math.random() * 10 })
+  const fx = FX[pet]
+  const quality = useStore((s) => s.quality)
+  const st = useRef({ ready: false, v: 0, t: Math.random() * 10, tt: Math.random() * 10, acc: 0, next: 4 + Math.random() * 6, trick: null as Trick | null, at: 0, n: 0 })
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     const o: Ent | undefined = mine ? me : ents.get(owner)
     const g = ref.current
+    const S = st.current
     if (!o || away(o, mine)) {
-      st.current.ready = false
+      S.ready = false
       return void (g.visible = false)
     }
     g.visible = true
-    const [sx, sz] = SLOTS[slot % 3]
+    const [sx, sz] = SLOTS[slot % SLOTS.length]
     const c = Math.cos(o.ry)
     const s = Math.sin(o.ry)
     const tx = o.pos.x + c * sx + s * sz
     const tz = o.pos.z - s * sx + c * sz
-    const ty = kind.fly ? o.pos.y + 1.75 + slot * 0.25 : o.pos.y
+    const ty = kind.fly ? o.pos.y + 1.75 + (slot % 3) * 0.25 : o.pos.y
     const p = g.position
     const d = Math.hypot(tx - p.x, tz - p.z)
-    if (!st.current.ready || d > 16) {
+    if (!S.ready || d > 16) {
       p.set(tx, ty, tz)
-      st.current.ready = true
+      S.ready = true
     }
     // Catches up quickly when far behind, ambles when close
     const want = d < 0.25 ? 0 : Math.min(11, d * 2.6)
-    st.current.v += (want - st.current.v) * (1 - Math.exp(-8 * dt))
+    S.v += (want - S.v) * (1 - Math.exp(-8 * dt))
     if (d > 0.01) {
-      const k = Math.min(1, (st.current.v * dt) / d)
+      const k = Math.min(1, (S.v * dt) / d)
       p.x += (tx - p.x) * k
       p.z += (tz - p.z) * k
-      if (st.current.v > 0.3) g.rotation.y += Math.atan2(Math.sin(Math.atan2(tx - p.x, tz - p.z) - g.rotation.y), Math.cos(Math.atan2(tx - p.x, tz - p.z) - g.rotation.y)) * (1 - Math.exp(-10 * dt))
+      if (S.v > 0.3) g.rotation.y += Math.atan2(Math.sin(Math.atan2(tx - p.x, tz - p.z) - g.rotation.y), Math.cos(Math.atan2(tx - p.x, tz - p.z) - g.rotation.y)) * (1 - Math.exp(-10 * dt))
       else g.rotation.y += Math.atan2(Math.sin(o.ry - g.rotation.y), Math.cos(o.ry - g.rotation.y)) * (1 - Math.exp(-3 * dt))
     }
     p.y += (ty - p.y) * (1 - Math.exp(-6 * dt))
-    st.current.t += dt * (2 + st.current.v * 1.6)
-    const t = st.current.t
+    S.t += dt * (2 + S.v * 1.6)
+    S.tt += dt
+    const t = S.t
     const b = body.current
+    b.position.set(0, 0, 0)
+    b.rotation.set(0, 0, 0)
+    b.scale.set(1, 1, 1)
     if (kind.fly) {
       b.position.y = Math.sin(t * 0.8) * 0.08
       b.rotation.z = Math.sin(t * 0.5) * 0.1
-    } else if (pet === 'bunny') b.position.y = st.current.v > 0.4 ? Math.abs(Math.sin(t * 1.4)) * 0.22 : 0
-    else {
-      b.position.y = st.current.v > 0.4 ? Math.abs(Math.sin(t * 2)) * 0.04 : 0
+    } else if (pet === 'bunny') b.position.y = S.v > 0.4 ? Math.abs(Math.sin(t * 1.4)) * 0.22 : 0
+    else if (pet === 'penguin' && S.v > 2.6) {
+      // Belly slide when it has ground to make up
+      b.rotation.x = 1.25
+      b.position.y = 0.16
+    } else {
+      b.position.y = S.v > 0.4 ? Math.abs(Math.sin(t * 2)) * 0.04 : 0
       b.rotation.z = pet === 'penguin' || pet === 'duckling' ? Math.sin(t * 2) * 0.18 : 0
     }
+    const party = PARTY.has(o.anim)
+    if (party && S.v < 0.4 && !S.trick) b.position.y += Math.abs(Math.sin(S.tt * 6 + slot)) * (kind.fly ? 0.1 : 0.16)
+
+    // Wings and tails
+    const P = parts.current
+    if (P.tail) P.tail.rotation.y = pet === 'corgi' ? Math.sin(S.tt * (party ? 22 : 14)) * 0.55 : Math.sin(S.tt * 2.6 + slot) * 0.3
+    if (P.wl && P.wr) {
+      const flap = pet === 'dragon' ? Math.sin(S.tt * (S.v > 0.5 ? 10 : 6)) * 0.55 : S.v > 0.5 || party ? Math.sin(S.tt * 14) * 0.6 : Math.sin(S.tt * 2) * 0.12
+      P.wl.rotation.z = flap
+      P.wr.rotation.z = -flap
+    }
+
+    if (!fx) return
+    const fwdX = Math.sin(g.rotation.y)
+    const fwdZ = Math.cos(g.rotation.y)
+    // Now and then, standing still, a little trick
+    if (!S.trick && S.v < 0.2 && S.tt > S.next) {
+      S.trick = fx.tricks[S.n++ % fx.tricks.length]
+      S.at = S.tt
+    }
+    if (S.trick) {
+      const u = (S.tt - S.at) / TRICK_S[S.trick]
+      if (u >= 1 || S.v > 1.5) {
+        S.trick = null
+        S.next = S.tt + 6 + Math.random() * 7
+      } else {
+        const arc = Math.sin(u * Math.PI)
+        switch (S.trick) {
+          case 'spin': b.rotation.y = ease(u) * Math.PI * 2; break
+          case 'twirl': b.rotation.y = ease(u) * Math.PI * 2; b.position.y += arc * 0.3; break
+          case 'stretch': b.scale.set(1, 1 - 0.18 * arc, 1 + 0.22 * arc); b.rotation.x = 0.15 * arc; break
+          case 'pounce': b.position.y += arc * 0.4; b.position.z += ease(u) * 0.35 - 0.35 * (u > 0.8 ? (u - 0.8) * 5 : 0); b.rotation.x = 0.4 * Math.sin(u * Math.PI * 2); break
+          case 'prance': b.position.y += Math.abs(Math.sin(u * Math.PI * 3)) * 0.22; b.rotation.x = -0.15 * Math.sin(u * Math.PI * 6); break
+          case 'loop': b.rotation.x = -ease(u) * Math.PI * 2; b.position.y += arc * 0.35; break
+          case 'rear': b.rotation.x = -0.55 * arc; b.position.y += arc * 0.08; break
+          case 'breath': b.rotation.x = -0.25 * arc; break
+        }
+        const m = DUST[quality]
+        if (m && S.trick === 'breath' && u > 0.25 && u < 0.85) {
+          for (let i = 0; i < 2 * m; i++) emit(p.x + fwdX * 0.4, p.y + b.position.y + 0.12, p.z + fwdZ * 0.4, fwdX * (2.4 + Math.random()) + rnd(0.5), rnd(0.3) + 0.1, fwdZ * (2.4 + Math.random()) + rnd(0.5), Math.random() < 0.5 ? '#bff4ff' : '#ffffff', 0.7, 0.14)
+        }
+        if (m && (S.trick === 'rear' || S.trick === 'twirl' || S.trick === 'loop') && Math.abs(u - 0.5) < dt / TRICK_S[S.trick]) {
+          for (let i = 0; i < 24 * m; i++) {
+            const a = Math.random() * Math.PI * 2
+            emit(p.x, p.y + (kind.fly ? 0 : 0.45), p.z, Math.cos(a) * 1.4, 0.6 + Math.random(), Math.sin(a) * 1.4, pet === 'unicorn' ? RAINBOW[i % RAINBOW.length] : fx.aura?.[0] ?? '#ffffff', 0.9, 0.1, -1)
+          }
+        }
+      }
+    }
+    // Glow that breathes, a nose that blinks, and the pet's own dots
+    const pulse = 0.85 + 0.15 * Math.sin(S.tt * 2.2 + slot)
+    if (aura.current) {
+      aura.current.position.set(b.position.x, b.position.y + (fx.auraY ?? 0.3), b.position.z)
+      aura.current.material.opacity = (party ? 0.55 : 0.38) * pulse
+    }
+    if (nose.current) {
+      const on = 0.6 + 0.4 * Math.abs(Math.sin(S.tt * 3))
+      nose.current.material.opacity = on
+      nose.current.scale.setScalar(0.34 * on + 0.1)
+      if (light.current) light.current.intensity = 2.5 * on
+    }
+    const m = DUST[quality]
+    if (m) {
+      S.acc += (S.v > 0.5 ? fx.run : fx.rate) * (party ? 2 : 1) * m * dt
+      const h: Here = { x: p.x, y: p.y + b.position.y, z: p.z, fx: fwdX, fz: fwdZ, v: S.v, t: S.tt }
+      while (S.acc >= 1) { S.acc -= 1; fx.dot(h) }
+    }
   })
+  const reg = parts.current
   return (
     <group ref={ref}>
       {!kind.fly && <mesh rotation-x={-Math.PI / 2} position-y={0.02}><circleGeometry args={[0.28, 16]} /><meshBasicMaterial color="#000" transparent opacity={0.22} depthWrite={false} /></mesh>}
-      <group ref={body}><Bake k={`pet.${pet}`}><Model pet={pet} /></Bake></group>
-      {kind.special && <pointLight color={kind.c[1]} intensity={2.5} distance={4} position={[0, 0.6, 0.3]} />}
+      <group ref={body}>
+        <Bake k={`pet.${pet}`}><Model pet={pet} /></Bake>
+        <Moving pet={pet} reg={reg} />
+        {pet === 'reindeer' && <sprite ref={nose} position={[0, 0.62, 0.47]}><spriteMaterial map={glowDot} color="#ff3b3b" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
+      </group>
+      {fx?.aura && quality !== 'low' && <sprite ref={aura} scale={fx.aura[1]} raycast={() => null}><spriteMaterial map={glowDot} color={fx.aura[0]} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
+      {kind.special && <pointLight ref={light} color={kind.c[1]} intensity={2.5} distance={4} position={[0, 0.6, 0.3]} />}
     </group>
   )
 })
+
+/** Turns its children around `at`, for a wagging tail or a flapping wing. */
+function Pivot({ at, reg, k, children }: { at: [number, number, number]; reg: Parts; k: keyof Parts; children: React.ReactNode }) {
+  return <group position={at} ref={(g) => { if (g) reg[k] = g }}><group position={[-at[0], -at[1], -at[2]]}>{children}</group></group>
+}
+
+/** Wings and tails, kept out of the baked model so they can move. */
+function Moving({ pet, reg }: { pet: PetId; reg: Parts }) {
+  const [a, b] = PETS[pet].c
+  switch (pet) {
+    case 'blackcat':
+      return <Pivot at={[0, 0.3, -0.2]} reg={reg} k="tail">{tail([0, 0.3, -0.2], a, a, 3, 0.055, 0.14)}</Pivot>
+    case 'corgi':
+      return <Pivot at={[0, 0.3, -0.2]} reg={reg} k="tail"><Ball s={[0.11, 0.1, 0.1]} at={[0, 0.3, -0.24]} c={a} /></Pivot>
+    case 'fox':
+    case 'panda': {
+      const panda = pet === 'panda'
+      return <Pivot at={[0, 0.34, -0.2]} reg={reg} k="tail">{[0, 1, 2, 3].map((i) => <Ball key={`t${i}`} s={[0.16 - i * 0.01, 0.16 - i * 0.01, 0.17]} at={[0, 0.34 + i * 0.07, -0.26 - i * 0.11]} c={panda ? (i % 2 ? b : '#e07a3a') : i === 3 ? '#ffffff' : a} />)}</Pivot>
+    }
+    case 'unicorn':
+      return <Pivot at={[0, 0.45, -0.24]} reg={reg} k="tail">{(['#ff6bc8', '#b06bff', '#6d8bff', '#4ff0b4'] as const).map((c, i) => <Ball key={`t${c}`} s={[0.08, 0.17, 0.08]} at={[0, 0.42 - i * 0.07, -0.28 - i * 0.035]} c={c} glow={0.8} />)}</Pivot>
+    case 'owl':
+      return <>{([1, -1] as const).map((s) => <Pivot key={s} at={[0.12 * s, 0.06, -0.02]} reg={reg} k={s > 0 ? 'wl' : 'wr'}><Ball s={[0.06, 0.2, 0.22]} at={[0.145 * s, -0.01, -0.02]} rotation-z={0.5 * s} c="#6a4a3a" /></Pivot>)}</>
+    case 'dragon':
+      return <>{([1, -1] as const).map((s) => <Pivot key={s} at={[0.09 * s, 0.08, 0]} reg={reg} k={s > 0 ? 'wl' : 'wr'}>
+        <Box s={[0.3, 0.018, 0.2]} at={[0.22 * s, 0.1, -0.02]} rotation-z={0.5 * s} c={b} glow={0.6} />
+        <Box s={[0.22, 0.016, 0.16]} at={[0.42 * s, 0.24, -0.06]} rotation-z={0.9 * s} c={b} glow={0.6} />
+        <Cyl s={[0.025, 0.5, 0.025]} at={[0.3 * s, 0.17, 0.06]} rotation-z={(Math.PI / 2 - 0.65) * s} c={a} glow={0.3} />
+      </Pivot>)}</>
+    default:
+      return null
+  }
+}
 
 /** Two eyes with a catch light each, so they read as alive from a few metres away. */
 const eye = (x: number, y: number, z: number, glow = 0, c = '#15131a', k = 1) => [1, -1].map((s) => (
@@ -125,7 +390,7 @@ function Model({ pet }: { pet: PetId }) {
           {eye(0.066, 0.49, 0.325, glow ? 1 : 0, glow ? b : '#15131a')}
           {!glow && cheeks(0.105, 0.43, 0.3)}
           {whiskers(0.12, 0.43, 0.335, glow ? '#c8c8d0' : '#7a5a44')}
-          {tail([0, 0.3, -0.2], a, glow ? a : b, 3, 0.055, 0.14)}
+          {!glow && tail([0, 0.3, -0.2], a, b, 3, 0.055, 0.14)}
         </>
       )
     }
@@ -150,7 +415,7 @@ function Model({ pet }: { pet: PetId }) {
           {/* Collar and tag */}
           <Cyl s={[0.22, 0.04, 0.2]} at={[0, h + 0.18, 0.18]} rotation-x={0.3} c="#d63a3a" />
           <Ball s={[0.045, 0.045, 0.02]} at={[0, h + 0.14, 0.28]} c="#f2bf2f" glow={0.3} />
-          {short ? <Ball s={[0.11, 0.1, 0.1]} at={[0, h + 0.2, -0.24]} c={a} /> : tail([0, h + 0.17, -0.22], a, b, 3, 0.05, 0.11)}
+          {!short && tail([0, h + 0.17, -0.22], a, b, 3, 0.05, 0.11)}
         </>
       )
     }
@@ -179,7 +444,7 @@ function Model({ pet }: { pet: PetId }) {
           <Ball s={[0.27, 0.31, 0.27]} at={[0, 0, 0]} c={a} />
           <Ball s={[0.19, 0.21, 0.1]} at={[0, -0.03, 0.09]} c={b} />
           {owl && <Ball s={[0.21, 0.13, 0.06]} at={[0, 0.07, 0.11]} c="#f6ead2" />}
-          {[1, -1].map((s) => <Ball key={s} s={[0.06, 0.2, 0.22]} at={[0.145 * s, -0.01, -0.02]} rotation-z={0.5 * s} c={owl ? '#6a4a3a' : '#ffc94d'} />)}
+          {!owl && [1, -1].map((s) => <Ball key={s} s={[0.06, 0.2, 0.22]} at={[0.145 * s, -0.01, -0.02]} rotation-z={0.5 * s} c="#ffc94d" />)}
           {eye(0.055, 0.07, 0.135, 0, owl ? '#2a1c17' : '#15131a', owl ? 1.2 : 1)}
           {owl && [1, -1].map((s) => <Ball key={`r${s}`} s={[0.09, 0.09, 0.02]} at={[0.055 * s, 0.07, 0.128]} c="#ffd166" />)}
           <Cone s={[0.05, 0.08, 0.05]} at={[0, owl ? 0.02 : 0.0, 0.155]} rotation-x={Math.PI / 2 + 0.3} c="#ff9f43" />
@@ -239,8 +504,6 @@ function Model({ pet }: { pet: PetId }) {
           </group>)}
           {eye(0.065, 0.48, 0.33)}
           {cheeks(0.1, 0.43, 0.31)}
-          {/* The big tail, ringed on the red panda */}
-          {[0, 1, 2, 3].map((i) => <Ball key={`t${i}`} s={[0.16 - i * 0.01, 0.16 - i * 0.01, 0.17]} at={[0, 0.34 + i * 0.07, -0.26 - i * 0.11]} c={panda ? (i % 2 ? b : '#e07a3a') : i === 3 ? '#ffffff' : a} />)}
         </>
       )
     }
@@ -276,12 +539,7 @@ function Model({ pet }: { pet: PetId }) {
           {[1, -1].map((s) => <Ball key={`n${s}`} s={[0.02, 0.015, 0.01]} at={[0.03 * s, 0.11, 0.38]} c="#15131a" />)}
           {eye(0.055, 0.17, 0.31, 1, '#1d4d7a')}
           {[1, -1].map((s) => <Cone key={`h${s}`} s={[0.04, 0.14, 0.04]} at={[0.06 * s, 0.28, 0.16]} rotation-x={-0.5} c={b} glow={0.8} />)}
-          {/* Wings in two panels each, and a row of spikes down the back */}
-          {[1, -1].map((s) => <group key={`w${s}`}>
-            <Box s={[0.3, 0.018, 0.2]} at={[0.22 * s, 0.1, -0.02]} rotation-z={0.5 * s} c={b} glow={0.6} />
-            <Box s={[0.22, 0.016, 0.16]} at={[0.42 * s, 0.24, -0.06]} rotation-z={0.9 * s} c={b} glow={0.6} />
-            <Cyl s={[0.025, 0.5, 0.025]} at={[0.3 * s, 0.17, 0.06]} rotation-z={(Math.PI / 2 - 0.65) * s} c={a} glow={0.3} />
-          </group>)}
+          {/* A row of spikes down the back; the wings flap, see Parts */}
           {[0, 1, 2, 3].map((i) => <Cone key={`s${i}`} s={[0.05, 0.08, 0.05]} at={[0, 0.13 - i * 0.02, 0.08 - i * 0.1]} c={b} glow={0.7} />)}
           {[0, 1, 2].map((i) => <Cone key={i} s={[0.09 - i * 0.025, 0.18, 0.09 - i * 0.025]} at={[0, -0.03 - i * 0.02, -0.26 - i * 0.14]} rotation-x={-Math.PI / 2} c={a} glow={0.3} />)}
           <Cone s={[0.08, 0.08, 0.02]} at={[0, -0.06, -0.62]} rotation-x={-Math.PI / 2} c={b} glow={0.8} />
@@ -302,7 +560,6 @@ function Model({ pet }: { pet: PetId }) {
           {eye(0.065, 0.68, 0.36)}
           {cheeks(0.085, 0.62, 0.36)}
           {(['#4ff0b4', '#3fd3e6', '#6d8bff', '#b06bff', '#ff6bc8'] as const).map((c, i) => <Ball key={c} s={[0.06, 0.13, 0.09]} at={[0, 0.72 - i * 0.06, 0.2 - i * 0.065]} c={c} glow={0.8} />)}
-          {(['#ff6bc8', '#b06bff', '#6d8bff', '#4ff0b4'] as const).map((c, i) => <Ball key={`t${c}`} s={[0.08, 0.17, 0.08]} at={[0, 0.42 - i * 0.07, -0.28 - i * 0.035]} c={c} glow={0.8} />)}
         </>
       )
   }

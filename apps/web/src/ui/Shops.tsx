@@ -78,7 +78,7 @@ export function Store({ first }: { first: StoreTab }) {
           ))}</ul>
           <p className="hint">Bought emotes show up with the others under the smile button, and stay yours for good.</p>
         </>
-      ) : tab === 'pets' ? <><PetList /><p className="hint">Up to three pets can follow you at once. More pets are won at the carnival games.</p></>
+      ) : tab === 'pets' ? <><PetList /><p className="hint">Up to five pets can follow you at once. Bought pets glow, sparkle and do little tricks. More pets are won at the carnival games.</p></>
       : tab === 'weapons' ? <Armory />
       : tab === 'fun' ? (
         <>

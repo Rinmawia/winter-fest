@@ -1,5 +1,5 @@
 /**
- * Pets walk (or fly) after you, up to three at a time. Some are only won at the carnival games, some
+ * Pets walk (or fly) after you, up to five at a time. Some are only won at the carnival games, some
  * are bought with coins and a few special ones cost more. Owned pets are kept with the wallet as
  * `pet.<id>`, like bought clothes.
  */
@@ -32,7 +32,7 @@ export const PETS = {
 } satisfies Record<string, PetKind>
 export type PetId = keyof typeof PETS
 export const PET_IDS = Object.keys(PETS) as PetId[]
-export const PET_MAX = 3
+export const PET_MAX = 5
 export const isPet = (x: unknown): x is PetId => typeof x === 'string' && Object.hasOwn(PETS, x)
 export const petKey = (id: PetId) => `pet.${id}`
 export const petOf = (key: string): PetId | undefined => (key.startsWith('pet.') && isPet(key.slice(4)) ? (key.slice(4) as PetId) : undefined)
