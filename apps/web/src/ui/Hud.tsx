@@ -21,7 +21,24 @@ export function Toasts() {
   return <div className="toasts" role="status">{toasts.map((t) => <p key={t.key}>{t.text}</p>)}</div>
 }
 
+/** A tap outside the bag, the players list or the emotes puts them away. Their own buttons still toggle them. */
+const KEEP = '.bag, .roster, .emotes, [data-tour="bag"], [data-tour="emotes"], [data-tour="players"], .sheet, .scrim, .phone, [role="alertdialog"], .tour-card'
+function useTapOutside() {
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const s = get()
+      if (!s.bag && !s.roster && !s.emotes) return
+      const t = e.target as Element | null
+      if (t?.closest?.(KEEP)) return
+      set({ bag: false, roster: false, emotes: false })
+    }
+    addEventListener('pointerdown', down, true)
+    return () => removeEventListener('pointerdown', down, true)
+  }, [])
+}
+
 export function Hud() {
+  useTapOutside()
   const touch = useStore((s) => s.touch)
   const photo = useStore((s) => s.phone === 'camera' || s.phone === 'edit' || s.phone === 'booth')
   const phone = useStore((s) => s.phone)

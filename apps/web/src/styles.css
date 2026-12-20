@@ -1218,3 +1218,17 @@ input.cap::placeholder { color: #fffb; }
 .tour-card.arrow-up::before, .tour-card.arrow-down::before { content: ''; position: absolute; left: calc(var(--ax) - 8px); width: 16px; height: 16px; background: #0f372ef2; border: 1px solid var(--edge); rotate: 45deg; }
 .tour-card.arrow-up::before { top: -9px; border-right: 0; border-bottom: 0; }
 .tour-card.arrow-down::before { bottom: -9px; border-left: 0; border-top: 0; }
+
+/* Overflow guards, round 2: bigger phone text (Android font size) must wrap or shrink, never push past the edge */
+.seg { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.seg button { flex: 1 1 auto; min-width: 0; }
+.shop-top .seg.shop-tabs { flex-wrap: nowrap; }
+.shop-top .seg.shop-tabs button { flex: 1 0 auto; }
+.apps, .dock { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.app { min-width: 0; }
+.app > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.emotes { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: calc(var(--vw) - 24px); }
+.emotes .btn { white-space: normal; min-width: 0; line-height: 1.15; }
+.sheet .btn, .phone .btn { max-width: 100%; }
+.loadout-card .chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.near .btn { white-space: normal; text-align: left; min-width: 0; }
