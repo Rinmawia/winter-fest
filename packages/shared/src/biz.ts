@@ -9,8 +9,8 @@ import { BOXES, SPAWN, STALLS, before } from './world.ts'
  * What a business pays, in coins, when it asks for a stall, given back if the request is turned down.
  * Stalls near where players arrive cost the most and the farthest the least, in steps of 250.
  */
-export const STALL_FEE_MAX = 5000
-export const STALL_FEE_MIN = 1000
+export const STALL_FEE_MAX = 25000
+export const STALL_FEE_MIN = 5000
 /** By stall index: straight-line distance from the arrival point to the front of each tent, mapped onto the range. */
 export const STALL_FEES: number[] = (() => {
   const d = STALLS.map((p) => { const f = before(p); return Math.hypot(f.x - SPAWN.x, f.z - SPAWN.z) })
