@@ -25,12 +25,19 @@ export function usePeople() {
   const [q, setQ] = useState('')
   const [list, setList] = useState(() => find(''))
   const online = useStore((s) => s.online)
-  const talks = useStore((s) => s.lines.findLast((l) => l.to)?.key)
-  const few = online <= MOST ? online : 0
   useEffect(() => {
     setList(find(q))
-    const t = setInterval(() => setList(find(q)), 3000)
+    // Later refreshes keep everyone where they already are, so the list doesn't jump
+    // around while you pick: people who left drop out, newcomers join at the end.
+    const t = setInterval(() => setList((was) => {
+      const now = find(q)
+      const ids = new Set(now.map((p) => p.id))
+      const kept = was.filter((p) => ids.has(p.id)).map((p) => now.find((x) => x.id === p.id)!)
+      const have = new Set(kept.map((p) => p.id))
+      const next = [...kept, ...now.filter((p) => !have.has(p.id))].slice(0, MOST)
+      return next.length === was.length && next.every((p, i) => p === was[i]) ? was : next
+    }), 3000)
     return () => clearInterval(t)
-  }, [q, few, talks])
+  }, [q])
   return { list, search: online > 8 || q ? <input className="find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${online - 1} people`} aria-label="Search people" /> : null }
 }
