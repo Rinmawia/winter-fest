@@ -88,6 +88,9 @@ const FEST_PROMOS: { text: string; kind: AnnounceKind; cam?: CamSpot }[] = [
   { kind: 'ride', cam: 'carousel', text: 'Hop on the carousel at the carnival for a gentle spin.' },
   { kind: 'fest', text: 'Take a stroll through Market Street and visit the stalls to see what is on offer.' },
 ]
+/** Rin, 2026-12-20: invite players to the Discord, with a Join button. Every 4th promo slot (once an hour), when an admin has set the link. */
+const DISCORD_PROMO = { kind: 'invite' as const, discord: true, text: 'Join the Winter Fest Discord! Chat with everyone, hear about events first and find friends to play with.' }
+const DISCORD_EVERY = 4
 /** A place kept for someone who was sent to a shard and has not said hello yet. */
 const HELD_MS = 10_000
 const ASK_TTL = 20_000
@@ -559,11 +562,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   stepFestPromo() {
     const now = Date.now()
     if (now - this.promoAt < FEST_PROMO_MS) return
+    this.promoAt = now
+    this.put('festPromoAt', String(this.promoAt))
+    if (this.biz.discord() && Math.floor(now / FEST_PROMO_MS) % DISCORD_EVERY === 0) return this.all({ t: 'announce', ...DISCORD_PROMO })
     const promo = FEST_PROMOS[this.promoIndex % FEST_PROMOS.length]
     this.all({ t: 'announce', ...promo })
-    this.promoAt = now
     this.promoIndex = (this.promoIndex + 1) % FEST_PROMOS.length
-    this.put('festPromoAt', String(this.promoAt))
     this.put('festPromoIndex', String(this.promoIndex))
   }
 

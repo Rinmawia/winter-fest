@@ -171,7 +171,7 @@ function handle(m: ServerMsg) {
       return
     case 'announce':
       blip('ping')
-      announce(m.text, m.kind, m.pod)
+      announce(m.text, m.kind, m.pod, m.discord)
       addLine({ id: '', name: '', text: m.text, system: true, tone: m.kind ?? 'fest' })
       if (m.cam) Object.assign(camFocus, { spot: m.cam, until: serverNow() + 21_000 })
       return

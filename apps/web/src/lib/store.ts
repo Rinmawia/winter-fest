@@ -117,7 +117,7 @@ interface State {
   /** The avatar each stall's owner keeps, by stall index, when they have a game account. */
   stallOwners: Record<number, StallOwner>
   /** A message from the organisers. */
-  announce: { key: number; text: string; kind?: AnnounceKind; pod?: number } | null
+  announce: { key: number; text: string; kind?: AnnounceKind; pod?: number; discord?: boolean } | null
   coins: number
   /** Short id support can look a wallet up by. */
   wallet: string
@@ -252,11 +252,11 @@ export function toast(text: string) {
   set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), { key: k, text }].slice(-3) }))
   setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.key !== k) })), 4200)
 }
-export function announce(text: string, kind?: AnnounceKind, pod?: number) {
+export function announce(text: string, kind?: AnnounceKind, pod?: number, discord?: boolean) {
   const k = nextKey()
-  set({ announce: { key: k, text, kind, pod } })
+  set({ announce: { key: k, text, kind, pod, discord } })
   // One with a Join button stays up a little longer, so there is time to tap it
-  setTimeout(() => set((s) => (s.announce?.key === k ? { announce: null } : {})), pod === undefined ? 12_000 : 20_000)
+  setTimeout(() => set((s) => (s.announce?.key === k ? { announce: null } : {})), pod === undefined && !discord ? 12_000 : 20_000)
 }
 /** Near the edges, so you can still see who is shooting. */
 export function splat(color: string) {

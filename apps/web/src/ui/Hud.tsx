@@ -4,6 +4,7 @@ import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip,
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { joinFromAfar } from '../lib/pods.ts'
+import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, useStore } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
@@ -183,11 +184,13 @@ function Announce() {
     const l = s.war.lobbies[a.pod]
     return !!l?.host && teamOf(s.war, s.myId) < 0 && !seatOf(s.war, s.myId) && l.sides.some((x) => x.length < POD_SIZES[a.pod!])
   })
+  const discord = useBiz((s) => s.discord)
   if (!a) return null
   return (
     <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}`} role="status">
-      <Icon n={a.pod !== undefined ? 'rifle' : a.kind === 'music' ? 'music' : 'sky'} />{a.text}
+      <Icon n={a.pod !== undefined ? 'rifle' : a.kind === 'music' ? 'music' : a.discord ? 'chat' : 'sky'} />{a.text}
       {open && <button className="btn announce-join" onClick={() => joinFromAfar(a.pod!)}>Join</button>}
+      {a.discord && discord && <a className="btn announce-join" href={discord} target="_blank" rel="noopener noreferrer">Join</a>}
     </p>
   )
 }
