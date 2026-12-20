@@ -176,7 +176,7 @@ function ArmsHud() {
 }
 function Announce() {
   const a = useStore((s) => s.announce)
-  return a ? <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}`} role="status"><Icon n="sky" />{a.text}</p> : null
+  return a ? <p key={a.key} className={`announce tone-${a.kind ?? 'fest'}`} role="status"><Icon n={a.kind === 'music' ? 'music' : 'sky'} />{a.text}</p> : null
 }
 function Splats() {
   const splats = useStore((s) => s.splats)

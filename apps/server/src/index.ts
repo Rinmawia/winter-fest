@@ -520,7 +520,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const next = this.kv('stream') || this.stage?.live ? undefined : this.sql<{ id: number; name: string; title: string }>`SELECT id, name, title FROM music WHERE status = 'queued' ORDER BY id LIMIT 1`[0]
     if (next) {
       this.sql`UPDATE music SET status = 'playing', at = ${now + MUSIC.leadMs} WHERE id = ${next.id}`
-      this.all({ t: 'announce', kind: 'fest', text: `Now on the big screen: ${next.title || 'a music request'}, requested by ${next.name}.` })
+      this.all({ t: 'announce', kind: 'music', text: `Now on the big screen: ${next.title || 'a music request'}, requested by ${next.name}.` })
     }
     if (on || next || force) this.all({ t: 'music', ...this.musicState() })
   }
@@ -552,7 +552,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     }
     const ahead = count(this.sql<{ n: number }>`SELECT COUNT(*) AS n FROM music WHERE status IN ('queued', 'playing') AND id < ${row.id}`)
     tell(ahead ? `Requested! ${ahead} ${ahead === 1 ? 'song is' : 'songs are'} ahead of yours.` : 'Requested! It is up next on the big screen.')
-    this.all({ t: 'announce', kind: 'fest', text: `${me.name} requested ${title || 'a song'} for the big screen.` })
+    this.all({ t: 'announce', kind: 'music', text: `${me.name} requested song ${title || 'a song'}` })
     this.stepMusic(true)
   }
 

@@ -101,7 +101,7 @@ export const RICH_MAX = 200
 export const PROTOCOL = 7
 
 /** What a server announcement is about, so chat and the banner can colour it. */
-export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin'
+export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
 export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music'
