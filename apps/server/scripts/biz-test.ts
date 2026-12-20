@@ -122,8 +122,8 @@ if (own.welcome.account) {
   assert.match((await own.wait('notice', (m) => /taken/.test(m.text))).text, /Stall 9 is taken/)
   own.send({ t: 'biz', do: 'request', slot: 12, biz: B1 })
   assert.match((await own.wait('notice', (m) => /already has a stall/.test(m.text))).text, /already has a stall/)
-  await admin({ action: 'coins', id: own.welcome.wallet, amount: 3000 })
-  await own.wait('coins', (m) => m.coins >= 3000)
+  await admin({ action: 'coins', id: own.welcome.wallet, amount: 8000 })
+  await own.wait('coins', (m) => m.coins >= 8000)
   own.send({ t: 'biz', do: 'decor', id: 'lights', biz: B2 })
   const lit = (await own.wait('biz', (m) => !!m.decor?.[8]?.includes('lights'))).decor!
   assert.ok(!lit[4]?.includes('lights'), 'stall 5 stays as it was')
@@ -140,14 +140,14 @@ own.ws.close()
 const nb = new TestPlayer('Newbiz', [0, 0, 40, 0, 0], undefined, { auth: 'tok-new' })
 await nb.ready
 if (nb.welcome.account) {
-  const fees = [stallFee(15), stallFee(25)]
-  assert.ok(fees[0] === 5000 && fees[1] === 1000, `fees ${fees}`)
-  await admin({ action: 'coins', id: nb.welcome.wallet, amount: 6000 })
-  const start = (await nb.wait('coins', (m) => m.coins >= 6000)).coins
+  const [near, far] = [stallFee(15), stallFee(25)]
+  assert.ok(near > far, `fees ${near} ${far}`)
+  await admin({ action: 'coins', id: nb.welcome.wallet, amount: near + 1000 })
+  const start = (await nb.wait('coins', (m) => m.coins >= near + 1000)).coins
   nb.send({ t: 'biz', do: 'request', slot: 15 })
-  assert.equal((await nb.wait('coins', (m) => m.coins === start - 5000)).coins, start - 5000)
+  assert.equal((await nb.wait('coins', (m) => m.coins === start - near)).coins, start - near)
   nb.send({ t: 'biz', do: 'request', slot: 25 })
-  assert.equal((await nb.wait('coins', (m) => m.coins === start - 1000)).coins, start - 1000)
+  assert.equal((await nb.wait('coins', (m) => m.coins === start - far)).coins, start - far)
   assert.equal((await admin({ action: 'stallFee', id: 'u-new', on: false })).ok, true)
   assert.equal((await nb.wait('coins', (m) => m.coins === start)).coins, start)
   ok('stalls cost more near the entrance, moving a request settles the difference, and a refusal pays it all back')

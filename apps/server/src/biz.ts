@@ -1,4 +1,5 @@
 import {
+  paiseFor, rupees as inr,
   AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
   DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd,
@@ -287,7 +288,7 @@ export class Biz {
       const tier = AD_TIERS.find((t) => t.id === m.tier)
       if (!tier) return
       const text = cleanAndCensor(String(m.text ?? ''), AD_TEXT_MAX)
-      if (this.h.coins(me.uid) < tier.coins) return tell(`A ${tier.label.toLowerCase()} ad is ${tier.coins} coins. Top up first.`)
+      if (this.h.coins(me.uid) < tier.coins) return tell(`A ${tier.label.toLowerCase()} ad is ${tier.coins.toLocaleString('en-IN')} coins (${inr(paiseFor(tier.coins))}). Top up first.`)
       const now = Date.now()
       // A second ad of the same kind starts when the one running ends
       const last = this.h.sql<{ until: number }>`SELECT MAX(until) AS until FROM ads WHERE biz = ${biz} AND tier = ${tier.id} AND status = 'on'`[0]?.until ?? 0

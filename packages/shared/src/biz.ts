@@ -21,10 +21,10 @@ export const STALL_FEES: number[] = (() => {
 /** The fee for a stall, counting from 1 like the signs. */
 export const stallFee = (slot: number) => STALL_FEES[slot - 1] ?? STALL_FEE_MAX
 
-/** Daily ads. Basic runs on the two small screens beside the stage; pro adds the drone show. */
+/** Daily ads. Basic runs on the two small screens beside the stage; pro adds the drone show. ₹250 and ₹500 (Rin, 2026-12-20). */
 export const AD_TIERS = [
-  { id: 'basic', label: 'Basic', coins: 500, where: 'Small screens beside the stage', drones: false },
-  { id: 'pro', label: 'Pro', coins: 1000, where: 'Small screens and the drone show', drones: true },
+  { id: 'basic', label: 'Basic', coins: 2500, where: 'Small screens beside the stage', drones: false },
+  { id: 'pro', label: 'Pro', coins: 5000, where: 'Small screens and the drone show', drones: true },
 ] as const
 export type AdTier = (typeof AD_TIERS)[number]['id']
 /** How long one ad runs. A second one of the same kind starts when the first ends. */

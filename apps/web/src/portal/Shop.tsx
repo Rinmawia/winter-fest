@@ -1,4 +1,4 @@
-import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE_MAX, STALL_FEE_MIN, STALL_FEES, stallFee, rupees } from '@winter-fest/shared'
+import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE_MAX, STALL_FEE_MIN, STALL_FEES, stallFee, rupees, paiseFor } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -321,9 +321,9 @@ function Ads({ stall, biz }: { stall: number; biz: string }) {
     <section className="card">
       <h2>Run an ad</h2>
       <p className="small">An ad runs for {AD_MS / 3_600_000} hours with your logo, name and a short line. It takes turns with other ads in between the camera and super chats, and you get a note in the game each time it comes on.</p>
-      <div className="tiers">{AD_TIERS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === tier} onClick={() => { setTier(x.id); setSure(false) }}><b>{x.label}</b><span>{x.where}</span><span>{x.coins} coins a day</span></button>)}</div>
+      <div className="tiers">{AD_TIERS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === tier} onClick={() => { setTier(x.id); setSure(false) }}><b>{x.label}</b><span>{x.where}</span><span>{rupees(paiseFor(x.coins))} a day ({x.coins.toLocaleString('en-IN')} coins)</span></button>)}</div>
       <label className="field"><span>Line under your name<i> optional</i></span><input value={text} maxLength={AD_TEXT_MAX} placeholder="Hot momos, 10% off tonight" onChange={(e) => { setText(e.target.value); setSure(false) }} /></label>
-      <button className="btn primary" onClick={buy}>{coins < t.coins ? `Top up: ${t.coins} coins needed` : sure ? `Pay ${t.coins} coins?` : `Run a ${t.label.toLowerCase()} ad for ${t.coins} coins`}</button>
+      <button className="btn primary" onClick={buy}>{coins < t.coins ? `Top up: ${t.coins.toLocaleString('en-IN')} coins needed` : sure ? `Pay ${t.coins.toLocaleString('en-IN')} coins (${rupees(paiseFor(t.coins))})?` : `Run a ${t.label.toLowerCase()} ad for ${rupees(paiseFor(t.coins))}`}</button>
       {ads.length > 0 && <ul className="list">{ads.map((a) => <li key={a.id}><div><b>{AD_TIERS.find((x) => x.id === a.tier)?.label} ad</b><small>{a.text || 'Name and logo'}</small><small>{a.from > Date.now() ? `Starts ${new Date(a.from).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : left(a.until)}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} ${a.shows === 1 ? 'time' : 'times'}` : ''}</small></div></li>)}</ul>}
     </section>
   )
