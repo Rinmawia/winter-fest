@@ -1,4 +1,4 @@
-import { CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOOTH, FERRIS, GAME_BOOTHS, type Link, STAGE, ZIP } from '@winter-fest/shared'
+import { Anim, CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOOTH, FERRIS, GAME_BOOTHS, type Link, STAGE, ZIP } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { type Ent, camFocus, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
@@ -22,7 +22,7 @@ export const feed = {
 }
 let last = 0
 
-type Kind = 'pit' | 'carnival' | 'player' | 'drones' | 'spot'
+type Kind = 'pit' | 'carnival' | 'player' | 'drones' | 'spot' | 'zip'
 let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '', spot: null as CamSpot | null }
 /** Who the stage cam is on, if anyone. Sorting a full ground is only worth it once per shot. */
 export const shotOf = () => (feed.on && feed.seen ? (currentShot(), shot.id) : null)
@@ -55,6 +55,20 @@ const SPOTS: Record<CamSpot, { x: number; y: number; z: number; r: number; up: n
  * hands, carrying someone or dancing together, then anyone dancing. Now and then the cam cuts away to
  * the pit or to a ride at the carnival.
  */
+/**
+ * Players on a zip line cable right now: in the harness (the swing pose) and high above the ground,
+ * which the playground swings never are. Sorted, so every screen agrees on who comes first.
+ */
+function zipping(s: ReturnType<typeof get>): string[] {
+  const out: string[] = []
+  for (const id in s.players) {
+    if (s.blocked.includes(id)) continue
+    const e = id === s.myId ? me : ents.get(id)
+    if (e && e.anim === Anim.swing && e.pos.y > 8) out.push(id)
+  }
+  return out.sort()
+}
+
 export function currentShot(): { ent: Ent | null; name: string; slot: number; kind: Kind } {
   const now = serverNow()
   const slot = Math.floor(now / SHOT_MS)
@@ -66,7 +80,14 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
   } else if (camFocus.spot && now < camFocus.until) {
     const spot = camFocus.spot
     if (shot.kind !== 'spot' || shot.spot !== spot) shot = { slot, id: null, kind: 'spot', caption: SPOTS[spot].name, spot }
-  } else if (shot.slot !== slot || shot.kind === 'drones' || shot.kind === 'spot' || (shot.id && !s.players[shot.id])) {
+  } else if (zipping(s).length) {
+    // Someone flying down a zip line has the cam from the moment they leave the tower until they land
+    const riders = zipping(s)
+    if (shot.kind !== 'zip' || !shot.id || !riders.includes(shot.id)) {
+      const id = riders[slot % riders.length]
+      shot = { slot, id, kind: 'zip', caption: `${s.players[id].name} on the zip line`, spot: null }
+    }
+  } else if (shot.slot !== slot || shot.kind === 'drones' || shot.kind === 'spot' || shot.kind === 'zip' || (shot.id && !s.players[shot.id])) {
     const ok = (id: string) => !s.blocked.includes(id) && !!s.players[id]
     const ids = Object.keys(s.players).filter(ok).sort()
     const pairs = s.links.filter((l) => ok(l.leader) && ok(l.follower)).sort((a, b) => (a.leader < b.leader ? -1 : 1))
@@ -87,7 +108,7 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
     }
   }
   // A little wave to whoever the cam is on, when the cam slot is actually on a screen
-  if (feed.on && shot.kind === 'player' && shot.id === s.myId && slot - lastFeat >= 2) {
+  if (feed.on && (shot.kind === 'player' || shot.kind === 'zip') && shot.id === s.myId && slot - lastFeat >= 2) {
     lastFeat = slot
     toast('You are featured on stage cam!')
   }
@@ -124,6 +145,11 @@ export function updateFeed(): boolean {
       feed.camera.position.set(p.x + Math.sin(b) * p.r, p.up, p.z + Math.cos(b) * p.r)
     }
     feed.camera.lookAt(p.x, p.y, p.z)
+  } else if (kind === 'zip' && ent) {
+    // Chasing the rider from behind and a little to the side, swinging round slowly
+    const b = ent.ry + Math.PI + 0.55 * Math.sin(a)
+    feed.camera.position.set(ent.pos.x + Math.sin(b) * 6.5, ent.pos.y + 2.2, ent.pos.z + Math.cos(b) * 6.5)
+    feed.camera.lookAt(ent.pos.x, ent.pos.y + 0.9, ent.pos.z)
   } else if (kind === 'carnival') {
     // A slow pan round a ride
     const h = Math.abs(Math.imul(slot, 2654435761) >> 8)

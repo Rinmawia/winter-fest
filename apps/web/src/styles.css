@@ -1172,7 +1172,8 @@ input.cap::placeholder { color: #fffb; }
 @keyframes slot-in { from { transform: scale(1.4); opacity: 0; } }
 /* Server announcements, coloured by what they are about: in chat and on the banner */
 .tone-fest { --tone: #ffd98a; } .tone-game { --tone: #8fd6ff; } .tone-charity { --tone: #ff9fc2; } .tone-invite { --tone: #a8f0a0; } .tone-ride { --tone: #c9b5ff; } .tone-admin { --tone: #ffa47a; }
-.sys.tone { color: var(--tone); font-weight: 600; border-left: 3px solid var(--tone); padding-left: 7px; }
+/* Same size and weight as a player's line, only the colour tells them apart */
+.sys.tone { color: var(--tone); font-size: 14.5px !important; }
 .announce[class*='tone-'] { background: var(--tone); }
 .blast-prize { margin: 2px 0 6px; padding: 9px 12px; border-radius: 14px; background: linear-gradient(90deg, #ffd166, #ffb84d); color: var(--night); font-weight: 700; font-size: 14px; line-height: 1.35; display: flex; gap: 8px; align-items: center; }
 
