@@ -73,8 +73,11 @@ export function Tour() {
     if (!s.target) return
     const born = performance.now()
     let raf = 0
+    let shown = false
     const look = () => {
       const el = [...document.querySelectorAll<HTMLElement>(`[data-tour="${s.target}"]`)].find((e) => e.offsetParent !== null || e.getClientRects().length)
+      // Inside the phone the button may sit further down its list
+      if (el && !shown) { shown = true; if (el.closest('.phone')) el.scrollIntoView({ block: 'center' }) }
       const r = el?.getBoundingClientRect()
       if (r && r.width > 0) {
         setBox((b) => (b && Math.abs(b.x - r.x) < 0.5 && Math.abs(b.y - r.y) < 0.5 && Math.abs(b.w - r.width) < 0.5 && Math.abs(b.h - r.height) < 0.5 ? b : { x: r.x, y: r.y, w: r.width, h: r.height }))
