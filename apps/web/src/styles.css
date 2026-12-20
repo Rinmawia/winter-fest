@@ -1257,3 +1257,7 @@ input.cap::placeholder { color: #fffb; }
 .tracks .track { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .tracks .track img { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; flex: none; }
 .tracks .track span { display: grid; min-width: 0; } .tracks .track b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tracks .track small { color: var(--dim); }
+
+/* Desktop, chat closed: the last dozen lines float over the world, newest at the bottom, the oldest fading out at the top */
+.chat-peek.desk { display: flex; flex-direction: column; justify-content: flex-end; width: min(440px, calc(var(--vw) - 420px)); min-width: 300px; max-height: min(360px, calc(var(--vh) * .45)); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%); mask-image: linear-gradient(to bottom, transparent, #000 22%); }
+.chat-peek.desk li { flex: none; }

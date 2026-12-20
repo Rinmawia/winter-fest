@@ -61,7 +61,7 @@ export function Chat() {
   // Collapsed, the last few lines still float over the world. On touch screens the chat opens at the bottom instead.
   // Phones show more of the conversation, smaller, with the oldest lines fading out
   if (touch) return overlay ? <ul className="chat-peek" aria-live="polite">{shown.slice(-7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul> : null
-  if (!open) return <ul className="chat-peek" aria-live="polite">{shown.slice(-3).map((l) => <ChatLineView key={l.key} l={l} />)}</ul>
+  if (!open) return <ul className="chat-peek desk" aria-live="polite">{shown.slice(-12).map((l) => <ChatLineView key={l.key} l={l} />)}</ul>
   return (
     <section className="chat panel" aria-label="Chat">
       <ul ref={list} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30 }}>
