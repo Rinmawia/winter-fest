@@ -1269,3 +1269,6 @@ input.cap::placeholder { color: #fffb; }
 .hud .cam.booth.pre .cam-body { --h: clamp(140px, 100dvh - 420px, 560px); }
 .hud .cam.booth.pre .cam-body.polaroid { --h: clamp(130px, min(100dvh - 430px, 100vw - 60px), 460px); }
 .hud .cam.booth.pre .cam-body.strip { --h: clamp(110px, min(100dvh - 490px, (100vw - 60px) * 3 / 4), 340px); }
+/* A soft dark fade in the top-left corner behind the chat overlay, so its lines read on snow and bright stalls */
+.hud:has(.top-left .chat-peek li)::before { content: ''; position: absolute; left: 0; top: 0; width: min(620px, 80vw); height: min(560px, 60vh); pointer-events: none; background: radial-gradient(110% 100% at 0 0, #000000b8, #00000075 45%, #0000 88%); }
+.hud.touch:has(.top-left .chat-peek li)::before { width: 92vw; height: min(460px, 52vh); }
