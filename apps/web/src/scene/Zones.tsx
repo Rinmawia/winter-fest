@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  BLAST, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
+  BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -34,11 +34,12 @@ const garland = (a: V3, b: V3, n: number, sag = 0.7, size = 0.17): Placed[] => A
   return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t] as V3, s: [size, size, size] as V3, c: BULBS[i % BULBS.length] }
 })
 
-const FENCE: [number, number, number, number][] = [
+const FENCE: [number, number, number, number][] = ([
   ...Array.from({ length: Math.ceil((GROUND.x1 - GROUND.x0) / 6) }, (_, i): [number, number, number, number] => { const a = GROUND.x0 + i * 6; const b = Math.min(GROUND.x1, a + 6); return [(a + b) / 2, GROUND.z1 + 0.3, b - a, 0.08] }),
   ...Array.from({ length: Math.ceil((FEST.x0 - GROUND.x0) / 6) }, (_, i): [number, number, number, number] => { const a = GROUND.x0 + i * 6; const b = Math.min(FEST.x0, a + 6); return [(a + b) / 2, GROUND.z0 - 0.3, b - a, 0.08] }),
   [GROUND.x0 - 0.3, 36, 0.08, 90], [GROUND.x1 + 0.3, 36, 0.08, 90],
-]
+  // Open behind the zip line tower, so its plaza looks out over the wood
+] as [number, number, number, number][]).filter(([x, z]) => Math.hypot(x - ZIP.x, z - ZIP.z) > 17)
 export function Ground() {
   const { pines, trunks, posts, bulbs } = useMemo(() => {
     const pines: Placed[] = []
@@ -54,6 +55,7 @@ export function Ground() {
       // North of the festival the wood starts behind the back yard, and keeps clear of the arena
       const north = x > BACKYARD.x0 - 2 ? BACKYARD.z0 - 3 - out * 0.5 : -12 - out * 0.5
       const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : north
+      if (Math.hypot(x - ZIP.x, z - ZIP.z) < 21) continue
       if (side === 3 && (x > BACKYARD.x0 - 2 ? inside(ARENA, x, z, 4) : Math.abs(x) < 36 || inArena(z))) continue
       const h = 6 + ((i * 53) % 8)
       const y = hill(x)

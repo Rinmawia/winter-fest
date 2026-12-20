@@ -28,7 +28,7 @@ type XZ = [number, number]
 export const CLEARINGS = [
   { x: -90, z: 10, r: 7 },
   { x: -82, z: 41, r: 9.5 },
-  { x: -74, z: 69.5, r: 7.5 },
+  { x: -74, z: 69.5, r: 11 },
   { x: -68.5, z: 7, r: 4 },
 ] as const
 /** Walking paths, as lines through these points. */

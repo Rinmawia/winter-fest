@@ -43,62 +43,53 @@ export function drape(g: THREE.BufferGeometry, lift = 0.01): THREE.BufferGeometr
 const flat = (g: THREE.BufferGeometry, x: number, z: number, ry = 0) => g.rotateX(-Math.PI / 2).rotateY(ry).translate(x, 0, z)
 
 export function Park() {
-  const { trunks, pines, crowns, birches, snow, branches, fairy } = useMemo(() => {
+  const { trunks, birches, snow, branches, fairy } = useMemo(() => {
     const trunks: Placed[] = []
-    const pines: Placed[] = []
-    const crowns: Placed[] = []
     const birches: Placed[] = []
     const snow: Placed[] = []
     const branches: Placed[] = []
     const fairy: Placed[] = []
+    // Every tree in the park is bare for winter: dark ones that fork into leaning branches, and white
+    // birches. Some are wound with fairy lights, all of those along the paths and a few more in the wood.
     PARK_TREES.forEach((t: ParkTree, n) => {
       const y = hill(t.x)
-      if (t.kind === 0) {
-        trunks.push({ at: [t.x, y + 0.6, t.z], s: [0.5, 1.2, 0.5], c: '#4a2c1a' })
-        for (let k = 0; k < 3; k++) {
-          pines.push({ at: [t.x, y + 1.1 + t.h * (0.2 + k * 0.24), t.z], s: [t.h * (0.5 - k * 0.12), t.h * 0.42, t.h * (0.5 - k * 0.12)], c: ['#123d31', '#184c3c', '#25604c'][k] })
-          snow.push({ at: [t.x, y + 1.1 + t.h * (0.2 + k * 0.24) + t.h * 0.12, t.z], s: [t.h * (0.3 - k * 0.07), t.h * 0.18, t.h * (0.3 - k * 0.07)] })
+      const birch = t.kind === 2
+      const bark = birch ? '#ece8df' : n % 3 ? '#3d2a1e' : '#4a3426'
+      const twig = birch ? '#5a4c44' : bark
+      const lit = t.kind === 3 || (n * 7919) % 10 < 2
+      // The old pines were the tallest; they stay the tallest bare trees
+      const h = t.kind === 0 ? t.h * 0.95 : t.h
+      ;(birch ? birches : trunks).push({ at: [t.x, y + h * 0.27, t.z], s: [birch ? 0.24 : 0.32, h * 0.54, birch ? 0.24 : 0.32], c: bark })
+      if (birch) for (let k = 0; k < 4; k++) branches.push({ at: [t.x, y + h * (0.1 + k * 0.11), t.z], s: [0.255, 0.05, 0.255], c: '#3a3530' })
+      const arms = 5 + (n % 3)
+      for (let k = 0; k < arms; k++) {
+        const a = k * ((Math.PI * 2) / arms) + n * 0.7 + (k % 2) * 0.3
+        const tilt = 0.45 + ((k + n) % 3) * 0.14
+        const len = h * (0.5 - ((k + n) % 3) * 0.06)
+        const base = y + h * (0.4 + ((k * 2 + n) % 4) * 0.06)
+        const sx = Math.sin(a) * Math.sin(tilt)
+        const sz = Math.cos(a) * Math.sin(tilt)
+        branches.push({ at: [t.x + sx * len * 0.5, base + Math.cos(tilt) * len * 0.5, t.z + sz * len * 0.5], s: [0.1, len, 0.1], ry: a, rx: tilt, c: twig })
+        // Two twigs off each branch, one each way, and a little snow where it forks
+        for (const side of [0.8, -0.7]) {
+          const u = side > 0 ? 0.62 : 0.82
+          const tx = t.x + sx * len * u
+          const tz = t.z + sz * len * u
+          branches.push({ at: [tx + Math.sin(a + side) * 0.22, base + Math.cos(tilt) * len * u + 0.24, tz + Math.cos(a + side) * 0.22], s: [0.045, len * 0.36, 0.045], ry: a + side, rx: 0.55, c: twig })
         }
-      } else if (t.kind === 1) {
-        // Low and round, with a snowy cap, so you can see over them
-        trunks.push({ at: [t.x, y + t.h * 0.22, t.z], s: [0.36, t.h * 0.44, 0.36], c: '#5a3a26' })
-        const c = ['#2f6a4a', '#3c7a52', '#2a5c44', '#4a7a3c'][n % 4]
-        crowns.push({ at: [t.x, y + t.h * 0.58, t.z], s: [t.h * 0.56, t.h * 0.44, t.h * 0.56], c })
-        crowns.push({ at: [t.x + 0.35, y + t.h * 0.66, t.z + 0.3], s: [t.h * 0.4, t.h * 0.34, t.h * 0.4], c })
-        crowns.push({ at: [t.x, y + t.h * 0.78, t.z], s: [t.h * 0.42, t.h * 0.18, t.h * 0.42], c: '#eef4f8' })
-      } else if (t.kind === 2) {
-        // A white birch with dark bands, a loose crown of three clumps and snow on the top one
-        birches.push({ at: [t.x, y + t.h * 0.35, t.z], s: [0.22, t.h * 0.7, 0.22], c: '#ece8df' })
-        for (let k = 0; k < 4; k++) branches.push({ at: [t.x, y + t.h * (0.14 + k * 0.13), t.z], s: [0.235, 0.05, 0.235], c: '#3a3530' })
-        const c = ['#7f9a5a', '#a08a4a', '#6f8f6a'][n % 3]
-        for (let k = 0; k < 3; k++) {
-          const a = n * 1.3 + k * 2.1
-          crowns.push({ at: [t.x + Math.sin(a) * 0.45, y + t.h * (0.66 + k * 0.06), t.z + Math.cos(a) * 0.45], s: [t.h * 0.26, t.h * 0.26, t.h * 0.26], c })
-        }
-        crowns.push({ at: [t.x, y + t.h * 0.86, t.z], s: [t.h * 0.24, t.h * 0.1, t.h * 0.24], c: '#eef4f8' })
-      } else {
-        // A bare winter tree wound with warm lights: a trunk that forks into branches leaning out
-        trunks.push({ at: [t.x, y + t.h * 0.25, t.z], s: [0.3, t.h * 0.5, 0.3], c: '#3d2a1e' })
-        for (let k = 0; k < 5; k++) {
-          const a = k * 1.26 + n
-          const tilt = 0.55 + (k % 2) * 0.2
-          const len = t.h * (0.5 - (k % 3) * 0.06)
-          const base = y + t.h * (0.42 + (k % 3) * 0.08)
-          branches.push({ at: [t.x + Math.sin(a) * Math.sin(tilt) * len * 0.5, base + Math.cos(tilt) * len * 0.5, t.z + Math.cos(a) * Math.sin(tilt) * len * 0.5], s: [0.1, len, 0.1], ry: a, rx: tilt, c: '#3d2a1e' })
-          // A twig off each branch
-          const tx = t.x + Math.sin(a) * Math.sin(tilt) * len * 0.7
-          const tz = t.z + Math.cos(a) * Math.sin(tilt) * len * 0.7
-          branches.push({ at: [tx + Math.sin(a + 0.8) * 0.25, base + Math.cos(tilt) * len * 0.7 + 0.25, tz + Math.cos(a + 0.8) * 0.25], s: [0.05, len * 0.4, 0.05], ry: a + 0.8, rx: 0.6, c: '#3d2a1e' })
-        }
-        for (let k = 0; k < 26; k++) {
-          const u = k / 26
-          const a = u * Math.PI * 7 + n
-          const r = 0.3 + u * 1.25
-          fairy.push({ at: [t.x + Math.sin(a) * r, y + t.h * (0.35 + u * 0.62), t.z + Math.cos(a) * r], s: [0.1, 0.1, 0.1], c: k % 5 === 0 ? '#ffb3c8' : '#ffd9a0' })
-        }
+        if (k % 2 === 0) snow.push({ at: [t.x + sx * len * 0.35, base + Math.cos(tilt) * len * 0.35 + 0.06, t.z + sz * len * 0.35], s: [0.16, 0.06, 0.16] })
+      }
+      if (!lit) return
+      // Fairy lights wound up the trunk and out through the branches
+      const turns = 26 + Math.round(h * 2)
+      for (let k = 0; k < turns; k++) {
+        const u = k / turns
+        const a = u * Math.PI * 7 + n
+        const r = 0.25 + u * h * 0.26
+        fairy.push({ at: [t.x + Math.sin(a) * r, y + h * (0.3 + u * 0.66), t.z + Math.cos(a) * r], s: [0.1, 0.1, 0.1], c: k % 5 === 0 ? '#ffb3c8' : n % 2 ? '#ffd9a0' : '#fff1c4' })
       }
     })
-    return { trunks, pines, crowns, birches, snow, branches, fairy }
+    return { trunks, birches, snow, branches, fairy }
   }, [])
   const lamps = useMemo(() => PATHS.flatMap((line) => line.filter((_, i) => i % 2 === 1).map(([x, z]) => [x + 1.6, z] as [number, number])), [])
   // Strings of lights from lamp to lamp along each path
@@ -135,9 +126,7 @@ export function Park() {
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cyl" items={birches} c="#ece8df" />
       <Many kind="cyl" items={branches} c="#3d2a1e" />
-      <Many kind="cone" items={pines} c="#1b5645" />
-      <Many kind="cone" items={snow} c="#eef4f8" />
-      <Many kind="ball" items={crowns} c="#2f6a4a" />
+      <Many kind="ball" items={snow} c="#eef4f8" />
       <Many kind="ball" items={fairy} c="#ffd9a0" glow={1} />
       <Many kind="ball" items={strings} c="#ffe2a6" glow={1} />
       <Bake k="park">
