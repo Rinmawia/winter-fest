@@ -4,7 +4,7 @@ import {
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
-  CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, COIN_PAISE, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
+  CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
 } from '@winter-fest/shared'
@@ -1830,9 +1830,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 
   /** Takes back the coins a refund paid for, as far as they are still unspent. */
   refunded(r: Refund) {
-    const order = this.sql<{ uid: string }>`SELECT uid FROM orders WHERE payment = ${r.payment_id}`[0]
+    const order = this.sql<{ uid: string; coins: number; paise: number }>`SELECT uid, coins, paise FROM orders WHERE payment = ${r.payment_id}`[0]
     if (!order) return
-    const back = Math.max(0, Math.min(this.coins(order.uid), Math.round(r.amount / COIN_PAISE)))
+    const back = Math.max(0, Math.min(this.coins(order.uid), Math.round(r.amount * order.coins / order.paise)))
     this.book(order.uid, -back, 'refund', r.id)
   }
 

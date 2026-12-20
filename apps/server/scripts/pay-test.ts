@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { COIN_PAISE } from '@winter-fest/shared'
+import { COIN_PACKS, COIN_PAISE, type PackId } from '@winter-fest/shared'
 
 const PORT = 8792
 const API = 8793
@@ -87,14 +87,16 @@ const token = randomBytes(16).toString('hex')
 const a = new TestPlayer('Ada', [0, 0, 40, 0, 0], token, { auth: 'ada' })
 const b = new TestPlayer('Bo', [0, 0, 40, 0, 0])
 await Promise.all([a.ready, b.ready])
-assert.equal(a.welcome.coins, 100)
+assert.equal(a.welcome.coins, 300)
+b.log = b.log.filter((m) => m.t !== 'coins')
 // The sign-up bonus would be in the way of the sums below
-await admin('', { action: 'coins', id: a.welcome.wallet, amount: -100 })
+a.log = a.log.filter((m) => m.t !== 'coins')
+assert.deepEqual(await admin('', { action: 'coins', id: a.welcome.wallet, amount: -300 }), { ok: true, coins: 0 })
 assert.equal((await a.wait('coins')).coins, 0)
 b.send({ t: 'buy', pack: 'c100' })
 await b.wait('buyFailed')
 assert.equal(a.welcome.shop, 'test')
-const order = async (p = a, pack: 'c100' | 'c300' = 'c100') => {
+const order = async (p = a, pack: PackId = 'c100') => {
   p.send({ t: 'buy', pack })
   return p.wait('order')
 }
@@ -103,6 +105,10 @@ const quiet = async (p = a) => { await wait(400); assert.ok(!p.log.some((m) => m
 const o1 = await order()
 assert.deepEqual([o1.paise, o1.coins, o1.key], [100 * COIN_PAISE, 100, 'rzp_test_x'])
 ok(`100 coins cost ${100 * COIN_PAISE} paise`)
+assert.deepEqual(COIN_PACKS.map(({ coins }) => coins), [100, 300, 500, 1000, 2000, 5000, 10000])
+const large = await order(a, 'c10000')
+assert.deepEqual([large.paise, large.coins], [10000 * COIN_PAISE, 10000])
+ok('all seven packs, including 10,000 coins, use ₹0.10 per coin')
 
 const unpaid = sign(SECRET, `${o1.order}|pay_fake`)
 a.send({ t: 'paid', order: o1.order, payment: 'pay_fake', sig: 'f'.repeat(64) })
@@ -143,19 +149,19 @@ assert.equal(captures, 1)
 assert.equal(await hook('payment.captured', { payment: { entity: { ...p2, order_id: 'order_someoneelse' } } }), 200)
 ok('the webhook needs its signature, retries after an outage, and captures held payments')
 
-const o3 = await order()
+const o3 = await order(a, 'c300')
 a.close()
 await b.wait('leave')
 pay(o3.order)
 const a2 = new TestPlayer('Ada', [0, 0, 40, 0, 0], token, { auth: 'ada' })
 await a2.ready
 assert.equal(a2.welcome.coins, 400)
-assert.equal((await a2.wait('coins')).coins, 500)
+assert.equal((await a2.wait('coins')).coins, 700)
 ok('a payment finished while disconnected is found on return')
 
 a2.send({ t: 'super', text: 'first', tier: 'aurora' })
 a2.send({ t: 'super', text: 'second', tier: 'aurora' })
-assert.equal((await a2.wait('coins')).coins, 200)
+assert.equal((await a2.wait('coins')).coins, 100)
 assert.match((await a2.wait('notice')).text, /more coins/)
 const sc = (await b.wait('super')).sc
 await wait(200)
@@ -164,25 +170,25 @@ ok('coins cannot be spent twice')
 
 await admin('', { action: 'removeSuper', id: sc.id })
 await admin('', { action: 'removeSuper', id: sc.id })
-assert.equal((await a2.wait('coins')).coins, 500)
+assert.equal((await a2.wait('coins')).coins, 700)
 await b.wait('unsuper')
 await quiet(a2)
 ok('a removed super chat returns its coins once')
 
 const refund = { id: 'rfnd_1', payment_id: p1.id, amount: 100 * COIN_PAISE }
 assert.equal(await hook('refund.processed', { payment: { entity: p1 }, refund: { entity: refund } }), 200)
-assert.equal((await a2.wait('coins')).coins, 400)
+assert.equal((await a2.wait('coins')).coins, 600)
 await hook('refund.processed', { payment: { entity: p1 }, refund: { entity: refund } })
 await quiet(a2)
 ok('a refund takes its coins back once')
 
 const found = await admin(`?find=${p1.id}`) as unknown as { wallet: string; coins: number }
-assert.deepEqual([found.wallet, found.coins], [a2.welcome.wallet, 400])
+assert.deepEqual([found.wallet, found.coins], [a2.welcome.wallet, 600])
 assert.equal((await admin('', { action: 'coins', id: found.wallet, amount: -900 }) as { ok: boolean }).ok, false)
-await admin('', { action: 'coins', id: found.wallet, amount: -400 })
+await admin('', { action: 'coins', id: found.wallet, amount: -600 })
 await admin('', { action: 'coins', id: b.welcome.wallet, amount: 400 })
 assert.equal((await a2.wait('coins')).coins, 0)
-assert.equal((await b.wait('coins')).coins, 400)
+assert.equal((await b.wait('coins')).coins, 600)
 ok('support can look up a payment and move coins to a new wallet')
 
 down = true

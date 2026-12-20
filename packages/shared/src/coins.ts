@@ -3,7 +3,7 @@
  * other players or cashed out. Some are given away, see REWARDS, but nobody pays to play for them. Razorpay's terms rule out credits that can be
  * monetized, resold or leave the virtual world, so keep it that way.
  */
-export const COIN_PAISE = 49
+export const COIN_PAISE = 10
 
 /** Multiples of 100 coins keep every price in whole rupees. */
 export const COIN_PACKS = [
@@ -11,6 +11,9 @@ export const COIN_PACKS = [
   { id: 'c300', coins: 300 },
   { id: 'c500', coins: 500 },
   { id: 'c1000', coins: 1000 },
+  { id: 'c2000', coins: 2000 },
+  { id: 'c5000', coins: 5000 },
+  { id: 'c10000', coins: 10000 },
 ] as const
 export type PackId = (typeof COIN_PACKS)[number]['id']
 

@@ -78,7 +78,7 @@ The stage plays the channel's live stream. While it is offline the five latest v
 
 ## Coins and payment
 
-One coin is ₹0.49. Until Razorpay keys are set, coins are sold by UPI: the player picks a pack, pays to the UPI ID in `packages/shared/src/coins.ts`, and sends the screenshot with a top-up code on WhatsApp. Approve it in the Admin app, Coins, once the money is in your bank app. Buying needs an account with a confirmed email. While developing, give yourself coins in the Admin app. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
+One coin is ₹0.10. Packs contain 100, 300, 500, 1,000, 2,000, 5,000 or 10,000 coins, priced from ₹10 to ₹1,000. Until Razorpay keys are set, coins are sold by UPI: the player picks a pack, pays to the UPI ID in `packages/shared/src/coins.ts`, and sends the screenshot with a top-up code on WhatsApp. Approve it in the Admin app, Coins, once the money is in your bank app. Buying needs an account with a confirmed email. While developing, give yourself coins in the Admin app. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
 
 Coins must stay inside the game: no cash-out and no transfers. Razorpay's terms depend on it. Free coins come from signing up, a daily visit and arcade high scores (`REWARDS` in `coins.ts`); they are gifts, never a prize for a paid game.
 
