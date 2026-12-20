@@ -60,7 +60,7 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 350, gelScatter: 400, gelRepeater: 600, gelComet: 900, gelFrost: 1100, skates: 250, hoverboard: 750, bat: 300, sword: 650, zopaChem: 750 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150 }
 /** The store hands these out for nothing, once each. */
 export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'sparkler', 'foamHand']
 /** What the carnival games and the wheel can give, besides pets. */
@@ -74,10 +74,10 @@ export const isItem = (x: unknown): x is ItemId => typeof x === 'string' && Obje
 
 /** Emotes sold in the store, kept in `owned` as emote.id. */
 export const PAID_EMOTES = {
-  otb: { name: 'OTB dance', price: 350, hint: 'The boy band OTB\'s own routine, with their track for everyone near you.' },
-  floss: { name: 'Floss', price: 200, hint: 'Swing both arms side to side, hips the other way.' },
-  pony: { name: 'Pony ride', price: 250, hint: 'Hold the reins and gallop on the spot.' },
-  airGuitar: { name: 'Air guitar', price: 200, hint: 'Shred a guitar that is not there, head banging included.' },
+  otb: { name: 'OTB dance', price: 525, hint: 'The boy band OTB\'s own routine, with their track for everyone near you.' },
+  floss: { name: 'Floss', price: 300, hint: 'Swing both arms side to side, hips the other way.' },
+  pony: { name: 'Pony ride', price: 375, hint: 'Hold the reins and gallop on the spot.' },
+  airGuitar: { name: 'Air guitar', price: 300, hint: 'Shred a guitar that is not there, head banging included.' },
 } as const
 export type PaidEmote = keyof typeof PAID_EMOTES
 export const emoteKey = (id: PaidEmote) => `emote.${id}`
@@ -118,11 +118,11 @@ export const FREE_MELEE: ItemId[] = ['knife']
 
 /** Add-ons for the primary gun, bought once and switched on or off in the Weapons app. Magazines go up a level at a time. */
 export const ATTACHMENTS = {
-  laser: { name: 'Laser sight', price: 300, hint: 'A red beam shows where you point. Hip fire wanders 40% less.' },
-  suppressor: { name: 'Suppressor', price: 250, hint: 'Quieter shots and a smaller flash, so you are harder to find.' },
-  mag1: { name: 'Extended mag I', price: 150, hint: '25% more shots before a reload.' },
-  mag2: { name: 'Extended mag II', price: 300, hint: '50% more shots before a reload.' },
-  mag3: { name: 'Drum mag III', price: 550, hint: 'Double the shots before a reload.' },
+  laser: { name: 'Laser sight', price: 450, hint: 'A red beam shows where you point. Hip fire wanders 40% less.' },
+  suppressor: { name: 'Suppressor', price: 375, hint: 'Quieter shots and a smaller flash, so you are harder to find.' },
+  mag1: { name: 'Extended mag I', price: 225, hint: '25% more shots before a reload.' },
+  mag2: { name: 'Extended mag II', price: 450, hint: '50% more shots before a reload.' },
+  mag3: { name: 'Drum mag III', price: 825, hint: 'Double the shots before a reload.' },
 } as const
 export type AttachmentId = keyof typeof ATTACHMENTS
 export const MAG_BOOST = [1, 1.25, 1.5, 2] as const
@@ -144,12 +144,12 @@ export function cleanLoadout(l: Partial<Loadout> | null | undefined, owned: stri
 export const kitOf = (l: Loadout) => (l.laser ? KIT.laser : 0) | (l.suppressor ? KIT.suppressor : 0)
 export const magOf = (gun: Blaster, mag = 0) => Math.max(1, Math.round(gun.mag * MAG_BOOST[mag]))
 /** Fireworks: bought one at a time, or picked up where they lie around the fest. */
-export const FIREWORK = { price: 25, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000 } as const
+export const FIREWORK = { price: 40, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000 } as const
 /** One-time things kept as a count on the server: bought, or picked up around the fest. `fuse` is how long a planted one waits, in ms. */
 export const STOCK = {
-  firework: { price: 25, fuse: 0, burn: 0, odds: 0.5 },
-  fountain: { price: 50, fuse: 2500, burn: 7000, odds: 0.25 },
-  bomb: { price: 25, fuse: 3000, burn: 0, odds: 0.25 },
+  firework: { price: 40, fuse: 0, burn: 0, odds: 0.5 },
+  fountain: { price: 75, fuse: 2500, burn: 7000, odds: 0.25 },
+  bomb: { price: 40, fuse: 3000, burn: 0, odds: 0.25 },
 } as const
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
