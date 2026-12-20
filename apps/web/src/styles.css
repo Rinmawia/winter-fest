@@ -1108,11 +1108,12 @@ input.cap::placeholder { color: #fffb; }
 .armory h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; }
 .armory h3 small { font-weight: 500; color: var(--dim); font-size: 12.5px; }
 .arm-list { display: grid; gap: 8px; }
-.arm-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #f6f5f50d; border: 1px solid var(--edge); }
+.arm-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #f6f5f50d; border: 1px solid var(--edge); }
 .arm-list li.on { border-color: #f0c24b; background: #f0c24b14; }
 .arm-list li > div { display: grid; gap: 3px; min-width: 0; }
 .arm-list li small { color: var(--dim); font-size: 12.5px; }
-.arm-list .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 2px 10px; margin-top: 4px; }
+.arm-list .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(72px, 100%), 1fr)); gap: 2px 10px; margin-top: 4px; }
+.arm-list li > .btn, .arm-list li > button { padding-inline: 12px; }
 .arm-list .btn.on { background: #f0c24b; color: #1b1405; opacity: 1; }
 .att-ico { width: 48px; height: 48px; border-radius: 14px; background: #0c211c; border: 1px solid var(--edge); position: relative; }
 .att-ico.laser::before { content: ''; position: absolute; left: 8px; top: 20px; width: 14px; height: 8px; border-radius: 2px; background: #2a2f3a; }
