@@ -76,7 +76,7 @@ if (g.welcome.account) {
   const raised = ((await admin()) as { biz: { donation: { raised: number } } }).biz.donation.raised
   const coins = g.welcome.coins
   assert.equal((await admin({ action: 'donate', id, on: true })).ok, true)
-  assert.match((await g.wait('announce', (m) => /donated ₹200 to charity/.test(m.text))).text, /Giver|Owner/)
+  assert.match((await g.wait('announce', (m) => /donated ₹200 to keep tlangmi.co running/.test(m.text))).text, /Giver|Owner/)
   assert.equal((await g.wait('coins', (m) => m.coins > coins)).coins, coins + donationCoins(200))
   assert.equal((await g.wait('biz', (m) => !!m.donation)).donation!.raised, raised + 200)
   assert.equal((await admin({ action: 'donate', id, on: true })).ok, false)
@@ -89,7 +89,7 @@ if (g.welcome.account) {
   const id2 = all.find((x) => x.ref === ref2)!
   assert.equal(id2.anon, 1)
   assert.equal((await admin({ action: 'donate', id: id2.id, on: true })).ok, true)
-  assert.equal((await g.wait('announce', (m) => /donated ₹150 to charity/.test(m.text))).text, 'Someone donated ₹150 to charity. Thank you!')
+  assert.equal((await g.wait('announce', (m) => /donated ₹150 to keep/.test(m.text))).text, 'Someone donated ₹150 to keep tlangmi.co running. Thank you!')
   const donors = ((await admin()) as { biz: { donors: { name: string; rupees: number; gifts: number; anon: number }[] } }).biz.donors
   assert.ok(donors.some((d) => d.rupees >= 350 && d.anon >= 1 && d.gifts >= 2))
   ok('an anonymous gift is announced without a name, and the donor list still shows who gave')

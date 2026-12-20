@@ -114,7 +114,7 @@ function drawCharity(g: CanvasRenderingContext2D, d: Donation) {
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.font = `700 32px ${FONT}`
-  g.fillText('Give at the charity booth in the photobooth', W / 2, H - 32, W - 56)
+  g.fillText('Chip in at the support booth in the photobooth', W / 2, H - 32, W - 56)
 }
 
 /** A business ad: logo, name, its line, and where to find the stall. */

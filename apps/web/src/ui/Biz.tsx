@@ -185,5 +185,5 @@ export function bizOffers(offer: Offer, x: number, z: number) {
   const b = before(STATS_KIOSK, 1)
   offer(b.x, b.z, 1.6, 'stats', 'See the fest in numbers', open({ k: 'stats' }))
   const d = before(DONATION_BOOTH, 1.6)
-  offer(d.x, d.z, 2.6, 'donate', 'Give to charity', open({ k: 'donate' }))
+  offer(d.x, d.z, 2.6, 'donate', 'Support tlangmi.co', open({ k: 'donate' }))
 }

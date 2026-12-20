@@ -53,7 +53,7 @@ export function Modals() {
     case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : modal.kind === 'instagram' ? 'Follow us on Instagram' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
     case 'stats': return <Sheet title="Winter Fest right now" wide><Stats /></Sheet>
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
-    case 'donate': return <Sheet title="Charity booth"><Donate /></Sheet>
+    case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
     case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>
   }

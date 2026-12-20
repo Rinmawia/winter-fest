@@ -33,6 +33,6 @@ export function gotAdminAlert(m: { text?: string; topups: number; stalls: number
     toast(`Admin: ${m.text}`)
     navigator.vibrate?.([80, 60, 80])
   } else if (!before && m.topups + m.stalls + charity > 0) {
-    toast(`Admin: ${[m.topups && `${m.topups} top-up${m.topups > 1 ? 's' : ''}`, m.stalls && `${m.stalls} stall request${m.stalls > 1 ? 's' : ''}`, charity && `${charity} charity gift${charity > 1 ? 's' : ''}`].filter(Boolean).join(', ')} waiting`)
+    toast(`Admin: ${[m.topups && `${m.topups} top-up${m.topups > 1 ? 's' : ''}`, m.stalls && `${m.stalls} stall request${m.stalls > 1 ? 's' : ''}`, charity && `${charity} donation${charity > 1 ? 's' : ''}`].filter(Boolean).join(', ')} waiting`)
   }
 }

@@ -314,7 +314,7 @@ function DonationBooth() {
   const d = useBiz((s) => s.donation)
   const tex = useBoard(512, 720, JSON.stringify(d), (g) => drawDonation(g, d))
   const top = useBoard(768, 264, JSON.stringify([d.raised, d.goal, d.donors]), (g) => drawCharityTop(g, d))
-  const sign = useBoard(512, 128, 'sign', (g) => { g.fillStyle = '#8a1c2b'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#ffffff'; fitText(g, 'Charity booth', 256, 64, 470, 100, 80) })
+  const sign = useBoard(512, 128, 'sign', (g) => { g.fillStyle = '#8a1c2b'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#ffffff'; fitText(g, 'Support tlangmi.co', 256, 64, 470, 100, 80) })
   return (
     <>
       <Bake>

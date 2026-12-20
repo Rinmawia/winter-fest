@@ -218,7 +218,7 @@ function Charity({ o, act }: { o: Overview; act: Act }) {
   return (
     <>
       <section className="card">
-        <h2>Charity gifts to check</h2>
+        <h2>Donations to check</h2>
         <p className="small">Find the UPI reference in the bank app before approving. Approving adds the gift to the booth total, announces it to everyone (as "Someone" for anonymous gifts), and gives the donor {donationCoins(100)} coins per ₹100, the top-up rate.</p>
         {!waiting.length && <p className="small">None waiting.</p>}
         <ul className="list">{waiting.map((g) => (
@@ -360,7 +360,7 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
         <dl className="stats">{([['Here now', st.online], ['Most today', st.peak], ['Came today', st.today], ['Ever', st.visitors], ['IDs', st.accounts], ['Wishes', st.wishes], ['Wishes today', st.wishesToday], ['Super chats today', st.supersToday], ['Live stalls', st.stalls]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
       </section>
       <section className="card">
-        <h2>Charity booth</h2>
+        <h2>Support booth</h2>
         <form className="bare" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? '').trim(); act({ action: 'donation', donation: { cause: v('cause'), about: v('about'), raised: Number(v('raised')), goal: Number(v('goal')), donors: Number(v('donors')), upi: v('upi'), payee: v('payee') } }, 'The booth is updated for everyone.') }}>
           <Field label="Cause" name="cause" defaultValue={d.cause} maxLength={60} required />
           <Field label="A line about it" name="about" defaultValue={d.about} maxLength={200} />

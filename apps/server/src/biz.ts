@@ -1,6 +1,6 @@
 import {
   paiseFor, rupees as inr,
-  AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
+  AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
   DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd,
 } from '@winter-fest/shared'
@@ -114,7 +114,11 @@ export class Biz {
     return out
   }
   donation(): Donation {
-    return { ...DONATION_DEFAULT, ...(JSON.parse(this.h.kv('donation') ?? '{}') as Partial<Donation>) }
+    const saved = JSON.parse(this.h.kv('donation') ?? '{}') as Partial<Donation>
+    // Rin turned the charity booth into one that supports tlangmi.co: old default words give way, an admin's own stay
+    if (saved.cause === OLD_DONATION_WORDS.cause) delete saved.cause
+    if (saved.about === OLD_DONATION_WORDS.about) delete saved.about
+    return { ...DONATION_DEFAULT, ...saved }
   }
   discord = () => this.h.kv('discord') ?? ''
   claimed = (uid: string): SocialKind[] => this.h.sql<{ ref: string }>`SELECT ref FROM ledger WHERE kind = 'social' AND uid = ${uid}`.map((r) => r.ref.split(':')[0] as SocialKind).filter((k) => SOCIAL_KINDS.includes(k))
@@ -244,7 +248,7 @@ export class Biz {
       const anon = m.anon === true
       this.h.sql`INSERT INTO donations (id, uid, name, rupees, ref, status, ts, anon) VALUES (${id}, ${me.uid}, ${name}, ${rupees}, ${ref}, 'waiting', ${Date.now()}, ${anon ? 1 : 0})`
       tell(`Thank you! We will check your ₹${rupees.toLocaleString('en-IN')} gift and add ${donationCoins(rupees).toLocaleString('en-IN')} coins.`)
-      this.h.notify(`Charity gift ${id}: ${name}${anon ? ' (wants to stay anonymous)' : ''} says they gave ₹${rupees} (UPI ref ${ref}). Check the bank app, then approve it in Admin → Coins.`, { kind: 'charity', id })
+      this.h.notify(`Donation ${id}: ${name}${anon ? ' (wants to stay anonymous)' : ''} says they gave ₹${rupees} (UPI ref ${ref}). Check the bank app, then approve it in Admin → Coins.`, { kind: 'charity', id })
       return this.h.sendAll(me.uid, { t: 'biz', donations: this.donations(me.uid) })
     }
     if (!sub) return tell('Sign in with your business ID first.')
@@ -378,7 +382,7 @@ export class Biz {
           const next = { ...d, raised: d.raised + g.rupees, donors: d.donors + 1 }
           this.h.put('donation', JSON.stringify(next))
           this.h.all({ t: 'biz', donation: next })
-          this.h.all({ t: 'announce', kind: 'charity', cam: 'charity', text: g.anon ? `Someone donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` : `${g.name} donated ₹${g.rupees.toLocaleString('en-IN')} to charity. Thank you!` })
+          this.h.all({ t: 'announce', kind: 'charity', cam: 'charity', text: g.anon ? `Someone donated ₹${g.rupees.toLocaleString('en-IN')} to keep tlangmi.co running. Thank you!` : `${g.name} donated ₹${g.rupees.toLocaleString('en-IN')} to keep tlangmi.co running. Thank you!` })
         }
         this.h.sendAll(g.uid, { t: 'biz', donations: this.donations(g.uid) })
         this.h.notify('')

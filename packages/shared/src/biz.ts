@@ -117,7 +117,9 @@ export interface FestStats {
 }
 /** The charity booth. `raised` and `goal` are in rupees and set by an admin. */
 export interface Donation { cause: string; about: string; raised: number; goal: number; donors: number; upi: string; payee: string }
-export const DONATION_DEFAULT: Donation = { cause: 'Winter Fest charity drive', about: 'Every rupee goes to the cause. Scan with any UPI app.', raised: 0, goal: 50000, donors: 0, upi: UPI.id, payee: UPI.payee }
+export const DONATION_DEFAULT: Donation = { cause: 'Keep tlangmi.co running', about: 'Big or small, your donation keeps tlangmi.co online. Running a live, real-time world is expensive, so every rupee matters.', raised: 0, goal: 50000, donors: 0, upi: UPI.id, payee: UPI.payee }
+/** What the booth said when it was a charity drive (before 2026-12-20). A saved copy of these gives way to the new words. */
+export const OLD_DONATION_WORDS = { cause: 'Winter Fest charity drive', about: 'Every rupee goes to the cause. Scan with any UPI app.' }
 export const donateLink = (d: Pick<Donation, 'upi' | 'payee' | 'cause'>) => `upi://pay?${[['pa', d.upi], ['pn', d.payee], ['cu', 'INR'], ['tn', d.cause.slice(0, 40)]].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
 
 /**
