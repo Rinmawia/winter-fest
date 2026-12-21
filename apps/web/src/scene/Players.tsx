@@ -10,6 +10,7 @@ import { leaveSeat, seat } from '../lib/fun.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { stickToRide } from '../lib/rides.ts'
+import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Pets } from './Pets.tsx'
@@ -135,10 +136,23 @@ function stepMe(dt: number) {
     if (moving) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-5.5 * dt))
     me.pos.x += Math.sin(me.ry) * ride.v * dt
     me.pos.z += Math.cos(me.ry) * ride.v * dt
-  } else if (moving) {
-    me.pos.x += Math.sin(dir) * speed * dt
-    me.pos.z += Math.cos(dir) * speed * dt
-    if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
+  } else {
+    // Rice beer: the walk weaves and staggers, and even standing you sway about
+    const dk = drunk(now)
+    if (moving) {
+      if (dk > 0) {
+        dir += dk * (0.6 * Math.sin(now / 430) + 0.3 * Math.sin(now / 160))
+        speed *= 1 - 0.3 * dk * (0.5 + 0.5 * Math.sin(now / 260))
+      }
+      me.pos.x += Math.sin(dir) * speed * dt
+      me.pos.z += Math.cos(dir) * speed * dt
+      if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
+    } else if (dk > 0) {
+      const sway = dk * 0.6 * Math.sin(now / 700)
+      me.pos.x += Math.cos(me.ry) * sway * dt
+      me.pos.z -= Math.sin(me.ry) * sway * dt
+      me.ry += dk * 0.25 * Math.sin(now / 1100) * dt
+    }
   }
   if (grounded) groundAt_ = now
   if (now - pressAt < JUMP.buffer && now - groundAt_ < JUMP.coyote && vy <= 0.5) {

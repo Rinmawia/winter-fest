@@ -1,29 +1,70 @@
-/**
- * Rice beer blurs your view (Rin, 2026-12-21): it comes on over a second and a half while you sip, then
- * clears slowly, gone about 10 seconds later. Only your own screen; another sip starts it again.
- */
+// Rice beer: blurred, swaying, glitching view and a wobbly walk, wearing off over about 10 s
 const RISE_MS = 1500
 const CLEAR_MS = 10_000
+const ALL_MS = RISE_MS + CLEAR_MS
 const MOST_PX = 6
-let start = 0
+
+let start = -1e9
 let running = false
+let glitchUntil = 0
+let glitchDx = 0
+let badge: HTMLDivElement | null = null
+
+/** How drunk you are right now, 0..1 */
+export function drunk(now = performance.now()) {
+  const t = now - start
+  if (t < 0 || t > ALL_MS) return 0
+  return t < RISE_MS ? t / RISE_MS : 1 - (t - RISE_MS) / CLEAR_MS
+}
+
+function showBadge(left: number) {
+  if (!badge) {
+    badge = document.createElement('div')
+    badge.className = 'tipsy-badge'
+    Object.assign(badge.style, {
+      position: 'fixed', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 104px)', left: '50%', transform: 'translateX(-50%)',
+      padding: '4px 10px', borderRadius: '999px', background: 'rgba(20,16,40,.55)', backdropFilter: 'blur(6px)',
+      color: '#ffe9a8', font: '600 12px/1.2 system-ui, sans-serif', zIndex: '40', pointerEvents: 'none',
+    } satisfies Partial<CSSStyleDeclaration>)
+    document.body.appendChild(badge)
+  }
+  badge.textContent = `🍶 Tipsy ${left}s`
+}
+
+const layers = () => [...document.querySelectorAll<HTMLElement>('.gl-layer, .css-layer')]
+
+function stop() {
+  for (const el of layers()) { el.style.filter = ''; el.style.transform = '' }
+  badge?.remove(); badge = null
+  running = false
+}
 
 export function tipsy() {
   start = performance.now()
   if (running) return
   running = true
   const step = () => {
-    const el = document.querySelector<HTMLElement>('.gl-layer')
-    const t = performance.now() - start
-    if (!el || t > RISE_MS + CLEAR_MS) {
-      if (el) el.style.filter = ''
-      running = false
-      return
+    const now = performance.now()
+    const els = layers()
+    const t = now - start
+    if (!els.length || t > ALL_MS) return stop()
+    const k = drunk(now)
+    showBadge(Math.ceil((ALL_MS - t) / 1000))
+    // Now and then the picture jumps and the colours tear for a moment
+    if (now > glitchUntil + 250 && Math.random() < 0.035 * k) {
+      glitchUntil = now + 60 + Math.random() * 120
+      glitchDx = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 18) * k
     }
-    // Up quickly, then an ease-out back to clear, with a gentle sway in how strong it is
-    const k = t < RISE_MS ? t / RISE_MS : 1 - (t - RISE_MS) / CLEAR_MS
+    const glitch = now < glitchUntil
     const px = MOST_PX * k ** 1.3 * (1 + 0.15 * Math.sin(t / 380))
-    el.style.filter = px > 0.05 ? `blur(${px.toFixed(2)}px) saturate(${(1 + 0.3 * k).toFixed(2)})` : ''
+    let filter = px > 0.05 ? `blur(${px.toFixed(2)}px) saturate(${(1 + 0.3 * k).toFixed(2)})` : ''
+    if (glitch) filter += ` hue-rotate(${Math.round(60 + Math.random() * 240)}deg) contrast(1.4)`
+    // The world sways, a little zoomed so the edges never show
+    const rot = k * (2.2 * Math.sin(t / 900) + 0.8 * Math.sin(t / 310))
+    const sx = k * 10 * Math.sin(t / 1300) + (glitch ? glitchDx : 0)
+    const sy = k * 6 * Math.sin(t / 1700)
+    const transform = k > 0.01 ? `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${(1 + 0.08 * k).toFixed(3)})` : ''
+    for (const el of els) { el.style.filter = filter; el.style.transform = transform }
     requestAnimationFrame(step)
   }
   requestAnimationFrame(step)
