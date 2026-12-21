@@ -719,7 +719,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'rideWith': {
         const to = this.players.get(String(m.to))
-        if (!to || !this.holding(me.id, to.id) || !['ferris', 'coaster', 'carousel'].includes(m.ride)) return
+        if (!to || !this.together(me.id, to.id) || !['ferris', 'coaster', 'carousel'].includes(m.ride)) return
         const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : undefined)
         const pad = n(m.pad, 16) ?? 0
         const spot = n(m.spot, 1) ?? 0
@@ -1707,7 +1707,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     pod.members.push(me.id)
     // Holding hands, you step in together, while there is room
     for (const l of this.links) {
-      if (l.kind !== 'hands' || (l.leader !== me.id && l.follower !== me.id)) continue
+      if (l.kind === 'dance' || (l.leader !== me.id && l.follower !== me.id)) continue
       const mate = this.players.get(l.leader === me.id ? l.follower : l.leader)
       if (mate && !pod.members.includes(mate.id) && pod.members.length < BOOTH_MAX && Math.hypot(mate.p[0] - me.p[0], mate.p[2] - me.p[2]) < 8) pod.members.push(mate.id)
     }
@@ -1748,6 +1748,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.podEnter(me)
   }
 
+  /** Holding hands or carrying: the two go on rides and into the booth together. */
+  together(a: string, b: string) {
+    return this.links.some((l) => l.kind !== 'dance' && ((l.leader === a && l.follower === b) || (l.leader === b && l.follower === a)))
+  }
   /** Whether these two hold hands now. */
   holding(a: string, b: string) {
     return this.links.some((l) => l.kind === 'hands' && ((l.leader === a && l.follower === b) || (l.leader === b && l.follower === a)))

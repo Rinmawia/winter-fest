@@ -936,7 +936,9 @@ export function Proximity() {
       }
     }
     if (!uiBusy() && !cam.photo && zone !== 'arena') {
-      const link = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
+      // Holding hands or carrying someone, everything still works (rides and the booth take your partner along).
+      // Only a dance keeps you busy
+      const link = s.links.find((l) => l.kind === 'dance' && (l.leader === s.myId || l.follower === s.myId))
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
         STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? `Rent stall ${n + 1}`, open({ k: 'stall', n }), 3.2) })
@@ -971,7 +973,10 @@ export function Proximity() {
         else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, `booth${podLabel}`, podLabel, podGo)
         // Somebody passed out from rice beer: help them up
         for (const id of Object.keys(s.passedOut)) { const e = ents.get(id); if (e) offer(e.pos.x, e.pos.z, BEER.reach, `save${id}`, `Save ${s.players[id]?.name ?? 'them'}`, () => send({ t: 'revive', id }), e.pos.y + 1.2) }
-        for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }), e.pos.y + 2.75)
+        // Not the one whose hand you hold or who you carry: they are always closest, and would hide everything else
+        const mate = s.links.find((l) => l.leader === s.myId || l.follower === s.myId)
+        const partner = mate && (mate.leader === s.myId ? mate.follower : mate.leader)
+        for (const e of ents.values()) if (!s.blocked.includes(e.id) && e.id !== partner) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }), e.pos.y + 2.75)
       }
     }
     const b = best as Prompt | null

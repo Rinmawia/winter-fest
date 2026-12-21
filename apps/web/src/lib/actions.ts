@@ -29,6 +29,12 @@ export function handPartner() {
   const l = s.links.find((x) => x.kind === 'hands' && (x.leader === s.myId || x.follower === s.myId))
   return l ? (l.leader === s.myId ? l.follower : l.leader) : null
 }
+/** Whoever you hold hands with or carry, or who carries you: they come along on rides and into the booth. */
+export function linkPartner() {
+  const s = get()
+  const l = s.links.find((x) => x.kind !== 'dance' && (x.leader === s.myId || x.follower === s.myId))
+  return l ? (l.leader === s.myId ? l.follower : l.leader) : null
+}
 /** Ask them for a kiss in the selfie. It only happens if they say yes. */
 export function askKiss() {
   const to = handPartner()

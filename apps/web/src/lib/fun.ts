@@ -4,7 +4,7 @@ import {
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { FERRIS_ALONG, coasterSeat, ferrisSeat } from './rides.ts'
-import { handPartner, hopOff } from './actions.ts'
+import { hopOff, linkPartner } from './actions.ts'
 import { send } from './net.ts'
 import { cam, emote, ents, me, serverNow } from './runtime.ts'
 import { collect, get, nextKey, reveal, set, toast } from './store.ts'
@@ -184,7 +184,7 @@ export function rideCarousel(mate?: RideWith) {
 
 /** Holding hands as you board: your partner is pulled in beside you. */
 function bringPartner(r: RideWith) {
-  const to = handPartner()
+  const to = linkPartner()
   if (to) send({ t: 'rideWith', to, ...r })
 }
 /**
@@ -193,11 +193,11 @@ function bringPartner(r: RideWith) {
  * moves over, so you still end up together.
  */
 export function rideWith(m: RideWith & { from: string }) {
-  if (handPartner() !== m.from) return
+  if (linkPartner() !== m.from) return
   const p = ents.get(m.from)
   if (p && Math.hypot(p.pos.x - me.pos.x, p.pos.z - me.pos.z) > 8) return
   const s = get()
-  const led = s.links.some((l) => l.kind === 'hands' && l.follower === s.myId)
+  const led = s.links.some((l) => l.kind !== 'dance' && l.follower === s.myId)
   if (seat.on) {
     if (!led || seat.on.kind !== m.ride || performance.now() - seat.on.since > 3000) return
     seat.on = null
