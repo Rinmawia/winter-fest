@@ -77,6 +77,8 @@ interface YTPlayer {
   getDuration(): number
   getPlayerState(): number
   seekTo(s: number, ahead: boolean): void
+  loadVideoById(o: { videoId: string; startSeconds?: number }): void
+  loadPlaylist(o: { list: string; listType: 'playlist'; index?: number; startSeconds?: number }): void
   destroy(): void
 }
 interface YTApi {
@@ -110,7 +112,118 @@ let applied = -1
 /** When sound was last switched on, to tell a browser's refusal from a normal pause. */
 let unmutedAt = 0
 /** For tests and the console. */
-export const streamSound = () => (player ? { muted: player.isMuted(), volume: player.getVolume() } : null)
+export const streamSound = () => (player ? { muted: player.isMuted(), volume: player.getVolume(), state: player.getPlayerState() } : null)
+
+/**
+ * The CSS layer and its renderer last the whole visit (App keeps the layer up from the first page), so
+ * the stage player made on the first page never moves: an iframe that moves in the page loads again.
+ */
+let css: CSS3DRenderer | null = null
+export function cssLayer(el: HTMLDivElement | null) {
+  if (el && !css) css = new CSS3DRenderer({ element: el })
+}
+
+/**
+ * One stage player for the whole visit. Browsers let a page start sound only from a tap, and Safari
+ * (iPhone, iPad and Mac) and Firefox count that tap only for a player that already exists and is told to
+ * play during it. So the player is made on the first page, the Enter tap turns its sound on, and from
+ * then on every programme loads into that same player instead of a new one, keeping the sound allowed.
+ */
+const show = {
+  frame: null as HTMLIFrameElement | null,
+  /** What the player holds: a video id, '' for the channel's uploads, null while it is still the first page's. */
+  loaded: null as string | null,
+  /** What the screen wants, kept until the player is ready. */
+  want: null as null | { id: string | null; at: number | null },
+  /** The programme on now, which the player's events report to. */
+  on: null as null | { play(): void; ended(): void; error(code: number): void },
+}
+const uploads = () => `UU${CHANNEL.id.slice(2)}`
+
+/** Puts the stage player in the page, quietly, so the Enter tap can turn its sound on. */
+export function prepareStream() {
+  if (show.frame || !css) return
+  const frame = document.createElement('iframe')
+  show.frame = frame
+  frame.width = String(PX)
+  frame.height = String((PX * MAIN_SCREEN.h) / MAIN_SCREEN.w)
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture'
+  frame.referrerPolicy = 'strict-origin-when-cross-origin'
+  frame.title = 'Live stream'
+  frame.tabIndex = -1
+  frame.style.border = '0'
+  // Before the server says what is on, the channel's own uploads wait, cued, until Enter
+  frame.src = `https://www.youtube.com/embed/videoseries?list=${uploads()}&enablejsapi=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&origin=${encodeURIComponent(location.origin)}`
+  const obj = new CSS3DObject(frame)
+  obj.position.set(0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.02)
+  obj.scale.setScalar(MAIN_SCREEN.w / PX)
+  cssScene.add(obj)
+  // Where the renderer would put it on its first frame, so it loads now and never has to move
+  css.domElement.firstElementChild?.firstElementChild?.append(frame)
+  loadApi().then((YT) => {
+    new YT.Player(frame, {
+      events: {
+        onReady: (e) => {
+          player = e.target
+          // Quiet until a tap; the Enter tap turns the sound on
+          player.mute()
+          // Entered before the player was ready: try anyway, and a tap fixes it if the browser says no
+          if (get().phase === 'play') {
+            if (show.want) load(show.want.id, show.want.at)
+            else player.playVideo()
+          }
+        },
+        // It starts muted unless the Enter tap already turned the sound on, and is unmuted once it runs.
+        // A browser that refuses the sound pauses the video: go back to muted, and the next tap anywhere fixes it.
+        onStateChange: ({ data }) => {
+          if (data === 1) {
+            set({ streamState: 'playing' })
+            show.on?.play()
+            if (!player?.isMuted() || Date.now() - unmutedAt < 2500) return
+            unmutedAt = Date.now()
+            applied = -1
+            player?.unMute()
+          } else if (data === 0) show.on?.ended()
+          else if (data === 2 && Date.now() - unmutedAt < 2500) {
+            player?.mute()
+            player?.playVideo()
+            set({ needsTap: true })
+          }
+        },
+        onError: (e) => show.on?.error(e.data),
+      },
+    })
+  }, (why) => { console.warn('Stream unavailable', why); set({ streamState: 'error' }) })
+}
+
+/** Loads a programme into the stage player, or keeps it for when the player is ready. */
+function load(id: string | null, at: number | null) {
+  show.want = { id, at }
+  if (!player) return
+  const start = at ?? 0
+  if (id) player.loadVideoById({ videoId: id, startSeconds: start })
+  else if (show.loaded !== null || start) player.loadPlaylist({ list: uploads(), listType: 'playlist', index: 0, startSeconds: start })
+  else {
+    // The uploads the Enter tap started: already the right thing
+    player.playVideo()
+    if (player.getPlayerState() === 1) set({ streamState: 'playing' })
+  }
+  show.loaded = id ?? ''
+}
+
+/**
+ * Called from a tap, which is what browsers want before sound: Enter on the first page, the
+ * "Turn on stage sound" button, and any tap while the sound is still blocked. The player is told to
+ * play during the tap itself, as Safari only passes the tap on to the video that way.
+ */
+export function unlockStream(quiet = false) {
+  unmutedAt = Date.now()
+  player?.unMute()
+  player?.playVideo()
+  applied = -1
+  set({ needsTap: false })
+  if (!quiet && streamGain(me.pos.x, me.pos.z) < 0.2) toast('Sound is on. Walk up to the stage to hear it.')
+}
 
 const STILL_W = 1280
 const STILL_H = 720
@@ -164,16 +277,6 @@ async function refreshStill() {
   stillMat.needsUpdate = true
 }
 
-/** Called from a tap, which is what browsers want before sound. */
-export function unlockStream() {
-  unmutedAt = Date.now()
-  player?.unMute()
-  player?.playVideo()
-  applied = -1
-  set({ needsTap: false })
-  if (streamGain(me.pos.x, me.pos.z) < 0.2) toast('Sound is on. Walk up to the stage to hear it.')
-}
-
 /** An admin's pick, else whatever the channel has on now. Checked every second, as recorded videos take turns. */
 function useProgramme(broken: string[]) {
   const pick = useStore((s) => s.stream)
@@ -219,25 +322,9 @@ export function MainScreen() {
 
   useEffect(() => {
     set({ streamState: 'loading', needsTap: false })
-    const frame = document.createElement('iframe')
-    frame.width = String(PX)
-    frame.height = String((PX * MAIN_SCREEN.h) / MAIN_SCREEN.w)
-    frame.allow = 'autoplay; encrypted-media; picture-in-picture'
-    frame.referrerPolicy = 'strict-origin-when-cross-origin'
-    frame.title = 'Live stream'
-    frame.tabIndex = -1
-    frame.style.border = '0'
-    // Before the server knows the channel, YouTube's own list of its uploads will do
     // A live stream starts near the live edge, so people who join late do not watch from the start
     const at = from !== undefined ? Math.max(0, Math.floor((serverNow() - from) / 1000)) || null : live ? (onAir ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
-    frame.src = `https://www.youtube.com/embed/${id ?? 'videoseries'}?${id ? '' : `list=UU${CHANNEL.id.slice(2)}&`}${at ? `start=${at}&` : ''}enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&origin=${encodeURIComponent(location.origin)}`
-    const obj = new CSS3DObject(frame)
-    obj.position.set(0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.02)
-    obj.scale.setScalar(MAIN_SCREEN.w / PX)
-    cssScene.add(obj)
     let gone = false
-    let mine: YTPlayer | null = null
-    unmutedAt = 0
     const fail = (why: unknown) => { if (gone) return; console.warn("Stream unavailable", id, why); set({ streamState: 'error' }) }
     /** 5 is a hiccup in YouTube's player, so try again, then rest the video for a minute. Other codes mean it cannot be shown here. */
     const trouble = (code: number) => {
@@ -253,6 +340,20 @@ export function MainScreen() {
       // that hiccuped gets a minute off; one that cannot be embedded stays out.
       if (live || code === 5) setTimeout(() => setBroken((b) => b.filter((x) => x !== id)), live ? LIVE_RETRY_MS : 60_000)
     }
+    show.on = {
+      play: () => {},
+      ended: () => {
+        // A request plays once; the screen goes back to the regular show when its time is up
+        if (from !== undefined || !(get().stream || !live)) return
+        // The same video again: from the top, or wherever the shared clock is
+        player?.seekTo((get().stream ? 0 : stageNow(get().stage, serverNow(), broken)?.at) ?? 0, true)
+        player?.playVideo()
+      },
+      error: trouble,
+    }
+    load(id, at || null)
+    // Some phones hold even muted video back until a tap
+    const slow = setTimeout(() => { if (!gone && get().streamState === 'loading') set({ needsTap: true }) }, 9000)
     /**
      * Keeps an eye on the player the whole time, as YouTube does not always say when a stream stalls.
      * A live stream that has ended, errored or buffered for a while is loaded again, which lands it back
@@ -280,50 +381,22 @@ export function MainScreen() {
       stuckSince = 0
       setRetry((n) => n + 1)
     }, 2000)
-    loadApi().then((YT) => {
-      if (gone) return
-      mine = new YT.Player(frame, {
-        events: {
-          onReady: (e) => {
-            player = e.target
-            player.playVideo()
-            // Some phones hold even muted video back until a tap
-            setTimeout(() => { if (!gone && get().streamState === 'loading') set({ needsTap: true }) }, 9000)
-          },
-          // It starts muted, which browsers always allow, and is unmuted once it runs. A browser
-          // that refuses the sound pauses the video: go back to muted and ask for a tap.
-          onStateChange: ({ data }) => {
-            if (data === 1) {
-              set({ streamState: 'playing' })
-              if (unmutedAt) return
-              unmutedAt = Date.now()
-              applied = -1
-              player?.unMute()
-            } else if (data === 0 && from !== undefined) {
-              // A request plays once; the screen goes back to the regular show when its time is up
-            } else if (data === 0 && (get().stream || !live)) {
-              // The same video again: from the top, or wherever the shared clock is
-              player?.seekTo((get().stream ? 0 : stageNow(get().stage, serverNow(), broken)?.at) ?? 0, true)
-              player?.playVideo()
-            } else if (data === 2 && Date.now() - unmutedAt < 2500) {
-              player?.mute()
-              player?.playVideo()
-              set({ needsTap: true })
-            }
-          },
-          onError: (e) => trouble(e.data),
-        },
-      })
-    }, fail)
     return () => {
       gone = true
       clearInterval(watch)
-      player = null
-      mine?.destroy?.()
-      frame.remove()
-      cssScene.remove(obj)
+      clearTimeout(slow)
+      show.on = null
     }
   }, [id, live, onAir, retry, from])
+
+  // While the sound is blocked, the next tap or key anywhere turns it on. Only events every browser
+  // counts as a tap for sound: Safari ignores pointerdown and touchstart.
+  useEffect(() => {
+    const tap = () => { if (get().needsTap) unlockStream(true) }
+    const kinds = ['pointerup', 'touchend', 'click', 'keydown'] as const
+    kinds.forEach((k) => window.addEventListener(k, tap, true))
+    return () => kinds.forEach((k) => window.removeEventListener(k, tap, true))
+  }, [])
 
   const acc = useRef(0)
   useFrame(({ camera }, dt) => {
@@ -423,10 +496,9 @@ function withStill(fn: () => void) {
 const SHOT_W = 1080
 
 /** Owns the frame: stage cam feed, then the WebGL scene, then the CSS layer behind it. */
-export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElement | null> }) {
+export function RenderLoop() {
   const { gl, scene, camera, size } = useThree()
-  const css = useMemo(() => new CSS3DRenderer({ element: cssHost.current! }), [cssHost])
-  useEffect(() => css.setSize(size.width, size.height), [css, size])
+  useEffect(() => css?.setSize(size.width, size.height), [size])
   useEffect(() => {
     capture.take = (r) => {
       // Draw once at photo size, whatever the live resolution is
@@ -480,7 +552,7 @@ export function RenderLoop({ cssHost }: { cssHost: React.RefObject<HTMLDivElemen
       })
     }
     gl.render(scene, camera)
-    css.render(cssScene, camera)
+    css?.render(cssScene, camera)
   }, 1)
   return null
 }

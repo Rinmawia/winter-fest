@@ -1,8 +1,9 @@
 import { type AvatarLook, GENDERS, type Gender, NAME_MAX, cleanText, defaultLook, wearable } from '@winter-fest/shared'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import logo from '../assets/winterfest.svg'
 import tlangmi from '../assets/tlangmi.svg'
 import { startAudio } from '../lib/audio.ts'
+import { prepareStream, unlockStream } from '../scene/MainScreen.tsx'
 import { saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { connect } from '../lib/net.ts'
 import { get, set, useStore } from '../lib/store.ts'
@@ -27,6 +28,8 @@ export function Home() {
   const login = useStore((s) => s.login)
   const wants = useStore((s) => s.wants)
   const [missing, setMissing] = useState(false)
+  // The stage player waits here, quiet, so the Enter tap can turn its sound on
+  useEffect(prepareStream, [])
 
   const enter = (e: React.FormEvent) => {
     e.preventDefault()
@@ -38,8 +41,9 @@ export function Home() {
     }
     const me = { name: clean, look: wearable(look, get().owned) }
     saveCharacter(me)
-    // This tap is the user gesture that lets audio start
+    // This tap is the user gesture that lets audio start, the stage stream's included
     startAudio()
+    unlockStream(true)
     set({ me, draft: me, phase: 'play', ...(wants && { phone: wants, wants: null }) })
     connect()
   }

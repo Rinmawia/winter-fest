@@ -95,7 +95,7 @@ export function Hud() {
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />
-      {needsTap && !photo && <button className="btn primary tap-sound" onClick={unlockStream}>Turn on stage sound</button>}
+      {needsTap && !photo && <button className="btn primary tap-sound" onClick={() => unlockStream()}>Turn on stage sound</button>}
       {bag && <Bag />}
       <Phone />
       <Connection />

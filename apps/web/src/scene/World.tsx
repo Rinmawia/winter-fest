@@ -56,7 +56,6 @@ function Sky() {
 
 export function World() {
   const quality = useStore((s) => s.quality)
-  const cssHost = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   fine.q = GFX[quality].fine
   // Smooth edges are fixed once the canvas exists. A new canvas would restart the stage video.
@@ -64,7 +63,6 @@ export function World() {
   useControls(surface)
   return (
     <div className="world">
-      <div ref={cssHost} className="css-layer" />
       <div ref={surface} className="gl-layer">
         <Canvas
           flat
@@ -116,7 +114,7 @@ export function World() {
           <Proximity />
           <PromptPin />
           <AutoResolution max={GFX[quality].dpr} />
-          <RenderLoop cssHost={cssHost} />
+          <RenderLoop />
         </Canvas>
       </div>
     </div>

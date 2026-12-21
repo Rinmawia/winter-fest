@@ -4,6 +4,7 @@ import { setUi } from './lib/fit.ts'
 import { GFX } from './lib/gfx.ts'
 import { UI_SIZES, useStore } from './lib/store.ts'
 import { World } from './scene/World.tsx'
+import { cssLayer } from './scene/MainScreen.tsx'
 import { Editor } from './ui/Editor.tsx'
 import { Home } from './ui/Home.tsx'
 import { DroneHud } from './ui/DroneHud.tsx'
@@ -27,6 +28,8 @@ export function App() {
   }, [ui, quality])
   return (
     <>
+      {/* Up from the first page, as the stage player is made there and must never move */}
+      <div ref={cssLayer} className="css-layer" />
       {/* The world stays up while the avatar is being edited */}
       {(entered || phase === 'play') && <World />}
       {phase === 'play' ? !editing && (drone ? <DroneHud /> : <Hud />) : <Home />}
