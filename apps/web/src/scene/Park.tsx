@@ -43,11 +43,12 @@ export function drape(g: THREE.BufferGeometry, lift = 0.01): THREE.BufferGeometr
 const flat = (g: THREE.BufferGeometry, x: number, z: number, ry = 0) => g.rotateX(-Math.PI / 2).rotateY(ry).translate(x, 0, z)
 
 export function Park() {
-  const { trunks, birches, snow, branches, fairy } = useMemo(() => {
+  const { trunks, birches, rings, snow, branches, fairy } = useMemo(() => {
     const trunks: Placed[] = []
     const birches: Placed[] = []
     const snow: Placed[] = []
     const branches: Placed[] = []
+    const rings: Placed[] = []
     const fairy: Placed[] = []
     // Every tree in the park is bare for winter: dark ones that fork into leaning branches, and white
     // birches. Some are wound with fairy lights, all of those along the paths and a few more in the wood.
@@ -60,7 +61,7 @@ export function Park() {
       // The old pines were the tallest; they stay the tallest bare trees
       const h = t.kind === 0 ? t.h * 0.95 : t.h
       ;(birch ? birches : trunks).push({ at: [t.x, y + h * 0.27, t.z], s: [birch ? 0.24 : 0.32, h * 0.54, birch ? 0.24 : 0.32], c: bark })
-      if (birch) for (let k = 0; k < 4; k++) branches.push({ at: [t.x, y + h * (0.1 + k * 0.11), t.z], s: [0.255, 0.05, 0.255], c: '#3a3530' })
+      if (birch) for (let k = 0; k < 4; k++) rings.push({ at: [t.x, y + h * (0.1 + k * 0.11), t.z], s: [0.255, 0.05, 0.255], c: '#3a3530' })
       const arms = 5 + (n % 3)
       for (let k = 0; k < arms; k++) {
         const a = k * ((Math.PI * 2) / arms) + n * 0.7 + (k % 2) * 0.3
@@ -89,7 +90,7 @@ export function Park() {
         fairy.push({ at: [t.x + Math.sin(a) * r, y + h * (0.3 + u * 0.66), t.z + Math.cos(a) * r], s: [0.1, 0.1, 0.1], c: k % 5 === 0 ? '#ffb3c8' : n % 2 ? '#ffd9a0' : '#fff1c4' })
       }
     })
-    return { trunks, birches, snow, branches, fairy }
+    return { trunks, birches, rings, snow, branches, fairy }
   }, [])
   const lamps = useMemo(() => PATHS.flatMap((line) => line.filter((_, i) => i % 2 === 1).map(([x, z]) => [x + 1.6, z] as [number, number])), [])
   // Strings of lights from lamp to lamp along each path
@@ -125,10 +126,11 @@ export function Park() {
       {paths.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#b3a998" /></mesh>)}
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cyl" items={birches} c="#ece8df" />
+      <Many kind="cyl" items={rings} c="#3a3530" />
       <Many kind="cyl" items={branches} c="#3d2a1e" />
-      <Many kind="ball" items={snow} c="#eef4f8" />
-      <Many kind="ball" items={fairy} c="#ffd9a0" glow={1} />
-      <Many kind="ball" items={strings} c="#ffe2a6" glow={1} />
+      <Many kind="ball" items={snow} c="#eef4f8" thin={2} />
+      <Many kind="ball" items={fairy} c="#ffd9a0" glow={1} thin={3} />
+      <Many kind="ball" items={strings} c="#ffe2a6" glow={1} thin={2} />
       <Bake k="park">
         <Hedges />
         {BENCHES.map((b, i) => <group key={i} position={at(b.x, b.z)} rotation-y={b.ry}><BenchModel /></group>)}

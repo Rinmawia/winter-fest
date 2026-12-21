@@ -445,7 +445,7 @@ function Cat({ i }: { i: number }) {
   const face = coat.flat ? 0.75 : 1
   return (
     <>
-      <group ref={bind('root')} scale={kind.size}>
+      <group ref={bind('root')} scale={kind.size} userData={{ whole: 0.5 }}>
         <group ref={bind('hips')}>
           {/* Everything on the body is placed from the hips */}
           <group position={[-HIP[0], -HIP[1], -HIP[2]]}>

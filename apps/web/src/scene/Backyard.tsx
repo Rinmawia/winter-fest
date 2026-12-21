@@ -338,10 +338,10 @@ function Cosmos() {
           {[f.x0 - 0.06, f.x1 + 0.06].map((x) => <Box key={x} s={[0.12, 0.18, f.z1 - f.z0]} at={[x, 0.09, (f.z0 + f.z1) / 2]} c="#7a5a3e" />)}
         </group>
       ))}
-      <Many kind="ball" items={leaves} c="#3f7d4a" />
-      <Many kind="cyl" items={stems} c="#4f8a3e" />
-      <Many kind="cyl" items={heads} c="#ff8fc4" glow={0.25} />
-      <Many kind="ball" items={hearts} c="#f6c33a" glow={0.3} />
+      <Many kind="ball" items={leaves} c="#3f7d4a" thin={2} />
+      <Many kind="cyl" items={stems} c="#4f8a3e" thin={3} />
+      <Many kind="cyl" items={heads} c="#ff8fc4" glow={0.25} thin={3} />
+      <Many kind="ball" items={hearts} c="#f6c33a" glow={0.3} thin={3} />
     </>
   )
 }

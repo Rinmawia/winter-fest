@@ -6,7 +6,8 @@ import { bangAt, boomAt } from '../lib/audio.ts'
 import { type Plant, type Rocket, onPlants, plants, rockets } from '../lib/fireworks.ts'
 import { send } from '../lib/net.ts'
 import { cam, ents, me } from '../lib/runtime.ts'
-import { useStore } from '../lib/store.ts'
+import { GFX } from '../lib/gfx.ts'
+import { get, useStore } from '../lib/store.ts'
 
 const MAX = 5000
 /** A short camera shake after a bomb goes off nearby. */
@@ -190,7 +191,7 @@ export function Fireworks() {
     geo.attributes.color.needsUpdate = true
     flash.current = Math.max(0, flash.current - dt * 2.2)
     light.current.intensity = flash.current * 60
-    light.current.visible = flash.current > 0
+    light.current.visible = flash.current > 0 && GFX[get().quality].lamps > 0
   })
 
   // Walk over a firework lying around to pick it up

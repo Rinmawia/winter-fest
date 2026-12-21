@@ -2,6 +2,8 @@ import type { ThreeElements } from '@react-three/fiber'
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { GFX } from '../lib/gfx.ts'
+import { useStore } from '../lib/store.ts'
 
 /** Blocking kit: every primitive shares one geometry and materials are cached by look. */
 export const GEO = {
@@ -10,6 +12,31 @@ export const GEO = {
   cone: new THREE.ConeGeometry(0.5, 1, 10),
   ball: new THREE.SphereGeometry(0.5, 12, 8),
   plane: new THREE.PlaneGeometry(1, 1),
+}
+/** The same shapes with far fewer corners, for the Low setting. `dot` stands in for balls of a hand's width or less. */
+const LITE = {
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),
+  cone: new THREE.ConeGeometry(0.5, 1, 6),
+  ball: new THREE.SphereGeometry(0.5, 7, 5),
+  dot: new THREE.OctahedronGeometry(0.5),
+  /** Up to half a metre. */
+  lump: new THREE.IcosahedronGeometry(0.5),
+  /** Branches, stems and thin poles: no ends, as nobody sees those. */
+  twig: new THREE.CylinderGeometry(0.5, 0.5, 1, 4, 1, true),
+}
+/** A round bulb a few centimetres wide, at every setting: nobody can count its corners. */
+const BULB = new THREE.SphereGeometry(0.5, 6, 4)
+const SMALL = 0.22
+/** Wider than this and six corners would show. */
+const WIDE = 1.4
+export const useLite = () => useStore((s) => GFX[s.quality].lite)
+/** The shape to draw for something this big. */
+function shapeFor(geo: THREE.BufferGeometry, lite: boolean, width: number, long = false): THREE.BufferGeometry {
+  if (geo === GEO.ball && width <= SMALL) return lite ? LITE.dot : BULB
+  if (!lite || width > WIDE) return geo
+  if (geo === GEO.ball && width <= 0.52) return LITE.lump
+  if (geo === GEO.cyl && width <= SMALL && long) return LITE.twig
+  return geo === GEO.ball ? LITE.ball : geo === GEO.cyl ? LITE.cyl : geo === GEO.cone ? LITE.cone : geo
 }
 const mats = new Map<string, THREE.Material>()
 export function mat(color: string, glow = 0): THREE.Material {
@@ -52,7 +79,13 @@ bakedMat.onBeforeCompile = (s) => {
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;\nif (vGlow > .99) diffuseColor.rgb = vec3(0.);')
     // A soft edge of light, so round shapes read as round
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;')
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef LITE\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;\n#endif')
+}
+/** Leaves the soft edge out of the baked material, which covers most of the screen. */
+export function setLite(on: boolean) {
+  if (!!bakedMat.defines?.LITE === on) return
+  bakedMat.defines = on ? { LITE: 1 } : {}
+  bakedMat.needsUpdate = true
 }
 
 /**
@@ -60,7 +93,9 @@ bakedMat.onBeforeCompile = (s) => {
  * one draw call. Things that move on their own go in a <Live> or a nested <Bake>. Change `k` when the
  * contents change.
  */
-export function Bake({ k = '', children }: { k?: string; children: React.ReactNode }) {
+export function Bake({ k: name = '', children }: { k?: string; children: React.ReactNode }) {
+  const lite = useLite()
+  const k = lite ? `${name}~` : name
   const root = useRef<THREE.Group>(null!)
   const [done, setDone] = useState<{ k: string; geo: THREE.BufferGeometry } | null>(null)
   const ready = done?.k === k
@@ -72,7 +107,10 @@ export function Bake({ k = '', children }: { k?: string; children: React.ReactNo
     const visit = (o: THREE.Object3D) => {
       if (o !== root.current && o.userData.live) return
       if (o instanceof THREE.Mesh && 'c' in o.userData) {
-        const g = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld.clone().premultiply(inv))
+        const to = o.matrixWorld.clone().premultiply(inv)
+        const e = to.elements
+        const width = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10]))
+        const g = shapeFor(o.geometry as THREE.BufferGeometry, lite, width, Math.hypot(e[4], e[5], e[6]) > width * 2).clone().applyMatrix4(to)
         const n = g.attributes.position.count
         const c = new THREE.Color(o.userData.c as string)
         const col = new Float32Array(n * 3)
@@ -90,7 +128,7 @@ export function Bake({ k = '', children }: { k?: string; children: React.ReactNo
     const geo = parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry()
     parts.forEach((p) => p.dispose())
     setDone({ k, geo })
-  }, [k, ready])
+  }, [k, ready, lite])
   useEffect(() => () => done?.geo.dispose(), [done])
   return (
     <group ref={root} userData={{ live: true }}>
@@ -105,11 +143,14 @@ export function Live({ children }: { children: React.ReactNode }) {
 
 /** `rx` tilts about x before `ry` turns it, so a stick can lean out from a trunk. */
 export interface Placed { at: V3; s: V3; ry?: number; rx?: number; c?: string }
-/** Many copies of one primitive in a single draw call. */
-export function Many({ kind, items, c, glow = 0 }: { kind: keyof typeof GEO; items: Placed[]; c: string; glow?: number }) {
+/** Many copies of one primitive in a single draw call. On Low only every `thin`th one is drawn. */
+export function Many({ kind, items: all, c, glow = 0, thin = 1 }: { kind: keyof typeof GEO; items: Placed[]; c: string; glow?: number; thin?: number }) {
+  const lite = useLite()
   const mesh = useMemo(() => {
+    const items = lite && thin > 1 ? all.filter((_, i) => i % thin === 0) : all
+    const width = items.reduce((w, i) => Math.max(w, i.s[0], i.s[2], kind === 'ball' ? i.s[1] : 0), 0)
     const tinted = items.some((i) => i.c)
-    const m = new THREE.InstancedMesh(GEO[kind], tinted ? mat('#ffffff', glow) : mat(c, glow), items.length)
+    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2)), tinted ? mat('#ffffff', glow) : mat(c, glow), items.length)
     const o = new THREE.Object3D()
     const col = new THREE.Color()
     items.forEach((it, i) => {
@@ -122,7 +163,7 @@ export function Many({ kind, items, c, glow = 0 }: { kind: keyof typeof GEO; ite
     })
     m.computeBoundingSphere()
     return m
-  }, [kind, items, c, glow])
+  }, [kind, all, c, glow, lite, thin])
   useEffect(() => () => void mesh.dispose(), [mesh])
   return <primitive object={mesh} />
 }

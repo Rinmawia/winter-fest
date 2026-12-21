@@ -220,7 +220,7 @@ function Performers() {
 function Performer({ at, ry = 0, anim, look, kit }: (typeof BAND)[number]) {
   const pose = useMemo(() => newPose(anim), [anim])
   return (
-    <group position={at} rotation-y={ry}>
+    <group position={at} rotation-y={ry} userData={{ whole: 1.2 }}>
       <Avatar look={look} pose={pose} hold={null} />
       <Bake>
       {kit === 'mic' && (<><Cyl s={[0.05, 1.4, 0.05]} at={[0, 0.7, 0.43]} c={STEEL} /><Cyl s={[0.5, 0.05, 0.5]} at={[0, 0.03, 0.5]} c={STEEL} /><Ball s={[0.13, 0.13, 0.13]} at={[0, 1.42, 0.4]} c="#9aa6b2" /></>)}

@@ -14,6 +14,8 @@ import { BODY, RAISE, kissBend, sizeOf } from './body.ts'
 /** Extra animation codes that only the band uses. */
 export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
 
+/** See Cull.tsx: no arms or heads go missing on their own. */
+const WHOLE = { whole: 1.2 }
 const DANCE_SET = new Set(DANCES)
 const POSE_SET = new Set(POSES.map((x) => x.code))
 
@@ -345,7 +347,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
   const legScale: [number, number, number] = [0.96 * limbBulk, BODY.leg, 0.96 * limbBulk]
   const skate = (i: number) => (g: THREE.Group | null) => { skates.current[i] = g }
   return (
-    <group scale={sizeOf(look.tall)}>
+    <group scale={sizeOf(look.tall)} userData={WHOLE}>
       {hold && RIDES[hold] && hold !== 'skates' && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
       <group ref={body}>
         <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>

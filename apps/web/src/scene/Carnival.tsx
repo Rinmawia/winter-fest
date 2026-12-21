@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { boardCoaster, boardFerris, inQueue, joinQueue, leaveQueue, queue, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
-import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Sign, glowDot, makeCanvas } from './prims.tsx'
+import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Sign, glowDot, makeCanvas, useLite } from './prims.tsx'
 import type { Offer, V3 } from './Park.tsx'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
@@ -66,6 +66,7 @@ function AutoBoard() {
 }
 
 export function Carnival() {
+  const lite = useLite()
   return (
     <group position-y={HILL}>
       <AutoBoard />
@@ -73,9 +74,7 @@ export function Carnival() {
       <Carousel />
       <Swings />
       <Wires />
-      <Glows />
-      <Beams />
-      <Haze />
+      {!lite && <><Glows /><Beams /><Haze /></>}
       <Departures />
       <mesh rotation-x={-Math.PI / 2} position={[(CARNIVAL.x0 + CARNIVAL.x1) / 2, 0.003, (CARNIVAL.z0 + CARNIVAL.z1) / 2]}><planeGeometry args={[CARNIVAL.x1 - CARNIVAL.x0, CARNIVAL.z1 - CARNIVAL.z0]} /><meshLambertMaterial color="#b9c3cf" /></mesh>
       {/* Kids area gets a soft floor */}
@@ -133,9 +132,11 @@ function Post({ at, w, h, ry = 0, ...sign }: React.ComponentProps<typeof Sign>) 
   return (
     <>
       <Sign at={at} w={w} h={h} ry={ry} {...sign} />
-      <Box s={[w + 0.12, h + 0.12, 0.06]} at={[at[0] - sin * 0.04, at[1], at[2] - cos * 0.04]} rotation-y={ry} c="#2b2f36" />
-      {[-1, 1].map((k) => <Cyl key={k} s={[0.09, at[1] + h / 2, 0.09]} at={[at[0] + cos * k * (w / 2 - 0.12) - sin * 0.09, (at[1] + h / 2) / 2, at[2] - sin * k * (w / 2 - 0.12) - cos * 0.09]} c="#2b2f36" />)}
-      <Box s={[w * 0.3, 0.05, 0.05]} at={[at[0] - sin * 0.09, low - 0.3, at[2] - cos * 0.09]} rotation-y={ry} c="#2b2f36" />
+      <Bake k="post">
+        <Box s={[w + 0.12, h + 0.12, 0.06]} at={[at[0] - sin * 0.04, at[1], at[2] - cos * 0.04]} rotation-y={ry} c="#2b2f36" />
+        {[-1, 1].map((k) => <Cyl key={k} s={[0.09, at[1] + h / 2, 0.09]} at={[at[0] + cos * k * (w / 2 - 0.12) - sin * 0.09, (at[1] + h / 2) / 2, at[2] - sin * k * (w / 2 - 0.12) - cos * 0.09]} c="#2b2f36" />)}
+        <Box s={[w * 0.3, 0.05, 0.05]} at={[at[0] - sin * 0.09, low - 0.3, at[2] - cos * 0.09]} rotation-y={ry} c="#2b2f36" />
+      </Bake>
     </>
   )
 }
@@ -766,6 +767,7 @@ function CoasterCar({ front, c }: { front: boolean; c: string }) {
 }
 /** Rails, supports and the train, which goes round on server time. */
 function Coaster() {
+  const lite = useLite()
   const { rails, supports } = useMemo(() => {
     const n = TRACK.pts.length
     const side = (k: number) => {
@@ -778,7 +780,7 @@ function Coaster() {
         const bank = TRACK.bank[i]
         pts.push(new THREE.Vector3(a[0] + Math.cos(ry) * k * Math.cos(bank), a[1] - k * Math.sin(bank), a[2] - Math.sin(ry) * k * Math.cos(bank)))
       }
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), pts.length * 2, 0.09, 6, true)
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), pts.length * (lite ? 1 : 2), 0.09, lite ? 4 : 6, true)
     }
     const supports: { x: number; y: number; z: number }[] = []
     for (let i = 0; i < n; i += 18) {
@@ -786,7 +788,7 @@ function Coaster() {
       if (p[1] > 1.4) supports.push({ x: p[0], y: p[1], z: p[2] })
     }
     return { rails: [side(0.5), side(-0.5), side(0).translate(0, -0.18, 0)], supports }
-  }, [])
+  }, [lite])
   const cars = useRef<(THREE.Group | null)[]>([])
   useFrame(() => {
     const t = trainAt(serverNow())

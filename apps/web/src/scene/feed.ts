@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { type Ent, camFocus, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, notify } from '../lib/store.ts'
+import { FAR_LAYER } from './Cull.tsx'
 import { DRONES, droneFace } from './Drones.tsx'
 
 /** The stage cam: a second, small camera that wanders the crowd and renders into a texture. */
@@ -20,6 +21,8 @@ export const feed = {
   seen: true,
   caption: '',
 }
+// Whatever Low leaves out of your own view may be right in front of this one
+feed.camera.layers.enable(FAR_LAYER)
 let last = 0
 
 type Kind = 'pit' | 'carnival' | 'player' | 'drones' | 'spot' | 'zip'
@@ -124,6 +127,9 @@ export function updateFeed(): boolean {
   if (now - last < (GFX[get().quality].feedMs)) return false
   last = now
   const { ent, name, slot, kind } = currentShot()
+  // On Low a shot of a person leaves out the distance behind them
+  const far = GFX[get().quality].lite && kind === 'player' ? 45 : 200
+  if (feed.camera.far !== far) { feed.camera.far = far; feed.camera.updateProjectionMatrix() }
   feed.caption = name
   const t = (serverNow() % SHOT_MS) / SHOT_MS
   const a = slot * 2.4 + t * 0.7

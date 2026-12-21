@@ -476,13 +476,13 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   )
 })
 
-const FULL_M = 45
 /**
  * Picks who gets a full avatar, a name and speech bubbles: the nearest people, with those in view
  * first. Building one takes a moment, so only a few join at a time and nobody swaps in and out.
  */
 function pickNear(camera: THREE.Camera) {
   const s = get()
+  const { avatars, full } = GFX[s.quality]
   const was = new Set(s.near)
   camera.getWorldDirection(view)
   const must = new Set([s.following, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
@@ -494,11 +494,11 @@ function pickNear(camera: THREE.Camera) {
     const d = Math.hypot(dx, dz)
     if (must.has(e.id)) list.push([e.id, -1])
     // Through the scope, far people fill the screen
-    else if (d < FULL_M || (s.scope && d < FULL_M * 2)) list.push([e.id, d * (dx * view.x + dz * view.z < d * (s.scope ? 0.9 : 0.3) && d > 4 ? (s.scope ? 5 : 2) : 1) * (was.has(e.id) ? 0.8 : 1)])
+    else if (d < full || (s.scope && d < full * 2)) list.push([e.id, d * (dx * view.x + dz * view.z < d * (s.scope ? 0.9 : 0.3) && d > 4 ? (s.scope ? 5 : 2) : 1) * (was.has(e.id) ? 0.8 : 1)])
   }
   list.sort((a, b) => a[1] - b[1])
   let fresh = 4
-  const near = list.slice(0, Math.round(GFX[s.quality].avatars * detail.share)).map(([id]) => id).filter((id) => was.has(id) || fresh-- > 0)
+  const near = list.slice(0, Math.round(avatars * detail.share)).map(([id]) => id).filter((id) => was.has(id) || fresh-- > 0)
   if (near.length !== s.near.length || near.some((id) => !was.has(id))) set({ near })
 }
 const view = new THREE.Vector3()

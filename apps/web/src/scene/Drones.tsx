@@ -19,7 +19,7 @@ export const DRONES = { x: -46, y: 26, z: 24, k: 0.9 }
 /** The way the show faces right now, so the stage cam can film it from the front. */
 export const droneFace = { ry: 0 }
 /** How many drones fly, by graphics level. More drones make finer letters and pictures. */
-const FLEET = { low: 4500, mid: 7500, high: 11000, super: 15000 } as const
+const FLEET = { low: 2600, mid: 7500, high: 11000, super: 15000 } as const
 const pad = makeCanvas(CW, CH, true)
 const small = makeCanvas(96, 96, true)
 const srgbLinear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4

@@ -1,9 +1,14 @@
-/** The four graphics levels. `avatars` is how many people get a full body, `lamps` how many lights are worked out for every pixel. */
+/**
+ * The four graphics levels. `avatars` is how many people get a full body and `full` how near they must be,
+ * `lamps` how many lights are worked out for every pixel, `fog` where things fade from and to. `lite` cuts
+ * everything that is only there to look nice: simpler shapes, fewer flowers and fairy lights, no haze, no
+ * lamps, and small things far away are left out.
+ */
 export const GFX = {
-  low: { name: 'Low', dpr: 1, aa: false, avatars: 10, lamps: 1, flakes: 450, fx: 0.35, fine: 0.62, beams: 4, lasers: false, feedMs: 260, shadows: false },
-  mid: { name: 'Mid', dpr: 1.25, aa: false, avatars: 20, lamps: 1, flakes: 900, fx: 0.6, fine: 0.8, beams: 6, lasers: true, feedMs: 170, shadows: false },
-  high: { name: 'High', dpr: 1.6, aa: true, avatars: 40, lamps: 3, flakes: 1800, fx: 1, fine: 1, beams: 8, lasers: true, feedMs: 100, shadows: false },
-  super: { name: 'Super', dpr: 2, aa: true, avatars: 60, lamps: 4, flakes: 3000, fx: 1.4, fine: 1.3, beams: 10, lasers: true, feedMs: 66, shadows: true },
+  low: { name: 'Low', lite: true, dpr: 0.8, aa: false, avatars: 5, full: 20, lamps: 0, flakes: 160, fx: 0.2, fine: 0.4, beams: 2, lasers: false, feedMs: 700, fog: [40, 150], shadows: false },
+  mid: { name: 'Mid', lite: false, dpr: 1.25, aa: false, avatars: 20, full: 45, lamps: 1, flakes: 900, fx: 0.6, fine: 0.8, beams: 6, lasers: true, feedMs: 170, fog: [55, 190], shadows: false },
+  high: { name: 'High', lite: false, dpr: 1.6, aa: true, avatars: 40, full: 45, lamps: 3, flakes: 1800, fx: 1, fine: 1, beams: 8, lasers: true, feedMs: 100, fog: [55, 190], shadows: false },
+  super: { name: 'Super', lite: false, dpr: 2, aa: true, avatars: 60, full: 45, lamps: 4, flakes: 3000, fx: 1.4, fine: 1.3, beams: 10, lasers: true, feedMs: 66, fog: [55, 190], shadows: true },
 } as const
 export type Quality = keyof typeof GFX
 export type Level = Quality | 'auto'

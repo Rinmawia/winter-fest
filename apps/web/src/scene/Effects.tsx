@@ -25,9 +25,11 @@ export function Beams() {
   const n = useStore((s) => GFX[s.quality].beams)
   const heads = useMemo(() => {
     const geo = new THREE.CylinderGeometry(0.12, 1.7, 22, 16, 1, true).translate(0, -11, 0)
+    // The last two stand on the light towers in the pit
+    const roof = n > 2 ? n - 2 : n
     const spots: [number, number, number][] = [
-      ...Array.from({ length: n - 2 }, (_, i): [number, number, number] => { const x = ((i + 0.5) / (n - 2) - 0.5) * 32; return [x, 15.6 * Math.sqrt(1 - (x / 20) ** 2), 4.6] }),
-      [-32.4, 10, 22], [32.4, 10, 22],
+      ...Array.from({ length: roof }, (_, i): [number, number, number] => { const x = ((i + 0.5) / roof - 0.5) * 32; return [x, 15.6 * Math.sqrt(1 - (x / 20) ** 2), 4.6] }),
+      ...(n > 2 ? [[-32.4, 10, 22], [32.4, 10, 22]] as [number, number, number][] : []),
     ]
     return spots.map((at) => {
       const m = new THREE.Mesh(geo, beamMat())
@@ -133,7 +135,8 @@ const blast = (now: number) => (now % 10000 < 1600 ? 1 : 0)
 
 export function Fire() {
   const fx = useStore((s) => GFX[s.quality].fx)
-  const light = useRef<THREE.PointLight>(null!)
+  const lamps = useStore((s) => GFX[s.quality].lamps)
+  const light = useRef<THREE.PointLight>(null)
   const was = useRef(0)
   useFrame(() => {
     const on = blast(serverNow())
@@ -144,7 +147,7 @@ export function Fire() {
   return (
     <>
       <Emitter kind="fire" at={JETS} each={Math.round(70 * fx)} rise={6.5} spread={1.1} size={1.3} life={0.7} power={blast} />
-      <pointLight ref={light} position={[0, 4, 6]} color="#ff7a2a" intensity={0} distance={34} />
+      {lamps > 0 && <pointLight ref={light} position={[0, 4, 6]} color="#ff7a2a" intensity={0} distance={34} />}
     </>
   )
 }
@@ -165,6 +168,7 @@ export function StageLights() {
       l.intensity = 190 + 130 * Math.max(0, 1 - (b % 0.25) * 6)
     })
   })
+  if (!n) return null
   return <>{(n > 1 ? [[-9, 9, 3], [9, 9, 3], [0, 7, 16], [0, 7, 32]].slice(0, n) : [[0, 8, 8]]).map((p, i) => <pointLight key={i} ref={(l) => void (refs.current[i] = l)} position={p as [number, number, number]} distance={34} />)}</>
 }
 

@@ -9,6 +9,7 @@ import { otbShow } from '../lib/otb.ts'
 import { OTB_SPOTS } from './otbSpots.ts'
 import { GFX, lower } from '../lib/gfx.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
+import { FAR_LAYER } from './Cull.tsx'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 
@@ -31,6 +32,7 @@ let hole: THREE.Mesh | null = null
  * screen cuts between cameras on the five of them. With a live stream on, the stream stays.
  */
 const otbTv = { target: new THREE.WebGLRenderTarget(800, 450, { samples: 0 }), camera: new THREE.PerspectiveCamera(38, 16 / 9, 0.1, 140), last: 0 }
+otbTv.camera.layers.enable(FAR_LAYER)
 const otbMat = new THREE.MeshBasicMaterial({ map: otbTv.target.texture, toneMapped: false, fog: false })
 export function otbOnScreen(now = serverNow()) {
   const s = get()
@@ -517,7 +519,10 @@ export function RenderLoop() {
       const want = Math.min(3, SHOT_W / r.width)
       const bump = was < want * 0.8
       if (bump) gl.setPixelRatio(want)
+      // Photos show the far things too, which Low leaves out of the live view
+      camera.layers.enable(FAR_LAYER)
       withStill(() => gl.render(scene, camera))
+      camera.layers.disable(FAR_LAYER)
       const src = gl.domElement
       const k = src.width / size.width
       const out = document.createElement('canvas')
@@ -534,7 +539,7 @@ export function RenderLoop() {
   }, [gl, scene, camera, size])
   useFrame(() => {
     const now = serverNow()
-    if (otbOnScreen(now) && performance.now() - otbTv.last > Math.max(50, GFX[get().quality].feedMs * 0.5)) {
+    if (otbOnScreen(now) && performance.now() - otbTv.last > Math.min(150, Math.max(50, GFX[get().quality].feedMs * 0.5))) {
       otbTv.last = performance.now()
       aimOtb(now)
       // The screen must not show up in its own picture
@@ -568,8 +573,7 @@ export function RenderLoop() {
 /** Sharpness to try, best first. 1 is the quality setting's own limit. */
 const STEPS = [1, 0.85, 0.72, 0.6, 0.5]
 /** Watches the frame rate and trades sharpness for smoothness when a device cannot keep up. */
-export function AutoResolution({ max }: { max: number }) {
-  const setDpr = useThree((s) => s.setDpr)
+export function AutoResolution({ max, setDpr }: { max: number; setDpr: (dpr: number) => void }) {
   const t = useRef({ frames: 0, ms: 0, step: 0, good: 0, floor: STEPS.length - 1, before: 0, useless: 0, bad: -2, off: false })
   const top = Math.min(max, devicePixelRatio)
   useEffect(() => {
@@ -588,7 +592,7 @@ export function AutoResolution({ max }: { max: number }) {
     const go = (step: number) => {
       s.step = step
       s.before = fps
-      setDpr(Math.max(0.6, top * STEPS[step]))
+      setDpr(Math.max(Math.min(0.6, top * 0.6), top * STEPS[step]))
     }
     // Fewer pixels that bring no extra frames mean the limit is elsewhere, so give the sharpness back
     if (s.before) {
@@ -611,6 +615,10 @@ export function AutoResolution({ max }: { max: number }) {
         s.bad = 1
         s.floor = s.step
         go(s.step + 1)
+      } else if (s.bad >= 4) {
+        // Already as blurry as it goes and still slow: a lower level does more than fewer pixels
+        const { level, quality } = get()
+        if (level === 'auto' && quality !== 'low') set({ quality: lower(quality) })
       }
     } else s.bad = Math.min(s.bad, 0)
     if (fps > 57 && s.step > 0 && ++s.good > 12 && s.step - 1 > s.floor) {

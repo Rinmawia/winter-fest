@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { useRef, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
@@ -7,6 +7,7 @@ import { cam } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
+import { Cull } from './Cull.tsx'
 import { FirstPersonGun } from './FirstPerson.tsx'
 import { LaserSight } from './Laser.tsx'
 import { CameraRig } from './CameraRig.tsx'
@@ -23,6 +24,7 @@ import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { Skyline } from './Skyline.tsx'
 import { PromptPin } from './PromptPin.tsx'
+import { setLite } from './prims.tsx'
 import { Backyard } from './Backyard.tsx'
 import { Signposts } from './Signposts.tsx'
 import { Cats } from './Cats.tsx'
@@ -35,12 +37,14 @@ const NIGHT = '#081a1c'
  * for selfies and as the flash, so neither needs an extra lamp.
  */
 function Sky() {
+  // Without lamps the sky has to light the ground by itself
+  const base = useStore((s) => GFX[s.quality].lamps) ? 1.45 : 2
   const sky = useRef<THREE.HemisphereLight>(null!)
   const moon = useRef<THREE.DirectionalLight>(null!)
   useFrame(({ camera }) => {
     const flash = cam.photo && get().light
     const fill = cam.photo && (cam.selfie || flash)
-    sky.current.intensity = flash ? 1.55 : 1.45
+    sky.current.intensity = flash ? base + 0.1 : base
     moon.current.intensity = flash ? 1.9 : fill ? 1.6 : 0.9
     moon.current.color.set(fill ? '#fff1de' : '#bcd2ff')
     if (fill) camera.getWorldDirection(moon.current.position).multiplyScalar(-50)
@@ -54,67 +58,82 @@ function Sky() {
   )
 }
 
-export function World() {
+/** Everything in the canvas. On its own, so a change of sharpness does not run through all of it. */
+const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void }) {
   const quality = useStore((s) => s.quality)
+  const gfx = GFX[quality]
+  fine.q = gfx.fine
+  setLite(gfx.lite)
+  return (
+    <>
+      <color attach="background" args={[NIGHT]} />
+      <fog key={quality} attach="fog" args={[NIGHT, ...gfx.fog]} />
+      <Sky />
+      <Skyline />
+      <mesh position={[-110, 120, -190]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
+      <Players />
+      <CameraRig />
+      <FirstPersonGun />
+      <LaserSight />
+      <Ground />
+      <Stage />
+      <MainScreen />
+      <SideScreens />
+      <StallDressing />
+      <FestInfo />
+      <StageLights />
+      <Beams />
+      {gfx.lasers && <Lasers />}
+      <Fire />
+      {!gfx.lite && <Smoke />}
+      <Stalls />
+      <Arcade />
+      <Christmas />
+      <Booths />
+      <Cafe />
+      <Park />
+      <Carnival />
+      <Backyard />
+      <Signposts />
+      <Cats />
+      <Photobooth />
+      <Arena />
+      <Pods />
+      {gfx.lamps > 0 && <NearLamp />}
+      <Pickups />
+      <Snowballs />
+      <Fireworks />
+      <Snow />
+      <Drones />
+      <Proximity />
+      <PromptPin />
+      {gfx.lite && <Cull fog={gfx.fog[1]} />}
+      <AutoResolution max={gfx.dpr} setDpr={setDpr} />
+      <RenderLoop />
+    </>
+  )
+})
+
+export function World() {
   const surface = useRef<HTMLDivElement>(null)
-  fine.q = GFX[quality].fine
   // Smooth edges are fixed once the canvas exists. A new canvas would restart the stage video.
-  const [smooth] = useState(() => GFX[quality].aa)
+  const [smooth] = useState(() => GFX[get().quality].aa)
+  // The canvas goes back to this whenever the window changes size, so AutoResolution sets it here and not inside
+  const [dpr, setDpr] = useState(() => Math.min(GFX[get().quality].dpr, devicePixelRatio))
   useControls(surface)
   return (
     <div className="world">
       <div ref={surface} className="gl-layer">
         <Canvas
           flat
+          dpr={dpr}
           gl={{ alpha: true, antialias: smooth, powerPreference: 'high-performance' }}
           onPointerMissed={(e) => {
             // A plain click on the world uses whatever is in your hand
             if (e.type === 'click' && !uiBusy() && !get().phone && (e as PointerEvent).pointerType !== 'touch') useHeld()
           }}
         >
-          <color attach="background" args={[NIGHT]} />
-          <fog attach="fog" args={[NIGHT, 55, 190]} />
-          <Sky />
-          <Skyline />
-          <mesh position={[-110, 120, -190]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
-          <Players />
-          <CameraRig />
-          <FirstPersonGun />
-          <LaserSight />
-          <Ground />
-          <Stage />
-          <MainScreen />
-          <SideScreens />
-          <StallDressing />
-          <FestInfo />
-          <StageLights />
-          <Beams />
-          {GFX[quality].lasers && <Lasers />}
-          <Fire />
-          <Smoke />
-          <Stalls />
-          <Arcade />
-          <Christmas />
-          <Booths />
-          <Cafe />
-          <Park />
-          <Carnival />
-          <Backyard />
-          <Signposts />
-          <Cats />
-          <Photobooth />
-          <Arena />
-          <Pods />
-          <NearLamp />
-          <Pickups />
-          <Snowballs />
-          <Fireworks />
-          <Snow />
-          <Drones />
-          <Proximity />
-          <PromptPin />
-          <AutoResolution max={GFX[quality].dpr} />
-          <RenderLoop />
+          <Scene setDpr={setDpr} />
         </Canvas>
       </div>
     </div>

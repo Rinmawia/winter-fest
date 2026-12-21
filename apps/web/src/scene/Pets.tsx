@@ -307,7 +307,7 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
         {pet === 'reindeer' && <sprite ref={nose} position={[0, 0.62, 0.47]}><spriteMaterial map={glowDot} color="#ff3b3b" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
       </group>
       {fx?.aura && quality !== 'low' && <sprite ref={aura} scale={fx.aura[1]} raycast={() => null}><spriteMaterial map={glowDot} color={fx.aura[0]} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
-      {kind.special && <pointLight ref={light} color={kind.c[1]} intensity={2.5} distance={4} position={[0, 0.6, 0.3]} />}
+      {kind.special && quality !== 'low' && <pointLight ref={light} color={kind.c[1]} intensity={2.5} distance={4} position={[0, 0.6, 0.3]} />}
     </group>
   )
 })
