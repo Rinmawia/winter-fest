@@ -407,6 +407,18 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
   )
 }
 
+/** The sorry emote's pleas, small over the kneeling head, taking turns while they beg. */
+const PLEAS = ['Ka tih palh', 'Min ngaidam rawh']
+function Pleas({ ent, y }: { ent: Ent; y: number }) {
+  const refs = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)]
+  useFrame(() => {
+    const on = ent.anim === Anim.sorry && !cam.booth
+    const n = Math.floor(performance.now() / 2200) % 2
+    refs.forEach((r, i) => { if (r.current) r.current.visible = on && i === n })
+  })
+  return <>{PLEAS.map((t, i) => <group key={t} ref={refs[i]} visible={false} scale={0.7}><Label text={t} y={y / 0.7} color="#ffd6e4" /></group>)}</>
+}
+
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const info = useStore((s) => s.players[id])
   const bubble = useStore((s) => s.bubbles[id])
@@ -459,6 +471,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
       {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       {bubble && <Label text={bubble.text} y={2.05 * sizeOf(info.look.tall) + 0.45} bubble />}
+      <Pleas ent={ent} y={1.5 * sizeOf(info.look.tall)} />
     </group>
   )
 })

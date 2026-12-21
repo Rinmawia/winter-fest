@@ -147,6 +147,11 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
       const chin = dip < 0 ? Math.min(0.5, -dip * 3.2) : kissBend(dip, sizeOf(look.tall)) * 0.95
       p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16 - chin, turn * 0.22, 0.2, 0, dip > 0 ? 0.02 : 0.12]
     }
+    else if (a === Anim.sorry) {
+      // On both knees, leaning in, hands pressed together and raised, pleading with a little bob
+      const b = s(t * 5)
+      p = [-1.8 + b * 0.14, -1.8 + b * 0.14, -0.4, 0.4, 1.45, 1.45, -0.6, 0, -0.2 + b * 0.05, 0, s(t * 1.3) * 0.12, 0.04, 0.3 + b * 0.05]
+    }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
     else if (a === Anim.ride && pose.hold === 'skates') {

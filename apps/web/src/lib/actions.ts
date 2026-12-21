@@ -10,7 +10,7 @@ import { announce, get, set, toast } from './store.ts'
 import { saveLocal } from './cookies.ts'
 
 export const EMOTES = [
-  { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Dance', code: Anim.dance },
+  { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Sorry', code: Anim.sorry }, { label: 'Dance', code: Anim.dance },
   { label: 'Shuffle', code: Anim.shuffle }, { label: 'Robot', code: Anim.robot }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Salsa', code: Anim.salsa }, { label: 'Twirl', code: Anim.twirl },
 ]
 /** The free emotes, then the bought ones. */
@@ -39,7 +39,7 @@ export function askKiss() {
 export function playEmote(code: number, ms = 4000) {
   hopOff()
   emote.code = code
-  emote.until = code === Anim.sit || DANCES.includes(code) ? Infinity : performance.now() + ms
+  emote.until = code === Anim.sit || code === Anim.sorry || DANCES.includes(code) ? Infinity : performance.now() + ms
 }
 /** Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. */
 export function strikePose(code: number | null) {

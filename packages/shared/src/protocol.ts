@@ -25,11 +25,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** More emotes from the store. Codes go up to 63. */
   floss: 32, pony: 33, airGuitar: 34,
   /** Two people holding hands turn to each other for a kiss in a selfie, eyes closed. Both must agree. */
-  kiss: 35 } as const
+  kiss: 35,
+  /** Kneeling with the hands together, begging forgiveness ("Ka tih palh", "Min ngaidam rawh"). */
+  sorry: 36 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.kiss
+export const ANIM_MAX = Anim.sorry
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
