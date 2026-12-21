@@ -1,4 +1,5 @@
 import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood } from '@winter-fest/shared'
+import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
@@ -355,6 +356,7 @@ export function useHeld() {
     if (performance.now() < lastBite + 2400) return
     lastBite = performance.now()
     playEmote(Anim.sip, 2400)
+    if (item === 'riceBeer') tipsy()
     return send({ t: 'eat', item })
   }
   if (RIDES[item]) {
