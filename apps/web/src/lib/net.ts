@@ -5,6 +5,9 @@ import PartySocket from 'partysocket'
 import * as THREE from 'three'
 import { KISS_MS, backInside, fought, hopOff, inMatch, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
+import { DRUNK_MS } from './tipsy.ts'
+
+const sober = new Map<string, ReturnType<typeof setTimeout>>()
 import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
@@ -231,6 +234,14 @@ function handle(m: ServerMsg) {
       return haveStock(m.item, m.n)
     case 'planted':
       return planted(m)
+    case 'drunk': {
+      const e = ents.get(m.id)
+      if (e) e.pose.drunkUntil = performance.now() + DRUNK_MS
+      set({ drunk: { ...get().drunk, [m.id]: true } })
+      clearTimeout(sober.get(m.id))
+      sober.set(m.id, setTimeout(() => { sober.delete(m.id); const { [m.id]: _, ...rest } = get().drunk; set({ drunk: rest }) }, DRUNK_MS))
+      return
+    }
     case 'reload': {
       const e = ents.get(m.id)
       if (!e) return

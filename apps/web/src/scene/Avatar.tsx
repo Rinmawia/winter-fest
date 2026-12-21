@@ -6,7 +6,7 @@ import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
 import { otbPose } from './otbDance.ts'
 import { useStore } from '../lib/store.ts'
 import { shade } from './clay.ts'
-import { OPEN, SHUT, faceOf } from './face.ts'
+import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
 import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
 import { JOINT, dressed } from './wardrobe.ts'
 import { BODY, RAISE, kissBend, sizeOf } from './body.ts'
@@ -42,6 +42,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
   const strap = useRef<THREE.Group>(null)
   const skates = useRef<(THREE.Group | null)[]>([])
   const face = useRef<THREE.Mesh>(null!)
+  const dizzy = useRef<THREE.Group>(null!)
   const q = useStore((s) => s.quality)
   const seed = useRef(Math.random() * 10)
   const lean = useRef(0)
@@ -315,6 +316,10 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
     bar.current.visible = a === Anim.lift
     if (a === Anim.lift) bar.current.position.set(0, JOINT.shoulder - Math.cos(armL.current.rotation.x) * 0.52 * BODY.arm, -Math.sin(armL.current.rotation.x) * 0.52 * BODY.arm)
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
+    // Rice beer: the eyes turn to spinning spirals for a while
+    const dz = (pose.drunkUntil ?? 0) > nowMs
+    dizzy.current.visible = dz
+    if (dz) dizzy.current.children.forEach((c, i) => { c.rotation.z = (i ? -1 : 1) * t * 9 })
     // A blink every few seconds
     face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (item.current) item.current.visible = !inHand && !riding && !busy && pose.hold !== 'guitar'
@@ -375,6 +380,9 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
           {limb('head')}
           <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
+          <group ref={dizzy} visible={false}>
+            {[1, -1].map((s) => { const [x, y, z] = eyeSpot(look.head); return <mesh key={s} geometry={SPIRAL_GEO} material={spiralMat_()} position={[x * s, y, z]} rotation={[0, Math.atan2(x * s, z) * 0.9, 0]} /> })}
+          </group>
         </group>
         </group>
         </group>

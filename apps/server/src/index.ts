@@ -930,6 +930,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'eat': {
         if (!isFood(m.item) || this.stockOf(me.uid, m.item) < 1) return
         this.addStock(me.uid, m.item, -1)
+        if (m.item === 'riceBeer') this.all({ t: 'drunk', id: me.id }, me.id)
         return
       }
       case 'pickFirework': {

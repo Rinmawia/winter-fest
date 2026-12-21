@@ -39,8 +39,13 @@ function stop() {
   running = false
 }
 
+import { me } from './runtime.ts'
+
+export const DRUNK_MS = ALL_MS
+
 export function tipsy() {
   start = performance.now()
+  me.pose.drunkUntil = start + ALL_MS
   if (running) return
   running = true
   const step = () => {

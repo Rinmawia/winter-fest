@@ -299,6 +299,8 @@ export type ServerMsg =
   /** A fountain or bomb set down; it goes off `fuse` ms after this arrives. */
   | { t: 'planted'; id: string; item: StockItem; p: [number, number, number]; hue: number; fuse: number }
   | { t: 'reload'; id: string; ms: number }
+  /** Somebody drank rice beer: they wear a DRUNK tag and spinning eyes for a while. */
+  | { t: 'drunk'; id: string }
   /** Fireworks lying around the fest, to pick up. */
   | { t: 'fireworkSpots'; spots: FireworkSpot[] }
   | { t: 'notice'; text: string }

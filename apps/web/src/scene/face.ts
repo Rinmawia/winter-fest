@@ -151,3 +151,44 @@ export function faceOf(l: AvatarLook): THREE.Material {
   if (faces.size > 120) { const [k, old] = faces.entries().next().value!; (old as THREE.MeshLambertMaterial).map!.dispose(); old.dispose(); faces.delete(k) }
   return m
 }
+
+/** Rice beer: a white disc with a black spiral, laid over each eye and spun. */
+export const SPIRAL_GEO = new THREE.CircleGeometry(0.047, 28)
+let spiralMat: THREE.Material | null = null
+export function spiralMat_() {
+  if (spiralMat) return spiralMat
+  const n = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = n
+  const g = canvas.getContext('2d')!
+  g.fillStyle = '#fffdf9'
+  g.beginPath(); g.arc(n / 2, n / 2, n / 2 - 1, 0, 7); g.fill()
+  g.strokeStyle = '#1a1214'
+  g.lineWidth = 7
+  g.lineCap = 'round'
+  g.beginPath()
+  for (let i = 0; i <= 160; i++) { const a = (i / 160) * Math.PI * 6; const r = (i / 160) * (n / 2 - 8); g.lineTo(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r) }
+  g.stroke()
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  spiralMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  return spiralMat
+}
+const eyes = new Map<HeadShape, [number, number, number]>()
+/** Where the right eye sits on the head (the left is the mirror), found on the skull itself. */
+export function eyeSpot(h: HeadShape): [number, number, number] {
+  let e = eyes.get(h)
+  if (e) return e
+  const was = shape.now
+  shape.now = h
+  const want = [0.087, HEAD.up - 0.04]
+  let best = Infinity
+  for (let phi = -58; phi <= 58; phi += 0.5) for (let th = 52; th <= 148; th += 0.5) {
+    const [x, y, z] = skull(phi, th, 0.0045)
+    const d = (x - want[0]) ** 2 + (y - want[1]) ** 2
+    if (d < best) { best = d; e = [x, y, z] }
+  }
+  shape.now = was
+  eyes.set(h, e!)
+  return e!
+}
