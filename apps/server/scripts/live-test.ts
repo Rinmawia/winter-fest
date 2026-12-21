@@ -81,9 +81,15 @@ assert.deepEqual(await b.wait('rideWith'), { t: 'rideWith', from: a.id, ride: 'c
 a.send({ t: 'rideWith', to: c.id, ride: 'ferris', pad: 0, spot: 0, cabin: 3, at: 1 })
 await wait(200)
 assert.ok(!c.log.some((m) => m.t === 'rideWith'))
+// The photobooth too: stepping in brings the hand you hold
+a.send({ t: 'pod', do: 'enter' })
+assert.deepEqual((await c.wait('pod', (m) => !!m.pod?.members.includes(b.id))).pod?.members, [a.id, b.id])
+a.send({ t: 'pod', do: 'leave' })
+b.send({ t: 'pod', do: 'leave' })
+await c.wait('pod', (m) => m.pod === null)
 b.send({ t: 'unlink' })
 await c.wait('unlink')
-ok('carry and hands need an accepted request, and hand holders board rides together')
+ok('carry and hands need an accepted request, and hand holders board rides and the photobooth together')
 
 // Asked by b, since a has used up its asks for now
 b.send({ t: 'ask', kind: 'dance', to: a.id })

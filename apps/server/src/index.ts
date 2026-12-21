@@ -1688,6 +1688,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (pod.state === 'shooting') return this.sendTo(me.id, { t: 'notice', text: 'A photo is being taken. Step in when it is done.' })
     if (pod.members.length >= BOOTH_MAX) return this.sendTo(me.id, { t: 'notice', text: 'The photobooth is full.' })
     pod.members.push(me.id)
+    // Holding hands, you step in together, while there is room
+    for (const l of this.links) {
+      if (l.kind !== 'hands' || (l.leader !== me.id && l.follower !== me.id)) continue
+      const mate = this.players.get(l.leader === me.id ? l.follower : l.leader)
+      if (mate && !pod.members.includes(mate.id) && pod.members.length < BOOTH_MAX && Math.hypot(mate.p[0] - me.p[0], mate.p[2] - me.p[2]) < 8) pod.members.push(mate.id)
+    }
     this.podNews()
   }
   podLeave(id: string) {

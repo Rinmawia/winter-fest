@@ -212,7 +212,7 @@ function Simulation() {
   const pickAt = useRef(0)
   useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.05)
-    const { links, players, myId, blocked, war } = get()
+    const { links, players, myId, blocked, war, pod } = get()
     // Splatted players sit the rest of the round out, out of sight
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
@@ -235,8 +235,8 @@ function Simulation() {
       const a = byId(l.leader)
       const b = byId(l.follower)
       if (!a || !b) continue
-      // Holding hands on a ride, each sits in their own seat
-      if (l.kind === 'hands' && (a.anim === Anim.seat || b.anim === Anim.seat)) continue
+      // Holding hands on a ride, each sits in their own seat; in the photobooth each stands on their own spot
+      if (l.kind === 'hands' && (a.anim === Anim.seat || b.anim === Anim.seat || (pod?.members.includes(a.id) && pod.members.includes(b.id)))) continue
       const sin = Math.sin(a.ry)
       const cos = Math.cos(a.ry)
       // Sizes differ, so the gap follows the leader's size
