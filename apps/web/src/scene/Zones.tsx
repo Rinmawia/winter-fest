@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import {
   BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, FOOD_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
+  BEER,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -968,6 +969,8 @@ export function Proximity() {
         const podGo = () => (inside ? set({ phone: 'booth', bag: false }) : busy ? undefined : enterPod())
         if (onStage) offer(x, z, 1, `booth${podLabel}`, podLabel, podGo)
         else offer(BOOTH_SPOT.x, BOOTH_SPOT.z, BOOTH_SPOT.r, `booth${podLabel}`, podLabel, podGo)
+        // Somebody passed out from rice beer: help them up
+        for (const id of Object.keys(s.passedOut)) { const e = ents.get(id); if (e) offer(e.pos.x, e.pos.z, BEER.reach, `save${id}`, `Save ${s.players[id]?.name ?? 'them'}`, () => send({ t: 'revive', id }), e.pos.y + 1.2) }
         for (const e of ents.values()) if (!s.blocked.includes(e.id)) offer(e.pos.x, e.pos.z, zone === 'photo' ? 0.9 : 2.6, e.id, `Interact with ${s.players[e.id]?.name ?? 'player'}`, open({ k: 'player', id: e.id }), e.pos.y + 2.75)
       }
     }

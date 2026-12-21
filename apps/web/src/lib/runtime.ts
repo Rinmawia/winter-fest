@@ -53,6 +53,8 @@ export interface Pose {
   reloadUntil: number
   /** Rice beer: spinning eyes until then (local ms). */
   drunkUntil?: number
+  /** Passed out (lying flat) until then (local ms). */
+  outUntil?: number
 }
 export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0, reloadAt: 0, reloadUntil: 0 })
 

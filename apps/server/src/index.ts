@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong,
 } from '@winter-fest/shared'
@@ -37,6 +37,10 @@ interface Player extends PlayerInfo {
   /** Stable across visits and secret-derived; never sent to other players. */
   uid: string
   p: Pos
+  /** Rice beer glasses in a row, and when the last went down. */
+  beers?: { n: number; at: number }
+  /** Passed out from rice beer until then (ms). */
+  outUntil?: number
   /** Signed in with a confirmed email. */
   account: string | null
   /** The shard that holds their connection. Bots have none. */
@@ -939,8 +943,21 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'eat': {
         if (!isFood(m.item) || this.stockOf(me.uid, m.item) < 1) return
         this.addStock(me.uid, m.item, -1)
-        if (m.item === 'riceBeer') this.all({ t: 'drunk', id: me.id }, me.id)
-        return
+        if (m.item !== 'riceBeer') return
+        const now = Date.now()
+        const n = me.beers && now - me.beers.at < BEER.rowMs ? me.beers.n + 1 : 1
+        me.beers = { n, at: now }
+        if (n <= BEER.max) return this.all({ t: 'drunk', id: me.id }, me.id)
+        // One too many: flat on the ground for a minute, unless a friend helps them up
+        me.beers = undefined
+        me.outUntil = now + BEER.outMs
+        return this.all({ t: 'passOut', id: me.id, ms: BEER.outMs })
+      }
+      case 'revive': {
+        const o = this.players.get(String(m.id))
+        if (!o || o === me || !o.outUntil || o.outUntil < Date.now() || Math.hypot(o.p[0] - me.p[0], o.p[2] - me.p[2]) > BEER.reach + 2) return
+        o.outUntil = 0
+        return this.all({ t: 'passOut', id: o.id, ms: 0, by: me.name })
       }
       case 'pickFirework': {
         const spot = this.fwSpots.find((s) => s.id === m.id)

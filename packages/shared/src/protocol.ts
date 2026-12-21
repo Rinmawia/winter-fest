@@ -185,6 +185,8 @@ export type ClientMsg =
   | { t: 'buyStock'; item: StockItem }
   /** Eat or drink one Thingpui Dawr food from your stock. */
   | { t: 'eat'; item: StockItem }
+  /** Wake up a player who passed out from rice beer. */
+  | { t: 'revive'; id: string }
   /** Set a fountain or a bomb down where you stand. */
   | { t: 'plant'; item: StockItem; p: [number, number, number] }
   /** Reloading, so others see the gun come down. */
@@ -312,6 +314,8 @@ export type ServerMsg =
   | { t: 'reload'; id: string; ms: number }
   /** Somebody drank rice beer: they wear a DRUNK tag and spinning eyes for a while. */
   | { t: 'drunk'; id: string }
+  /** Somebody passed out for `ms` (lying flat), or was saved or woke up (`ms` 0, `by` the saver). */
+  | { t: 'passOut'; id: string; ms: number; by?: string }
   /** Fireworks lying around the fest, to pick up. */
   | { t: 'fireworkSpots'; spots: FireworkSpot[] }
   | { t: 'notice'; text: string }

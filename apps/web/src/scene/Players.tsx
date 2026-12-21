@@ -306,7 +306,9 @@ function Simulation() {
       if (!e.obj) continue
       e.obj.position.copy(e.pos)
       // Upright, unless a ride tilts them: heading first, then the slope, then the bank
-      e.obj.rotation.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0), 'YXZ')
+      // Passed out from rice beer: flat on their back, face up
+      if ((e.pose.outUntil ?? 0) > performance.now()) { e.obj.rotation.set(-Math.PI / 2, e.ry, 0, 'YXZ'); e.obj.position.y += 0.16 }
+      else e.obj.rotation.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0), 'YXZ')
       if (e.shadow) {
         // The shadow stays on whatever is under the feet, and fades the higher they are
         const up = e.pos.y - groundAt(e.pos.x, e.pos.z, e.pos.y + 0.05)
@@ -372,7 +374,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
         g.shadowBlur = 4
         g.font = `800 22px ${FONT}`
         const bw = Math.min(w - 4, g.measureText(badge!).width + 30)
-        g.fillStyle = badge === 'DRUNK' ? '#e8901c' : '#e5383b'
+        g.fillStyle = badge === 'DRUNK' || badge === 'PASSED OUT' ? '#e8901c' : '#e5383b'
         g.beginPath()
         g.roundRect((w - bw) / 2, 3, bw, 30, 15)
         g.fill()
@@ -414,6 +416,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const foe = useStore((s) => { const t = inMatch(s) ? teamOf(s.war, s.myId) : -1; const o = teamOf(s.war, id); return t >= 0 && o >= 0 && o !== t })
   const names = useStore((s) => s.names)
   const tipsy = useStore((s) => s.drunk[id] === true)
+  const out = useStore((s) => s.passedOut[id] === true)
   const friend = useStore((s) => s.colorContacts && isContact(s, s.players[id]?.tag))
   const ref = useRef<THREE.Group>(null)
   const shadow = useRef<THREE.Mesh>(null)
@@ -453,7 +456,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : tipsy ? 'DRUNK' : undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       {bubble && <Label text={bubble.text} y={2.05 * sizeOf(info.look.tall) + 0.45} bubble />}
     </group>

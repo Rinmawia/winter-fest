@@ -5,7 +5,7 @@ import PartySocket from 'partysocket'
 import * as THREE from 'three'
 import { KISS_MS, backInside, fought, hopOff, inMatch, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
-import { DRUNK_MS } from './tipsy.ts'
+import { DRUNK_MS, passOut } from './tipsy.ts'
 
 const sober = new Map<string, ReturnType<typeof setTimeout>>()
 import { authToken } from './account.ts'
@@ -234,6 +234,19 @@ function handle(m: ServerMsg) {
       return haveStock(m.item, m.n)
     case 'planted':
       return planted(m)
+    case 'passOut': {
+      const mine = m.id === get().myId
+      const e = mine ? me : ents.get(m.id)
+      const until = m.ms ? performance.now() + m.ms : 0
+      if (e) e.pose.outUntil = until
+      clearTimeout(sober.get('out' + m.id))
+      const { [m.id]: _, ...rest } = get().passedOut
+      set({ passedOut: m.ms ? { ...rest, [m.id]: true } : rest })
+      if (m.ms) sober.set('out' + m.id, setTimeout(() => { const { [m.id]: _, ...r } = get().passedOut; set({ passedOut: r }); if (e) e.pose.outUntil = 0 }, m.ms))
+      if (mine) { set({ outUntil: until }); passOut(m.ms); if (!m.ms && m.by) toast(`${m.by} helped you up!`) }
+      else if (!m.ms && m.by) toast(`${m.by} helped ${get().players[m.id]?.name ?? 'someone'} up`)
+      return
+    }
     case 'drunk': {
       const e = ents.get(m.id)
       if (e) e.pose.drunkUntil = performance.now() + DRUNK_MS
