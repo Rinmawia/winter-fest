@@ -3,14 +3,14 @@ import { STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
-import { KISS_MS, backInside, fought, hopOff, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
+import { KISS_MS, backInside, fought, hopOff, inMatch, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
 import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { spun, won } from './fun.ts'
-import { adminHello, gotAdminAlert, gotBiz } from './biz.ts'
+import { adminHello, gotAdminAlert, gotBiz, useBiz } from './biz.ts'
 import { addLine, announce, dropItem, get, notify, reveal, set, toast, useStore } from './store.ts'
 
 let ws: PartySocket | null = null
@@ -169,6 +169,14 @@ function handle(m: ServerMsg) {
     case 'stalls':
       set({ stalls: m.stalls, stallOwners: m.stallOwners ?? {} })
       return
+    case 'discordPop': {
+      // Pushed by an admin. Busy players (a match, another window open, pop-ups off) get the banner and the chat line instead.
+      const text = 'Join the Winter Fest Discord! Chat with everyone, hear about events first and find friends to play with.'
+      addLine({ id: '', name: '', text, system: true, tone: 'invite' })
+      if (!useBiz.getState().discord) return
+      if (s.popups && !s.modal && !s.phone && s.phase === 'play' && !inMatch()) { blip('ping'); return set({ modal: { k: 'social', kind: 'discord' } }) }
+      return announce(text, 'invite', undefined, true)
+    }
     case 'announce':
       if (s.popups) blip('ping')
       announce(m.text, m.kind, m.pod, m.discord)

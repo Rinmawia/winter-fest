@@ -379,6 +379,8 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
         <h2>Discord banner</h2>
         <p className="small">Players get coins once for opening the invite. Without a link the banner says the server is coming soon.</p>
         <form className="line" onSubmit={(e) => { e.preventDefault(); act({ action: 'discord', text: String(new FormData(e.currentTarget).get('v') ?? '') }, 'The Discord link is updated.') }}><input name="v" aria-label="Discord invite link" defaultValue={b.discord} placeholder="https://discord.gg/…" /><button className="btn primary">Save</button></form>
+        <p className="small">Opens a Join Discord pop-up for everyone in the fest right now. People in a match or with pop-ups off get a banner and a chat line instead.</p>
+        <button className="btn" disabled={!b.discord} onClick={() => act({ action: 'discordPop' }, 'The Join Discord pop-up went out to everyone.')}>Send Join Discord pop-up</button>
       </section>
       <section className="card">
         <h2>Ads running</h2>

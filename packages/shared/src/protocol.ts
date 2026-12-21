@@ -282,6 +282,8 @@ export type ServerMsg =
   | { t: 'removed'; banned: boolean; afk?: boolean }
   /** `kind` colours it in chat and on the banner; `cam` sends the stage cam to that spot while it is up. */
   /** `pod` is set when a Gel Blaster pod is looking for players, so the banner can offer a Join button. */
+  /** An admin asked everyone to join the Discord: the Join Discord pop-up opens. */
+  | { t: 'discordPop' }
   | { t: 'announce'; text: string; kind?: AnnounceKind; cam?: CamSpot; pod?: number; /** Shows a Join button that opens the fest's Discord invite. */ discord?: boolean }
   | { t: 'war'; war: War }
   /** Someone on a pod wants you in their match. You pick the side when you say yes. */

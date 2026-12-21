@@ -52,7 +52,7 @@ export function Modals() {
     case 'arcade': return <Arcade key={modal.game} id={modal.game} />
     case 'biz': return <Sheet title="My stall" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Shop slot={modal.slot} /></Suspense></div></Sheet>
     case 'admin': return <Sheet title="Admin" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Admin /></Suspense></div></Sheet>
-    case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join us on Discord' : modal.kind === 'instagram' ? 'Follow us on Instagram' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
+    case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join Discord' : modal.kind === 'instagram' ? 'Follow us on Instagram' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
     case 'stats': return <Sheet title="Winter Fest right now" wide><Stats /></Sheet>
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>

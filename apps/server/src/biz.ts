@@ -413,6 +413,11 @@ export class Biz {
         this.h.all({ t: 'biz', ads: this.ads() })
         return done
       }
+      case 'discordPop': {
+        if (!this.discord()) return no('save a Discord link first')
+        this.h.all({ t: 'discordPop' })
+        return done
+      }
       case 'discord': {
         const url = String(body.text ?? '').trim()
         if (url && !discordOk(url)) return no('use a Discord invite link, such as https://discord.gg/abc123')

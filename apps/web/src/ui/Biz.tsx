@@ -19,7 +19,7 @@ export function Social({ kind }: { kind: SocialKind }) {
       <>
         <p>Meet the crowd, hear about the next shows first, and tell us what to build next.</p>
         {reward}
-        {discord ? <a className="btn primary" href={discord} target="_blank" rel="noopener" onClick={claim}>Open the Discord invite</a> : <p className="hint">The server opens soon. Come back to this banner later.</p>}
+        {discord ? <a className="btn primary" href={discord} target="_blank" rel="noopener" onClick={claim}>Join Discord</a> : <p className="hint">The server opens soon. Come back to this banner later.</p>}
       </>
     )
   }
