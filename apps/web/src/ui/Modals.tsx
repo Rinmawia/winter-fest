@@ -20,6 +20,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
 import { OutfitView } from './Outfit.tsx'
 import { CafeMenu } from './Cafe.tsx'
+import { sendBiz, useBiz } from '../lib/biz.ts'
 
 const close = () => set({ modal: null })
 // Brings the Supabase client with it
@@ -153,11 +154,15 @@ function Stall({ n }: { n: number }) {
   const s = useStore((x) => x.stalls.find((y) => y.n === n))
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  const liked = useBiz((x) => (x.liked?.n === n ? x.liked : null))
+  // Counted once a day for the owner's insights
+  useEffect(() => { if (s) sendBiz({ do: 'visit', n }) }, [n, !!s])
   if (s) {
     const shown = all ? s.products : s.products.slice(0, 6)
     return (
       <Sheet title={s.name} wide>
         <div className="reach">
+          <button className="btn like" aria-pressed={!!liked?.mine} aria-label={liked?.mine ? 'Unlike this stall' : 'Like this stall'} onClick={() => { sendBiz({ do: 'like', n, on: !liked?.mine }); blip('tap') }}><Icon n="heart" size={18} />{liked?.mine ? 'Liked' : 'Like'}{liked && liked.count > 0 && <span className="like-n">{liked.count.toLocaleString('en-IN')}</span>}</button>
           {s.phone && <a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, '')}`}>Call</a>}
           {s.email && <a className="btn" href={`mailto:${s.email}`}>Email</a>}
           {s.instagram && <a className="btn" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noopener nofollow">Instagram</a>}
@@ -172,7 +177,7 @@ function Stall({ n }: { n: number }) {
               const on = open === p.id
               return (
                 <li key={p.id} className={on ? 'on' : undefined}>
-                  <button aria-expanded={on} onClick={() => setOpen(on ? null : p.id)}>
+                  <button aria-expanded={on} onClick={() => { if (!on) sendBiz({ do: 'view', n, product: p.id }); setOpen(on ? null : p.id) }}>
                     {p.img ? <img src={p.img} alt="" loading="lazy" /> : <span className="noimg" aria-hidden="true">{p.name.slice(0, 1)}</span>}
                     <span className="goods-text"><b>{p.name}</b>{p.paise !== null && <em>{rupees(p.paise)}</em>}{p.about && <small>{p.about}</small>}</span>
                   </button>

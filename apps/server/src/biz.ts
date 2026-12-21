@@ -1,4 +1,5 @@
 import {
+  type StallInsights,
   paiseFor, rupees as inr,
   AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
@@ -63,6 +64,10 @@ export class Biz {
     sql.exec(`CREATE TABLE IF NOT EXISTS donations (id TEXT PRIMARY KEY, uid TEXT NOT NULL, name TEXT NOT NULL, rupees INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     if (!sql.exec(`PRAGMA table_info(donations)`).toArray().some((c) => c.name === 'anon')) sql.exec(`ALTER TABLE donations ADD COLUMN anon INTEGER NOT NULL DEFAULT 0`)
     if (!sql.exec(`PRAGMA table_info(supers)`).toArray().some((c) => c.name === 'img')) sql.exec(`ALTER TABLE supers ADD COLUMN img TEXT`)
+    // Stall insights: one row per person per day for visits and product views, and one per person for likes
+    sql.exec(`CREATE TABLE IF NOT EXISTS stall_visits (biz TEXT NOT NULL, uid TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (biz, uid, day))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS stall_likes (biz TEXT NOT NULL, uid TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (biz, uid))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS product_views (biz TEXT NOT NULL, product TEXT NOT NULL, uid TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (biz, product, uid, day))`)
   }
 
   stallOf(sub: string | null): number | null {
@@ -131,7 +136,31 @@ export class Biz {
   mine(sub: string, biz = this.pick(sub, null)): BizState['mine'] {
     const n = this.stallOfBiz(biz, sub)
     const decor = Object.fromEntries(this.h.sql<{ item: string; lit: number }>`SELECT item, lit FROM stall_decor WHERE biz = ${biz}`.map((d) => [d.item, d.lit === 1]))
-    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor }
+    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor, insights: n === null ? null : this.insights(biz) }
+  }
+  /** The business behind stall `n` (counting from 0), the key its ads and insights are kept under. */
+  bizOn = (n: number) => bizAt.get(n) ?? owners.get(n) ?? null
+  insights(biz: string): StallInsights {
+    const today = indiaDay(Date.now())
+    const week = today - 6
+    const n = (rows: { n: number }[]) => rows[0]?.n ?? 0
+    const byDay = new Map(this.h.sql<{ day: number; n: number }>`SELECT day, COUNT(*) AS n FROM stall_visits WHERE biz = ${biz} AND day >= ${week} GROUP BY day`.map((r) => [r.day, r.n]))
+    const days = Array.from({ length: 7 }, (_, i) => byDay.get(week + i) ?? 0)
+    const views: StallInsights['views'] = {}
+    for (const r of this.h.sql<{ product: string; total: number; week: number }>`SELECT product, COUNT(*) AS total, SUM(CASE WHEN day >= ${week} THEN 1 ELSE 0 END) AS week FROM product_views WHERE biz = ${biz} GROUP BY product`) views[r.product] = { total: r.total, week: r.week }
+    return {
+      visitors: { today: days[6], week: n(this.h.sql<{ n: number }>`SELECT COUNT(DISTINCT uid) AS n FROM stall_visits WHERE biz = ${biz} AND day >= ${week}`), total: n(this.h.sql<{ n: number }>`SELECT COUNT(DISTINCT uid) AS n FROM stall_visits WHERE biz = ${biz}`) },
+      days,
+      likes: n(this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM stall_likes WHERE biz = ${biz}`),
+      likesWeek: n(this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM stall_likes WHERE biz = ${biz} AND ts >= ${Date.now() - 7 * 86_400_000}`),
+      views,
+      adShows: n(this.h.sql<{ n: number }>`SELECT COALESCE(SUM(shows), 0) AS n FROM ads WHERE biz = ${biz}`),
+    }
+  }
+  liked(n: number, uid: string): BizState['liked'] {
+    const biz = this.bizOn(n)
+    if (!biz) return null
+    return { n, count: this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM stall_likes WHERE biz = ${biz}`[0]?.n ?? 0, mine: this.h.sql`SELECT 1 AS x FROM stall_likes WHERE biz = ${biz} AND uid = ${uid}`.length > 0 }
   }
 
   stats(): FestStats {
@@ -227,6 +256,25 @@ export class Biz {
   onMessage(me: Who, m: BizAction) {
     const tell = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
     const sub = me.account
+    if (m.do === 'visit' || m.do === 'like' || m.do === 'view') {
+      const n = Number(m.n)
+      const biz = Number.isInteger(n) ? this.bizOn(n) : null
+      if (!biz) return
+      // The owner looking at their own stall does not count
+      const own = sub !== null && owners.get(n) === sub
+      const day = indiaDay(Date.now())
+      if (m.do === 'visit' && !own) this.h.sql`INSERT OR IGNORE INTO stall_visits (biz, uid, day) VALUES (${biz}, ${me.uid}, ${day})`
+      if (m.do === 'view') {
+        const product = String(m.product ?? '').slice(0, 64)
+        if (product && !own) this.h.sql`INSERT OR IGNORE INTO product_views (biz, product, uid, day) VALUES (${biz}, ${product}, ${me.uid}, ${day})`
+        return
+      }
+      if (m.do === 'like' && !own) {
+        if (m.on === true) this.h.sql`INSERT OR IGNORE INTO stall_likes (biz, uid, ts) VALUES (${biz}, ${me.uid}, ${Date.now()})`
+        else this.h.sql`DELETE FROM stall_likes WHERE biz = ${biz} AND uid = ${me.uid}`
+      }
+      return this.h.sendTo(me.id, { t: 'biz', liked: this.liked(n, me.uid) })
+    }
     if (m.do === 'social') {
       const kind = isSocial(m.kind) ? m.kind : null
       if (!kind) return

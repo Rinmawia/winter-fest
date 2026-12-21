@@ -261,7 +261,42 @@ function StallTab({ b, slot }: { b: Business; slot?: number }) {
   if (mine?.biz !== b.id) return <p>Loading…</p>
   const live = b.status === 'approved' && b.stall ? b.stall : null
   if (!live) return <Request b={b} slot={slot} />
-  return <><Ads stall={live} biz={b.id} /><Decorations biz={b.id} /></>
+  return <><Insights stall={live} biz={b.id} /><Ads stall={live} biz={b.id} /><Decorations biz={b.id} /></>
+}
+
+const WEEKDAY = (offset: number) => new Date(Date.now() - offset * 86_400_000).toLocaleDateString([], { weekday: 'short', timeZone: 'Asia/Kolkata' })
+/** Who came by: visitors, likes, which products people opened, and how often the ads came on. */
+function Insights({ stall, biz }: { stall: number; biz: string }) {
+  const ins = useBiz((s) => s.mine?.insights)
+  const all = useStore((s) => s.stalls)
+  const products = useMemo(() => all.find((x) => x.n === stall - 1)?.products ?? [], [all, stall])
+  if (!ins) return null
+  const top = Math.max(1, ...ins.days)
+  const ranked = [...products].sort((a, b) => (ins.views[b.id]?.total ?? 0) - (ins.views[a.id]?.total ?? 0))
+  const num = (n: number) => n.toLocaleString('en-IN')
+  return (
+    <section className="card">
+      <h2>Insights</h2>
+      <p className="small">A visitor is someone who opened your stall in the game, counted once a day. Product views count each person once a day too. Your own visits are left out.</p>
+      <div className="insight-nums">
+        <div><b>{num(ins.visitors.today)}</b><small>Visitors today</small></div>
+        <div><b>{num(ins.visitors.week)}</b><small>This week</small></div>
+        <div><b>{num(ins.visitors.total)}</b><small>All time</small></div>
+        <div><b>{num(ins.likes)}</b><small>Likes{ins.likesWeek ? `, ${num(ins.likesWeek)} this week` : ''}</small></div>
+        <div><b>{num(ins.adShows)}</b><small>Times your ads came on</small></div>
+      </div>
+      <div className="insight-days" role="img" aria-label={`Visitors over the last 7 days: ${ins.days.join(', ')}`}>
+        {ins.days.map((v, i) => <div key={i}><small>{v}</small><i style={{ height: `${(v / top) * 60}px` }} /><small>{WEEKDAY(6 - i)}</small></div>)}
+      </div>
+      {products.length > 0 && (
+        <>
+          <h3>Product views</h3>
+          <ul className="list">{ranked.map((p) => <li key={p.id}><div><b>{p.name}</b><small>{num(ins.views[p.id]?.total ?? 0)} views, {num(ins.views[p.id]?.week ?? 0)} this week</small></div></li>)}</ul>
+        </>
+      )}
+      <button className="btn" onClick={() => sendBiz({ do: 'mine', biz })}>Refresh</button>
+    </section>
+  )
 }
 
 function Request({ b, slot }: { b: Business; slot?: number }) {

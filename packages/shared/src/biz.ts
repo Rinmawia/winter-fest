@@ -149,7 +149,24 @@ export interface BizState {
   /** Your own donation claims, newest first. */
   donations: DonationClaim[]
   /** About one of your businesses, `biz` (its id): an account can run several stalls. */
-  mine: { biz: string | null; stall: number | null; request: StallRequest | null; decor: Record<string, boolean> } | null
+  mine: { biz: string | null; stall: number | null; request: StallRequest | null; decor: Record<string, boolean>; insights?: StallInsights | null } | null
+  /** Likes on the stall you have open (counting from 0), and whether one of them is yours. */
+  liked: { n: number; count: number; mine: boolean } | null
+}
+/**
+ * What a stall owner sees about their stall (Rin, 2026-12-21). Visitors are people who opened the stall,
+ * each counted once a day; product views are people who opened a product, also once a day each.
+ */
+export interface StallInsights {
+  visitors: { today: number; week: number; total: number }
+  /** Visitors on each of the last 7 days, India time, oldest first. */
+  days: number[]
+  likes: number
+  likesWeek: number
+  /** Product id to views: all time, and the last 7 days. */
+  views: Record<string, { total: number; week: number }>
+  /** Times any of this stall's ads came on. */
+  adShows: number
 }
 export type BizMsg = { t: 'biz' } & Partial<BizState>
 
@@ -165,6 +182,10 @@ export type BizAction =
   | { do: 'donate'; rupees: number; ref: string; anon?: boolean }
   /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or Supabase token. */
   | { do: 'admin'; token: string }
+  /** A player opened stall `n` (counting from 0), liked it, or opened one of its products. Counted for the owner's insights. */
+  | { do: 'visit'; n: number }
+  | { do: 'like'; n: number; on: boolean }
+  | { do: 'view'; n: number; product: string }
 export type BizClientMsg = { t: 'biz' } & BizAction
 
 export const stallOk = (slot: unknown): slot is number => Number.isInteger(slot) && (slot as number) >= 1 && (slot as number) <= STALLS.length

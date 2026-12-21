@@ -1302,3 +1302,15 @@ input.cap::placeholder { color: #fffb; }
 .chat-pin.peek + .chat-peek.desk { margin-top: -2px; }
 li .pin-it { display: inline-grid; place-items: center; width: 24px; height: 22px; margin-left: 4px; vertical-align: middle; opacity: .55; }
 li .pin-it:hover { opacity: 1; }
+
+/* Like on a stall: the heart fills in once it is yours */
+.reach .like { gap: 6px; } .reach .like[aria-pressed='true'] { background: #ff5d8f; color: #fff; border-color: #ff5d8f; }
+.reach .like-n { font-weight: 700; opacity: .85; }
+/* Stall insights for the owner */
+.insight-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+.insight-nums div { background: #ffffff10; border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.insight-nums b { display: block; font-size: 1.5em; } .insight-nums small { opacity: .75; }
+.insight-days { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin: 6px 0 14px; }
+.insight-days div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; min-width: 0; }
+.insight-days i { display: block; width: 100%; min-height: 3px; border-radius: 6px 6px 2px 2px; background: #5ff0b0; }
+.insight-days small { font-size: .72em; opacity: .7; }
