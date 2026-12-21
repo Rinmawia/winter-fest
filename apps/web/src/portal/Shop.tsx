@@ -16,7 +16,8 @@ export default function Shop({ slot }: { slot?: number }) {
   return <><p>Register your business, add your products, and get a market stall that players can walk up to.{slot ? ` Stall ${slot} is free right now.` : ''} A stall costs {STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins depending on how close it is to where players arrive, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
 }
 
-const TABS = ['Profile', 'Products', 'Stall and ads'] as const
+/** Ads and analytics have their own tabs (Rin, 2026-12-21). */
+const TABS = ['Profile', 'Products', 'Stall', 'Ads', 'Analytics'] as const
 /** One account can run several businesses, each with its own profile, products and stall. */
 function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: number }) {
   const [list, setList] = useState<Business[] | undefined>()
@@ -63,15 +64,15 @@ function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: nu
 }
 
 function OneBusiness({ biz, first, uid, email, slot, saved }: { biz: Business | null; first: boolean; uid: string; email: string; slot?: number; saved: (b: Business) => void }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall and ads' : 'Profile')
+  const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall' : 'Profile')
   return (
     <>
       {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={TABS} tab={tab} pick={setTab} /></>
-        : <p>{first ? 'Tell us about your business. You can change all of this later.' : 'Add another business. It gets its own profile, products and stall, and is reviewed on its own.'}{slot ? ` Once you are registered, ask for stall ${slot} in Stall and ads.` : ''}</p>}
+        : <p>{first ? 'Tell us about your business. You can change all of this later.' : 'Add another business. It gets its own profile, products and stall, and is reviewed on its own.'}{slot ? ` Once you are registered, ask for stall ${slot} in the Stall tab.` : ''}</p>}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
-      <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall and ads') }} /></div>
+      <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
       {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} />}
-      {biz && tab === 'Stall and ads' && <StallTab b={biz} slot={slot} />}
+      {biz && (tab === 'Stall' || tab === 'Ads' || tab === 'Analytics') && <StallTab b={biz} slot={slot} part={tab} />}
     </>
   )
 }
@@ -252,7 +253,7 @@ function ProductForm({ biz, uid, p, close, saved }: { biz: string; uid: string; 
 const left = (until: number) => { const h = Math.max(0, (until - Date.now()) / 3_600_000); return h >= 1 ? `${Math.round(h)} h left` : `${Math.max(1, Math.round(h * 60))} min left` }
 
 /** Ask for a stall, then run ads and dress it up once it is live. Coins are in the game, so this talks to the game server. */
-function StallTab({ b, slot }: { b: Business; slot?: number }) {
+function StallTab({ b, slot, part }: { b: Business; slot?: number; part: 'Stall' | 'Ads' | 'Analytics' }) {
   const mine = useBiz((s) => s.mine)
   const account = useStore((s) => s.account)
   useEffect(() => { if (account) sendBiz({ do: 'mine', biz: b.id }) }, [account, b.id, b.status, b.stall])
@@ -260,8 +261,10 @@ function StallTab({ b, slot }: { b: Business; slot?: number }) {
   // Only what the server said about this business
   if (mine?.biz !== b.id) return <p>Loading…</p>
   const live = b.status === 'approved' && b.stall ? b.stall : null
-  if (!live) return <Request b={b} slot={slot} />
-  return <><Insights stall={live} biz={b.id} /><Ads stall={live} biz={b.id} /><Decorations biz={b.id} /></>
+  if (!live) return part === 'Stall' ? <Request b={b} slot={slot} /> : <section className="card"><p>{part === 'Ads' ? 'Ads' : 'Analytics'} open once your stall is live. Ask for a stall in the Stall tab first.</p></section>
+  if (part === 'Ads') return <Ads stall={live} biz={b.id} />
+  if (part === 'Analytics') return <Insights stall={live} biz={b.id} />
+  return <><section className="card"><p>You are live at stall {live}. Run ads in the Ads tab, and see who visits in Analytics.</p></section><Decorations biz={b.id} /></>
 }
 
 const WEEKDAY = (offset: number) => new Date(Date.now() - offset * 86_400_000).toLocaleDateString([], { weekday: 'short', timeZone: 'Asia/Kolkata' })
@@ -276,7 +279,7 @@ function Insights({ stall, biz }: { stall: number; biz: string }) {
   const num = (n: number) => n.toLocaleString('en-IN')
   return (
     <section className="card">
-      <h2>Insights</h2>
+      <h2>Analytics</h2>
       <p className="small">A visitor is someone who opened your stall in the game, counted once a day. Product views count each person once a day too. Your own visits are left out.</p>
       <div className="insight-nums">
         <div><b>{num(ins.visitors.today)}</b><small>Visitors today</small></div>
