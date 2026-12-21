@@ -230,6 +230,11 @@ function Lying({ x, z, seed, item }: { x: number; z: number; seed: number; item:
         <mesh position-y={0.4}><coneGeometry args={[0.14, 0.25, 12]} /><meshStandardMaterial color="#ffd166" emissive="#7a5200" /></mesh>
         <mesh position-y={-0.45}><cylinderGeometry args={[0.012, 0.012, 0.4, 4]} /><meshBasicMaterial color="#c9a46a" /></mesh>
         <mesh position-y={-0.66}><sphereGeometry args={[0.05, 8, 6]} /><meshBasicMaterial color="#fff2b0" /></mesh>
+      </> : item === 'riceBeer' ? <>
+        {/* A glass of rice beer: cloudy gold under a clear rim */}
+        <mesh><cylinderGeometry args={[0.15, 0.12, 0.36, 16]} /><meshStandardMaterial color="#e8c77a" emissive="#6a4a14" /></mesh>
+        <mesh position-y={0.21}><cylinderGeometry args={[0.16, 0.15, 0.07, 16, 1, true]} /><meshStandardMaterial color="#efe6c8" transparent opacity={0.55} side={THREE.DoubleSide} /></mesh>
+        <mesh position-y={0.18}><cylinderGeometry args={[0.15, 0.15, 0.02, 16]} /><meshStandardMaterial color="#fff6dc" emissive="#5a4a2a" /></mesh>
       </> : <group position-y={-0.3}><Thing item={item} lit={false} /></group>}</group>
     </group>
   )

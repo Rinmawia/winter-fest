@@ -164,9 +164,9 @@ export const magOf = (gun: Blaster, mag = 0) => Math.max(1, Math.round(gun.mag *
 export const FIREWORK = { price: 40, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000 } as const
 /** One-time things kept as a count on the server: bought, or picked up around the fest. `fuse` is how long a planted one waits, in ms. */
 export const STOCK = {
-  firework: { price: 40, fuse: 0, burn: 0, odds: 0.5 },
-  fountain: { price: 75, fuse: 2500, burn: 7000, odds: 0.25 },
-  bomb: { price: 40, fuse: 3000, burn: 0, odds: 0.25 },
+  firework: { price: 40, fuse: 0, burn: 0, odds: 0.4 },
+  fountain: { price: 75, fuse: 2500, burn: 7000, odds: 0.2 },
+  bomb: { price: 40, fuse: 3000, burn: 0, odds: 0.2 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
   thingpui: { price: 5, fuse: 0, burn: 0, odds: 0 },
   aluPapawr: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -174,7 +174,7 @@ export const STOCK = {
   paratha: { price: 10, fuse: 0, burn: 0, odds: 0 },
   pulau: { price: 15, fuse: 0, burn: 0, odds: 0 },
   chowSaTuiLeih: { price: 15, fuse: 0, burn: 0, odds: 0 },
-  riceBeer: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  riceBeer: { price: 15, fuse: 0, burn: 0, odds: 0.2 },
   chawKan: { price: 15, fuse: 0, burn: 0, odds: 0 },
   vawksaRep: { price: 20, fuse: 0, burn: 0, odds: 0 },
   bawngsaRep: { price: 20, fuse: 0, burn: 0, odds: 0 },
