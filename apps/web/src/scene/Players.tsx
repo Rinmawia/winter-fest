@@ -69,7 +69,8 @@ function stepMe(dt: number) {
     return
   }
   const led = s.links.find((l) => l.follower === me.id)
-  if (led) {
+  // Riding beside your partner, the ride holds you, not their hand
+  if (led && !(seat.on && led.kind === 'hands')) {
     if (tapped) letGo()
     vy = 0
     me.pose.aim = led.kind === 'carry' && aiming() ? -cam.pitch : 0
@@ -234,6 +235,8 @@ function Simulation() {
       const a = byId(l.leader)
       const b = byId(l.follower)
       if (!a || !b) continue
+      // Holding hands on a ride, each sits in their own seat
+      if (l.kind === 'hands' && (a.anim === Anim.seat || b.anim === Anim.seat)) continue
       const sin = Math.sin(a.ry)
       const cos = Math.cos(a.ry)
       // Sizes differ, so the gap follows the leader's size

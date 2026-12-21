@@ -1,10 +1,10 @@
 import {
   Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, petKey, pieceOf, type ServerMsg, type AvatarLook,
-  carouselHorse, ferrisNext, trainAt, HILL, hill, ZIP, zipAt,
+  carouselHorse, ferrisNext, trainAt, HILL, hill, ZIP, zipAt, type RideWith,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { FERRIS_ALONG, coasterSeat, ferrisSeat } from './rides.ts'
-import { hopOff } from './actions.ts'
+import { handPartner, hopOff } from './actions.ts'
 import { send } from './net.ts'
 import { cam, emote, ents, me, serverNow } from './runtime.ts'
 import { collect, get, nextKey, reveal, set, toast } from './store.ts'
@@ -67,10 +67,12 @@ export function workOut(i: number) {
  * the main stage are behind you: a selfie up here has them as the backdrop. The two pads take the
  * two ends of the bench, and the halves of a pad sit side by side.
  */
-export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
+export function boardFerris(pad = 0, spot: 0 | 1 = 0, mate?: RideWith): boolean {
   const next = ferrisNext(serverNow())
-  if (Math.abs(next.ms) > 1600) return false
-  const start = serverNow()
+  if (!mate && Math.abs(next.ms) > 1600) return false
+  // Pulled along by your partner: their cabin, on their bench, at their start
+  const cabin = mate?.cabin ?? next.i
+  const start = mate?.at ?? serverNow()
   const along = FERRIS_ALONG[(pad ? 2 : 0) + spot]
   take({
     // Locked in, like a war pod: only the Leave button or Esc gets you off
@@ -78,9 +80,10 @@ export function boardFerris(pad = 0, spot: 0 | 1 = 0): boolean {
     at: (now) => {
       // One full turn, then off at the bottom
       if (now - start > FERRIS.periodMs + 1500) return null
-      return { ...ferrisSeat(next.i, along, now), anim: Anim.seat }
+      return { ...ferrisSeat(cabin, along, now), anim: Anim.seat }
     },
   })
+  if (!mate) bringPartner({ ride: 'ferris', pad, spot, cabin, at: start })
   toast('Enjoy the view. Take a selfie: the stage is behind you. Press Esc to get off at the bottom.')
   return true
 }
@@ -118,11 +121,11 @@ export function leaveQueue() {
 }
 
 /** Boards the train while it waits in the station: each pad is one car, and its two halves the two seats. */
-export function boardCoaster(pad = 0, spot: 0 | 1 = 0): boolean {
-  const t = trainAt(serverNow())
-  if (t.moving || t.leaveIn < 1200) return false
+export function boardCoaster(pad = 0, spot: 0 | 1 = 0, mate?: RideWith): boolean {
+  const start = mate?.at ?? serverNow()
+  const t = trainAt(start)
+  if (t.moving || (!mate && t.leaveIn < 1200)) return false
   const n = Math.min(COASTER.cars - 1, pad)
-  const start = serverNow()
   let left = false
   take({
     // Locked in, like a war pod: only the Leave button or Esc gets you off
@@ -135,6 +138,7 @@ export function boardCoaster(pad = 0, spot: 0 | 1 = 0): boolean {
       return { ...coasterSeat(n, spot, now), anim: Anim.seat }
     },
   })
+  if (!mate) bringPartner({ ride: 'coaster', pad: n, spot, at: start })
   toast('Hold on tight! Press Esc to get off.')
   return true
 }
@@ -151,14 +155,16 @@ export function swingOn(i: number) {
   })
 }
 /** Climbs on the nearest free horse and goes round with it. Walk or jump to get off. */
-export function rideCarousel() {
+export function rideCarousel(mate?: RideWith) {
   const now = serverNow()
   let best = -1
   let d = Infinity
+  // With a partner on a horse, the free one nearest theirs, so you ride side by side
+  const near = mate?.horse !== undefined ? carouselHorse(mate.horse, now) : me.pos
   for (let i = 0; i < CAROUSEL.horses; i++) {
     const h = carouselHorse(i, now)
-    const taken = [...ents.values()].some((e) => Math.hypot(e.pos.x - h.x, e.pos.z - h.z) < 0.35 && Math.abs(e.pos.y - HILL - h.y) < 0.5)
-    const k = Math.hypot(h.x - me.pos.x, h.z - me.pos.z)
+    const taken = i === mate?.horse || [...ents.values()].some((e) => Math.hypot(e.pos.x - h.x, e.pos.z - h.z) < 0.35 && Math.abs(e.pos.y - HILL - h.y) < 0.5)
+    const k = Math.hypot(h.x - near.x, h.z - near.z)
     if (!taken && k < d) { d = k; best = i }
   }
   if (best < 0) return toast('Every horse is taken. Wait for the next ride.')
@@ -172,7 +178,35 @@ export function rideCarousel() {
       return { x: h.x, y: HILL + h.y, z: h.z, ry: h.ry, anim: Anim.seat }
     },
   })
+  if (!mate) bringPartner({ ride: 'carousel', pad: 0, spot: 0, horse: best, at: now })
   toast('Round and round! Walk or jump to get off.')
+}
+
+/** Holding hands as you board: your partner is pulled in beside you. */
+function bringPartner(r: RideWith) {
+  const to = handPartner()
+  if (to) send({ t: 'rideWith', to, ...r })
+}
+/**
+ * The person whose hand you hold just boarded: sit beside them, in the same ferris cabin, the same
+ * coaster car or the next carousel horse. If you both boarded at the same moment, the one who was led
+ * moves over, so you still end up together.
+ */
+export function rideWith(m: RideWith & { from: string }) {
+  if (handPartner() !== m.from) return
+  const p = ents.get(m.from)
+  if (p && Math.hypot(p.pos.x - me.pos.x, p.pos.z - me.pos.z) > 8) return
+  const s = get()
+  const led = s.links.some((l) => l.kind === 'hands' && l.follower === s.myId)
+  if (seat.on) {
+    if (!led || seat.on.kind !== m.ride || performance.now() - seat.on.since > 3000) return
+    seat.on = null
+  }
+  queue.on = null
+  const spot: 0 | 1 = m.spot ? 0 : 1
+  if (m.ride === 'ferris') boardFerris(m.pad, spot, m)
+  else if (m.ride === 'coaster') boardCoaster(m.pad, spot, m)
+  else rideCarousel(m)
 }
 export function slideDown() {
   const start = performance.now()

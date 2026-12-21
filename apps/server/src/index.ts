@@ -713,6 +713,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (to.bot) return void setTimeout(() => this.kissAnswer(to, me.id, true), 900)
         return this.sendTo(to.id, { t: 'kissAsk', from: me.id })
       }
+      case 'rideWith': {
+        const to = this.players.get(String(m.to))
+        if (!to || !this.holding(me.id, to.id) || !['ferris', 'coaster', 'carousel'].includes(m.ride)) return
+        const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : undefined)
+        const pad = n(m.pad, 16) ?? 0
+        const spot = n(m.spot, 1) ?? 0
+        const at = typeof m.at === 'number' && Number.isFinite(m.at) ? m.at : Date.now()
+        return this.sendTo(to.id, { t: 'rideWith', from: me.id, ride: m.ride, pad, spot, cabin: n(m.cabin, 64), horse: n(m.horse, 64), at })
+      }
       case 'kissAnswer':
         return this.kissAnswer(me, String(m.from), m.ok === true)
       case 'pod':

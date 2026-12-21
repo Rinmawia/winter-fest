@@ -113,6 +113,13 @@ export interface PayTo { id: string; payee: string; phone: string }
 /** A message an admin pinned at the top of everyone's chat. `name` is who wrote it, when it was a chat line. */
 export interface Pinned { text: string; name: string; ts: number }
 
+/**
+ * Boarding together while holding hands. `pad`/`spot` are the coaster car or ferris pad and the half
+ * the first one took; `cabin` is the ferris cabin and `horse` the carousel horse; `at` is the server
+ * time they boarded, so both rides end together.
+ */
+export interface RideWith { ride: 'ferris' | 'coaster' | 'carousel'; pad: number; spot: number; cabin?: number; horse?: number; at: number }
+
 export type ClientMsg =
   /** `auth` is the access token of a signed-in player. `known` is the account this browser already took its avatar from. */
   | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos; items?: ItemId[]; auth?: string; known?: string }
@@ -146,6 +153,8 @@ export type ClientMsg =
   | { t: 'ask'; kind: LinkKind; to: string }
   /** Ask the person whose hand you hold for a kiss in your selfie, and answer such a request. */
   | { t: 'kiss'; to: string }
+  /** You just boarded a ride: the person whose hand you hold boards beside you. See RideWith. */
+  | ({ t: 'rideWith'; to: string } & RideWith)
   /** The photobooth pod: step in or out, start the shoot, pick the print and frame for everyone inside. */
   | { t: 'pod'; do: 'enter' | 'leave' | 'start' }
   | { t: 'podSet'; print: BoothPrint; frame: BoothFrame }
@@ -245,6 +254,8 @@ export type ServerMsg =
   | { t: 'podInvite'; from: string }
   /** Sent to both: they kiss now. */
   | { t: 'kiss'; with: string }
+  /** The person whose hand you hold boarded a ride: board beside them. */
+  | ({ t: 'rideWith'; from: string } & RideWith)
   | { t: 'link'; link: Link }
   | { t: 'unlink'; follower: string }
   | { t: 'wish'; wish: Wish }

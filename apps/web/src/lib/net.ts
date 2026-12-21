@@ -12,7 +12,7 @@ import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
-import { spun, won } from './fun.ts'
+import { rideWith, spun, won } from './fun.ts'
 import { adminHello, gotAdminAlert, gotBiz, useBiz } from './biz.ts'
 import { addLine, announce, dropItem, get, notify, reveal, set, toast, useStore } from './store.ts'
 
@@ -331,6 +331,8 @@ function handle(m: ServerMsg) {
       playEmote(Anim.kiss, KISS_MS)
       if (s.phone === 'camera' && s.selfie) toast('Kiss! Take the photo now.')
       return
+    case 'rideWith':
+      return rideWith(m)
     case 'link':
       if (m.link.follower === s.myId) hopOff()
       set({ links: [...s.links, m.link], asks: s.asks.filter((a) => a.from !== m.link.leader), following: m.link.follower === s.myId ? null : s.following })

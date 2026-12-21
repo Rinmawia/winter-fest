@@ -75,9 +75,15 @@ a.send({ t: 'ask', kind: 'hands', to: b.id })
 await b.wait('ask')
 b.send({ t: 'answer', from: a.id, ok: true })
 assert.deepEqual((await c.wait('link')).link, { kind: 'hands', leader: a.id, follower: b.id })
+// Boarding a ride while holding hands brings the partner along, and nobody else
+a.send({ t: 'rideWith', to: b.id, ride: 'coaster', pad: 1, spot: 0, at: 123 })
+assert.deepEqual(await b.wait('rideWith'), { t: 'rideWith', from: a.id, ride: 'coaster', pad: 1, spot: 0, at: 123 })
+a.send({ t: 'rideWith', to: c.id, ride: 'ferris', pad: 0, spot: 0, cabin: 3, at: 1 })
+await wait(200)
+assert.ok(!c.log.some((m) => m.t === 'rideWith'))
 b.send({ t: 'unlink' })
 await c.wait('unlink')
-ok('carry and hands need an accepted request')
+ok('carry and hands need an accepted request, and hand holders board rides together')
 
 // Asked by b, since a has used up its asks for now
 b.send({ t: 'ask', kind: 'dance', to: a.id })
