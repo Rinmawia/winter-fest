@@ -1,7 +1,7 @@
 /** Music requests: a player pays to put a YouTube video on the main screen, then it goes back to the regular programme. */
 export const MUSIC = {
   /** Coins for one request. */
-  price: 1000,
+  price: 50,
   /** Requests waiting at once, for everyone, and for one player. */
   queue: 10, each: 2,
   /** The longest video that can be asked for, and how long one plays when YouTube does not say how long it is. */
