@@ -360,6 +360,8 @@ export function MainScreen() {
      * on the live edge, and one that fell behind after a stall skips ahead to live.
      */
     let stuckSince = 0
+    /** The length the player last reported, to tell a live edge from a placeholder. */
+    let edgeAt = 0
     const watch = setInterval(() => {
       if (gone || !player?.getPlayerState || get().needsTap) { stuckSince = 0; return }
       const state = player.getPlayerState()
@@ -367,9 +369,15 @@ export function MainScreen() {
       if (ok) {
         stuckSince = 0
         // Only a real live stream has an edge to catch up with; an admin's pick may be a recorded video
-        if (live && get().stage?.live?.id === id && get().streamState === 'playing') {
-          const behind = player.getDuration() - player.getCurrentTime()
-          if (behind > LIVE_BEHIND_S) player.seekTo(player.getDuration(), true)
+        // A player that loaded a live stream into itself can report a fixed placeholder length (3600) that
+        // is not the live edge, and seeking to it every check made the stream stutter. Only a length
+        // that keeps growing, as a real live edge does, is trusted.
+        const dur = player.getDuration()
+        const growing = edgeAt > 0 && dur > edgeAt
+        edgeAt = dur
+        if (growing && live && get().stage?.live?.id === id && get().streamState === 'playing') {
+          const behind = dur - player.getCurrentTime()
+          if (behind > LIVE_BEHIND_S) player.seekTo(dur, true)
         }
         return
       }
