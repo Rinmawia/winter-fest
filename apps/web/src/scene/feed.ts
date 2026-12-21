@@ -2,7 +2,7 @@ import { Anim, BOOTH_SPOT, CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOO
 import * as THREE from 'three'
 import { type Ent, camFocus, ents, me, serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
-import { get, toast } from '../lib/store.ts'
+import { get, notify } from '../lib/store.ts'
 import { DRONES, droneFace } from './Drones.tsx'
 
 /** The stage cam: a second, small camera that wanders the crowd and renders into a texture. */
@@ -111,7 +111,7 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
   // A little wave to whoever the cam is on, when the cam slot is actually on a screen
   if (feed.on && (shot.kind === 'player' || shot.kind === 'zip') && shot.id === s.myId && slot - lastFeat >= 2) {
     lastFeat = slot
-    toast('You are featured on stage cam!')
+    notify('You are featured on stage cam!')
   }
   const { id, kind, caption } = shot
   if (!id) return { ent: null, name: caption, slot, kind }

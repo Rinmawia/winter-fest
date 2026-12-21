@@ -11,7 +11,7 @@ import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow,
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { spun, won } from './fun.ts'
 import { adminHello, gotAdminAlert, gotBiz } from './biz.ts'
-import { addLine, announce, dropItem, get, reveal, set, toast, useStore } from './store.ts'
+import { addLine, announce, dropItem, get, notify, reveal, set, toast, useStore } from './store.ts'
 
 let ws: PartySocket | null = null
 let lastSent = ''
@@ -170,7 +170,7 @@ function handle(m: ServerMsg) {
       set({ stalls: m.stalls, stallOwners: m.stallOwners ?? {} })
       return
     case 'announce':
-      blip('ping')
+      if (s.popups) blip('ping')
       announce(m.text, m.kind, m.pod, m.discord)
       addLine({ id: '', name: '', text: m.text, system: true, tone: m.kind ?? 'fest' })
       if (m.cam) Object.assign(camFocus, { spot: m.cam, until: serverNow() + 21_000 })
@@ -285,7 +285,7 @@ function handle(m: ServerMsg) {
       else if (m.id !== s.myId) {
         blip('ping')
         if (s.phone !== 'messages') set({ unreadDm: s.unreadDm + 1 })
-        if (s.phone !== 'messages') toast(`New message from ${m.name}`)
+        if (s.phone !== 'messages') notify(`New message from ${m.name}`)
       }
       return
     }
@@ -343,7 +343,7 @@ function handle(m: ServerMsg) {
       set({ snaps: [...s.snaps, m.snap].slice(-60) })
       if (!m.snap.mine) {
         blip('ping')
-        toast(m.snap.everyone ? `${m.snap.from} posted a snap` : `${m.snap.from} sent you a snap`)
+        notify(m.snap.everyone ? `${m.snap.from} posted a snap` : `${m.snap.from} sent you a snap`)
       }
       return
     case 'unsnap':
@@ -351,7 +351,7 @@ function handle(m: ServerMsg) {
       return
     case 'snapLikes':
       set({ snaps: s.snaps.map((x) => (x.id === m.id ? { ...x, likes: m.likes, ...(m.liked !== undefined && { liked: m.liked }) } : x)) })
-      if (m.by) { toast(`❤ ${m.by} liked your snap`); blip('ping') }
+      if (m.by) { notify(`❤ ${m.by} liked your snap`); blip('ping') }
       return
     case 'snapWho':
       set({ snapWho: { id: m.id, views: m.views, likes: m.likes } })
@@ -361,7 +361,7 @@ function handle(m: ServerMsg) {
       return
     case 'snapReply':
       blip('ping')
-      toast(`${m.reply.from} replied to your snap`)
+      notify(`${m.reply.from} replied to your snap`)
       set({ snaps: s.snaps.map((x) => (x.id === m.id && x.mine ? { ...x, mine: { ...x.mine, replies: [...x.mine.replies, m.reply].slice(-50) } } : x)), freshReplies: [...new Set([...s.freshReplies, m.id])] })
       return
     case 'wall':

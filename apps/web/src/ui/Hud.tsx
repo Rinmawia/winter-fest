@@ -1,12 +1,12 @@
 import { AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
-import { collect, get, set, useStore } from '../lib/store.ts'
+import { collect, get, set, setPopups, useStore } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
 import { unlockStream } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
@@ -39,13 +39,57 @@ function useTapOutside() {
   }, [])
 }
 
+/**
+ * On a narrow phone the chat sits under the place name, beside the menu buttons that wrapped
+ * to a second row. Their count and size change (UI size, daily gift, war), so this measures them:
+ * the chat narrows to fit beside them, or drops below them when that would leave it too thin.
+ */
+function useChatBesideMenu() {
+  useLayoutEffect(() => {
+    const fit = () => {
+      const left = document.querySelector<HTMLElement>('.hud .top-left')
+      const menu = document.querySelector<HTMLElement>('.hud .top-right')
+      const row = left?.querySelector<HTMLElement>('.top-row')
+      if (!left || !menu || !row) return
+      left.style.top = left.style.width = row.style.top = ''
+      if (getComputedStyle(row).position !== 'absolute') return
+      const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
+      const kids = [...menu.children].map((k) => k.getBoundingClientRect()).filter((r) => r.width)
+      if (!kids.length) return
+      const first = Math.min(...kids.map((r) => r.top))
+      // Anything starting below the first row's buttons wrapped (the fps text sits inside the first row)
+      const firstBottom = Math.max(...kids.filter((r) => r.top < first + 4).map((r) => r.bottom))
+      const wrapped = kids.filter((r) => r.top >= firstBottom - 2)
+      const box = left.getBoundingClientRect()
+      if (!wrapped.length) return
+      const room = Math.min(...wrapped.map((r) => r.left)) - box.left - 10
+      if (room >= Math.min(box.width, 230 * ui)) left.style.width = `${Math.min(box.width, room) / ui}px`
+      else {
+        // The place name stays where it was
+        const was = parseFloat(getComputedStyle(left).top)
+        const top = (Math.max(...wrapped.map((r) => r.bottom)) + 10) / ui
+        row.style.top = `${parseFloat(getComputedStyle(row).top) - (top - was)}px`
+        left.style.top = `${top}px`
+      }
+    }
+    fit()
+    const menu = document.querySelector('.hud .top-right')
+    const ro = new ResizeObserver(fit)
+    if (menu) for (const k of [menu, ...menu.children]) ro.observe(k)
+    window.addEventListener('resize', fit)
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit) }
+  })
+}
+
 export function Hud() {
   useTapOutside()
+  useChatBesideMenu()
   const touch = useStore((s) => s.touch)
   const photo = useStore((s) => s.phone === 'camera' || s.phone === 'edit' || s.phone === 'booth')
   const phone = useStore((s) => s.phone)
   const chatOpen = useStore((s) => s.chatOpen)
   const chatOverlay = useStore((s) => s.chatOverlay)
+  const popups = useStore((s) => s.popups)
   const zone = useStore((s) => s.zone)
   const online = useStore((s) => s.online)
   const bag = useStore((s) => s.bag)
@@ -74,6 +118,7 @@ export function Hud() {
             {!touch && !war && <button className="icon-btn" data-tour="emotes" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             {touch && <button className="icon-btn" aria-label={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} title={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} aria-pressed={chatOverlay} onClick={() => set({ chatOverlay: !chatOverlay })}><Icon n="chat" /></button>}
+            {touch && <button className="icon-btn" aria-label={popups ? 'Turn off pop-up notifications' : 'Turn on pop-up notifications'} title={popups ? 'Pop-ups on' : 'Pop-ups off'} aria-pressed={popups} onClick={() => setPopups(!popups)}><Icon n={popups ? 'bell' : 'bellOff'} /></button>}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
             <button className="icon-btn" data-tour="players" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>

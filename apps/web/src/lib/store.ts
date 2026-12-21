@@ -193,6 +193,8 @@ interface State {
   /** Names over heads, and whether contacts get colored names. */
   names: boolean
   colorContacts: boolean
+  /** Pop-up notifications: announcement banners and toasts about things others did. Off keeps them in chat only. */
+  popups: boolean
   /** The chat bar at the bottom of a phone screen. */
   typing: boolean
   /** Pets out with me. */
@@ -224,7 +226,7 @@ export const useStore = create<State>(() => ({
   wishes: [], warTop: [], blastWinners: [], scores: { gifts: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, stage: null, otbPaused: false, streamState: 'loading', needsTap: false,
   modal: null, phone: null, drone: false, droneRec: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), level, quality: level === 'auto' ? detect() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
-  contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), typing: false, pets: [], spun: null, won: null,
+  contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), popups: loadLocal('popups', true), typing: false, pets: [], spun: null, won: null,
 }))
 /** Is this player saved to my contacts? */
 /** A board with no scores yet. Old saved data or an older server can leave a game out. */
@@ -256,7 +258,17 @@ export function toast(text: string) {
   set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), { key: k, text }].slice(-3) }))
   setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.key !== k) })), 4200)
 }
+/** A toast about something someone else did, skipped while pop-ups are off. */
+export function notify(text: string) {
+  if (get().popups) toast(text)
+}
+export function setPopups(on: boolean) {
+  set({ popups: on, ...(!on && { announce: null }) })
+  saveLocal('popups', on)
+  toast(on ? 'Pop-up notifications on' : 'Pop-ups off. Announcements still show in chat.')
+}
 export function announce(text: string, kind?: AnnounceKind, pod?: number, discord?: boolean) {
+  if (!get().popups) return
   const k = nextKey()
   set({ announce: { key: k, text, kind, pod, discord } })
   // One with a Join button stays up a little longer, so there is time to tap it

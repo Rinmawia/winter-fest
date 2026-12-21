@@ -7,7 +7,7 @@ import { send } from '../lib/net.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { usePeople } from './people.tsx'
 import { GFX, LEVELS, type Level, detect } from '../lib/gfx.ts'
-import { type PhoneApp, UI_SIZES, type UiSize, get, hueOf, isContact, set, toast, useStore } from '../lib/store.ts'
+import { type PhoneApp, UI_SIZES, type UiSize, get, hueOf, isContact, set, setPopups, toast, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
 import { InventoryApp } from './Inventory.tsx'
@@ -463,6 +463,7 @@ function Settings() {
   const players = useStore((s) => s.players)
   const names = useStore((s) => s.names)
   const colorContacts = useStore((s) => s.colorContacts)
+  const popups = useStore((s) => s.popups)
   const myId = useStore((s) => s.myId)
   const [status, setStatus] = useState(() => players[myId]?.status ?? '')
   return (
@@ -474,6 +475,7 @@ function Settings() {
         </label>
         <label className="toggle"><span><b>Show names over heads</b><small>Names stay on in Gel Blaster War, in team colors.</small></span><input type="checkbox" checked={names} onChange={(e) => { set({ names: e.target.checked }); saveLocal('names', e.target.checked) }} /></label>
         <label className="toggle"><span><b>Color names for contacts</b><small>People you saved get a colorful name. Everyone else stays white.</small></span><input type="checkbox" checked={colorContacts} onChange={(e) => { set({ colorContacts: e.target.checked }); saveLocal('colorContacts', e.target.checked) }} /></label>
+        <label className="toggle"><span><b>Pop-up notifications</b><small>Announcement banners and alerts like new snaps, hearts and messages. Off, announcements still show in chat.</small></span><input type="checkbox" checked={popups} onChange={(e) => setPopups(e.target.checked)} /></label>
         <label className="field"><span>Volume {volume}%</span>
           <input type="range" min={0} max={100} value={volume} onChange={(e) => { const v = Number(e.target.value); set({ volume: v }); setMaster(v); saveLocal('volume', v) }} />
         </label>

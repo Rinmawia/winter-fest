@@ -7,7 +7,7 @@ import { blip, burstAt } from '../lib/audio.ts'
 import { scoped } from '../lib/actions.ts'
 import { type Ball, type Ent, balls, ents, marks, me } from '../lib/runtime.ts'
 import { send } from '../lib/net.ts'
-import { get, splat, toast } from '../lib/store.ts'
+import { get, notify, splat } from '../lib/store.ts'
 
 const MAX = 320
 let told = -1e9
@@ -89,7 +89,7 @@ export function Snowballs() {
       body.pose.hit = now
       if (body === me) {
         // A burst says it once
-        if (!b.gel || now - told > 4000) toast(b.gel ? `Splat! ${b.by} got you with gel` : `${b.by} hit you with a snowball!`)
+        if (!b.gel || now - told > 4000) notify(b.gel ? `Splat! ${b.by} got you with gel` : `${b.by} hit you with a snowball!`)
         blip('splat')
         if (b.gel) told = now
         if (b.gel) splat(gun(b).colors[shade(b)])
