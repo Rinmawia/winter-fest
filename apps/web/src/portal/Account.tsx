@@ -61,7 +61,7 @@ function Forms({ why }: { why?: string }) {
       {mode !== 'forgot' && <Field key={mode} label="Password" name="password" type="password" minLength={mode === 'up' ? 8 : undefined} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} hint={mode === 'up' ? 'At least 8 characters' : undefined} required />}
       {note ?? (arrived.error && <p className="note bad" role="alert">That email link did not work: {arrived.error}. Sign in, or ask for a new link.</p>)}
       <button className="btn primary" disabled={busy}>{mode === 'up' ? 'Create ID' : mode === 'in' ? 'Sign in' : 'Send reset link'}</button>
-      {mode === 'up' && <p className="hint">By creating an ID you accept the <a href="/terms" target="_blank" rel="noopener">terms</a> and <a href="/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>}
+      {mode === 'up' && <p className="hint">By signing up you confirm you are 18 or older and agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.</p>}
       {mode !== 'up' && <button type="button" className="text-btn" onClick={go(mode === 'in' ? 'forgot' : 'in')}>{mode === 'in' ? 'Forgot password' : 'Back to sign in'}</button>}
     </form>
   )

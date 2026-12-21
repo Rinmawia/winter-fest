@@ -64,6 +64,7 @@ export function Home() {
           onChange={(e) => { set({ draft: { name: e.target.value, look } }); setMissing(false) }} />
         {missing && <p className="bad" role="alert">Pick a name to go in.</p>}
         {wants && <p className="hint">Enter, and your phone opens {wants === 'admin' ? 'Admin' : 'My stall'}.</p>}
+        <p className="age-note"><b>18+</b> For adults only. By entering you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.</p>
         <PolicyLinks />
         <a className="by" href="/about" target="_blank" rel="noopener" aria-label="By Tlangmi.co"><img src={tlangmi} alt="Tlangmi.co" /></a>
       </div>

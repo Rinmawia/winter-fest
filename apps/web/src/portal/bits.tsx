@@ -69,7 +69,7 @@ export function SignIn({ register }: { register: boolean }) {
       <h2>{mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create a business account' : 'Reset your password'}</h2>
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       {mode !== 'forgot' && <Field key={mode} label="Password" name="password" type="password" minLength={mode === 'up' ? 8 : undefined} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} hint={mode === 'up' ? 'At least 8 characters' : undefined} required />}
-      {mode === 'up' && <p className="small">By registering you accept the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy policy</a>.</p>}
+      {mode === 'up' && <p className="small">By signing up you confirm you are 18 or older and agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.</p>}
       {note ?? (arrived.error && <p className="note bad" role="alert">That email link did not work: {arrived.error}. Sign in, or ask for a new link.</p>)}
       <button className="btn primary" disabled={busy}>{mode === 'in' ? 'Sign in' : mode === 'up' ? 'Create account' : 'Send reset link'}</button>
       <div className="links">
