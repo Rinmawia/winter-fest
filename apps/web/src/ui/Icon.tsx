@@ -13,6 +13,9 @@ const P = {
   // A bell, with a strike through it for off (bellOff)
   bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>,
   bellOff: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /><path d="M4 4l16 16" /></>,
+  // A computer mouse, with a strike through it for off (mouseOff)
+  mouse: <><rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v3.5" /></>,
+  mouseOff: <><rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v3.5M4 4l16 16" /></>,
   // A push pin
   pin: <path d="M8.5 3h7M10 3v6l-3.5 4.5h11L14 9V3M12 13.5V21" />,
   trash: <><path d="M4.5 7h15M9.5 7V4.5h5V7" /><path d="M6.5 7l1 13h9l1-13" /><path d="M10.5 11v5.5M13.5 11v5.5" /></>,

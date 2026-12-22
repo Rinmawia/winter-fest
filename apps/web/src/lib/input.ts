@@ -5,7 +5,7 @@ import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, se
 import { droneSnapshot, drone, stopDrone, toggleRecording } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { LENS_RANGE, cam, input } from './runtime.ts'
-import { get, set, uiBusy } from './store.ts'
+import { get, set, toggleMouseLook, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
 
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'])
@@ -41,7 +41,7 @@ const EDGE = { band: 0.07, speed: 2, wait: 0.25 }
 /** The free mouse steers the view, except while something is open that needs it. A match captures the mouse instead. */
 const mouseLooks = () => {
   const s = get()
-  return !uiBusy() && !cam.booth && !inMatch(s) && (!s.phone || s.phone === 'camera') && !s.bag && !s.emotes && !typing(document.activeElement)
+  return s.mouseLook && !uiBusy() && !cam.booth && !inMatch(s) && (!s.phone || s.phone === 'camera') && !s.bag && !s.emotes && !typing(document.activeElement)
 }
 
 /** Keyboard shortcuts, plus the mouse or a drag to look, wheel and pinch to zoom on the world itself. */
@@ -110,6 +110,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (e.code === 'KeyG') { if (!inMatch(s)) set({ emotes: !s.emotes }) }
       // X: arm mode on and off. A weapon takes the place of anything from the bag in hand
       else if (e.code === 'KeyX') { if (!inMatch(s)) toggleArms() }
+      else if (e.code === 'KeyU') { if (!inMatch(s)) toggleMouseLook() }
       else if (e.code === 'KeyR') reload()
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
@@ -175,7 +176,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       f.y = e.clientY
       travel += Math.hypot(dx, dy)
       // Holding the trigger keeps the aim as steady as before the press
-      if (e.pointerType === 'mouse' && aiming()) hover(dx, dy)
+      if (e.pointerType === 'mouse' && aiming() && get().mouseLook) hover(dx, dy)
       else if (fingers.size === 1) turn(dx * 0.005, dy * 0.004)
       else if (before) zoom(before / (spread() || before))
     }

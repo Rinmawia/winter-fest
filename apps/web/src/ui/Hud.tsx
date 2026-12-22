@@ -6,7 +6,7 @@ import { send } from '../lib/net.ts'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
-import { collect, get, set, setPopups, useStore } from '../lib/store.ts'
+import { collect, get, set, setPopups, useStore, toggleMouseLook } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
 import { unlockStream } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
@@ -99,6 +99,7 @@ export function Hud() {
   const daily = useStore((s) => s.daily)
   const emotes = useStore((s) => s.emotes)
   const roster = useStore((s) => s.roster)
+  const mouseLook = useStore((s) => s.mouseLook)
   const owned = useStore((s) => s.owned)
   const setEmotes = (v: boolean) => set({ emotes: v })
   const war = useStore(inMatch)
@@ -117,6 +118,8 @@ export function Hud() {
             <Fps />
             {!touch && !war && <button className="icon-btn" data-tour="bag" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
             {!touch && !war && <button className="icon-btn" data-tour="emotes" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
+            {/* A mouse click gives the keyboard back at once, so Space jumps instead of pressing this again */}
+            {!touch && !war && <button className="icon-btn" aria-label="Mouse look" title={mouseLook ? 'Mouse look on (U)' : 'Mouse look off (U)'} aria-pressed={mouseLook} onClick={(e) => { toggleMouseLook(); if (e.detail) e.currentTarget.blur() }}><Icon n={mouseLook ? 'mouse' : 'mouseOff'} /><kbd className="k">U</kbd></button>}
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             {touch && <button className="icon-btn" aria-label={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} title={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} aria-pressed={chatOverlay} onClick={() => set({ chatOverlay: !chatOverlay })}><Icon n="chat" /></button>}
             {touch && <button className="icon-btn" aria-label={popups ? 'Turn off pop-up notifications' : 'Turn on pop-up notifications'} title={popups ? 'Pop-ups on' : 'Pop-ups off'} aria-pressed={popups} onClick={() => setPopups(!popups)}><Icon n={popups ? 'bell' : 'bellOff'} /></button>}
