@@ -455,6 +455,8 @@ function Pick<T extends string>({ label, all, now, pick, name, tour }: { label: 
 function Settings() {
   const volume = useStore((s) => s.volume)
   const stageVolume = useStore((s) => s.stageVolume)
+  const mouseSpeed = useStore((s) => s.mouseSpeed)
+  const touch = useStore((s) => s.touch)
   const level = useStore((s) => s.level)
   const quality = useStore((s) => s.quality)
   const ui = useStore((s) => s.ui)
@@ -482,6 +484,9 @@ function Settings() {
         <label className="field"><span>Stage sound {stageVolume}%</span>
           <input type="range" min={0} max={100} value={stageVolume} onChange={(e) => { const v = Number(e.target.value); set({ stageVolume: v }); setStageVolume(v); saveLocal('stageVolume', v) }} />
         </label>
+        {!touch && <label className="field"><span>Mouse sensitivity {mouseSpeed}%</span>
+          <input type="range" min={20} max={300} step={10} value={mouseSpeed} onChange={(e) => { const v = Number(e.target.value); set({ mouseSpeed: v }); saveLocal('mouseSpeed', v) }} />
+        </label>}
         <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui2', v) }} name={(v) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))} />
         <Pick label="Graphics" tour="graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
         <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Simple shapes and lighting, no haze, and fewer people in full detail.' : 'Auto picks this for you.'}</p>

@@ -160,7 +160,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     }
     // Where the free mouse is, and whether it is over the world rather than a button. Null when it is off the page.
     let mouse: { x: number; y: number; world: boolean } | null = null
-    const hover = (dx: number, dy: number) => turn((dx / innerWidth) * HOVER.yaw, (dy / innerHeight) * HOVER.pitch)
+    const hover = (dx: number, dy: number) => { const k = get().mouseSpeed / 100; turn((dx / innerWidth) * HOVER.yaw * k, (dy / innerHeight) * HOVER.pitch * k) }
     const pm = (e: PointerEvent) => {
       const f = fingers.get(e.pointerId)
       const was = mouse
@@ -192,7 +192,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       const band = innerWidth * EDGE.band
       const deep = Math.max(0, 1 - mouse.x / band) - Math.max(0, 1 - (innerWidth - mouse.x) / band)
       rested = deep ? rested + dt : 0
-      if (rested > EDGE.wait) turn(-Math.sign(deep) * Math.min(1, Math.abs(deep)) * EDGE.speed * dt, 0)
+      if (rested > EDGE.wait) turn(-Math.sign(deep) * Math.min(1, Math.abs(deep)) * EDGE.speed * (get().mouseSpeed / 100) * dt, 0)
     }
     raf = requestAnimationFrame(edge)
     const away = () => { mouse = null }
@@ -211,7 +211,8 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     }
     // With the mouse captured, its movement turns the view
     const look = (e: MouseEvent) => {
-      if (document.pointerLockElement === el) turn(e.movementX * 0.0022, e.movementY * 0.0018)
+      const k = get().mouseSpeed / 100
+      if (document.pointerLockElement === el) turn(e.movementX * 0.0022 * k, e.movementY * 0.0018 * k)
     }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
