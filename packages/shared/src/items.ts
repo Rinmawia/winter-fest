@@ -43,6 +43,8 @@ export const ITEMS = {
   pulau: { name: 'Pulau', use: 'Eat', hint: 'Fragrant rice cooked with spices.' },
   chowSaTuiLeih: { name: 'Chow sa tui leih', use: 'Eat', hint: 'Noodles with meat in a hot soup.' },
   riceBeer: { name: 'Rice beer', use: 'Sip', hint: 'Home-brewed from rice, the old way.' },
+  zozial: { name: 'Zozial', use: 'Smoke', hint: 'A Mizo hand-rolled cigarette. Not in the pit, please.' },
+  kuhva: { name: 'Kuhva', use: 'Chew', hint: 'Betel nut wrapped in a leaf, chewed after a meal.' },
   chawKan: { name: 'Chaw kan', use: 'Eat', hint: 'Fried rice.' },
   vawksaRep: { name: 'Vawksa rep', use: 'Eat', hint: 'Smoked pork, dark and smoky.' },
   bawngsaRep: { name: 'Bawngsa rep', use: 'Eat', hint: 'Smoked beef, slow dried over the fire.' },
@@ -177,6 +179,8 @@ export const STOCK = {
   pulau: { price: 15, fuse: 0, burn: 0, odds: 0 },
   chowSaTuiLeih: { price: 15, fuse: 0, burn: 0, odds: 0 },
   riceBeer: { price: 15, fuse: 0, burn: 0, odds: 0.2 },
+  zozial: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  kuhva: { price: 5, fuse: 0, burn: 0, odds: 0 },
   chawKan: { price: 15, fuse: 0, burn: 0, odds: 0 },
   vawksaRep: { price: 20, fuse: 0, burn: 0, odds: 0 },
   bawngsaRep: { price: 20, fuse: 0, burn: 0, odds: 0 },
@@ -197,7 +201,7 @@ export const PLANTED: StockItem[] = ['fountain', 'bomb']
  * drinking one uses it up, and one can be handed to a friend. `kind` is the dish it comes in, `c` the food
  * and `d` the dish, for the hand model and the icon.
  */
-export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf'
+export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew'
 export const FOODS = {
   chhangban: { kind: 'leaf', c: '#f4efe0', d: '#4f8f3a' },
   thingpui: { kind: 'cup', c: '#b5703a', d: '#f4f2ec' },
@@ -207,6 +211,8 @@ export const FOODS = {
   pulau: { kind: 'plate', c: '#f2d27a', d: '#f4f2ec' },
   chowSaTuiLeih: { kind: 'bowl', c: '#e9c46a', d: '#2c6fa8' },
   riceBeer: { kind: 'glass', c: '#efe6c8', d: '#a8743a' },
+  zozial: { kind: 'smoke', c: '#f2ead8', d: '#ff7a2a' },
+  kuhva: { kind: 'chew', c: '#b5562a', d: '#3f8a2e' },
   chawKan: { kind: 'plate', c: '#e9c46a', d: '#f4f2ec' },
   vawksaRep: { kind: 'plate', c: '#5a2c1a', d: '#d8d2c4' },
   bawngsaRep: { kind: 'plate', c: '#4a2418', d: '#f4f2ec' },
@@ -218,4 +224,6 @@ export const FOODS = {
 } as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
 export type FoodItem = keyof typeof FOODS
 export const FOOD_ITEMS = Object.keys(FOODS) as FoodItem[]
+/** Smoked, so not allowed in the stage pit. */
+export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)

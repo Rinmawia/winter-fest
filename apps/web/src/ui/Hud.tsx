@@ -21,7 +21,7 @@ import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
-  return <div className="toasts" role="status">{toasts.map((t) => <p key={t.key}>{t.text}</p>)}</div>
+  return <div className="toasts" role="status">{toasts.map((t) => <p key={t.key} className={t.quiet ? 'quiet' : undefined}>{t.text}</p>)}</div>
 }
 
 /** A tap outside the bag, the players list or the emotes puts them away. Their own buttons still toggle them. */

@@ -150,8 +150,9 @@ if (own.welcome.account) {
   const ads = (await own.wait('biz', (m) => !!m.ads?.some((x) => x.text === 'Shawls tonight'))).ads!
   assert.equal(ads.find((x) => x.text === 'Shawls tonight')!.n, 8)
   ok('one account runs two stalls, each with its own decorations and ads')
-  const note = await own.wait('notice', (m) => /stall 9 ad is/.test(m.text), 45_000)
-  assert.match(note.text, /Shown 1 time so far/)
+  const note = await own.wait('notice', (m) => /Stall 9 ad on/.test(m.text), 45_000)
+  assert.match(note.text, /shown 1×/)
+  assert.equal(note.quiet, true)
   ok(`stall owners hear each time their ad comes on: "${note.text}"`)
 }
 own.ws.close()

@@ -181,7 +181,7 @@ interface State {
   following: string | null
   prompt: Prompt | null
   zone: Zone
-  toasts: { key: number; text: string }[]
+  toasts: { key: number; text: string; quiet?: boolean }[]
   /** Gel on your own screen. */
   splats: { key: number; x: number; y: number; size: number; color: string }[]
   volume: number
@@ -264,10 +264,10 @@ export interface Reveal { id: number; kind: 'gift' | 'spin' | 'booth'; key?: str
 export const reveal = (r: Omit<Reveal, 'id'>) => set({ reveals: [...get().reveals, { ...r, id: nextKey() }].slice(-4) })
 export const nextKey = () => ++key
 
-export function toast(text: string) {
+export function toast(text: string, quiet = false) {
   const k = nextKey()
-  set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), { key: k, text }].slice(-3) }))
-  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.key !== k) })), 4200)
+  set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text), { key: k, text, quiet }].slice(-3) }))
+  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.key !== k) })), quiet ? 2400 : 4200)
 }
 /** A toast about something someone else did, skipped while pop-ups are off. */
 export function notify(text: string) {

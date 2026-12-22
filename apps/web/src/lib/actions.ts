@@ -1,4 +1,4 @@
-import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood } from '@winter-fest/shared'
+import { ARENA, Anim, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, SMOKES } from '@winter-fest/shared'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
@@ -359,6 +359,7 @@ export function useHeld() {
   if (isPlanted(item)) return plant(item)
   // Thingpui Dawr food: one bite or sip uses it up, so not while the last one is still going down
   if (isFood(item)) {
+    if (SMOKES.includes(item) && get().zone === 'pit') return toast('🚭 No smoking zone. Step out of the pit to smoke.')
     if (performance.now() < lastBite + 2400) return
     lastBite = performance.now()
     playEmote(Anim.sip, 2400)

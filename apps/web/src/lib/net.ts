@@ -473,7 +473,7 @@ function handle(m: ServerMsg) {
       set({ stage: m.stage })
       return
     case 'notice':
-      toast(m.text)
+      toast(m.text, m.quiet)
       return
     case 'biz':
       return gotBiz(m)

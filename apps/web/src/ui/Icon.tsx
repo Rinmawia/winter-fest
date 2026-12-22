@@ -74,6 +74,8 @@ const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string }): Rea
     case 'glass': return <><path d="M7 4h10l-1 16H8z" fill={d} /><path d="M7.3 8h9.4M7.8 16h8.4" stroke="#6b4426" strokeWidth="1.4" /><ellipse cx="12" cy="4.6" rx="4.8" ry="1.2" fill={c} /></>
     case 'bowl': return <><ellipse cx="12" cy="11" rx="8.5" ry="3" fill={c} /><path d="M3.5 11h17a8.5 8 0 0 1-17 0z" fill={d} /><rect x="9" y="18" width="6" height="2" rx="1" fill={d} /></>
     case 'plate': return <><ellipse cx="12" cy="15" rx="10" ry="4" fill={d} /><ellipse cx="12" cy="12.5" rx="6.5" ry="3.5" fill={c} /></>
+    case 'smoke': return <><rect x="3" y="13" width="15" height="3.2" rx="1.2" fill={c} /><rect x="17" y="13" width="3.5" height="3.2" rx="1" fill={d} /><path d="M19 11c0-2 2-2 2-4.5M16.5 10.5c0-1.5 1.5-1.5 1.5-3.5" stroke="#cfd8e0" strokeWidth="1.2" fill="none" /></>
+    case 'chew': return <><path d="M4 14c2-6 14-6 16 0-3 5-13 5-16 0z" fill={d} /><path d="M12 9v9" stroke="#2a5e1f" strokeWidth="1" /><circle cx="12" cy="12.5" r="2.6" fill={c} /></>
     case 'leaf': return <><path d="M3 14l9-7 9 7-9 6z" fill={d} /><path d="M7 11.5h10" stroke="#c9a46a" strokeWidth="1.6" /><path d="M12 7v13" stroke="#3a6b2a" strokeWidth="1" /></>
   }
 }

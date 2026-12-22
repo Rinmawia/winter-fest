@@ -247,7 +247,7 @@ export class Biz {
       const row = this.h.sql<{ uid: string; shows: number }>`UPDATE ads SET shows = shows + 1 WHERE id = ${a.id} RETURNING uid, shows`[0]
       if (!row) continue
       a.shows = row.shows
-      this.h.sendAll(row.uid, { t: 'notice', text: `Your stall ${a.n + 1} ad is ${where[k]} now. Shown ${row.shows.toLocaleString('en-IN')} ${row.shows === 1 ? 'time' : 'times'} so far.` })
+      this.h.sendAll(row.uid, { t: 'notice', quiet: true, text: `Stall ${a.n + 1} ad on ${where[k].replace(/^on (the )?/, '')} · shown ${row.shows.toLocaleString('en-IN')}×` })
     }
   }
   /** After the stall list was read again: decorations and ads follow stalls that moved or closed. */

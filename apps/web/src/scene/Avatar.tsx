@@ -592,6 +592,8 @@ function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
     case 'glass': return <><Cyl s={[0.11, 0.26, 0.11]} at={[0, 0.12, 0]} c={d} />{[0.04, 0.2].map((y) => <Cyl key={y} s={[0.115, 0.02, 0.115]} at={[0, y, 0]} c="#6b4426" />)}<Cyl s={[0.095, 0.01, 0.095]} at={[0, 0.25, 0]} c={c} /></>
     case 'bowl': return <><Cyl s={[0.24, 0.1, 0.24]} at={[0, 0.05, 0]} c={d} /><Ball s={[0.21, 0.07, 0.21]} at={[0, 0.1, 0]} c={c} /></>
     case 'plate': return <><Cyl s={[0.32, 0.025, 0.32]} at={[0, 0.02, 0]} c={d} /><Ball s={[0.22, 0.06, 0.18]} at={[0, 0.05, 0]} c={c} /></>
+    case 'smoke': return <><Cyl s={[0.018, 0.16, 0.018]} at={[0, 0.08, 0]} rotation-z={Math.PI / 2} c={c} /><Cyl s={[0.02, 0.02, 0.02]} at={[0.085, 0.08, 0]} rotation-z={Math.PI / 2} c={d} /></>
+    case 'chew': return <><Ball s={[0.09, 0.07, 0.09]} at={[0, 0.04, 0]} c={d} /><Ball s={[0.04, 0.03, 0.04]} at={[0, 0.08, 0]} c={c} /></>
     case 'leaf': return <><Box s={[0.2, 0.09, 0.13]} at={[0, 0.05, 0]} c={d} /><Box s={[0.205, 0.02, 0.135]} at={[0, 0.05, 0]} c="#c9a46a" /><Box s={[0.12, 0.02, 0.08]} at={[0, 0.1, 0]} c={c} /></>
   }
 }

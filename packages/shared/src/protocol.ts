@@ -334,7 +334,8 @@ export type ServerMsg =
   | { t: 'passOut'; id: string; ms: number; by?: string }
   /** Fireworks lying around the fest, to pick up. */
   | { t: 'fireworkSpots'; spots: FireworkSpot[] }
-  | { t: 'notice'; text: string }
+  /** `quiet`: a small, short note, for things that happen often (like your ad coming on). */
+  | { t: 'notice'; text: string; quiet?: boolean }
   /** The richest players here, [player id, coins], richest first, at most RICH_MAX. For the player list. */
   | { t: 'rich'; list: [string, number][] }
   | BizMsg
