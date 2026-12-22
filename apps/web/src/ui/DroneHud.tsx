@@ -38,7 +38,7 @@ export function DroneHud() {
         <button className="btn" aria-pressed={fast} onClick={speed}>{fast ? `Fast, ${DRONE.fast} m/s` : `Slow, ${DRONE.slow} m/s`}</button>
         <button className="btn primary" onClick={stopDrone}><Icon n="close" size={18} />Land{!touch && <kbd>Esc</kbd>}</button>
       </div>
-      {!touch && <p className="drone-help">WASD to fly · drag to look · Space or E up · Q or C down · hold Shift for speed</p>}
+      {!touch && <p className="drone-help">WASD to fly · mouse to look · Space or E up · Q or C down · hold Shift for speed</p>}
       {touch && (
         <>
           <MoveStick />

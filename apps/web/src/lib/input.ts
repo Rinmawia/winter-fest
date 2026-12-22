@@ -33,7 +33,18 @@ export const zoom = (f: number) => {
   else cam.dist = Math.max(2, Math.min(16, cam.dist * f))
 }
 
-/** Keyboard shortcuts, plus drag to look, wheel and pinch to zoom on the world itself. */
+/** Moving the mouse across the whole window turns the view this far round, and this far up or down (radians). */
+const HOVER = { yaw: Math.PI, pitch: 1.6 }
+/** The view keeps turning while the mouse rests this near the left or right side (share of the width), up to this fast (radians a second).
+ * It waits a moment (seconds) first, so passing the side on the way to a button does not spin you round. */
+const EDGE = { band: 0.07, speed: 2, wait: 0.25 }
+/** The free mouse steers the view, except while something is open that needs it. A match captures the mouse instead. */
+const mouseLooks = () => {
+  const s = get()
+  return !uiBusy() && !cam.booth && !inMatch(s) && (!s.phone || s.phone === 'camera') && !s.bag && !s.emotes && !typing(document.activeElement)
+}
+
+/** Keyboard shortcuts, plus the mouse or a drag to look, wheel and pinch to zoom on the world itself. */
 export function useControls(surface: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -97,14 +108,14 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (e.code === 'KeyK') set({ phone: s.phone === 'contacts' ? null : 'contacts', bag: false })
       else if (e.code === 'KeyO') openOutfits()
       else if (e.code === 'KeyG') { if (!inMatch(s)) set({ emotes: !s.emotes }) }
-      // X: arm mode on and off. Something from the bag in hand goes away first
-      else if (e.code === 'KeyX') { if (s.hold && !s.armed) equip(s.hold); else if (!inMatch(s)) toggleArms() }
+      // X: arm mode on and off. A weapon takes the place of anything from the bag in hand
+      else if (e.code === 'KeyX') { if (!inMatch(s)) toggleArms() }
       else if (e.code === 'KeyR') reload()
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
-      // In a match 1 and 2 are the primary and the melee weapon; otherwise they are the bag's first nine
-      else if (inMatch(s) && (e.code === 'Digit1' || e.code === 'Digit2')) armWith(e.code === 'Digit1' ? 'primary' : 'secondary')
-      else if (/^Digit[1-9]$/.test(e.code) && !inMatch(s)) {
+      // In arm mode (always, in a match) 1 and 2 are the primary and the melee weapon; otherwise they are the bag's first nine
+      else if ((s.armed || inMatch(s)) && (e.code === 'Digit1' || e.code === 'Digit2')) armWith(e.code === 'Digit1' ? 'primary' : 'secondary')
+      else if (/^Digit[1-9]$/.test(e.code) && !s.armed && !inMatch(s)) {
         const item = s.items.filter((i) => !isWeapon(i))[Number(e.code[5]) - 1]
         if (item) equip(item)
       }
@@ -146,18 +157,44 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       if (e.pointerType === 'mouse') pull()
       else press = window.setTimeout(() => travel < 12 && pull(), 220)
     }
+    // Where the free mouse is, and whether it is over the world rather than a button. Null when it is off the page.
+    let mouse: { x: number; y: number; world: boolean } | null = null
+    const hover = (dx: number, dy: number) => turn((dx / innerWidth) * HOVER.yaw, (dy / innerHeight) * HOVER.pitch)
     const pm = (e: PointerEvent) => {
       const f = fingers.get(e.pointerId)
-      if (!f) return
+      const was = mouse
+      if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY, world: el.contains(e.target as Node) }
+      if (!f) {
+        if (was && mouse?.world && e.pointerType === 'mouse' && mouseLooks()) hover(mouse.x - was.x, mouse.y - was.y)
+        return
+      }
       const before = spread()
       const dx = e.clientX - f.x
       const dy = e.clientY - f.y
       f.x = e.clientX
       f.y = e.clientY
       travel += Math.hypot(dx, dy)
-      if (fingers.size === 1) turn(dx * 0.005, dy * 0.004)
+      // Holding the trigger keeps the aim as steady as before the press
+      if (e.pointerType === 'mouse' && aiming()) hover(dx, dy)
+      else if (fingers.size === 1) turn(dx * 0.005, dy * 0.004)
       else if (before) zoom(before / (spread() || before))
     }
+    // At the side of the window the mouse can go no further, so the view turns on by itself
+    let raf = 0
+    let last = performance.now()
+    let rested = 0
+    const edge = (now: number) => {
+      raf = requestAnimationFrame(edge)
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      if (!mouse?.world || !document.hasFocus() || !mouseLooks()) return void (rested = 0)
+      const band = innerWidth * EDGE.band
+      const deep = Math.max(0, 1 - mouse.x / band) - Math.max(0, 1 - (innerWidth - mouse.x) / band)
+      rested = deep ? rested + dt : 0
+      if (rested > EDGE.wait) turn(-Math.sign(deep) * Math.min(1, Math.abs(deep)) * EDGE.speed * dt, 0)
+    }
+    raf = requestAnimationFrame(edge)
+    const away = () => { mouse = null }
     const spread = () => {
       const [a, b] = [...fingers.values()]
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
@@ -185,6 +222,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     addEventListener('pointerup', pu)
     addEventListener('pointercancel', pu)
     addEventListener('mousemove', look)
+    document.documentElement.addEventListener('mouseleave', away)
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('contextmenu', menu)
     return () => {
@@ -196,6 +234,8 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       removeEventListener('pointerup', pu)
       removeEventListener('pointercancel', pu)
       removeEventListener('mousemove', look)
+      document.documentElement.removeEventListener('mouseleave', away)
+      cancelAnimationFrame(raf)
       el.removeEventListener('wheel', wheel)
       el.removeEventListener('contextmenu', menu)
       clearTimeout(press)

@@ -12,7 +12,7 @@ type Step = { topic: string; target?: string; title: string; text: (touch: boole
 const TAP = (touch: boolean) => (touch ? 'Tap' : 'Click')
 const STEPS: Step[] = [
   { topic: 'hi', title: 'Welcome to Winter Fest', text: () => 'Here is a quick look at the buttons. It takes less than a minute.' },
-  { topic: 'move', title: 'Walking around', text: (t) => (t ? 'Move with the stick on the left and drag anywhere else to look around. The big round button jumps.' : 'Walk with WASD or the arrow keys, drag the mouse to look around, and press Space to jump.') },
+  { topic: 'move', title: 'Walking around', text: (t) => (t ? 'Move with the stick on the left and drag anywhere else to look around. The big round button jumps.' : 'Walk with WASD or the arrow keys, move the mouse to look around (at the side of the screen the view keeps turning), and press Space to jump.') },
   { topic: 'phone', target: 'phone', title: 'Your phone', before: () => set({ phone: null, bag: false, emotes: false }), text: (t) => `${TAP(t)} here to open your phone. Every app lives in it: map, camera, snaps, messages and more.` },
   { topic: 'phone', target: 'Settings', title: 'Settings', before: () => set({ phone: 'home' }), text: () => 'This is your settings: sound, name tags, the size of buttons and text, and graphics.' },
   { topic: 'phone', target: 'graphics', title: 'Graphics', before: () => set({ phone: 'settings' }), text: () => 'You can change graphics here. Auto picks what suits this device. Go lower if things feel choppy.' },
