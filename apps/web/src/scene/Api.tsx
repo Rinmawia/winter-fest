@@ -7,18 +7,18 @@ import { useStore } from '../lib/store.ts'
 import { BODY } from './body.ts'
 import { OPEN, SHUT, faceOf } from './face.ts'
 import { Label } from './Players.tsx'
-import { Bake, Ball, Box, Cone, Cyl, Sign, bakedMat } from './prims.tsx'
+import { Bake, Ball, Box, Cone, Cyl, Sign, bakedMat, primOf } from './prims.tsx'
 import { JOINT, dressed } from './wardrobe.ts'
 
 /**
- * Api by the gate, from the photo and video Rin sent: rose bucket hat, checked red shirt, mustard skirt
+ * Api by the gate, from the photo and video Rin sent: rose bucket hat with a pale cord, checked red shirt, mustard skirt
  * and patterned leggings, on her blue chair with her crutch beside it. She fills a cone with two scoops,
  * holds it out, and starts the next one. She has her own knees, which the players' figure lacks, so only
  * the upper half of that figure is used here.
  */
 const LOOK = sanitizeLook({
-  skin: SKINS[3], head: 'round', tall: 8, wide: 11, headSize: 10, feet: 10, face: 'blush', brows: 'soft', eyes: 'smile', lips: 'smile', hair: 'bun', beard: 'none', top: 'flannel', outer: 'none', bottom: 'slim', legs: 'none', shoes: 'loafer',
-  hat: 'bucket', glasses: 'none', neck: 'none', ears: 'none', bag: 'none', back: 'none', colors: { hair: HAIR_COLORS[6], top: TINTS[14], bottom: TINTS[7], shoes: TINTS[6], hat: TINTS[15] },
+  skin: SKINS[3], head: 'round', tall: 8, wide: 11, headSize: 10, feet: 10, face: 'blush', brows: 'soft', eyes: 'smile', lips: 'smile', hair: 'buzz', beard: 'none', top: 'flannel', outer: 'none', bottom: 'slim', legs: 'none', shoes: 'loafer',
+  hat: 'none', glasses: 'none', neck: 'none', ears: 'none', bag: 'none', back: 'none', colors: { hair: HAIR_COLORS[6], top: TINTS[14], bottom: TINTS[7], shoes: TINTS[6] },
 })
 const SCALE = 0.95
 const CHAIR = '#1f5fd6'
@@ -46,7 +46,7 @@ const CONE_AT: P3 = [0.17, 0.8, 0.56]
 const LEFT: [number, P3][] = [[0, CONE_AT], [7, CONE_AT], [7.6, [0.24, 0.98, 0.62]], [8.7, [0.24, 0.98, 0.62]], [9.1, [0.3, 0.62, 0.42]], [ROUND, CONE_AT]]
 /** Leaning into the tub, and the head: down at the work, up at whoever is buying. */
 const LEAN: [number, number][] = [[0, 0.24], [0.5, 0.46], [2.2, 0.46], [2.8, 0.28], [3.6, 0.28], [4.1, 0.46], [5.6, 0.46], [6.2, 0.28], [7, 0.24], [7.6, 0.12], [8.7, 0.12], [ROUND, 0.24]]
-const NOD: [number, number][] = [[0, 0.1], [0.5, 0.18], [2.8, 0.14], [7, 0.14], [7.6, -0.2], [8.7, -0.2], [ROUND, 0.1]]
+const NOD: [number, number][] = [[0, -0.08], [0.5, -0.14], [2.8, -0.08], [7, -0.08], [7.6, -0.18], [8.7, -0.18], [ROUND, -0.08]]
 
 const smooth = (x: number) => x * x * (3 - 2 * x)
 /** Which two keys `t` is between, and how far along. */
@@ -71,6 +71,32 @@ function aim(arm: THREE.Object3D, side: number, to: THREE.Vector3, lean: number,
   arm.rotation.set(Math.atan2(-to.z, -to.y), 0, Math.asin(to.x))
   arm.scale.y = Math.max(0.85, Math.min(1.25, d / len))
 }
+
+/**
+ * Her own bucket hat, turned in one piece so the brim grows out of the crown: a soft rounded crown and a
+ * wide brim that slopes down all round. In the head's frame, a little wider than deep, like the head.
+ */
+const HAT = '#d8415c'
+const turned = (points: [number, number][]) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 36)
+const Crown = primOf(turned([[0.272, 0.325], [0.268, 0.37], [0.258, 0.43], [0.242, 0.485], [0.215, 0.522], [0.17, 0.543], [0.09, 0.553], [0, 0.555]]))
+const Brim = primOf(turned([[0.262, 0.33], [0.272, 0.326], [0.315, 0.302], [0.355, 0.276], [0.385, 0.253], [0.389, 0.246], [0.383, 0.242], [0.35, 0.264], [0.31, 0.29], [0.262, 0.316]]))
+const Cord = primOf(new THREE.TorusGeometry(1, 0.03, 6, 36).rotateX(Math.PI / 2))
+const hatAndHair = (
+  <>
+    <group rotation-x={-0.24} position={[0, 0.05, 0.045]} scale={[0.96, 0.9, 0.93]}>
+      <Crown s={[1, 1, 1]} c={HAT} />
+      <Brim s={[1, 1, 1]} c="#cc3a54" />
+      {/* The pale cord round the crown, tied at the side, and two rows of stitches in the brim */}
+      <Cord s={[0.274, 0.3, 0.274]} at={[0, 0.345, 0]} c="#f3d3d6" />
+      <Ball s={[0.035, 0.03, 0.035]} at={[0.2, 0.345, 0.19]} c="#f3d3d6" />
+      <Cord s={[0.318, 0.08, 0.318]} at={[0, 0.303, 0]} c="#b02e47" />
+      <Cord s={[0.356, 0.08, 0.356]} at={[0, 0.278, 0]} c="#b02e47" />
+    </group>
+    {/* Silver hair, gathered low at the back */}
+    <Ball s={[0.42, 0.26, 0.2]} at={[0, 0.2, -0.155]} c="#c9ccd6" />
+    <Ball s={[0.17, 0.15, 0.13]} at={[0, 0.11, -0.25]} c="#bcc0cb" />
+  </>
+)
 
 /** The pale and dark lines of her checked shirt, round a sleeve. */
 const sleeveChecks = [0.07, 0.17, 0.27, 0.37].map((y, i) => <Cyl key={y} s={[0.158 - i * 0.012, 0.014, 0.158 - i * 0.012]} at={[0, -y, 0]} c={i % 2 ? '#5a1420' : '#f0dcdc'} />)
@@ -230,6 +256,7 @@ export function Api() {
         </group>
         <group ref={head} position={[0, JOINT.neck - JOINT.hip, 0]} scale={BODY.head}>
           {limb('head')}
+          <Bake k="hat">{hatAndHair}</Bake>
           <mesh ref={face} geometry={OPEN[LOOK.head]} material={faceOf(LOOK)} />
         </group>
       </group>
