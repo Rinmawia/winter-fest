@@ -254,3 +254,38 @@ export function StockShop({ item }: { item: StockItem }) {
     </li>
   )
 }
+
+/**
+ * Phones in a match: the weapons you carry in a column on the right edge. Tap one to hold it; the gun
+ * shows what is left in its magazine and fills up while it reloads.
+ */
+export function GunDock() {
+  const on = useStore((s) => inMatch(s) && !s.war.out.includes(s.myId) && !s.phone)
+  const l = useLoadout()
+  const slot = useStore((s) => s.slot)
+  const ammo = useStore((s) => ammoLeft(l.primary, s))
+  const full = useStore((s) => magFull(l.primary, s))
+  const r = useStore((s) => s.reload)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!r) return
+    const t = setInterval(() => tick((n) => n + 1), 60)
+    return () => clearInterval(t)
+  }, [r])
+  if (!on) return null
+  const k = r ? Math.min(1, (performance.now() - r.at) / (r.until - r.at)) : 0
+  const low = ammo <= Math.ceil(full / 4)
+  return (
+    <nav className="gun-dock" aria-label="Weapons">
+      <button aria-pressed={slot === 'primary'} aria-label={`${ITEMS[l.primary].name}, ${ammo} of ${full}`} onClick={() => { if (slot !== 'primary') armWith('primary') }}>
+        <ItemIcon item={l.primary} size={34} />
+        <span className={low ? 'ammo low' : 'ammo'}>{r ? '…' : ammo}</span>
+        {r && <i className="fill"><u style={{ height: `${k * 100}%` }} /></i>}
+      </button>
+      <button aria-pressed={slot === 'secondary'} aria-label={ITEMS[l.secondary].name} onClick={() => { if (slot !== 'secondary') armWith('secondary') }}>
+        <ItemIcon item={l.secondary} size={34} />
+        <span className="ammo">{ITEMS[l.secondary].name.split(' ').pop()}</span>
+      </button>
+    </nav>
+  )
+}

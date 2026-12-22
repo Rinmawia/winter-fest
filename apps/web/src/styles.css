@@ -1338,3 +1338,14 @@ li .pin-it:hover { opacity: 1; }
 .age-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.4; opacity: .8; text-align: center; }
 .age-note b { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 6px; background: #e5383b; color: #fff; font-size: 10.5px; }
 .age-note a { color: inherit; text-decoration: underline; }
+/* Phones in a Gel Blaster match: the weapon dock down the right edge, the button cluster moved in beside it */
+.gun-dock { position: absolute; right: calc(6px + var(--r)); top: 50%; translate: 0 -62%; display: flex; flex-direction: column; gap: 8px; padding: 6px; border-radius: 20px; background: var(--panel); border: 1px solid var(--edge); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); zoom: var(--ui); }
+.gun-dock button { position: relative; width: 58px; height: 62px; display: grid; place-items: center; align-content: center; gap: 1px; border-radius: 14px; border: 1.5px solid transparent; color: inherit; overflow: hidden; }
+.gun-dock button[aria-pressed='true'] { border-color: #f0c24b; background: #f0c24b26; }
+.gun-dock .ammo { font-size: 11px; font-weight: 700; color: var(--dim); line-height: 1; font-variant-numeric: tabular-nums; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gun-dock button[aria-pressed='true'] .ammo { color: #fff; }
+.gun-dock .ammo.low { color: #ff7a6b; }
+.gun-dock .fill { position: absolute; left: 0; right: 0; bottom: 0; top: 0; pointer-events: none; display: flex; align-items: flex-end; }
+.gun-dock .fill u { display: block; width: 100%; background: #f0c24b33; }
+.hud:has(.gun-dock) .touch-buttons { right: calc(92px + var(--r)); }
+.hud:has(.gun-dock) .arms-bar.pill { display: none; }

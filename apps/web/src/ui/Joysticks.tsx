@@ -112,7 +112,7 @@ export function TouchControls() {
           <div className="slot s-chat"><button className="round small" data-tour="chat" aria-label="Chat" aria-pressed={typing} onClick={() => set({ typing: !typing, phone: null, bag: false, emotes: false })}><Icon n="chat" size={22} /></button></div>
           {/* In a match the bag and emotes step aside, and the gun swap takes the bag's place */}
           {/* In arm mode (always, in a match) the bag and emotes step aside for swap and reload */}
-          <div className="slot s-bag">{armed ? !phone && <SwapButton />
+          <div className="slot s-bag">{armed ? !phone && !war && <SwapButton />
             : <button className="round small" data-tour="bag" aria-label="Bag" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button>}</div>
           <div className="slot s-emotes">{armed ? !phone && <ReloadButton /> : !war && <button className="round small" data-tour="emotes" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button>}</div>
           <div className="slot s-arm">{!phone && <ArmButton />}</div>

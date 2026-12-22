@@ -17,7 +17,7 @@ import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { InvAsks } from './InvadersGame.tsx'
-import { ArmButton, ArmsBar } from './Arms.tsx'
+import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
 
 export function Toasts() {
   const toasts = useStore((s) => s.toasts)
@@ -136,6 +136,7 @@ export function Hud() {
       <Splats />
       <Crosshair />
       <ArmsHud />
+      {touch && <GunDock />}
       {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><ArmButton /><PhoneButton /></div>}
       {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
       {touch && !photo && <TouchChat />}
