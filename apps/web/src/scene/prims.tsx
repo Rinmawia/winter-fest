@@ -246,11 +246,27 @@ export const glowDot = (() => {
   g.fillRect(0, 0, 64, 64)
   return tex
 })()
-/** Word-wrap for the current font. */
-export function wrap(g: CanvasRenderingContext2D, text: string, max: number): string[] {
+/** Whole characters, so an emoji made of several parts is never cut in half. */
+const chars = (word: string) => (typeof Intl.Segmenter === 'function' ? Array.from(new Intl.Segmenter().segment(word), (s) => s.segment) : [...word])
+/** A word too long for one line, cut into pieces that each fit. */
+function pieces(g: CanvasRenderingContext2D, word: string, max: number): string[] {
+  if (g.measureText(word).width <= max) return [word]
+  const out: string[] = []
+  let part = ''
+  for (const c of chars(word)) {
+    if (part && g.measureText(part + c).width > max) {
+      out.push(part)
+      part = c
+    } else part += c
+  }
+  return [...out, part]
+}
+/** Word-wrap for the current font. `split` also breaks words longer than a line, like "hahahahaha…"; without it they run past `max`. */
+export function wrap(g: CanvasRenderingContext2D, text: string, max: number, split = false): string[] {
   const lines: string[] = []
   let line = ''
-  for (const word of text.split(' ')) {
+  const words = text.split(' ')
+  for (const word of split ? words.flatMap((w) => pieces(g, w, max)) : words) {
     const next = line ? `${line} ${word}` : word
     if (line && g.measureText(next).width > max) {
       lines.push(line)

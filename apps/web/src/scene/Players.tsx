@@ -339,16 +339,20 @@ function hideLabels() {
   labelsHidden = cam.booth
   labels.forEach((l) => { l.visible = !labelsHidden })
 }
+/** The longest ordinary message takes about seven lines. */
+const BUBBLE_LINES = 8
 /** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. */
 export function Label({ text, y, bubble, color, star, subtitle, badge }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string }) {
   const { tex, w, h, badgeH } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
     probe.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
-    const lines = bubble ? wrap(probe, text, 420).slice(0, 5) : [text]
+    const all = bubble ? wrap(probe, text, 420, true) : [text]
+    const lines = all.slice(0, BUBBLE_LINES)
+    if (all.length > lines.length) lines[lines.length - 1] += '…'
     const name = star ? `${text} ★` : text
     const badgeH = badge && !bubble ? 38 : 0
-    const w = Math.max(badgeH ? 150 : 0, Math.ceil(Math.max(...[...lines, name].map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20))
+    const w = Math.max(badgeH ? 150 : 0, Math.ceil(Math.max(...(bubble ? lines : [name]).map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20))
     const subH = subtitle ? 34 : 0
     const h = bubble ? lines.length * 42 + 22 : 40 + subH + badgeH
     const { g, tex } = makeCanvas(w, h)
@@ -397,7 +401,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
     return { tex, w, h, badgeH }
   }, [text, bubble, color, star, subtitle, badge])
   useEffect(() => () => tex.dispose(), [tex])
-  const k = bubble ? 0.0072 : 0.0058
+  const k = 0.0058
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
   return (
