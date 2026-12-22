@@ -65,4 +65,6 @@ export const GAMES = [
   { id: 'stack', name: 'Snow Stack', blurb: 'Drop each block square on the last.', maxPerSec: 8, color: '#5ff0b0' },
   { id: 'blocks', name: 'Block Blast', blurb: 'Drag blocks onto the grid. Fill a row or column to clear it. Combos score big.', maxPerSec: 150, color: '#ffb84d' },
 ] as const
+/** Games that send their score while they run, so the board moves with you and a lost connection costs little. */
+export const LIVE_SCORES: readonly GameId[] = ['blocks', 'invaders']
 export type GameId = (typeof GAMES)[number]['id']

@@ -79,11 +79,33 @@ assert.equal(crew(c), null)
 assert.deepEqual(crew(b)!.members, [b.id])
 ok('somebody who has gone quiet no longer holds up the crew')
 
-c.send({ t: 'gameStart', game: 'invaders' })
-await wait(1000)
-c.send({ t: 'score', game: 'invaders', score: 120, final: true })
-assert.ok((await a.wait('scores', (m) => m.game === 'invaders')).top.some((t) => t.name === 'Cy' && t.score === 120))
-ok('scores land on the board')
+const board = (score: number) => a.wait('scores', (m) => m.game === 'invaders' && m.top.some((t) => t.name === 'Cy' && t.score === score))
+const token = crypto.randomUUID()
+let cy = new TestPlayer('Cy', [0, 0, 40, 0, 0], token)
+await cy.ready
+cy.send({ t: 'gameStart', game: 'invaders' })
+cy.send({ t: 'score', game: 'invaders', score: 1e6 })
+await wait(1500)
+const best = a.welcome.scores.invaders[0]?.score ?? 0
+const room = 3.5 * 120
+const steps = best < room - 60 ? [best + 10, best + 20, best + 30] : null
+if (steps) {
+  cy.send({ t: 'score', game: 'invaders', score: steps[0] })
+  await board(steps[0])
+  cy.send({ t: 'score', game: 'invaders', score: steps[1] })
+  await board(steps[1])
+  cy.close()
+  await wait(400)
+  cy = new TestPlayer('Cy', [0, 0, 40, 0, 0], token)
+  await cy.ready
+  cy.send({ t: 'score', game: 'invaders', score: steps[2], final: true })
+  await board(steps[2])
+  cy.send({ t: 'score', game: 'invaders', score: steps[2] + 1 })
+  await wait(300)
+  assert.ok(!a.log.some((m) => m.t === 'scores' && m.top.some((t) => t.score > steps[2])))
+  ok('the board follows a run, also across a lost connection, and stops at the final score')
+} else console.log('skipped the board: start with a fresh .wrangler/state')
+cy.close()
 for (const p of all) p.close()
 console.log('\nall good')
 setTimeout(() => process.exit(0), 200)

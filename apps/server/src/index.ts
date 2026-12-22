@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -79,6 +79,8 @@ const LIMITS = {
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
+/** How long an arcade run waits for somebody who lost their connection. */
+const RUN_KEEP_MS = 10 * 60_000
 const FEST_PROMO_MS = 15 * 60_000
 /** Every 15 minutes the next one goes out. Ones with a `cam` send the stage cam there while they are up. */
 const FEST_PROMOS: { text: string; kind: AnnounceKind; cam?: CamSpot }[] = [
@@ -454,6 +456,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const p = this.players.get(id)
     if (!p) return
     this.players.delete(id)
+    this.keepRun(p)
     this.podLeave(id)
     this.crews.leave(id)
     this.byNumber[p.n] = undefined
@@ -1243,6 +1246,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, active: Date.now(), budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
+    this.backToRun(me)
     this.remember(me, items)
     if (firstJoin) this.book(uid, REWARDS.join, 'join', uid)
     this.timer ??= setInterval(() => this.tick(), TICK_MS)
@@ -1641,11 +1645,26 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.all({ t: 'announce', text, kind: 'game' })
     }
   }
+  /** Arcade runs of people whose connection dropped, by uid, so the score still counts when they are back. */
+  runs = new Map<string, { id: GameId; at: number; left: number }>()
+  keepRun(p: Player) {
+    if (p.bot || !p.game) return
+    const now = Date.now()
+    for (const [uid, r] of this.runs) if (now - r.left > RUN_KEEP_MS) this.runs.delete(uid)
+    this.runs.set(p.uid, { ...p.game, left: now })
+  }
+  backToRun(me: Player) {
+    const kept = this.runs.get(me.uid)
+    this.runs.delete(me.uid)
+    // The old connection may not have been seen to close yet
+    const run = kept && Date.now() - kept.left < RUN_KEEP_MS ? kept : [...this.players.values()].find((p) => p !== me && p.uid === me.uid && p.game)?.game
+    if (run) me.game = { id: run.id, at: run.at }
+  }
   score(me: Player, game: GameId, score: number, final = false) {
     const g = GAMES.find((x) => x.id === game)
     const run = me.game
     if (!g || !run || run.id !== game) return
-    if (game !== BLAST.game || final) me.game = undefined
+    if (final || !LIVE_SCORES.includes(game)) me.game = undefined
     if (!Number.isInteger(score) || score <= 0) return
     // The games run in the browser, so this is a sanity check on pace, not real anti-cheat.
     if (score > ((Date.now() - run.at) / 1000 + 2) * g.maxPerSec) return
@@ -1669,10 +1688,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       return
     }
-    const record = score > (this.top(game)[0]?.score ?? 0)
+    const mine = this.sql<{ score: number }>`SELECT score FROM scores WHERE game = ${game} AND uid = ${me.uid}`[0]
+    if (mine && score <= mine.score) return
+    const old = this.top(game)
+    const record = score > (old[0]?.score ?? 0)
     this.sql`INSERT INTO scores (game, uid, name, score, ts) VALUES (${game}, ${me.uid}, ${me.name}, ${score}, ${Date.now()})
       ON CONFLICT (game, uid) DO UPDATE SET score = excluded.score, name = excluded.name, ts = excluded.ts WHERE excluded.score > scores.score`
-    this.all({ t: 'scores', game, top: this.top(game) })
+    const top = this.top(game)
+    // Scores sent along the way mostly change nothing on the board
+    if (JSON.stringify(top) !== JSON.stringify(old)) this.all({ t: 'scores', game, top })
     // Once a day for each game, so inching up the board pays only once
     if (record && me.account) this.book(me.uid, REWARDS.record, 'record', `${me.uid}:${game}:${indiaDay(Date.now())}`)
   }

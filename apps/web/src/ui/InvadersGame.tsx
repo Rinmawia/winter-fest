@@ -53,6 +53,13 @@ function steer(c: HTMLCanvasElement, pad: InvPad) {
   }
 }
 
+/** The last word on a run. If the connection is down just then, it goes out once it is back. */
+function finalScore(score: number) {
+  const post = () => send({ t: 'score', game: 'invaders', score, final: true })
+  if (get().conn === 'online') return post()
+  const unsub = useStore.subscribe((s) => { if (s.conn === 'online') { unsub(); post() } })
+}
+
 /** Frost Invaders: alone, or in a crew with people you invite. */
 export function InvadersGame() {
   const top = useStore((s) => s.scores.invaders) ?? NO_SCORES
@@ -112,6 +119,8 @@ export function InvadersGame() {
     let last = performance.now()
     let shown = ''
     let sent = 0
+    let posted = 0
+    let postedAt = performance.now()
     const loop = (now: number) => {
       const dt = Math.min(0.04, (now - last) / 1000)
       last = now
@@ -122,6 +131,8 @@ export function InvadersGame() {
       if (key !== shown) { shown = key; setHud({ score: game.score, bombs: game.bombs, snacks: game.snacks, wave: game.wave }) }
       // Alone, a word now and then shows the server somebody is still here
       if (now - sent > (inCrew ? 100 : 30_000)) { sent = now; send({ t: 'inv', ...game.take() }) }
+      // The board follows along, so nothing is lost if the page closes
+      if (game.score > posted && now - postedAt > 3000 && get().conn === 'online') { posted = game.score; postedAt = now; send({ t: 'score', game: 'invaders', score: posted }) }
       if (on) raf = requestAnimationFrame(loop)
       else setSolo('over')
     }
@@ -131,7 +142,7 @@ export function InvadersGame() {
       letGo()
       unsub()
       crewNews.hear = null
-      send({ t: 'score', game: 'invaders', score: game.score, final: true })
+      finalScore(game.score)
       const n = Math.max(loadLocal('best_invaders', 0), game.score)
       saveLocal('best_invaders', n)
       setBest(n)
