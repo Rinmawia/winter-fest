@@ -4,7 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0c211c" />
+    <!-- Installed on a phone: opens without browser bars. iPhones read the apple- tags, everything else the manifest -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="application-name" content="Winter Fest" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Winter Fest" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Prices and codes are not phone numbers -->
+    <meta name="format-detection" content="telephone=no" />
+    <!-- Night from the first moment, so opening the app does not flash white -->
+    <style>html { background: #0c211c; color: #fff; color-scheme: dark; }</style>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230c211c'/><path d='M8 2l4 5h-2l3 4H9v3H7v-3H3l3-4H4z' fill='%23fff6bd'/></svg>" />
     <meta name="description" content="A live night concert you walk around in with friends, in your browser. Free to enter." />
     <title>Winter Fest</title>
