@@ -29,9 +29,10 @@ if (vv) {
 watchViewport()
 
 // No browser menus in the way: long-press and right-click menus, text selection, dragging pictures out,
-// and pinch zoom on iOS. Text boxes keep their own menus so copy and paste still work.
-const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"]')
-for (const kind of ['contextmenu', 'selectstart'] as const) document.addEventListener(kind, (e) => { if (!typing(e.target)) e.preventDefault() })
+// and pinch zoom on iOS. Text boxes keep their own menus so copy and paste still work,
+// and so does a photo that is there to be pressed and saved.
+const menus = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], [data-hold]')
+for (const kind of ['contextmenu', 'selectstart'] as const) document.addEventListener(kind, (e) => { if (!menus(e.target)) e.preventDefault() })
 // Only things we made draggable (the bag's reordering) can be dragged
 document.addEventListener('dragstart', (e) => { if (!(e.target instanceof Element && e.target.closest('[draggable="true"]'))) e.preventDefault() })
 for (const kind of ['gesturestart', 'gesturechange'] as const) document.addEventListener(kind, (e) => e.preventDefault())

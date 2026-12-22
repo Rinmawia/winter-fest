@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { capture, cam, me } from './runtime.ts'
+import { saveFile } from './save.ts'
 import { set, toast } from './store.ts'
 
 /**
@@ -44,16 +45,6 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
 }
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
-function download(blob: Blob, name: string) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.rel = 'noopener'
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
-}
 
 /** A still of the whole view, without any buttons, at photo size. */
 export async function droneSnapshot() {
@@ -62,8 +53,7 @@ export async function droneSnapshot() {
   const shot = capture.take(canvas.getBoundingClientRect())
   const blob = await new Promise<Blob | null>((r) => shot.toBlob(r, 'image/jpeg', 0.93))
   if (!blob) return toast('That snapshot did not work. Try again.')
-  download(blob, `winter-fest-drone-${stamp()}.jpg`)
-  toast('Snapshot saved')
+  await saveFile(new File([blob], `winter-fest-drone-${stamp()}.jpg`, { type: 'image/jpeg' }))
 }
 
 let rec: { r: MediaRecorder; parts: Blob[]; type: string; at: number } | null = null
@@ -79,8 +69,10 @@ export function startRecording() {
   r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
   r.onstop = () => {
     const kind = r.mimeType || type || 'video/webm'
-    if (parts.length) download(new Blob(parts, { type: kind }), `winter-fest-drone-${stamp()}.${kind.includes('mp4') ? 'mp4' : 'webm'}`)
-    toast(parts.length ? 'Video saved' : 'Nothing was recorded.')
+    // Without the codecs part, which the share menu does not know
+    const plain = kind.split(';')[0]
+    if (parts.length) void saveFile(new File(parts, `winter-fest-drone-${stamp()}.${plain.includes('mp4') ? 'mp4' : 'webm'}`, { type: plain }))
+    else toast('Nothing was recorded.')
   }
   r.start(1000)
   rec = { r, parts, type, at: Date.now() }

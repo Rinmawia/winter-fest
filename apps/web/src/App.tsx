@@ -11,6 +11,7 @@ import { DroneHud } from './ui/DroneHud.tsx'
 import { Hud, Toasts } from './ui/Hud.tsx'
 import { Modals } from './ui/Modals.tsx'
 import { Reveals } from './ui/Reveal.tsx'
+import { SaveSheet } from './ui/SaveSheet.tsx'
 
 export function App() {
   const phase = useStore((s) => s.phase)
@@ -37,6 +38,7 @@ export function App() {
       <Modals />
       {phase === 'play' && !editing && !drone && <Tour />}
       <Reveals />
+      <SaveSheet />
       <Toasts />
     </>
   )

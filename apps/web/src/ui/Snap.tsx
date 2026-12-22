@@ -151,7 +151,8 @@ function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: numb
     onClick: (e: React.MouseEvent) => { if (e.detail === 0) tap() },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   })
-  const paused = typing || text || reading || who || hold
+  const saving = useStore((s) => !!s.saving)
+  const paused = saving || typing || text || reading || who || hold
   return (
     <div className={`story${paused ? ' paused' : ''}${hold ? ' holding' : ''}`} style={drag ? { transform: `translateY(${drag}px) scale(${Math.max(0.86, 1 - drag / 1400)})`, borderRadius: 18 } : undefined}>
       <div className={`story-pic in-${dir}`} key={p}>

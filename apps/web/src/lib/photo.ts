@@ -2,6 +2,7 @@ import { SNAP_IMG_MAX, ZONE_NAMES } from '@winter-fest/shared'
 import festUrl from '../assets/winterfest.svg'
 import tlangUrl from '../assets/tlangmi.svg'
 import { FONT, wrap } from '../scene/prims.tsx'
+import { saveFile } from './save.ts'
 import { get, toast } from './store.ts'
 
 const W = 1080
@@ -102,7 +103,7 @@ export async function sharePhoto(src: string | HTMLCanvasElement, title = 'Photo
   }
 }
 
-/** Saves a photo, with its caption, straight to the device as a download. */
+/** Saves a photo, with its caption, to the device, the way it allows. */
 export async function savePhoto(src: string | HTMLCanvasElement, caption = '') {
   try {
     let from: HTMLImageElement | HTMLCanvasElement
@@ -136,15 +137,7 @@ export async function savePhoto(src: string | HTMLCanvasElement, caption = '') {
     }
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.92))
     if (!blob) throw new Error('no image')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `winter-fest-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`
-    a.rel = 'noopener'
-    document.body.append(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(a.href), 30_000)
-    toast('Photo downloaded')
+    await saveFile(new File([blob], `winter-fest-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`, { type: 'image/jpeg' }))
   } catch (e) {
     console.warn('save failed', e)
     toast('Could not save that photo. Try again.')
