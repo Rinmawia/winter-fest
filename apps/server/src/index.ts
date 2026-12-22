@@ -40,6 +40,8 @@ export interface Player extends PlayerInfo {
   p: Pos
   /** Rice beer glasses in a row, and when the last went down. */
   beers?: { n: number; at: number }
+  /** Hash of the browser's token: one browser can collect each social reward for one ID only. */
+  device?: string
   /** Passed out from rice beer until then (ms). */
   outUntil?: number
   /** Signed in with a confirmed email. */
@@ -1241,7 +1243,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const firstJoin = !this.sql`SELECT 1 AS x FROM people WHERE uid = ${uid}`.length
     const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
-      id, uid, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
+      id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
       hasId: who !== null, status: cleanAndCensor(saved?.status ?? '', STATUS_MAX),
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, active: Date.now(), budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,

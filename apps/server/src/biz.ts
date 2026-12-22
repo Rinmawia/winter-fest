@@ -22,7 +22,7 @@ export interface Host {
   notify(text: string, action?: TelegramAction): void
   humans: number
 }
-export interface Who { id: string; uid: string; account: string | null }
+export interface Who { id: string; uid: string; account: string | null; device?: string }
 
 /** How often the stats board is worked out again while people are here. */
 const STATS_MS = 15_000
@@ -66,6 +66,8 @@ export class Biz {
     if (!sql.exec(`PRAGMA table_info(supers)`).toArray().some((c) => c.name === 'img')) sql.exec(`ALTER TABLE supers ADD COLUMN img TEXT`)
     // Stall insights: one row per person per day for visits and product views, and one per person for likes
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_visits (biz TEXT NOT NULL, uid TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (biz, uid, day))`)
+    // Which browser collected which social reward, so making a fresh ID on the same browser does not pay again
+    sql.exec(`CREATE TABLE IF NOT EXISTS social_devices (kind TEXT NOT NULL, device TEXT NOT NULL, uid TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (kind, device))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_likes (biz TEXT NOT NULL, uid TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (biz, uid))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS product_views (biz TEXT NOT NULL, product TEXT NOT NULL, uid TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (biz, product, uid, day))`)
   }
@@ -288,7 +290,14 @@ export class Biz {
       if (!kind) return
       if (!sub) return tell(`Create an ID to collect ${SOCIAL_REWARD} coins.`)
       if (kind === 'discord' && !this.discord()) return
-      if (this.h.book(me.uid, SOCIAL_REWARD, 'social', `${kind}:${me.uid}`)) tell(`${SOCIAL_REWARD} coins added. Thank you!`)
+      // Once per ID (the ledger keeps one row per reward and wallet), and once per browser across IDs
+      const dev = me.device ?? ''
+      const other = dev && this.h.sql<{ uid: string }>`SELECT uid FROM social_devices WHERE kind = ${kind} AND device = ${dev}`[0]?.uid
+      if (other && other !== me.uid) return tell('This reward was already collected on this device with another ID.')
+      if (this.h.book(me.uid, SOCIAL_REWARD, 'social', `${kind}:${me.uid}`)) {
+        if (dev) this.h.sql`INSERT OR IGNORE INTO social_devices (kind, device, uid, ts) VALUES (${kind}, ${dev}, ${me.uid}, ${Date.now()})`
+        tell(`${SOCIAL_REWARD} coins added. Thank you!`)
+      }
       return this.h.sendAll(me.uid, { t: 'biz', claimed: this.claimed(me.uid) })
     }
     if (m.do === 'donate') {

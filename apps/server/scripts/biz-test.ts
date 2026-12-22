@@ -107,6 +107,25 @@ if (g.welcome.account) {
   assert.ok(!g.log.some((m) => m.t === 'notice' && /coins added/.test(m.text)))
   ok(`following on Instagram pays ${SOCIAL_REWARD} coins once`)
 }
+{
+  // A fresh ID on the same browser cannot collect the same banner again
+  const token = crypto.randomUUID()
+  const one = new TestPlayer('Sharer', [0, 0, 40, 0, 0], token, { auth: 'tok-owner' })
+  await one.ready
+  if (one.welcome.account) {
+    one.send({ t: 'biz', do: 'social', kind: 'share' })
+    await one.wait('biz', (m) => !!m.claimed?.includes('share'))
+    one.ws.close()
+    const two = new TestPlayer('Sharer two', [0, 0, 40, 0, 0], token, { auth: 'tok-new' })
+    await two.ready
+    if (!two.welcome.biz!.claimed.includes('share')) {
+      two.send({ t: 'biz', do: 'social', kind: 'share' })
+      assert.match((await two.wait('notice', (m) => /coins added|already collected/.test(m.text))).text, /already collected on this device/)
+      ok('a second ID on the same browser cannot collect a banner again')
+    } else console.log('skip: tok-new already has the share reward from an earlier run')
+    two.ws.close()
+  }
+}
 // One account, two businesses at stalls 5 and 9 (see mock-supabase.mjs): each has its own stall, decorations and ads
 g.ws.close()
 const own = new TestPlayer('Owner', [0, 0, 40, 0, 0], undefined, { auth: 'tok-owner' })
