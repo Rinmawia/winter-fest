@@ -16,6 +16,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
+import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar } from './Arms.tsx'
 
 export function Toasts() {
@@ -488,6 +489,7 @@ function Asks() {
     <div className="asks">
       <GiftAsks />
       <WarInvites />
+      <InvAsks />
       {offers.map((a) => (
         <div key={`o${a.from}`} className="panel" role="alertdialog" aria-label="Gift">
           <p className="offer"><ItemIcon item={a.item} size={44} /><span><b>{players[a.from]?.name}</b> wants to give you a {ITEMS[a.item].name.toLowerCase()}.</span></p>

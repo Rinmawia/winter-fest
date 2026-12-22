@@ -1,4 +1,5 @@
-import { Anim, type ClientMsg, GAMES, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { crewNews } from './crew.ts'
+import { Anim, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
@@ -136,7 +137,7 @@ function handle(m: ServerMsg) {
         conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, stage: m.stage, otbPaused: m.otbPaused ?? false, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, topups: m.topups, payTo: m.payTo, war: m.war,
-        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
+        contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
       for (const i of STOCK_ITEMS) haveStock(i, get().stock[i])
       if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
@@ -328,6 +329,21 @@ function handle(m: ServerMsg) {
       return
     case 'pod':
       set({ pod: m.pod })
+      return
+    case 'invCrew': {
+      const had = s.invCrew
+      set({ invCrew: m.crew })
+      // Just joined: the game opens, over whatever was on screen
+      if (m.crew && !had && !(s.modal?.k === 'arcade' && s.modal.game === 'invaders')) set({ modal: { k: 'arcade', game: 'invaders' }, phone: null, bag: false, emotes: false, typing: false })
+      return
+    }
+    case 'inv':
+      crewNews.hear?.(m)
+      return
+    case 'invAsk':
+      if (s.blocked.includes(m.from)) return
+      blip('ping')
+      set({ invAsks: [...s.invAsks.filter((a) => a.from !== m.from), { from: m.from, until: Date.now() + INV_ASK_MS }].slice(-3) })
       return
     case 'podInvite':
       if (s.blocked.includes(m.from)) return

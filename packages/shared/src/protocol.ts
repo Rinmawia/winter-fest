@@ -11,6 +11,7 @@ import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
 import type { MusicState } from './music.ts'
+import type { InvCrew, InvShip } from './invaders.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -196,6 +197,14 @@ export type ClientMsg =
   | { t: 'pickFirework'; id: number }
   | { t: 'wish'; text: string; color: string }
   | { t: 'gameStart'; game: GameId }
+  /** Frost Invaders with others, see invaders.ts: open a crew, ask someone in, say yes to that, leave, or (the host) start. */
+  | { t: 'invNew' }
+  | { t: 'invAsk'; to: string }
+  | { t: 'invJoin'; from: string }
+  | { t: 'invLeave' }
+  | { t: 'invGo' }
+  /** Ten times a second in a crew's run: the wave I am in, my ship, and what I hit since the last one as [invader, damage]. */
+  | { t: 'inv'; w: number; x: number; y: number; p: number; l: number; s: number; h?: [number, number][] }
   | { t: 'score'; game: GameId; score: number; final?: boolean }
   | { t: 'snap'; img: string; caption: string; to: 'all' | string[] }
   | { t: 'snapGet'; id: number }
@@ -255,6 +264,11 @@ export type ServerMsg =
   | { t: 'kissAsk'; from: string }
   /** The photobooth pod as it is now, to everyone. Null when it is empty. */
   | { t: 'pod'; pod: BoothPod | null }
+  /** To its members: your Frost Invaders crew. Sent when someone comes or goes and for every wave. Null when you are out of it. */
+  | { t: 'invCrew'; crew: InvCrew | null }
+  | { t: 'invAsk'; from: string }
+  /** The crew's ships, and invaders whose health changed as [invader, left]. `all` is everyone's health, now and then. `now` is the server's clock. */
+  | { t: 'inv'; now: number; w: number; ships: InvShip[]; hp?: [number, number][]; all?: number[] }
   | { t: 'podInvite'; from: string }
   /** Sent to both: they kiss now. */
   | { t: 'kiss'; with: string }

@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
 import { WarInvite } from './WarLobby.tsx'
+import { InvadersGame } from './InvadersGame.tsx'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
@@ -49,7 +50,7 @@ export function Modals() {
     case 'carnival': return <Sheet title={CARNIVAL_GAMES.find((g) => g.id === modal.game)!.name}><CarnivalPlay key={modal.game} game={modal.game} /></Sheet>
     case 'counter': return <Sheet title={modal.shop === 'pets' ? 'Pet shop' : 'Couple store'} wide>{modal.shop === 'pets' ? <PetShop /> : <CoupleStore />}</Sheet>
     case 'war': return <Sheet title="Gel Blaster War"><WarDesk /></Sheet>
-    case 'arcade': return <Arcade key={modal.game} id={modal.game} />
+    case 'arcade': return modal.game === 'invaders' ? <Sheet title="Frost Invaders" wide><InvadersGame /></Sheet> : <Arcade key={modal.game} id={modal.game} />
     case 'biz': return <Sheet title="My stall" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Shop slot={modal.slot} /></Suspense></div></Sheet>
     case 'admin': return <Sheet title="Admin" huge><div className="work"><Suspense fallback={<p>Loading…</p>}><Admin /></Suspense></div></Sheet>
     case 'social': return <Sheet title={modal.kind === 'discord' ? 'Join Discord' : modal.kind === 'instagram' ? 'Follow us on Instagram' : 'Bring your friends'}><Social kind={modal.kind} /></Sheet>
@@ -262,7 +263,7 @@ function Super() {
   )
 }
 
-function Arcade({ id }: { id: GameId }) {
+function Arcade({ id }: { id: Exclude<GameId, 'invaders'> }) {
   const info = GAMES.find((g) => g.id === id)!
   const top = useStore((s) => s.scores[id]) ?? NO_SCORES
   const canvas = useRef<HTMLCanvasElement>(null)
