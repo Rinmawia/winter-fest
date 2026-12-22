@@ -2,6 +2,7 @@ import '@fontsource-variable/inter'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { wake } from './lib/account.ts'
+import { watchViewport } from './lib/viewport.ts'
 import './styles.css'
 
 // Cookies are per host, so a wallet bought on www would be missing without it
@@ -24,6 +25,8 @@ if (vv) {
   vv.addEventListener('scroll', fit)
   fit()
 }
+
+watchViewport()
 
 // No browser menus in the way: long-press and right-click menus, text selection, dragging pictures out,
 // and pinch zoom on iOS. Text boxes keep their own menus so copy and paste still work.

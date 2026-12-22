@@ -11,8 +11,8 @@
   --pine: #2fb58a;
   /* How large buttons and text are. Everything that is scaled by it measures the window in --vh and --vw. */
   --ui: .86;
-  --vh: calc(100dvh / var(--ui));
-  --vw: calc(100vw / var(--ui));
+  --vh: calc(var(--full-h, 100dvh) / var(--ui));
+  --vw: calc(var(--full-w, 100vw) / var(--ui));
   --t: calc(env(safe-area-inset-top, 0px) / var(--ui));
   --r: calc(env(safe-area-inset-right, 0px) / var(--ui));
   --b: calc(env(safe-area-inset-bottom, 0px) / var(--ui));
@@ -43,7 +43,9 @@ kbd { font: 700 12px/1 'Inter Variable', sans-serif; background: var(--ink); col
 
 a { color: var(--lamp); }
 
+/* --full-w and --full-h are only set when a turned phone leaves the page smaller than its window (lib/viewport.ts) */
 .world, .css-layer, .gl-layer { position: fixed; inset: 0; overflow: hidden; }
+.world, .css-layer, .gl-layer, .hud, .drone-hud, .scrim, .reveal, .tour { width: var(--full-w, auto); height: var(--full-h, auto); }
 .css-layer { pointer-events: none; background: var(--night); }
 .gl-layer { touch-action: none; cursor: grab; }
 .gl-layer:active { cursor: grabbing; }
