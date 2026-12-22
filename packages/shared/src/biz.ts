@@ -91,11 +91,11 @@ export const DONATION_BOOTH = { x: -27.4, z: 64.3, ry: Math.PI / 2 }
 export const TREE_STATS = { x: -35.8, z: 68.6, ry: 0.6 * Math.PI }
 
 /**
- * Api and her ice cream, by the left pillar of the gate into the pit, facing the walk where players arrive
+ * Api and her ice cream, right beside the left pillar of the gate into the pit and clear of the stall next to it, facing the walk where players arrive
  * (Rin, 2026-12-22). Money sent to her UPI goes straight to her. Ice cream sold for coins is booked as
  * 'api' in the ledger, so an admin can see what to pass on to her.
  */
-export const API = { x: -6.25, z: 53.3, ry: 0.15, item: 'apiIce', upi: 'lalrinawmiawmtei8@okaxis', payee: 'Lalrinawmi' } as const
+export const API = { x: -4.1, z: 52.8, ry: 0.1, item: 'apiIce', upi: 'lalrinawmiawmtei8@okaxis', payee: 'Lalrinawmi' } as const
 /** Written the way her own Google Pay code is, with a plain @. */
 export const apiLink = `upi://pay?pa=${API.upi}&pn=${encodeURIComponent(API.payee)}&cu=INR`
 /** What her ice cream has brought in, for the admin page. */
