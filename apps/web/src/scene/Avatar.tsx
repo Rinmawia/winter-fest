@@ -9,7 +9,7 @@ import { shade } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
 import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
 import { JOINT, dressed } from './wardrobe.ts'
-import { BODY, RAISE, kissBend, sizeOf } from './body.ts'
+import { BODY, MOUTH, RAISE, kissBend, sizeOf } from './body.ts'
 
 /** Extra animation codes that only the band uses. */
 export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
@@ -45,6 +45,11 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
   const skates = useRef<(THREE.Group | null)[]>([])
   const face = useRef<THREE.Mesh>(null!)
   const dizzy = useRef<THREE.Group>(null!)
+  /** Zozial: when this drag began (local ms), and the exhaled puffs. */
+  const smokeAt = useRef(-1e9)
+  const smokeOn = useRef(false)
+  const puffs = useRef<THREE.Group>(null!)
+  const puffMat = useMemo(puffMats, [])
   const q = useStore((s) => s.quality)
   const seed = useRef(Math.random() * 10)
   const lean = useRef(0)
@@ -153,6 +158,17 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
       // On both knees, leaning in, hands pressed together and raised, pleading with a little bob
       const b = s(t * 5)
       p = [-1.8 + b * 0.14, -1.8 + b * 0.14, -0.4, 0.4, 1.45, 1.45, -0.6, 0, -0.2 + b * 0.05, 0, s(t * 1.3) * 0.12, 0.04, 0.3 + b * 0.05]
+    }
+    // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
+    const smoking = a === Anim.sip && pose.hold === 'zozial'
+    if (smoking && !smokeOn.current) smokeAt.current = performance.now()
+    smokeOn.current = smoking
+    const su = (performance.now() - smokeAt.current) / 1000
+    const raise = smoking ? step(0, 0.55, su) * (1 - step(1.55, 2.1, su)) : 0
+    if (smoking) {
+      const drag = step(0.5, 0.8, su) * (1 - step(1.4, 1.7, su))
+      const out = step(1.9, 2.2, su) * (1 - step(3.1, 3.5, su))
+      p = [s(t * 1.6) * 0.04, -0.35 - 1.95 * raise, 0.06, 0.12 + 0.78 * raise, 0, 0, 0, 0, -0.06 * drag - 0.22 * out, 0.22 * out, 0.06 * out, 0, -0.05 * drag]
     }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
@@ -292,7 +308,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
     legR.current.rotation.z = ease(legR.current.rotation.z, -(p[11] ?? 0))
     // Whatever the arm does, the thing in the hand stays upright
     const aimed = isBlaster(pose.hold) && !inHand
-    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
+    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (smoking ? -0.15 - 0.7 * raise : a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     hand.current.rotation.x += bell * 0.7
     hand.current.rotation.z = bell * -0.55
@@ -327,6 +343,18 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
     const dz = (pose.drunkUntil ?? 0) > nowMs
     dizzy.current.visible = dz
     if (dz) dizzy.current.children.forEach((c, i) => { c.rotation.z = (i ? -1 : 1) * t * 9 })
+    // The exhale: a few soft puffs out of the mouth, drifting up and away
+    const showPuffs = smoking || su < 4.2
+    puffs.current.visible = showPuffs
+    if (showPuffs) puffs.current.children.forEach((c, i) => {
+      const age = su - 1.95 - i * 0.11
+      const sp = c as THREE.Sprite
+      if (age <= 0 || age > 1.7) { sp.visible = false; return }
+      sp.visible = true
+      sp.position.set(Math.sin(i * 2.3 + age * 2) * 0.05 * age + 0.03, MOUTH + age * 0.32, 0.16 + age * 0.42)
+      sp.scale.setScalar(0.06 + age * 0.24)
+      ;(sp.material as THREE.SpriteMaterial).opacity = 0.5 * (1 - age / 1.7) * Math.min(1, age * 6)
+    })
     // A blink every few seconds
     face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (item.current) item.current.visible = !inHand && !riding && !busy && pose.hold !== 'guitar'
@@ -349,6 +377,7 @@ export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { 
   return (
     <group scale={sizeOf(look.tall)} userData={WHOLE}>
       {hold && RIDES[hold] && hold !== 'skates' && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
+      <group ref={puffs} visible={false}>{puffMat.map((m, i) => <sprite key={i} material={m} visible={false} />)}</group>
       <group ref={body}>
         <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
         <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
@@ -585,6 +614,18 @@ function LaserBeam({ at }: { at: [number, number, number] }) {
     </group>
   )
 }
+const step = (a: number, b: number, x: number) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+/** Soft grey puffs for an exhale. */
+const PUFF_TEX = (() => {
+  const n = 64
+  const c = document.createElement('canvas'); c.width = c.height = n
+  const g = c.getContext('2d')!
+  const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2)
+  r.addColorStop(0, 'rgba(235,235,240,1)'); r.addColorStop(0.5, 'rgba(220,222,228,.55)'); r.addColorStop(1, 'rgba(210,212,220,0)')
+  g.fillStyle = r; g.fillRect(0, 0, n, n)
+  return new THREE.CanvasTexture(c)
+})()
+const puffMats = () => Array.from({ length: 8 }, () => new THREE.SpriteMaterial({ map: PUFF_TEX, transparent: true, depthWrite: false, opacity: 0 }))
 /** Thingpui Dawr food in the hand: the dish it comes in, with the food on or in it. */
 function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
   switch (kind) {
@@ -592,7 +633,7 @@ function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
     case 'glass': return <><Cyl s={[0.11, 0.26, 0.11]} at={[0, 0.12, 0]} c={d} />{[0.04, 0.2].map((y) => <Cyl key={y} s={[0.115, 0.02, 0.115]} at={[0, y, 0]} c="#6b4426" />)}<Cyl s={[0.095, 0.01, 0.095]} at={[0, 0.25, 0]} c={c} /></>
     case 'bowl': return <><Cyl s={[0.24, 0.1, 0.24]} at={[0, 0.05, 0]} c={d} /><Ball s={[0.21, 0.07, 0.21]} at={[0, 0.1, 0]} c={c} /></>
     case 'plate': return <><Cyl s={[0.32, 0.025, 0.32]} at={[0, 0.02, 0]} c={d} /><Ball s={[0.22, 0.06, 0.18]} at={[0, 0.05, 0]} c={c} /></>
-    case 'smoke': return <><Cyl s={[0.018, 0.16, 0.018]} at={[0, 0.08, 0]} rotation-z={Math.PI / 2} c={c} /><Cyl s={[0.02, 0.02, 0.02]} at={[0.085, 0.08, 0]} rotation-z={Math.PI / 2} c={d} /></>
+    case 'smoke': return <><Cyl s={[0.018, 0.16, 0.018]} at={[0, 0.08, 0]} rotation-z={Math.PI / 2} c={c} /><Cyl s={[0.02, 0.02, 0.02]} at={[0.085, 0.08, 0]} rotation-z={Math.PI / 2} c={d} glow={1} /></>
     case 'chew': return <><Ball s={[0.09, 0.07, 0.09]} at={[0, 0.04, 0]} c={d} /><Ball s={[0.04, 0.03, 0.04]} at={[0, 0.08, 0]} c={c} /></>
     case 'leaf': return <><Box s={[0.2, 0.09, 0.13]} at={[0, 0.05, 0]} c={d} /><Box s={[0.205, 0.02, 0.135]} at={[0, 0.05, 0]} c="#c9a46a" /><Box s={[0.12, 0.02, 0.08]} at={[0, 0.1, 0]} c={c} /></>
   }

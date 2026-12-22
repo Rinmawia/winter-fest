@@ -362,7 +362,7 @@ export function useHeld() {
     if (SMOKES.includes(item) && get().zone === 'pit') return toast('🚭 No smoking zone. Step out of the pit to smoke.')
     if (performance.now() < lastBite + 2400) return
     lastBite = performance.now()
-    playEmote(Anim.sip, 2400)
+    playEmote(Anim.sip, item === 'zozial' ? 3600 : 2400)
     if (item === 'riceBeer') tipsy()
     return send({ t: 'eat', item })
   }

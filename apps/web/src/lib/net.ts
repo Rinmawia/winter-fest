@@ -486,5 +486,10 @@ function handle(m: ServerMsg) {
 function haveStock(item: StockItem, n: number) {
   const s = get()
   if (n > 0 && !s.items.includes(item)) set({ items: [...s.items, item] })
-  if (n <= 0 && s.items.includes(item)) set({ items: s.items.filter((i) => i !== item), hold: s.hold === item ? null : s.hold })
+  if (n <= 0 && s.items.includes(item)) {
+    const drop = () => { const t = get(); if ((t.stock[item] ?? 0) > 0) return; set({ items: t.items.filter((i) => i !== item), hold: t.hold === item ? null : t.hold }) }
+    // The last zozial stays in the hand until the drag and the exhale are over
+    if (item === 'zozial' && s.hold === item) setTimeout(drop, 3700)
+    else drop()
+  }
 }
