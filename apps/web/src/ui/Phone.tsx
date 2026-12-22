@@ -21,6 +21,7 @@ import { GalleryApp } from './Gallery.tsx'
 import { MusicApp } from './Music.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { startTour } from './Tour.tsx'
+import { stageSound, unlockStream } from '../scene/MainScreen.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 export function Phone() {
@@ -452,6 +453,30 @@ function MapApp() {
 function Pick<T extends string>({ label, all, now, pick, name, tour }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string; tour?: string }) {
   return <><span className="label">{label}</span><div className="seg" data-tour={tour}>{all.map((v) => <button key={v} aria-pressed={v === now} onClick={() => pick(v)}>{name(v)}</button>)}</div></>
 }
+/**
+ * For players whose browser still holds the stage sound back. The tap itself turns the sound on, as
+ * browsers only allow sound from a tap, and the line under it says how the sound is doing.
+ */
+function StageSoundButton() {
+  const [state, setState] = useState(stageSound)
+  useEffect(() => {
+    const t = setInterval(() => setState(stageSound()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const turnOn = () => {
+    // A slider at 0 would make the button look broken, so bring it back up too
+    if (get().volume === 0) { set({ volume: 80 }); setMaster(80); saveLocal('volume', 80) }
+    if (get().stageVolume === 0) { set({ stageVolume: 80 }); setStageVolume(80); saveLocal('stageVolume', 80) }
+    unlockStream()
+    setTimeout(() => setState(stageSound()), 600)
+  }
+  return (
+    <>
+      <button className={state === 'on' ? 'btn' : 'btn primary'} onClick={turnOn}><Icon n="music" size={18} />{state === 'on' ? 'Stage sound is on' : 'Turn on stage sound'}</button>
+      <p className="hint">{state === 'on' ? 'Walk up to the stage to hear it. Tap again if you still hear nothing.' : state === 'blocked' ? 'Your browser is holding the stage sound back. Tap the button to let it play.' : 'Nothing is playing on the stage screen right now. Tap to start it.'}</p>
+    </>
+  )
+}
 function Settings() {
   const volume = useStore((s) => s.volume)
   const stageVolume = useStore((s) => s.stageVolume)
@@ -484,6 +509,7 @@ function Settings() {
         <label className="field"><span>Stage sound {stageVolume}%</span>
           <input type="range" min={0} max={100} value={stageVolume} onChange={(e) => { const v = Number(e.target.value); set({ stageVolume: v }); setStageVolume(v); saveLocal('stageVolume', v) }} />
         </label>
+        <StageSoundButton />
         {!touch && <label className="field"><span>Mouse sensitivity {mouseSpeed}%</span>
           <input type="range" min={20} max={300} step={10} value={mouseSpeed} onChange={(e) => { const v = Number(e.target.value); set({ mouseSpeed: v }); saveLocal('mouseSpeed', v) }} />
         </label>}

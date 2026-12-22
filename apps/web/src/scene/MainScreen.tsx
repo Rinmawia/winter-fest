@@ -113,6 +113,18 @@ let player: YTPlayer | null = null
 let applied = -1
 /** When sound was last switched on, to tell a browser's refusal from a normal pause. */
 let unmutedAt = 0
+/** True while the stream is muted on purpose: on iOS, far from the stage, or during OTB's show. */
+let quietOnPurpose = false
+/**
+ * For Settings: 'on' when the stage stream plays with sound allowed (it may still be quiet because
+ * you are far away), 'blocked' when the browser holds the sound back until a tap, 'off' when nothing plays.
+ */
+export function stageSound(): 'on' | 'blocked' | 'off' {
+  if (get().needsTap) return 'blocked'
+  const state = player?.getPlayerState?.()
+  if (!player || (state !== 1 && state !== 3)) return 'off'
+  return player.isMuted() && !quietOnPurpose ? 'blocked' : 'on'
+}
 /** For tests and the console. */
 export const streamSound = () => (player ? { muted: player.isMuted(), volume: player.getVolume(), state: player.getPlayerState() } : null)
 
@@ -220,6 +232,7 @@ function load(id: string | null, at: number | null) {
  */
 export function unlockStream(quiet = false) {
   unmutedAt = Date.now()
+  quietOnPurpose = false
   player?.unMute()
   player?.playVideo()
   applied = -1
@@ -430,8 +443,12 @@ export function MainScreen() {
       if (applied < 0 || was !== v > 12) {
         if (v > 12) {
           unmutedAt = Date.now()
+          quietOnPurpose = false
           player.unMute()
-        } else player.mute()
+        } else {
+          quietOnPurpose = true
+          player.mute()
+        }
       }
     } else player.setVolume(v)
     applied = v
