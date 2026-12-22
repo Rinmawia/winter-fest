@@ -53,6 +53,8 @@ export const ITEMS = {
   rawt: { name: 'Rawt', use: 'Eat', hint: 'A pounded side dish with a kick.' },
   bawl: { name: 'Bawl', use: 'Eat', hint: 'A mixed side dish, made the Mizo way.' },
   chaw: { name: 'Chaw', use: 'Eat', hint: 'A bowl of steamed rice.' },
+  // Sold by Api at the entrance only, see API in biz.ts
+  apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -189,6 +191,7 @@ export const STOCK = {
   rawt: { price: 5, fuse: 0, burn: 0, odds: 0 },
   bawl: { price: 5, fuse: 0, burn: 0, odds: 0 },
   chaw: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
 } as const
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
@@ -201,7 +204,7 @@ export const PLANTED: StockItem[] = ['fountain', 'bomb']
  * drinking one uses it up, and one can be handed to a friend. `kind` is the dish it comes in, `c` the food
  * and `d` the dish, for the hand model and the icon.
  */
-export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew'
+export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone'
 export const FOODS = {
   chhangban: { kind: 'leaf', c: '#f4efe0', d: '#4f8f3a' },
   thingpui: { kind: 'cup', c: '#b5703a', d: '#f4f2ec' },
@@ -221,9 +224,12 @@ export const FOODS = {
   rawt: { kind: 'bowl', c: '#c8321e', d: '#f4f2ec' },
   bawl: { kind: 'bowl', c: '#a5c45a', d: '#e8e0cc' },
   chaw: { kind: 'bowl', c: '#fbfaf5', d: '#2c6fa8' },
+  apiIce: { kind: 'cone', c: '#fff3f6', d: '#8ed12f' },
 } as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
 export type FoodItem = keyof typeof FOODS
 export const FOOD_ITEMS = Object.keys(FOODS) as FoodItem[]
+/** What Thingpui Dawr itself sells: everything but Api's ice cream. */
+export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce')
 /** Smoked, so not allowed in the stage pit. */
 export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)

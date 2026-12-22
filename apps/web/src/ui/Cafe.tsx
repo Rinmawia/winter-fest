@@ -1,4 +1,4 @@
-import { FOOD_ITEMS, FIREWORK, ITEMS, STOCK, type FoodItem } from '@winter-fest/shared'
+import { CAFE_ITEMS, FIREWORK, ITEMS, STOCK, type FoodItem } from '@winter-fest/shared'
 import { blip } from '../lib/audio.ts'
 import { send } from '../lib/net.ts'
 import { useStore } from '../lib/store.ts'
@@ -9,7 +9,7 @@ export function CafeMenu() {
   return (
     <>
       <p className="hint">Authentic Mizo food, a few coins each. Eat or sip it from your bag, or hold it out to a friend to share.</p>
-      <ul className="guns cafe">{FOOD_ITEMS.map((f) => <Dish key={f} item={f} />)}</ul>
+      <ul className="guns cafe">{CAFE_ITEMS.map((f) => <Dish key={f} item={f} />)}</ul>
     </>
   )
 }

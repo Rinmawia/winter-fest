@@ -1,12 +1,16 @@
 import {
   type StallInsights,
   paiseFor, rupees as inr,
-  AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
+  type ApiSales, AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
   DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd,
 } from '@winter-fest/shared'
 import { bizAt, owners } from './stalls.ts'
 import type { TelegramAction } from './notify.ts'
+
+/** How much of a wallet admins see, enough to tell people apart. */
+export const WALLET_LEN = 12
+export const walletId = (uid: string) => uid.slice(0, WALLET_LEN).toUpperCase().replace(/(.{4})(?=.)/g, '$1-')
 
 type Sql = <T = Record<string, string | number | boolean | null>>(strings: TemplateStringsArray, ...values: (string | number | boolean | null)[]) => T[]
 /** The parts of the hub this needs. */
@@ -386,6 +390,18 @@ export class Biz {
     }
   }
 
+  /** Api's ice cream, straight from the ledger. */
+  apiSales(): ApiSales {
+    const from = indiaDay(Date.now()) * 86_400_000 - 5.5 * 3_600_000
+    const sum = (since: number) => this.h.sql<{ sold: number; coins: number }>`SELECT COUNT(*) AS sold, COALESCE(-SUM(delta), 0) AS coins FROM ledger WHERE kind = 'api' AND ts >= ${since}`[0]
+    const all = sum(0)
+    const today = sum(from)
+    return {
+      ...all, soldToday: today.sold, coinsToday: today.coins,
+      buyers: this.h.sql<ApiSales['buyers'][number]>`SELECT l.uid AS wallet, p.name, COUNT(*) AS sold, -SUM(l.delta) AS coins, MAX(l.ts) AS ts FROM ledger l LEFT JOIN people p ON p.uid = l.uid WHERE l.kind = 'api' GROUP BY l.uid ORDER BY coins DESC, ts DESC LIMIT 300`.map((b) => ({ ...b, wallet: walletId(b.wallet) })),
+      recent: this.h.sql<ApiSales['recent'][number]>`SELECT l.id, p.name, -l.delta AS coins, l.ts FROM ledger l LEFT JOIN people p ON p.uid = l.uid WHERE l.kind = 'api' ORDER BY l.id DESC LIMIT 30`,
+    }
+  }
   /** For the admin page. */
   overview() {
     const reqs = this.h.sql<{ biz: string; sub: string; uid: string; slot: number; paid: number; status: string; ts: number; name: string | null; email: string | null }>`SELECT r.biz, r.sub, r.uid, r.slot, r.paid, r.status, r.ts, p.name, a.email FROM stall_reqs r LEFT JOIN people p ON p.uid = r.uid LEFT JOIN accounts a ON a.sub = r.sub ORDER BY r.ts DESC LIMIT 200`
@@ -393,7 +409,7 @@ export class Biz {
     return {
       requests: reqs.map(({ uid: _, ...r }) => r),
       ads: ads.map((a) => { const n = this.stallOfBiz(a.biz, a.sub); return { id: a.id, tier: a.tier, text: a.text, from: a.from_ts, until: a.until, shows: a.shows, stall: n === null ? null : n + 1 } }),
-      discord: this.discord(), donation: this.donation(), stats: this.stats(),
+      discord: this.discord(), donation: this.donation(), stats: this.stats(), api: this.apiSales(),
       gifts: this.h.sql`SELECT id, name, rupees, ref, status, ts, anon FROM donations ORDER BY (status = 'waiting') DESC, ts DESC LIMIT 100`,
       // Everyone whose gift was approved, biggest givers first. Admins see names even for anonymous gifts.
       donors: this.h.sql`SELECT uid, name, SUM(rupees) AS rupees, COUNT(*) AS gifts, SUM(anon) AS anon, MAX(ts) AS ts FROM donations WHERE status = 'done' GROUP BY uid ORDER BY rupees DESC LIMIT 300`,

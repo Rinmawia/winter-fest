@@ -76,6 +76,7 @@ const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string }): Rea
     case 'plate': return <><ellipse cx="12" cy="15" rx="10" ry="4" fill={d} /><ellipse cx="12" cy="12.5" rx="6.5" ry="3.5" fill={c} /></>
     case 'smoke': return <><rect x="3" y="13" width="15" height="3.2" rx="1.2" fill={c} /><rect x="17" y="13" width="3.5" height="3.2" rx="1" fill={d} /><path d="M19 11c0-2 2-2 2-4.5M16.5 10.5c0-1.5 1.5-1.5 1.5-3.5" stroke="#cfd8e0" strokeWidth="1.2" fill="none" /></>
     case 'chew': return <><path d="M4 14c2-6 14-6 16 0-3 5-13 5-16 0z" fill={d} /><path d="M12 9v9" stroke="#2a5e1f" strokeWidth="1" /><circle cx="12" cy="12.5" r="2.6" fill={c} /></>
+    case 'cone': return <><path d="M7 11h10l-5 11z" fill={d} /><path d="M8.6 14.5h6.8M10.2 18h3.6" stroke="#5f9a1c" strokeWidth="1.1" /><circle cx="12" cy="9" r="4.6" fill={c} /><circle cx="12.3" cy="5" r="3.5" fill="#ffb3c9" /></>
     case 'leaf': return <><path d="M3 14l9-7 9 7-9 6z" fill={d} /><path d="M7 11.5h10" stroke="#c9a46a" strokeWidth="1.6" /><path d="M12 7v13" stroke="#3a6b2a" strokeWidth="1" /></>
   }
 }

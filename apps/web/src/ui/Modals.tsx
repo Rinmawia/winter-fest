@@ -20,6 +20,7 @@ import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
 import { OutfitView } from './Outfit.tsx'
+import { ApiStand } from './Api.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 
@@ -58,6 +59,7 @@ export function Modals() {
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'cafe': return <Sheet title="Thingpui Dawr"><CafeMenu /></Sheet>
+    case 'api': return <Sheet title="Api Sipisial Ice Cream"><ApiStand /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
     case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>
   }

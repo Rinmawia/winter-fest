@@ -28,6 +28,7 @@ import { setLite } from './prims.tsx'
 import { Backyard } from './Backyard.tsx'
 import { Signposts } from './Signposts.tsx'
 import { Cats } from './Cats.tsx'
+import { Api } from './Api.tsx'
 import { Arcade, Arena, Booths, Cafe, Christmas, Ground, NearLamp, Photobooth, Pickups, Pods, Proximity, Stalls } from './Zones.tsx'
 
 const NIGHT = '#081a1c'
@@ -91,6 +92,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Christmas />
       <Booths />
       <Cafe />
+      <Api />
       <Park />
       <Carnival />
       <Backyard />

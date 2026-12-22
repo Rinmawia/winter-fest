@@ -1,4 +1,4 @@
-import { donationCoins, type MusicState, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { type ApiSales, donationCoins, paiseFor, type MusicState, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
@@ -20,6 +20,8 @@ interface Overview {
     requests: Fee[]
     ads: { id: number; tier: string; text: string; from: number; until: number; shows?: number; stall: number | null }[]
     discord: string; donation: Donation; stats: FestStats
+    /** Api's ice cream. Missing from a server older than it. */
+    api?: ApiSales
     /** Charity gifts players say they made, waiting ones first. */
     gifts?: { id: string; name: string; rupees: number; ref: string; status: 'waiting' | 'done' | 'refused'; ts: number; anon?: number }[]
     /** One line for each person whose gifts were approved, biggest total first. */
@@ -205,8 +207,24 @@ function Coins({ o, act, find }: { o: Overview; act: Act; find: (q: string) => P
             <div className="acts"><Sure label={`Approve ${t.coins} coins`} ask="Money is in. Add coins" onClick={() => act({ action: 'topup', id: t.id, on: true }, `${t.coins} coins added for ${t.name ?? t.wallet}.`)} /><Sure label="Refuse" ask="Tap to refuse" onClick={() => act({ action: 'topup', id: t.id, on: false }, 'Top-up refused.')} /></div></li>
         ))}</ul>
       </section>
+      {o.biz?.api && <ApiIce a={o.biz.api} />}
       <Charity o={o} act={act} />
     </>
+  )
+}
+
+/** What Api's ice cream has sold for, which is hers. Gifts to her UPI never pass through the game. */
+function ApiIce({ a }: { a: ApiSales }) {
+  const n = (v: number) => v.toLocaleString('en-IN')
+  return (
+    <section className="card">
+      <h2>Api Sipisial Ice Cream</h2>
+      <p className="small">Everything here goes to Api. Rupees are at the top-up rate, and some of the coins may have been free ones. Money sent to her UPI goes straight to her bank and is not counted here.</p>
+      <dl className="stats">{([['Sold', n(a.sold)], ['Coins for Api', n(a.coins)], ['Worth', rupees(paiseFor(a.coins))], ['Sold today', n(a.soldToday)], ['Coins today', n(a.coinsToday)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {!a.sold && <p className="small">None sold yet.</p>}
+      {a.recent.length > 0 && <details open><summary>Newest purchases</summary><ul className="list">{a.recent.map((r) => <li key={r.id}><div><b>{r.name ?? 'No name'}, {n(r.coins)} coins</b><small>{when(r.ts)}</small></div></li>)}</ul></details>}
+      {a.buyers.length > 0 && <details><summary>{a.buyers.length} {a.buyers.length === 1 ? 'buyer' : 'buyers'}</summary><ul className="list">{a.buyers.map((b) => <li key={b.wallet}><div><b>{b.name ?? 'No name'}, {n(b.coins)} coins</b><small>{b.sold} ice {b.sold === 1 ? 'cream' : 'creams'} · wallet {b.wallet} · last {when(b.ts)}</small></div></li>)}</ul></details>}
+    </section>
   )
 }
 

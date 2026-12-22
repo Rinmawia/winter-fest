@@ -38,6 +38,8 @@ export type Modal =
   | { k: 'donate' }
   /** Thingpui Dawr, the Mizo cafe. */
   | { k: 'cafe' }
+  /** Api and her ice cream, by the entrance. */
+  | { k: 'api' }
   /** Someone's outfit, with prices, and a button to copy it. */
   | { k: 'outfit'; id: string }
   /** Everyone's photos on the photobooth wall, big enough to look at. */

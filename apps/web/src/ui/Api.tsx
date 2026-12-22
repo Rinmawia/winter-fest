@@ -1,0 +1,35 @@
+import { API, FIREWORK, ITEMS, STOCK, apiLink } from '@winter-fest/shared'
+import { blip } from '../lib/audio.ts'
+import { send } from '../lib/net.ts'
+import { set, toast, useStore } from '../lib/store.ts'
+import { Qr } from './Biz.tsx'
+import { Icon, ItemIcon } from './Icon.tsx'
+
+/** Api by the entrance: her ice cream for coins, and her own UPI for anyone who wants to give her money directly. */
+export function ApiStand() {
+  const n = useStore((s) => s.stock[API.item] ?? 0)
+  const coins = useStore((s) => s.coins)
+  const touch = useStore((s) => s.touch)
+  const { price } = STOCK[API.item]
+  return (
+    <>
+      <p>Api sits by the entrance with her buckets, scooping ice cream for everyone who comes in.</p>
+      <ul className="guns">
+        <li>
+          <ItemIcon item={API.item} size={52} />
+          <div><b>{ITEMS[API.item].name}</b><small>{ITEMS[API.item].hint}</small>{n > 0 && <small>You have {n} in your bag.</small>}</div>
+          {coins < price
+            ? <button className="btn" onClick={() => set({ modal: { k: 'coins' } })}>Get {price} coins</button>
+            : <button className="btn primary" aria-label={`Buy for ${price} coins`} disabled={n >= FIREWORK.most} onClick={() => { send({ t: 'buyStock', item: API.item }); blip('tap') }}><Icon n="coin" size={16} />{price}</button>}
+        </li>
+      </ul>
+      <p className="note">All ice cream purchases go directly to Api as a donation.</p>
+      <h3 className="desk-h">Pay Api directly</h3>
+      <div className="upi">
+        <Qr link={apiLink} label="UPI QR code to pay Api" />
+        <dl><dt>UPI ID</dt><dd><span className="wallet">{API.upi}</span><button className="btn" onClick={() => { void navigator.clipboard?.writeText(API.upi); toast('UPI ID copied') }}>Copy</button></dd><dt>Name</dt><dd>{API.payee}</dd></dl>
+      </div>
+      {touch ? <a className="btn primary" href={apiLink}>Pay Api with a UPI app</a> : <p className="hint">Scan the code with any UPI app on your phone. The money goes straight to Api.</p>}
+    </>
+  )
+}

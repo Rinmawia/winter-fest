@@ -5,14 +5,14 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
 import { type SupabaseEnv, isAdmin, loadStalls, owners, supabase, testStall } from './stalls.ts'
-import { Biz } from './biz.ts'
+import { Biz, WALLET_LEN, walletId } from './biz.ts'
 import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Crews } from './crews.ts'
@@ -961,7 +961,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (this.stockOf(me.uid, item) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} of those at most.` })
         if (this.coins(me.uid) < STOCK[item].price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         this.addStock(me.uid, item, 1)
-        this.book(me.uid, -STOCK[item].price, 'item', `${me.uid}:${item}:${crypto.randomUUID()}`)
+        // Api's sales are booked under their own kind, so the admin page can add up what is hers
+        const hers = item === API.item
+        this.book(me.uid, -STOCK[item].price, hers ? 'api' : 'item', `${me.uid}:${item}:${crypto.randomUUID()}`)
+        if (hers) return this.sendTo(me.id, { t: 'notice', text: `Enjoy your ${ITEMS[item].name}! Your ${STOCK[item].price} coins go to Api. It is in your bag.` })
         return this.sendTo(me.id, { t: 'notice', text: `Got a ${name}.` })
       }
       case 'eat': {
@@ -2306,8 +2309,6 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
 }
 
-const WALLET_LEN = 12
-const walletId = (uid: string) => uid.slice(0, WALLET_LEN).toUpperCase().replace(/(.{4})(?=.)/g, '$1-')
 /** Without letters and digits that look alike, since people read these out. */
 const CODE = 'ACDEFHJKMNPRTUVWXY3479'
 /** What can be carried around: found items only. Bought ones are in `owned`. */

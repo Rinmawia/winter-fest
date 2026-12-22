@@ -90,6 +90,22 @@ export const DONATION_BOOTH = { x: -27.4, z: 64.3, ry: Math.PI / 2 }
 /** A small board by the wishing tree with its own numbers, facing the fest. */
 export const TREE_STATS = { x: -35.8, z: 68.6, ry: 0.6 * Math.PI }
 
+/**
+ * Api and her ice cream, by the left pillar of the gate into the pit, facing the walk where players arrive
+ * (Rin, 2026-12-22). Money sent to her UPI goes straight to her. Ice cream sold for coins is booked as
+ * 'api' in the ledger, so an admin can see what to pass on to her.
+ */
+export const API = { x: -6.25, z: 53.3, ry: 0.15, item: 'apiIce', upi: 'lalrinawmiawmtei8@okaxis', payee: 'Lalrinawmi' } as const
+/** Written the way her own Google Pay code is, with a plain @. */
+export const apiLink = `upi://pay?pa=${API.upi}&pn=${encodeURIComponent(API.payee)}&cu=INR`
+/** What her ice cream has brought in, for the admin page. */
+export interface ApiSales {
+  sold: number; coins: number; soldToday: number; coinsToday: number
+  /** One line per buyer, biggest first, and the newest purchases. */
+  buyers: { wallet: string; name: string | null; sold: number; coins: number; ts: number }[]
+  recent: { id: number; name: string | null; coins: number; ts: number }[]
+}
+
 // Their posts and counters are solid. Added here so world.ts does not need to know about them.
 const post = (x: number, z: number, hx: number, hz: number, top: number) => BOXES.push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top })
 // The banners face north here, so they are wide in x
@@ -99,6 +115,8 @@ BOXES.push({ x0: STATS_BOARD.x - STATS_BOARD.w / 2, x1: STATS_BOARD.x + STATS_BO
 post(STATS_KIOSK.x, STATS_KIOSK.z, 0.35, 0.3, 1.3)
 post(DONATION_BOOTH.x - 0.3, DONATION_BOOTH.z, 0.75, 1.65, 1.15)
 post(TREE_STATS.x, TREE_STATS.z, 0.25, 1.2, 2.6)
+// Api on her chair, with her buckets and bags in front
+post(API.x + 0.1, API.z + 0.4, 0.8, 0.9, 1.5)
 
 /** What the stats board shows. Wish colors are counted by hex. */
 export interface FestStats {

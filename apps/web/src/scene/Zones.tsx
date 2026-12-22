@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, FOOD_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
   BEER,
 } from '@winter-fest/shared'
@@ -355,7 +355,7 @@ export function Booths() {
 
 /** Thingpui Dawr, the Mizo cafe in the tent next to Recharge: a warm wooden stall with food on the counter and a kettle on the fire. */
 const CAFE_TENT: Tent[] = [{ ...CAFE, c: '#7a3e1d' }]
-const ON_COUNTER = FOOD_ITEMS.filter((_, i) => i % 2 === 0).slice(0, 7)
+const ON_COUNTER = CAFE_ITEMS.filter((_, i) => i % 2 === 0).slice(0, 7)
 export function Cafe() {
   const steam = useRef<THREE.Group>(null!)
   useFrame(({ clock }) => { const t = clock.elapsedTime; steam.current.children.forEach((c, i) => { const u = (t * 0.5 + i / 3) % 1; c.position.y = 0.3 + u * 0.7; c.scale.setScalar(0.06 + u * 0.08) }) })
@@ -885,7 +885,7 @@ export function NearLamp() {
 
 const PICKUPS: { item: ItemId; at: V3 }[] = [
   { item: 'sparkler', at: [-28, 0, 30] }, { item: 'foamHand', at: [28, 0, 30] }, { item: 'candyCane', at: [-38, 0, 66] }, { item: 'gift', at: [-47, 0, 60.5] }, { item: 'guitar', at: [24, 0, 72] },
-  { item: 'skateboard', at: [-7, 0, 56] }, { item: 'scooter', at: [7, 0, 56] }, { item: 'gelBlaster', at: [0, 0, 47] },
+  { item: 'skateboard', at: [-10, 0, 56.5] }, { item: 'scooter', at: [7, 0, 56] }, { item: 'gelBlaster', at: [0, 0, 47] },
 ]
 export function Pickups() {
   const items = useStore((s) => s.items)

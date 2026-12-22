@@ -1,4 +1,4 @@
-import { DONATE_MAX, DONATE_MIN, DONATION_BOOTH, donationCoins, INSTAGRAM_URL, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_KIOSK, SUPER_IMG_MAX, SUPER_IMG_PX, TREE_STATS, type SocialKind, before, donateLink } from '@winter-fest/shared'
+import { API, DONATE_MAX, DONATE_MIN, DONATION_BOOTH, donationCoins, INSTAGRAM_URL, SHARE_TEXT, SHARE_URL, SOCIAL_REWARD, SOCIAL_SPOTS, STATS_KIOSK, SUPER_IMG_MAX, SUPER_IMG_PX, TREE_STATS, type SocialKind, before, donateLink } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
 import { useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
@@ -79,11 +79,8 @@ export function Stats() {
   )
 }
 
-/** Charity: a UPI QR straight to the cause. The game never touches the money; admins type in the totals. */
-export function Donate() {
-  const d = useBiz((s) => s.donation)
-  const touch = useStore((s) => s.touch)
-  const link = donateLink(d)
+/** A QR code, with the white border scanners need. */
+export function Qr({ link, label }: { link: string; label: string }) {
   const qr = useMemo(() => {
     const q = qrcode(0, 'M')
     q.addData(link)
@@ -93,6 +90,14 @@ export function Donate() {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`
     return { n, path }
   }, [link])
+  return <svg viewBox={`-4 -4 ${qr.n + 8} ${qr.n + 8}`} role="img" aria-label={label} shapeRendering="crispEdges"><rect x="-4" y="-4" width={qr.n + 8} height={qr.n + 8} fill="#fff" /><path d={qr.path} fill="#0c211c" /></svg>
+}
+
+/** Charity: a UPI QR straight to the cause. The game never touches the money; admins type in the totals. */
+export function Donate() {
+  const d = useBiz((s) => s.donation)
+  const touch = useStore((s) => s.touch)
+  const link = donateLink(d)
   const pct = Math.min(100, Math.round((d.raised / Math.max(1, d.goal)) * 100))
   return (
     <>
@@ -101,7 +106,7 @@ export function Donate() {
       <div className="raised"><div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Raised so far"><i style={{ width: `${pct}%` }} /></div>
         <p><b>₹{d.raised.toLocaleString('en-IN')}</b> of ₹{d.goal.toLocaleString('en-IN')} from {d.donors.toLocaleString('en-IN')} {d.donors === 1 ? 'donor' : 'donors'}</p></div>
       <div className="upi">
-        <svg viewBox={`-3 -3 ${qr.n + 6} ${qr.n + 6}`} role="img" aria-label="UPI QR code for donations" shapeRendering="crispEdges"><rect x="-3" y="-3" width={qr.n + 6} height={qr.n + 6} fill="#fff" /><path d={qr.path} fill="#0c211c" /></svg>
+        <Qr link={link} label="UPI QR code for donations" />
         <dl><dt>UPI ID</dt><dd><span className="wallet">{d.upi}</span><button className="btn" onClick={() => { void navigator.clipboard?.writeText(d.upi); toast('UPI ID copied') }}>Copy</button></dd><dt>Name</dt><dd>{d.payee}</dd></dl>
       </div>
       {touch && <a className="btn primary" href={link}>Open UPI app</a>}
@@ -170,10 +175,10 @@ export function SuperPicture({ img, setImg, optional = false }: { img: string | 
   )
 }
 
-type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void) => void
+type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void, y?: number) => void
 const open = (modal: Modal) => () => set({ modal })
 const OFFER_TEXT: Record<SocialKind, string> = { discord: 'Join our Discord', share: 'Share Winter Fest', instagram: 'Follow tlangmi on Instagram' }
-const SPOTS = [...SOCIAL_SPOTS, STATS_KIOSK, DONATION_BOOTH, TREE_STATS]
+const SPOTS = [...SOCIAL_SPOTS, STATS_KIOSK, DONATION_BOOTH, TREE_STATS, API]
 /** What can be opened by walking up: the three banners, the stats stand by the gate and the charity booth. */
 export function bizOffers(offer: Offer, x: number, z: number) {
   if (!SPOTS.some((p) => Math.abs(x - p.x) < 9 && Math.abs(z - p.z) < 9)) return
@@ -184,6 +189,8 @@ export function bizOffers(offer: Offer, x: number, z: number) {
   // The board up on the gate is only to look at; this small stand beside it opens the numbers
   const b = before(STATS_KIOSK, 1)
   offer(b.x, b.z, 1.6, 'stats', 'See the fest in numbers', open({ k: 'stats' }))
+  const a = before(API, 1.6)
+  offer(a.x, a.z, 2.8, 'api', "Api's ice cream", open({ k: 'api' }), 2.7)
   const d = before(DONATION_BOOTH, 1.6)
   offer(d.x, d.z, 2.6, 'donate', 'Support tlangmi.co', open({ k: 'donate' }))
 }
