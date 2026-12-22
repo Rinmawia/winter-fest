@@ -6,6 +6,7 @@ import { aiming, inMatch, scoped } from '../lib/actions.ts'
 import { drone } from '../lib/drone.ts'
 import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
+import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
 
 const eye = new THREE.Vector3()
@@ -40,6 +41,8 @@ export function CameraRig() {
   const dist = useRef(cam.dist)
   const aim = useRef(0)
   const scope = useRef(0)
+  // Before the players move, so bodies and camera use the same direction in a frame
+  useFrame((_, dt) => glideLook(dt), -4)
   useFrame((_, dt) => {
     // Keep a useful horizontal view on tall phones
     const base = size.width < size.height ? 72 : 58
@@ -168,13 +171,21 @@ export function CameraRig() {
     for (let d = 0.6; d <= want; d += 0.35) {
       const hit = solidAt(eye.x + dir.x * d, eye.y + dir.y * d, eye.z + dir.z * d)
       if (hit && clear) {
-        free = Math.max(0.6, d - 0.4)
+        // Close in on the exact spot, or the camera would hop from step to step as it swings along a wall or the ground
+        let a = d - 0.35
+        let b = d
+        for (let i = 0; i < 6; i++) {
+          const m = (a + b) / 2
+          if (solidAt(eye.x + dir.x * m, eye.y + dir.y * m, eye.z + dir.z * m)) b = m
+          else a = m
+        }
+        free = Math.max(0.6, b - 0.4)
         break
       }
       if (!hit) clear = true
     }
-    // Snap in, ease out
-    dist.current = free < dist.current ? free + (dist.current - free) * (aim.current > 0.01 ? Math.exp(-14 * dt) : 0) : dist.current + (free - dist.current) * (1 - Math.exp(-6 * dt))
+    // Quickly in, slowly out
+    dist.current = free < dist.current ? free + (dist.current - free) * Math.exp(-(aim.current > 0.01 ? 14 : 22) * dt) : dist.current + (free - dist.current) * (1 - Math.exp(-6 * dt))
     camera.position.copy(eye).addScaledVector(dir, dist.current)
     // Through the scope the view is from the avatar's own eye
     camera.position.lerp(at.set(me.pos.x, me.pos.y + 1.65, me.pos.z), scope.current)

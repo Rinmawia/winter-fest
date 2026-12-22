@@ -26,6 +26,21 @@ export function turn(dx: number, dy: number) {
   cam.yaw -= dx
   cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + dy))
 }
+/** Mouse turns still to come. Mouse news arrives in uneven lumps, so each frame takes a share of it and the view glides. */
+const pending = { x: 0, y: 0 }
+/** How quickly, a second: softer for looking around, tighter for aiming. */
+const GLIDE = { look: 15, aim: 26 }
+export function glideLook(dt: number) {
+  // The photobooth has its own fixed view
+  if (cam.booth || Math.abs(pending.x) + Math.abs(pending.y) < 1e-5) return void (pending.x = pending.y = 0)
+  const k = 1 - Math.exp(-(aiming() ? GLIDE.aim : GLIDE.look) * dt)
+  const x = pending.x * k
+  const y = pending.y * k
+  pending.x -= x
+  pending.y -= y
+  turn(x, y)
+}
+const swing = (dx: number, dy: number) => { pending.x += dx; pending.y += dy }
 export const zoom = (f: number) => {
   // The phone camera zooms a little, in and out
   if (cam.photo) cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], cam.lens / f))
@@ -160,7 +175,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     }
     // Where the free mouse is, and whether it is over the world rather than a button. Null when it is off the page.
     let mouse: { x: number; y: number; world: boolean } | null = null
-    const hover = (dx: number, dy: number) => { const k = get().mouseSpeed / 100; turn((dx / innerWidth) * HOVER.yaw * k, (dy / innerHeight) * HOVER.pitch * k) }
+    const hover = (dx: number, dy: number) => { const k = get().mouseSpeed / 100; swing((dx / innerWidth) * HOVER.yaw * k, (dy / innerHeight) * HOVER.pitch * k) }
     const pm = (e: PointerEvent) => {
       const f = fingers.get(e.pointerId)
       const was = mouse
@@ -177,22 +192,26 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       travel += Math.hypot(dx, dy)
       // Holding the trigger keeps the aim as steady as before the press
       if (e.pointerType === 'mouse' && aiming() && get().mouseLook) hover(dx, dy)
-      else if (fingers.size === 1) turn(dx * 0.005, dy * 0.004)
+      else if (fingers.size === 1) (e.pointerType === 'mouse' ? swing : turn)(dx * 0.005, dy * 0.004)
       else if (before) zoom(before / (spread() || before))
     }
     // At the side of the window the mouse can go no further, so the view turns on by itself
     let raf = 0
     let last = performance.now()
     let rested = 0
+    let spin = 0
     const edge = (now: number) => {
       raf = requestAnimationFrame(edge)
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
-      if (!mouse?.world || !document.hasFocus() || !mouseLooks()) return void (rested = 0)
+      if (!mouse?.world || !document.hasFocus() || !mouseLooks()) return void (rested = spin = 0)
       const band = innerWidth * EDGE.band
       const deep = Math.max(0, 1 - mouse.x / band) - Math.max(0, 1 - (innerWidth - mouse.x) / band)
       rested = deep ? rested + dt : 0
-      if (rested > EDGE.wait) turn(-Math.sign(deep) * Math.min(1, Math.abs(deep)) * EDGE.speed * (get().mouseSpeed / 100) * dt, 0)
+      const to = rested > EDGE.wait ? -Math.sign(deep) * Math.min(1, Math.abs(deep)) * EDGE.speed * (get().mouseSpeed / 100) : 0
+      // Gathers speed and comes to rest gently
+      spin += (to - spin) * (1 - Math.exp(-(to ? 5 : 12) * dt))
+      if (Math.abs(spin) > 0.001) swing(spin * dt, 0)
     }
     raf = requestAnimationFrame(edge)
     const away = () => { mouse = null }
