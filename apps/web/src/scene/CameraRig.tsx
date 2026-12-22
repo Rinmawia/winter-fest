@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, solidAt } from '@winter-fest/shared'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
 import { FILM, drone } from '../lib/drone.ts'
@@ -8,6 +8,7 @@ import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
 import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
+import { pickAt, where } from '../lib/track.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
@@ -38,6 +39,15 @@ const LIFT_CAM = 7
 export function CameraRig() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const size = useThree((s) => s.size)
+  const scene = useThree((s) => s.scene)
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    drone.pick = (x, y) => {
+      const r = gl.domElement.getBoundingClientRect()
+      return pickAt(x - r.left, y - r.top, camera, scene, r.width, r.height)
+    }
+    return () => { drone.pick = null }
+  }, [camera, scene, gl])
   const dist = useRef(cam.dist)
   const aim = useRef(0)
   const scope = useRef(0)
@@ -69,7 +79,7 @@ export function CameraRig() {
       return
     }
     if (camera.view?.enabled) camera.clearViewOffset()
-    const fov = cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : base) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
+    const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : base) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     if (camera.fov !== fov || camera.near !== 0.1) {
       camera.fov = fov
       camera.near = 0.1
@@ -85,6 +95,15 @@ export function CameraRig() {
       camera.position.copy(drone.eye)
       camera.lookAt(at.copy(drone.eye).sub(dir))
       camera.rotateZ(-drone.roll)
+      const m = drone.mark
+      m.on = !!drone.target && where(drone.target, at)
+      if (m.on) {
+        camera.updateMatrixWorld()
+        at.project(camera)
+        m.x = (at.x + 1) / 2
+        m.y = (1 - at.y) / 2
+        m.on = at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1
+      }
       return
     }
     eye.set(me.pos.x, me.pos.y + 1.65, me.pos.z)

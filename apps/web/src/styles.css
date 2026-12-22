@@ -1131,13 +1131,30 @@ input.cap::placeholder { color: #fffb; }
 /* The admin's drone: a slim bar on top, the chat at the left, help at the bottom, and on touch a stick and up and down buttons */
 .drone-hud { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 .drone-hud > * { pointer-events: auto; }
-.drone-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); }
+.drone-hud > .drone-top { position: absolute; inset: max(12px, env(safe-area-inset-top)) 12px auto; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 2; }
+.drone-top > * { pointer-events: auto; }
+.drone-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); }
 .drone-bar > b { padding: 0 6px; }
 .drone-bar .btn { min-height: 38px; padding: 6px 12px; }
 .drone-bar kbd { margin-left: 6px; opacity: .7; font-size: 11px; }
 .drone-rec { color: #ff5a5a; font-variant-numeric: tabular-nums; animation: drone-blink 1s steps(2) infinite; }
 @keyframes drone-blink { 50% { opacity: .45; } }
 .drone-help { position: absolute; bottom: 16px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 12px; border-radius: 14px; background: #0a1418b3; color: #fff; font-size: 13px; pointer-events: none !important; white-space: nowrap; }
+.drone-help { max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+.drone-zoom { display: flex; gap: 2px; } .drone-zoom .btn { min-width: 40px; font-variant-numeric: tabular-nums; }
+.drone-tracking > b { max-width: 180px; } .drone-tracking .btn .word { margin-left: -4px; }
+.drone-tracking .seg { flex-wrap: nowrap; } .drone-tracking .seg button { padding: 4px 12px; }
+.drone-list { width: min(300px, calc(100vw - 24px)); max-height: min(420px, 55dvh); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #0f372ef2; }
+.drone-list input { flex: none; min-height: 42px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--edge); background: #0c211c99; }
+.drone-list > div { overflow-y: auto; min-height: 0; }
+.drone-list h3 { font-size: 13px; color: var(--dim); padding: 8px 6px 4px; }
+.drone-list .btn { width: 100%; min-height: 40px; justify-content: flex-start; background: none; border: 0; }
+.drone-list .btn:hover { background: var(--raise); }
+.drone-hud > .drone-mark { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity .2s; }
+.drone-mark i { position: absolute; width: 64px; height: 64px; left: -32px; top: -32px; --c: #ffe08a; background: linear-gradient(var(--c) 0 0) 0 0/16px 2px, linear-gradient(var(--c) 0 0) 0 0/2px 16px, linear-gradient(var(--c) 0 0) 100% 0/16px 2px, linear-gradient(var(--c) 0 0) 100% 0/2px 16px, linear-gradient(var(--c) 0 0) 0 100%/16px 2px, linear-gradient(var(--c) 0 0) 0 100%/2px 16px, linear-gradient(var(--c) 0 0) 100% 100%/16px 2px, linear-gradient(var(--c) 0 0) 100% 100%/2px 16px; background-repeat: no-repeat; opacity: .85; }
+.drone-mark span { position: absolute; top: 38px; translate: -50% 0; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: #ffe08a; text-shadow: 0 1px 3px #000c; }
+/* On phones the bar is tighter, so it leaves the view free */
+@media (max-width: 760px), (max-height: 520px) { .drone-bar { gap: 5px; padding: 6px; border-radius: 18px; } .drone-bar .btn { min-height: 36px; padding: 4px 9px; font-size: 13px; gap: 5px; border-radius: 12px; } .drone-zoom .btn { min-width: 34px; } .drone-bar .word { display: none; } .drone-bar:not(.drone-tracking) > b:not(.drone-rec) { display: none; } .drone-tracking > b { max-width: 90px; font-size: 13px; } .drone-tracking .seg button { padding: 4px 8px; font-size: 13px; } }
 .drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
 .drone-updown .round { width: 62px; height: 62px; font-size: 22px; touch-action: none; }
 /* The chat over the drone's view, on a soft dark fade so it reads on snow; it only takes the mouse on the list and the box */

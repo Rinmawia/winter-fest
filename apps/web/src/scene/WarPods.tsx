@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { POD_NAMES, SIDE_NAMES, TEAMS, lobbyReady } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
+import { drone } from '../lib/drone.ts'
 import { aiming } from '../lib/actions.ts'
 import { PODS, POD_REACH, joinPod, podDist, podSeat } from '../lib/pods.ts'
 import { cam, serverNow } from '../lib/runtime.ts'
@@ -100,7 +101,7 @@ export function Pods() {
               position={[x, 1, p.z]}
               visible={false}
               onClick={(e) => {
-                if (e.delta > 8 || uiBusy() || cam.photo || aiming()) return
+                if (e.delta > 8 || uiBusy() || drone.on || cam.photo || aiming()) return
                 e.stopPropagation()
                 if (podDist(i, side) > POD_REACH) return toast(`Walk up to the ${POD_NAMES[i]} pod to pick a side`)
                 joinPod(i, side)

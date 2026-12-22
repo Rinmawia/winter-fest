@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { meowAt, munchAt, purrAt } from '../lib/audio.ts'
 import { CATS, type CatState, FEED_MS, PAT_MS, catAt, catFun } from '../lib/cats.ts'
 import { me, serverNow } from '../lib/runtime.ts'
+import { cats } from '../lib/track.ts'
 import { get, set } from '../lib/store.ts'
 import type { Offer } from './Park.tsx'
 import { Label } from './Players.tsx'
@@ -12,6 +13,7 @@ import { Bake, Ball, Box, Cyl, primOf } from './prims.tsx'
 
 /** Where each cat is drawn now, for prompts. It eases after its route, so a cat put down walks back to it. */
 export const catNow = CATS.map(() => ({ x: 0, z: 0, ry: 0, state: 'sit' as CatState, ready: false }))
+cats.at = catNow
 
 /** Walk up to a cat to see what it is up to, and pat it, feed it or take a selfie holding it. */
 export function catsOffers(offer: Offer, x: number, z: number) {

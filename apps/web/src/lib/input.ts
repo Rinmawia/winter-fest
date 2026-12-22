@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggleArms, toggleLight, toggleScope, useHeld } from './actions.ts'
 import { isWeapon } from '@winter-fest/shared'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
-import { FILM, droneSnapshot, drone, stopDrone, toggleRecording } from './drone.ts'
+import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, zoomDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { LENS_RANGE, cam, input } from './runtime.ts'
 import { get, set, toggleMouseLook, uiBusy } from './store.ts'
@@ -21,9 +21,10 @@ export const focusChat = () => {
 export function turn(dx: number, dy: number) {
   // The picture moves as fast under the finger through the scope as without it
   // The drone turns slowly, like a film camera
-  const k = drone.on ? 1 / FILM.turn : scoped() ? cam.zoom : 1
+  const k = drone.on ? Math.max(1, drone.lens) / FILM.turn : scoped() ? cam.zoom : 1
   dx /= k
   dy /= k
+  if (drone.on && drone.target) return steer(dx, dy)
   cam.yaw -= dx
   cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + dy))
 }
@@ -43,6 +44,7 @@ export function glideLook(dt: number) {
 }
 const swing = (dx: number, dy: number) => { pending.x += dx; pending.y += dy }
 export const zoom = (f: number) => {
+  if (drone.on) return zoomDrone(f)
   // The phone camera zooms a little, in and out
   if (cam.photo) cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], cam.lens / f))
   else if (scoped()) cam.zoom = Math.max(1.5, Math.min(gunNow()?.scope ?? 2, cam.zoom / f))
@@ -57,6 +59,8 @@ const EDGE = { band: 0.07, speed: 2, wait: 0.25 }
 /** The free mouse steers the view, except while something is open that needs it. A match captures the mouse instead. */
 const mouseLooks = () => {
   const s = get()
+  // While the drone tracks something the mouse is free for its buttons; dragging still steers
+  if (drone.on && (drone.target || s.droneList)) return false
   return s.mouseLook && !uiBusy() && !cam.booth && !inMatch(s) && (!s.phone || s.phone === 'camera') && !s.bag && !s.emotes && !typing(document.activeElement)
 }
 
@@ -81,6 +85,9 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         }
         if (e.code === 'KeyF') return void droneSnapshot()
         if (e.code === 'KeyR') return toggleRecording()
+        if (e.code === 'KeyG') { e.preventDefault(); return set({ droneList: !get().droneList }) }
+        if (e.code === 'KeyX') return untrack()
+        if (drone.target && /^Digit[123]$/.test(e.code)) return setTrackMode((['aim', 'follow', 'orbit'] as const)[Number(e.code[5]) - 1])
         if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }
         return
       }
@@ -166,9 +173,11 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     let trigger: number | null = null
     let press = 0
     let travel = 0
+    let pinched = false
     const pd = (e: PointerEvent) => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      pinched = fingers.size > 1
       // The joystick appears for touch laptops and tablets the moment a finger is used
       if (e.pointerType === 'touch' && !get().touch) set({ touch: true })
       clearTimeout(press)
@@ -232,10 +241,15 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
     }
     const pu = (e: PointerEvent) => {
-      fingers.delete(e.pointerId)
+      const ours = fingers.delete(e.pointerId)
       clearTimeout(press)
       // A right click swaps views; a right drag only looks around
       if (e.button === 2 && e.pointerType === 'mouse' && e.type === 'pointerup' && travel < 6 && el.contains(e.target as Node)) toggleScope()
+      // Flying the drone, a click or a tap locks on to what is there
+      if (drone.on && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 6 && !uiBusy()) {
+        track(drone.pick?.(e.clientX, e.clientY) ?? null)
+        set({ droneList: false })
+      }
       if (e.pointerId !== trigger) return
       trigger = null
       input.fire = false
