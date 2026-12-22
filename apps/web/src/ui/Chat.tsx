@@ -65,9 +65,10 @@ function useGlobal() {
   return lines.filter((l) => !l.to && !blocked.includes(l.id))
 }
 
-export function Chat() {
+/** `open` keeps the list and its box up whatever the chat button says, as over the drone's view. */
+export function Chat({ open: always }: { open?: boolean } = {}) {
   const shown = useGlobal()
-  const open = useStore((s) => s.chatOpen)
+  const open = useStore((s) => s.chatOpen) || !!always
   const touch = useStore((s) => s.touch)
   const overlay = useStore((s) => s.chatOverlay)
   const war = useStore((s) => inMatch(s))

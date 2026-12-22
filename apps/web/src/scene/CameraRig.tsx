@@ -3,7 +3,7 @@ import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, solidAt } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
-import { drone } from '../lib/drone.ts'
+import { FILM, drone } from '../lib/drone.ts'
 import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
 import { glideLook } from '../lib/input.ts'
@@ -45,7 +45,8 @@ export function CameraRig() {
   useFrame((_, dt) => glideLook(dt), -4)
   useFrame((_, dt) => {
     // Keep a useful horizontal view on tall phones
-    const base = size.width < size.height ? 72 : 58
+    const tall = size.width < size.height
+    const base = drone.on ? (tall ? FILM.fovTall : FILM.fov) : tall ? 72 : 58
     const to = scoped() && !cam.photo ? 1 : 0
     scope.current += (to - scope.current) * (1 - Math.exp(-18 * dt))
     if (Math.abs(to - scope.current) < 0.004) scope.current = to
@@ -75,12 +76,15 @@ export function CameraRig() {
       camera.far = 400
       camera.updateProjectionMatrix()
     }
-    const cp = Math.cos(cam.pitch)
-    dir.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp)
+    const yaw = drone.on ? drone.yaw : cam.yaw
+    const pitch = drone.on ? drone.pitch : cam.pitch
+    const cp = Math.cos(pitch)
+    dir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp)
     if (drone.on) {
       // The drone is the camera: it looks the way the drag points, from wherever it has flown
-      camera.position.copy(drone.pos)
-      camera.lookAt(drone.pos.x - dir.x, drone.pos.y - dir.y, drone.pos.z - dir.z)
+      camera.position.copy(drone.eye)
+      camera.lookAt(at.copy(drone.eye).sub(dir))
+      camera.rotateZ(-drone.roll)
       return
     }
     eye.set(me.pos.x, me.pos.y + 1.65, me.pos.z)

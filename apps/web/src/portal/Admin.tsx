@@ -126,7 +126,7 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
     <div className="cols">
       <section className="card">
         <h2>Drone camera</h2>
-        <p className="small">Fly a camera anywhere over the fest, the park and the carnival, take snapshots and record video. Your avatar waits where it is, and nobody else sees the drone. The game buttons hide while you fly, so shots stay clean.</p>
+        <p className="small">Fly a camera anywhere over the fest, the park and the carnival, take snapshots and record video. Your avatar waits where it is, and nobody else sees the drone. It glides slowly, like a film camera. The fest chat stays on your screen so you can read and write while you fly, but it is never in your snapshots or videos.</p>
         <button className="btn primary" onClick={() => void import('../lib/drone.ts').then((d) => d.startDrone())}>Fly the drone</button>
       </section>
       <section className="card">

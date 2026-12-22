@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggleArms, toggleLight, toggleScope, useHeld } from './actions.ts'
 import { isWeapon } from '@winter-fest/shared'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
-import { droneSnapshot, drone, stopDrone, toggleRecording } from './drone.ts'
+import { FILM, droneSnapshot, drone, stopDrone, toggleRecording } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { LENS_RANGE, cam, input } from './runtime.ts'
 import { get, set, toggleMouseLook, uiBusy } from './store.ts'
@@ -20,7 +20,8 @@ export const focusChat = () => {
 
 export function turn(dx: number, dy: number) {
   // The picture moves as fast under the finger through the scope as without it
-  const k = scoped() ? cam.zoom : 1
+  // The drone turns slowly, like a film camera
+  const k = drone.on ? 1 / FILM.turn : scoped() ? cam.zoom : 1
   dx /= k
   dy /= k
   cam.yaw -= dx
@@ -63,10 +64,21 @@ const mouseLooks = () => {
 export function useControls(surface: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (drone.on && !typing(e.target) && !get().modal) {
+      // Writing in the chat while flying: Esc only leaves the box, and no letter flies the drone
+      if (drone.on && typing(e.target) && !get().modal) {
+        if (e.key === 'Escape') { (e.target as HTMLElement).blur(); set({ typing: false }) }
+        return
+      }
+      if (drone.on && !get().modal) {
         // Flying the drone: its own keys, and none of the game's
         if (e.key === 'Escape') return stopDrone()
         if (e.repeat) return
+        // Enter still presses a button reached with Tab
+        if (e.code === 'KeyT' || e.code === 'Slash' || (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement))) {
+          e.preventDefault()
+          set({ chatOverlay: true })
+          return focusChat()
+        }
         if (e.code === 'KeyF') return void droneSnapshot()
         if (e.code === 'KeyR') return toggleRecording()
         if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }

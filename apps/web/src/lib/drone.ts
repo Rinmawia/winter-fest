@@ -8,40 +8,86 @@ import { set, toast } from './store.ts'
  * it was. Nobody else sees it, and nothing is sent to the server. Snapshots save a still of the view;
  * recording saves the canvas as a video.
  */
-export const drone = { on: false, pos: new THREE.Vector3(), fast: false }
-/** How far it may go: well past the fest, the park and the carnival, and up to a bird's-eye view. */
-export const DRONE = { slow: 7, fast: 22, up: 6, top: 140, floor: 0.6, reach: 260 }
+export const drone = {
+  on: false, pos: new THREE.Vector3(), fast: false,
+  /** What the camera shows: where it is, which way it looks and how far it leans, all eased after the controls. */
+  eye: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0,
+}
+/** Speeds in metres a second, and how far it may go: well past the fest, the park and the carnival, and up to a bird's-eye view. */
+export const DRONE = { slow: 2.5, fast: 9, up: 1.8, upFast: 5, top: 140, floor: 0.6, reach: 260 }
+/** Film feel. `ease` and `look`: how quickly flying and turning follow the controls, lower is softer. `turn`: share of the usual
+ * turning. `lean`: the most it tips into a turn or a sideways move (radians). `sway`: how far it floats about (metres).
+ * `fov`: a longer lens than the game's, wide and upright screens. */
+export const FILM = { ease: 2.6, look: 3.2, turn: 0.45, lean: 0.07, sway: 0.06, fov: 46, fovTall: 60 }
+
+/** The speed asked for, itself eased, and the speed flown: easing twice makes starts and stops soft at both ends. */
+const aim = new THREE.Vector3()
+const vel = new THREE.Vector3()
+const want = new THREE.Vector3()
+let yawV = 0
+let pitchV = 0
+let clock = 0
+const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 
 let saved = { yaw: 0, pitch: 0, dist: 0 }
 export function startDrone() {
   saved = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }
-  // Starts a little behind and above the avatar, looking the same way
-  drone.pos.set(me.pos.x + Math.sin(cam.yaw) * 4, me.pos.y + 6, me.pos.z + Math.cos(cam.yaw) * 4)
+  // Lifts off from a little behind and above the avatar, looking the same way
+  drone.pos.set(me.pos.x + Math.sin(cam.yaw) * 4, me.pos.y + 3.5, me.pos.z + Math.cos(cam.yaw) * 4)
+  drone.eye.copy(drone.pos)
   cam.pitch = 0.25
+  Object.assign(drone, { yaw: cam.yaw, pitch: cam.pitch, roll: 0 })
+  aim.set(0, 0, 0)
+  vel.set(0, 5, 0)
+  yawV = pitchV = clock = 0
   drone.on = true
-  set({ drone: true, modal: null, phone: null, bag: false, emotes: false })
+  set({ drone: true, modal: null, phone: null, bag: false, emotes: false, typing: false })
 }
 export function stopDrone() {
   if (rec) stopRecording()
   drone.on = false
   Object.assign(cam, saved)
-  set({ drone: false })
+  set({ drone: false, typing: false })
 }
 
-/** One frame of flight: x and z are screen-relative like walking, y is up and down. */
+/** One frame of flight: x and z are screen-relative like walking, y is up and down. It gathers speed, glides to a stop and leans into turns. */
 export function flyDrone(x: number, z: number, y: number, dt: number, boost = false) {
+  // The view swings after the controls and settles without overshooting (a critically damped spring)
+  const e = Math.exp(-FILM.look * dt)
+  const dy = drone.yaw - cam.yaw
+  const ty = (yawV + FILM.look * dy) * dt
+  yawV = (yawV - FILM.look * ty) * e
+  drone.yaw = cam.yaw + (dy + ty) * e
+  const dp = drone.pitch - cam.pitch
+  const tp = (pitchV + FILM.look * dp) * dt
+  pitchV = (pitchV - FILM.look * tp) * e
+  drone.pitch = cam.pitch + (dp + tp) * e
+
   const quick = drone.fast || boost
   const speed = quick ? DRONE.fast : DRONE.slow
-  const sin = Math.sin(cam.yaw)
-  const cos = Math.cos(cam.yaw)
-  // Forward is where the camera looks, along the ground; same turn as walking
-  const p = drone.pos
-  p.x += (x * cos + z * sin) * speed * dt
-  p.z += (-x * sin + z * cos) * speed * dt
-  p.y += y * DRONE.up * (quick ? 2 : 1) * dt
+  const sin = Math.sin(drone.yaw)
+  const cos = Math.cos(drone.yaw)
+  const k = 1 - Math.exp(-FILM.ease * dt)
+  // Forward is where the camera looks, along the ground; same turn as walking. Diagonals are no faster.
+  const n = speed / Math.max(1, Math.hypot(x, z))
+  want.set((x * cos + z * sin) * n, y * (quick ? DRONE.upFast : DRONE.up), (-x * sin + z * cos) * n)
+  aim.lerp(want, k)
+  vel.lerp(aim, k)
+  const p = drone.pos.addScaledVector(vel, dt)
   p.x = THREE.MathUtils.clamp(p.x, -DRONE.reach, DRONE.reach)
   p.z = THREE.MathUtils.clamp(p.z, -DRONE.reach, DRONE.reach)
   p.y = THREE.MathUtils.clamp(p.y, DRONE.floor, DRONE.top)
+
+  drone.eye.copy(p)
+  if (still?.matches) return void (drone.roll = 0)
+  // Leans the way it slides or turns, and floats a little even when it holds its place
+  const side = vel.x * cos - vel.z * sin
+  const lean = FILM.lean * Math.tanh(side / 6 - yawV * 0.8)
+  drone.roll += (lean - drone.roll) * (1 - Math.exp(-2 * dt))
+  clock += dt
+  drone.eye.x += Math.sin(clock * 0.53) * FILM.sway
+  drone.eye.y += Math.sin(clock * 0.71) * FILM.sway * 0.7
+  drone.eye.z += (Math.cos(clock * 0.41) - 1) * FILM.sway
 }
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
