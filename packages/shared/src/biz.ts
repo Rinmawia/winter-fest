@@ -149,7 +149,9 @@ export interface BizState {
   /** Your own donation claims, newest first. */
   donations: DonationClaim[]
   /** About one of your businesses, `biz` (its id): an account can run several stalls. */
-  mine: { biz: string | null; stall: number | null; request: StallRequest | null; decor: Record<string, boolean>; insights?: StallInsights | null } | null
+  mine: { biz: string | null; stall: number | null; request: StallRequest | null; decor: Record<string, boolean>; insights?: StallInsights | null
+    /** Ads that ran their time, newest first (one per tier and line), so the owner can run one again. */
+    pastAds?: { id: number; tier: AdTier; text: string; until: number; shows: number }[] } | null
   /** Likes on the stall you have open (counting from 0), and whether one of them is yours. */
   liked: { n: number; count: number; mine: boolean } | null
 }

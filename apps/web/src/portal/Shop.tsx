@@ -338,6 +338,7 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
   )
 }
 
+const NO_ADS: NonNullable<NonNullable<ReturnType<typeof useBiz.getState>['mine']>['pastAds']> = []
 function Ads({ stall, biz }: { stall: number; biz: string }) {
   // Select the stored list and filter outside: a selector that builds a new array every time makes
   // zustand 5 re-render forever, which crashed this tab
@@ -347,6 +348,15 @@ function Ads({ stall, biz }: { stall: number; biz: string }) {
   const [tier, setTier] = useState<AdTier>('basic')
   const [text, setText] = useState('')
   const [sure, setSure] = useState(false)
+  const past = useBiz((s) => s.mine?.pastAds) ?? NO_ADS
+  const [again, setAgain] = useState<number | null>(null)
+  const rerun = (a: (typeof past)[number]) => {
+    const price = AD_TIERS.find((x) => x.id === a.tier)?.coins ?? 0
+    if (coins < price) return set({ modal: { k: 'coins' } })
+    if (again !== a.id) return setAgain(a.id)
+    setAgain(null)
+    sendBiz({ do: 'ad', tier: a.tier, text: a.text, biz })
+  }
   const t = AD_TIERS.find((x) => x.id === tier)!
   const buy = () => {
     if (coins < t.coins) return set({ modal: { k: 'coins' } })
@@ -363,6 +373,13 @@ function Ads({ stall, biz }: { stall: number; biz: string }) {
       <label className="field"><span>Line under your name<i> optional</i></span><input value={text} maxLength={AD_TEXT_MAX} placeholder="Hot momos, 10% off tonight" onChange={(e) => { setText(e.target.value); setSure(false) }} /></label>
       <button className="btn primary" onClick={buy}>{coins < t.coins ? `Top up: ${t.coins.toLocaleString('en-IN')} coins needed` : sure ? `Pay ${t.coins.toLocaleString('en-IN')} coins (${rupees(paiseFor(t.coins))})?` : `Run a ${t.label.toLowerCase()} ad for ${rupees(paiseFor(t.coins))}`}</button>
       {ads.length > 0 && <ul className="list">{ads.map((a) => <li key={a.id}><div><b>{AD_TIERS.find((x) => x.id === a.tier)?.label} ad</b><small>{a.text || 'Name and logo'}</small><small>{a.from > Date.now() ? `Starts ${new Date(a.from).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : left(a.until)}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} ${a.shows === 1 ? 'time' : 'times'}` : ''}</small></div></li>)}</ul>}
+      {past.length > 0 && <>
+        <h3>Past ads</h3>
+        <ul className="list">{past.map((a) => { const p = AD_TIERS.find((x) => x.id === a.tier); return (
+          <li key={a.id}><div><b>{p?.label} ad</b><small>{a.text || 'Name and logo'}</small><small>Ended {new Date(a.until).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} ${a.shows === 1 ? 'time' : 'times'}` : ''}</small></div>
+            <button className={again === a.id ? 'btn primary' : 'btn'} onClick={() => rerun(a)}>{again === a.id ? `Pay ${(p?.coins ?? 0).toLocaleString('en-IN')} coins?` : `Re-run, ${rupees(paiseFor(p?.coins ?? 0))}`}</button></li>
+        ) })}</ul>
+      </>}
     </section>
   )
 }

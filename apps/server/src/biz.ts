@@ -136,7 +136,15 @@ export class Biz {
   mine(sub: string, biz = this.pick(sub, null)): BizState['mine'] {
     const n = this.stallOfBiz(biz, sub)
     const decor = Object.fromEntries(this.h.sql<{ item: string; lit: number }>`SELECT item, lit FROM stall_decor WHERE biz = ${biz}`.map((d) => [d.item, d.lit === 1]))
-    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor, insights: n === null ? null : this.insights(biz) }
+    const seen = new Set<string>()
+    const pastAds: NonNullable<BizState['mine']>['pastAds'] = []
+    for (const a of this.h.sql<{ id: number; tier: string; text: string; until: number; shows: number }>`SELECT id, tier, text, until, shows FROM ads WHERE biz = ${biz} AND status = 'on' AND until <= ${Date.now()} ORDER BY until DESC LIMIT 40`) {
+      const k = `${a.tier}|${a.text}`
+      if (seen.has(k) || pastAds.length >= 8) continue
+      seen.add(k)
+      pastAds.push({ id: a.id, tier: a.tier as AdTier, text: a.text, until: a.until, shows: a.shows })
+    }
+    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor, insights: n === null ? null : this.insights(biz), pastAds }
   }
   /** The business behind stall `n` (counting from 0), the key its ads and insights are kept under. */
   bizOn = (n: number) => bizAt.get(n) ?? owners.get(n) ?? null
@@ -349,7 +357,8 @@ export class Biz {
       this.live.at = 0
       this.h.book(me.uid, -tier.coins, 'ad', String(id))
       tell(from > now ? 'Booked. It starts when your current ad ends.' : 'Your ad is on.')
-      return this.h.all({ t: 'biz', ads: this.ads() })
+      this.h.all({ t: 'biz', ads: this.ads() })
+      return mine()
     }
     if (m.do === 'decor') {
       if (!isDecor(m.id)) return
