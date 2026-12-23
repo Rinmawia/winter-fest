@@ -207,7 +207,7 @@ export class Biz {
 
   /** What a player gets on the way in. */
   welcome(uid: string, sub: string | null): Partial<BizState> {
-    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), apiSold: this.apiSold(), sponsor: this.sponsor(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
+    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), ...this.apiTotals(), sponsor: this.sponsor(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
   }
   donations = (uid: string): DonationClaim[] => this.h.sql<{ id: string; rupees: number; ref: string; status: string; ts: number; anon: number }>`SELECT id, rupees, ref, status, ts, anon FROM donations WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10`.map((r) => ({ ...r, anon: r.anon === 1 })) as DonationClaim[]
 
@@ -393,13 +393,17 @@ export class Biz {
     }
   }
 
-  apiSold = () => this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM ledger WHERE kind = 'api'`[0].n
+  private apiSum = (since: number) => this.h.sql<{ sold: number; coins: number }>`SELECT COUNT(*) AS sold, COALESCE(-SUM(delta), 0) AS coins FROM ledger WHERE kind = 'api' AND ts >= ${since}`[0]
+  /** What everyone sees at her stand. */
+  apiTotals() {
+    const { sold, coins } = this.apiSum(0)
+    return { apiSold: sold, apiRaised: coins }
+  }
   /** Api's ice cream, straight from the ledger. */
   apiSales(): ApiSales {
     const from = indiaDay(Date.now()) * 86_400_000 - 5.5 * 3_600_000
-    const sum = (since: number) => this.h.sql<{ sold: number; coins: number }>`SELECT COUNT(*) AS sold, COALESCE(-SUM(delta), 0) AS coins FROM ledger WHERE kind = 'api' AND ts >= ${since}`[0]
-    const all = sum(0)
-    const today = sum(from)
+    const all = this.apiSum(0)
+    const today = this.apiSum(from)
     return {
       ...all, soldToday: today.sold, coinsToday: today.coins,
       buyers: this.h.sql<ApiSales['buyers'][number]>`SELECT l.uid AS wallet, p.name, COUNT(*) AS sold, -SUM(l.delta) AS coins, MAX(l.ts) AS ts FROM ledger l LEFT JOIN people p ON p.uid = l.uid WHERE l.kind = 'api' GROUP BY l.uid ORDER BY coins DESC, ts DESC LIMIT 300`.map((b) => ({ ...b, wallet: walletId(b.wallet) })),

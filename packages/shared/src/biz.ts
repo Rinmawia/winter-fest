@@ -166,6 +166,8 @@ export interface BizState {
   donation: Donation
   /** Ice creams Api has sold, for everyone to see. */
   apiSold: number
+  /** Coins paid for them, all of it hers. */
+  apiRaised: number
   /** Whose name is on the banners, see sponsor.ts. */
   sponsor: Sponsor | null
   discord: string

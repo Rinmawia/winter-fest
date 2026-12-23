@@ -1,4 +1,4 @@
-import { API, FIREWORK, ITEMS, STOCK, apiLink } from '@winter-fest/shared'
+import { API, FIREWORK, ITEMS, STOCK, apiLink, paiseFor } from '@winter-fest/shared'
 import { blip } from '../lib/audio.ts'
 import { useBiz } from '../lib/biz.ts'
 import { send } from '../lib/net.ts'
@@ -12,11 +12,17 @@ export function ApiStand() {
   const coins = useStore((s) => s.coins)
   const touch = useStore((s) => s.touch)
   const sold = useBiz((s) => s.apiSold)
+  const raised = useBiz((s) => s.apiRaised)
   const { price } = STOCK[API.item]
   return (
     <>
       <p>Api sits by the entrance with her buckets, scooping ice cream for everyone who comes in.</p>
-      <p className="api-sold" role="status">{sold ? <><b>{sold.toLocaleString('en-IN')}</b> ice {sold === 1 ? 'cream' : 'creams'} sold so far</> : 'No ice creams sold yet. Be the first!'}</p>
+      {sold ? (
+        <div className="api-sold" role="status">
+          <p><b>{sold.toLocaleString('en-IN')}</b> ice {sold === 1 ? 'cream' : 'creams'} sold</p>
+          {raised > 0 && <p><b>₹{(paiseFor(raised) / 100).toLocaleString('en-IN')}</b> raised for Api from the game <small>{raised.toLocaleString('en-IN')} coins</small></p>}
+        </div>
+      ) : <p className="api-sold" role="status">No ice creams sold yet. Be the first!</p>}
       <ul className="guns">
         <li>
           <ItemIcon item={API.item} size={52} />
