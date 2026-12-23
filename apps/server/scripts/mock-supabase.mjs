@@ -11,7 +11,9 @@ http.createServer((q, r) => {
   r.setHeader('content-type', 'application/json')
   if (u.pathname === '/rest/v1/businesses') {
     if ((q.headers.accept || '').includes('vnd.pgrst.object')) return r.end(JSON.stringify(biz))
-    if (u.searchParams.get('select')?.startsWith('owner,')) return r.end(JSON.stringify([biz, biz2].map((b) => ({ ...b, products: [] }))))
+    // One product with a button (needs the 20261223190000 columns, asked for as cta_kind)
+    const goods = u.searchParams.get('select')?.includes('cta_kind') ? [{ id: 'p1', name: 'Pork momo', about: 'Ten pieces, steamed', price_paise: 12000, image_path: null, created_at: '2026-12-01', cta_kind: 'whatsapp', cta_label: 'Order on WhatsApp', cta_url: '+91 98765 43210' }] : []
+    if (u.searchParams.get('select')?.startsWith('owner,')) return r.end(JSON.stringify([biz, biz2].map((b, i) => ({ ...b, products: i ? [] : goods }))))
     if (u.searchParams.get('owner')) return r.end(JSON.stringify([biz, biz2]))
     return r.end(JSON.stringify([biz, biz2].map((b) => ({ ...b, owner: undefined, products: [] }))))
   }

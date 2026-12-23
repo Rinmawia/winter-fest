@@ -1,3 +1,4 @@
+import type { CtaKind } from '@winter-fest/shared'
 import { SUPABASE } from '@winter-fest/shared'
 import { type Session, createClient } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
@@ -16,7 +17,7 @@ export interface Business {
   id: string; owner: string; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string
   contact_name: string; address: string; status: 'pending' | 'approved' | 'rejected' | 'suspended'; stall: number | null; note: string; created_at: string
 }
-export interface ProductRow { id: string; business: string; name: string; about: string; price_paise: number | null; image_path: string | null; available: boolean; created_at: string }
+export interface ProductRow { id: string; business: string; name: string; about: string; price_paise: number | null; image_path: string | null; available: boolean; created_at: string; cta_kind?: CtaKind | null; cta_label?: string; cta_url?: string }
 
 export const imageUrl = (path: string) => sb!.storage.from('business').getPublicUrl(path).data.publicUrl
 

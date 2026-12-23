@@ -1,4 +1,4 @@
-import { BLAST, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { BLAST, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees, ctaHref } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
@@ -188,6 +188,7 @@ function Stall({ n }: { n: number }) {
                     {p.img ? <img src={p.img} alt="" loading="lazy" /> : <span className="noimg" aria-hidden="true">{p.name.slice(0, 1)}</span>}
                     <span className="goods-text"><b>{p.name}</b>{p.paise !== null && <em>{rupees(p.paise)}</em>}{p.about && <small>{p.about}</small>}</span>
                   </button>
+                  {p.cta && <a className="btn primary goods-cta" href={ctaHref(p.cta)} target={p.cta.kind === 'call' ? undefined : '_blank'} rel="noopener nofollow">{p.cta.label}</a>}
                 </li>
               )
             })}</ul>

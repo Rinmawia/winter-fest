@@ -1,4 +1,4 @@
-import { CLOTH_COLORS, SUPABASE, type StallInfo, cleanAndCensor, slotText, stallOk } from '@winter-fest/shared'
+import { CLOTH_COLORS, SUPABASE, type StallInfo, cleanAndCensor, slotText, stallOk, ctaOf } from '@winter-fest/shared'
 
 export interface SupabaseEnv { SUPABASE_URL?: string; SUPABASE_KEY?: string }
 /** The project in packages/shared/src/stalls.ts, unless the worker is started with another one. */
@@ -18,9 +18,12 @@ export async function isAdmin(env: SupabaseEnv, token: string): Promise<boolean>
 
 interface Row {
   owner?: string; id: string; stall: number; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string
-  products: { id: string; name: string; about: string; price_paise: number | null; image_path: string | null; created_at: string }[]
+  products: { id: string; name: string; about: string; price_paise: number | null; image_path: string | null; created_at: string; cta_kind?: string | null; cta_label?: string; cta_url?: string }[]
 }
 const COLUMNS = 'id,stall,name,tagline,about,color,logo_path,phone,email,website,instagram,products(id,name,about,price_paise,image_path,created_at)'
+/** Product buttons need the 20261223190000 migration; without it they are left out, and tried again now and then. */
+const CTA_COLUMNS = COLUMNS.replace('created_at)', 'created_at,cta_kind,cta_label,cta_url)')
+let ctaOffUntil = 0
 /**
  * Which account owns each booked stall, by stall index. Ads and decorations are bought by the owner
  * in the game, so the server needs to know whose stall is whose. Never sent to players.
@@ -35,8 +38,14 @@ export async function loadStalls(env: SupabaseEnv): Promise<StallInfo[] | null> 
   const sb = supabase(env)
   if (!sb) return []
   let withOwner = Date.now() > ownerOffUntil
-  const get = () => fetch(`${sb.url}/rest/v1/businesses?select=${withOwner ? 'owner,' : ''}${COLUMNS}&status=eq.approved&stall=not.is.null`, { headers: { apikey: sb.key } }).catch(() => null)
+  let withCta = Date.now() > ctaOffUntil
+  const get = () => fetch(`${sb.url}/rest/v1/businesses?select=${withOwner ? 'owner,' : ''}${withCta ? CTA_COLUMNS : COLUMNS}&status=eq.approved&stall=not.is.null`, { headers: { apikey: sb.key } }).catch(() => null)
   let r = await get()
+  if (r && r.status === 400 && withCta) {
+    withCta = false
+    ctaOffUntil = Date.now() + 10 * 60_000
+    r = await get()
+  }
   if (r && (r.status === 400 || r.status === 401 || r.status === 403) && withOwner) {
     withOwner = false
     ownerOffUntil = Date.now() + 10 * 60_000
@@ -57,7 +66,7 @@ export async function loadStalls(env: SupabaseEnv): Promise<StallInfo[] | null> 
   return rows.map((b) => ({
     n: b.stall - 1, name: cleanAndCensor(b.name, 40), tagline: cleanAndCensor(b.tagline, 60), about: cleanAndCensor(b.about, 600), color: b.color, logo: img(b.logo_path),
     phone: b.phone, email: b.email, website: /^https?:\/\//i.test(b.website) ? b.website : '', instagram: b.instagram,
-    products: b.products.sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).map((p) => ({ id: p.id, name: cleanAndCensor(p.name, 60), about: cleanAndCensor(p.about, 240), paise: p.price_paise, img: img(p.image_path) })),
+    products: b.products.sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).map((p) => ({ id: p.id, name: cleanAndCensor(p.name, 60), about: cleanAndCensor(p.about, 240), paise: p.price_paise, img: img(p.image_path), cta: ctaOf(p.cta_kind, cleanAndCensor(p.cta_label ?? '', 24), p.cta_url) })),
   }))
 }
 

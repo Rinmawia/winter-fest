@@ -1,4 +1,4 @@
-import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, PLOTS, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MAX, STALL_FEE_MIN, isStore, plotFull, plotName, slotText, stallFee, rupees, paiseFor } from '@winter-fest/shared'
+import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, PLOTS, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MAX, STALL_FEE_MIN, CTA_LABEL, type CtaKind, ctaOf, isStore, plotFull, plotName, slotText, stallFee, rupees, paiseFor } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -71,7 +71,7 @@ function OneBusiness({ biz, first, uid, email, slot, saved }: { biz: Business | 
         : <p>{first ? 'Tell us about your business. You can change all of this later.' : 'Add another business. It gets its own profile, products and stall, and is reviewed on its own.'}{slot ? ` Once you are registered, ask for stall ${slot} in the Stall tab.` : ''}</p>}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
       <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
-      {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} />}
+      {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} phone={biz.phone} />}
       {biz && (tab === 'Stall' || tab === 'Ads' || tab === 'Analytics') && <StallTab b={biz} slot={slot} part={tab} />}
     </>
   )
@@ -186,7 +186,7 @@ function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; em
   )
 }
 
-function Products({ biz, uid }: { biz: string; uid: string }) {
+function Products({ biz, uid, phone }: { biz: string; uid: string; phone?: string }) {
   const [list, setList] = useState<ProductRow[] | null>(null)
   const [edit, setEdit] = useState<ProductRow | 'new' | null>(null)
   const { run, note } = useTask()
@@ -198,10 +198,10 @@ function Products({ biz, uid }: { biz: string; uid: string }) {
     <section className="card">
       <div className="row"><h3>{list?.length ?? 0} of 40</h3>{edit !== 'new' && <button className="btn primary" disabled={!list || list.length >= 40} onClick={() => setEdit('new')}>Add a product</button>}</div>
       {note}
-      {edit === 'new' && <ProductForm biz={biz} uid={uid} p={null} close={() => setEdit(null)} saved={load} />}
+      {edit === 'new' && <ProductForm biz={biz} uid={uid} p={null} close={() => setEdit(null)} saved={load} phone={phone} />}
       {list?.length === 0 && edit !== 'new' && <p className="small">Nothing here yet. Products show up when players open your stall.</p>}
       <ul className="products">
-        {list?.map((p) => edit !== 'new' && edit?.id === p.id ? <li key={p.id}><ProductForm biz={biz} uid={uid} p={p} close={() => setEdit(null)} saved={load} /></li> : (
+        {list?.map((p) => edit !== 'new' && edit?.id === p.id ? <li key={p.id}><ProductForm biz={biz} uid={uid} p={p} close={() => setEdit(null)} saved={load} phone={phone} /></li> : (
           <li key={p.id} className={p.available ? '' : 'off'}>
             {p.image_path ? <img src={imageUrl(p.image_path)} alt="" /> : <span className="noimg" />}
             <div><b>{p.name}</b><small>{[p.price_paise === null ? 'No price' : rupees(p.price_paise), !p.available && 'Hidden'].filter(Boolean).join(', ')}</small></div>
@@ -217,15 +217,19 @@ function Products({ biz, uid }: { biz: string; uid: string }) {
   )
 }
 
-function ProductForm({ biz, uid, p, close, saved }: { biz: string; uid: string; p: ProductRow | null; close: () => void; saved: () => Promise<void> }) {
+function ProductForm({ biz, uid, p, close, saved, phone }: { biz: string; uid: string; p: ProductRow | null; close: () => void; saved: () => Promise<void>; phone?: string }) {
   const [pic, setPic] = useState<File | null>(null)
+  const [kind, setKind] = useState<CtaKind | ''>(p?.cta_kind ?? '')
   const { busy, run, note } = useTask()
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const price = String(f.get('price') ?? '').trim()
     void run(async () => {
-      const row = { name: String(f.get('name')).trim(), about: String(f.get('about')).trim(), price_paise: price ? Math.round(Number(price) * 100) : null, ...(pic && { image_path: await uploadImage(uid, pic, 800) }) }
+      const to = String(f.get('cta_url') ?? '').trim()
+      if (kind && !ctaOf(kind, '', to)) throw new Error(kind === 'link' ? 'The button link has to start with https://' : 'Put a phone number with 6 to 15 digits for the button.')
+      const cta = kind ? { cta_kind: kind, cta_label: String(f.get('cta_label') ?? '').trim().slice(0, 24), cta_url: to } : { cta_kind: null, cta_label: '', cta_url: '' }
+      const row = { name: String(f.get('name')).trim(), about: String(f.get('about')).trim(), price_paise: price ? Math.round(Number(price) * 100) : null, ...cta, ...(pic && { image_path: await uploadImage(uid, pic, 800) }) }
       const r = p ? await sb!.from('products').update(row).eq('id', p.id) : await sb!.from('products').insert({ ...row, business: biz })
       if (r.error) {
         dropImage(row.image_path ?? null)
@@ -244,6 +248,18 @@ function ProductForm({ biz, uid, p, close, saved }: { biz: string; uid: string; 
       </div>
       <label className="field"><span>Description<i> optional</i></span><textarea name="about" rows={2} maxLength={240} defaultValue={p?.about} /></label>
       <Picture label="Photo" path={p?.image_path ?? null} file={pic} onPick={setPic} />
+      <label className="field"><span>Button<i> optional</i></span>
+        <select value={kind} onChange={(e) => setKind(e.target.value as CtaKind | '')}>
+          <option value="">No button</option>
+          <option value="link">Open a link (order page, menu, shop)</option>
+          <option value="call">Call a number</option>
+          <option value="whatsapp">WhatsApp a number</option>
+        </select>
+      </label>
+      {kind && <div className="two">
+        <Field key={`l${kind}`} label="Button text" name="cta_label" maxLength={24} placeholder={CTA_LABEL[kind]} defaultValue={p?.cta_kind === kind ? p.cta_label : ''} />
+        <Field key={`u${kind}`} label={kind === 'link' ? 'Link' : 'Phone number'} name="cta_url" type={kind === 'link' ? 'url' : 'tel'} maxLength={300} required placeholder={kind === 'link' ? 'https://' : '+91 98765 43210'} defaultValue={p?.cta_kind === kind ? p.cta_url : kind === 'link' ? '' : phone ?? ''} />
+      </div>}
       {note}
       <div className="acts"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button><button type="button" className="btn" onClick={close}>Cancel</button></div>
     </form>
