@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggleArms, toggleLight, toggleScope, useHeld } from './actions.ts'
-import { isWeapon } from '@winter-fest/shared'
+import { SPELL_IDS, isWeapon } from '@winter-fest/shared'
+import { castSpell, isMagician, toggleFly } from './magic.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, zoomDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
@@ -145,6 +146,10 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       // X: arm mode on and off. A weapon takes the place of anything from the bag in hand
       else if (e.code === 'KeyX') { if (!inMatch(s)) toggleArms() }
       else if (e.code === 'KeyU') { if (!inMatch(s)) toggleMouseLook() }
+      // Lalruanga: Y flies, J opens the spells and the digits cast them
+      else if (e.code === 'KeyY' && isMagician(s)) toggleFly()
+      else if (e.code === 'KeyJ' && isMagician(s)) { if (!inMatch(s)) set({ spells: !s.spells }) }
+      else if (s.spells && isMagician(s) && /^Digit[1-5]$/.test(e.code)) castSpell(SPELL_IDS[Number(e.code[5]) - 1])
       else if (e.code === 'KeyR') reload()
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })

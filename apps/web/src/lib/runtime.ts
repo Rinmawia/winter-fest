@@ -53,9 +53,15 @@ export interface Pose {
   reloadUntil: number
   /** Rice beer: spinning eyes until then (local ms). */
   drunkUntil?: number
+  /** How far along their stride a Phung is, in half circles: one more with every heavy step. Unset, it follows the clock. */
+  stride?: number
+  /** Standing where nobody may smoke, so the chief's pipe stays down. */
+  noSmoke?: boolean
   /** Passed out (lying flat) until then (local ms). */
   outUntil?: number
 }
+/** The ground shaking under your own feet: how hard, dying away. CameraRig reads it. */
+export const quake = { k: 0 }
 export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0, reloadAt: 0, reloadUntil: 0 })
 
 export const ents = new Map<string, Ent>()

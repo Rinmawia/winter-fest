@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
 import { FILM, drone } from '../lib/drone.ts'
 import { seat } from '../lib/fun.ts'
-import { boothView, cam, ents, me, selfieHold } from '../lib/runtime.ts'
+import { boothView, cam, ents, me, quake, selfieHold } from '../lib/runtime.ts'
 import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
 import { pickAt, where } from '../lib/track.ts'
@@ -28,6 +28,7 @@ const BOOTH_FOV = 36
 const WRIST = 0.25
 /** Turns the lens a little towards the owner, so they stand beside the middle and the fest fills the rest. */
 const TOE_IN = 0.03
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
 /** How far out the camera stays from someone in a zip line elevator, clear of the tower. */
 const LIFT_CAM = 7
 
@@ -214,6 +215,12 @@ export function CameraRig() {
     camera.position.lerp(at.set(me.pos.x, me.pos.y + 1.65, me.pos.z), scope.current)
     camera.position.y = Math.max(0.25, camera.position.y)
     camera.lookAt(at.copy(camera.position).sub(dir))
+    // A Phung walking by: a short jolt that dies away, never for those who asked for less motion
+    if (quake.k > 0.02 && !calm.matches) {
+      const now = performance.now()
+      camera.position.y += quake.k * 0.075 * Math.sin(now / 17)
+      camera.rotateZ(quake.k * 0.006 * Math.sin(now / 23))
+    }
   }, -2)
   return null
 }

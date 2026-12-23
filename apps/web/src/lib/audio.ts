@@ -144,6 +144,24 @@ export function burstAt(x: number, y: number, z: number, len: number, freq: numb
   if (ctx?.state === 'running') burst(panner(x, y, z, 6), ctx.currentTime, len, freq, vol)
 }
 
+/** Longer sounds at a place: Lalruanga's horn and spells, and a Phung's step. */
+export function soundAt(kind: 'horn' | 'spell' | 'poof' | 'step', x: number, y: number, z: number, vol = 1) {
+  if (ctx?.state !== 'running') return
+  const t = ctx.currentTime
+  const out = panner(x, y, z, 7)
+  if (kind === 'step') { note(out, t, 52, 0.28, 0.5 * vol); note(out, t, 38, 0.34, 0.4 * vol); burst(out, t, 0.1, 160, 0.5 * vol) }
+  else if (kind === 'spell') [0, 4, 7, 11, 14, 19].forEach((s, i) => note(out, t + i * 0.05, hz(s), 0.5, 0.14 * vol, 'triangle'))
+  else if (kind === 'poof') { burst(out, t, 0.28, 700, 0.5 * vol); note(out, t + 0.03, hz(12), 0.3, 0.1 * vol, 'triangle') }
+  else {
+    // A buffalo horn: two long, slightly sour notes, dark at the edges
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = 620
+    f.connect(out)
+    for (const [at, len, h] of [[0.35, 1.2, 147], [1.6, 2.1, 196]]) { note(f, t + at, h, len, 0.5 * vol, 'sawtooth'); note(f, t + at, h * 1.006, len, 0.35 * vol, 'sawtooth') }
+  }
+}
+
 /** Ears follow the avatar, facing follows the camera. */
 export function updateListener(pos: THREE.Vector3, fwd: THREE.Vector3) {
   if (!ctx) return

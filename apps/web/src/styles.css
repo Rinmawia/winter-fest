@@ -1421,3 +1421,23 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 .rack.legends ul { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .rack.legends .btn { margin-top: auto; }
 .legend-on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+
+/* Lalruanga's magic: Fly and the spells, left of the round buttons on a computer, at the right edge on a phone */
+.magic-dock { position: absolute; right: calc(22px + var(--r)); bottom: calc(100px + var(--b)); display: flex; gap: 12px; align-items: center; zoom: var(--ui); }
+.magic-dock.on-touch { right: calc(8px + var(--r)); bottom: auto; top: 50%; translate: 0 -100%; flex-direction: column; gap: 10px; }
+.magic-dock .round { background: linear-gradient(150deg, #3a2a7acc, #12305acc); border-color: #8f7bff99; }
+.magic-dock .round[aria-pressed='true'] { background: #6ff5cf; color: #0c211c; }
+.spell-btn { overflow: visible; }
+.spell-btn::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(#6ff5cf calc((1 - var(--wait)) * 100%), #ffffff22 0); mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px)); pointer-events: none; }
+.spell-btn > b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.spells { position: absolute; right: 0; bottom: calc(100% + 14px); padding: 10px; display: grid; gap: 8px; width: max-content; }
+.on-touch .spells { right: calc(100% + 10px); bottom: auto; top: 50%; translate: 0 -50%; max-width: calc(var(--vw) - 90px); }
+.spells p { margin: 0; font-size: 13px; text-align: center; color: var(--dim); max-width: 100%; }
+.spells p b { color: #fff; }
+.spells > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.spells button { position: relative; width: 58px; padding: 8px 2px 6px; display: grid; justify-items: center; gap: 3px; border-radius: 14px; background: #ffffff12; font-size: 12px; font-weight: 600; }
+.spells button:hover:not(:disabled) { background: #ffffff26; }
+.spells button:disabled { opacity: .4; }
+.spells kbd { position: absolute; top: 3px; left: 4px; padding: 1px 3px; font-size: 10px; background: none; color: var(--dim); }
+.spelled { position: absolute; left: 50%; top: calc(24% + var(--t)); translate: -50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(var(--vw) - 32px); padding: 10px 18px 10px 14px; border-radius: 20px; background: var(--panel); border: 1px solid #8f7bff88; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); zoom: var(--ui); pointer-events: none; }
+.spelled span { display: grid; } .spelled small { color: var(--dim); }

@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -44,6 +44,9 @@ export interface Player extends PlayerInfo {
   device?: string
   /** Passed out from rice beer until then (ms). */
   outUntil?: number
+  /** Lalruanga's magic: when they last cast something, and what they were turned into, until when. */
+  castAt?: number
+  spell?: { as: SpellId; until: number }
   /** Signed in with a confirmed email. */
   account: string | null
   /** The shard that holds their connection. Bots have none. */
@@ -77,10 +80,12 @@ export interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
+/** On a ride, a swing or a gym bar. */
+const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.pushup])
 /** How long an arcade run waits for somebody who lost their connection. */
 const RUN_KEEP_MS = 10 * 60_000
 const FEST_PROMO_MS = 15 * 60_000
@@ -981,6 +986,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         me.outUntil = now + BEER.outMs
         return this.all({ t: 'passOut', id: me.id, ms: BEER.outMs })
       }
+      case 'spell': return this.cast(me, m)
       case 'revive': {
         const o = this.players.get(String(m.id))
         if (!o || o === me || !o.outUntil || o.outUntil < Date.now() || Math.hypot(o.p[0] - me.p[0], o.p[2] - me.p[2]) > BEER.reach + 2) return
@@ -1136,6 +1142,35 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.all({ t: 'hold', id: p.id, item: p.hold, phone: p.phone })
     }
   }
+  /** Lalruanga's magic. The server keeps the time between spells and who may be turned into what, so nobody is hit twice in a row. */
+  cast(me: Player, m: Extract<ClientMsg, { t: 'spell' }>) {
+    if (!isSpell(m.as) || me.look.legend !== 'lalruanga') return
+    const now = Date.now()
+    const no = (text = '', wait = 0) => {
+      this.sendTo(me.id, { t: 'spellNo', wait })
+      if (text) this.sendTo(me.id, { t: 'notice', text })
+    }
+    const wait = (me.castAt ?? 0) + SPELL.every - now
+    if (wait > 0) return no('', wait)
+    // Matches, rides, the photobooth and the ground floor of a rice beer too many are all out of bounds
+    const busy = (p: Player) => teamOf(this.war, p.id) >= 0 || !!seatOf(this.war, p.id) || inArena(p.p[2]) || RIDING.has(p.p[4]) || (p.outUntil ?? 0) > now || !!this.pod?.members.includes(p.id)
+    if (busy(me) || (me.spell?.until ?? 0) > now) return no('No magic here.')
+    if (m.as === 'bloom') {
+      const p = m.p
+      if (!Array.isArray(p) || p.length !== 3 || !p.every((n) => Number.isFinite(n)) || !inWorld(p[0], p[2]) || inArena(p[2]) || Math.abs(p[1] - me.p[1]) > 8 || Math.hypot(p[0] - me.p[0], p[2] - me.p[2]) > SPELL.reach + 2) return no()
+      me.castAt = now
+      return this.all({ t: 'spell', as: m.as, by: me.id, p: [r2(p[0]), r2(p[1]), r2(p[2])], ms: SPELL.bloomMs })
+    }
+    const to = this.players.get(String(m.to))
+    if (!to || to === me) return no()
+    if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > SPELL.reach + 2) return no(`${to.name} is too far away.`)
+    if (busy(to) || this.links.some((l) => l.kind === 'carry' && l.leader === to.id)) return no(`${to.name} is busy. Try someone else.`)
+    if (to.spell && now < to.spell.until + SPELL.safe) return no(`${to.name} was enchanted a moment ago. Try someone else.`)
+    me.castAt = now
+    to.spell = { as: m.as, until: now + SPELL.ms }
+    this.all({ t: 'spell', as: m.as, by: me.id, id: to.id, ms: SPELL.ms })
+  }
+
   stepBots() {
     const now = Date.now()
     const people = [...this.players.values()].filter((p) => !p.bot)
@@ -1150,6 +1185,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.carry(b)
         continue
       }
+      // A rock or a tree does not wander off
+      if (b.spell && b.spell.until > now && !SPELL_SPEED[b.spell.as]) continue
       let foe: Player | null = null
       let best = 45
       if (this.botMode === 'fight')

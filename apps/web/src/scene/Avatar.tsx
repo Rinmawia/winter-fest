@@ -37,6 +37,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
   const mag = useRef<THREE.Group>(null!)
   const trailMat = useRef<THREE.MeshBasicMaterial>(null)
   const item = useRef<THREE.Group>(null)
+  const pipe = useRef<THREE.Group>(null)
+  const horn = useRef<THREE.Group>(null)
   const mobile = useRef<THREE.Group>(null)
   const wheels = useRef<THREE.Group>(null)
   const peace = useRef<THREE.Group>(null!)
@@ -72,6 +74,12 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     } else if (a === Anim.run) {
       const w = s(t * 14)
       p = [w * 1.1 - 0.35, -w * 1.1 - 0.35, 0.1, -0.1, -w * 1.05, w * 1.05, Math.abs(Math.cos(t * 14)) * 0.09, 0, 0.12, 0, 0, 0, 0.2]
+    }
+    // A Phung lumbers: each heavy step lands with the ground it covers (see Magic.tsx), knees high, arms hanging, head low
+    if (look.legend === 'phung' && (a === Anim.walk || a === Anim.run)) {
+      const w = s((pose.stride ?? t * 2.4) * Math.PI)
+      const big = a === Anim.run ? 1.25 : 1
+      p = [w * 0.5 * big - 0.15, -w * 0.5 * big - 0.15, 0.3, -0.3, -w * 0.72 * big, w * 0.72 * big, Math.abs(w) * 0.1 * big - 0.03, w * 0.14, 0.16, -w * 0.12, w * 0.09, 0.05, 0.17 * big]
     } else if (a === Anim.jump) p = [-2.5, -2.5, 0.35, -0.35, -0.75, -0.15, 0, 0, -0.12, 0, 0, 0.06, 0]
     else if (a === Anim.pullup) {
       const up = (s(t * 2.6) + 1) / 2
@@ -160,16 +168,33 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
       const b = s(t * 5)
       p = [-1.8 + b * 0.14, -1.8 + b * 0.14, -0.4, 0.4, 1.45, 1.45, -0.6, 0, -0.2 + b * 0.05, 0, s(t * 1.3) * 0.12, 0.04, 0.3 + b * 0.05]
     }
+    else if (a === Anim.fly) {
+      // Stretched out on the wind: one fist ahead, the other arm along the body, legs trailing
+      const b = s(t * 2.1)
+      p = [0.3 + b * 0.05, -2.85 + b * 0.05, 0.2, -0.06, 0.1 + s(t * 5) * 0.07, 0.24 - s(t * 5) * 0.07, 0.3 + b * 0.05, 0, -0.85, 0, s(t * 1.3) * 0.05, 0.05, 1.12]
+    } else if (a === Anim.float) {
+      // Sitting on nothing, hands open on the knees, bobbing
+      const b = s(t * 1.7)
+      p = [-0.95 + b * 0.04, -0.95 + b * 0.04, 0.42, -0.42, -1.42, -1.42, -0.1 + b * 0.08, s(t * 0.5) * 0.12, -0.05 + b * 0.04, 0, 0, 0.42, 0]
+    } else if (a === Anim.conjure) {
+      // Winding light between the palms, the feet just off the ground
+      const c = Math.cos(t * 3.2)
+      p = [-1.55 + s(t * 3.2) * 0.5, -1.55 - s(t * 3.2) * 0.5, -0.1 + c * 0.35, 0.1 + c * 0.35, 0.12, -0.1, 0.14 + s(t * 2) * 0.05, s(t * 1.6) * 0.35, -0.12, c * 0.15, 0, 0.05, 0.04]
+    } else if (a === Anim.horn) p = [-1.75, -2.02 + s(t * 7) * 0.03, -0.62, 0.78, 0.1, -0.12, 0, 0.2, -0.3 + s(t * 7) * 0.02, 0, 0, 0.08, -0.1]
+    else if (a === Anim.cast) p = [0.45, -1.62, 0.4, -0.02, 0.35, -0.3, -0.04, 0.3, -0.02, -0.25, 0, 0.06, 0.12]
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
-    const smoking = a === Anim.sip && pose.hold === 'zozial'
-    if (smoking && !smokeOn.current) smokeAt.current = performance.now()
+    // The chief's bamboo pipe works the same way, again and again, whenever he stands still with empty hands
+    const piping = look.legend === 'lal' && a === Anim.idle && !pose.hold && !(pose.phone & 3) && !pose.link && !pose.cradle && !pose.noSmoke
+    const smoking = piping || (a === Anim.sip && pose.hold === 'zozial')
+    if (smoking && (!smokeOn.current || (piping && performance.now() - smokeAt.current > PIPE_MS))) smokeAt.current = performance.now() + (piping && !smokeOn.current ? 900 : 0)
     smokeOn.current = smoking
     const su = (performance.now() - smokeAt.current) / 1000
     const raise = smoking ? step(0, 0.55, su) * (1 - step(1.55, 2.1, su)) : 0
     if (smoking) {
       const drag = step(0.5, 0.8, su) * (1 - step(1.4, 1.7, su))
       const out = step(1.9, 2.2, su) * (1 - step(3.1, 3.5, su))
-      p = [s(t * 1.6) * 0.04, -0.35 - 1.95 * raise, 0.06, 0.12 + 0.78 * raise, 0, 0, 0, 0, -0.06 * drag - 0.22 * out, 0.22 * out, 0.06 * out, 0, -0.05 * drag]
+      const low = piping ? 0.7 : 0.35
+      p = [s(t * 1.6) * 0.04, -low - (2.3 - low) * raise, 0.06, 0.12 + 0.78 * raise, 0, 0, 0, 0, -0.06 * drag - 0.22 * out, 0.22 * out, 0.06 * out, 0, -0.05 * drag]
     }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
@@ -317,6 +342,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     if (swingW > 0) hand.current.rotation.x = hand.current.rotation.x * (1 - swingW) + (chop - armR.current.rotation.x) * swingW
     waist.current.rotation.x = ease(waist.current.rotation.x, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : 0)
     lean.current = ease(lean.current, p[12] ?? 0)
+    // Flying flat turns the body round its feet, so it is drawn back to stay over its own shadow
+    body.current.position.z = ease(body.current.position.z, a === Anim.fly ? -0.75 : 0)
     body.current.rotation.x = lean.current - flinch * 0.16
     // A little squash on landing
     const squash = Math.max(0, 1 - (performance.now() - pose.land) / 180)
@@ -358,6 +385,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     })
     // A blink every few seconds
     face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    if (pipe.current) pipe.current.visible = piping
+    if (horn.current) horn.current.visible = a === Anim.horn
     if (item.current) item.current.visible = !inHand && !riding && !busy && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
@@ -411,6 +440,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
           {limb('armR')}
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
             {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} beam={beam} /></group>}
+            {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
+            {look.legend === 'lalruanga' && <group ref={horn} visible={false}><Bake k="horn"><Horn /></Bake></group>}
             {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
           </group>
         </group>
@@ -429,6 +460,32 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
 }
 /** How wide the width slider makes the shoulders. The clothes follow from wardrobe.ts. */
 export const girthOf = (wide: number | undefined) => 0.86 + (wide ?? 10) * 0.014
+/** From one draw on the pipe to the next. */
+const PIPE_MS = 8600
+/** The vaibel: a bamboo bowl on a thin bamboo stem, with a glowing pinch of tobacco. The stem points back at the mouth. */
+function Pipe() {
+  return (
+    <>
+      <Cyl s={[0.018, 0.24, 0.018]} at={[0, 0.03, -0.02]} rotation-x={1.25} c="#d9b36a" />
+      <Cyl s={[0.05, 0.1, 0.05]} at={[0, 0.035, 0.1]} c="#b98a45" />
+      <Cyl s={[0.056, 0.014, 0.056]} at={[0, 0.08, 0.1]} c="#7d5a2c" />
+      <Cyl s={[0.056, 0.012, 0.056]} at={[0, 0.0, 0.1]} c="#7d5a2c" />
+      <Ball s={[0.04, 0.02, 0.04]} at={[0, 0.088, 0.1]} c="#ff7a2e" glow={1} />
+    </>
+  )
+}
+/** Hrangsaipuia's bull horn, at the lips: the same as the one at his side, see legends.ts. */
+function Horn() {
+  return (
+    <>
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const a = i * 0.2
+        return <Ball key={i} s={[0.05 + i * 0.019, 0.05 + i * 0.019, 0.12]} at={[0, 0.02 + Math.sin(a) * a * 0.17, -0.05 + i * 0.07]} rotation-x={-a * 0.75} c={i === 2 || i === 5 ? '#e0a53a' : '#4a3427'} />
+      })}
+      <Ball s={[0.15, 0.15, 0.03]} at={[0, 0.225, 0.42]} rotation-x={-0.95} c="#1d130d" />
+    </>
+  )
+}
 /** One roller skate, under a foot. */
 function Skate() {
   return (

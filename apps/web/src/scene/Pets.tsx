@@ -46,7 +46,7 @@ const dAlpha = new Float32Array(N)
 let dHead = 0
 const tmp = new THREE.Color()
 /** One dot: where, how fast, its color, how long it lives, how big, and how much it falls (negative) or rises. */
-function emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, c: string | THREE.Color, life: number, size: number, grav = 0, sway = 0) {
+export function emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, c: string | THREE.Color, life: number, size: number, grav = 0, sway = 0) {
   const i = dHead
   dHead = (dHead + 1) % N
   dPos.set([x, y, z], i * 3)

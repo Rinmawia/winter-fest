@@ -188,7 +188,7 @@ function Poses() {
     <>
       <Bar title="Poses" />
       <div className="poses">
-        {myEmotes(get().owned).map((e) => <button key={e.label} className="btn" onClick={strike(() => playEmote(e.code))}>{e.label}</button>)}
+        {myEmotes(get().owned, get().players[get().myId]?.look.legend).map((e) => <button key={e.label} className="btn" onClick={strike(() => playEmote(e.code, e.ms))}>{e.label}</button>)}
         <button className="btn" onClick={strike(waveLight)}>Wave phone flash</button>
         <button className="btn" onClick={() => go('camera')}>Take a selfie</button>
         <p className="hint">Picking a pose puts the phone away. Walk to stop it.</p>

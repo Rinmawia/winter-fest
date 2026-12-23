@@ -12,6 +12,7 @@ import { turnOnStageSound } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
 import { GiftAsks } from './Inventory.tsx'
 import { Face } from './Face.tsx'
+import { MagicDock, Spelled } from './Spells.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
@@ -101,6 +102,7 @@ export function Hud() {
   const roster = useStore((s) => s.roster)
   const mouseLook = useStore((s) => s.mouseLook)
   const owned = useStore((s) => s.owned)
+  const legend = useStore((s) => s.players[s.myId]?.look.legend)
   const setEmotes = (v: boolean) => set({ emotes: v })
   const war = useStore(inMatch)
   return (
@@ -128,12 +130,14 @@ export function Hud() {
             <button className="icon-btn" data-tour="players" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
             <PlayerMenu coins={coins} />
             {roster && <Roster />}
-            {emotes && !touch && <div className="emotes panel">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
+            {emotes && !touch && <div className="emotes panel">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
           </nav>
         </>
       )}
       <PromptTag touch={touch} />
       <RideSeat />
+      <MagicDock />
+      <Spelled />
       <Announce />
       <WarHud />
       <Splats />
@@ -141,7 +145,7 @@ export function Hud() {
       <ArmsHud />
       {touch && <GunDock />}
       {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><ArmButton /><PhoneButton /></div>}
-      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned).map(({ label, code }) => <button key={label} className="btn" onClick={() => { playEmote(code); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
+      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />

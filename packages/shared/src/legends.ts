@@ -19,6 +19,7 @@ export const legendOf = (key: string): LegendId | undefined => (key.startsWith('
 /** What Lalruanga can turn someone into. `bloom` is for the ground instead: glowing mushrooms and flowers spring up. */
 export const SPELLS = { rock: 'Rock', frog: 'Frog', rat: 'Rat', tree: 'Tree', bloom: 'Bloom' } as const
 export type SpellId = keyof typeof SPELLS
+export const SPELL_IDS = Object.keys(SPELLS) as SpellId[]
 export const isSpell = (x: unknown): x is SpellId => typeof x === 'string' && Object.hasOwn(SPELLS, x)
 /** `ms` is how long it lasts, `every` the wait between two spells of one magician, `safe` how long nobody can enchant the same player again once it wears off, `reach` in metres. */
 export const SPELL = { ms: 8000, every: 20_000, safe: 45_000, reach: 12, bloomMs: 14_000 } as const

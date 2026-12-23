@@ -12,6 +12,7 @@
     "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
     "test:accounts": "node --experimental-strip-types --no-warnings scripts/account-test.ts",
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",
+    "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
   },
   "dependencies": { "@winter-fest/shared": "*", "partyserver": "^0.5.10" },

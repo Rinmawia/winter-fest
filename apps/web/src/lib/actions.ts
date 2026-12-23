@@ -15,7 +15,9 @@ export const EMOTES = [
 ]
 /** The free emotes, then the bought ones. */
 export const EMOTE_CODES: Record<PaidEmote, number> = { otb: Anim.otb, floss: Anim.floss, pony: Anim.pony, airGuitar: Anim.airGuitar }
-export const myEmotes = (owned: readonly string[]) => [...EMOTES, ...(Object.keys(PAID_EMOTES) as PaidEmote[]).filter((e) => owned.includes(emoteKey(e))).map((e) => ({ label: PAID_EMOTES[e].name, code: EMOTE_CODES[e] }))]
+/** Lalruanga's own three, which come with the skin and only while it is on. */
+export const MAGIC_EMOTES = [{ label: 'Float', code: Anim.float }, { label: 'Conjure', code: Anim.conjure, ms: 5000 }, { label: 'Blow the horn', code: Anim.horn, ms: 4200 }]
+export const myEmotes = (owned: readonly string[], legend?: string): { label: string; code: number; ms?: number }[] => [...(legend === 'lalruanga' ? MAGIC_EMOTES : []), ...EMOTES, ...(Object.keys(PAID_EMOTES) as PaidEmote[]).filter((e) => owned.includes(emoteKey(e))).map((e) => ({ label: PAID_EMOTES[e].name, code: EMOTE_CODES[e] }))]
 /** The buttons while dancing with someone. Spin and dip are short, the rest go on until the next move. */
 export const DANCE_MOVES = [
   { label: 'Sway', code: Anim.duet }, { label: 'Spin', code: Anim.twirl, ms: 1600 }, { label: 'Dip', code: Anim.dip, ms: 2200 },
@@ -43,9 +45,10 @@ export function askKiss() {
   toast(`Asked ${get().players[to]?.name ?? 'them'} for a kiss`)
 }
 export function playEmote(code: number, ms = 4000) {
+  if (get().spelled[get().myId]) return
   hopOff()
   emote.code = code
-  emote.until = code === Anim.sit || code === Anim.sorry || DANCES.includes(code) ? Infinity : performance.now() + ms
+  emote.until = code === Anim.sit || code === Anim.sorry || code === Anim.float || DANCES.includes(code) ? Infinity : performance.now() + ms
 }
 /** Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. */
 export function strikePose(code: number | null) {
@@ -74,6 +77,8 @@ export function syncHands(force = false) {
 
 /** Something from the bag into the hand, or back. Weapons come from the loadout instead, see armWith. */
 export function equip(item: ItemId | null) {
+  // Frogs, rats, rocks and trees have no hands
+  if (get().spelled[get().myId]) return
   if (item && isWeapon(item)) return armWith(MELEE[item] ? 'secondary' : 'primary')
   hopOff()
   const next = get().hold === item ? null : item
@@ -105,6 +110,7 @@ export function armWith(slot: 'primary' | 'secondary') {
 /** Between arm mode and regular mode: X, or the arm button. */
 export function toggleArms() {
   const s = get()
+  if (s.spelled[s.myId]) return
   if (s.armed) {
     set({ armed: false, hold: null, scope: false, reload: null })
     blip('tap')
@@ -352,7 +358,7 @@ function throwSnowball() {
 let lastBite = -1e9
 export function useHeld() {
   const item = get().hold
-  if (!item) return
+  if (!item || get().spelled[get().myId]) return
   // The blaster has a trigger instead, see input.fire
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()

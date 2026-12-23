@@ -72,6 +72,11 @@ else if ((a >= ${Anim.shuffle} && a <= ${Anim.salsa}) || (a >= ${Anim.otb} && a 
 else if (a == ${Anim.sit}) { aL = aR = -.5; lL = lR = -1.5; hop = -.64; }
 else if (a == ${Anim.sorry}) { aL = aR = -1.8 + sin(t * 5.) * .14; zL = -.4; zR = .4; lL = lR = 1.45; hop = -.6; }
 else if (a == ${Anim.ride}) { aL = aR = -.25; zL = .75; zR = -.75; hop = .12; sway = -1.25; }
+else if (a == ${Anim.fly}) { aL = .3; aR = -2.85; lL = .7; lR = .85; }
+else if (a == ${Anim.float}) { aL = aR = -.95; zL = .42; zR = -.42; lL = lR = -1.42; hop = -.1 + sin(t * 1.7) * .08; }
+else if (a == ${Anim.conjure}) { aL = -1.55 + sin(t * 3.2) * .5; aR = -3.1 - aL; hop = .14; }
+else if (a == ${Anim.horn}) { aL = -1.75; zL = -.6; aR = -2.; zR = .7; }
+else if (a == ${Anim.cast}) { aR = -1.6; zL = .4; }
 else if (a == ${Anim.sip}) { aL = 0.; aR = -1.7; zR = .5; }
 else if (a == ${Anim.strum}) { aL = -.95; aR = -.75 + sin(t * 14.) * .25; zL = -.35; zR = .45; }
 else if (a == ${Anim.hug}) { aL = aR = -1.3; zL = -.62; zR = .62; sway = sin(t * 2.4) * .25; }
@@ -130,7 +135,7 @@ bodyMat.onBeforeCompile = (s) => {
 const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
 shadowMat.onBeforeCompile = (s) => {
   s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec4 who;\nattribute vec4 act;\nvoid main() {')
-    .replace('#include <begin_vertex>', 'vec3 transformed = position * act.w + vec3(who.x, who.y + .03, who.z);')
+    .replace('#include <begin_vertex>', `vec3 transformed = position * act.w * (abs(act.x - ${Anim.fly + 0.5}) < .9 ? 0. : 1.) + vec3(who.x, who.y + .03, who.z);`)
 }
 const SHADOW = new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2)
 

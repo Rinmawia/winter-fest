@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, BOUNCE, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, BOUNCE, FLY, SPELL_SPEED, zoneAt, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
@@ -13,6 +13,8 @@ import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
+import { canFly } from '../lib/magic.ts'
+import { CREATURE_TOP, Creature, Magic, stepLegends } from './Magic.tsx'
 import { Pets } from './Pets.tsx'
 import { MOUTH, MOUTH_HIP, kissBend, sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
@@ -44,8 +46,12 @@ function stepMe(dt: number) {
   const s = get()
   // Splatted in a match: stuck until you are back in
   // In a match, nobody moves before the round starts, and a splatted player waits for the next one
+  // Turned into something by a spell: rocks and trees stay put, frogs and rats are slow
+  const spell = inMatch(s) ? undefined : s.spelled[me.id]
+  const rooted = !!spell && !SPELL_SPEED[spell]
+  if (s.fly && !canFly(s)) set({ fly: false })
   const waiting = inMatch(s) && (s.war.stage !== 'fight' || s.war.out.includes(me.id))
-  const busy = uiBusy() || performance.now() < s.outUntil || waiting
+  const busy = uiBusy() || performance.now() < s.outUntil || waiting || rooted
   let x = 0
   let z = 0
   if (!busy) {
@@ -123,6 +129,10 @@ function stepMe(dt: number) {
       emote.until = 0
     }
   }
+  if (rooted) mag = 0
+  if (spell) speed = Math.min(speed, SPELL_SPEED[spell] ?? 0)
+  const flying = get().fly
+  if (flying) speed = (run ? FLY.fast : FLY.speed) * mag
   const moving = mag > 0.08
   // Facing is spoken for while aiming or framing a selfie, so walking turns into sidestepping
   const aim = aiming()
@@ -156,6 +166,18 @@ function stepMe(dt: number) {
     }
   }
   if (grounded) groundAt_ = now
+  if (flying) {
+    collide(me.pos, PLAYER_R)
+    // A steady height over the heads of the crowd, a little more while jump is held, and just clear of anything it passes over
+    const want = Math.max(hill(me.pos.x) + FLY.up + (held ? FLY.more : 0), groundAt(me.pos.x, me.pos.z, me.pos.y) + 0.4)
+    me.pos.y += (want - me.pos.y) * (1 - Math.exp(-3.2 * dt))
+    vy = 0
+    grounded = false
+    soar = false
+    pressAt = 0
+    me.anim = now < emote.until ? emote.code : moving ? Anim.fly : Anim.float
+    return
+  }
   if (now - pressAt < JUMP.buffer && now - groundAt_ < JUMP.coyote && vy <= 0.5) {
     vy = JUMP.v
     grounded = false
@@ -302,6 +324,7 @@ function Simulation() {
       e.pose.anim = e.anim
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
+      if (players[e.id]?.look.legend === 'lal') e.pose.noSmoke = zoneAt(e.pos.x, e.pos.z) === 'pit'
       if (e === me) e.pose.hidePhone = cam.photo && cam.selfie
       if (!e.obj) continue
       e.obj.position.copy(e.pos)
@@ -320,6 +343,7 @@ function Simulation() {
       if (e === me) feed.meShown = !gone.includes(me.id)
       e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && lens > 1.7
     }
+    stepLegends(dt)
     hideLabels()
     if (myId) sendMove(performance.now())
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw))
@@ -433,6 +457,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const names = useStore((s) => s.names)
   const tipsy = useStore((s) => s.drunk[id] === true)
   const out = useStore((s) => s.passedOut[id] === true)
+  const spell = useStore((s) => s.spelled[id])
   const friend = useStore((s) => s.colorContacts && isContact(s, s.players[id]?.tag))
   const ref = useRef<THREE.Group>(null)
   const shadow = useRef<THREE.Mesh>(null)
@@ -452,9 +477,11 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     return () => clearTimeout(t)
   }, [bubble, id])
   if (!info || !ent) return null
+  const top = spell ? CREATURE_TOP[spell] : 2.05 * sizeOf(tallOf(info.look))
   return (
     <group ref={ref}>
-      <Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine} />
+      <group visible={!spell}><Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine && !spell} /></group>
+      {spell && <Creature as={spell} ent={ent} />}
       <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3} raycast={() => null}>
         <planeGeometry />
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />
@@ -472,9 +499,9 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={2.05 * sizeOf(tallOf(info.look)) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
-      {bubble && <Label text={bubble.text} y={2.05 * sizeOf(tallOf(info.look)) + 0.45} bubble />}
+      {bubble && <Label text={bubble.text} y={top + 0.45} bubble />}
       <Pleas ent={ent} y={1.5 * sizeOf(tallOf(info.look))} />
     </group>
   )
@@ -490,7 +517,7 @@ function pickNear(camera: THREE.Camera) {
   const was = new Set(s.near)
   camera.getWorldDirection(view)
   const zoomed = s.scope || (drone.on && drone.lens > 1.5)
-  const must = new Set([s.following, drone.target?.kind === 'player' ? drone.target.id : null, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
+  const must = new Set([s.following, drone.target?.kind === 'player' ? drone.target.id : null, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...Object.keys(s.spelled), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
   const list: [string, number][] = []
   for (const e of ents.values()) {
     if (!s.players[e.id] || s.blocked.includes(e.id)) continue
@@ -518,6 +545,7 @@ export function Players() {
       {myId && <PlayerView key={myId} id={myId} />}
       {near.map((id) => <PlayerView key={id} id={id} />)}
       <Pets />
+      <Magic />
     </>
   )
 }
