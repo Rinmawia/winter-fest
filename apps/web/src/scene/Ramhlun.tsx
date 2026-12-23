@@ -53,6 +53,7 @@ const ART = {
   sky: [0, 0, 1024, 430], hall: [0, 436, 1024, 110], welcome: [0, 552, 640, 130], goodbye: [0, 688, 640, 110],
   n: [652, 552, 90, 124], o: [746, 552, 90, 124], e: [840, 552, 90, 124], l: [934, 552, 90, 124],
   taxi: [652, 688, 300, 64], peng: [652, 758, 160, 100],
+  exit: [0, 864, 560, 150], exitUp: [566, 864, 222, 74], exitLeft: [794, 864, 222, 74], exitRight: [566, 942, 222, 74],
 } as const
 type Art = keyof typeof ART
 function put(c: Ctx, art: Art, w: number, h: number, at: V3, ry = 0) {
@@ -120,6 +121,32 @@ function paintSheet(): THREE.Texture {
   board('goodbye', '#f1ece6', '#8a4a3a', 'LO LENG LEH RAWH AW', 56)
   board('taxi', '#2b3038', '#ffd98a', 'TAXI STAND', 46)
   board('peng', '#1597cf', '#ffffff', 'INDUSTRY PENG', 44)
+  // The way back: white on the green of every exit sign
+  const exit = (a: Art, turn: number | null) => {
+    const [bx, by, w, h] = ART[a]
+    g.fillStyle = '#0b7a4b'
+    g.fillRect(bx, by, w, h)
+    g.strokeStyle = '#ffffff'
+    g.lineWidth = h * 0.035
+    g.strokeRect(bx + h * 0.06, by + h * 0.06, w - h * 0.12, h * 0.88)
+    g.fillStyle = '#ffffff'
+    if (turn === null) {
+      fitText(g, 'EXIT', bx + w / 2, by + h * 0.37, w * 0.8, h * 0.6, 84)
+      fitText(g, 'Back to Winter Fest', bx + w / 2, by + h * 0.77, w * 0.86, h * 0.34, 42)
+      return
+    }
+    const left = a === 'exitLeft'
+    fitText(g, 'EXIT', bx + w * (left ? 0.64 : 0.36), by + h * 0.54, w * 0.52, h * 0.8, 54)
+    g.save()
+    g.translate(bx + w * (left ? 0.2 : 0.8), by + h / 2)
+    g.rotate(turn)
+    g.scale(h / 74, h / 74)
+    g.beginPath()
+    for (const [x, y] of [[0, -25], [23, 0], [8, 0], [8, 25], [-8, 25], [-8, 0], [-23, 0]]) g.lineTo(x, y)
+    g.fill()
+    g.restore()
+  }
+  exit('exit', null); exit('exitUp', 0); exit('exitLeft', -Math.PI / 2); exit('exitRight', Math.PI / 2)
   // The four red pennants, cut to a point at the bottom
   for (const a of ['n', 'o', 'e', 'l'] as const) {
     const [bx, by, w, h] = ART[a]
@@ -489,6 +516,35 @@ function arch(c: Ctx, w: number) {
   put(c, 'goodbye', 4.5, 0.78, [0, 6.3, -0.12], Math.PI)
 }
 
+/** The exit signs: a big one over each way out, one on the corner beside it, and small ones on some lamp poles. Whichever way you walk, the next exit is ahead. */
+function exits(at: (x: number) => Ctx) {
+  // A small sign across the pavement, read by those walking west and, on its back, by those walking east
+  const blade = (x: number, z: number, west: Art, east: Art) => {
+    const c = at(x)
+    c.f.place(x, hill(x), z, Math.PI / 2, () => {
+      c.kit.box([1.76, 0.62, 0.1], [0, 3.6, 0], '#dfe9e4', 0.6)
+      for (const s of [-0.6, 0.6]) c.kit.box([0.04, 0.42, 0.04], [s, 4.1, 0], '#4b515c')
+      put(c, west, 1.68, 0.56, [0, 3.6, 0.06]); put(c, east, 1.68, 0.56, [0, 3.6, -0.06], Math.PI)
+    })
+  }
+  const big = (x: number, z: number, w: number, y: number, span: number, posts: boolean) => {
+    const c = at(x)
+    const h = (w * 150) / 560
+    c.f.place(x, hill(x), z, Math.PI, () => {
+      c.kit.box([w + 0.16, h + 0.16, 0.14], [0, y, 0], '#dfe9e4', 0.6)
+      put(c, 'exit', w, h, [0, y, 0.08])
+      c.kit.box([span, 0.14, 0.14], [0, y + h / 2 + 0.2, 0], '#5d646e')
+      if (posts) for (const s of [-1, 1]) c.kit.box([0.14, y + h / 2 + 0.2, 0.14], [(s * span) / 2, (y + h / 2 + 0.2) / 2, 0], '#5d646e')
+    })
+  }
+  const [main, east] = RN_LANES
+  big((main.x0 + main.x1) / 2, SOUTH + 0.2, 5.2, 5.5, main.x1 - main.x0, false)
+  // Its posts stand on the ends of the rails there
+  big((east.x0 + east.x1) / 2, -21, 3.8, 3.9, 4.4, true)
+  for (const x of [main.x0 - 0.5, main.x1 + 0.5, 46]) blade(x, SOUTH - 0.95, 'exitLeft', 'exitRight')
+  RN_POLES.forEach((p, i) => { if (i % 3 === 1 && Math.abs(p.x + 45) > 14 && p.x < 40) blade(p.x, p.z + (p.north ? -1 : 1) * 1.05, 'exitUp', 'exitUp') })
+}
+
 /** The photo spot with the moon and the ring, in front of hung white cloth. The front is +z here and below. */
 function moon(c: Ctx) {
   const k = c.kit
@@ -841,7 +897,7 @@ function build(rough: boolean) {
     south(S.booth.x, booth, S.booth.z); south(S.cone.x, coneLight, S.cone.z)
     for (const a of RN_ARCHES) { const c = at(a.x); c.f.place(a.x, 0, a.z, a.ry, () => arch(c, a.w)) }
     for (const t of RN_TAXIS) { const c = at(t.x); c.f.place(t.x, hill(t.x), t.z, t.ry, () => taxi(c)) }
-    rails(at); wires(at)
+    rails(at); wires(at); exits(at)
   }
   const wall = PARTS.map(() => new Quads())
   const n = 8
