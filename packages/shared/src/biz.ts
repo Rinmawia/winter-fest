@@ -3,6 +3,7 @@
  * booth. Coins for all of these go through the game server's ledger, like everything else.
  */
 import { COIN_PAISE, UPI } from './coins.ts'
+import type { Sponsor } from './sponsor.ts'
 import { BOXES, SPAWN, STALLS, before } from './world.ts'
 
 /**
@@ -165,6 +166,8 @@ export interface BizState {
   donation: Donation
   /** Ice creams Api has sold, for everyone to see. */
   apiSold: number
+  /** Whose name is on the banners, see sponsor.ts. */
+  sponsor: Sponsor | null
   discord: string
   /** The rest is about you. */
   claimed: SocialKind[]

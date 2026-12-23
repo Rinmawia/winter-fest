@@ -1,7 +1,7 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   Anim, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
+  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
@@ -255,6 +255,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const s = note('n', `${p.id},${p.p[0]},${p.p[2]},${NEAR_M}`, JSON.stringify(m))
     for (const c of this.shards.values()) c.send(s)
   }
+
+  /** Called by the worker for /api/sponsor. */
+  sponsorLogo(v: number): string | null { return this.biz.sponsorLogo(v) }
 
   get shardCount() {
     return Math.max(1, Math.floor(Number(this.env.SHARD_COUNT)) || 10)
@@ -2354,7 +2357,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       })
     }
     if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
-    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean; mins?: number; donation?: Partial<Donation> }
+    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean; mins?: number; donation?: Partial<Donation>; sponsor?: SponsorEdit | null }
     const mine = this.biz.admin(body)
     if (mine) return mine
     const id = Number(body.id)
@@ -2540,6 +2543,15 @@ async function still(url: URL): Promise<Response> {
   return new Response('No picture', { status: 404 })
 }
 
+/** The main sponsor's logo. Its address changes with every new logo, so browsers may keep it for good. */
+async function sponsorLogo(url: URL, env: Env): Promise<Response> {
+  const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
+  const img = await hub.sponsorLogo(Number(url.searchParams.get('v')) || 0)
+  const [, type, data] = img?.match(/^data:(image\/\w+);base64,(.+)$/) ?? []
+  if (!data) return new Response('No picture', { status: 404 })
+  return new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } })
+}
+
 async function join(request: Request, env: Env): Promise<Response> {
   const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
   const shard = await hub.place()
@@ -2565,6 +2577,7 @@ export default {
       return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))
     }
     if (pathname === '/api/still') return still(new URL(request.url))
+    if (pathname === '/api/sponsor') return sponsorLogo(new URL(request.url), env)
     if (pathname === '/api/keep') {
       // Safari drops cookies written by scripts after a week. Sent back by the server, the one holding the coins lasts a year.
       const token = request.headers.get('cookie')?.match(/(?:^|; )wf_token=([0-9a-f]{32})(?:;|$)/)?.[1]

@@ -1,5 +1,5 @@
 import {
-  type StallInsights,
+  type StallInsights, type Sponsor, type SponsorEdit, SPONSOR_LOGO_MAX, SPONSOR_NAME_MAX,
   paiseFor, rupees as inr,
   type ApiSales, AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
@@ -132,6 +132,9 @@ export class Biz {
     return { ...DONATION_DEFAULT, ...saved }
   }
   discord = () => this.h.kv('discord') ?? ''
+  sponsor = () => JSON.parse(this.h.kv('sponsor') ?? 'null') as Sponsor | null
+  /** The logo as a data URL, if `v` is still the one in use. It is kept apart, so it only travels as a picture. */
+  sponsorLogo = (v: number) => (v && this.sponsor()?.logo === v ? this.h.kv('sponsorLogo') : null)
   claimed = (uid: string): SocialKind[] => this.h.sql<{ ref: string }>`SELECT ref FROM ledger WHERE kind = 'social' AND uid = ${uid}`.map((r) => r.ref.split(':')[0] as SocialKind).filter((k) => SOCIAL_KINDS.includes(k))
   request(sub: string, biz: string): StallRequest | null {
     let r = this.h.sql<{ slot: number; paid: number; status: string; ts: number }>`SELECT slot, paid, status, ts FROM stall_reqs WHERE biz = ${biz}`[0]
@@ -204,7 +207,7 @@ export class Biz {
 
   /** What a player gets on the way in. */
   welcome(uid: string, sub: string | null): Partial<BizState> {
-    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), apiSold: this.apiSold(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
+    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), apiSold: this.apiSold(), sponsor: this.sponsor(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
   }
   donations = (uid: string): DonationClaim[] => this.h.sql<{ id: string; rupees: number; ref: string; status: string; ts: number; anon: number }>`SELECT id, rupees, ref, status, ts, anon FROM donations WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10`.map((r) => ({ ...r, anon: r.anon === 1 })) as DonationClaim[]
 
@@ -410,7 +413,7 @@ export class Biz {
     return {
       requests: reqs.map(({ uid: _, ...r }) => r),
       ads: ads.map((a) => { const n = this.stallOfBiz(a.biz, a.sub); return { id: a.id, tier: a.tier, text: a.text, from: a.from_ts, until: a.until, shows: a.shows, stall: n === null ? null : n + 1 } }),
-      discord: this.discord(), donation: this.donation(), stats: this.stats(), api: this.apiSales(),
+      sponsor: this.sponsor(), discord: this.discord(), donation: this.donation(), stats: this.stats(), api: this.apiSales(),
       gifts: this.h.sql`SELECT id, name, rupees, ref, status, ts, anon FROM donations ORDER BY (status = 'waiting') DESC, ts DESC LIMIT 100`,
       // Everyone whose gift was approved, biggest givers first. Admins see names even for anonymous gifts.
       donors: this.h.sql`SELECT uid, name, SUM(rupees) AS rupees, COUNT(*) AS gifts, SUM(anon) AS anon, MAX(ts) AS ts FROM donations WHERE status = 'done' GROUP BY uid ORDER BY rupees DESC LIMIT 300`,
@@ -418,7 +421,7 @@ export class Biz {
   }
 
   /** Admin actions this file owns. Null when it is somebody else's. */
-  admin(body: { action?: string; id?: string | number; owner?: string; text?: string; on?: boolean; donation?: Partial<Donation> }): Response | null {
+  admin(body: { action?: string; id?: string | number; owner?: string; text?: string; on?: boolean; donation?: Partial<Donation>; sponsor?: SponsorEdit | null }): Response | null {
     const done = Response.json({ ok: true })
     const no = (error: string) => Response.json({ ok: false, error }, { status: 400 })
     switch (body.action) {
@@ -451,6 +454,21 @@ export class Biz {
       case 'discordPop': {
         if (!this.discord()) return no('save a Discord link first')
         this.h.all({ t: 'discordPop' })
+        return done
+      }
+      case 'sponsor': {
+        const now = this.sponsor()
+        const e = body.sponsor
+        let next: Sponsor | null = null
+        if (e) {
+          const name = cleanAndCensor(String(e.name ?? ''), SPONSOR_NAME_MAX)
+          if (!name) return no('type the name of the sponsor')
+          if (e.logo && (typeof e.logo !== 'string' || e.logo.length > SPONSOR_LOGO_MAX || !/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(e.logo))) return no('that logo does not work. Try a smaller PNG or JPG')
+          next = { name, dark: e.dark === true, logo: e.logo === undefined ? (now?.logo ?? 0) : e.logo ? Math.max(Date.now(), (now?.logo ?? 0) + 1) : 0 }
+          if (e.logo !== undefined) this.h.put('sponsorLogo', e.logo || null)
+        } else this.h.put('sponsorLogo', null)
+        this.h.put('sponsor', next && JSON.stringify(next))
+        this.h.all({ t: 'biz', sponsor: next })
         return done
       }
       case 'discord': {
