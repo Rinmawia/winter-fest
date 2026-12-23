@@ -65,8 +65,8 @@ export interface RidersReport {
 export interface RiderTrip { id: number; kind: JobKind; what: string; customer: string; fare: number; tip: number; stars: number; metres: number; ts: number }
 
 export const JOBS = {
-  /** A fare is this much, and a coin more for every `per` metres of the way there. */
-  base: 5, per: 10,
+  /** A fare is this much, and `per100` more for every 100 metres of the way there. 40% up from 5 and 10 (Rin, 2026-12-24). */
+  base: 7, per100: 14,
   /** How long a request looks for a rider before the coins go back. */
   openMs: 3 * 60_000,
   /** How long a rider may take for one leg of a job. */
@@ -83,15 +83,15 @@ export const JOBS = {
   pace: 9,
   /** Different dishes and portions in one order. */
   dishes: 6, portions: 10,
-  /** Tips to choose from, and the most anybody can give in a day: a thank you, not a way to hand coins around. */
-  tips: [5, 10, 20, 50], tipsADay: 200,
+  /** Tips to choose from, one for each trip. */
+  tips: [5, 10, 20, 50],
   /** How long a trip can still be rated. */
   rateMs: 24 * 3_600_000,
   /** Shortest ride worth asking for. */
   shortest: 15,
 } as const
 
-export const fareFor = (metres: number) => JOBS.base + Math.ceil(metres / JOBS.per)
+export const fareFor = (metres: number) => JOBS.base + Math.ceil((metres * JOBS.per100) / 100)
 /** "4.8", or "New" for a rider nobody has rated. */
 export const ratingText = (r: Rating) => (r.n ? r.avg.toFixed(1) : 'New')
 export const isStars = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 5

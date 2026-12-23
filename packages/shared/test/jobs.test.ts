@@ -5,7 +5,7 @@ import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, c
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
   assert.equal(fareFor(1), JOBS.base + 1)
-  assert.equal(fareFor(150), JOBS.base + 15)
+  assert.equal(fareFor(150), 28)
 })
 test('orders only hold what the cafe sells, in amounts one can carry', () => {
   assert.deepEqual(cleanDishes([{ item: 'thingpui', n: 1 }, { item: 'thingpui', n: 2 }, { item: 'gelComet', n: 1 }]), [{ item: 'thingpui', n: 3 }])

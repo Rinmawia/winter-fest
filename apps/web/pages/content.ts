@@ -48,7 +48,7 @@ export const PAGES: Record<string, Page> = {
 <h2>Market stalls</h2>
 <p>Businesses can <a href="/business">register</a> in the My stall app on the phone in the game, and show their products at a stall. You deal with them directly. Winter Fest does not take orders or payments for them.</p>
 <h2>What coins are not</h2>
-<p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, apart from a small tip for a rider who brought you food or gave you a ride (up to ${JOBS.tipsADay} a day), and they buy nothing outside Winter Fest. There is no betting here: nothing that costs coins or money can win coins. A few free activities give a small number of free coins: a new arcade high score, playing a Gel Blaster War match, working as a rider, and the prize wheel. All of them cost nothing to take part in.</p>
+<p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, apart from a small tip for a rider who brought you food or gave you a ride (up to ${Math.max(...JOBS.tips)} for each trip), and they buy nothing outside Winter Fest. There is no betting here: nothing that costs coins or money can win coins. A few free activities give a small number of free coins: a new arcade high score, playing a Gel Blaster War match, working as a rider, and the prize wheel. All of them cost nothing to take part in.</p>
 <h2>Who runs it</h2>
 <p>Winter Fest is run by ${who} in India. <a href="/contact">Contact us</a>.</p>`,
   },
@@ -63,12 +63,12 @@ ${packs}
 ${items}
 <p>Outfits, blasters, rides and pets are yours for good and stay in your wallet. They are digital and only exist inside Winter Fest. Gel Blaster War is free to play.</p>
 <h2>Food delivery and rides</h2>
-<p>Another player can bring you food from the Thingpui Dawr stall, or take you somewhere on a scooter, inside the game. It costs ${JOBS.base} coins and 1 more for every ${JOBS.per} metres, plus the food. The price is shown before you ask, and the coins come back if no rider takes it. A tip of up to ${Math.max(...JOBS.tips)} coins for the rider is optional.</p>
+<p>Another player can bring you food from the Thingpui Dawr stall, or take you somewhere on a scooter, inside the game. It costs ${JOBS.base} coins and ${JOBS.per100} more for every 100 metres, plus the food. The price is shown before you ask, and the coins come back if no rider takes it. A tip of up to ${Math.max(...JOBS.tips)} coins for the rider is optional.</p>
 <h2>Super chats</h2>
 ${supers}
 <p>A super chat is a message of up to 48 characters, written by the drone show and shown on the ad screen beside the stage while it flies. If others are waiting, yours flies after theirs.</p>
 <h2>Free coins</h2>
-<p>With an ID and a confirmed email you get ${REWARDS.signup} coins once, ${REWARDS.daily} coins a day for coming by, ${REWARDS.record} coins for a new high score in an arcade game, once a day for each game, ${WAR.lose} to ${WAR.win + WAR.best} coins for playing a Gel Blaster War match, up to ${WAR.perDay} matches a day, and one free spin of the prize wheel every ${SPIN_MS / 3_600_000} hours. Players who sign up as riders at the Hnaruak stall earn ${JOBS.base} coins and 1 more for every ${JOBS.per} metres for each delivery or ride. We may change or end these offers.</p>
+<p>With an ID and a confirmed email you get ${REWARDS.signup} coins once, ${REWARDS.daily} coins a day for coming by, ${REWARDS.record} coins for a new high score in an arcade game, once a day for each game, ${WAR.lose} to ${WAR.win + WAR.best} coins for playing a Gel Blaster War match, up to ${WAR.perDay} matches a day, and one free spin of the prize wheel every ${SPIN_MS / 3_600_000} hours. Players who sign up as riders at the Hnaruak stall earn ${JOBS.base} coins and ${JOBS.per100} more for every 100 metres for each delivery or ride. We may change or end these offers.</p>
 <h2>How to buy</h2>
 <ol><li><a href="/">Enter the fest</a>, create an ID and confirm your email.</li><li>Tap the coin button, pick a pack, and pay the amount by UPI to <code>${esc(UPI.id)}</code> (${esc(UPI.payee)}).</li><li>Send the payment screenshot and your top-up code to ${esc(UPI.phone)} on WhatsApp.</li><li>We check the payment and add the coins. See <a href="/delivery">delivery</a>.</li></ol>`,
   },
@@ -97,7 +97,7 @@ ${supers}
 <ul>
 <li>One coin costs ${coin}. Current packs are on the <a href="/pricing">pricing page</a>.</li>
 <li>Coins are a limited right to use paid features inside Winter Fest. They are not money, a deposit, a prepaid payment instrument or a virtual currency you can trade.</li>
-<li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. The one exception is a tip for a rider after a delivery or ride, at most ${JOBS.tipsADay} coins a day. Tips are final. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
+<li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. The one exception is a tip for a rider after a delivery or ride, at most ${Math.max(...JOBS.tips)} coins for each trip. Tips are final. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
 <li>Free coins for signing up, daily visits, high scores, Gel Blaster War matches, rider jobs and the prize wheel are a gift. They work like other coins, have no cash value and are never refunded in money. Do not use several accounts or cheat to collect them; we may take such coins back.</li>
 <li>Gel Blaster War, the carnival games and the prize wheel are free. Nothing paid is needed to take part, and what they give has no cash value.</li>
 <li>You need an ID with a confirmed email to buy coins. Coins and items are tied to that ID. As a guest they are tied to your browser, and are lost if you clear its cookies.</li>

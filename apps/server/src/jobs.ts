@@ -262,12 +262,7 @@ export class Jobs {
     const { stars, tip } = m
     const id = Number(m.id) || 0
     if (!isStars(stars) || !isTip(tip)) return
-    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
-    if (tip) {
-      const given = this.h.sql<{ n: number }>`SELECT COALESCE(SUM(tip), 0) AS n FROM jobs WHERE uid = ${me.uid} AND day = ${indiaDay(Date.now())}`[0].n
-      if (given + tip > JOBS.tipsADay) return no(`That is over ${JOBS.tipsADay} coins in tips today. Pick a smaller tip, or none.`)
-      if (this.h.coins(me.uid) < tip) return no(`You need ${tip} coins for that tip.`)
-    }
+    if (tip && this.h.coins(me.uid) < tip) return this.h.sendTo(me.id, { t: 'notice', text: `You need ${tip} coins for that tip.` })
     const j = this.h.sql<{ rider: string }>`UPDATE jobs SET status = 'rated', stars = ${stars}, tip = ${tip} WHERE id = ${id} AND uid = ${me.uid} AND status = 'done' AND ts > ${Date.now() - JOBS.rateMs} RETURNING rider`[0]
     this.h.sendAll(me.uid, { t: 'jobRated', id })
     if (!j) return

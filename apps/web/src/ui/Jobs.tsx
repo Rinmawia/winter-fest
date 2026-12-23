@@ -315,7 +315,7 @@ export function Hnaruak() {
       <ul className="perks">
         <li><ItemIcon item="bike" size={44} /><span><b>A scooter and a yellow helmet</b><small>They go in your bag. The helmet goes on by itself when you ride.</small></span></li>
         <li><Icon n="helmet" size={30} /><span><b>The Hnaruak app</b><small>Food orders and ride requests ring on your phone. The first rider to accept gets the job, and arrows show the way.</small></span></li>
-        <li><Icon n="coin" size={30} /><span><b>Paid by distance</b><small>{JOBS.base} coins a trip, and 1 more for every {JOBS.per} m. A {metres(150)} trip pays {fareFor(150)} coins. Good rides get stars and tips, and tips are all yours.</small></span></li>
+        <li><Icon n="coin" size={30} /><span><b>Paid by distance</b><small>{JOBS.base} coins a trip, and {JOBS.per100} more for every 100 m. A {metres(150)} trip pays {fareFor(150)} coins. Good rides get stars and tips, and tips are all yours.</small></span></li>
       </ul>
       <button className="btn primary" onClick={() => send({ t: 'jobSign', on: true })}>Sign up as a rider</button>
     </div>
