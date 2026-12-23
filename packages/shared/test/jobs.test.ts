@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, plotFull, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
+import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, paved, plotFull, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
@@ -35,6 +35,27 @@ test('every place a ride goes to can be reached, and the way never runs through 
   }
   assert.equal(rideTo('plot:3')!.name, plotFull(3))
   for (const bad of ['place:moon', 'plot:999', 'booth:x', 7, undefined]) assert.equal(rideTo(bad), null)
+})
+test('the way keeps to the paths and roads, and only leaves them for a spot beside them', () => {
+  const spots: { x: number; z: number }[] = []
+  for (let x = RN.x0 + 3; x < RN.x1; x += 11) for (let z = RN.z0 + 2; z < 80; z += 9) { const p = spotAt(x, z); if (p && paved(p.x, p.z)) spots.push(p) }
+  assert.ok(spots.length > 60)
+  // The grid is a little coarser than the edge of a path
+  const on = (x: number, z: number) => { const a = x < RN.x0 ? x + RN_LAP : x > RN.x1 ? x - RN_LAP : x; return [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].some(([dx, dz]) => paved(a + dx, z + dz)) }
+  for (const to of spots.filter((_, i) => i % 4 === 0)) {
+    const w = wayTo(to.x, to.z)
+    for (const from of spots) {
+      let a: { x: number; z: number } = from
+      // The first and last metres join the grid, everything between is on the path
+      let off = 0
+      for (const b of follow(w, from.x, from.z)) {
+        const d = Math.hypot(b.x - a.x, b.z - a.z)
+        for (let t = 0; t < d; t += 0.25) if (!on(a.x + ((b.x - a.x) * t) / d, a.z + ((b.z - a.z) * t) / d)) off += 0.25
+        a = b
+      }
+      assert.ok(off < 1, `${from.x},${from.z} to ${to.x},${to.z}: ${off} m off the paths`)
+    }
+  }
 })
 test('a ride can go to any spot on the map that a scooter gets to', () => {
   // Out in the open it is exactly the spot, on a place it is that place

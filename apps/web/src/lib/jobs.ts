@@ -129,6 +129,15 @@ export function stepGuide(now: number) {
   guide.left = metresOn(guide.way!, me.pos.x, me.pos.z)
   guide.pts = follow(guide.way!, me.pos.x, me.pos.z, 60)
 }
+let line: { x: number; z: number }[] = []
+let lineAt = 0
+/** The rider's whole way, for the phone's map. `guide.pts` only looks a little ahead. */
+export function wayLine(now: number): { x: number; z: number }[] {
+  if (!guide.way) return (line = [])
+  if (line.length && now - lineAt < 400) return line
+  lineAt = now
+  return (line = [{ x: me.pos.x, z: me.pos.z }, ...follow(guide.way, me.pos.x, me.pos.z)])
+}
 /** The ground under a point of the way, past the ends of Ramhlun North too. */
 export function floorAt(x: number, z: number) {
   const lap = z < RN.z1 && !inArena(z) ? (x < RN.x0 ? -1 : x > RN.x1 ? 1 : 0) : 0

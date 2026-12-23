@@ -106,10 +106,10 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
   img?: string
 }
 
-/** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
-export const PROTOCOL = 11
+/** Goes up when older pages can no longer talk to the server. They reload. */
+export const PROTOCOL = 12
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'

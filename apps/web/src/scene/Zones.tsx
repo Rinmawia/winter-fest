@@ -4,7 +4,7 @@ import {
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
-  RN_LAP, RN_RISE, lapsTo,
+  RN_LAP, RN_RISE, lapsTo, PATH_W, STREETS, TREE_WALK,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -102,10 +102,10 @@ export function Ground() {
       <Flat x={0} z={10} w={320} d={320} y={-0.03} c="#c3d2df" />
       <Flat x={0} z={(PIT.z0 + PIT.z1) / 2} w={w} d={PIT.z1 - PIT.z0} y={0.01} c="#2b5747" />
       {[0, 1, 2, 3, 4].map((i) => <Flat key={i} x={0} z={PIT.z0 + 4.56 + i * 9.12} w={w} d={4.56} y={0.014} c="#2f5f4d" />)}
-      {[1, -1].map((s) => <Flat key={s} x={45 * s} z={22} w={7.6} d={61} y={0.005} c="#8d9cae" />)}
-      <Flat x={0} z={56} w={104} d={8} y={0.004} c="#8d9cae" />
-      <Flat x={0} z={47} w={10} d={9} y={0.006} c="#8d9cae" />
-      <Flat x={45} z={66} w={14} d={14} y={0.005} c="#8d9cae" />
+      {STREETS.map((r, i) => <Flat key={i} x={(r.x0 + r.x1) / 2} z={(r.z0 + r.z1) / 2} w={r.x1 - r.x0} d={r.z1 - r.z0} y={0.005} c="#8d9cae" />)}
+      <mesh rotation={[-Math.PI / 2, 0, -Math.atan2(TREE_WALK.z1 - TREE_WALK.z0, TREE_WALK.x1 - TREE_WALK.x0)]} position={[(TREE_WALK.x0 + TREE_WALK.x1) / 2, 0.006, (TREE_WALK.z0 + TREE_WALK.z1) / 2]}>
+        <planeGeometry args={[Math.hypot(TREE_WALK.x1 - TREE_WALK.x0, TREE_WALK.z1 - TREE_WALK.z0) + 1, PATH_W]} /><meshLambertMaterial color="#8d9cae" />
+      </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.008, TREE.z]}><circleGeometry args={[TREE.ring, 48]} /><meshLambertMaterial color="#e6eef5" /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.012, TREE.z]}><ringGeometry args={[TREE.ring - 0.22, TREE.ring, 64]} /><meshBasicMaterial color="#f0c24b" /></mesh>
       <Fest>

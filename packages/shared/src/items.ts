@@ -91,7 +91,7 @@ export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboar
 export const PRIZE_ITEMS: ItemId[] = ['balloon', 'plush', 'cottonCandy', 'pinwheel']
 
 /** Top speed in metres per second for things you ride. Running is 8.5. */
-export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15, bike: 14 }
+export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15, bike: 12 }
 /** Comes with a job and goes with it, so it is never found, given or bought. */
 export const WORK_ITEM: ItemId = 'bike'
 /** You never run out of these: giving one away hands over a copy. */

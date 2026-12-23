@@ -5,6 +5,7 @@
 import { CAFE_ITEMS, FIREWORK, STOCK, type FoodItem } from './items.ts'
 import { hill } from './park.ts'
 import { RN, RN_LAP, onRoad } from './ramhlun.ts'
+import { paved } from './roads.ts'
 import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
 export type JobKind = 'food' | 'ride'
@@ -80,7 +81,7 @@ export const JOBS = {
   /** Nobody covers ground faster than this, in metres a second. A leg done sooner waits for the clock. */
   fastest: 22,
   /** What a scooter really makes, round corners and through people. For saying how long it takes. */
-  pace: 9,
+  pace: 8,
   /** Different dishes and portions in one order. */
   dishes: 6, portions: 10,
   /** Tips to choose from, one for each trip. */
@@ -163,7 +164,12 @@ const ROOM = 0.55
 const cx = (i: number) => X0 + ((i % W) + 0.5) * CELL
 const cz = (i: number) => Z0 + (Math.floor(i / W) + 0.5) * CELL
 
+/** Going a metre off the paths is as bad as a detour of this many metres, so a way only leaves them to reach a spot that is not on one. */
+const OFF = 100
+
 let grid: Uint8Array | null = null
+/** 1 on a path or road, 0 beside them. */
+let road: Uint8Array
 /** 0 where nobody can go, 1 next to something, 2 in the open. */
 function ground(): Uint8Array {
   if (grid) return grid
@@ -203,6 +209,7 @@ function ground(): Uint8Array {
   for (let i = 0; i < W * H; i++) if (!seen[i]) g[i] = 0
   const open = g.slice()
   for (let i = 0; i < W * H; i++) if (open[i] && [i - 1, i + 1, i - W, i + W].some((j) => !open[j])) g[i] = 1
+  road = Uint8Array.from(g, (_, i) => (paved(cx(i), cz(i)) ? 1 : 0))
   return (grid = g)
 }
 /** The cell somebody stands in, or the closest one that can be walked on. */
@@ -235,30 +242,32 @@ function step(g: Uint8Array, i: number, dx: number, dz: number): number {
   if (!g[j] || (dx && dz && (!g[i + dx] || !g[i + dz * W]))) return -1
   return j
 }
-/** How far it is from everywhere to one spot, walking round what is in the way. */
-export interface Way { x: number; z: number; far: Float32Array }
+/** How far it is from everywhere to one spot along the paths and roads, in metres, and what that way costs, which is how it was chosen. */
+export interface Way { x: number; z: number; far: Float32Array; cost: Float32Array }
 export function wayTo(x: number, z: number): Way {
   const g = ground()
   const far = new Float32Array(W * H).fill(Infinity)
+  const cost = new Float32Array(W * H).fill(Infinity)
   // A bucket for every half metre keeps it quick enough for a phone
   const buckets: number[][] = []
-  const put = (i: number, d: number) => { far[i] = d; (buckets[Math.floor(d * 2)] ??= []).push(i) }
-  put(cellAt(x, z), 0)
+  const put = (i: number, d: number, m: number) => { cost[i] = d; far[i] = m; (buckets[Math.floor(d * 2)] ??= []).push(i) }
+  put(cellAt(x, z), 0, 0)
   for (let k = 0; k < buckets.length; k++) {
     const b = buckets[k]
     if (b) for (let n = 0; n < b.length; n++) {
       const i = b[n]
-      if (Math.floor(far[i] * 2) < k) continue
+      if (Math.floor(cost[i] * 2) < k) continue
       for (const [dx, dz] of STEPS) {
         const j = step(g, i, dx, dz)
         if (j < 0) continue
         // Keeping to the middle looks better than scraping along the tents
-        const d = far[i] + (dx && dz ? Math.SQRT2 : 1) * CELL * (g[j] === 1 ? 1.5 : 1)
-        if (d < far[j] - 1e-3) put(j, d)
+        const m = (dx && dz ? Math.SQRT2 : 1) * CELL
+        const d = cost[i] + m * (road[i] && road[j] ? 1 : OFF) * (g[j] === 1 ? 1.5 : 1)
+        if (d < cost[j] - 1e-2) put(j, d, far[i] + m)
       }
     }
   }
-  return { x, z, far }
+  return { x, z, far, cost }
 }
 /** Metres left on the way from here, or as the crow flies where there is no way. */
 export function metresOn(w: Way, x: number, z: number): number {
@@ -271,22 +280,24 @@ export function follow(w: Way, x: number, z: number, most = 400): { x: number; z
   const raw = [{ x, z }]
   let lap = 0
   let i = cellAt(x, z)
-  for (let n = 0; n < most && w.far[i] > 0 && Number.isFinite(w.far[i]); n++) {
+  for (let n = 0; n < most && w.cost[i] > 0 && Number.isFinite(w.cost[i]); n++) {
     let best = -1
-    for (const [dx, dz] of STEPS) { const j = step(g, i, dx, dz); if (j >= 0 && w.far[j] < w.far[best < 0 ? i : best]) best = j }
+    for (const [dx, dz] of STEPS) { const j = step(g, i, dx, dz); if (j >= 0 && w.cost[j] < w.cost[best < 0 ? i : best]) best = j }
     if (best < 0) break
     if (Math.abs(cx(best) - cx(i)) > RN_LAP / 2) lap += cx(best) < cx(i) ? 1 : -1
     i = best
     raw.push({ x: cx(i) + lap * RN_LAP, z: cz(i) })
   }
-  // Leave out the corners of the grid wherever the way between is clear
+  // Leave out the corners of the grid wherever the way between is clear, and never cut across from one path to the next
   const clear = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+    const kind = road[cellAt(b.x, b.z)]
     const d = Math.hypot(b.x - a.x, b.z - a.z)
     for (let t = CELL / 2; t < d; t += CELL / 2) {
       const px = a.x + ((b.x - a.x) * t) / d
       const pz = a.z + ((b.z - a.z) * t) / d
       const c = Math.floor((px - X0) / CELL)
-      if (g[Math.floor((pz - Z0) / CELL) * W + ((c % W) + W) % W] !== 2) return false
+      const j = Math.floor((pz - Z0) / CELL) * W + ((c % W) + W) % W
+      if (g[j] !== 2 || road[j] !== kind) return false
     }
     return true
   }

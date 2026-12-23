@@ -1,6 +1,6 @@
-import { ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_ARCHES, RN_LANES, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, TREE, ZIP, hill, inArena, inWorld, solidAt } from '@winter-fest/shared'
+import { ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_ARCHES, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, hill, inArena, inWorld, solidAt } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { jobPins } from '../lib/jobs.ts'
+import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { get, hueOf, isContact, toast } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
@@ -112,6 +112,7 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       for (const l of RN_LANES) box(l.x0, RN_ROAD.z, l.x1, BACKYARD.z0, '#5a606b', 0)
       for (const st of RN_STORES) box(st.x - st.w / 2 + 0.2, st.z - 3.9, st.x + st.w / 2 - 0.2, st.z + 3.9, '#d8a08a', 0.6)
       box(RESTROOMS.x0, RESTROOMS.z0, RESTROOMS.x1, RESTROOMS.z1, '#3f6fd8')
+      for (const r of STREETS) box(r.x0, r.z0, r.x1, r.z1, '#5a606b', 0)
       for (const f of COSMOS) box(f.x0, f.z0, f.x1, f.z1, '#c86f9c')
       box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 2)
       box(-STAGE.x, STAGE.back, STAGE.x, STAGE.front, '#c83313')
@@ -121,6 +122,9 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       for (const st of STALLS) box(st.x - 2.6, st.z - 2.6, st.x + 2.6, st.z + 2.6, '#f6ead2')
       for (const b of BOOTHS) box(b.x - 2, b.z - 2, b.x + 2, b.z + 2, '#f2bf2f')
       box(CAFE.x - 2.6, CAFE.z - 2.6, CAFE.x + 2.6, CAFE.z + 2.6, '#c9772f')
+      disc(TREE.x, TREE.z, TREE.ring * v.s, '#2c6a55')
+      g.strokeStyle = '#5a606b'; g.lineWidth = PATH_W * v.s; g.lineCap = 'butt'
+      g.beginPath(); g.moveTo(SX(TREE_WALK.x0), SZ(TREE_WALK.z0)); g.lineTo(SX(TREE_WALK.x1), SZ(TREE_WALK.z1)); g.stroke()
       disc(TREE.x, TREE.z, 5.7 * v.s, '#4fc06a')
       box(PARK.x0, PARK.z0, PARK.x1, PARK.z1, '#0f3a30', 0)
       g.strokeStyle = '#a8a294'; g.lineWidth = PATH_W * v.s; g.lineCap = 'round'
@@ -148,6 +152,18 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
         if (inArena(e.pos.z)) continue
         const tag = s.players[e.id]?.tag
         disc(e.pos.x, e.pos.z, 2.6, tag && isContact(s, tag) ? hueOf(tag) : '#bfe6d8')
+      }
+      const way = wayLine(performance.now())
+      if (way.length > 1) {
+        // Past an end of Ramhlun North the way goes on at the other one
+        g.save()
+        g.beginPath(); g.rect(SX(MAP.x0), SZ(MAP.z0), (MAP.x1 - MAP.x0) * v.s, (MAP.z1 - MAP.z0) * v.s); g.clip()
+        g.lineCap = g.lineJoin = 'round'
+        g.beginPath()
+        for (const lap of [-1, 0, 1]) if (!lap || way.some((p) => p.x < MAP.x0 || p.x > MAP.x1)) way.forEach((p, i) => (i ? g.lineTo(SX(p.x + lap * RN_LAP), SZ(p.z)) : g.moveTo(SX(p.x + lap * RN_LAP), SZ(p.z))))
+        g.strokeStyle = '#0b211b'; g.lineWidth = 7; g.stroke()
+        g.strokeStyle = '#ffc400'; g.lineWidth = 4; g.stroke()
+        g.restore()
       }
       for (const j of jobPins(s)) {
         disc(j.x, j.z, 10, `${j.c}55`); disc(j.x, j.z, 5.5, j.c)
