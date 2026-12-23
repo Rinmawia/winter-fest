@@ -632,7 +632,7 @@ function Ferris() {
         <Bake k="ferrisLegs">
           {[-1, 1].map((s) => [-1, 1].map((k) => {
             const len = Math.hypot(6.5, FERRIS.y)
-            return <Cyl key={`${s}${k}`} s={[0.5, len, 0.5]} at={[s * (W + 0.9), FERRIS.y / 2, k * 3.25]} rotation-x={k * Math.atan2(6.5, FERRIS.y)} c="#e8eef5" />
+            return <Cyl key={`${s}${k}`} s={[0.5, len, 0.5]} at={[s * (W + 0.9), FERRIS.y / 2, k * 3.25]} rotation-x={-k * Math.atan2(6.5, FERRIS.y)} c="#e8eef5" />
           }))}
           {/* Cross braces between each pair of legs */}
           {[-1, 1].map((s) => [0.3, 0.6].map((h) => <Cyl key={`${s}${h}`} s={[0.2, 6.5 * 2 * (1 - h), 0.2]} at={[s * (W + 0.9), FERRIS.y * h, 0]} rotation-x={Math.PI / 2} c="#c9d2dc" />))}
