@@ -28,7 +28,7 @@ const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true, mole = false, helmet = hold === WORK_ITEM }: { /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true, mole = false, pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
   const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
@@ -65,7 +65,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
   useEffect(() => keep(), [keep])
 
   useFrame(({ clock }, dt) => {
-    const t = clock.elapsedTime + seed.current
+    const t = clock.elapsedTime * pace + seed.current
     const a = pose.anim
     const s = Math.sin
     // [armL.x, armR.x, armL.z, armR.z, legL.x, legR.x, body.y, body.yaw, head.x, head.yaw, head.tilt, leg spread]

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, paved, plotFull, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
+import { KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, paved, plotFull, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
@@ -68,6 +68,14 @@ test('a ride can go to any spot on the map that a scooter gets to', () => {
     const p = spotAt(x, z)
     if (p) assert.ok(p.name && Math.hypot(p.x - x, p.z - z) <= 8 && Number.isFinite(wayTo(p.x, p.z).far.find((d) => d === 0) ?? NaN), `${x}, ${z}`)
   }
+})
+test('in the No Vehicle Zone people meet their rider at the nearest entrance, which a scooter gets to', () => {
+  const [main, east] = KAWNCHEI_GATES
+  assert.deepEqual([gateFor({ x: -60, z: -38 }, true), gateFor({ x: 30, z: -38 }, true)], [main, east])
+  // Round the end of the street the east one is closer
+  assert.equal(gateFor({ x: RN.x0 + 4, z: -38 }, true), east)
+  assert.deepEqual([gateFor({ x: -60, z: -38 }, false), gateFor({ x: 0, z: 20 }, true), gateFor(main, true)], [null, null, null])
+  for (const g of KAWNCHEI_GATES) assert.ok(paved(g.x, g.z) && !solidAt(g.x, 0.5, g.z) && routeMetres(KITCHEN, g) < 200, g.name)
 })
 test('the way round the end of Ramhlun North is the short one', () => {
   assert.ok(routeMetres({ x: RN.x0 + 5, z: -36 }, { x: RN.x1 - 5, z: -36 }) < 60)

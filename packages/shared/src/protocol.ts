@@ -12,7 +12,7 @@ import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
 import type { MusicState } from './music.ts'
-import type { Dish, JobKind, JobOffer, MyJob, RiderCard, RideTo, ToRate } from './jobs.ts'
+import type { Dish, JobKind, JobOffer, JobPoint, MyJob, RiderCard, RideTo, ToRate } from './jobs.ts'
 import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 
@@ -110,7 +110,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 13
+export const PROTOCOL = 14
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -253,7 +253,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[] }
   /** v is set when the real reason is a page and server from different updates. */
@@ -329,6 +329,8 @@ export type ServerMsg =
   /** A video an admin picked, or null to go back to the channel. */
   | { t: 'stream'; id: string | null }
   | { t: 'otb'; paused: boolean }
+  /** The No Vehicle Zone in Ramhlun North was turned on or off. */
+  | { t: 'noVehicles'; on: boolean }
   /** The music requests: what plays now and what waits. */
   | ({ t: 'music' } & MusicState)
   | { t: 'stage'; stage: Stage }
@@ -383,7 +385,7 @@ export type ServerMsg =
   /** The job you are in, or null once it is over. */
   | { t: 'job'; job: MyJob | null }
   /** Where the other one is now and how far it still is, every second or so. See MyJob. */
-  | { t: 'jobAt'; x: number; z: number; left: number }
+  | { t: 'jobAt'; x: number; z: number; left: number; meet?: JobPoint | null }
   /** Something worth hearing about your job: a rider was found, the food was picked up, they are close by. */
   | { t: 'jobNews'; text: string; good?: boolean }
   /** Your rating of a trip arrived, or it can no longer be rated. */

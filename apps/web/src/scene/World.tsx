@@ -30,6 +30,7 @@ import { setLite } from './prims.tsx'
 import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
 import { Fest } from './Areas.tsx'
+import { Strollers, ZoneSigns } from './Kawnchei.tsx'
 import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
 import { JobGuide } from './JobGuide.tsx'
@@ -89,6 +90,7 @@ function Arrival() {
 /** Everything in the canvas. On its own, so a change of sharpness does not run through all of it. */
 const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void }) {
   const quality = useStore((s) => s.quality)
+  const zone = useStore((s) => s.noVehicles)
   const gfx = GFX[quality]
   fine.q = gfx.fine
   setLite(gfx.lite)
@@ -138,6 +140,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Ramhlun />
+      {zone && <><Strollers /><ZoneSigns /></>}
       <Arena />
       {gfx.lamps > 0 && <NearLamp />}
       <Snowballs />

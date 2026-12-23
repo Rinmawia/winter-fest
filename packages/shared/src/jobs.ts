@@ -4,7 +4,7 @@
  */
 import { CAFE_ITEMS, FIREWORK, STOCK, type FoodItem } from './items.ts'
 import { hill } from './park.ts'
-import { RN, RN_LAP, onRoad } from './ramhlun.ts'
+import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
 import { paved } from './roads.ts'
 import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
@@ -27,6 +27,8 @@ export interface MyJob extends JobOffer {
   at?: { x: number; z: number }
   /** How far the rider still has to go: to the end for food, to the next stop for a ride. */
   left?: number
+  /** For the customer in a No Vehicle Zone: the entrance where they meet their rider. */
+  meet?: JobPoint | null
 }
 /** What customers think of a rider: their stars on average, and how many gave any. */
 export interface Rating { avg: number; n: number }
@@ -88,6 +90,8 @@ export const JOBS = {
   tips: [5, 10, 20, 50],
   /** How long a trip can still be rated. */
   rateMs: 24 * 3_600_000,
+  /** How long a rider waits at the entrance of the No Vehicle Zone for a customer who does not come out. */
+  waitMs: 2 * 60_000,
   /** Shortest ride worth asking for. */
   shortest: 15,
 } as const
@@ -315,3 +319,19 @@ export function follow(w: Way, x: number, z: number, most = 400): { x: number; z
 export const routeMetres = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.round(metresOn(wayTo(b.x, b.z), a.x, a.z))
 /** Where a rider can be sent: not into a match. */
 export const reachable = (z: number) => !inArena(z)
+
+// ---- The No Vehicle Zone (Rin, 2026-12-24) ----
+
+/** In Ramhlun North, where nobody may ride while the Admin has the No Vehicle Zone on. */
+export const inKawnchei = (z: number) => z < RN.z1 && !inArena(z)
+/** Just outside its two entrances: here riders hand over the food, let people off and pick them up. */
+export const KAWNCHEI_GATES: JobPoint[] = [
+  { x: (RN_LANES[0].x0 + RN_LANES[0].x1) / 2, z: -16, name: 'Ramhlun North main entrance' },
+  { x: 48, z: -16, name: 'Ramhlun North east entrance' },
+]
+/** The entrance to meet at for somebody in the zone, the closer one along the street, or null for everybody else. */
+export function gateFor(p: { x: number; z: number }, zone: boolean): JobPoint | null {
+  if (!zone || !inKawnchei(p.z)) return null
+  const far = (g: JobPoint) => { const d = Math.abs(g.x - p.x); return Math.min(d, RN_LAP - d) }
+  return KAWNCHEI_GATES.reduce((a, b) => (far(b) < far(a) ? b : a))
+}

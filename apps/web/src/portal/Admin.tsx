@@ -9,7 +9,7 @@ import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.t
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; noVehicles: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -175,6 +175,11 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
         <div className="row"><p>Public chat is {o.chatOff ? 'paused' : 'on'}.</p><button className="btn" onClick={() => act({ action: 'chat', on: o.chatOff })}>{o.chatOff ? 'Resume chat' : 'Pause chat'}</button></div>
       </section>
       <Shows shows={o.shows} act={act} />
+      <section className="card">
+        <h2>Ramhlun North kawnchei</h2>
+        <p className="small">The No Vehicle Zone fills the street with a crowd on foot. Riders and scooters stay out, deliveries and rides meet at the entrances, signs go up there, and store owners stand outside with their products on the footpath. The crowd is only for show: it is not in the online count and does not chat.</p>
+        <div className="row"><p>No Vehicle Zone is {o.noVehicles ? 'on' : 'off'}.</p><button className="btn" onClick={() => act({ action: 'noVehicles', on: !o.noVehicles }, o.noVehicles ? 'Vehicles may come in again.' : 'Ramhlun North is a No Vehicle Zone now.')}>{o.noVehicles ? 'Turn off' : 'Turn on'}</button></div>
+      </section>
       <section className="card">
         <h2>Stage and sky</h2>
         <p>{o.stream ? `Playing a video you picked (${o.stream}).` : o.live ? 'Showing the Mark Events live stream.' : 'Mark Events is not live, so its latest videos are playing.'}</p>

@@ -153,8 +153,10 @@ const copyOf = (g: THREE.BufferGeometry) => {
   return out
 }
 const c3 = new THREE.Color()
+/** What of somebody shows from afar. */
+export type Dressed = Pick<PlayerInfo, 'look' | 'hold' | 'phone'>
 
-class Field {
+export class Field {
   size = 0
   top = 0
   who!: THREE.InstancedBufferAttribute
@@ -163,7 +165,7 @@ class Field {
   body = new THREE.Mesh(copyOf(BODY), bodyMat)
   shadow = new THREE.Mesh(copyOf(SHADOW), shadowMat)
   /** What each place was last painted with. */
-  drawn: (PlayerInfo | undefined)[] = []
+  drawn: (Dressed | undefined)[] = []
 
   constructor() {
     for (const m of [this.body, this.shadow]) {
@@ -193,7 +195,7 @@ class Field {
     this.paint[p].setXYZW(n, Math.sqrt(r), Math.sqrt(g), Math.sqrt(b), hex ? a : 0)
     this.paint[p].needsUpdate = true
   }
-  dress(n: number, info: PlayerInfo) {
+  dress(n: number, info: Dressed) {
     this.drawn[n] = info
     const { skin, top, outer, bottom, legs, hair, hat, legend, colors: c }: AvatarLook = worn(info.look)
     const coat = outer !== 'none'
@@ -222,7 +224,7 @@ const LOOKS: Record<ItemId, [number, string, number]> = {
   ...Object.fromEntries(FOOD_ITEMS.map((f) => [f, [ITEM.thing, FOODS[f].c, 0]])) as Record<(typeof FOOD_ITEMS)[number], [number, string, number]>,
 }
 /** Alpha of zero would mean no color, so nothing glows by a hair. */
-function itemOf({ hold, phone }: PlayerInfo): [number, string, number] {
+function itemOf({ hold, phone }: Dressed): [number, string, number] {
   if (phone & PhoneBit.light && (!hold || phone & 3)) return [ITEM.light, '#ffffff', 1]
   return hold ? LOOKS[hold] : [ITEM.none, '#000000', 0]
 }

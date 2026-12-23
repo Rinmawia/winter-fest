@@ -1,4 +1,4 @@
-import { JOBS, type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
+import { JOBS, RIDES, gateFor, inKawnchei, type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { ents, me, ride } from './runtime.ts'
 import { saveLocal } from './cookies.ts'
@@ -64,7 +64,7 @@ export function gotJob(job: MyJob | null) {
 }
 export function gotJobAt(m: Extract<ServerMsg, { t: 'jobAt' }>) {
   const { job } = get()
-  if (job) set({ job: { ...job, at: { x: m.x, z: m.z }, left: m.left } })
+  if (job) set({ job: { ...job, at: { x: m.x, z: m.z }, left: m.left, meet: m.meet } })
 }
 export function gotJobNews(m: Extract<ServerMsg, { t: 'jobNews' }>) {
   blip(m.good === false ? 'bad' : 'ping')
@@ -81,6 +81,48 @@ export function gotRated(id: number) {
   const s = get()
   set({ rate: s.rate?.id === id ? null : s.rate, jobDone: s.jobDone?.role === 'customer' && s.jobDone.id === id ? null : s.jobDone })
   if (s.rate?.id === id) { blip('good'); toast('Thank you! Your rating was sent.') }
+}
+
+// ---- The No Vehicle Zone ----
+
+/** Vehicles have to stay out of Ramhlun North, and this spot is in it. */
+export const noWheelsAt = (z: number) => get().noVehicles && inKawnchei(z)
+export function gotZone(on: boolean) {
+  if (get().noVehicles === on) return
+  set({ noVehicles: on })
+  blip('ping')
+  toast(on ? 'Ramhlun North is a No Vehicle Zone now. Come for a walk in the kawnchei!' : 'Vehicles may ride into Ramhlun North again.')
+  // Whoever has somebody on the back seat is set down at the entrance, for the passenger cannot walk
+  const gate = hasPassenger() && gateFor({ x: me.pos.x, z: me.pos.z }, on)
+  if (gate) { me.pos.set(gate.x, groundAt(gate.x, gate.z, 1), gate.z); ride.v = 0 }
+}
+let told = 0
+let walkedIn = false
+/** How far before the fence wheels stop. */
+const EDGE = RN.z1 + 0.6
+/** Every step: riders on a job stop at the entrance, everybody else gets off there and walks in. */
+export function keepOut() {
+  if (!get().noVehicles) { walkedIn = false; return }
+  const s = get()
+  const z = me.pos.z
+  const on = ride.on && s.hold !== null && !!RIDES[s.hold]
+  if (z >= EDGE || inArena(z)) {
+    // Back outside, a rider on a job gets on again
+    if (walkedIn && !on && working(s) && s.hold === WORK_ITEM) { ride.on = true; ride.v = 0 }
+    walkedIn = false
+    return
+  }
+  if (on) {
+    const job = working(s) && !walkedIn && z > RN.z1 - 2
+    if (job) { me.pos.z = EDGE; ride.v = 0 } else { ride.on = false; ride.v = 0 }
+    if (performance.now() - told > 5000) {
+      told = performance.now()
+      blip('bad')
+      toast(job ? 'No Vehicle Zone. Riders wait here at the entrance.' : 'No Vehicle Zone. You got off to walk.')
+    }
+    if (job) return
+  }
+  walkedIn = true
 }
 
 // ---- Places to go again ----
@@ -180,6 +222,8 @@ export function marker(): { text: string; x: number; y: number; z: number; tone:
   if (job.role === 'customer') {
     // On the back seat, the marker shows where you are going instead
     if (job.kind === 'ride' && job.stage === 'drop') return put(job.to.name, 'you', over(job.to, 3))
+    // Vehicles stay out of the kawnchei, so it is you who comes to the entrance
+    if (job.meet) return put(job.kind === 'ride' ? 'Meet your driver here' : 'Pick up your order here', 'you', over(job.meet, 3))
     return put(job.kind === 'ride' ? 'Your driver' : job.stage === 'pickup' ? 'Your rider' : 'Your order', 'you', head(job.at))
   }
   if (job.kind === 'food' && job.stage === 'pickup') return put('Pick up the order', 'work', over(job.at ?? job.from, 3))

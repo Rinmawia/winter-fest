@@ -1,6 +1,6 @@
 /** Rider jobs: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. SLOW=1 also waits for the timeouts. */
 import assert from 'node:assert/strict'
-import { type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
+import { KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -202,6 +202,70 @@ await admin({ action: 'riderBar', id: row.wallet, on: false })
 await r1.wait('rider', (m) => m.card.signed)
 ok('admins can take stars back, pause a rider in the middle of a trip, and call a trip off')
 await wait(3000)
+
+// The No Vehicle Zone: everything on wheels meets its customer at the entrance
+const [gate] = KAWNCHEI_GATES
+const zoneJob = async (ask: Parameters<typeof c.send>[0]) => {
+  await wait(3000)
+  c.log = []
+  r2.log = []
+  c.send(ask)
+  const j = (await c.wait('job', (m) => !!m.job)).job!
+  coins -= j.fare + (j.dishes ?? []).reduce((n, d) => n + d.n * STOCK[d.item].price, 0)
+  r2.send({ t: 'jobTake', id: j.id })
+  await r2.wait('job', (m) => m.job?.stage === 'pickup')
+  return j
+}
+c.move([-44.8, 0, -38, 0, 0])
+r2.move([-40, 0, 0, 0, 0])
+await wait(700)
+await admin({ action: 'noVehicles', on: true })
+assert.equal((await c.wait('noVehicles')).on, true)
+const late = new TestPlayer('Late', [30, 0, 50, 0, 0])
+await late.ready
+assert.equal(late.welcome.noVehicles, true)
+late.ws.close()
+const snack = await zoneJob({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'thingpui', n: 1 }] })
+assert.deepEqual([snack.to, snack.fare], [gate, fareFor(routeMetres(KITCHEN, gate))])
+r2.move([KITCHEN.x, 0, KITCHEN.z, 0, 0])
+await r2.wait('job', (m) => m.job?.stage === 'drop', 12000)
+assert.deepEqual((({ x, z }) => [x, z])((await r2.wait('jobAt', (m) => m.x === gate.x))), [gate.x, gate.z])
+assert.deepEqual((await c.wait('jobAt')).meet, gate)
+await wait(8000)
+// Riding in to them does not count
+r2.move([-44.8, 0, -37, 0, 0])
+await none(c, 'jobDone', 1500)
+r2.move([gate.x, 0, gate.z, 0, 0])
+await c.wait('jobNews', (m) => /waiting at the Ramhlun North main entrance with your order/.test(m.text), 9000)
+await none(c, 'jobDone', 1200)
+c.move([gate.x, 0, gate.z - 4, 0, 0])
+await c.wait('jobDone')
+ok('in the No Vehicle Zone the food waits at the entrance until the customer comes out')
+c.move([-20, 0, -38, 0, 0])
+await wait(700)
+const plot = PLOTS.length - 26
+const shop = before(PLOTS[plot], STALL_HALF + 1.4)
+const out = await zoneJob({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })
+assert.deepEqual(out.from, gate)
+c.move([gate.x, 0, gate.z, 0, 0])
+await c.wait('link', undefined, 9000)
+r2.move([PLACES.stage.x, 0, PLACES.stage.z, 0, 0])
+c.move([PLACES.stage.x, 0, PLACES.stage.z, 0, 0])
+await c.wait('jobDone', undefined, 9000)
+const into = await zoneJob({ t: 'jobAsk', kind: 'ride', to: `plot:${plot}` })
+assert.deepEqual(into.to, gateFor(shop, true))
+// Switched off and on again in the middle of a trip, it still ends at the entrance
+await admin({ action: 'noVehicles', on: false })
+await admin({ action: 'noVehicles', on: true })
+assert.deepEqual((await r2.wait('job', (m) => !!m.job)).job!.to, into.to)
+c.send({ t: 'jobOff' })
+coins += into.fare
+assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
+await admin({ action: 'noVehicles', on: false })
+c.move([30, 0, 50, 0, 0])
+await wait(3000)
+c.log = []
+ok('rides begin and end at the entrance as long as the zone is on')
 
 // Losing the connection
 c.send({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })

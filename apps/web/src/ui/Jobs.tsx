@@ -1,4 +1,4 @@
-import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
+import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KAWNCHEI_GATES, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, gateFor, inArena, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { MAX_PLACES, bearing, guide, hasPassenger, isPassenger, same, savePlaces, startWay, stopWay, working } from '../lib/jobs.ts'
@@ -26,6 +26,13 @@ function useHere() {
   }, [])
   return here
 }
+/** Where a rider can come to or let you off: the spot itself, or the entrance while Ramhlun North is a No Vehicle Zone. */
+function useMeet() {
+  const zone = useStore((s) => s.noVehicles)
+  return useMemo(() => <P extends { x: number; z: number }>(p: P) => gateFor(p, zone) ?? p, [zone])
+}
+/** Why the trip starts or ends at the entrance. */
+const ZoneNote = ({ text }: { text: string }) => <p className="note">Ramhlun North is a No Vehicle Zone right now. {text}</p>
 const Coins = ({ n }: { n: number }) => <span className="fare"><Icon n="coin" size={16} />{n.toLocaleString('en-IN')}</span>
 
 // ---- Taxi & food: for everybody ----
@@ -65,12 +72,15 @@ function Order() {
   const dishes = CAFE_ITEMS.flatMap((item): Dish[] => (cart[item] ? [{ item, n: cart[item]! }] : []))
   const count = dishes.reduce((n, d) => n + d.n, 0)
   const way = useMemo(() => wayTo(KITCHEN.x, KITCHEN.z), [])
-  const far = Math.round(metresOn(way, here.x, here.z))
+  const meet = useMeet()
+  const to = meet(here)
+  const far = Math.round(metresOn(way, to.x, to.z))
   const total = dishesCost(dishes) + fareFor(far)
   const add = (item: string, d: number) => { setCart((c) => ({ ...c, [item]: Math.max(0, (c[item] ?? 0) + d) })); blip('tap') }
   return (
     <>
-      {!count && <p className="hint">Mizo food from Thingpui Dawr, brought to wherever you are. You can walk on while you wait: the rider follows you.</p>}
+      {to !== here && <ZoneNote text="Your rider hands you the food at the entrance." />}
+      {!count && to === here && <p className="hint">Mizo food from Thingpui Dawr, brought to wherever you are. You can walk on while you wait: the rider follows you.</p>}
       <ul className="guns menu-list">
         {CAFE_ITEMS.map((item) => {
           const n = cart[item] ?? 0
@@ -108,11 +118,13 @@ function Ride({ to, pick, map }: { to: Spot | null; pick: (p: Spot | null) => vo
   const saved = useStore((s) => s.places)
   const recent = useStore((s) => s.recent)
   const here = useHere()
+  const meet = useMeet()
   const [far, list] = useMemo(() => {
-    const way = inArena(here.z) ? null : wayTo(here.x, here.z)
+    const from = meet(here)
+    const way = inArena(here.z) ? null : wayTo(from.x, from.z)
     const spots = way ? [...SPOTS.map((key) => rideTo(key)!), ...stalls.flatMap((s) => { const at = rideTo(`plot:${s.n}`); return at ? [{ ...at, name: s.name }] : [] })] : []
-    return [(p: Spot) => (way ? Math.round(metresOn(way, p.x, p.z)) : 0), spots] as const
-  }, [here, stalls])
+    return [(p: Spot) => { const e = meet(p); return way ? Math.round(metresOn(way, e.x, e.z)) : 0 }, spots] as const
+  }, [here, stalls, meet])
   const shown = list.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase()))
   const row = (p: Spot, icon?: IconName, extra?: React.ReactNode) => {
     const m = far(p)
@@ -123,7 +135,7 @@ function Ride({ to, pick, map }: { to: Spot | null; pick: (p: Spot | null) => vo
   if (inArena(here.z)) return <p className="hint">Riders do not come into the arena.</p>
   return (
     <>
-      <p className="hint">Where to? A rider picks you up right here.</p>
+      {meet(here) !== here ? <ZoneNote text="Your driver picks you up at the entrance." /> : <p className="hint">Where to? A rider picks you up right here.</p>}
       <button className="btn primary on-map" onClick={map}><Icon n="map" size={20} />Select on map</button>
       <div className="spots-head"><h3>Saved places</h3>{saved.length < MAX_PLACES && !saved.some((p) => Math.hypot(p.x - here.x, p.z - here.z) < 4) && <SaveAs at={{ ...here, name: spotName(here.x, here.z) }} label="Save where I am" />}</div>
       {saved.length ? <ul className="spots">{saved.map((p) => row(p, 'heart', <button className="btn icon" aria-label={`Remove ${p.name}`} onClick={() => { savePlaces(saved.filter((x) => x !== p)); if (same(p, to)) pick(null) }}><Icon n="trash" size={18} /></button>))}</ul>
@@ -135,6 +147,7 @@ function Ride({ to, pick, map }: { to: Spot | null; pick: (p: Spot | null) => vo
         {!shown.length && <li className="hint">No place has that name.</li>}
         {shown.map((p) => row(p))}
       </ul>
+      {to && meet(to) !== to && <ZoneNote text="The ride ends at the entrance." />}
       {to && (
         <div className="jobs-foot">
           <p><span>To <b>{to.name}</b></span><span>{m < JOBS.shortest ? 'Right here' : metres(m)}</span></p>
@@ -165,13 +178,15 @@ function SaveAs({ at, label }: { at: Spot; label: string }) {
 function PickOnMap({ done }: { done: (p: Spot) => void }) {
   const here = useHere()
   const saved = useStore((s) => s.places)
-  const way = useMemo(() => wayTo(here.x, here.z), [here])
+  const meet = useMeet()
+  const way = useMemo(() => { const from = meet(here); return wayTo(from.x, from.z) }, [here, meet])
   return (
     <FestMap near label="Map of the fest. Tap where you want to go." hint="Tap where you want to go. Pinch or scroll to zoom." find={spotAt} pins={saved}>{(p, clear) => {
-      const m = Math.round(metresOn(way, p.x, p.z))
+      const end = meet(p)
+      const m = Math.round(metresOn(way, end.x, end.z))
       return (
         <div className="map-go" role="dialog" aria-label="Drop-off">
-          <span>{p.name}<small>{m < JOBS.shortest ? 'Too close, you can walk it' : <>{metres(m)} <Coins n={fareFor(m)} /></>}</small></span>
+          <span>{p.name}<small>{m < JOBS.shortest ? 'Too close, you can walk it' : <>{metres(m)}{end !== p && ' to the entrance'} <Coins n={fareFor(m)} /></>}</small></span>
           <button className="btn primary" disabled={m < JOBS.shortest} onClick={() => done(p)}>Go here</button>
           <button className="btn icon" aria-label="Cancel" onClick={clear}><Icon n="close" /></button>
         </div>
@@ -185,6 +200,9 @@ export function MapApp({ Bar }: { Bar: Bar }) {
   const goal = useStore((s) => s.goal)
   const arena = inArena(here.z)
   const way = useMemo(() => (arena ? null : wayTo(here.x, here.z)), [here, arena])
+  const meet = useMeet()
+  const from = meet(here)
+  const drive = useMemo(() => (arena || from === here ? way : wayTo(from.x, from.z)), [way, from, here, arena])
   const go = (p: Spot) => {
     if (isPassenger()) return toast('You are on the scooter. Your rider knows the way.')
     if (working()) return toast('You are on a job. Follow the arrow to the next stop first.')
@@ -203,13 +221,16 @@ export function MapApp({ Bar }: { Bar: Bar }) {
       <FestMap label="Map of the fest. Tap a spot for directions or a ride." hint="Tap a place for directions or a ride. Pinch or scroll to zoom." find={spotAt}>{(p, clear) => {
         const m = way ? Math.round(metresOn(way, p.x, p.z)) : 0
         const close = way !== null && m < JOBS.shortest
+        const end = meet(p)
+        const by = drive ? Math.round(metresOn(drive, end.x, end.z)) : 0
+        const walk = drive !== null && by < JOBS.shortest
         return (
           <div className="map-go two" role="dialog" aria-label={p.name}>
             <span>{p.name}{way && <small>{metres(m)}{close && ', close enough to walk'}</small>}</span>
             <button className="btn icon" aria-label="Cancel" onClick={clear}><Icon n="close" /></button>
             {goal && same(goal, p) ? <button className="btn" onClick={stopWay}>Stop directions</button>
               : <button className="btn primary" onClick={() => go(p)}>Get directions</button>}
-            <button className="btn" disabled={close} onClick={() => ride(p)}>Get a ride{way && !close && <Coins n={fareFor(m)} />}</button>
+            <button className="btn" disabled={walk} onClick={() => ride(p)}>Get a ride{drive && !walk && <Coins n={fareFor(by)} />}</button>
           </div>
         )
       }}</FestMap>
@@ -261,7 +282,8 @@ function Status({ job }: { job: MyJob }) {
         </li>)}</ol>
       </div>
       {job.rating && <p className="their-stars"><Icon n="star" size={18} /><b>{ratingText(job.rating)}</b><span>{job.rating.n ? `${who} has ${plural(job.rating.n, 'rating')}` : `${who} has no ratings yet`}</span></p>}
-      {job.stage !== 'open' && <p className="hint">Look for the arrow over {food ? 'your rider' : 'your driver'}. The map shows them too.</p>}
+      {job.meet && <ZoneNote text={food ? `Get your order at the ${job.meet.name}. The arrow shows you where.` : `Meet your driver at the ${job.meet.name}. The arrow shows you where.`} />}
+      {job.stage !== 'open' && !job.meet && <p className="hint">Look for the arrow over {food ? 'your rider' : 'your driver'}. The map shows them too.</p>}
       <Actions job={job} off={job.stage === 'open' || job.stage === 'pickup' ? 'Cancel, coins back' : food ? null : 'Get off here'} />
     </>
   )
@@ -331,6 +353,7 @@ function Task({ job }: { job: MyJob }) {
     <>
       <div className="job-card">
         <b>{nextStop(job)}</b>
+        {job.at && atGate(job.at) && <small>No Vehicle Zone: meet at the entrance and wait there.</small>}
         <p><span>{metres(job.left ?? 0)} to go</span><Coins n={job.fare} /></p>
         {job.kind === 'food' && <small>{menu(job.dishes)}</small>}
         <small>{job.stage === 'pickup' ? 'Just ride into the yellow ring. It is picked up by itself.' : 'Ride into the yellow ring and it is done.'}</small>
@@ -340,6 +363,7 @@ function Task({ job }: { job: MyJob }) {
     </>
   )
 }
+const atGate = (at: { x: number; z: number }) => get().noVehicles && KAWNCHEI_GATES.some((g) => g.x === at.x && g.z === at.z)
 const nextStop = (job: MyJob) => job.kind === 'food'
   ? job.stage === 'pickup' ? 'Pick up at Thingpui Dawr' : `Deliver to ${job.other?.name ?? job.name}`
   : job.stage === 'pickup' ? `Pick up ${job.other?.name ?? job.name}` : `Take ${job.other?.name ?? job.name} to ${job.to.name}`
@@ -431,6 +455,7 @@ export function JobPill() {
   if (!job) return null
   const who = job.other?.name ?? 'Your rider'
   const what = !mine ? nextStop(job) : job.stage === 'open' ? (job.kind === 'food' ? 'Looking for a rider' : 'Looking for a driver')
+    : job.meet && job.left !== undefined && job.left < JOBS.nearby ? (job.kind === 'food' ? 'Get your order at the entrance' : 'Meet your driver at the entrance')
     : job.kind === 'food' ? (job.stage === 'pickup' ? `${who} is getting your food` : `${who} has your food`) : job.stage === 'pickup' ? `${who} is coming for you` : `Riding to ${job.to.name}`
   const left = job.left ?? job.metres
   return (

@@ -86,13 +86,13 @@ function Banner({ s, n }: { s: StallInfo | null; n: number }) {
 }
 
 /** Bought decorations, in the tent's own frame: +z is the front. A `store` has walls at its sides, so nothing goes round them. */
-export function Decor({ items, c, store = false }: { items: DecorId[]; c: string; store?: boolean }) {
-  const snow: [number, number] = store ? [H - 0.7, H + 0.75] : [H + 0.9, H - 1]
+export function Decor({ items, c, store = false, out = false }: { items: DecorId[]; c: string; store?: boolean; /** The store's goods stand on the footpath, so the snowman makes room. */ out?: boolean }) {
+  const snow: [number, number] = store ? (out ? [H - 0.3, H + 1.75] : [H - 0.7, H + 0.75]) : [H + 0.9, H - 1]
   const has = (d: DecorId) => items.includes(d)
   const ring: V3[] = []
   for (let k = 0; k <= 12; k++) { const t = -H + (k / 12) * 2 * H; ring.push([t, 3.12 + L, H + 0.26]); if (!store) ring.push([t, 3.12 + L, -H - 0.26], [H + 0.26, 3.12 + L, t], [-H - 0.26, 3.12 + L, t]) }
   return (
-    <Bake k={items.join(',') + c + store}>
+    <Bake k={items.join(',') + c + store + out}>
       {has('lights') && ring.map((p, i) => <Ball key={`l${i}`} s={[0.16, 0.16, 0.16]} at={p} c={BULBS[i % BULBS.length]} glow={1} />)}
       {has('bunting') && Array.from({ length: 11 }, (_, i) => { const t = (i + 0.5) / 11; return <Cone key={`b${i}`} s={[0.42, 0.5, 0.05]} at={[-H + t * 2 * H, 2.72 + L - Math.sin(t * Math.PI) * 0.35, H + 0.3]} rotation-z={Math.PI} c={i % 2 ? '#ffffff' : c} glow={0.15} /> })}
       {has('lanterns') && [-2.5, 0, 2.5].map((x) => <group key={`n${x}`}><Cyl s={[0.03, 0.5, 0.03]} at={[x, 2.75 + L, H + 0.3]} c="#3a2a1e" /><Ball s={[0.5, 0.62, 0.5]} at={[x, 2.25 + L, H + 0.3]} c={x ? '#ff5a3c' : '#ffb84d'} glow={0.9} /><Cyl s={[0.32, 0.06, 0.32]} at={[x, 2.55 + L, H + 0.3]} c="#3a2a1e" /></group>)}

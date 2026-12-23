@@ -284,9 +284,9 @@ function Logo({ url }: { url: string }) {
   return tex && <mesh position={[-2, 1.95, -STALL_HALF + 0.1]}><planeGeometry args={[1.7, 1.7]} /><meshBasicMaterial map={tex} /></mesh>
 }
 
-/** The owner minds their stall from just behind the counter, in the avatar they keep, with their name over
+/** The owner minds their stall from just behind the counter, or from `at`, in the avatar they keep, with their name over
  * their head. A mannequin stands in until they have one. */
-export function Keeper({ n }: { n: number }) {
+export function Keeper({ n, at: spot = [0, 0.12, STALL_HALF - 1.35] }: { n: number; at?: [number, number, number] }) {
   const owner = useStore((s) => s.stallOwners[n])
   const g = useRef<THREE.Group>(null!)
   // Walk up close and the keeper calls out to you; they call again once you have wandered off and come back
@@ -306,7 +306,7 @@ export function Keeper({ n }: { n: number }) {
   useEffect(() => () => { keepers.delete(n) }, [n])
   const top = 2.05 * sizeOf(tallOf(owner?.look ?? SHOW[n % SHOW.length])) + 0.14
   return (
-    <group ref={g} position={[0, 0.12, STALL_HALF - 1.35]}>
+    <group ref={g} position={spot}>
       <Avatar look={owner?.look ?? SHOW[n % SHOW.length]} pose={standing} hold={null} />
       {owner && <Label text={owner.name} star subtitle={isStore(n) ? 'Store owner' : 'Stall owner'} y={top} />}
       {calling && <Label text="Min lo dawr ve rawh" bubble y={top + (owner ? 0.62 : 0.1)} />}

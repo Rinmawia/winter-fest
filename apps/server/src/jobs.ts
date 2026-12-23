@@ -1,6 +1,6 @@
 import {
   Anim, type AdminTrip, RIDER_SORTS, type RiderSort, type RiderTrip, type RidersReport, type CoinKind, type Dish, FIREWORK, ITEMS, JOBS, KITCHEN, type JobKind, type JobOffer, type JobPoint, type JobStage, type Link, type MyJob, NO_CARD, type Pos, type Rating, type RiderCard, type ToRate,
-  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, indiaDay, inArena, isStars, isTip, ratingText, reachable, rideTo, routeMetres, zoneAt,
+  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isStars, isTip, ratingText, reachable, rideTo, routeMetres, zoneAt,
 } from '@winter-fest/shared'
 import { WALLET_LEN, walletId } from './biz.ts'
 
@@ -46,6 +46,8 @@ interface Trip {
   /** When the customer asked. */
   ts: number
   told: { near?: boolean; seat?: boolean }
+  /** Since when the rider stands at the entrance of the No Vehicle Zone and the customer is not there. */
+  waits?: number
   /** Riders who gave it back, and are not asked again. */
   no: Set<string>
 }
@@ -62,6 +64,8 @@ export class Jobs {
   trips = new Map<number, Trip>()
   stepAt = 0
   shown = -1
+  /** The No Vehicle Zone: nobody rides into Ramhlun North, so riders and customers meet at its entrances. */
+  zone = false
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
@@ -145,6 +149,7 @@ export class Jobs {
       ...(other && { other: { id: other.gone ? '' : other.id, name: other.name } }),
       ...(role === 'customer' && t.rider && { rating: this.rating(t.rider.uid) }),
       ...(t.rider && { at: role === 'customer' ? { x: t.rider.x, z: t.rider.z } : { x: go.x, z: go.z }, left: this.left(t, role) }),
+      ...(role === 'customer' && { meet: this.meet(t) }),
     }
   }
   private news(t: Trip) {
@@ -161,15 +166,18 @@ export class Jobs {
     this.h.all({ t: 'riders', n })
   }
 
+  /** The entrance where the customer has to come out to, as long as they are in the No Vehicle Zone and the rider is still to come to them. */
+  private meet = (t: Trip): JobPoint | null => (t.kind === 'ride' && t.stage === 'drop' ? null : gateFor(t.customer, this.zone))
   /** Where the rider has to go now. */
   private goal(t: Trip): { x: number; z: number } {
-    if (t.kind === 'food') return t.stage === 'drop' ? t.customer : KITCHEN
-    return t.stage === 'drop' ? t.to : t.customer
+    if (t.kind === 'food' && t.stage !== 'drop') return KITCHEN
+    if (t.kind === 'ride' && t.stage === 'drop') return t.to
+    return this.meet(t) ?? t.customer
   }
   /** Metres still to go: the customer waits for the food, not for the rider to reach the kitchen. */
   private left(t: Trip, role: MyJob['role']): number {
     const here = dist(t.rider!, this.goal(t)) * t.bend
-    return Math.round(here + (role === 'customer' && t.kind === 'food' && t.stage === 'pickup' ? dist(KITCHEN, t.customer) * t.next : 0))
+    return Math.round(here + (role === 'customer' && t.kind === 'food' && t.stage === 'pickup' ? dist(KITCHEN, this.meet(t) ?? t.customer) * t.next : 0))
   }
   /** A new leg begins: how long it is, and the earliest it can be over. */
   private leg(t: Trip) {
@@ -179,6 +187,18 @@ export class Jobs {
     t.soonest = Date.now() + (Math.max(0, m - JOBS.reach) / JOBS.fastest) * 1000
     t.until = Date.now() + JOBS.legMs
     t.told = {}
+    t.waits = undefined
+  }
+  /** The Admin turns the No Vehicle Zone on or off. Trips on their way go on, to and from the entrances. */
+  setZone(on: boolean) {
+    this.zone = on
+    for (const t of this.trips.values()) {
+      const gate = t.kind === 'ride' && gateFor(t.to, on)
+      if (gate) t.to = gate
+      if (t.rider) this.leg(t)
+      this.news(t)
+    }
+    this.tell()
   }
 
   // ---- Asking and taking ----
@@ -190,7 +210,7 @@ export class Jobs {
     const now = this.of(me.uid)
     if (now) return no(now.customer.uid === me.uid ? 'You already have one on the way. One at a time.' : 'Finish the trip you are on first.')
     const here = { x: me.p[0], z: me.p[2] }
-    const spot = (p: { x: number; z: number }): JobPoint => ({ ...p, name: ZONE_NAMES[zoneAt(p.x, p.z)] })
+    const spot = (p: { x: number; z: number }): JobPoint => gateFor(p, this.zone) ?? { ...p, name: ZONE_NAMES[zoneAt(p.x, p.z)] }
     let trip: Pick<Trip, 'dishes' | 'food' | 'from' | 'to'>
     if (m.kind === 'food') {
       const dishes = cleanDishes(m.dishes)
@@ -201,10 +221,10 @@ export class Jobs {
     } else {
       const to = rideTo(m.to)
       if (!to) return
-      trip = { food: 0, from: spot(here), to }
+      trip = { food: 0, from: spot(here), to: gateFor(to, this.zone) ?? to }
     }
     const metres = routeMetres(trip.from, trip.to)
-    if (m.kind === 'ride' && metres < JOBS.shortest) return no('That is right here. You can walk it.')
+    if (m.kind === 'ride' && metres < JOBS.shortest) return no(this.zone && inKawnchei(here.z) ? 'Vehicles stay out of Ramhlun North right now. You can walk it.' : 'That is right here. You can walk it.')
     const fare = fareFor(metres)
     const paid = fare + trip.food
     if (this.h.coins(me.uid) < paid) return no(`You need ${paid} coins for that.`)
@@ -298,13 +318,14 @@ export class Jobs {
   private reopen(t: Trip, why: string) {
     if (t.kind === 'ride') {
       this.letOff(t)
-      t.from = { x: t.customer.x, z: t.customer.z, name: ZONE_NAMES[zoneAt(t.customer.x, t.customer.z)] }
+      t.from = gateFor(t.customer, this.zone) ?? { x: t.customer.x, z: t.customer.z, name: ZONE_NAMES[zoneAt(t.customer.x, t.customer.z)] }
     }
     const was = t.rider
     t.rider = null
     t.stage = 'open'
     t.until = Date.now() + JOBS.openMs
     t.told = {}
+    t.waits = undefined
     if (was) this.h.sendAll(was.uid, { t: 'job', job: null })
     this.say(t.customer, why, false)
     this.news(t)
@@ -456,7 +477,7 @@ export class Jobs {
     }
     if (c.gone || r.gone) return
     const left = this.left(t, 'customer')
-    this.h.sendAll(c.uid, { t: 'jobAt', x: r.x, z: r.z, left })
+    this.h.sendAll(c.uid, { t: 'jobAt', x: r.x, z: r.z, left, meet: this.meet(t) })
     const go = this.goal(t)
     this.h.sendAll(r.uid, { t: 'jobAt', x: go.x, z: go.z, left: this.left(t, 'rider') })
     const far = dist(r, go)
@@ -465,10 +486,25 @@ export class Jobs {
     const meeting = t.kind === 'ride' ? t.stage === 'pickup' : t.stage === 'drop'
     if (meeting && !t.told.near && far < JOBS.nearby) {
       t.told.near = true
-      this.say(c, t.kind === 'food' ? `${r.name} is close by with your order!` : `${r.name} is close by. Get ready to hop on!`)
+      this.say(c, t.kind === 'food' ? `${r.name} is close by with your order!${this.meet(t) ? ' Come out to the entrance to get it.' : ''}` : `${r.name} is close by. ${this.meet(t) ? 'Come out to the entrance' : 'Get ready'} to hop on!`)
     }
     if (far > JOBS.reach + (t.kind === 'ride' && t.stage === 'drop' ? 2 : 0) || now < t.soonest) return
     if (meeting && Math.abs(r.y - c.y) > 3) return
+    if (!this.meet(t)) t.waits = undefined
+    // At the entrance of the No Vehicle Zone the rider waits outside until the customer is there too
+    if (meeting && this.zone && (dist(r, c) > JOBS.reach || inKawnchei(r.z))) {
+      if (inKawnchei(r.z)) return
+      if (!t.waits) {
+        t.waits = now
+        t.until = Math.max(t.until, now + JOBS.waitMs + 10_000)
+        this.say(c, `${r.name} is waiting at the ${this.meet(t)?.name ?? 'entrance'} ${t.kind === 'food' ? 'with your order' : 'for you'}. Vehicles cannot come in.`)
+        this.say(r, `Wait here for ${c.name}. They were told to come out.`)
+      }
+      if (now - t.waits < JOBS.waitMs) return
+      // Nobody rides for nothing because their customer does not come
+      if (t.kind === 'ride') return this.refund(t, 'You did not come to the entrance, so your driver left. Your coins are back.', `${c.name} did not come out. You are free for the next one.`)
+      this.say(c, `${r.name} could not wait any longer and sent your order in with a friend.`)
+    }
     if (t.kind === 'ride' && t.stage === 'pickup' && UP.has(c.anim)) {
       if (!t.told.seat) { t.told.seat = true; this.say(c, 'Your driver is here. Get up from where you are to hop on.'); this.say(r, `${c.name} is on a ride. They were told you are here.`) }
       return

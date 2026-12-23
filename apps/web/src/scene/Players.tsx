@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
 import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
+import { keepOut } from '../lib/jobs.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
 import { handGap, handSwap } from '../lib/bench.ts'
@@ -304,6 +305,7 @@ function Simulation() {
     // Splatted players sit the rest of the round out, out of sight
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
+    keepOut()
     comeRound()
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250

@@ -4,7 +4,7 @@ import { tipsy } from './tipsy.ts'
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
 import { blip } from './audio.ts'
-import { hasPassenger, isPassenger, mustRide } from './jobs.ts'
+import { hasPassenger, isPassenger, mustRide, noWheelsAt } from './jobs.ts'
 import { send, sendShot } from './net.ts'
 import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
 import { announce, get, set, toast } from './store.ts'
@@ -386,6 +386,7 @@ export function useHeld() {
   if (RIDES[item]) {
     if (seated()) return
     if (get().links.some((l) => l.follower === get().myId)) return
+    if (!ride.on && noWheelsAt(me.pos.z)) return toast('This is a No Vehicle Zone. Go on foot here.')
     ride.on = !ride.on
     ride.v = 0
     emote.until = 0

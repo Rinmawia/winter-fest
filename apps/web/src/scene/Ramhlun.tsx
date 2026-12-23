@@ -10,6 +10,7 @@ import { seat, sitBench } from '../lib/fun.ts'
 import { set, useStore } from '../lib/store.ts'
 import { STREET_END, lapped, show, useLook } from './Areas.tsx'
 import { Decor, ProductDisplay, drawLogo, loadLogo, shade } from './BizScene.tsx'
+import { Footpath, OUTSIDE } from './Kawnchei.tsx'
 import { Frame, Kit, Quads } from './kit.ts'
 import type { Offer } from './Park.tsx'
 import { bakedMat, fitText, glowDot, makeCanvas, useLite } from './prims.tsx'
@@ -972,6 +973,8 @@ const INSIDE = 45
 function Shops({ booked: all, part }: { booked: StallInfo[]; part: number }) {
   const booked = useMemo(() => all.filter((b) => partAt(PLOTS[b.n]!.x) === part), [all, part])
   const decor = useBiz((s) => s.decor)
+  // With no vehicles about, the owners step out and put their goods on the footpath
+  const out = useStore((s) => s.noVehicles)
   const [near, setNear] = useState('')
   const acc = useRef(1)
   useFrame(({ camera }, dt) => {
@@ -991,8 +994,9 @@ function Shops({ booked: all, part }: { booked: StallInfo[]; part: number }) {
         return (
           <group key={b.n} position={[s.x, hill(s.x), s.z]} rotation-y={s.ry}>
             <ProductDisplay s={b} />
-            <Keeper n={b.n} />
-            {mine.length > 0 && <Decor items={mine} c={b.color} store />}
+            {out && <Footpath s={b} />}
+            <Keeper n={b.n} at={out ? OUTSIDE : undefined} />
+            {mine.length > 0 && <Decor items={mine} c={b.color} store out={out} />}
           </group>
         )
       })}
