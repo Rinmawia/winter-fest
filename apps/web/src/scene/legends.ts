@@ -73,13 +73,55 @@ function drapeOver(f: Fit, c: (across: number, along: number) => string, w: numb
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) tint.set(grid[j][i].map((n) => n.toFixed(5)).join(), c(i / cols, j / rows))
   f.p.torso.surf(cols, rows, (u, v) => grid[Math.round(v * rows)][Math.round(u * cols)], (x, y, z) => tint.get([x, y, z].map((n) => n.toFixed(5)).join()) ?? c(0.5, 0.5))
 }
-/** A long blade in a wooden sheath on the left hip. */
+/** A stripe woven across a wrapped cloth, laid just over it: on the torso, or on both legs when it is below the hips. */
+function stripe(f: Fit, y: number, w: number, c: string, t: number, flare = 0, low = -0.6, gap = -0.14) {
+  if (y > 0.72) { const r = body(f, y) + t; f.p.torso.turn([[r, y + w], [r, y - w]], c, { sz: D, rows: 1, seg: 26 }); return }
+  const r = body(f, 0.74) + t + flare * ((y - 0.74) / low) + 0.0015
+  legs(f, (l, mirror) => l.turn([[r, y - 0.74 + w], [r, y - 0.74 - w]], c, { sz: D + 0.06, half: 1, gap, at: [-0.088, 0, 0], mirror, rows: 1, seg: 26 }))
+}
+/** Mizo pa ipte: the woven shoulder bag men carried to the hunt, on the left hip with its strap over the right shoulder. */
+function ipte(f: Fit) {
+  const t = f.p.torso
+  const [cream, red, black, green] = ['#f0e6cc', '#b8232a', '#1b1a1f', '#2f7d57']
+  const o: P3 = [0.2, 0.79, 0.13]
+  const rot: P3 = [0, 0.8, 0]
+  // Woven bands with a row of diamonds between them
+  const weave = (_x: number, y: number) => { const k = o[1] + 0.095 - y; return k < 0.018 ? black : k < 0.03 ? cream : k < 0.05 ? red : k < 0.058 ? cream : k < 0.118 ? black : k < 0.126 ? cream : k < 0.146 ? red : k < 0.156 ? cream : k < 0.17 ? green : black }
+  t.surf(16, 40, (u, v) => {
+    const a = u * Math.PI * 2
+    const k = (n: number) => Math.sign(n) * Math.abs(n) ** 0.35
+    const y = 0.095 - v * 0.19
+    const fat = 0.028 * Math.min(1, Math.sin(Math.min(1, v * 1.6 + 0.12) * Math.PI * 0.5)) * (v > 0.97 ? 0.3 : 1)
+    const [x, z] = [k(Math.sin(a)) * 0.1, k(Math.cos(a)) * fat]
+    return [o[0] + x * Math.cos(rot[1]) + z * Math.sin(rot[1]), o[1] + y, o[2] - x * Math.sin(rot[1]) + z * Math.cos(rot[1])]
+  }, weave, true)
+  const on = (x: number, y: number, z: number): P3 => [o[0] + x * Math.cos(rot[1]) + z * Math.sin(rot[1]), o[1] + y, o[2] - x * Math.sin(rot[1]) + z * Math.cos(rot[1])]
+  for (let i = 0; i < 5; i++) for (const [q, c] of [[0.019, i % 2 ? '#e9b23c' : cream], [0.01, red]] as const) t.blob([q, q, 0.004], c, { at: on(-0.072 + i * 0.036, 0.007, q > 0.015 ? 0.0275 : 0.031), rot: [0, rot[1], Math.PI / 4], e: 0.2, seg: 8 })
+  for (let i = 0; i < 11; i++) t.rope([on(-0.09 + i * 0.018, -0.088, 0), on(-0.092 + i * 0.0184, -0.12, 0.004), on(-0.09 + i * 0.018, -0.15 - (i % 2) * 0.008, 0.002)], 0.0065, i % 3 === 1 ? red : i % 3 ? black : cream, { seg: 5, rows: 3 })
+  const strap: P3[] = [on(-0.092, 0.085, 0), [0.12, 0.99, 0.19], [0.0, 1.13, 0.185], [-0.1, 1.255, 0.085], [-0.115, 1.27, -0.02], [-0.04, 1.14, -0.17], [0.12, 0.98, -0.17], [0.225, 0.9, -0.08], on(0.092, 0.085, 0)]
+  t.rope(strap, 0.024, cream, { flat: 0.28, rows: 34, face: round })
+  t.rope(strap.map(([x, y, z]): P3 => [x * 1.015, y + 0.002, z * 1.03]), 0.011, red, { flat: 0.4, rows: 34, face: round })
+}
+/** A king-crow plume: a thin quill that opens into a brush. */
+function plume(h: Clay, a: P3, b: P3, c: P3, size: number, col: string) {
+  h.rope([a, b, c], 0.006, '#17181d', { seg: 5, rows: 7 })
+  const d = new THREE.Vector3(c[0] - b[0], c[1] - b[1], c[2] - b[2]).normalize()
+  const side = new THREE.Vector3(d.y, -d.x, 0).normalize()
+  for (let i = 0; i < 7; i++) {
+    const s = (i - 3) / 3
+    const from = 0.55 + Math.abs(s) * 0.1
+    const o: P3 = [b[0] + (c[0] - b[0]) * from, b[1] + (c[1] - b[1]) * from, b[2] + (c[2] - b[2]) * from]
+    const at = (k: number, w: number): P3 => [o[0] + d.x * k * size + side.x * w * size, o[1] + d.y * k * size + side.y * w * size, o[2] + d.z * k * size + (i % 2 ? 0.012 : -0.012) * k]
+    h.lock([o, at(0.5, s * 0.17), at(1 - Math.abs(s) * 0.2, s * 0.34)], size * 0.13, i % 2 ? col : '#101116', { thick: 0.5, tip: 0.05 })
+  }
+}
+/** A long blade in a wooden sheath on the right hip. */
 function dah(f: Fit) {
   const t = f.p.torso
-  t.rope([[0.2, 0.92, 0.1], [0.215, 0.8, -0.02], [0.225, 0.58, -0.2]], (k) => 0.02 + k * 0.012, WOOD, { flat: 0.45 })
-  for (const k of [0.2, 0.5, 0.8]) t.ring(0.026, 0.006, '#b98e62', { at: [0.2 + 0.024 * k, 0.92 - 0.33 * k, 0.1 - 0.29 * k], rot: [0.85, 0, 0], seg: 12 })
-  t.rope([[0.198, 0.93, 0.11], [0.19, 1.02, 0.19]], 0.014, '#2b1b12')
-  t.blob([0.02, 0.02, 0.02], BRASS, { at: [0.189, 1.025, 0.195], seg: 8 })
+  t.rope([[-0.2, 0.92, 0.1], [-0.215, 0.8, -0.02], [-0.225, 0.58, -0.2]], (k) => 0.02 + k * 0.012, WOOD, { flat: 0.45 })
+  for (const k of [0.2, 0.5, 0.8]) t.ring(0.026, 0.006, '#b98e62', { at: [-0.2 - 0.024 * k, 0.92 - 0.33 * k, 0.1 - 0.29 * k], rot: [0.85, 0, 0], seg: 12 })
+  t.rope([[-0.198, 0.93, 0.11], [-0.19, 1.02, 0.19]], 0.014, '#2b1b12')
+  t.blob([0.02, 0.02, 0.02], BRASS, { at: [-0.189, 1.025, 0.195], seg: 8 })
 }
 
 export const LEGEND_WEAR: Record<LegendId, (f: Fit) => void> = {
@@ -115,56 +157,66 @@ export const LEGEND_WEAR: Record<LegendId, (f: Fit) => void> = {
     t.rope([[0.125, 0.965, z - 0.018], [-0.19, 1.62, z - 0.018]], 0.0125, '#59616b')
     t.blob([0.018, 0.03, 0.02], '#8a929c', { at: [0.115, 1.0, z - 0.03], e: 0.5 })
     for (const k of [0.25, 0.7]) t.ring(0.021, 0.005, BRASS, { at: [0.14 - 0.24 * k, 0.92 + 0.5 * k, z - 0.006], rot: [0, 0, 0.45], seg: 12 })
-    // One of his baskets, a small one on the hip
-    const weave = (x: number, y: number, q: number) => (Math.sin(Math.atan2(q, x + 0.215) * 9) * Math.sin(y * 260) > 0 ? '#cfa25e' : '#a4783c')
-    t.turn([[0.05, 0.94], [0.056, 0.92], [0.048, 0.84], [0.04, 0.8], [0.004, 0.797]], weave, { at: [-0.215, 0, 0.045], seg: 18, rows: 14 })
-    t.rope([[-0.17, 0.95, 0.05], [-0.13, 1.1, 0.12], [0.09, 1.268, 0.05], [0.06, 1.12, -0.14], [-0.17, 0.95, 0.0]], 0.007, WOOD, { rows: 26 })
+    ipte(f)
     dah(f)
     arms(f, (a, mirror) => { for (const y of [-0.12, -0.36]) a.ring(0.045, 0.008, y > -0.2 ? '#c4281f' : BRASS, { at: [0, y, 0], mirror, seg: 14 }) })
   },
-  // A Sailo chief as Shakespear drew them: dark blue cloth with red lines, king-crow plumes in the hair knot, amber
+  // From Rin's picture: a white shirt, the dark blue puan with red lines thrown over the left shoulder, a white
+  // turban and a fan of king-crow plumes, which Shakespear also gives to chiefs
   lal: (f) => {
     const t = f.p.torso
-    const blue = '#1d2c56'
-    const red = '#c22a2a'
-    const cream = '#efe3c4'
-    const hair = f.c.hair ?? '#15131a'
-    const line = (k: number) => { const q = ((k % 1) + 1) % 1; return q < 0.16 ? red : q > 0.24 && q < 0.31 ? cream : q > 0.38 && q < 0.54 ? red : blue }
+    const [navy, deep, red, pink, white] = ['#17273d', '#101c2e', '#8e1f2b', '#e58a90', '#f3f0e8']
     feet(f)
-    // The thangchhuah kawr, a short dark jacket with checks, under the cloth
-    const check = (x: number, y: number) => (Math.sin(y * 150) > 0.86 ? red : Math.sin(x * 150) > 0.86 ? '#e3b53f' : '#191922')
-    wrap(f, check, { low: 0.8, t: 0.02, rows: 34 })
+    wrap(f, white, { low: 0.8, t: 0.016 })
+    t.turn([[0.062, 1.325], [0.07, 1.312], [0.072, 1.27], [0.086, 1.245]], white, { seg: 18 })
+    t.rope([[0.012, 1.32, 0.066], [0.016, 1.27, 0.078], [0.012, 1.2, 0.128]], 0.005, '#d5d0c2', { seg: 5 })
     arms(f, (a, mirror) => {
-      a.turn([[0.006, 0.066], [0.05, 0.036], [0.064, -0.03], [0.064, -0.16], [0.068, -0.25]], (_x, y) => (y < -0.21 ? red : y < -0.19 ? cream : '#191922'), { seg: 16, rows: 16, mirror })
-      a.ring(0.04, 0.0105, BRASS, { at: [0, -0.375, 0], mirror, seg: 14, glow: 0.05 })
-      a.ring(0.04, 0.0105, '#e9e4d6', { at: [0, -0.35, 0], mirror, seg: 14 })
+      a.turn([[0.006, 0.066], [0.05, 0.036], [0.066, -0.03], [0.066, -0.2], [0.062, -0.36], [0.066, -0.395]], (x) => (Math.sin(x * 90) > 0.93 ? '#dcd8cc' : white), { seg: 18, mirror })
+      a.ring(0.062, 0.006, '#dcd8cc', { at: [0, -0.392, 0], mirror, seg: 14 })
     })
-    wrap(f, (_x, y) => (y > 0.86 ? blue : line((y - 0.72) * 8)), { top: 0.95, low: 0.69, t: 0.042, rows: 26 })
-    tails(f, (_x, y) => (y > -0.28 ? blue : y < -0.545 ? blue : line((y + 0.28) * 7.6)), { t: 0.054, low: -0.57, flare: 0.07, gap: -0.14, rows: 50 })
-    t.ring(body(f, 0.94) + 0.036, 0.013, red, { sz: D, at: [0, 0.94, 0], scale: [1, 1.7, 1] })
-    drapeOver(f, (u) => (u < 0.07 || u > 0.93 ? blue : line(u * 1.9)), 0.1, { hang: 0.5, out: 0.055 })
-    // Two strings of amber, the most valued beads, and one of carnelian
-    beads(t, (i) => (i % 3 ? '#f0a02c' : '#d9791a'), 22, 0.0175, 0.095, 0.035, 0.22)
-    beads(t, (i) => (i % 4 ? '#f3b248' : '#c8641a'), 24, 0.02, 0.105, 0.11, 0.22)
-    t.blob([0.028, 0.036, 0.018], '#f7bd55', { at: [0, 1.11, 0.185], glow: 0.35, seg: 10 })
-    const h = f.p.head
-    for (const s of [1, -1]) { const e = sk(92 * s, 104, 0.03); h.rope([[e[0], e[1] + 0.02, e[2]], [e[0], e[1] - 0.05, e[2]]], 0.004, red); h.blob([0.02, 0.026, 0.02], '#f0a02c', { at: [e[0], e[1] - 0.065, e[2]], glow: 0.25, seg: 9 }) }
-    const [x, y, z] = knot(f, hair)
-    // The dark turban band, then the long forked tail feathers of the king-crow
-    turban(h, [blue, red, blue], 0.03)
-    for (let i = 0; i < 7; i++) {
-      const s = i - 3
-      const lean = s * 0.055
-      const up = 0.4 - Math.abs(s) * 0.035
-      h.rope([[x + lean * 0.25, y + 0.03, z - 0.03], [x + lean, y + up * 0.62, z - 0.06], [x + lean * 1.9, y + up, z - 0.12], [x + lean * 3.1 + Math.sign(s || 1) * 0.045, y + up + 0.06, z - 0.2]], (k) => 0.021 * (0.35 + Math.sin(k * Math.PI) * 0.4 + k * 0.35) * Math.min(1, (1 - k) * 9 + 0.15), i % 2 ? '#14161d' : '#1f2a44', { flat: 0.25, rows: 16, face: round })
+    // The cloth: high on the left shoulder, under the right arm
+    const T = 0.046
+    const top = (a: number) => 1.155 + 0.1 * Math.sin(a) - 0.02 * Math.cos(a * 2)
+    const at = (a: number, y: number, t: number): P3 => { const r = body(f, Math.min(y, 1.215)) + t; return [Math.sin(a) * r, y, Math.cos(a) * r * D] }
+    t.surf(34, 12, (u, v) => { const a = u * Math.PI * 2; const y = top(a) + (0.69 - top(a)) * v; return at(a, y, T * Math.min(1, 0.6 + v * 4) + 0.004 * Math.sin(a * 5 + y * 9)) }, navy, true)
+    tails(f, navy, { t: T + 0.01, low: -0.59, flare: 0.02, gap: -0.14 })
+    for (const [y, w] of [[0.955, 0.02], [0.8, 0.02], [0.515, 0.019], [0.235, 0.019]]) {
+      const o = y > 0.72 ? T + 0.005 : T + 0.013
+      stripe(f, y, w, red, o, 0.02, -0.59)
+      stripe(f, y, w * 0.32, pink, o + 0.002, 0.02, -0.59)
     }
-    // The brass hairpin with a head shaped like a G
-    h.rope([[x - 0.1, y + 0.03, z - 0.02], [x + 0.09, y + 0.05, z - 0.02]], 0.007, BRASS)
-    h.ring(0.022, 0.0065, BRASS, { at: [x + 0.112, y + 0.05, z - 0.02], rot: [Math.PI / 2, 0, 0], seg: 14 })
-    dah(f)
-    // His haversack for tobacco, flint and steel
-    t.blob([0.075, 0.07, 0.03], (_x, yy) => (yy < 0.77 ? red : yy < 0.79 ? cream : '#e9dfc6'), { e: 0.4, at: [-0.19, 0.8, 0.05], rot: [0, -1.2, 0] })
-    t.rope([[-0.19, 0.87, 0.07], [-0.12, 1.12, 0.14], [0.08, 1.275, 0.06], [0.04, 1.1, -0.17], [-0.18, 0.87, -0.02]], 0.009, '#e9dfc6', { flat: 0.6, rows: 26 })
+    stripe(f, 0.878, 0.0045, '#cfc6c8', T + 0.006)
+    // The line down the front crosses them all
+    const r0 = (body(f, 0.74) + T + 0.012) * (D + 0.06)
+    const line = (w: number, c: string, out: number) => {
+      t.rope([1.13, 1.02, 0.9, 0.8, 0.72, 0.68].map((y): P3 => [0.012, y, (body(f, y) + T) * D + out]), w, c, { flat: 0.22, rows: 10, face: round })
+      f.p.legL.rope([0.02, -0.2, -0.4, -0.588].map((y): P3 => [-0.076, y, r0 + out - 0.002 + 0.016 * (y / -0.59)]), () => w, c, { flat: 0.22, rows: 8, face: () => new THREE.Vector3(0, 0, 1) })
+    }
+    line(0.021, red, 0.002)
+    line(0.0075, pink, 0.006)
+    // Its rolled edge across the chest, over the shoulder
+    const edge = (drop: number, w: number, c: string, out: number) => t.rope(Array.from({ length: 11 }, (_, i): P3 => { const a = -1.5 + i * 0.32; return at(a, top(a) - drop, T * 0.7 + out) }), w, c, { flat: 0.4, rows: 26, face: round })
+    edge(-0.002, 0.02, navy, 0.008); edge(0.04, 0.012, red, 0.014); edge(0.04, 0.0045, pink, 0.02)
+    // Thrown over the shoulder and arm, and hanging behind the left side
+    f.p.armL.turn([[0.02, 0.085], [0.07, 0.066], [0.094, -0.02], [0.102, -0.14], [0.11, -0.25]], navy, { seg: 20, rows: 12 })
+    f.p.armL.turn([[0.104, -0.15], [0.107, -0.18]], red, { seg: 20, rows: 1, scale: 1.03 })
+    f.p.armL.turn([[0.107, -0.212], [0.108, -0.219]], '#cfc6c8', { seg: 20, rows: 1, scale: 1.02 })
+    const hang = (u: number, v: number): P3 => { const x = 0.03 + u * (0.23 + v * 0.05); return [x, 1.235 - v * (1.0 + 0.05 * u) - u * u * 0.03 * (1 - v), -0.135 - 0.075 * Math.sin(Math.min(1, v * 2.4) * Math.PI / 2) - 0.018 * Math.sin(u * 13) * v + u * 0.03] }
+    const lines = (y: number) => ([0.86, 0.52].some((k) => Math.abs(y - k) < 0.02) ? red : navy)
+    t.surf(10, 84, hang, (_x, y) => lines(y))
+    t.surf(10, 84, (u, v) => { const p = hang(1 - u, v); return [p[0], p[1], p[2] + 0.012] }, (_x, y) => (lines(y) === red ? '#6b1822' : deep))
+    // The white turban, one roll over the other, crossing in front
+    const h = f.p.head
+    h.cap(LINE, 0.016, f.c.hair ?? '#15131a')
+    h.cap([[0, 40], [90, 60], [180, 82]], 0.05, white)
+    turban(h, ['#e6e1d5', white, '#efebe1'], 0.05)
+    for (const [k, col] of [[1, white], [-1, '#e9e4d8']] as const) h.rope([sk(84 * k, 66, 0.07), sk(48 * k, 50, 0.078), sk(12 * k, 38, 0.076), sk(-26 * k, 30, 0.066), sk(-70 * k, 34, 0.05)], (q) => 0.05 * Math.sin((0.1 + q * 0.8) * Math.PI) ** 0.5, col, { flat: 0.5, rows: 18, face: (p) => new THREE.Vector3(p.x, Math.max(0, p.y - HEAD.up) * 1.2, p.z).normalize() })
+    // The plumes: a tall bunch, and others falling to his right
+    const o: P3 = [-0.02, 0.44, -0.1]
+    const col = '#262b38'
+    for (const [x, y, z, k] of [[-0.2, 0.84, -0.17, 0.27], [-0.12, 0.93, -0.13, 0.3], [-0.03, 0.98, -0.17, 0.32], [0.05, 0.97, -0.12, 0.32], [0.14, 0.9, -0.17, 0.29], [0.0, 0.86, -0.21, 0.28]]) plume(h, o, [o[0] + (x - o[0]) * 0.4, o[1] + (y - o[1]) * 0.55, z * 0.9], [x, y, z], k, col)
+    for (const [x, y, z, k] of [[-0.4, 0.66, -0.13, 0.28], [-0.44, 0.52, -0.16, 0.26], [-0.38, 0.36, -0.13, 0.22]]) plume(h, o, [-0.2, y * 0.5 + 0.32, z], [x, y, z], k, col)
+    plume(h, o, [0.15, 0.6, -0.12], [0.3, 0.5, -0.12], 0.2, col)
   },
   // Sources call it a glittering spirit of high places, smaller than people. A mole is the mark it leaves on them
   khuavang: (f) => {
@@ -200,6 +252,18 @@ export const LEGEND_WEAR: Record<LegendId, (f: Fit) => void> = {
       const p = sk(a, 50 + Math.abs(a) * 0.2, 0.06)
       for (let i = 0; i < 5; i++) { const b = (i / 5) * Math.PI * 2; const sy = Math.cos(b) * 0.026 * k; const sx = Math.sin(b) * 0.026 * k; h.blob([0.019 * k, 0.019 * k, 0.009], i ? '#e6a4f2' : '#c86fe0', { at: [p[0] + sx * Math.cos((a * Math.PI) / 180), p[1] + sy, p[2] - sx * Math.sin((a * Math.PI) / 180)], rot: [0, (a * Math.PI) / 180, 0], seg: 7, glow: 0.35 }) }
       h.blob([0.011, 0.011, 0.012], '#fff3a0', { at: [p[0] * 1.03, p[1], p[2] * 1.03], seg: 6, glow: 0.8 })
+    }
+    // A ring of moonlight behind the head with small stars on it, and veils that float off the shoulders
+    h.ring(0.36, 0.0085, '#eafff6', { at: [0, HEAD.up + 0.06, -0.17], rot: [Math.PI / 2, 0, 0], seg: 44, glow: 1 })
+    h.ring(0.41, 0.004, '#a8f5da', { at: [0, HEAD.up + 0.06, -0.18], rot: [Math.PI / 2, 0, 0], seg: 44, glow: 1 })
+    for (let i = 0; i < 11; i++) {
+      const a = -1.75 + i * 0.35
+      const k = i % 2 ? 0.017 : 0.028
+      const q: P3 = [Math.sin(a) * 0.385, HEAD.up + 0.06 + Math.cos(a) * 0.385, -0.175]
+      for (const turn of [0, Math.PI / 2]) h.blob([k * 0.32, k * 1.5, k * 0.3], '#fffbe0', { at: q, rot: [0, 0, turn - a], seg: 6, glow: 1 })
+    }
+    for (const s of [1, -1]) for (const [n, out, low, col] of [[0, 0.34, 0.36, '#d9fff1'], [1, 0.46, 0.56, '#9ff0d8'], [2, 0.5, 0.82, '#c9d4ff']] as const) {
+      t.rope([[0.1 * s, 1.235, -0.09], [(0.2 + n * 0.03) * s, 1.2 - n * 0.02, -0.24], [(out - 0.05) * s, (1.15 + low) / 2, -0.36], [out * s, low, -0.33 - n * 0.05], [(out + 0.1) * s, low - 0.06 + n * 0.05, -0.46]], (k) => 0.05 * Math.sin((0.1 + k * 0.86) * Math.PI) ** 0.7, col, { flat: 0.12, rows: 16, seg: 7, glow: 0.65, face: round })
     }
     // The khuavang chhinchhiah on its own cheek, shining
     h.blob([0.011, 0.011, 0.006], '#fff6bd', { at: sk(38, 112, 0.004), seg: 7, glow: 1 })
@@ -262,58 +326,55 @@ export const LEGEND_WEAR: Record<LegendId, (f: Fit) => void> = {
       h.lock([p, q, w], 0.052, fur(i), { thick: 0.45, tip: 0.04 })
     }
   },
-  // His looks are in no source, so this is a design of our own round what the stories do name: the dawibur
-  // that held his magic, and the bull horn he took from Hrangsaipuia
+  // His looks are in no source. The clothes are a Lushai man's: the white coat to the thigh with red and white bands on
+  // the sleeves, a dark puan with red edges and bright bands, a turban over the hair knot. The stories name the
+  // dawibur that held his magic, and the bull horn he took from Hrangsaipuia
   lalruanga: (f) => {
     const t = f.p.torso
-    const night = '#241a3f'
-    const deep = '#140f28'
-    const gold = '#f0b83f'
-    const red = '#a3202f'
+    const [white, black, red, yellow, green, pink] = ['#f4efe2', '#17161c', '#b3202c', '#eeb53a', '#2f8f63', '#e2608f']
     const magic = '#7dffc0'
     const hair = f.c.hair ?? '#15131a'
     feet(f)
-    wrap(f, (_x, y) => blend(deep, night, Math.max(0, Math.min(1, (y - 0.7) * 2))), { top: 1.24, low: 0.69, t: 0.034, rows: 10 })
-    const skirt = (_x: number, y: number) => Math.abs(y + 0.525) < 0.009 || Math.abs(y + 0.415) < 0.009 ? gold : blend(night, deep, Math.min(1, -y * 1.6))
-    tails(f, skirt, { t: 0.052, low: -0.6, flare: 0.13, gap: -0.14, rows: 46 })
-    // Woven diamonds round the hem, like the puan of the hills, but glowing
-    const hemR = body(f, 0.74) + 0.052 + 0.13 * 0.8
-    legs(f, (l, mirror) => { for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * Math.PI; l.blob([0.02, 0.02, 0.006], i % 2 ? magic : red, { e: 0.25, at: [Math.sin(a) * hemR - 0.088, -0.47, Math.cos(a) * hemR * (D + 0.06)], rot: [0, a, Math.PI / 4], mirror, seg: 8, glow: i % 2 ? 1 : 0.1 }) } })
-    // The crossed front, edged in gold, and a red sash
-    for (const s of [-1, 1]) t.rope([[0.07 * s, 1.268, 0.03], [0.058 * s, 1.2, 0.125], [-0.02 * s, 1.08, 0.158 + (s > 0 ? 0.004 : 0)], [-0.085 * s, 0.95, 0.138]], 0.017, s > 0 ? gold : red, { flat: 0.35, rows: 18, face: round })
-    wrap(f, (_x, y) => (Math.abs(y - 0.9) < 0.012 ? gold : red), { top: 0.95, low: 0.85, t: 0.046, rows: 12 })
-    t.rope([[0.07, 0.88, 0.165], [0.09, 0.76, 0.2], [0.082, 0.6, 0.215]], 0.03, (_x, y) => (y < 0.64 ? gold : red), { flat: 0.25, rows: 12, face: round })
-    // Wide sleeves
+    // The puan round the waist, to the shin
+    tails(f, black, { t: 0.03, low: -0.56, flare: 0.05, gap: -0.14 })
+    for (const [y, w, c] of [[0.2, 0.018, red], [0.236, 0.009, white], [0.266, 0.014, yellow], [0.296, 0.009, white], [0.4, 0.012, green], [0.424, 0.007, white], [0.447, 0.012, pink], [0.5, 0.012, red]] as const) stripe(f, y, w, c, 0.032, 0.05, -0.56)
+    // Diamonds woven between the bands, and every other one is lit
+    const R = body(f, 0.74) + 0.036 + 0.05 * 0.7
+    legs(f, (l, mirror) => { for (let i = 0; i < 9; i++) { const a = ((i + 0.5) / 9) * Math.PI; l.blob([0.019, 0.019, 0.005], i % 2 ? magic : yellow, { e: 0.25, at: [Math.sin(a) * R - 0.088, -0.393, Math.cos(a) * R * (D + 0.06)], rot: [0, a, Math.PI / 4], mirror, seg: 8, glow: i % 2 ? 1 : 0 }) } })
+    // The coat, closed at the throat
+    wrap(f, white, { low: 0.72, t: 0.036, flare: 0.012 })
+    tails(f, white, { t: 0.05, low: -0.13, flare: 0.03, gap: 0.12, trim: red })
+    t.turn([[0.066, 1.315], [0.074, 1.302], [0.075, 1.27], [0.09, 1.245]], white, { seg: 18 })
+    t.ring(0.07, 0.007, red, { at: [0, 1.312, 0], seg: 18 })
+    t.rope([1.29, 1.2, 1.05, 0.9, 0.72].map((y): P3 => [0, y, y > 1.25 ? 0.078 : (body(f, y) + 0.04) * D + 0.003]), 0.009, red, { flat: 0.4, rows: 14, face: round })
+    for (const y of [1.268, 1.24]) t.blob([0.012, 0.012, 0.01], BRASS, { at: [0.012, y, y > 1.25 ? 0.092 : 0.108], seg: 8 })
     arms(f, (a, mirror) => {
-      a.turn([[0.006, 0.07], [0.052, 0.038], [0.064, -0.06], [0.078, -0.2], [0.118, -0.36], [0.13, -0.41]], (_x, y) => (y < -0.385 ? gold : y < -0.345 ? red : blend(night, deep, -y * 1.6)), { seg: 20, rows: 24, mirror })
-      a.turn([[0.12, -0.405], [0.05, -0.28]], deep, { seg: 18, mirror })
+      a.turn([[0.006, 0.068], [0.052, 0.038], [0.068, -0.03], [0.07, -0.2], [0.074, -0.38]], white, { seg: 18, mirror })
+      for (const [y, w, c] of [[-0.365, 0.014, red], [-0.33, 0.007, black], [-0.3, 0.013, red], [-0.262, 0.006, yellow], [-0.1, 0.012, red], [-0.072, 0.005, black]] as const) a.turn([[0.0755, y + w], [0.0765, y - w]], c, { seg: 18, rows: 1, mirror })
+      a.ring(0.043, 0.009, BRASS, { at: [0, -0.425, 0], mirror, seg: 14, glow: 0.1 })
     })
-    // A cloak of night with stars that follows him through the air
-    const at = (u: number, w: number): P3 => { const a = Math.PI * (0.6 + u * 0.8); const r = 0.2 + 0.2 * w; return [Math.sin(a) * r * (1 + 0.05 * Math.sin(u * 26) * w), 1.262 - w * 1.0, Math.cos(a) * r * 0.95 - 0.02 - 0.08 * w] }
-    const hem = (y: number) => (y < 0.29 ? gold : y < 0.33 ? red : blend('#1a1236', '#4a2a8a', Math.max(0, Math.min(1, (1.1 - y) * 0.9))))
-    t.surf(34, 26, at, (_x, y) => hem(y))
-    t.surf(34, 26, (u, w) => { const p = at(1 - u, w); return [p[0] * 0.975, p[1] - 0.003, p[2] * 0.975 + 0.004] }, (_x, y) => (y < 0.29 ? gold : red))
-    for (let i = 0; i < 40; i++) { const p = at(0.05 + 0.9 * (Math.abs(Math.sin(i * 12.9898) * 43.7) % 1), 0.08 + 0.78 * (Math.abs(Math.sin(i * 78.233) * 43.7) % 1)); const k = 0.004 + (i % 3) * 0.0028; t.blob([k, k, 0.005], i % 4 ? '#ffffff' : magic, { at: [p[0] * 1.02, p[1], p[2] - 0.006], seg: 5, glow: 1 }) }
-    for (const s of [1, -1]) t.blob([0.028, 0.028, 0.018], gold, { at: [0.125 * s, 1.235, 0.085], seg: 12, glow: 0.2 })
-    beads(t, (i) => (i % 4 === 0 ? magic : i % 2 ? '#f0a02c' : red), 24, 0.0145, 0.092, 0.07, 0.3)
+    // A narrow puan of the same weave over the left shoulder, short behind
+    drapeOver(f, (u) => (u < 0.09 || u > 0.91 ? red : u < 0.16 || u > 0.84 ? white : u > 0.24 && u < 0.34 ? yellow : u > 0.4 && u < 0.6 ? black : u > 0.66 && u < 0.76 ? green : black), 0.08, { hang: 0.86, out: 0.052 })
+    wrap(f, (_x, y) => (Math.abs(y - 0.905) < 0.01 ? yellow : red), { top: 0.94, low: 0.87, t: 0.05, rows: 8 })
+    beads(t, (i) => (i % 4 === 0 ? magic : i % 2 ? '#f0a02c' : red), 24, 0.0135, 0.1, 0.09, 0.3)
     // The dawibur: the gourd his magic lives in, shining through its stopper
-    const g: P3 = [-0.235, 0.8, 0.09]
+    const g: P3 = [-0.2, 0.78, 0.17]
+    t.rope([[-0.15, 0.92, 0.14], [-0.18, 0.93, 0.15], [g[0], g[1] + 0.06, g[2]]], 0.007, WOOD)
     t.blob([0.066, 0.07, 0.066], '#b9762e', { at: g }); t.blob([0.04, 0.042, 0.04], '#c98a3e', { at: [g[0], g[1] + 0.085, g[2]] }); t.blob([0.021, 0.03, 0.021], '#7a4a1e', { at: [g[0], g[1] + 0.135, g[2]] })
     t.blob([0.025, 0.02, 0.025], magic, { at: [g[0], g[1] + 0.168, g[2]], glow: 1, seg: 10 })
     t.ring(0.036, 0.008, red, { at: [g[0], g[1] + 0.052, g[2]], seg: 14 })
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; t.blob([0.012, 0.016, 0.012], magic, { at: [g[0] + Math.sin(a) * 0.063, g[1] - 0.005 + (i % 2) * 0.026, g[2] + Math.cos(a) * 0.063], seg: 6, glow: 1 }) }
     // Hrangsaipuia's bull horn, banded in brass
-    t.rope([[0.21, 0.87, 0.09], [0.29, 0.79, 0.09], [0.33, 0.68, 0.04], [0.31, 0.57, -0.04]], (k) => 0.046 * (1 - k * 0.8), (_x, y) => (y > 0.845 ? gold : y > 0.72 && y < 0.745 ? gold : blend('#2a1d18', '#8b6f55', Math.max(0, (y - 0.6) * 2.4))), { rows: 24, seg: 12 })
-    // Hair to the waist, a red turban with one eye of magic, and three plumes
+    t.rope([[0.21, 0.87, 0.09], [0.29, 0.79, 0.09], [0.33, 0.68, 0.04], [0.31, 0.57, -0.04]], (k) => 0.046 * (1 - k * 0.8), (_x, y) => (y > 0.845 || (y > 0.72 && y < 0.745) ? BRASS : blend('#2a1d18', '#8b6f55', Math.max(0, (y - 0.6) * 2.4))), { rows: 24, seg: 12 })
+    // The hair knot under a white and red turban, with one lit bead and a hornbill's feather
     const h = f.p.head
-    h.cap(LINE, 0.018, hair)
-    drape(h, hair, 74, 286, -0.4, { out: 0.034, flare: 0.12, wave: 0.03 })
-    for (const s of [1, -1]) h.rope([sk(70 * s, 72, 0.026), sk(74 * s, 104, 0.036), [0.19 * s, -0.02, 0.1], [0.165 * s, -0.17, 0.14]], (k) => 0.036 * (1 - k * 0.6) * Math.min(1, k * 8 + 0.4), shade(hair, 0.05), { flat: 0.6, face: round })
-    turban(h, [red, gold, '#7c1626'], 0.042)
-    h.cap([[0, 44], [90, 62], [180, 78]], 0.034, (x, _y, z) => (Math.sin(Math.atan2(x, z) * 14) > 0.75 ? '#7c1626' : red))
-    const eye = sk(0, 42, 0.085)
-    h.blob([0.044, 0.044, 0.02], gold, { at: eye, rot: [-0.6, 0, 0], seg: 16 }); h.blob([0.029, 0.029, 0.022], magic, { at: [eye[0], eye[1] + 0.008, eye[2] + 0.013], rot: [-0.6, 0, 0], seg: 12, glow: 1 })
-    for (const s of [-1, 0, 1]) h.rope([[eye[0], eye[1] + 0.03, eye[2] - 0.02], [s * 0.05, eye[1] + 0.17, eye[2] - 0.05], [s * 0.125, eye[1] + 0.3 - Math.abs(s) * 0.05, eye[2] - 0.15]], (k) => 0.032 * Math.sin((0.12 + k * 0.82) * Math.PI) ** 0.7, (_x, y) => (y > eye[1] + 0.2 - Math.abs(s) * 0.03 ? magic : s ? '#3a2a78' : '#5a3fb0'), { flat: 0.2, rows: 16, glow: 0.3, face: () => new THREE.Vector3(0, 0, 1) })
-    for (const s of [1, -1]) { const e = sk(92 * s, 104, 0.03); h.ring(0.026, 0.006, gold, { at: [e[0], e[1] - 0.02, e[2]], rot: [0, 0, Math.PI / 2], seg: 16, glow: 0.15 }) }
+    knot(f, hair)
+    turban(h, [red, white, white], 0.04)
+    h.cap([[0, 44], [90, 62], [180, 78]], 0.03, white)
+    const eye = sk(0, 46, 0.082)
+    h.blob([0.03, 0.03, 0.016], BRASS, { at: eye, rot: [-0.5, 0, 0], seg: 14 }); h.blob([0.019, 0.019, 0.018], magic, { at: [eye[0], eye[1] + 0.005, eye[2] + 0.01], rot: [-0.5, 0, 0], seg: 10, glow: 1 })
+    const p = sk(100, 50, 0.07)
+    h.rope([[p[0], p[1] - 0.03, p[2]], [p[0] + 0.03, p[1] + 0.17, p[2] - 0.04], [p[0] + 0.1, p[1] + 0.36, p[2] - 0.12]], (k) => 0.036 * Math.sin((0.12 + k * 0.84) * Math.PI) ** 0.6, (_x, y) => (y > p[1] + 0.29 ? magic : y > p[1] + 0.2 && y < p[1] + 0.26 ? black : '#fbf7ec'), { flat: 0.2, rows: 20, face: round })
+    for (const s of [1, -1]) { const e = sk(92 * s, 104, 0.03); h.ring(0.022, 0.006, BRASS, { at: [e[0], e[1] - 0.02, e[2]], rot: [0, 0, Math.PI / 2], seg: 16, glow: 0.15 }) }
   },
 }

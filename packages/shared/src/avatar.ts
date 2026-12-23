@@ -160,10 +160,10 @@ export function wearable(look: AvatarLook, owned: readonly string[]): AvatarLook
 /** What each legend changes about the body and face underneath. Its clothes are made in the web app's scene/legends.ts. */
 const LEGEND_BODY: Record<LegendId, Partial<Omit<AvatarLook, 'colors'>> & { c?: Partial<Record<Slot, string>> }> = {
   vanapa: { c: { top: '#f1ead8', bottom: '#f1ead8', hat: '#c4281f' } },
-  lal: { c: { top: '#1d2c56', bottom: '#1d2c56', hat: '#14161d' } },
-  khuavang: { skin: '#f3fff9', head: 'round', tall: 3, wide: 7, headSize: 13, feet: 8, face: 'frost', brows: 'soft', eyes: 'sparkle', lips: 'smile', beard: 'none', c: { eyes: '#35b89a', lips: '#7fb8c9', hair: '#e9fbff', top: '#9fe6d2', bottom: '#dff8f0' } },
+  lal: { beard: 'goatee', c: { top: '#17273d', bottom: '#17273d', hat: '#f3f0e8' } },
+  khuavang: { skin: '#f3fff9', head: 'round', tall: -7, wide: 7, headSize: 13, feet: 8, face: 'frost', brows: 'soft', eyes: 'sparkle', lips: 'smile', beard: 'none', c: { eyes: '#35b89a', lips: '#7fb8c9', hair: '#e9fbff', top: '#9fe6d2', bottom: '#dff8f0' } },
   phung: { skin: '#1a171d', head: 'square', tall: 26, wide: 15, headSize: 11, feet: 15, face: 'plain', brows: 'bold', eyes: 'sharp', lips: 'line', beard: 'none', c: { eyes: '#ff5a1f', lips: '#3a2430', hair: '#0c0a0e', top: '#1a171d', bottom: '#4a3a28' } },
-  lalruanga: { c: { top: '#241a3f', bottom: '#241a3f', hat: '#8f1f2e' } },
+  lalruanga: { c: { top: '#f4efe2', bottom: '#17161c', hat: '#f4efe2' } },
 }
 const dressedAs = new WeakMap<AvatarLook, AvatarLook>()
 /** The figure as everyone sees it: the look itself, or the legend skin over it. The same look gives the same object. */
@@ -180,7 +180,7 @@ export function worn(look: AvatarLook): AvatarLook {
   }
   return out
 }
-/** How tall they stand, for sizeOf: a legend has a height of its own. */
+/** How tall they stand, for sizeOf: a legend has a height of its own, which can be outside what the sliders allow. */
 export const tallOf = (look: AvatarLook | undefined) => (look ? worn(look).tall : undefined)
 
 /** A whole outfit that goes together, then a few changes. Only free pieces. */
