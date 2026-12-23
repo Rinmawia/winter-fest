@@ -107,6 +107,14 @@ test('positions, throws and looks survive the trip', () => {
     const l = randomLook()
     assert.deepEqual(unpackLook(packLook(l)), l)
   }
+  // Colors of your own, on every slot that has colors and the skin
+  const own = sanitizeLook({ ...DEFAULT_LOOK, skin: '#12AB9f', colors: Object.fromEntries(Object.keys(DEFAULT_LOOK.colors).map((s, i) => [s, `#0${i.toString(16)}fe0${i.toString(16)}`])) })
+  assert.equal(own.skin, '#12ab9f')
+  assert.equal(own.colors.hair, '#02fe02')
+  assert.deepEqual(unpackLook(packLook(own)), own)
+  assert.deepEqual(unpackLook(packLook({ ...DEFAULT_LOOK, colors: { ...DEFAULT_LOOK.colors, top: '#ab12cd' } })).colors, { ...DEFAULT_LOOK.colors, top: '#ab12cd' })
+  assert.equal(packLook(DEFAULT_LOOK).length, packLook(own).length - 7 * (Object.keys(DEFAULT_LOOK.colors).length + 1))
+  for (const bad of ['#12345', '#1234567', 'red', '#12345g', 'url(x)', 7]) assert.deepEqual(sanitizeLook({ ...DEFAULT_LOOK, skin: bad, colors: { ...DEFAULT_LOOK.colors, top: bad } }), DEFAULT_LOOK)
 })
 
 test('war seats players on pod sides, settles rounds, picks the most voted map, and every map can be walked', async () => {

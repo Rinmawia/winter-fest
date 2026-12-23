@@ -9,6 +9,7 @@ import { get, set, toast, useStore } from '../lib/store.ts'
 import { Face, Piece } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { Model } from './Model.tsx'
+import { CustomButton, Picker, ShadeBar, Shades, useSideways } from './Shades.tsx'
 
 type Part = Slot | 'skin' | 'shape' | 'size' | 'saved' | 'skins'
 const TABS: { name: string; parts: [Part, string][] }[] = [
@@ -52,10 +53,17 @@ export function Editor() {
   const [part, setPart] = useState<Part>((start as Part) ?? 'face')
   const [naming, setNaming] = useState(false)
   const tab = TABS.find((t) => t.parts.some(([p]) => p === part))!
-  const put = (v: Partial<AvatarLook>) => set({ draft: { name, look: { ...look, ...v } } })
+  const [picking, setPicking] = useState(false)
+  // From the store, not from this render: the color picker reports a moment later
+  const put = (v: Partial<AvatarLook>) => set((s) => ({ draft: { ...s.draft, look: { ...s.draft.look, ...v } } }))
+  const dye = (s: Slot, c: string) => put({ colors: { ...get().draft.look.colors, [s]: c } })
+  // The little pictures wait until a drag in the picker rests, the avatar itself follows along
+  const calm = useSettled(look, picking ? 200 : 0)
+  const tabs = useRef<HTMLDivElement>(null)
+  const grabTabs = useSideways(tabs)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => { start = null }, [])
-  useEffect(() => { list.current?.scrollTo(0, 0) }, [part])
+  useEffect(() => { list.current?.scrollTo(0, 0); setPicking(false) }, [part])
 
   const trying = unpaid(look, owned)
   const done = () => {
@@ -81,17 +89,18 @@ export function Editor() {
       </div>
       {naming && <form className="naming" onSubmit={(e) => { e.preventDefault(); setNaming(false) }}><input autoFocus value={name} maxLength={NAME_MAX} placeholder="Enter name" aria-label="Your name" onChange={(e) => set({ draft: { name: e.target.value, look } })} /><button className="btn primary">OK</button></form>}
       <div className="closet">
-        <div className="closet-tabs" role="tablist">{TABS.map((t) => <button key={t.name} role="tab" aria-selected={t === tab} onClick={() => setPart(t.parts[0][0])}>{t.name}</button>)}</div>
+        <div className="closet-tabs" role="tablist" ref={tabs} {...grabTabs}>{TABS.map((t) => <button key={t.name} role="tab" aria-selected={t === tab} onClick={() => setPart(t.parts[0][0])}>{t.name}</button>)}</div>
         <div className="closet-body">
           <nav className="rail" aria-label={tab.name}>
             {tab.parts.map(([p, label]) => (
               <button key={p} aria-pressed={p === part} onClick={() => setPart(p)}>
-                <i>{p === 'saved' || p === 'skins' ? <Icon n="hanger" /> : p === 'skin' ? <b style={{ background: look.skin }} /> : p === 'shape' ? <Icon n="smile" /> : p === 'size' ? <Icon n="user" /> : look[p] === 'none' && p !== 'hair' ? <Icon n="hanger" size={18} /> : <Piece slot={p} id={look[p]} look={look} />}</i>{label}
+                <i>{p === 'saved' || p === 'skins' ? <Icon n="hanger" /> : p === 'skin' ? <b style={{ background: look.skin }} /> : p === 'shape' ? <Icon n="smile" /> : p === 'size' ? <Icon n="user" /> : look[p] === 'none' && p !== 'hair' ? <Icon n="hanger" size={18} /> : <Piece slot={p} id={look[p]} look={calm} />}</i>{label}
               </button>
             ))}
           </nav>
           <div className="closet-list" ref={list}>
-            {part === 'skin' && <div className="tiles plain">{SKINS.map((c, i) => <button key={c} aria-label={`Skin ${i + 1}`} aria-pressed={c === look.skin} onClick={() => put({ skin: c })}><b style={{ background: c }} /></button>)}</div>}
+            {part === 'skin' && picking && <ShadeBar><Picker value={look.skin} onPick={(c) => put({ skin: c })} close={() => setPicking(false)} /></ShadeBar>}
+            {part === 'skin' && <div className="tiles plain">{SKINS.map((c, i) => <button key={c} aria-label={`Skin ${i + 1}`} aria-pressed={c === look.skin} onClick={() => put({ skin: c })}><b style={{ background: c }} /></button>)}<CustomButton list={SKINS} value={look.skin} picking={picking} setPicking={setPicking} /></div>}
             {part === 'shape' && <div className="tiles words">{HEADS.map((v) => <button key={v} aria-pressed={look.head === v} onClick={() => put({ head: v })}><i className={`head-${v}`} />{SHAPES[v]}</button>)}</div>}
             {part === 'size' && (
               <div className="sliders">
@@ -123,12 +132,12 @@ export function Editor() {
                 </ul>
               </div>
             )}
-            {slot && COLORS[slot] && (now !== 'none' || slot === 'hair') && <div className="shades">{COLORS[slot].map((c, i) => <button key={c} style={{ background: c }} aria-label={`Color ${i + 1}`} aria-pressed={c === look.colors[slot]} onClick={() => put({ colors: { ...look.colors, [slot]: c } })} />)}</div>}
+            {slot && COLORS[slot] && (now !== 'none' || slot === 'hair') && <Shades key={slot} list={COLORS[slot]} value={look.colors[slot] ?? COLORS[slot][0]} picking={picking} setPicking={setPicking} onPick={(c) => dye(slot, c)} />}
             {slot && (
               <div className="tiles">
                 {Object.entries(piecesOf(slot)).map(([id, p]) => (
                   <button key={id} aria-pressed={now === id} aria-label={p.price && !owned.includes(pieceKey(slot, id)) ? `${p.name}, ${p.price} coins` : p.name} title={p.name} onClick={() => put({ [slot]: id })}>
-                    {id === 'none' && slot !== 'hair' ? <Icon n="close" size={26} /> : <Piece slot={slot} id={id} look={look} />}
+                    {id === 'none' && slot !== 'hair' ? <Icon n="close" size={26} /> : <Piece slot={slot} id={id} look={calm} />}
                     {p.price && <em>{owned.includes(pieceKey(slot, id)) ? <Icon n="check" size={13} /> : <><Icon n="coin" size={13} />{p.price}</>}</em>}
                   </button>
                 ))}
@@ -145,6 +154,16 @@ export function Editor() {
       </div>
     </div>
   )
+}
+
+/** The value as it was `ms` ago, once it has stopped changing. */
+function useSettled<T>(v: T, ms: number): T {
+  const [slow, setSlow] = useState(v)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(v), ms)
+    return () => clearTimeout(t)
+  }, [v, ms])
+  return ms ? slow : v
 }
 
 /** Looks kept with the account. Wearing one puts it on the model here, and Save and go back puts it on for real. */

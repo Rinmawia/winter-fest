@@ -1,6 +1,6 @@
 /** End-to-end check of the realtime server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
-import { WAR, fromEntry } from '@winter-fest/shared'
+import { DEFAULT_LOOK, WAR, fromEntry, unpackLook } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -38,6 +38,15 @@ assert.equal((await b.wait('chat', (m) => !!m.to)).text, 'secret')
 await wait(200)
 assert.ok(!c.log.some((m) => m.t === 'chat' && m.to))
 ok('global chat is censored, private chat stays private')
+
+const dyed = { ...DEFAULT_LOOK, skin: '#7fd0a1', colors: { ...DEFAULT_LOOK.colors, top: '#12ab9f', hair: '#ff00aa' } }
+a.send({ t: 'look', name: 'Ada', look: dyed })
+assert.deepEqual(unpackLook((await b.wait('look', (m) => m.id === a.id)).look), dyed)
+const newcomer = new TestPlayer('Di', [4, 0, 40, 0, 0])
+await newcomer.ready
+assert.deepEqual(newcomer.welcome.players.map((e) => fromEntry(e).info).find((p) => p.id === a.id)!.look, dyed)
+newcomer.ws.close()
+ok('colors of your own reach everyone, also those who come later')
 
 a.send({ t: 'hold', item: 'skateboard', phone: 4 })
 assert.deepEqual(await b.wait('hold'), { t: 'hold', id: a.id, item: 'skateboard', phone: 4 })

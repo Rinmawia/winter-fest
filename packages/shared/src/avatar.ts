@@ -192,20 +192,21 @@ export function randomLook(rnd: () => number = Math.random, gender?: Gender): Av
   })
 }
 
-/** Storage and the network are both untrusted: anything not on a list falls back to the default. */
+/** Storage and the network are both untrusted: anything not on a list falls back to the default. A color can be any #rrggbb. */
 export function sanitizeLook(input: unknown): AvatarLook {
   const v = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   const colors = (v.colors && typeof v.colors === 'object' ? v.colors : {}) as Record<string, unknown>
   const one = <T extends string>(list: readonly T[], x: unknown, d: T): T => (list.includes(x as T) ? (x as T) : d)
+  const color = (x: unknown, d: string) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x.toLowerCase() : d)
   const step = (x: unknown, old: unknown, map: Record<string, number>) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(BODY_STEPS, Math.round(x))) : (map[old as string] ?? BODY_STEPS / 2))
   // Older looks had three sizes in place of the sliders
   const out = {
-    skin: one<string>(SKINS, v.skin, DEFAULT_LOOK.skin), head: one(HEADS, v.head, 'oval'), tall: step(v.tall, v.height, { short: 4, tall: 16 }), wide: step(v.wide, v.build, { slim: 5, sturdy: 16 }), headSize: step(v.headSize, 0, {}), feet: step(v.feet, 0, {}), colors: {},
+    skin: color(v.skin, DEFAULT_LOOK.skin), head: one(HEADS, v.head, 'oval'), tall: step(v.tall, v.height, { short: 4, tall: 16 }), wide: step(v.wide, v.build, { slim: 5, sturdy: 16 }), headSize: step(v.headSize, 0, {}), feet: step(v.feet, 0, {}), colors: {},
   } as Record<string, unknown>
   for (const s of SLOTS) {
     // An outfit that leaves a slot out has nothing there
     out[s] = typeof v[s] === 'string' && Object.hasOwn(WARDROBE[s], v[s]) ? v[s] : Object.keys(v).length ? bare(s) : DEFAULT_LOOK[s]
-    if (COLORS[s]) (out.colors as Record<string, string>)[s] = one(COLORS[s], colors[s], DEFAULT_LOOK.colors[s]!)
+    if (COLORS[s]) (out.colors as Record<string, string>)[s] = color(colors[s], DEFAULT_LOOK.colors[s]!)
   }
   return out as unknown as AvatarLook
 }
@@ -220,10 +221,18 @@ export const OTB_SKINS: { name: string; look: AvatarLook }[] = [
   { name: '.TONY', look: sanitizeLook({ ...OTB_FACE, skin: SKINS[3], hair: 'curtain', top: 'tee', outer: 'overshirt', bottom: 'cargo', shoes: 'work', ears: 'studs', colors: { hair: HAIR_COLORS[2], top: TINTS[3], outer: TINTS[11], bottom: TINTS[12], shoes: TINTS[0] } }) },
 ]
 
-/** A look as about 40 characters, so a thousand players fit in one welcome. */
+/** Where a slot number would be, for a skin color of your own. */
+const SKIN_AT = '_'
+/**
+ * A look as about 40 characters, so a thousand players fit in one welcome. Colors somebody picked
+ * themselves follow at the end, 7 characters each: which slot, then rrggbb. Older pages skip those
+ * and show the first color of the list.
+ */
 export function packLook(l: AvatarLook): string {
   const d = (list: readonly string[], v: string | undefined) => Math.max(0, list.indexOf(v ?? '')).toString(36)
-  return d(SKINS, l.skin) + d(HEADS, l.head) + l.tall.toString(36) + l.wide.toString(36) + SLOTS.map((s) => d(Object.keys(WARDROBE[s]), l[s]) + (COLORS[s] ? d(COLORS[s], l.colors[s]) : '')).join('') + l.headSize.toString(36) + l.feet.toString(36)
+  const own = (at: string, list: readonly string[], v: string | undefined) => (v && !list.includes(v) ? at + v.slice(1) : '')
+  return d(SKINS, l.skin) + d(HEADS, l.head) + l.tall.toString(36) + l.wide.toString(36) + SLOTS.map((s) => d(Object.keys(WARDROBE[s]), l[s]) + (COLORS[s] ? d(COLORS[s], l.colors[s]) : '')).join('') + l.headSize.toString(36) + l.feet.toString(36) +
+    own(SKIN_AT, SKINS, l.skin) + SLOTS.map((s, i) => (COLORS[s] ? own(i.toString(36), COLORS[s], l.colors[s]) : '')).join('')
 }
 export function unpackLook(p: string): AvatarLook {
   let at = 0
@@ -237,5 +246,10 @@ export function unpackLook(p: string): AvatarLook {
   // Looks packed before head and shoe size have neither
   out.headSize = next()
   out.feet = next()
+  for (; at + 7 <= p.length; at += 7) {
+    const c = `#${p.slice(at + 1, at + 7)}`
+    if (p[at] === SKIN_AT) out.skin = c
+    else colors[SLOTS[parseInt(p[at], 36)]] = c
+  }
   return sanitizeLook({ ...out, colors })
 }
