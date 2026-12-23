@@ -17,6 +17,8 @@ export const lower = (q: Quality): Quality => LEVELS[Math.max(0, LEVELS.indexOf(
 
 /** A first guess from what the browser tells about the device. The frame rate corrects it later, see AutoResolution. */
 export function detect(): Quality {
+  // Safari on iPhones closes and reloads a page that uses too much memory, which throws players out to the first page
+  if (/iphone|ipod/i.test(navigator.userAgent)) return 'low'
   const nav = navigator as Navigator & { deviceMemory?: number }
   const cores = nav.hardwareConcurrency || 4
   const mem = nav.deviceMemory ?? 8
