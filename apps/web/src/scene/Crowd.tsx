@@ -77,6 +77,11 @@ else if (a == ${Anim.float}) { aL = aR = -.12; zL = .72; zR = -.72; lL = .16; lR
 else if (a == ${Anim.conjure}) { aL = -1.55 + sin(t * 3.2) * .5; aR = -3.1 - aL; hop = .14; }
 else if (a == ${Anim.horn}) { aL = -1.75; zL = -.6; aR = -2.; zR = .7; }
 else if (a == ${Anim.cast}) { aR = -1.6; zL = .4; }
+else if (a == ${Anim.bow}) { aL = aR = -1.1; zL = -.12; zR = .12; hop = -.12; }
+else if (a == ${Anim.cower}) { aL = aR = -2.42; zL = -.5; zR = .5; sway = sin(t * 41.) * .07; }
+else if (a == ${Anim.roar}) { aL = aR = -2.15; zL = .95; zR = -.95; sway = sin(t * 40.) * .05; }
+else if (a == ${Anim.call}) { aL = aR = -1.9; zL = .1; zR = -.1; }
+else if (a == ${Anim.lifted}) { float b = sin(t * 3.4); aL = -.6 + b * .35; aR = -.6 - b * .35; zL = 1.05; zR = -1.05; lL = b * .42; lR = -lL; }
 else if (a == ${Anim.sip}) { aL = 0.; aR = -1.7; zR = .5; }
 else if (a == ${Anim.strum}) { aL = -.95; aR = -.75 + sin(t * 14.) * .25; zL = -.35; zR = .45; }
 else if (a == ${Anim.hug}) { aL = aR = -1.3; zL = -.62; zR = .62; sway = sin(t * 2.4) * .25; }

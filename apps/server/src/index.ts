@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -47,6 +47,11 @@ export interface Player extends PlayerInfo {
   /** Lalruanga's magic: when they last cast something, and what they were turned into, until when. */
   castAt?: number
   spell?: { as: SpellId; until: number }
+  /** Until when no power may hold them again, and Khuavang's silence round them while it lasts. */
+  freeAt?: number
+  hush?: { p: Pos; until: number }
+  /** A bot caught by a power: where it goes, what it does there, which way it looks, how fast. */
+  act?: { x: number; z: number; face: number; anim: number; speed: number; until: number }
   /** Signed in with a confirmed email. */
   account: string | null
   /** The shard that holds their connection. Bots have none. */
@@ -80,7 +85,7 @@ export interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
-  chat: [1, 0.95], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -694,6 +699,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const text = cleanAndCensor(m.text, CHAT_MAX)
         if (!text || this.hushed(me)) return
         if (m.to === undefined) {
+          if (!this.kv('chatOff')) this.breakHush(me)
           if (this.kv('chatOff')) return this.sendTo(me.id, { t: 'notice', text: 'Public chat is paused right now.' })
           // One global chat. When the whole ground is talking at once, a line only reaches people nearby.
           const near: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, near: true }
@@ -987,6 +993,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.all({ t: 'passOut', id: me.id, ms: BEER.outMs })
       }
       case 'spell': return this.cast(me, m)
+      case 'power': return this.power(me)
       case 'revive': {
         const o = this.players.get(String(m.id))
         if (!o || o === me || !o.outUntil || o.outUntil < Date.now() || Math.hypot(o.p[0] - me.p[0], o.p[2] - me.p[2]) > BEER.reach + 2) return
@@ -1152,8 +1159,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     }
     const wait = (me.castAt ?? 0) + SPELL.every - now
     if (wait > 0) return no('', wait)
-    // Matches, rides, the photobooth and the ground floor of a rice beer too many are all out of bounds
-    const busy = (p: Player) => teamOf(this.war, p.id) >= 0 || !!seatOf(this.war, p.id) || inArena(p.p[2]) || RIDING.has(p.p[4]) || (p.outUntil ?? 0) > now || !!this.pod?.members.includes(p.id)
+    const busy = (p: Player) => this.outOfReach(p, now)
     if (busy(me) || (me.spell?.until ?? 0) > now) return no('No magic here.')
     if (m.as === 'bloom') {
       const p = m.p
@@ -1165,10 +1171,55 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!to || to === me) return no()
     if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > SPELL.reach + 2) return no(`${to.name} is too far away.`)
     if (busy(to) || this.links.some((l) => l.kind === 'carry' && l.leader === to.id)) return no(`${to.name} is busy. Try someone else.`)
-    if (to.spell && now < to.spell.until + SPELL.safe) return no(`${to.name} was enchanted a moment ago. Try someone else.`)
+    if ((to.spell && now < to.spell.until + SPELL.safe) || (to.act?.until ?? 0) > now) return no(`${to.name} was enchanted a moment ago. Try someone else.`)
     me.castAt = now
     to.spell = { as: m.as, until: now + SPELL.ms }
     this.all({ t: 'spell', as: m.as, by: me.id, id: to.id, ms: SPELL.ms })
+  }
+
+  /** Matches, rides, the photobooth and the ground floor of a rice beer too many are out of bounds for spells and powers. */
+  outOfReach = (p: Player, now: number) => teamOf(this.war, p.id) >= 0 || !!seatOf(this.war, p.id) || inArena(p.p[2]) || RIDING.has(p.p[4]) || (p.outUntil ?? 0) > now || !!this.pod?.members.includes(p.id)
+
+  /** The one power of the other legends. The server picks who is caught and keeps the wait; each player's own page then moves them. */
+  power(me: Player) {
+    const as = me.look.legend
+    const w = as && POWERS[as]
+    if (!w) return
+    const now = Date.now()
+    const wait = (me.castAt ?? 0) + w.every - now
+    if (wait > 0) return this.sendTo(me.id, { t: 'spellNo', wait })
+    if (this.outOfReach(me, now) || (me.spell?.until ?? 0) > now || this.links.some((l) => l.follower === me.id)) {
+      this.sendTo(me.id, { t: 'spellNo', wait: 0 })
+      return this.sendTo(me.id, { t: 'notice', text: 'You can\'t do that here.' })
+    }
+    me.castAt = now
+    const [x, y, z] = me.p
+    const angle = (p: Player) => Math.atan2(p.p[0] - x, p.p[2] - z)
+    const caught = !w.catches ? [] : [...this.players.values()].filter((p) =>
+      p !== me && Math.hypot(p.p[0] - x, p.p[2] - z) <= w.reach && Math.abs(p.p[1] - y) < 2.5 && !this.outOfReach(p, now) && (p.spell?.until ?? 0) <= now
+      && !(w.hold && (p.freeAt ?? 0) > now) && !this.links.some((l) => l.follower === p.id || (l.kind === 'carry' && l.leader === p.id)))
+      .sort((a, b) => Math.hypot(a.p[0] - x, a.p[2] - z) - Math.hypot(b.p[0] - x, b.p[2] - z)).slice(0, 24).sort((a, b) => angle(a) - angle(b))
+    const turn = caught.length ? r2(angle(caught[0])) : 0
+    if (as === 'khuavang') me.hush = { p: [...me.p], until: now + w.ms }
+    caught.forEach((p, i) => {
+      if (w.hold) p.freeAt = now + w.hold + w.safe
+      if (!p.bot) return
+      const a = as === 'lal' ? turn + (i / caught.length) * Math.PI * 2 : angle(p)
+      const far = as === 'lal' ? bowRing(caught.length) : as === 'vanapa' ? w.reach + 0.5 : Math.hypot(p.p[0] - x, p.p[2] - z)
+      p.act = { x: x + Math.sin(a) * far, z: z + Math.cos(a) * far, face: as === 'lal' || as === 'vanapa' ? a + Math.PI : a, anim: as === 'lal' ? Anim.bow : as === 'phung' ? Anim.cower : Anim.idle, speed: as === 'vanapa' ? 13 : 6, until: now + (w.hold || w.ms) }
+    })
+    this.all({ t: 'power', as, by: me.id, p: [r2(x), r2(y), r2(z)], ids: caught.map((p) => p.id), turn, ms: w.ms })
+  }
+  /** Khuavang's silence: the first to say something out loud in it gets the mark, and it is over. */
+  breakHush(p: Player) {
+    const now = Date.now()
+    for (const k of this.players.values()) {
+      if (!k.hush || k.hush.until < now) { k.hush = undefined; continue }
+      if (k === p || Math.hypot(p.p[0] - k.hush.p[0], p.p[2] - k.hush.p[2]) > POWERS.khuavang!.reach) continue
+      k.hush = undefined
+      this.all({ t: 'mole', id: p.id, ms: MOLE_MS })
+      return
+    }
   }
 
   stepBots() {
@@ -1182,6 +1233,28 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         // Carried or led: stay with them, so being let go does not jump back
         b.p = [leader.p[0], leader.p[1], leader.p[2], leader.p[3], 0]
         b.bot.goal = { x: b.p[0], z: b.p[2] }
+        this.carry(b)
+        continue
+      }
+      // Lifted by a spell: up it goes, and down again when that is over
+      const up = b.spell?.as === 'lift' && b.spell.until > now
+      const floor = up || b.p[4] === Anim.lifted ? groundAt(b.p[0], b.p[2], 0) : 0
+      if (up || (b.p[4] === Anim.lifted && b.p[1] > floor + 0.05)) {
+        b.p = [b.p[0], up ? b.p[1] + (floor + LIFT_UP - b.p[1]) * 0.3 : Math.max(floor, b.p[1] - 0.6), b.p[2], b.p[3], Anim.lifted]
+        this.carry(b)
+        continue
+      }
+      // Caught by a power: go where it sends them, then stand, bow or cower
+      if (b.act && b.act.until <= now) b.act = undefined
+      if (b.act) {
+        const [dx, dz] = [b.act.x - b.p[0], b.act.z - b.p[2]]
+        const d = Math.hypot(dx, dz)
+        const step = Math.min(d, (b.act.speed * TICK_MS) / 1000)
+        const at = { x: b.p[0] + (d ? (dx / d) * step : 0), y: b.p[1], z: b.p[2] + (d ? (dz / d) * step : 0) }
+        collide(at)
+        // Stuck behind something counts as there
+        const there = d < 0.15 || Math.hypot(at.x - b.p[0], at.z - b.p[2]) < 0.02
+        b.p = [at.x, groundAt(at.x, at.z, b.p[1]), at.z, there || b.act.speed > 10 ? b.act.face : Math.atan2(dx, dz), there ? b.act.anim : b.act.speed > 10 ? Anim.jump : Anim.run]
         this.carry(b)
         continue
       }
@@ -1202,6 +1275,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       if (now > b.bot.talkAt) {
         b.bot.talkAt = now + rnd(40, 120) * 1000
+        if (!this.kv('chatOff')) this.breakHush(b)
         if (!this.kv('chatOff')) this.near(b, { t: 'chat', id: b.id, name: b.name, text: BOT_LINES[Math.floor(rnd(0, BOT_LINES.length))], near: true })
       }
     }

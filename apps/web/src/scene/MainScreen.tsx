@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { capture, detail, me, serverNow } from '../lib/runtime.ts'
-import { otbStageMusic } from '../lib/audio.ts'
+import { ears, otbStageMusic } from '../lib/audio.ts'
 import { otbShow } from '../lib/otb.ts'
 import { OTB_SPOTS } from './otbSpots.ts'
 import { GFX, lower } from '../lib/gfx.ts'
@@ -504,7 +504,7 @@ export function MainScreen() {
     otbStageMusic(tv ? otbShow(now).start : null, now, streamGain(me.pos.x, me.pos.z))
     // The flat video keeps its sound while it waits for the tap
     if (!player?.setVolume || facing) return
-    const gain = tv ? 0 : streamGain(me.pos.x, me.pos.z) * (get().volume / 100) * (get().stageVolume / 100)
+    const gain = tv ? 0 : streamGain(me.pos.x, me.pos.z) * (get().volume / 100) * (get().stageVolume / 100) * ears.k
     const v = Math.round(gain * 100)
     if (v === applied) return
     if (isIOS) {

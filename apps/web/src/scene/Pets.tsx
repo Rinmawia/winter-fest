@@ -31,9 +31,9 @@ const PARTY: ReadonlySet<number> = new Set([...DANCES, Anim.cheer, Anim.wave])
 const away = (o: Ent, mine: boolean) =>
   inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
 
-// ---- Sparkles, snowflakes, leaves and wisps: one pool of soft dots shared by every pet ----
+// ---- Sparkles, snowflakes, leaves and wisps: one pool of soft dots shared by every pet and legend ----
 
-const N = 900
+const N = 2200
 const dPos = new Float32Array(N * 3)
 const dVel = new Float32Array(N * 3)
 const dCol = new Float32Array(N * 3)

@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
 import { otbPose } from './otbDance.ts'
 import { useStore } from '../lib/store.ts'
-import { shade } from './clay.ts'
+import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
 import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
 import { JOINT, dressed } from './wardrobe.ts'
@@ -25,7 +25,7 @@ const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true, mole = false }: { mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
   const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
@@ -182,8 +182,21 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
       p = [-1.55 + s(t * 3.2) * 0.5, -1.55 - s(t * 3.2) * 0.5, -0.1 + c * 0.35, 0.1 + c * 0.35, 0.12, -0.1, 0.14 + s(t * 2) * 0.05, s(t * 1.6) * 0.35, -0.12, c * 0.15, 0, 0.05, 0.04]
     } else if (a === Anim.horn) p = [-1.75, -2.02 + s(t * 7) * 0.03, -0.62, 0.78, 0.1, -0.12, 0, 0.2, -0.3 + s(t * 7) * 0.02, 0, 0, 0.08, -0.1]
     else if (a === Anim.cast) p = [0.45, -1.62, 0.4, -0.02, 0.35, -0.3, -0.04, 0.3, -0.02, -0.25, 0, 0.06, 0.12]
+    else if (a === Anim.bow) p = [-0.75, -0.75, -0.12, 0.12, 0, 0, 0, 0, 0.45 + s(t * 1.1) * 0.04, 0, 0, 0.03, 0]
+    else if (a === Anim.cower) p = [-2.42, -2.42, -0.5, 0.5, 0.12, -0.16, -0.05, s(t * 41) * 0.07, 0.5, 0, s(t * 33) * 0.06, 0.02, 0.24 + s(t * 37) * 0.02]
+    else if (a === Anim.roar) p = [-2.15 + s(t * 36) * 0.05, -2.15 - s(t * 36) * 0.05, 0.95, -0.95, 0.12, -0.14, 0.02, s(t * 40) * 0.05, -0.5, s(t * 2.4) * 0.3, s(t * 38) * 0.04, 0.16, -0.16]
+    else if (a === Anim.call && look.legend === 'lal') {
+      // The chief opens both arms, then draws the people in
+      const b = s(t * 2.6)
+      p = [-1.25 - b * 0.55, -1.25 - b * 0.55, 0.75 - b * 0.35, -0.75 + b * 0.35, 0, 0, 0, 0, -0.16 - b * 0.06, 0, 0, 0.03, -0.05]
+    } else if (a === Anim.call) p = [-2.02, -2.02, -0.52, 0.52, 0.22, -0.22, 0.02, s(t * 1.8) * 0.3, -0.28, 0, 0, 0.09, -0.14 + s(t * 14) * 0.012]
+    else if (a === Anim.lifted) {
+      // Dangling: arms out for balance, feet looking for the floor
+      const b = s(t * 3.4)
+      p = [-0.6 + b * 0.35, -0.6 - b * 0.35, 1.05 + s(t * 2.1) * 0.15, -1.05 + s(t * 2.1) * 0.15, b * 0.42, -b * 0.42, 0, s(t * 0.9) * 0.4, 0.12, s(t * 1.7) * 0.3, s(t * 1.3) * 0.14, 0.09, s(t * 1.1) * 0.14]
+    }
     // Long robes take short steps, or the legs would swing out through the cloth
-    if ((look.legend === 'khuavang' || look.legend === 'lalruanga') && (a === Anim.walk || a === Anim.run)) { p[4] *= 0.45; p[5] *= 0.45 }
+    if ((look.legend === 'khuavang' || look.legend === 'lalruanga' || look.legend === 'lal') && (a === Anim.walk || a === Anim.run || a === Anim.lifted)) { p[4] *= 0.45; p[5] *= 0.45 }
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
     // The chief's bamboo pipe works the same way, again and again, whenever he stands still with empty hands
     const piping = look.legend === 'lal' && a === Anim.idle && !pose.hold && !(pose.phone & 3) && !pose.link && !pose.cradle && !pose.noSmoke
@@ -343,7 +356,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     hand.current.rotation.z = bell * -0.55
     // Mid-swing the blade leads the arm instead of staying upright
     if (swingW > 0) hand.current.rotation.x = hand.current.rotation.x * (1 - swingW) + (chop - armR.current.rotation.x) * swingW
-    waist.current.rotation.x = ease(waist.current.rotation.x, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : 0)
+    waist.current.rotation.x = ease(waist.current.rotation.x, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : a === Anim.bow ? 0.95 + s(t * 1.1) * 0.05 : 0)
     lean.current = ease(lean.current, p[12] ?? 0)
     // Flying flat turns the body round its feet, so it is drawn back to stay over its own shadow
     body.current.position.z = ease(body.current.position.z, a === Anim.fly ? -0.75 : 0)
@@ -451,6 +464,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
           {limb('head')}
           <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
+          {mole && <mesh geometry={MOLE} material={moleMat} position={cheek(look.head)} />}
           <group ref={dizzy} visible={false}>
             {[1, -1].map((s) => { const [x, y, z] = eyeSpot(look.head); return <mesh key={s} geometry={SPIRAL_GEO} material={spiralMat_()} position={[x * s, y, z]} rotation={[0, Math.atan2(x * s, z) * 0.9, 0]} /> })}
           </group>
@@ -461,6 +475,16 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     </group>
   )
 }
+/** The khuavang chhinchhiah, on the cheek of whoever broke Khuavang's silence. */
+const MOLE = new THREE.SphereGeometry(0.019, 10, 8).scale(1, 1, 0.55)
+function cheek(head: AvatarLook['head']): P3 {
+  const was = shape.now
+  shape.now = head
+  const p = skull(38, 112, 0.006)
+  shape.now = was
+  return p
+}
+const moleMat = new THREE.MeshBasicMaterial({ color: '#fff08a', toneMapped: false })
 /** How wide the width slider makes the shoulders. The clothes follow from wardrobe.ts. */
 export const girthOf = (wide: number | undefined) => 0.86 + (wide ?? 10) * 0.014
 /** From one draw on the pipe to the next. */

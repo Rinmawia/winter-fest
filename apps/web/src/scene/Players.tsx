@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, BOUNCE, FLY, SPELL_SPEED, zoneAt, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
@@ -13,7 +13,7 @@ import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
-import { canFly } from '../lib/magic.ts'
+import { canFly, PUSH_FADE, force, stepAuras, wanding } from '../lib/magic.ts'
 import { CREATURE_TOP, Creature, Magic, stepLegends } from './Magic.tsx'
 import { Pets } from './Pets.tsx'
 import { MOUTH, MOUTH_HIP, kissBend, sizeOf } from './body.ts'
@@ -42,6 +42,9 @@ const SOAR = { v: 26, up: 14, down: 10, fall: 15, top: 29.4, pitch: 0.8 }
 const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
+/** Whether a Phung is on your shoulders, to say so once. */
+let loaded = false
+
 function stepMe(dt: number) {
   const s = get()
   // Splatted in a match: stuck until you are back in
@@ -50,8 +53,11 @@ function stepMe(dt: number) {
   const spell = inMatch(s) ? undefined : s.spelled[me.id]
   const rooted = !!spell && !SPELL_SPEED[spell]
   if (s.fly && !canFly(s)) set({ fly: false })
+  // Called by a chief or frightened by a Phung: your feet are not your own for a moment
+  if (force.hold && (performance.now() > force.hold.until || spell || inMatch(s))) force.hold = null
+  const held_ = force.hold
   const waiting = inMatch(s) && (s.war.stage !== 'fight' || s.war.out.includes(me.id))
-  const busy = uiBusy() || performance.now() < s.outUntil || waiting || rooted
+  const busy = uiBusy() || performance.now() < s.outUntil || waiting || rooted || !!held_
   let x = 0
   let z = 0
   if (!busy) {
@@ -77,6 +83,7 @@ function stepMe(dt: number) {
   const led = s.links.find((l) => l.follower === me.id)
   // Riding beside your partner, the ride holds you, not their hand
   if (led && !(seat.on && led.kind !== 'dance')) {
+    force.x = force.z = force.kick = 0
     if (tapped) letGo()
     vy = 0
     me.pose.aim = led.kind === 'carry' && aiming() ? -cam.pitch : 0
@@ -130,9 +137,24 @@ function stepMe(dt: number) {
     }
   }
   if (rooted) mag = 0
+  if (held_) {
+    const dx = held_.x - me.pos.x
+    const dz = held_.z - me.pos.z
+    // Whoever is stuck behind something bows from where they are
+    if (Math.hypot(dx, dz) < 0.25 || now - held_.since > 2600) held_.there = true
+    if (held_.there) {
+      me.ry += angleTo(me.ry, held_.face) * (1 - Math.exp(-12 * dt))
+      emote.code = held_.anim
+      emote.until = held_.until
+    } else { mag = 1; speed = 6.5; dir = Math.atan2(dx, dz) }
+  }
+  // A Phung on the shoulders: every step is work, and there is no running
+  const heavy = s.links.some((l) => l.kind === 'carry' && l.leader === me.id && s.players[l.follower]?.look.legend === 'phung')
+  if (heavy !== loaded) { loaded = heavy; if (heavy) toast('A Phung is very, very heavy. You can barely walk.') }
   if (spell) speed = Math.min(speed, SPELL_SPEED[spell] ?? 0)
   const flying = get().fly
   if (flying) speed = (run ? FLY.fast : FLY.speed) * mag
+  if (heavy) speed = Math.min(speed, 5.5) * PHUNG_LOAD
   const moving = mag > 0.08
   // Facing is spoken for while aiming or framing a selfie, so walking turns into sidestepping
   const aim = aiming()
@@ -165,7 +187,32 @@ function stepMe(dt: number) {
       me.ry += dk * 0.25 * Math.sin(now / 1100) * dt
     }
   }
+  // Pushed by a pasaltha's call or aura
+  stepAuras(dt, now)
+  if (force.x || force.z) {
+    const v = Math.min(1, 24 / (Math.hypot(force.x, force.z) || 1))
+    me.pos.x += force.x * v * dt
+    me.pos.z += force.z * v * dt
+    const fade = Math.exp(-PUSH_FADE * dt)
+    force.x *= fade
+    force.z *= fade
+    if (Math.hypot(force.x, force.z) < 0.15) force.x = force.z = 0
+  }
+  if (force.kick) {
+    if (grounded && !flying && !seat.on) { vy = Math.max(vy, force.kick); grounded = false; groundAt_ = 0 }
+    force.kick = 0
+  }
   if (grounded) groundAt_ = now
+  if (spell === 'lift') {
+    collide(me.pos, PLAYER_R)
+    const want = groundAt(me.pos.x, me.pos.z, me.pos.y) + LIFT_UP + Math.sin(now / 420) * 0.18
+    me.pos.y += (want - me.pos.y) * (1 - Math.exp(-2.4 * dt))
+    me.ry += Math.sin(now / 900) * 0.5 * dt
+    vy = 0
+    grounded = false
+    me.anim = Anim.lifted
+    return
+  }
   if (flying) {
     collide(me.pos, PLAYER_R)
     // A steady height over the heads of the crowd, a little more while jump is held, and just clear of anything it passes over
@@ -179,7 +226,7 @@ function stepMe(dt: number) {
     return
   }
   if (now - pressAt < JUMP.buffer && now - groundAt_ < JUMP.coyote && vy <= 0.5) {
-    vy = JUMP.v
+    vy = JUMP.v * (heavy ? 0.45 : 1)
     grounded = false
     pressAt = 0
     groundAt_ = 0
@@ -447,6 +494,7 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
   return <>{PLEAS.map((t, i) => <group key={t} ref={refs[i]} visible={false} scale={0.7}><Label text={t} y={y / 0.7} color="#ffd6e4" /></group>)}</>
 }
 
+const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const info = useStore((s) => s.players[id])
   const bubble = useStore((s) => s.bubbles[id])
@@ -458,6 +506,9 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const tipsy = useStore((s) => s.drunk[id] === true)
   const out = useStore((s) => s.passedOut[id] === true)
   const spell = useStore((s) => s.spelled[id])
+  // Lifted into the air you still look like yourself
+  const creature = spell === 'lift' ? undefined : spell
+  const mole = useStore((s) => s.moles[id] === true)
   const friend = useStore((s) => s.colorContacts && isContact(s, s.players[id]?.tag))
   const ref = useRef<THREE.Group>(null)
   const shadow = useRef<THREE.Mesh>(null)
@@ -477,12 +528,12 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     return () => clearTimeout(t)
   }, [bubble, id])
   if (!info || !ent) return null
-  const top = spell ? CREATURE_TOP[spell] : 2.05 * sizeOf(tallOf(info.look))
+  const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))
   return (
     <group ref={ref}>
-      <group visible={!spell}><Avatar look={info.look} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine && !spell} /></group>
-      {spell && <Creature as={spell} ent={ent} />}
-      <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3} raycast={() => null}>
+      <group visible={!creature}><Avatar look={info.look} mole={mole} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine && !creature} /></group>
+      {creature && <Creature as={creature} ent={ent} />}
+      <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3 * (tiny(info.look) ? 0.6 : 1)} raycast={() => null}>
         <planeGeometry />
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />
       </mesh>
@@ -491,7 +542,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           position-y={1}
           visible={false}
           onClick={(e) => {
-            if (e.delta > 8 || uiBusy() || drone.on || cam.photo || aiming()) return
+            if (e.delta > 8 || wanding() || uiBusy() || drone.on || cam.photo || aiming()) return
             e.stopPropagation()
             set({ modal: { k: 'player', id } })
           }}

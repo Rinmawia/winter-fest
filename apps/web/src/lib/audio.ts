@@ -47,8 +47,10 @@ export function startAudio() {
   CABINETS.forEach((c, i) => loopAt(c.x, 1.5, c.z, (out, t) => arcadeJingle(out, t, i), 5200 + i * 900))
 }
 
+/** How much of everything gets through, 1 most of the time: Khuavang's silence turns it down. The stream reads it too. */
+export const ears = { k: 1 }
 export function setMaster(v: number) {
-  if (ctx) master.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05)
+  if (ctx) master.gain.setTargetAtTime((v / 100) * ears.k, ctx.currentTime, 0.05)
 }
 export function setStageVolume(v: number) {
   if (ctx) stage.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05)
@@ -144,12 +146,132 @@ export function burstAt(x: number, y: number, z: number, len: number, freq: numb
   if (ctx?.state === 'running') burst(panner(x, y, z, 6), ctx.currentTime, len, freq, vol)
 }
 
-/** Longer sounds at a place: Lalruanga's horn and spells, and a Phung's step. */
-export function soundAt(kind: 'horn' | 'spell' | 'poof' | 'step', x: number, y: number, z: number, vol = 1) {
+/** Repeats what goes in, softer and duller each time, as off a hillside. */
+function echo(out: AudioNode, gap: number, again: number, wet = 0.6) {
+  const c = ctx!
+  const into = c.createGain()
+  const d = c.createDelay(1.5)
+  const back = c.createGain()
+  const dull = c.createBiquadFilter()
+  const w = c.createGain()
+  d.delayTime.value = gap
+  back.gain.value = again
+  dull.type = 'lowpass'
+  dull.frequency.value = 900
+  w.gain.value = wet
+  into.connect(out)
+  into.connect(d)
+  d.connect(dull)
+  dull.connect(back).connect(d)
+  dull.connect(w).connect(out)
+  // The loop would hold on to its nodes for good
+  setTimeout(() => { into.disconnect(); d.disconnect(); dull.disconnect(); back.disconnect(); w.disconnect() }, 9000)
+  return into
+}
+/** A gain that opens over `up` seconds, holds, and has closed after `len`. */
+function swell(out: AudioNode, t: number, up: number, len: number, vol: number) {
+  const g = ctx!.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(vol, t + up)
+  g.gain.setValueAtTime(vol, t + len * 0.55)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  g.connect(out)
+  return g
+}
+function slide(out: AudioNode, t: number, len: number, from: number, mid: number, to: number, type: OscillatorType = 'sawtooth') {
+  const o = ctx!.createOscillator()
+  o.type = type
+  o.frequency.setValueAtTime(from, t)
+  o.frequency.exponentialRampToValueAtTime(mid, t + len * 0.3)
+  o.frequency.exponentialRampToValueAtTime(to, t + len)
+  o.connect(out)
+  o.start(t)
+  o.stop(t + len + 0.1)
+  return o
+}
+/** The Phung's roar: a throat full of gravel that trembles, the ground humming under it, and the hills answering. */
+function roar(out: AudioNode, t: number) {
+  const c = ctx!
+  const hills = echo(out, 0.42, 0.55, 0.75)
+  const len = 2.5
+  const tone = c.createBiquadFilter()
+  tone.type = 'lowpass'
+  tone.Q.value = 3
+  tone.frequency.setValueAtTime(260, t)
+  tone.frequency.exponentialRampToValueAtTime(1150, t + 0.5)
+  tone.frequency.exponentialRampToValueAtTime(220, t + len)
+  const grit = c.createWaveShaper()
+  grit.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh(((i - 128) / 128) * 6))
+  // The tremble: the whole voice shaken about 19 times a second
+  const shake = c.createGain()
+  shake.gain.value = 0.62
+  const lfo = c.createOscillator()
+  const deep = c.createGain()
+  lfo.frequency.setValueAtTime(23, t)
+  lfo.frequency.linearRampToValueAtTime(13, t + len)
+  deep.gain.value = 0.38
+  lfo.connect(deep).connect(shake.gain)
+  lfo.start(t)
+  lfo.stop(t + len + 0.1)
+  const env = swell(hills, t, 0.14, len, 0.62)
+  tone.connect(grit).connect(shake).connect(env)
+  for (const [hz, v] of [[74, 0.5], [75.6, 0.45], [111, 0.3], [149, 0.18]]) {
+    const g = c.createGain()
+    g.gain.value = v
+    g.connect(tone)
+    slide(g, t, len, hz * 0.8, hz * 1.35, hz * 0.55)
+  }
+  const breath = c.createBufferSource()
+  breath.buffer = noise
+  const band = c.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 480
+  band.Q.value = 0.8
+  breath.connect(band).connect(shake)
+  breath.start(t, 0, len)
+  // Under it, what you feel more than hear
+  slide(swell(out, t, 0.05, 3.2, 0.9), t, 3.2, 48, 40, 27, 'sine')
+  for (const at of [0.05, 0.55, 1.05, 1.6]) { note(hills, t + at, 44, 0.4, 0.5); burst(hills, t + at, 0.14, 150, 0.5) }
+}
+/** A hunter's long call from the ridge: up, held, and a short cry, twice. */
+function hunter(out: AudioNode, t: number) {
+  const c = ctx!
+  const hills = echo(out, 0.5, 0.45, 0.6)
+  for (const [at, len, a, b, z, v] of [[0, 1.05, 165, 262, 247, 0.5], [1.15, 0.38, 262, 349, 294, 0.6], [1.7, 0.9, 196, 294, 175, 0.45]]) {
+    const env = swell(hills, t + at, 0.08, len, v)
+    // Two bands that make a buzz sound like an open mouth
+    for (const [f, q, k] of [[640, 5, 1], [1080, 7, 0.6], [2500, 8, 0.15]]) {
+      const m = c.createBiquadFilter()
+      const g = c.createGain()
+      m.type = 'bandpass'
+      m.frequency.value = f
+      m.Q.value = q
+      g.gain.value = k * 2.2
+      m.connect(g).connect(env)
+      for (const bend of [1, 1.007]) slide(m, t + at, len, a * bend, b * bend, z * bend)
+    }
+  }
+  note(out, t, 70, 0.6, 0.5)
+  burst(out, t, 0.5, 300, 0.4)
+}
+
+/** Longer sounds at a place: Lalruanga's horn and spells, a Phung's step, its landing and its roar, the chief's gong, the pasaltha's call, and Khuavang's hush. */
+export function soundAt(kind: 'horn' | 'spell' | 'poof' | 'step' | 'stomp' | 'roar' | 'gong' | 'hunter' | 'hush', x: number, y: number, z: number, vol = 1) {
   if (ctx?.state !== 'running') return
   const t = ctx.currentTime
-  const out = panner(x, y, z, 7)
-  if (kind === 'step') { note(out, t, 52, 0.28, 0.5 * vol); note(out, t, 38, 0.34, 0.4 * vol); burst(out, t, 0.1, 160, 0.5 * vol) }
+  const out = panner(x, y, z, kind === 'roar' || kind === 'stomp' ? 12 : 7)
+  if (kind === 'roar') roar(out, t)
+  else if (kind === 'hunter') hunter(out, t)
+  else if (kind === 'stomp') {
+    const hills = echo(out, 0.26, 0.4, 0.5)
+    note(hills, t, 58, 0.6, 0.9 * vol); note(out, t, 34, 0.95, 0.9 * vol); burst(hills, t, 0.22, 130, 1.1 * vol); burst(out, t + 0.05, 0.6, 420, 0.25 * vol)
+  }
+  else if (kind === 'gong') {
+    // The darkhuang, a big brass gong, struck three times
+    for (const [at, v] of [[0, 1], [0.7, 0.75], [1.4, 1]]) { [1, 1.49, 2.03, 2.71, 3.62].forEach((m, i) => note(out, t + at, 98 * m, 3.4 - i * 0.5, (0.34 * v) / (1 + i * 0.7))); burst(out, t + at, 0.07, 900, 0.3 * v) }
+  }
+  else if (kind === 'hush') [24, 19, 16, 12, 9, 7].forEach((s, i) => note(out, t + i * 0.16, hz(s), 1.8, 0.13))
+  else if (kind === 'step') { note(out, t, 52, 0.28, 0.5 * vol); note(out, t, 38, 0.34, 0.4 * vol); burst(out, t, 0.1, 160, 0.5 * vol) }
   else if (kind === 'spell') [0, 4, 7, 11, 14, 19].forEach((s, i) => note(out, t + i * 0.05, hz(s), 0.5, 0.14 * vol, 'triangle'))
   else if (kind === 'poof') { burst(out, t, 0.28, 700, 0.5 * vol); note(out, t + 0.03, hz(12), 0.3, 0.1 * vol, 'triangle') }
   else {

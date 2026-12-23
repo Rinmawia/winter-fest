@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggleArms, toggleLight, toggleScope, useHeld } from './actions.ts'
 import { SPELL_IDS, isWeapon } from '@winter-fest/shared'
-import { castSpell, isMagician, toggleFly } from './magic.ts'
+import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } from './magic.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, zoomDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
@@ -62,6 +62,8 @@ const mouseLooks = () => {
   const s = get()
   // While the drone tracks something the mouse is free for its buttons; dragging still steers
   if (drone.on && (drone.target || s.droneList)) return false
+  // Aiming a spell, the view holds still so the player stays under the mouse. Dragging still looks around
+  if (s.wand) return false
   return s.mouseLook && !uiBusy() && !cam.booth && !inMatch(s) && (!s.phone || s.phone === 'camera') && !s.bag && !s.emotes && !typing(document.activeElement)
 }
 
@@ -146,10 +148,12 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       // X: arm mode on and off. A weapon takes the place of anything from the bag in hand
       else if (e.code === 'KeyX') { if (!inMatch(s)) toggleArms() }
       else if (e.code === 'KeyU') { if (!inMatch(s)) toggleMouseLook() }
-      // Lalruanga: Y flies, J opens the spells and the digits cast them
+      // Lalruanga: Y flies, J opens the spells and the digits pick one. For the other legends J is their power
       else if (e.code === 'KeyY' && isMagician(s)) toggleFly()
-      else if (e.code === 'KeyJ' && isMagician(s)) { if (!inMatch(s)) set({ spells: !s.spells }) }
-      else if (s.spells && isMagician(s) && /^Digit[1-5]$/.test(e.code)) castSpell(SPELL_IDS[Number(e.code[5]) - 1])
+      else if (e.code === 'KeyJ' && isMagician(s)) { if (!inMatch(s)) set({ spells: !s.spells, wand: null }) }
+      else if (e.code === 'KeyJ' && myPower(s)) usePower()
+      else if (e.code === 'Escape' && s.wand) set({ wand: null })
+      else if (s.spells && isMagician(s) && /^Digit[1-6]$/.test(e.code)) chooseSpell(SPELL_IDS[Number(e.code[5]) - 1])
       else if (e.code === 'KeyR') reload()
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
@@ -255,6 +259,8 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         track(drone.pick?.(e.clientX, e.clientY) ?? null)
         set({ droneList: false })
       }
+      // With a spell in hand, a tap or a click picks who it is for. A drag still only looks around
+      if (get().wand && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 10) castAtSpot(e.clientX, e.clientY, e.pointerType === 'touch' ? 44 : 22)
       if (e.pointerId !== trigger) return
       trigger = null
       input.fire = false

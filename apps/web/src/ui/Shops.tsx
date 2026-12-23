@@ -1,4 +1,5 @@
-import { LEGENDS, LEGEND_IDS, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -52,6 +53,7 @@ export function Store({ first }: { first: StoreTab }) {
   const owned = useStore((s) => s.owned)
   const look = useStore((s) => s.draft.look)
   const [sure, setSure] = useState<string | null>(null)
+  const [skin, setSkin] = useState<LegendId>(LEGENDS_BY_PRICE[0])
   useEffect(() => {
     if (!sure) return
     const t = setTimeout(() => setSure(null), 4000)
@@ -80,10 +82,12 @@ export function Store({ first }: { first: StoreTab }) {
           <p className="hint">Bought emotes show up with the others under the smile button, and stay yours for good.</p>
         </>
       ) : tab === 'skins' ? (
-        <section className="rack legends"><h3>Mizo legends</h3>
-          <ul>{LEGEND_IDS.map((id) => (
-            <li key={id}><button className="show" aria-label={`Try on ${LEGENDS[id].name}`} onClick={() => tryOn(legendKey(id))}><Figure look={LEGEND_LOOKS[id]} /><em>Try on</em></button><b>{LEGENDS[id].name}</b><small>{LEGENDS[id].tag}</small><small>{LEGENDS[id].about}</small><Buy k={legendKey(id)} /></li>
-          ))}</ul>
+        <section className="rack legends">
+          <SkinTabs label="Mizo legends" all={LEGENDS_BY_PRICE.map((id) => [id, LEGENDS[id].name] as const)} tab={skin} pick={setSkin} />
+          <div className="skin-page">
+            <button className="show" aria-label={`Try on ${LEGENDS[skin].name}`} onClick={() => tryOn(legendKey(skin))}><Figure key={skin} look={LEGEND_LOOKS[skin]} /><em>Try on</em></button>
+            <div><b>{LEGENDS[skin].name}</b><small>{LEGENDS[skin].tag}</small><p>{LEGENDS[skin].about}</p><SkinPowers id={skin} /><Buy k={legendKey(skin)} /></div>
+          </div>
           <p className="hint">Skins are yours for good. Wear them from Edit avatar, Skins.</p>
         </section>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to five pets can follow you at once. Bought pets glow, sparkle and do little tricks. More pets are won at the carnival games.</p></>

@@ -94,6 +94,13 @@ interface State {
   fly: boolean
   spells: boolean
   spellAt: number
+  /** The spell in hand, waiting for a tap on the player it is for. */
+  wand: SpellId | null
+  /** Khuavang's silence, while it lasts: where, until when (performance time), and whether you are in it. */
+  hush: { x: number; z: number; until: number } | null
+  inHush: boolean
+  /** Wearing the glowing mole Khuavang leaves on whoever speaks first. */
+  moles: Record<string, true>
   /** Players lying passed out, who can be saved. */
   passedOut: Record<string, true>
   unreadDm: number
@@ -251,7 +258,7 @@ const gender: Gender = loadLocal<Gender>('gender', 'female') === 'male' ? 'male'
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
+  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { invaders: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, stage: null, otbPaused: false, streamState: 'loading', needsTap: false,
   modal: null, phone: null, saving: null, drone: false, droneRec: false, droneTrack: null, droneList: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), mouseLook: loadLocal('mouseLook', true), mouseSpeed: loadLocal('mouseSpeed', 100), level, quality: level === 'auto' ? autoLevel() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],

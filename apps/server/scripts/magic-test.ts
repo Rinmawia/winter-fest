@@ -1,6 +1,6 @@
-/** Lalruanga's spells: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev. */
+/** Lalruanga's spells and the other legends' powers: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev. */
 import assert from 'node:assert/strict'
-import { LEGENDS, SPELL, legendKey, randomLook } from '@winter-fest/shared'
+import { LEGENDS, type LegendId, POWERS, SPELL, legendKey, randomLook } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -54,6 +54,63 @@ ok('nobody is enchanted twice in a row')
 a.send({ t: 'spell', as: 'bloom', p: [1, 0, 41] })
 assert.deepEqual((await b.wait('spell')).p, [1, 0, 41])
 ok('the ground blooms for everyone')
-for (const p of [a, b, c]) p.ws.close()
+
+// ---- The powers of the other skins ----
+
+const wear = async (p: TestPlayer, id: LegendId) => {
+  await admin({ action: 'coins', id: p.welcome.wallet, amount: LEGENDS[id].price })
+  p.send({ t: 'unlock', item: legendKey(id) })
+  await p.wait('owned', (m) => m.items.includes(legendKey(id)))
+  p.send({ t: 'look', name: p.name, look: { ...randomLook(), legend: id } })
+  await new Promise((r) => setTimeout(r, 300))
+}
+const noPower = (p: TestPlayer) => assert.rejects(p.wait('power', () => true, 500))
+// Clear of the magician, who used up the peace of the friend above
+const chief = new TestPlayer('Chief', [-20, 0, 40, 0, 0])
+const near = new TestPlayer('Near', [-18, 0, 40, 0, 0])
+const other = new TestPlayer('Other', [-20, 0, 43, 0, 0])
+await Promise.all([chief.ready, near.ready, other.ready])
+chief.send({ t: 'power' })
+await noPower(near)
+ok('without a skin there is no power')
+
+await wear(chief, 'lal')
+chief.send({ t: 'power' })
+const call = await near.wait('power')
+assert.deepEqual([call.as, call.by, [...call.ids].sort(), call.ms], ['lal', chief.id, [near.id, other.id].sort(), POWERS.lal!.ms])
+assert.ok(!call.ids.includes(c.id))
+await other.wait('power')
+ok('the chief calls those nearby, and nobody far away')
+
+chief.send({ t: 'power' })
+await chief.wait('spellNo', (m) => m.wait > POWERS.lal!.every - 5000)
+await noPower(other)
+ok('the chief has to wait before the next call')
+
+await wear(other, 'phung')
+other.send({ t: 'power' })
+const scare = await near.wait('power', (m) => m.as === 'phung')
+assert.ok(!scare.ids.includes(near.id) && scare.ids.includes(chief.id))
+ok('a roar holds the chief, but not someone who was just called')
+
+await wear(near, 'khuavang')
+near.send({ t: 'power' })
+assert.deepEqual((await chief.wait('power', (m) => m.as === 'khuavang')).ids, [])
+near.send({ t: 'chat', text: 'quiet please' })
+await assert.rejects(chief.wait('mole', () => true, 500))
+chief.send({ t: 'chat', text: 'what is this' })
+assert.equal((await near.wait('mole')).id, chief.id)
+await new Promise((r) => setTimeout(r, 1200))
+other.send({ t: 'chat', text: 'me too' })
+await assert.rejects(near.wait('mole', () => true, 600))
+ok('the first to break the silence gets the mark, and only the first')
+
+const hunter = new TestPlayer('Hunter', [-20, 0, 38, 0, 0])
+await hunter.ready
+await wear(hunter, 'vanapa')
+hunter.send({ t: 'power' })
+assert.ok((await near.wait('power', (m) => m.as === 'vanapa')).ids.length === 3)
+ok('the pasaltha pushes everyone round him, called before or not')
+for (const p of [a, b, c, chief, near, other, hunter]) p.ws.close()
 console.log('all good')
 process.exit(0)

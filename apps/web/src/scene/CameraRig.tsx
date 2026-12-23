@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, solidAt } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
@@ -107,7 +107,10 @@ export function CameraRig() {
       }
       return
     }
-    eye.set(me.pos.x, me.pos.y + 1.65, me.pos.z)
+    // Khuavang is tiny, so its camera comes down with it
+    const body = sizeOf(tallOf(get().players[me.id]?.look))
+    const small = body < 0.6 ? body / 0.6 : 1
+    eye.set(me.pos.x, me.pos.y + 1.65 * small, me.pos.z)
     aim.current += ((aiming() && !cam.photo ? 1 : 0) - aim.current) * (1 - Math.exp(-12 * dt))
     if (cam.photo) {
       if (cam.selfie) {
@@ -143,6 +146,7 @@ export function CameraRig() {
         else if (pose === 'carrier') Object.assign(selfieHold, { out: 2.3, side: 0.3, up: 2.45 })
         else if (pose === 'carried') Object.assign(selfieHold, { out: 1.95, side: 0.35, up: 1.35 })
         else if (pose === 'handL') Object.assign(selfieHold, { out: 2, side: 0.1 })
+        if (small < 1 && !pose) Object.assign(selfieHold, { out: selfieHold.out * small, side: selfieHold.side * small, up: selfieHold.up * small * 0.8 })
         const { out, side, up } = selfieHold
         camera.position.set(me.pos.x + sin * out - cos * side, me.pos.y + up + cam.pitch * 0.4, me.pos.z + cos * out + sin * side)
         const yaw = cam.yaw - TOE_IN
@@ -220,6 +224,15 @@ export function CameraRig() {
       const now = performance.now()
       camera.position.y += quake.k * 0.075 * Math.sin(now / 17)
       camera.rotateZ(quake.k * 0.006 * Math.sin(now / 23))
+    }
+    // A Phung landing or roaring: far bigger, from all sides, and slower to settle
+    if (quake.long > 0.02 && !calm.matches) {
+      const now = performance.now()
+      const k = quake.long
+      camera.position.y += k * (0.085 * Math.sin(now / 19) + 0.05 * Math.sin(now / 47))
+      camera.translateX(k * 0.06 * Math.sin(now / 29))
+      camera.rotateZ(k * 0.011 * Math.sin(now / 33))
+      camera.rotateX(k * 0.006 * Math.sin(now / 21))
     }
   }, -2)
   return null

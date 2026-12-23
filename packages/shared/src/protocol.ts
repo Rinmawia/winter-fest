@@ -2,7 +2,7 @@ import type { AvatarLook } from './avatar.ts'
 import type { Entry } from './crowd.ts'
 import type { PackId, ShopMode, TopUp } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
-import type { SpellId } from './legends.ts'
+import type { LegendId, SpellId } from './legends.ts'
 import type { ItemId, StockItem } from './items.ts'
 import type { StallInfo } from './stalls.ts'
 import type { Stage } from './stage.ts'
@@ -31,11 +31,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** Kneeling with the hands together, begging forgiveness ("Ka tih palh", "Min ngaidam rawh"). */
   sorry: 36,
   /** Lalruanga's, see legends.ts: flying, his three emotes (floating cross-legged, conjuring, blowing the horn) and casting a spell. */
-  fly: 37, float: 38, conjure: 39, horn: 40, cast: 41 } as const
+  fly: 37, float: 38, conjure: 39, horn: 40, cast: 41,
+  /** The other legends' powers: bowing to a chief, cowering from a roar, the roar, the chief's or the pasaltha's call, and hanging in the air under Lalruanga's spell. */
+  bow: 42, cower: 43, roar: 44, call: 45, lifted: 46 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.cast
+export const ANIM_MAX = Anim.lifted
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -193,6 +195,8 @@ export type ClientMsg =
   | { t: 'eat'; item: StockItem }
   /** Lalruanga turns the player `to` into something for a moment, or makes the ground bloom at `p`. See SPELL. */
   | { t: 'spell'; as: SpellId; to?: string; p?: [number, number, number] }
+  /** The power of the legend skin you wear, see POWERS. */
+  | { t: 'power' }
   /** Wake up a player who passed out from rice beer. */
   | { t: 'revive'; id: string }
   /** Set a fountain or a bomb down where you stand. */
@@ -337,7 +341,11 @@ export type ServerMsg =
   | { t: 'drunk'; id: string }
   /** A spell was cast by player `by`: on player `id`, or on the ground at `p`, for `ms`. */
   | { t: 'spell'; as: SpellId; by: string; id?: string; p?: [number, number, number]; ms: number }
-  /** Your own spell did not land, so it can be cast again after `wait` ms. */
+  /** Player `by` used the power of legend `as` at `p`. `ids` are those caught by it; for a chief's call, in their order round the ring, the first at angle `turn`. */
+  | { t: 'power'; as: LegendId; by: string; p: [number, number, number]; ids: string[]; turn: number; ms: number }
+  /** Someone broke Khuavang's silence and wears its mark now. */
+  | { t: 'mole'; id: string; ms: number }
+  /** Your own spell or power did not land, so it can be cast again after `wait` ms. */
   | { t: 'spellNo'; wait: number }
   /** Somebody passed out for `ms` (lying flat), or was saved or woke up (`ms` 0, `by` the saver). */
   | { t: 'passOut'; id: string; ms: number; by?: string }

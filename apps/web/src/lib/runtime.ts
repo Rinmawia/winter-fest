@@ -61,7 +61,7 @@ export interface Pose {
   outUntil?: number
 }
 /** The ground shaking under your own feet: how hard, dying away. CameraRig reads it. */
-export const quake = { k: 0 }
+export const quake = { k: 0, /** The same for something far heavier than a step, which rolls on for longer. */ long: 0 }
 export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link: null, grip: null, kick: 0, shot: 0, aim: 0, hit: 0, phone: 0, hidePhone: false, land: 0, reloadAt: 0, reloadUntil: 0 })
 
 export const ents = new Map<string, Ent>()

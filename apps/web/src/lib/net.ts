@@ -14,7 +14,7 @@ import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { rideWith, spun, won } from './fun.ts'
-import { gotSpell } from './magic.ts'
+import { gotMole, gotPower, gotSpell } from './magic.ts'
 import { adminHello, gotAdminAlert, gotBiz, useBiz } from './biz.ts'
 import { addLine, announce, dropItem, get, notify, reveal, set, toast, useStore } from './store.ts'
 
@@ -237,6 +237,8 @@ function handle(m: ServerMsg) {
     case 'planted':
       return planted(m)
     case 'spell': return gotSpell(m)
+    case 'power': return gotPower(m)
+    case 'mole': return gotMole(m)
     // It did not land, so the wait goes back to what the server says
     case 'spellNo': return set({ spellAt: performance.now() + m.wait })
     case 'passOut': {

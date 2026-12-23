@@ -1446,3 +1446,28 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
   .magic-dock.on-touch { right: auto; left: calc(14px + var(--l, 0px)); top: calc(64px + var(--t)); translate: none; flex-direction: row; }
   .on-touch .spells { right: auto; left: calc(100% + 10px); top: 0; translate: none; }
 }
+.power-name { position: absolute; right: calc(100% + 10px); top: 50%; translate: 0 -50%; font-size: 12px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 4px #000b; }
+.skin-tabs { margin-bottom: 10px; }
+.skin-card { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; background: var(--raise); }
+.skin-card p { margin: 0; display: grid; } .skin-card small { color: var(--dim); } .skin-card .skin-powers { grid-column: 1 / -1; }
+.skin-powers { list-style: none; margin: 0; padding: 0; display: grid !important; grid-template-columns: 1fr !important; gap: 5px; font-size: 13px; text-align: left; color: var(--dim); }
+.skin-powers li, .rack.legends .skin-powers li { display: flex; flex-direction: row; gap: 7px; align-items: flex-start; padding: 0; background: none; border: 0; min-width: 0; }
+.skin-powers svg { flex: none; margin-top: 2px; color: #8df0cf; }
+.skin-page { display: grid; grid-template-columns: minmax(150px, 240px) 1fr; gap: 18px; align-items: start; }
+.skin-page > div { display: grid; gap: 8px; justify-items: start; } .skin-page > div > b { font-size: 20px; } .skin-page small { color: var(--dim); } .skin-page p { margin: 0; font-size: 14px; } .skin-page .btn { margin-top: 6px; }
+@media (max-width: 480px) { .skin-page { grid-template-columns: 1fr; } .skin-page .show { max-width: 220px; justify-self: center; } }
+.wand-out canvas { cursor: none !important; }
+.wand-sight { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none !important; display: grid; place-items: center; transition: width .12s, height .12s; }
+.wand-sight i { position: absolute; width: 30%; height: 30%; max-width: 26px; max-height: 26px; border: 3px solid #ffffffd0; filter: drop-shadow(0 0 3px #000a); }
+.wand-sight i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 9px; } .wand-sight i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 9px; }
+.wand-sight i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 9px; } .wand-sight i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 9px; }
+.wand-sight[data-on='true'] i { border-color: #6ff5cf; filter: drop-shadow(0 0 6px #6ff5cf); }
+.wand-sight svg { filter: drop-shadow(0 1px 3px #000a); } .wand-sight[data-on='true'] svg { position: absolute; left: calc(100% + 6px); top: 0; }
+.wand-sight b { position: absolute; top: calc(100% + 8px); padding: 4px 12px; border-radius: 12px; background: #0c211ce0; border: 1px solid #6ff5cf88; font-size: 14px; white-space: nowrap; }
+.wand-tip { position: absolute; left: 50%; top: calc(134px + var(--t)); translate: -50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(var(--vw) - 24px); padding: 9px 10px 9px 14px; border-radius: 20px; background: var(--panel); border: 1px solid #6ff5cf88; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); zoom: var(--ui); }
+.wand-tip span { display: grid; min-width: 0; } .wand-tip small { color: var(--dim); } .wand-tip kbd { margin-left: 6px; }
+.hush { position: fixed; inset: 0; pointer-events: none !important; display: grid; justify-items: center; align-content: start; padding: calc(120px + var(--t)) 20px 0; background: radial-gradient(ellipse at center, #0000 38%, #8ff0d42e 74%, #d9fff14d 100%); animation: hush-in 1.4s ease-out; }
+.hush p { margin: 0; padding: 8px 20px; border-radius: 18px; background: #0a2a2580; display: grid; gap: 4px; text-align: center; text-shadow: 0 1px 10px #04211ccc, 0 0 3px #04211c; zoom: var(--ui); } .hush b { font-size: 24px; letter-spacing: .04em; color: #e9fff6; } .hush small { font-size: 14px; color: #dff7ee; }
+@keyframes hush-in { from { opacity: 0; } }
+@media (max-height: 520px) and (orientation: landscape) { .hush { padding-top: calc(60px + var(--t)); } .wand-tip { top: calc(14px + var(--t)); } }
+@media (max-width: 480px) { .skin-tabs { flex-wrap: nowrap; } .skin-tabs button { font-size: 13px; padding: 4px 5px; } }

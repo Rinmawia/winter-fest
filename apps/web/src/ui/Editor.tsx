@@ -1,4 +1,5 @@
-import { type AvatarLook, LEGENDS, LEGEND_IDS, legendKey, legendOf, nameOf, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, OUTFIT, READY_MADE, dressIn, priceOf, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, sanitizeLook, MALE_LOOK, unpaid, wearable } from '@winter-fest/shared'
+import { type AvatarLook, LEGENDS, LEGEND_IDS, LEGENDS_BY_PRICE, legendKey, legendOf, nameOf, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, OUTFIT, READY_MADE, dressIn, priceOf, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, sanitizeLook, MALE_LOOK, unpaid, wearable } from '@winter-fest/shared'
+import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
@@ -62,6 +63,7 @@ export function Editor() {
   const [restoringSkin, setRestoringSkin] = useState(false)
   const [part, setPart] = useState<Part>((start as Part) ?? 'face')
   const [naming, setNaming] = useState(false)
+  const [skinTab, setSkinTab] = useState<'mizo' | 'otb'>('mizo')
   const tab = TABS.find((t) => t.parts.some(([p]) => p === part))!
   const [picking, setPicking] = useState(false)
   // From the store, not from this render: the color picker reports a moment later
@@ -127,17 +129,25 @@ export function Editor() {
             {part === 'ready' && <ReadyMade look={look} owned={owned} put={put} />}
             {part === 'skins' && (
               <div className="skin-picker">
-                <h3 className="desk-h">Mizo legends</h3>
-                <p className="hint">A whole costume over your own look. Take it off and everything is as you left it.</p>
-                {legend && <button className="btn" onClick={() => { put({ legend: undefined }); blip('tap') }}>Take off {LEGENDS[legend].name}</button>}
-                <ul className="skin-grid legends">
-                  {LEGEND_IDS.map((id) => <li key={id}>
-                    <button className="show" aria-pressed={legend === id} aria-label={`Try on ${LEGENDS[id].name}`} onClick={() => { put({ legend: id }); blip('tap') }}><Figure look={LEGEND_LOOKS[id]} /></button>
-                    <b>{LEGENDS[id].name}</b>
-                    <em>{owned.includes(legendKey(id)) ? <><Icon n="check" size={13} />Yours</> : <><Icon n="coin" size={13} />{LEGENDS[id].price}</>}</em>
-                  </li>)}
-                </ul>
-                <h3 className="desk-h">OTB members</h3>
+                <SkinTabs label="Kinds of skins" all={[['mizo', 'Mizo legends'], ['otb', 'OTB members']]} tab={skinTab} pick={setSkinTab} />
+                {skinTab === 'mizo' && <>
+                  <p className="hint">A whole costume over your own look. Take it off and everything is as you left it.</p>
+                  {legend && (
+                    <div className="skin-card">
+                      <p><b>{LEGENDS[legend].name}</b><small>{LEGENDS[legend].tag}</small></p>
+                      <button className="btn" onClick={() => { put({ legend: undefined }); blip('tap') }}>Take off</button>
+                      <SkinPowers id={legend} />
+                    </div>
+                  )}
+                  <ul className="skin-grid legends">
+                    {LEGENDS_BY_PRICE.map((id) => <li key={id}>
+                      <button className="show" aria-pressed={legend === id} aria-label={`Try on ${LEGENDS[id].name}`} onClick={() => { put({ legend: id }); blip('tap') }}><Figure look={LEGEND_LOOKS[id]} /></button>
+                      <b>{LEGENDS[id].name}</b>
+                      <em>{owned.includes(legendKey(id)) ? <><Icon n="check" size={13} />Yours</> : <><Icon n="coin" size={13} />{LEGENDS[id].price}</>}</em>
+                    </li>)}
+                  </ul>
+                </>}
+                {skinTab === 'otb' && <>
                 <p className="hint">Become an OTB member. Your full avatar, including clothes and accessories, will change. Your current outfit is saved first and can be restored here.</p>
                 {skinBackup && <button className="btn" onClick={() => { put(skinBackup); setRestoringSkin(true); blip('tap') }}>Restore my saved outfit</button>}
                 <ul className="skin-grid">
@@ -155,6 +165,7 @@ export function Editor() {
                     </li>
                   })}
                 </ul>
+                </>}
               </div>
             )}
             {slot && COLORS[slot] && (now !== 'none' || slot === 'hair') && <Shades key={slot} list={COLORS[slot]} value={look.colors[slot] ?? COLORS[slot][0]} picking={picking} setPicking={setPicking} onPick={(c) => dye(slot, c)} />}
