@@ -22,11 +22,21 @@
   </head>
   <body>
     <div id="root">
-      <!-- Shown until the game loads, and to anyone reading without JavaScript -->
-      <main style="padding: 32px 24px; line-height: 1.6">
-        <h1>Winter Fest</h1>
-        <p>A live night concert you walk around in with friends, in your browser. Free to enter.</p>
-        <nav><a href="/about">About</a> <a href="/pricing">Pricing</a> <a href="/contact">Contact</a> <a href="/terms">Terms</a> <a href="/privacy">Privacy</a> <a href="/refunds">Refunds</a> <a href="/delivery">Delivery</a></nav>
+      <!-- Shown until the game loads, and to anyone reading without JavaScript. Styled with ui/Loading.tsx in styles.css -->
+      <main class="loading boot">
+        <div class="sky-back" aria-hidden="true"><i class="glow a"></i><i class="glow b"></i></div>
+        <div class="loading-box">
+          <h1><img src="/src/assets/winterfest.svg" alt="Winter Fest" /></h1>
+          <div class="load-lights" aria-hidden="true">
+            <svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 2Q50 38 100 2" /></svg>
+            <i style="--x: 0"></i><i style="--x: 0.0833"></i><i style="--x: 0.1667"></i><i style="--x: 0.25"></i><i style="--x: 0.3333"></i><i style="--x: 0.4167"></i><i style="--x: 0.5"></i><i style="--x: 0.5833"></i><i style="--x: 0.6667"></i><i style="--x: 0.75"></i><i style="--x: 0.8333"></i><i style="--x: 0.9167"></i><i style="--x: 1"></i>
+          </div>
+          <p>Opening the gates…</p>
+          <p class="load-tip">A live night concert you walk around in with friends, in your browser. Free to enter.</p>
+          <p class="load-tip load-slow">This is taking longer than usual. Check your connection, or open the page again.</p>
+          <noscript><p>The fest needs JavaScript. Turn it on in your browser to come in.</p></noscript>
+        </div>
+        <nav class="links"><a href="/about">About</a> <a href="/pricing">Pricing</a> <a href="/contact">Contact</a> <a href="/terms">Terms</a> <a href="/privacy">Privacy</a> <a href="/refunds">Refunds</a> <a href="/delivery">Delivery</a></nav>
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>

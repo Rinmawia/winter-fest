@@ -58,6 +58,8 @@ export interface Prompt { label: string; run: () => void; key: string; at?: [num
 
 interface State {
   phase: 'create' | 'play'
+  /** The loading screen is up, from the tap on Enter until the fest is ready (ui/Loading.tsx). */
+  loading: boolean
   /** The avatar editor is open, over the homepage or over the fest. */
   editing: boolean
   /** An admin is flying the free-roam drone (lib/drone.ts). */
@@ -260,7 +262,7 @@ const gender: Gender = loadLocal<Gender>('gender', 'female') === 'male' ? 'male'
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
+  phase: 'create', loading: false, editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { invaders: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, shows: [], stage: null, otbPaused: false, streamState: 'loading', needsTap: false,
   modal: null, phone: null, saving: null, drone: false, droneRec: false, droneTrack: null, droneList: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), mouseLook: loadLocal('mouseLook', true), mouseSpeed: loadLocal('mouseSpeed', 100), level, quality: level === 'auto' ? autoLevel() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
@@ -342,5 +344,5 @@ export function dropItem(item: ItemId) {
 /** True while the keyboard and joystick should not move the avatar. You can walk with the phone out. */
 export const uiBusy = () => {
   const s = get()
-  return s.modal !== null || s.editing || s.phase !== 'play' || s.phone === 'edit'
+  return s.modal !== null || s.editing || s.phase !== 'play' || s.loading || s.phone === 'edit'
 }

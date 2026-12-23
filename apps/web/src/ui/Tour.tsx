@@ -36,7 +36,7 @@ type Box = { x: number; y: number; w: number; h: number }
 export function Tour() {
   const touch = useStore((s) => s.touch)
   const online = useStore((s) => s.conn === 'online')
-  const busy = useStore((s) => s.modal !== null || s.reveals.length > 0)
+  const busy = useStore((s) => s.loading || s.modal !== null || s.reveals.length > 0)
   const [step, setStep] = useState<number | null>(null)
   const [box, setBox] = useState<Box | null>(null)
   const card = useRef<HTMLDivElement>(null)

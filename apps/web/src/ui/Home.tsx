@@ -44,7 +44,7 @@ export function Home() {
     // This tap is the user gesture that lets audio start, the stage stream's included
     startAudio()
     unlockStream(true)
-    set({ me, draft: me, phase: 'play', ...(wants && { phone: wants, wants: null }) })
+    set({ me, draft: me, phase: 'play', loading: true, ...(wants && { phone: wants, wants: null }) })
     connect()
   }
   return (
@@ -77,7 +77,7 @@ export function Home() {
 }
 
 /** Northern lights over the hills. */
-function Sky() {
+export function Sky() {
   return (
     <div className="sky-back" aria-hidden="true">
       <i className="glow a" /><i className="glow b" />

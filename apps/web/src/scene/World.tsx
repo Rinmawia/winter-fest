@@ -5,6 +5,7 @@ import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
 import { cam } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
+import { arrival, drewFrame } from '../lib/loading.ts'
 import { get, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
 import { Cull } from './Cull.tsx'
@@ -59,6 +60,13 @@ function Sky() {
       <directionalLight ref={moon} />
     </>
   )
+}
+
+/** Tells the loading screen how far the first picture is. Runs after RenderLoop has drawn. */
+function Arrival() {
+  useEffect(() => { arrival.built = true }, [])
+  useFrame(() => drewFrame(performance.now()), 2)
+  return null
 }
 
 /** Everything in the canvas. On its own, so a change of sharpness does not run through all of it. */
@@ -116,6 +124,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       {gfx.lite && <Cull fog={gfx.fog[1]} />}
       <AutoResolution max={gfx.dpr} setDpr={setDpr} />
       <RenderLoop />
+      <Arrival />
     </>
   )
 })
