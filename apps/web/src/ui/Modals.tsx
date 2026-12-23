@@ -88,13 +88,17 @@ function Sheet({ title, children, wide, huge }: { title: string; children: React
 }
 
 const CAT_DOING = { walk: 'is out on a stroll', groom: 'is busy grooming', sleep: 'is curled up asleep', sit: 'is sitting, watching the crowd' } as const
-/** One of the stray cats, from walking up to it. */
+/** One of the fest's cats, from walking up to it: its photo and story, and things to do with it. */
 function CatMenu({ i }: { i: number }) {
   const c = CATS[i]
   const doing = CAT_DOING[catNow[i].state]
   return (
     <>
-      <p>{c.name}, the {c.breed} cat, {doing}. Everyone at the fest looks after the strays.</p>
+      <div className="cat-bio">
+        <img src={c.pic} alt={`${c.name}, the ${c.breed} cat`} width={512} height={512} />
+        <div><b>{c.years}</b><small>{c.name} {doing}.</small></div>
+      </div>
+      <p className="cat-story">{c.bio.join('\n')}</p>
       <div className="menu">
         <button className="btn" onClick={() => { patCat(i); close(); toast(`${c.name} leans into your hand and purrs.`) }}>Pat {c.name}</button>
         <button className="btn" onClick={() => { feedCat(i); close(); toast(`${c.name} tucks into a bowl of fish.`) }}>Feed {c.name}</button>

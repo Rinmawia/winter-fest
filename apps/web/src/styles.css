@@ -1379,3 +1379,11 @@ li .pin-it:hover { opacity: 1; }
 .gun-dock .fill u { display: block; width: 100%; background: #f0c24b33; }
 .hud:has(.gun-dock) .touch-buttons { right: calc(92px + var(--r)); }
 .hud:has(.gun-dock) .arms-bar.pill { display: none; }
+
+/* A cat's card: its photo beside its years, its story under them, line breaks kept. */
+.cat-bio { display: flex; gap: 16px; align-items: center; }
+.cat-bio img { flex: none; width: 44%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 20px; }
+.cat-bio > div { display: grid; gap: 6px; min-width: 0; }
+.cat-bio b { font-size: 21px; font-weight: 650; line-height: 1.2; }
+.cat-bio small { font-size: 14px; opacity: .8; }
+.cat-story { white-space: pre-line; overflow-wrap: anywhere; }

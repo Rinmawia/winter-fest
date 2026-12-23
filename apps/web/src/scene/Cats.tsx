@@ -53,6 +53,8 @@ const Ear = primOf(new THREE.ConeGeometry(0.5, 1, 4, 1).rotateY(Math.PI / 4))
 type V3 = [number, number, number]
 type Coat = {
   body: string
+  /** The head, where it is not the body's colour. */
+  head?: string
   belly: string
   muzzle: string
   ears: string
@@ -83,11 +85,16 @@ const COATS: Coat[] = [
       { at: [0.045, 0.075, 0.01], s: [0.085, 0.08, 0.1], c: '#e08a3c', head: true }, { at: [-0.05, 0.08, 0.0], s: [0.075, 0.075, 0.09], c: '#2a2422', head: true },
     ],
   },
-  // Bawihtea: a fluffy Persian, white with a grey saddle and a grey plume of a tail
+  // Bawihtea: a fluffy Siberian-Persian, white with a black back, and a black mask split by a white blaze
   {
-    body: '#f5f5f3', belly: '#ffffff', muzzle: '#ffffff', ears: '#a7adb5', inner: '#efc0c6', nose: '#e8a0aa', eyes: '#e2a23c', fluff: 1.18, flat: true, whiskers: '#ffffff',
-    socks: ['#f5f5f3', '#f5f5f3', '#f5f5f3', '#f5f5f3'], tail: ['#a7adb5', '#9ca2aa', '#b4bac2'],
-    patches: [{ at: [0, 0.33, -0.08], s: [0.2, 0.12, 0.26], c: '#a7adb5' }, { at: [0, 0.095, -0.01], s: [0.1, 0.06, 0.09], c: '#b8bdc4', head: true }],
+    body: '#f7f4ec', head: '#24201f', belly: '#ffffff', muzzle: '#ffffff', ears: '#24201f', inner: '#b98f8c', nose: '#e8a0aa', eyes: '#e2a23c', fluff: 1.18, flat: true, whiskers: '#ffffff',
+    socks: ['#f7f4ec', '#f7f4ec', '#f7f4ec', '#f7f4ec'], tail: ['#24201f'],
+    patches: [
+      { at: [0, 0.31, -0.08], s: [0.21, 0.16, 0.3], c: '#24201f' }, { at: [0.05, 0.27, -0.13], s: [0.14, 0.17, 0.18], c: '#24201f' },
+      // The blaze up between the eyes, and the white under each cheek
+      { at: [0, 0.03, 0.036], s: [0.022, 0.095, 0.168], c: '#ffffff', head: true },
+      ...[-1, 1].map((k) => ({ at: [k * 0.04, -0.013, 0.058] as V3, s: [0.078, 0.055, 0.096] as V3, c: '#ffffff', head: true })),
+    ],
   },
   // Buanga: ginger tabby with a white chest and socks
   {
@@ -496,12 +503,12 @@ function Cat({ i }: { i: number }) {
             <group position={[0, HIP[1] + NECK[1], HIP[2] + NECK[2]]} ref={bind('neck')}>
               <group ref={bind('head')}>
                 <Bake k={`cat${i}head`}>
-                  <SoftBall s={[0.155 * f, 0.13 * f, 0.135 * f]} at={[0, 0.04, 0.03]} c={coat.body} />
+                  <SoftBall s={[0.155 * f, 0.13 * f, 0.135 * f]} at={[0, 0.04, 0.03]} c={coat.head ?? coat.body} />
                   {/* Round cheeks, and a muzzle of two whisker pads with a little chin */}
-                  {[-1, 1].map((k) => <SoftBall key={`ch${k}`} s={[0.075 * f, 0.07 * f, 0.08 * f]} at={[k * 0.04 * f, 0.005, 0.055]} c={coat.body} />)}
+                  {[-1, 1].map((k) => <SoftBall key={`ch${k}`} s={[0.075 * f, 0.07 * f, 0.08 * f]} at={[k * 0.04 * f, 0.005, 0.055]} c={coat.head ?? coat.body} />)}
                   {[-1, 1].map((k) => <SoftBall key={`mz${k}`} s={[0.042, 0.036, 0.04]} at={[k * 0.017, 0.0, 0.065 + 0.035 * face]} c={coat.muzzle} />)}
                   <SoftBall s={[0.036, 0.026, 0.036]} at={[0, -0.025, 0.06 + 0.03 * face]} c={coat.muzzle} />
-                  <SoftBall s={[0.045, 0.04, 0.07]} at={[0, 0.035, 0.06 + 0.02 * face]} c={coat.body} />
+                  <SoftBall s={[0.045, 0.04, 0.07]} at={[0, 0.035, 0.06 + 0.02 * face]} c={coat.head ?? coat.body} />
                   <Box s={[0.022, 0.014, 0.012]} at={[0, 0.016, 0.083 + 0.035 * face]} rotation-x={-0.3} c={coat.nose} />
                   {/* Whiskers, fanned out three a side */}
                   {[-1, 1].flatMap((k) => [-0.12, 0, 0.12].map((a) => (

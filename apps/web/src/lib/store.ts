@@ -44,7 +44,7 @@ export type Modal =
   | { k: 'outfit'; id: string }
   /** Everyone's photos on the photobooth wall, big enough to look at. */
   | { k: 'wall' }
-  /** One of the stray cats: pat it, feed it, or take a selfie holding it. */
+  /** One of the fest's cats: pat it, feed it, or take a selfie holding it. */
   | { k: 'cat'; i: number }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'emotes' | 'pets' | 'cafe'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music'

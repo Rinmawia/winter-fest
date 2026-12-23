@@ -1,8 +1,12 @@
+import bawihtea from '../assets/cats/bawihtea.jpg'
+import buanga from '../assets/cats/buanga.jpg'
+import coco from '../assets/cats/coco.jpg'
+import vana from '../assets/cats/vana.jpg'
 import { FEST, collide, hill, zoneAt } from '@winter-fest/shared'
 
 /**
- * The fest's four stray cats. Each roams the whole festival ground (the entrance plaza, the pit, the
- * photobooth, the market streets and the arcade) on a long route worked out from a fixed seed and run on
+ * The fest's four cats, all real ones, with their own photos and bios. Each roams the
+ * whole festival ground (the entrance plaza, the pit, the photobooth, the market streets and the arcade) on a long route worked out from a fixed seed and run on
  * the server's clock, so everyone sees the same cat in the same place doing the same thing: walking,
  * stopping to groom, or curled up asleep.
  */
@@ -10,6 +14,10 @@ export type CatState = 'walk' | 'groom' | 'sleep' | 'sit'
 export interface CatKind {
   name: string
   breed: string
+  /** The years it has been around, its photo, and its story, one string a line. */
+  years: string
+  pic: string
+  bio: string[]
   /** Walking speed, metres a second. */
   speed: number
   /** How likely each stop is grooming, sleeping or just sitting and looking about. */
@@ -22,10 +30,41 @@ export interface CatKind {
   voice: number
 }
 export const CATS: CatKind[] = [
-  { name: 'Coco', breed: 'calico', speed: 0.65, moods: [0.4, 0.3, 0.3], home: { x: -45, z: 25 }, size: 1, voice: 1.05 },
-  { name: 'Bawihtea', breed: 'white and grey Persian', speed: 0.5, moods: [0.35, 0.45, 0.2], home: { x: 18, z: 30 }, size: 1.15, voice: 0.9 },
-  { name: 'Buanga', breed: 'ginger', speed: 0.8, moods: [0.3, 0.2, 0.5], home: { x: -14, z: 66 }, size: 1.05, voice: 0.95 },
-  { name: 'Vana', breed: 'black', speed: 0.7, moods: [0.5, 0.25, 0.25], home: { x: 25, z: 64 }, size: 0.95, voice: 1.15 },
+  {
+    name: 'Coco', breed: 'calico', speed: 0.65, moods: [0.4, 0.3, 0.3], home: { x: -45, z: 25 }, size: 1, voice: 1.05,
+    years: '2017-Present', pic: coco,
+    bio: [
+      'Adopted by Varak (@varak.two) in 2017. Coco is a calico cat nula senior.',
+    ],
+  },
+  {
+    name: 'Bawihtea', breed: 'Siberian-Persian', speed: 0.5, moods: [0.35, 0.45, 0.2], home: { x: 18, z: 30 }, size: 1.15, voice: 0.9,
+    years: '2024-Present', pic: bawihtea,
+    bio: [
+      'Siberian-Persian Cat, Adopted by RiN.K and Stardust. People says he look like Batman. He might be a father next year.',
+    ],
+  },
+  {
+    name: 'Buanga', breed: 'ginger', speed: 0.8, moods: [0.3, 0.2, 0.5], home: { x: -14, z: 66 }, size: 1.05, voice: 0.95,
+    years: '2018-2020', pic: buanga,
+    bio: [
+      'First born of Puhi the Cat. Love’s to cuddle and draw attention.',
+      'He’s a mama boy and would feed on mama’s milk till 3rd generation of Puhi’s kittens. We still miss him everyday.',
+      '— RiN.K, Moyee Khiangte & 3Lclover.',
+    ],
+  },
+  {
+    name: 'Vana', breed: 'black', speed: 0.7, moods: [0.5, 0.25, 0.25], home: { x: 25, z: 64 }, size: 0.95, voice: 1.15,
+    years: '2020-2023', pic: vana,
+    bio: [
+      'Nickname: Vana/Bâk/Neupherha',
+      'Full name: Poison Ivy Vanrokhuma Night Fury Bat the Cat',
+      'Manner of death: Suspected to be killed.',
+      '',
+      'He liked friends but no other cat wanted to hang out with him 😆',
+      'He was a very good hunter. He brought home about twenty birds in his lifetime.',
+    ],
+  },
 ]
 
 function rng(seed: number) {
