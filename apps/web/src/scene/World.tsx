@@ -25,7 +25,7 @@ import { Stage } from './Stage.tsx'
 import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { Skyline } from './Skyline.tsx'
-import { PromptPin } from './PromptPin.tsx'
+import { PromptPin, StallTunes } from './PromptPin.tsx'
 import { setLite } from './prims.tsx'
 import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
@@ -137,6 +137,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Snow />
       <Proximity />
       <PromptPin />
+      <StallTunes />
       {gfx.lite && <Cull fog={gfx.fog[1]} />}
       <AutoResolution max={gfx.dpr} setDpr={setDpr} />
       <RenderLoop />

@@ -7,7 +7,7 @@ import {
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
-  MUSIC, type MusicState, youtubeId, notASong, SHOWS, type Show, showNow, showsNext, showClash,
+  MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -946,6 +946,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
           me.admin = true
           return this.sendTo(me.id, { t: 'adminAlert', ...this.waiting() })
         }
+        if (m.do === 'tune') return this.checkTune(me, m)
         return this.biz.onMessage(me, m)
       case 'bag': {
         const items = bagOf(m.items)
@@ -2053,6 +2054,23 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   dailyDue = (p: Player) => p.account !== null && !this.sql`SELECT 1 AS x FROM ledger WHERE kind = 'daily' AND ref = ${`${p.uid}:${indiaDay(Date.now())}`}`.length
 
   topups = (uid: string) => this.sql<{ id: string; coins: number; paise: number; ts: number; status: string }>`SELECT id, coins, paise, ts, status FROM topups WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10` as unknown as TopUp[]
+  /** Stall music: songs only, like song requests (Rin), and it has to be able to play outside YouTube. */
+  async checkTune(me: Player, m: Extract<BizAction, { do: 'tune' }>) {
+    const tell = (text: string) => this.sendTo(me.id, { t: 'notice', text })
+    if (!me.account) return
+    const raw = String(m.url ?? '').trim()
+    if (!raw) return this.biz.onMessage(me, m, '')
+    const vid = youtubeId(raw.slice(0, 300))
+    if (!vid) return tell('That does not look like a YouTube link. Copy it from the Share button on YouTube and paste it here.')
+    const info = await videoInfo(this.env, vid)
+    if (info === 'missing') return tell('YouTube has no video at that link.')
+    if (!info) return tell('Could not check that video with YouTube just now. Try again in a minute.')
+    if (!info.embeddable) return tell('The owner of that video does not let it play outside YouTube. Try another one.')
+    if (info.live) return tell('Live streams cannot play at a stall. Pick a video.')
+    const why = notASong({ id: vid, ...info })
+    if (why) return tell(why.replace('on the big screen', 'at a stall').replace('the big screen', 'a stall'))
+    return this.biz.onMessage(me, m, vid)
+  }
   /** To every tab of one wallet. */
   sendAll(uid: string, m: ServerMsg) {
     for (const p of this.players.values()) if (p.uid === uid) this.sendTo(p.id, m)

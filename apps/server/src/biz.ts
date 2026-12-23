@@ -54,6 +54,7 @@ export class Biz {
     // once it is known (claim()).
     const fresh = !sql.exec(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'stall_reqs'`).toArray().length
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_reqs (biz TEXT PRIMARY KEY, sub TEXT NOT NULL, uid TEXT NOT NULL, slot INTEGER NOT NULL, paid INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS stall_tunes (biz TEXT PRIMARY KEY, sub TEXT NOT NULL, video TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_decor (biz TEXT NOT NULL, sub TEXT NOT NULL, item TEXT NOT NULL, lit INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (biz, item))`)
     if (fresh) {
       sql.exec(`INSERT OR IGNORE INTO stall_reqs SELECT sub, sub, uid, slot, paid, ref, status, ts FROM stall_requests`)
@@ -116,6 +117,14 @@ export class Biz {
     }
     return out
   }
+  tunes(): Record<number, string> {
+    const out: Record<number, string> = {}
+    for (const t of this.h.sql<{ biz: string; sub: string; video: string }>`SELECT biz, sub, video FROM stall_tunes`) {
+      const n = this.stallOfBiz(t.biz, t.sub)
+      if (n !== null && t.video) out[n] = t.video
+    }
+    return out
+  }
   decor(): Record<number, DecorId[]> {
     const out: Record<number, DecorId[]> = {}
     for (const d of this.h.sql<{ biz: string; sub: string; item: string }>`SELECT biz, sub, item FROM stall_decor WHERE lit = 1`) {
@@ -153,7 +162,8 @@ export class Biz {
       seen.add(k)
       pastAds.push({ id: a.id, tier: a.tier as AdTier, text: a.text, until: a.until, shows: a.shows })
     }
-    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor, insights: n === null ? null : this.insights(biz), pastAds }
+    const tune = this.h.sql<{ video: string }>`SELECT video FROM stall_tunes WHERE biz = ${biz}`[0]?.video
+    return { biz: biz === sub ? null : biz, stall: n === null ? null : n + 1, request: this.request(sub, biz), decor, tune, insights: n === null ? null : this.insights(biz), pastAds }
   }
   /** The business behind stall `n` (counting from 0), the key its ads and insights are kept under. */
   bizOn = (n: number) => bizAt.get(n) ?? owners.get(n) ?? null
@@ -207,7 +217,7 @@ export class Biz {
 
   /** What a player gets on the way in. */
   welcome(uid: string, sub: string | null): Partial<BizState> {
-    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), ...this.apiTotals(), sponsor: this.sponsor(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
+    return { ads: this.ads(), decor: this.decor(), tunes: this.tunes(), stats: this.stats(), donation: this.donation(), ...this.apiTotals(), sponsor: this.sponsor(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
   }
   donations = (uid: string): DonationClaim[] => this.h.sql<{ id: string; rupees: number; ref: string; status: string; ts: number; anon: number }>`SELECT id, rupees, ref, status, ts, anon FROM donations WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10`.map((r) => ({ ...r, anon: r.anon === 1 })) as DonationClaim[]
 
@@ -263,14 +273,16 @@ export class Biz {
     this.live.at = 0
     const decor = this.decor()
     const ads = this.ads()
+    const tunes = this.tunes()
     // Ads count too: a stall that just went live brings back the ads its owner bought
-    const d = JSON.stringify([decor, ads])
+    const d = JSON.stringify([decor, ads, tunes])
     if (d === this.shown.decor) return
     this.shown.decor = d
-    this.h.all({ t: 'biz', decor, ads })
+    this.h.all({ t: 'biz', decor, ads, tunes })
   }
 
-  onMessage(me: Who, m: BizAction) {
+  /** `checked`: for 'tune', the video id the hub already checked with YouTube ('' for none). */
+  onMessage(me: Who, m: BizAction, checked?: string) {
     const tell = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
     const sub = me.account
     if (m.do === 'visit' || m.do === 'like' || m.do === 'view') {
@@ -374,6 +386,15 @@ export class Biz {
       this.h.book(me.uid, -tier.coins, 'ad', String(id))
       tell(from > now ? 'Booked. It starts when your current ad ends.' : 'Your ad is on.')
       this.h.all({ t: 'biz', ads: this.ads() })
+      return mine()
+    }
+    if (m.do === 'tune') {
+      if (checked === undefined) return
+      if (checked) this.h.sql`INSERT INTO stall_tunes (biz, sub, video, ts) VALUES (${biz}, ${sub}, ${checked}, ${Date.now()}) ON CONFLICT (biz) DO UPDATE SET video = excluded.video, ts = excluded.ts`
+      else this.h.sql`DELETE FROM stall_tunes WHERE biz = ${biz}`
+      tell(checked ? 'Your stall music is on. People hear it when they come close.' : 'Your stall music is off.')
+      this.shown.decor = ''
+      this.stallsChanged()
       return mine()
     }
     if (m.do === 'decor') {

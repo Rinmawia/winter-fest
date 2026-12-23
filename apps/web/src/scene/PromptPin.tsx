@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { me } from '../lib/runtime.ts'
 import { get } from '../lib/store.ts'
+import { stepStallMusic } from '../lib/stallMusic.ts'
 
 const v = new THREE.Vector3()
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
@@ -30,5 +31,17 @@ export function PromptPin() {
     const k = clamp(8 / Math.max(0.5, dist), 0.72, 1.1)
     el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%) scale(${k.toFixed(3)})`
   }, 1)
+  return null
+}
+
+/** Stall music follows you around the market, a few times a second. */
+export function StallTunes() {
+  let acc = 0
+  useFrame((_, dt) => {
+    acc += dt
+    if (acc < 0.25) return
+    acc = 0
+    stepStallMusic()
+  })
   return null
 }

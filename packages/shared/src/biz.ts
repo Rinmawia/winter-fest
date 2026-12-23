@@ -163,6 +163,8 @@ export interface BizState {
   ads: Ad[]
   /** Switched-on decorations of each booked stall, by stall index. */
   decor: Record<number, DecorId[]>
+  /** The YouTube video each booked stall plays for passers-by, by stall index. */
+  tunes?: Record<number, string>
   stats: FestStats | null
   donation: Donation
   /** Ice creams Api has sold, for everyone to see. */
@@ -178,6 +180,8 @@ export interface BizState {
   donations: DonationClaim[]
   /** About one of your businesses, `biz` (its id): an account can run several stalls. */
   mine: { biz: string | null; stall: number | null; request: StallRequest | null; decor: Record<string, boolean>; insights?: StallInsights | null
+    /** The YouTube video this business plays at its stall, if any. */
+    tune?: string
     /** Ads that ran their time, newest first (one per tier and line), so the owner can run one again. */
     pastAds?: { id: number; tier: AdTier; text: string; until: number; shows: number }[] } | null
   /** Likes on the stall you have open (counting from 0), and whether one of them is yours. */
@@ -205,6 +209,8 @@ export type BizAction =
   | { do: 'request'; slot: number; biz?: string }
   | { do: 'ad'; tier: AdTier; text: string; biz?: string }
   | { do: 'decor'; id: DecorId; on?: boolean; biz?: string }
+  /** Music for the stall: a YouTube link, or '' for none. The server checks it is a song. */
+  | { do: 'tune'; url: string; biz?: string }
   | { do: 'social'; kind: SocialKind }
   /** What the My stall app needs to know. */
   | { do: 'mine'; biz?: string }

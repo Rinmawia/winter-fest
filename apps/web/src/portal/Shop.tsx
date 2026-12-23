@@ -264,7 +264,7 @@ function StallTab({ b, slot, part }: { b: Business; slot?: number; part: 'Stall'
   if (!live) return part === 'Stall' ? <Request b={b} slot={slot} /> : <section className="card"><p>{part === 'Ads' ? 'Ads' : 'Analytics'} open once your stall is live. Ask for a stall in the Stall tab first.</p></section>
   if (part === 'Ads') return <Ads stall={live} biz={b.id} />
   if (part === 'Analytics') return <Insights stall={live} biz={b.id} />
-  return <><section className="card"><p>You are live at {slotText(live)}. Run ads in the Ads tab, and see who visits in Analytics.</p></section><Decorations biz={b.id} /></>
+  return <><section className="card"><p>You are live at {slotText(live)}. Run ads in the Ads tab, and see who visits in Analytics.</p></section><Tune biz={b.id} /><Decorations biz={b.id} /></>
 }
 
 const WEEKDAY = (offset: number) => new Date(Date.now() - offset * 86_400_000).toLocaleDateString([], { weekday: 'short', timeZone: 'Asia/Kolkata' })
@@ -391,6 +391,22 @@ function Ads({ stall, biz }: { stall: number; biz: string }) {
 }
 
 const NONE: Record<string, boolean> = {}
+/** Music for the stall (Rin, 2026-12-23): a song from YouTube, soft for people walking by and louder when they open the stall. */
+function Tune({ biz }: { biz: string }) {
+  const cur = useBiz((s) => s.mine?.tune) ?? ''
+  const [url, setUrl] = useState('')
+  return (
+    <section className="card">
+      <h2>Stall music</h2>
+      <p className="small">Paste a YouTube link to a song. People hear it softly when they walk past your stall, and louder when they open it. Songs only, like song requests.</p>
+      {cur && <p className="small">Playing now: <a href={`https://youtu.be/${cur}`} target="_blank" rel="noopener">youtu.be/{cur}</a></p>}
+      <label className="field"><span>YouTube link</span><input value={url} inputMode="url" placeholder="https://youtu.be/…" onChange={(e) => setUrl(e.target.value)} /></label>
+      <button className="btn primary" disabled={!url.trim()} onClick={() => { sendBiz({ do: 'tune', url: url.trim(), biz }); setUrl('') }}>{cur ? 'Play this instead' : 'Play this at my stall'}</button>
+      {cur && <button className="btn" onClick={() => sendBiz({ do: 'tune', url: '', biz })}>Turn the music off</button>}
+    </section>
+  )
+}
+
 function Decorations({ biz }: { biz: string }) {
   const owned = useBiz((s) => s.mine?.decor) ?? NONE
   const coins = useStore((s) => s.coins)

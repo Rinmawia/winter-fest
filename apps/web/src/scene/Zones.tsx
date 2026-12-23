@@ -12,6 +12,7 @@ import tlangmi from '../assets/tlangmi.svg'
 import logo from '../assets/winterfest.svg'
 import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
+import { keepers } from '../lib/stallMusic.ts'
 import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
@@ -291,12 +292,15 @@ export function Keeper({ n }: { n: number }) {
   const until = useRef(0)
   useFrame(() => {
     g.current.getWorldPosition(at)
+    const k = keepers.get(n)
+    if (k) { k.x = at.x; k.z = at.z } else keepers.set(n, { x: at.x, z: at.z })
     const d = Math.hypot(at.x - me.pos.x, at.z - me.pos.z)
     const now = performance.now()
     if (armed.current && d < CALL_NEAR) { armed.current = false; until.current = now + CALL_MS; setCalling(true) }
     else if (d > CALL_FAR) armed.current = true
     if (calling && now > until.current) setCalling(false)
   })
+  useEffect(() => () => { keepers.delete(n) }, [n])
   const top = 2.05 * sizeOf(tallOf(owner?.look ?? SHOW[n % SHOW.length])) + 0.14
   return (
     <group ref={g} position={[0, 0.12, STALL_HALF - 1.35]}>
