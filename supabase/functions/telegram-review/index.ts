@@ -9,6 +9,8 @@ type ReviewBody = {
   reviewerTelegramId?: number
 }
 
+/** What can be rented: market stalls 1 to 29, and 31 to 56 for the stores in Ramhlun North. 30 is the cafe. */
+const PLOTS = Array.from({ length: 56 }, (_, i) => i + 1).filter((n) => n !== 30)
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
@@ -37,7 +39,7 @@ Deno.serve(async (req) => {
     const { data: allocated, error: slotsError } = await db.from('businesses').select('stall').not('stall', 'is', null).neq('id', business.id)
     if (slotsError) return json({ error: 'Could not load available stalls.' }, 500)
     const taken = new Set((allocated ?? []).map((x) => x.stall))
-    const availableStalls = business.status === 'pending' ? Array.from({ length: 30 }, (_, i) => i + 1).filter((n) => !taken.has(n)) : []
+    const availableStalls = business.status === 'pending' ? PLOTS.filter((n) => !taken.has(n)) : []
     return json({ business, availableStalls })
   }
 
@@ -45,8 +47,8 @@ Deno.serve(async (req) => {
     return json({ error: 'Invalid review request.' }, 400)
   }
   if (body.status !== 'approved' && body.status !== 'rejected') return json({ error: 'Choose approve or reject.' }, 400)
-  if (body.status === 'approved' && (!Number.isInteger(body.stall) || Number(body.stall) < 1 || Number(body.stall) > 30)) {
-    return json({ error: 'Choose an available stall from 1 to 30.' }, 400)
+  if (body.status === 'approved' && !PLOTS.includes(Number(body.stall))) {
+    return json({ error: 'Choose an available stall or store.' }, 400)
   }
 
   const { data: current, error: readError } = await db.from('businesses').select('id, owner, name, status, stall').eq('id', body.businessId).maybeSingle()
@@ -57,14 +59,14 @@ Deno.serve(async (req) => {
   if (body.status === 'approved') {
     const { data: taken, error: slotError } = await db.from('businesses').select('id').eq('stall', body.stall).neq('id', current.id).maybeSingle()
     if (slotError) return json({ error: 'Could not check whether that stall is free.' }, 500)
-    if (taken) return json({ error: `Stall ${body.stall} has just been taken. Choose another available stall.` }, 409)
+    if (taken) return json({ error: `Number ${body.stall} has just been taken. Choose another available stall.` }, 409)
   }
   const { data: updated, error: updateError } = await db.from('businesses').update({
     status: body.status,
     stall: body.status === 'approved' ? body.stall : null,
     note: 'Reviewed via Telegram',
   }).eq('id', current.id).eq('status', 'pending').select('id, owner, name, status, stall').maybeSingle()
-  if (updateError) return json({ error: updateError.code === '23505' ? `Stall ${body.stall} has just been taken. Choose another available stall.` : 'The business profile could not be updated.' }, updateError.code === '23505' ? 409 : 500)
+  if (updateError) return json({ error: updateError.code === '23505' ? `Number ${body.stall} has just been taken. Choose another available stall.` : 'The business profile could not be updated.' }, updateError.code === '23505' ? 409 : 500)
   if (!updated) return json({ error: 'This profile was already reviewed.' }, 409)
 
   const { error: auditError } = await db.from('telegram_business_reviews').insert({
