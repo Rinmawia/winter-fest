@@ -35,6 +35,10 @@ export function unlock(key: string) {
   }
   send({ t: 'unlock', item: key })
 }
+/** Several at once. The server takes a few purchases together, then one every two seconds. */
+export function unlockAll(keys: string[]) {
+  keys.forEach((k, i) => (i < 4 ? unlock(k) : setTimeout(() => unlock(k), (i - 3) * 2100)))
+}
 export function buyFailed() {
   set({ buying: null })
   toast('Payment could not start. You were not charged. Try again in a minute.')

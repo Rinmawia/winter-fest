@@ -1,16 +1,14 @@
-import { type AvatarLook, ITEMS, LEGENDS, legendKey, type Slot, WARDROBE, nameOf, petKey, pieceKey, priceOf, unpaid, wearable } from '@winter-fest/shared'
+import { type AvatarLook, ITEMS, LEGENDS, OUTFIT, legendKey, type Slot, WARDROBE, nameOf, petKey, pieceKey, priceOf, unpaid, wearable } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { saveCharacter } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
-import { unlock } from '../lib/shop.ts'
+import { unlockAll } from '../lib/shop.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { ItemIcon } from './Icon.tsx'
 import { Model } from './Model.tsx'
 
-/** What counts as an outfit: clothes and accessories. Face, hair and body stay your own. */
-const OUTFIT: Slot[] = ['top', 'outer', 'bottom', 'legs', 'shoes', 'hat', 'glasses', 'neck', 'ears', 'bag', 'back']
-const SLOT_NAMES: Partial<Record<Slot, string>> = { top: 'Top', outer: 'Jacket', bottom: 'Bottom', legs: 'Legs', shoes: 'Shoes', hat: 'Hat', glasses: 'Glasses', neck: 'Neck', ears: 'Ears', bag: 'Bag', back: 'Back' }
+const SLOT_NAMES: Partial<Record<Slot, string>> = { top: 'Top', outer: 'Jacket', bottom: 'Bottom', legs: 'Legs', shoes: 'Shoes', hat: 'Hat', glasses: 'Glasses', neck: 'Neck', ears: 'Ears', bag: 'Bag', back: 'Back', hands: 'Hands' }
 const coins = (n: number) => `${n.toLocaleString('en-IN')} coins`
 
 /** Their clothes and colors on your face and body. */
@@ -65,8 +63,7 @@ export function OutfitView({ id }: { id: string }) {
   }
   const buyAll = () => {
     if (get().coins < total) { toast(`You need ${coins(total - get().coins)} more for all of it.`); return set({ modal: { k: 'coins' } }) }
-    // The server takes a few purchases at once, then one every two seconds
-    missing.forEach((k, i) => (i < 4 ? unlock(k) : setTimeout(() => unlock(k), (i - 3) * 2100)))
+    unlockAll(missing)
     setWaiting(missing)
   }
   const tag = (price: number, key: string) => (!price ? 'Free' : owned.includes(key) ? 'Yours' : coins(price))

@@ -1,23 +1,23 @@
-import { type AvatarLook, LEGENDS, LEGEND_IDS, legendKey, legendOf, nameOf, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, sanitizeLook, MALE_LOOK, unpaid, wearable } from '@winter-fest/shared'
-import { useEffect, useRef, useState } from 'react'
+import { type AvatarLook, LEGENDS, LEGEND_IDS, legendKey, legendOf, nameOf, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, OUTFIT, READY_MADE, dressIn, priceOf, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, sanitizeLook, MALE_LOOK, unpaid, wearable } from '@winter-fest/shared'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { saveOutfit } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
-import { unlock } from '../lib/shop.ts'
+import { unlock, unlockAll } from '../lib/shop.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { Face, Figure, Piece } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { Model } from './Model.tsx'
 import { CustomButton, Picker, ShadeBar, Shades, useSideways } from './Shades.tsx'
 
-type Part = Slot | 'skin' | 'shape' | 'size' | 'saved' | 'skins'
+type Part = Slot | 'skin' | 'shape' | 'size' | 'saved' | 'ready' | 'skins'
 const TABS: { name: string; parts: [Part, string][] }[] = [
   { name: 'Head', parts: [['face', 'Face'], ['hair', 'Hair'], ['beard', 'Beard'], ['eyes', 'Eye'], ['brows', 'Brows'], ['lips', 'Lips']] },
   { name: 'Body', parts: [['skin', 'Skin'], ['shape', 'Head shape'], ['size', 'Body and size']] },
   { name: 'Clothes', parts: [['top', 'Tops'], ['outer', 'Jackets'], ['bottom', 'Bottoms'], ['legs', 'Socks'], ['shoes', 'Shoes']] },
-  { name: 'Accessories', parts: [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['ears', 'Ears'], ['bag', 'Bags'], ['back', 'Back']] },
-  { name: 'Outfits', parts: [['saved', 'Saved looks']] },
+  { name: 'Accessories', parts: [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['ears', 'Ears'], ['hands', 'Hands'], ['bag', 'Bags'], ['back', 'Back']] },
+  { name: 'Outfits', parts: [['ready', 'Ready-made'], ['saved', 'Saved looks']] },
   { name: 'Skins', parts: [['skins', 'Skins']] },
 ]
 const SIZES: ['tall' | 'wide' | 'headSize' | 'feet', string, string[]][] = [
@@ -85,7 +85,7 @@ export function Editor() {
     set({ draft: me, editing: false, ...(inside && { me }) })
     if (inside) send({ t: 'look', name: me.name, look: me.look })
   }
-  const slot = part !== 'skin' && part !== 'shape' && part !== 'size' && part !== 'saved' && part !== 'skins' ? part : null
+  const slot = part !== 'skin' && part !== 'shape' && part !== 'size' && part !== 'saved' && part !== 'ready' && part !== 'skins' ? part : null
   const now = slot && look[slot]
   const piece = slot && now ? piecesOf(slot)[now] : null
   const buying = slot && now && piece?.price && !owned.includes(pieceKey(slot, now)) ? pieceKey(slot, now) : null
@@ -106,12 +106,12 @@ export function Editor() {
           <nav className="rail" aria-label={tab.name}>
             {tab.parts.map(([p, label]) => (
               <button key={p} aria-pressed={p === part} onClick={() => setPart(p)}>
-                <i>{p === 'saved' || p === 'skins' ? <Icon n="hanger" /> : p === 'skin' ? <b style={{ background: look.skin }} /> : p === 'shape' ? <Icon n="smile" /> : p === 'size' ? <Icon n="user" /> : look[p] === 'none' && p !== 'hair' ? <Icon n="hanger" size={18} /> : <Piece slot={p} id={look[p]} look={calm} />}</i>{label}
+                <i>{p === 'saved' || p === 'ready' || p === 'skins' ? <Icon n="hanger" /> : p === 'skin' ? <b style={{ background: look.skin }} /> : p === 'shape' ? <Icon n="smile" /> : p === 'size' ? <Icon n="user" /> : look[p] === 'none' && p !== 'hair' ? <Icon n="hanger" size={18} /> : <Piece slot={p} id={look[p]} look={calm} />}</i>{label}
               </button>
             ))}
           </nav>
           <div className="closet-list" ref={list}>
-            {legend && part !== 'skins' && part !== 'saved' && <p className="hint legend-on">{LEGENDS[legend].name} covers your own look. <button className="btn" onClick={() => put({ legend: undefined })}>Take off</button></p>}
+            {legend && part !== 'skins' && part !== 'saved' && part !== 'ready' && <p className="hint legend-on">{LEGENDS[legend].name} covers your own look. <button className="btn" onClick={() => put({ legend: undefined })}>Take off</button></p>}
             {part === 'skin' && picking && <ShadeBar><Picker value={look.skin} onPick={(c) => put({ skin: c })} close={() => setPicking(false)} /></ShadeBar>}
             {part === 'skin' && <div className="tiles plain">{SKINS.map((c, i) => <button key={c} aria-label={`Skin ${i + 1}`} aria-pressed={c === look.skin} onClick={() => put({ skin: c })}><b style={{ background: c }} /></button>)}<CustomButton list={SKINS} value={look.skin} picking={picking} setPicking={setPicking} /></div>}
             {part === 'shape' && <div className="tiles words">{HEADS.map((v) => <button key={v} aria-pressed={look.head === v} onClick={() => put({ head: v })}><i className={`head-${v}`} />{SHAPES[v]}</button>)}</div>}
@@ -124,6 +124,7 @@ export function Editor() {
               </div>
             )}
             {part === 'saved' && <Saved look={look} put={(l) => set({ draft: { name, look: l } })} />}
+            {part === 'ready' && <ReadyMade look={look} owned={owned} put={put} />}
             {part === 'skins' && (
               <div className="skin-picker">
                 <h3 className="desk-h">Mizo legends</h3>
@@ -182,6 +183,54 @@ export function Editor() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Whole outfits, tried on in one tap. Your face, hair and body stay as they are. */
+function ReadyMade({ look, owned, put }: { look: AvatarLook; owned: string[]; put: (l: AvatarLook) => void }) {
+  const inside = useStore((s) => s.phase === 'play')
+  const [buying, setBuying] = useState(false)
+  const [sure, setSure] = useState('')
+  // Drawn on the face and hair of now, so they are only made again when those change
+  const { skin, head, hair, face } = look
+  const sets = useMemo(() => READY_MADE.map((r) => ({ ...r, look: dressIn({ ...get().draft.look, tall: 10, wide: 10 }, r) })), [skin, head, hair, face])
+  const missing = unpaid({ ...look, legend: undefined }, owned)
+  const total = missing.reduce((n, k) => n + (priceOf(k) ?? 0), 0)
+  useEffect(() => { if (!missing.length) setBuying(false) }, [missing.length])
+  useEffect(() => {
+    if (!buying) return
+    const t = setTimeout(() => setBuying(false), 8000 + Math.max(0, missing.length - 4) * 2100)
+    return () => clearTimeout(t)
+  }, [buying])
+  const buyAll = () => {
+    if (get().coins < total) { toast(`You need ${(total - get().coins).toLocaleString('en-IN')} more coins for all of it.`); return }
+    // A second tap spends the coins, and only for the outfit that was asked about
+    if (sure !== missing.join()) return setSure(missing.join())
+    setSure('')
+    setBuying(true)
+    unlockAll(missing)
+  }
+  return (
+    <div className="skin-picker">
+      <p className="hint">Tap one to try it on. Your face, hair and body stay the same, and you can change any piece or color afterwards.</p>
+      <ul className="skin-grid legends">
+        {sets.map((r) => {
+          const on = OUTFIT.every((s) => look[s] === r.look[s])
+          const price = unpaid(r.look, owned).reduce((n, k) => n + (priceOf(k) ?? 0), 0)
+          return <li key={r.name}>
+            <button className="show" aria-pressed={on && !look.legend} aria-label={`Try on ${r.name}`} onClick={() => { put({ ...dressIn(look, r), legend: undefined }); blip('tap') }}><Figure look={r.look} /></button>
+            <b>{r.name}</b>
+            <em>{price ? <><Icon n="coin" size={13} />{price.toLocaleString('en-IN')}</> : 'Free to wear'}</em>
+          </li>
+        })}
+      </ul>
+      {missing.length > 0 && !look.legend && (
+        <div className="try">
+          <p><b>{missing.length === 1 ? nameOf(missing[0]) : `${missing.length} pieces to buy`}</b><small>{missing.length === 1 ? 'The only piece here that is not yours yet' : missing.map(nameOf).join(', ')}</small></p>
+          {inside ? <button className="btn primary" disabled={buying} onClick={buyAll}>{buying ? 'Buying…' : <><Icon n="coin" size={18} />{sure === missing.join() ? `Buy for ${total.toLocaleString('en-IN')}?` : total.toLocaleString('en-IN')}</>}</button> : <small>Buy them once you are inside</small>}
+        </div>
+      )}
     </div>
   )
 }

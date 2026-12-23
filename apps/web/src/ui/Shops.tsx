@@ -39,7 +39,7 @@ export function Daily() {
 const PAID = SLOTS.flatMap((slot) => Object.entries(piecesOf(slot)).filter(([, p]) => p.price).map(([id, p]) => ({ slot, id, key: pieceKey(slot, id), tag: p.tag, price: p.price! })))
 const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Jackets', slots: ['outer'] }, { name: 'Tops and bottoms', slots: ['top', 'bottom'] }, { name: 'Shoes and socks', slots: ['shoes', 'legs'] }, { name: 'Hats and hair', slots: ['hat', 'hair'] },
-  { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears'] }, { name: 'Face', slots: ['face', 'eyes'] },
+  { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears', 'hands'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
 const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i))
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
