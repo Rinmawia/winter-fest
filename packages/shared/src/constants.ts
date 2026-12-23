@@ -47,12 +47,13 @@ export const SUPER_IMG_MAX = 16_000
 export type TierId = (typeof SUPER_TIERS)[number]['id']
 
 /** What the drones fly when no super chat is booked. Everyone sees the same frame, driven by server time. */
-export type DroneFrame = { kind: 'text'; text: string; color: string } | { kind: 'shape'; shape: 'church' | 'tree' | 'snowflake' | 'hills' | 'guitar'; color: string }
+export type DroneFrame = { kind: 'text'; text: string; color: string } | { kind: 'sponsor'; color: string } | { kind: 'shape'; shape: 'church' | 'tree' | 'snowflake' | 'hills' | 'guitar'; color: string }
 export const DRONE_SEQUENCE: DroneFrame[] = [
-  { kind: 'text', text: AD_HEADLINE, color: '#fff6bd' },
-  { kind: 'text', text: AD_CONTACT, color: '#ffffff' },
+  // The main sponsor, or how to become it (Rin, 2026-12-23, instead of the stall rental lines)
+  { kind: 'sponsor', color: '#ffd166' },
   { kind: 'shape', shape: 'church', color: '#4f8dff' },
   { kind: 'shape', shape: 'snowflake', color: '#7fb8ff' },
+  { kind: 'sponsor', color: '#ffd166' },
   { kind: 'shape', shape: 'tree', color: '#4fe3a0' },
   { kind: 'shape', shape: 'guitar', color: '#ff7a5a' },
   { kind: 'shape', shape: 'hills', color: '#8a7bff' },

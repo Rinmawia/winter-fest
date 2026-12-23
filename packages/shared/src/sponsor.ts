@@ -2,8 +2,8 @@
  * The main sponsor (Rin, 2026-12-23): one name and logo, set by an admin, on banners beside the main
  * screen and across the fest. Without one the same banners invite somebody to become it.
  */
-import { HILL, GAME_BOOTHS, BOOTH_HALF, CAROUSEL, COASTER, FERRIS, hill } from './park.ts'
-import { ARCADE, DISCS, PHOTO, STAGE } from './world.ts'
+import { HILL, GAME_BOOTHS, BOOTH_HALF, CAROUSEL, COASTER, FERRIS, ZIP, hill } from './park.ts'
+import { ARCADE, DISCS, PHOTO, STAGE, WISH_BOARD } from './world.ts'
 
 export interface Sponsor {
   name: string
@@ -16,6 +16,10 @@ export const SPONSOR_NAME_MAX = 40
 /** As a data URL. */
 export const SPONSOR_LOGO_MAX = 500_000
 export const SPONSOR_FREE = 'Sponsor Winter Fest'
+/** Who to write to about it, on Instagram (Rin, 2026-12-23). */
+export const SPONSOR_CONTACT = '@tlangmi.co'
+/** What the drones say. */
+export const sponsorSky = (s: Sponsor | null) => (s ? `Sponsored by ${s.name}` : `Contact us for main sponsor ${SPONSOR_CONTACT}`)
 export const sponsorLogo = (s: Sponsor | null) => (s?.logo ? `/api/sponsor?v=${s.logo}` : null)
 /** What an admin sends. `logo` is a data URL, null takes the logo off, and leaving it out keeps the one there is. */
 export interface SponsorEdit { name: string; dark: boolean; logo?: string | null }
@@ -28,8 +32,8 @@ export interface Banner { x: number; y: number; z: number; w: number; ry: number
 
 /** Banners on their own posts, seen from both sides. They are solid, so none may stand on a path. */
 export const SPONSOR_STANDS: { x: number; z: number; ry: number; tall?: boolean }[] = [
-  // Across the walk where players arrive, either side of the photobooth
-  { x: 10, z: 63, ry: Math.PI }, { x: -33.4, z: 57.6, ry: 2.4 },
+  // Between the photobooth and the arcade, and in line with the wish board by the Christmas tree
+  { x: 10, z: 63, ry: Math.PI }, { x: WISH_BOARD.x + Math.cos(WISH_BOARD.ry) * 3.95, z: WISH_BOARD.z - Math.sin(WISH_BOARD.ry) * 3.95, ry: WISH_BOARD.ry },
   // The park: by the festival gate, the zip line, the open gym and the gazebo
   { x: -63.5, z: 59, ry: 1.9 }, { x: -82.2, z: 64.2, ry: 1 }, { x: -89.4, z: 37.4, ry: 1.2 }, { x: -94.6, z: 14.6, ry: 2.3 },
   // Through the gate to the carnival, and by the rides
@@ -53,6 +57,8 @@ export const SPONSOR_WALLS: Banner[] = [
   ...[-1, 1].map((s) => ({ x: (PHOTO.x0 + PHOTO.x1) / 2 + s * 5.2, y: 2.6, z: PHOTO.z1 - PHOTO.wall - 0.06, w: 4, ry: PI })),
   // Over the arcade, between its two signs
   { x: 22.1, y: 7.1, z: ARCADE.z0 - 0.2, w: 4.27, ry: PI },
+  // Giant ones down the zip line tower in the park, toward the festival and toward the carnival
+  ...[-1, 1].map((s) => ({ x: ZIP.x + s * (ZIP.half + 0.1), y: 16.8, z: ZIP.z, w: 6, ry: s * PI / 2, tall: true })),
   // On the counter of every carnival game
   ...GAME_BOOTHS.map((b) => ({ x: b.x, y: HILL + 0.5, z: b.z + BOOTH_HALF.z - 0.03, w: 2.3, ry: 0 })),
 ]

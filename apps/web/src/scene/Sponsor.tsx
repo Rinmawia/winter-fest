@@ -1,10 +1,10 @@
-import { BANNER_TALL, BANNER_WIDE, BUSINESS, type Banner, SPONSOR_FREE, SPONSOR_STANDS, SPONSOR_WALLS, STAND_W, type Sponsor, hill, sponsorLogo } from '@winter-fest/shared'
+import { BANNER_TALL, BANNER_WIDE, type Banner, SPONSOR_CONTACT, SPONSOR_FREE, SPONSOR_STANDS, SPONSOR_WALLS, STAND_W, type Sponsor, hill, sponsorLogo } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { useBiz } from '../lib/biz.ts'
 import { loadLogo } from './BizScene.tsx'
-import { Bake, Ball, Box, Cyl, GEO, fitText, makeCanvas } from './prims.tsx'
+import { Bake, Ball, Box, Cyl, FONT, GEO, fitText, makeCanvas } from './prims.tsx'
 
 const high = (b: Banner) => (b.tall ? b.w / BANNER_TALL : b.w * (1 / BANNER_WIDE))
 /** How far a board's face stands off its middle. */
@@ -30,6 +30,28 @@ function merged(tall: boolean) {
 }
 
 const GOLD = '#ffd166'
+/** The Instagram camera and the fest's name there, centred on x, y. */
+function contact(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  g.font = `700 ${size}px ${FONT}`
+  g.textBaseline = 'middle'
+  g.textAlign = 'left'
+  const gap = size * 0.3
+  const left = x - (size + gap + g.measureText(SPONSOR_CONTACT).width) / 2
+  g.fillText(SPONSOR_CONTACT, left + size + gap, y)
+  const mid = left + size / 2
+  const t = size * 0.1
+  g.strokeStyle = g.fillStyle
+  g.lineWidth = t
+  g.beginPath()
+  g.roundRect(left + t / 2, y - size / 2 + t / 2, size - t, size - t, size * 0.26)
+  g.stroke()
+  g.beginPath()
+  g.arc(mid, y, size * 0.21, 0, Math.PI * 2)
+  g.stroke()
+  g.beginPath()
+  g.arc(mid + size * 0.24, y - size * 0.24, size * 0.065, 0, Math.PI * 2)
+  g.fill()
+}
 function paint(g: CanvasRenderingContext2D, W: number, H: number, s: Sponsor | null, logo: HTMLImageElement | null) {
   const tall = H > W
   const bg = !s ? '#0f372e' : s.dark ? '#10141f' : '#ffffff'
@@ -45,7 +67,7 @@ function paint(g: CanvasRenderingContext2D, W: number, H: number, s: Sponsor | n
     fitText(g, SPONSOR_FREE, x, tall ? H * 0.38 : H * 0.36, W * 0.88, tall ? H * 0.5 : H * 0.44, tall ? 130 : 150, 900)
     g.fillStyle = '#ffffff'
     fitText(g, 'Your logo here', x, tall ? H * 0.74 : H * 0.68, W * 0.88, tall ? 120 : 64, tall ? 60 : 56, 700)
-    fitText(g, BUSINESS.email, x, tall ? H * 0.84 : H * 0.85, W * 0.88, 50, tall ? 38 : 44, 600)
+    contact(g, x, tall ? H * 0.85 : H * 0.85, tall ? 52 : 60)
     return
   }
   g.fillStyle = ink

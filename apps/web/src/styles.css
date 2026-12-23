@@ -854,6 +854,8 @@ input.cap::placeholder { color: #fffb; }
 /* Carnival games */
 .carnival { display: grid; gap: 12px; }
 .sponsor-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font-size: 14px; overflow-wrap: anywhere; }
+.sponsor-line a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.sponsor-line svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .sponsor-line img { height: 44px; max-width: 200px; object-fit: contain; padding: 5px 10px; border-radius: 10px; background: #fff; }
 .sponsor-line img.dark { background: #10141f; }
 .game-box { position: relative; width: 100%; aspect-ratio: 3 / 2; border-radius: 18px; overflow: hidden; background: #071410; }

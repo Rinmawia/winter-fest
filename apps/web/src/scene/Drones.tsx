@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS, droneSlot } from '@winter-fest/shared'
+import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS, droneSlot, sponsorLogo, sponsorSky } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useBiz } from '../lib/biz.ts'
@@ -25,7 +25,7 @@ const small = makeCanvas(96, 96, true)
 const srgbLinear = (v: number) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
 
 /** A picture in the sky: a super chat's own, or a business logo. Text goes beside it. */
-type Frame = DroneFrame | { kind: 'image'; img: HTMLImageElement; text: string; color: string }
+type Frame = Exclude<DroneFrame, { kind: 'sponsor' }> | { kind: 'image'; img: HTMLImageElement | HTMLCanvasElement; text: string; color: string }
 
 /** Writes text into a box of the canvas, as big as fits. Returns a dot spacing that keeps it readable. */
 function paint(text: string, x0: number, w: number) {
@@ -179,6 +179,37 @@ function pic(src: string): HTMLImageElement | null {
   return v === 'wait' ? null : v
 }
 
+/** A clear logo made for a white board would be dark on dark up there, so its dark parts are lit up. */
+const lifted = new WeakMap<HTMLImageElement, HTMLCanvasElement>()
+function skyLogo(img: HTMLImageElement): HTMLCanvasElement {
+  const old = lifted.get(img)
+  if (old) return old
+  const { canvas, g } = makeCanvas(CH, Math.max(1, Math.round((CH * img.height) / img.width)), true)
+  g.drawImage(img, 0, 0, canvas.width, canvas.height)
+  const d = g.getImageData(0, 0, canvas.width, canvas.height)
+  const px = d.data
+  let solid = 0
+  for (let i = 3; i < px.length; i += 4) if (px[i] > 250) solid++
+  // One with its own background is shown as it is
+  if (solid < (px.length / 4) * 0.97) {
+    for (let i = 0; i < px.length; i += 4) {
+      const l = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255
+      if (l < 0.5) for (let j = 0; j < 3; j++) px[i + j] += (255 - px[i + j]) * Math.min(1, (1 - l / 0.5) * 1.25)
+    }
+    g.putImageData(d, 0, 0)
+  }
+  lifted.set(img, canvas)
+  return canvas
+}
+function sponsorFrame(color: string): { key: string; frame: Frame } {
+  const s = useBiz.getState().sponsor
+  const url = sponsorLogo(s)
+  const img = url ? pic(url) : null
+  const text = sponsorSky(s)
+  if (img) return { key: `m${url}${text}`, frame: { kind: 'image', img: skyLogo(img), text, color } }
+  return { key: `m${text}`, frame: { kind: 'text', text, color } }
+}
+
 /** A paid super chat wins; otherwise the show loops, with pro ads in between. Same clock, same show for everyone. */
 export function currentFrame(now: number): { key: string; frame: Frame; voice?: { id: number; text: string } } {
   const sc = get().supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000)
@@ -193,7 +224,10 @@ export function currentFrame(now: number): { key: string; frame: Frame; voice?: 
   const pro = useBiz.getState().ads.filter((a) => a.tier === 'pro' && now >= a.from && now < a.until && AD_TIERS.some((t) => t.id === a.tier && t.drones))
     .map((a) => ({ a, s: stalls.find((x) => x.n === a.n) })).filter((x) => x.s)
   const slot = droneSlot(now, DRONE_FRAME_MS, DRONE_SEQUENCE.length, pro.length)
-  if ('show' in slot) return { key: `p${slot.show}`, frame: DRONE_SEQUENCE[slot.show] }
+  if ('show' in slot) {
+    const f = DRONE_SEQUENCE[slot.show]
+    return f.kind === 'sponsor' ? sponsorFrame(f.color) : { key: `p${slot.show}`, frame: f }
+  }
   const { a, s } = pro[slot.ad]
   const color = s!.color
   const text = a.text ? `${s!.name}. ${a.text}` : s!.name
