@@ -204,7 +204,7 @@ export class Biz {
 
   /** What a player gets on the way in. */
   welcome(uid: string, sub: string | null): Partial<BizState> {
-    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
+    return { ads: this.ads(), decor: this.decor(), stats: this.stats(), donation: this.donation(), apiSold: this.apiSold(), discord: this.discord(), claimed: this.claimed(uid), donations: this.donations(uid), mine: sub ? this.mine(sub) : null }
   }
   donations = (uid: string): DonationClaim[] => this.h.sql<{ id: string; rupees: number; ref: string; status: string; ts: number; anon: number }>`SELECT id, rupees, ref, status, ts, anon FROM donations WHERE uid = ${uid} ORDER BY ts DESC LIMIT 10`.map((r) => ({ ...r, anon: r.anon === 1 })) as DonationClaim[]
 
@@ -390,6 +390,7 @@ export class Biz {
     }
   }
 
+  apiSold = () => this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM ledger WHERE kind = 'api'`[0].n
   /** Api's ice cream, straight from the ledger. */
   apiSales(): ApiSales {
     const from = indiaDay(Date.now()) * 86_400_000 - 5.5 * 3_600_000

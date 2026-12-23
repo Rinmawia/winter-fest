@@ -17,6 +17,7 @@ const a = new TestPlayer('Sweet tooth', [0, 0, 56, 0, 0])
 const b = new TestPlayer('Broke', [0, 0, 56.5, 0, 0])
 await Promise.all([a.ready, b.ready])
 const before = await sales()
+assert.equal(b.welcome.biz?.apiSold, before.sold)
 await admin({ action: 'coins', id: a.welcome.wallet, amount: 2 * price })
 const start = (await a.wait('coins', (m) => m.coins >= 2 * price)).coins
 a.send({ t: 'buyStock', item: API.item })
@@ -25,7 +26,8 @@ assert.equal((await a.wait('coins', (m) => m.coins === start - price)).coins, st
 assert.match((await a.wait('notice', (m) => /go to Api/.test(m.text))).text, /500 coins go to Api/)
 a.send({ t: 'buyStock', item: API.item })
 await a.wait('stock', (m) => m.item === API.item && m.n === 2)
-ok('an ice cream costs 500 coins and says where they go')
+await b.wait('biz', (m) => m.apiSold === before.sold + 2)
+ok('an ice cream costs 500 coins and says where they go, and everyone sees the count go up')
 
 b.send({ t: 'buyStock', item: API.item })
 assert.match((await b.wait('notice', (m) => /more coins/.test(m.text))).text, /more coins/)

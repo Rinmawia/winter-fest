@@ -98,6 +98,8 @@ export const TREE_STATS = { x: -35.8, z: 68.6, ry: 0.6 * Math.PI }
 export const API = { x: -4.1, z: 52.8, ry: 0.1, item: 'apiIce', upi: 'lalrinawmiawmtei8@okaxis', payee: 'Lalrinawmi' } as const
 /** Written the way her own Google Pay code is, with a plain @. */
 export const apiLink = `upi://pay?pa=${API.upi}&pn=${encodeURIComponent(API.payee)}&cu=INR`
+/** Gel and snowballs never reach Api or her things (Rin, 2026-12-23): anything thrown at her is gone before it lands. */
+export const shieldsApi = (x: number, y: number, z: number) => y < 2.3 && x > API.x - 1.55 && x < API.x + 1.05 && z > API.z - 0.65 && z < API.z + 1.45
 /** What her ice cream has brought in, for the admin page. */
 export interface ApiSales {
   sold: number; coins: number; soldToday: number; coinsToday: number
@@ -161,6 +163,8 @@ export interface BizState {
   decor: Record<number, DecorId[]>
   stats: FestStats | null
   donation: Donation
+  /** Ice creams Api has sold, for everyone to see. */
+  apiSold: number
   discord: string
   /** The rest is about you. */
   claimed: SocialKind[]

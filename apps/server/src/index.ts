@@ -964,6 +964,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         // Api's sales are booked under their own kind, so the admin page can add up what is hers
         const hers = item === API.item
         this.book(me.uid, -STOCK[item].price, hers ? 'api' : 'item', `${me.uid}:${item}:${crypto.randomUUID()}`)
+        if (hers) this.all({ t: 'biz', apiSold: this.biz.apiSold() })
         if (hers) return this.sendTo(me.id, { t: 'notice', text: `Enjoy your ${ITEMS[item].name}! Your ${STOCK[item].price} coins go to Api. It is in your bag.` })
         return this.sendTo(me.id, { t: 'notice', text: `Got a ${name}.` })
       }

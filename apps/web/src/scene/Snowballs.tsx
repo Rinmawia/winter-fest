@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { BLASTERS, groundAt, solidAt } from '@winter-fest/shared'
+import { BLASTERS, groundAt, shieldsApi, solidAt } from '@winter-fest/shared'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { GEL_GRAVITY, foes, touches } from '../lib/actions.ts'
@@ -63,15 +63,19 @@ export function Snowballs() {
       const h = dt / steps
       let body: Ent | null = null
       let wall = now - b.born > 4000
-      for (let k = 0; k < steps && !body && !wall; k++) {
+      let gone = false
+      for (let k = 0; k < steps && !body && !wall && !gone; k++) {
         b.v.y -= (b.gel ? GEL_GRAVITY : 14) * h
         b.p.addScaledVector(b.v, h)
         if (b.from !== me.id && touches(b.p, me.pos)) body = me
         for (const e of ents.values()) if (e.id !== b.from && !blocked.includes(e.id) && touches(b.p, e.pos)) body = e
+        gone = !body && shieldsApi(b.p.x, b.p.y, b.p.z)
         wall = solidAt(b.p.x, b.p.y, b.p.z)
       }
-      if (!body && !wall) continue
+      if (!body && !wall && !gone) continue
       balls.splice(i, 1)
+      // No splat, no sound, no mark: Api just goes on scooping
+      if (gone) continue
       const c = tint(b)
       const away = b.v.clone().normalize().negate()
       burstAt(b.p.x, b.p.y, b.p.z, b.gel ? 0.09 : 0.14, b.gel ? 700 : 800, body ? 0.9 : 0.5)

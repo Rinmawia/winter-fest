@@ -1,5 +1,6 @@
 import { API, FIREWORK, ITEMS, STOCK, apiLink } from '@winter-fest/shared'
 import { blip } from '../lib/audio.ts'
+import { useBiz } from '../lib/biz.ts'
 import { send } from '../lib/net.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Qr } from './Biz.tsx'
@@ -10,10 +11,12 @@ export function ApiStand() {
   const n = useStore((s) => s.stock[API.item] ?? 0)
   const coins = useStore((s) => s.coins)
   const touch = useStore((s) => s.touch)
+  const sold = useBiz((s) => s.apiSold)
   const { price } = STOCK[API.item]
   return (
     <>
       <p>Api sits by the entrance with her buckets, scooping ice cream for everyone who comes in.</p>
+      <p className="api-sold" role="status">{sold ? <><b>{sold.toLocaleString('en-IN')}</b> ice {sold === 1 ? 'cream' : 'creams'} sold so far</> : 'No ice creams sold yet. Be the first!'}</p>
       <ul className="guns">
         <li>
           <ItemIcon item={API.item} size={52} />
