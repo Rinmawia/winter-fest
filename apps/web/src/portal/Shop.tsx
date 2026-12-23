@@ -4,7 +4,7 @@ import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { set, useStore } from '../lib/store.ts'
 import { Field, NewPassword, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
-import { type Business, type ProductRow, dropImage, imageUrl, sb, uploadImage, useSession } from './sb.ts'
+import { type Business, type ProductRow, copyImage, dropImage, imageUrl, sb, uploadImage, useSession } from './sb.ts'
 
 /** `slot` is a free stall the owner walked up to, counting from 1. */
 export default function Shop({ slot }: { slot?: number }) {
@@ -57,20 +57,31 @@ function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: nu
           <button type="button" aria-pressed={!biz} onClick={() => setPicked('new')}><b>+ Add a business</b><small>Another stall</small></button>
         </div>
       )}
-      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} uid={uid} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} />
+      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} mine={list} uid={uid} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} />
       {out}
     </>
   )
 }
 
-function OneBusiness({ biz, first, uid, email, slot, saved }: { biz: Business | null; first: boolean; uid: string; email: string; slot?: number; saved: (b: Business) => void }) {
+function OneBusiness({ biz, first, mine, uid, email, slot, saved }: { biz: Business | null; first: boolean; mine: Business[]; uid: string; email: string; slot?: number; saved: (b: Business) => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall' : 'Profile')
+  // A new business can start as a copy of one the owner already runs
+  const [fromId, setFromId] = useState('')
+  const from = mine.find((b) => b.id === fromId)
   return (
     <>
       {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={TABS} tab={tab} pick={setTab} /></>
         : <p>{first ? 'Tell us about your business. You can change all of this later.' : 'Add another business. It gets its own profile, products and stall, and is reviewed on its own.'}{slot ? ` Once you are registered, ask for stall ${slot} in the Stall tab.` : ''}</p>}
+      {!biz && mine.length > 0 && (
+        <label className="field"><span>Start from<i> a copy brings the profile, logo and products</i></span>
+          <select value={fromId} onChange={(e) => setFromId(e.target.value)}>
+            <option value="">A blank profile</option>
+            {mine.map((b) => <option key={b.id} value={b.id}>A copy of {b.name}</option>)}
+          </select>
+        </label>
+      )}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
-      <div hidden={biz !== null && tab !== 'Profile'}><Profile b={biz} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
+      <div hidden={biz !== null && tab !== 'Profile'}><Profile key={fromId} b={biz} from={from} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
       {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} phone={biz.phone} />}
       {biz && (tab === 'Stall' || tab === 'Ads' || tab === 'Analytics') && <StallTab b={biz} slot={slot} part={tab} />}
     </>
@@ -116,8 +127,10 @@ function useSquare(file: File | null) {
   return Math.abs(ratio - 1) > 0.04
 }
 
-function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; email: string; saved: (b: Business) => void }) {
-  const [color, setColor] = useState(b?.color ?? CLOTH_COLORS[0])
+function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Business; uid: string; email: string; saved: (b: Business) => void }) {
+  // A copy fills the form from another business; it is still saved as a new one
+  const d = b ?? from ?? null
+  const [color, setColor] = useState(d?.color ?? CLOTH_COLORS[0])
   const [logo, setLogo] = useState<File | null>(null)
   const [fit, setFit] = useState<'crop' | 'fit'>('fit')
   const odd = useSquare(logo)
@@ -131,7 +144,7 @@ function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; em
       const row = {
         name: v('name'), tagline: v('tagline'), about: v('about').replace(/\r\n/g, '\n'), color, phone: v('phone'), email: v('email'), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
         instagram: v('instagram').replace(/^.*instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''), contact_name: v('contact_name'), address: v('address'),
-        ...(logo && { logo_path: await uploadImage(uid, logo, 512, fit) }),
+        ...(logo ? { logo_path: await uploadImage(uid, logo, 512, fit) } : !b && from?.logo_path ? { logo_path: await copyImage(uid, from.logo_path) } : {}),
       }
       const q = b ? sb!.from('businesses').update(row).eq('id', b.id) : sb!.from('businesses').insert(row)
       const r = await q.select().single()
@@ -141,20 +154,34 @@ function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; em
       }
       if (logo && b) dropImage(b.logo_path)
       setLogo(null)
-      saved(r.data as Business)
-      return b ? 'Saved.' : 'Registered. We will review it soon.'
+      const made = r.data as Business
+      let copied = ''
+      if (!b && from) {
+        // Products come along too, each photo copied so either business can change its own
+        const ps = await sb!.from('products').select('*').eq('business', from.id).order('created_at')
+        let n = 0
+        for (const p of (ps.data ?? []) as ProductRow[]) {
+          const img = await copyImage(uid, p.image_path)
+          const one = await sb!.from('products').insert({ business: made.id, name: p.name, about: p.about, price_paise: p.price_paise, image_path: img, available: p.available, ...(p.cta_kind && { cta_kind: p.cta_kind, cta_label: p.cta_label, cta_url: p.cta_url }) })
+          if (one.error) dropImage(img)
+          else n++
+        }
+        copied = ` Copied ${n} of ${ps.data?.length ?? 0} products from ${from.name}.`
+      }
+      saved(made)
+      return b ? 'Saved.' : `Registered. We will review it soon.${copied}`
     })
   }
   return (
     <form className="card" onSubmit={submit}>
       <div className="two">
-        <Field label="Business name" name="name" defaultValue={b?.name} minLength={2} maxLength={40} required />
-        <Field label="Short line under your name" name="tagline" defaultValue={b?.tagline} maxLength={60} placeholder="Hot brews for cold nights" />
+        <Field label="Business name" name="name" defaultValue={d?.name} minLength={2} maxLength={40} required />
+        <Field label="Short line under your name" name="tagline" defaultValue={d?.tagline} maxLength={60} placeholder="Hot brews for cold nights" />
       </div>
-      <label className="field"><span>About<i> optional</i></span><textarea name="about" rows={4} maxLength={600} defaultValue={b?.about} /></label>
+      <label className="field"><span>About<i> optional</i></span><textarea name="about" rows={4} maxLength={600} defaultValue={d?.about} /></label>
       <div className="two">
         <div className="field">
-          <Picture label="Logo" path={b?.logo_path ?? null} file={logo} onPick={setLogo} hint="Square, 1:1, at least 512 by 512. It goes on your banner, ads and the drone show." />
+          <Picture label="Logo" path={d?.logo_path ?? null} file={logo} onPick={setLogo} hint="Square, 1:1, at least 512 by 512. It goes on your banner, ads and the drone show." />
           {odd && (
             <div className="note warn" role="status">
               <p>This logo is not square, so it would look stretched. How should it fit?</p>
@@ -169,15 +196,15 @@ function Profile({ b, uid, email, saved }: { b: Business | null; uid: string; em
       </div>
       <h3>Shown to players</h3>
       <div className="two">
-        <Field label="Phone" name="phone" type="tel" defaultValue={b?.phone} maxLength={20} pattern="[0-9+\(\) \-]*" title="Digits, spaces, + and - only" />
-        <Field label="Email" name="email" type="email" defaultValue={b?.email} maxLength={120} />
-        <Field label="Website" name="website" defaultValue={b?.website} maxLength={200} placeholder="example.com" />
-        <Field label="Instagram" name="instagram" defaultValue={b?.instagram} maxLength={80} placeholder="@yourshop" />
+        <Field label="Phone" name="phone" type="tel" defaultValue={d?.phone} maxLength={20} pattern="[0-9+\(\) \-]*" title="Digits, spaces, + and - only" />
+        <Field label="Email" name="email" type="email" defaultValue={d?.email} maxLength={120} />
+        <Field label="Website" name="website" defaultValue={d?.website} maxLength={200} placeholder="example.com" />
+        <Field label="Instagram" name="instagram" defaultValue={d?.instagram} maxLength={80} placeholder="@yourshop" />
       </div>
       <h3>Only for us</h3>
       <div className="two">
-        <Field label="Contact person" name="contact_name" defaultValue={b?.contact_name} maxLength={80} autoComplete="name" required />
-        <Field label="Address" name="address" defaultValue={b?.address} maxLength={200} autoComplete="street-address" />
+        <Field label="Contact person" name="contact_name" defaultValue={d?.contact_name} maxLength={80} autoComplete="name" required />
+        <Field label="Address" name="address" defaultValue={d?.address} maxLength={200} autoComplete="street-address" />
       </div>
       <p className="small">We also use your sign-in email, {email}, to reach you.</p>
       {note}

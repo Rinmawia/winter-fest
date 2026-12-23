@@ -70,4 +70,12 @@ export async function uploadImage(uid: string, file: File, max: number, square?:
   if (error) throw new Error(`The picture did not upload: ${error.message}`)
   return path
 }
+/** A copy of one of the owner's pictures under a new name, so the copy can be replaced or deleted on its own. Null if it could not be copied. */
+export async function copyImage(uid: string, path: string | null): Promise<string | null> {
+  if (!path) return null
+  const name = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  const to = `${uid}/${name}.jpg`
+  const { error } = await sb!.storage.from('business').copy(path, to)
+  return error ? null : to
+}
 export const dropImage = (path: string | null) => { if (path) void sb!.storage.from('business').remove([path]) }
