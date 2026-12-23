@@ -15,10 +15,23 @@ export type Level = Quality | 'auto'
 export const LEVELS = Object.keys(GFX) as Quality[]
 export const lower = (q: Quality): Quality => LEVELS[Math.max(0, LEVELS.indexOf(q) - 1)]
 
+/**
+ * Safari hides an iPhone's model, memory and graphics chip, but the screen gives the generation away.
+ * Sizes shared by several models count as the weakest of them, and a size not listed is a newer phone.
+ */
+function iphone(): Quality {
+  const w = Math.min(screen.width, screen.height)
+  // 3 or 4 GB of memory: the 11, 12, 13, SE and older. The 14, 16e and 17e look the same as the 12 from here
+  if ([320, 375, 390, 414].includes(w)) return 'low'
+  // 6 GB or more: the 12 and 13 Pro Max, 14 Plus, 14 Pro, 15 and 16
+  if ([393, 428, 430].includes(w)) return 'mid'
+  // 8 GB or more: the 16 Pro, 17, Air and 18 Pro
+  return 'high'
+}
+
 /** A first guess from what the browser tells about the device. The frame rate corrects it later, see AutoResolution. */
 export function detect(): Quality {
-  // Safari on iPhones closes and reloads a page that uses too much memory, which throws players out to the first page
-  if (/iphone|ipod/i.test(navigator.userAgent)) return 'low'
+  if (/iphone|ipod/i.test(navigator.userAgent)) return iphone()
   const nav = navigator as Navigator & { deviceMemory?: number }
   const cores = nav.hardwareConcurrency || 4
   const mem = nav.deviceMemory ?? 8

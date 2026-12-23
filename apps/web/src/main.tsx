@@ -2,6 +2,8 @@ import '@fontsource-variable/inter'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { wake } from './lib/account.ts'
+import { watchCrash } from './lib/crash.ts'
+import { useStore } from './lib/store.ts'
 import { watchViewport } from './lib/viewport.ts'
 import './styles.css'
 
@@ -27,6 +29,9 @@ if (vv) {
 }
 
 watchViewport()
+
+const noteLevel = watchCrash(() => { const s = useStore.getState(); return s.phase === 'play' ? s.quality : null })
+useStore.subscribe((s, was) => { if (s.phase !== was.phase || s.quality !== was.quality) noteLevel() })
 
 // No browser menus in the way: long-press and right-click menus, text selection, dragging pictures out,
 // and pinch zoom on iOS. Text boxes keep their own menus so copy and paste still work,

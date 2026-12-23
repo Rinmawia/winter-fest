@@ -6,7 +6,8 @@ import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { usePeople } from './people.tsx'
-import { GFX, LEVELS, type Level, detect } from '../lib/gfx.ts'
+import { autoLevel } from '../lib/crash.ts'
+import { GFX, LEVELS, type Level } from '../lib/gfx.ts'
 import { type PhoneApp, UI_SIZES, type UiSize, get, hueOf, isContact, set, setPopups, toast, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
@@ -514,7 +515,7 @@ function Settings() {
           <input type="range" min={20} max={300} step={10} value={mouseSpeed} onChange={(e) => { const v = Number(e.target.value); set({ mouseSpeed: v }); saveLocal('mouseSpeed', v) }} />
         </label>}
         <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui2', v) }} name={(v) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))} />
-        <Pick label="Graphics" tour="graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
+        <Pick label="Graphics" tour="graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? autoLevel() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
         <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Simple shapes and lighting, no haze, smaller pictures on signs, and fewer people in full detail.' : 'Auto picks this for you.'}</p>
         <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
         <button className="btn" onClick={() => { set({ phone: null }); startTour() }}><Icon n="eye" size={18} />Show the tour again</button>
