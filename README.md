@@ -74,7 +74,7 @@ Scenery and avatars are merged into few meshes by `<Bake>` in `apps/web/src/scen
 | Blocked words | `BLOCKED` in `packages/shared/src/censor.ts` |
 | Stage, stalls and zone positions | `packages/shared/src/world.ts` |
 
-The stage plays the channel's live stream. While it is offline the five latest videos take turns, in step for everyone. The server looks once a minute while people are here, by reading the channel's public pages, so there is no API key. An admin can play any other video and go back to the channel. Videos must allow embedding; if nothing can play, the stage shows a Winter Fest card.
+The stage plays the channel's live stream. While it is offline the five latest videos take turns, in step for everyone. The server looks once a minute while people are here, by reading the channel's public pages, so there is no API key. An admin can play any other video and go back to the channel. In Admin, Tools, Scheduled videos an admin can also give any public video a time: it takes the big screen then, song requests are off while it plays, and the side screens announce it. Videos must allow embedding; if nothing can play, the stage shows a Winter Fest card.
 
 ## Coins and payment
 

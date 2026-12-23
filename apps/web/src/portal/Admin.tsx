@@ -1,12 +1,13 @@
-import { type ApiSales, donationCoins, paiseFor, type MusicState, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { type ApiSales, donationCoins, paiseFor, type MusicState, type Show, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
+import { Shows } from './Shows.tsx'
 import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.ts'
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -167,6 +168,7 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
         <form className="line" onSubmit={(e) => { const text = line(e); if (text) act({ action: 'pin', text }, 'Pinned at the top of everyone\'s chat.') }}><input name="v" aria-label="Message to pin" maxLength={160} placeholder="Welcome! Live music starts at 7 PM" required /><button className="btn primary">{o.pin ? 'Replace' : 'Pin'}</button></form>
         <div className="row"><p>Public chat is {o.chatOff ? 'paused' : 'on'}.</p><button className="btn" onClick={() => act({ action: 'chat', on: o.chatOff })}>{o.chatOff ? 'Resume chat' : 'Pause chat'}</button></div>
       </section>
+      <Shows shows={o.shows} act={act} />
       <section className="card">
         <h2>Stage and sky</h2>
         <p>{o.stream ? `Playing a video you picked (${o.stream}).` : o.live ? 'Showing the Mark Events live stream.' : 'Mark Events is not live, so its latest videos are playing.'}</p>

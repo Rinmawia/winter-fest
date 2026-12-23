@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { CHANNEL, MAIN_SCREEN, STAGE, liveAt, stageNow, streamGain } from '@winter-fest/shared'
+import { CHANNEL, MAIN_SCREEN, STAGE, liveAt, showNow, stageNow, streamGain } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
@@ -36,9 +36,11 @@ otbTv.camera.layers.enable(FAR_LAYER)
 const otbMat = new THREE.MeshBasicMaterial({ map: otbTv.target.texture, toneMapped: false, fog: false })
 export function otbOnScreen(now = serverNow()) {
   const s = get()
-  return !s.otbPaused && !s.stage?.live && !s.stream && otbShow(now).live
+  return !s.otbPaused && !s.stage?.live && !s.stream && !showNow(s.shows, now, SHOW_EARLY) && otbShow(now).live
 }
 const SHOT = 4200
+/** A scheduled video is loaded this long before its time. */
+const SHOW_EARLY = 1500
 const at = new THREE.Vector3()
 /** Points the show's camera: a wide shot, then close-ups of each member in turn between sweeps, a side angle and one from above. */
 function aimOtb(now: number) {
@@ -359,19 +361,23 @@ async function refreshStill() {
   stillMat.needsUpdate = true
 }
 
-/** An admin's pick, else whatever the channel has on now. Checked every second, as recorded videos take turns. */
+/** A scheduled video, else an admin's pick, else a request, else whatever the channel has on now. Checked every second, as recorded videos take turns. */
 function useProgramme(broken: string[]) {
   const pick = useStore((s) => s.stream)
   const music = useStore((s) => s.music.now)
+  const shows = useStore((s) => s.shows)
   const stage = useStore((s) => s.stage)
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(t)
   }, [])
+  const t = serverNow()
+  // One that cannot be shown here leaves the screen to the regular show
+  const show = showNow(shows, t, SHOW_EARLY)
+  if (show && !broken.includes(show.vid)) return { id: show.vid, live: show.live, req: false, show: true, ...(!show.live && { from: show.at }) }
   // Picked by an admin or paid for by a player: the badge says Requested, not Live
   if (pick) return { id: pick, live: true, req: true }
-  const t = serverNow()
   if (music && t >= music.at - 1500 && t < music.until) return { id: music.vid, live: false, req: true, from: music.at }
   const now = stageNow(stage, t, broken)
   return now && { id: now.id, live: now.at === null, req: false }
@@ -389,7 +395,8 @@ export function MainScreen() {
   const id = on?.id ?? null
   const live = on?.live ?? true
   const req = on?.req ?? false
-  /** When a player's request started, so everyone is at the same point in it. */
+  const special = on !== null && 'show' in on
+  /** When a player's request or a scheduled video started, so everyone is at the same point in it. */
   const from = on && 'from' in on ? on.from : undefined
   const ref = useRef<THREE.Mesh>(null!)
 
@@ -405,7 +412,7 @@ export function MainScreen() {
   useEffect(() => {
     set({ streamState: 'loading', needsTap: false })
     // A live stream starts near the live edge, so people who join late do not watch from the start
-    const at = from !== undefined ? Math.max(0, Math.floor((serverNow() - from) / 1000)) || null : live ? (onAir ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
+    const at = from !== undefined ? Math.max(0, Math.floor((serverNow() - from) / 1000)) || null : live ? (get().stage?.live?.id === id ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
     let gone = false
     const fail = (why: unknown) => { if (gone) return; console.warn("Stream unavailable", id, why); set({ streamState: 'error' }) }
     /** 5 is a hiccup in YouTube's player, so try again, then rest the video for a minute. Other codes mean it cannot be shown here. */
@@ -528,13 +535,13 @@ export function MainScreen() {
       <mesh ref={ref} position={[0, MAIN_SCREEN.y, MAIN_SCREEN.z + 0.05]} material={holeMat} renderOrder={-10}>
         <planeGeometry args={[MAIN_SCREEN.w, MAIN_SCREEN.h]} />
       </mesh>
-      <ScreenBadge live={live} req={req} down={down} />
+      <ScreenBadge live={live} req={req} show={special} down={down} />
     </>
   )
 }
 
-/** A small strip across the top of the screen: red for the live stream, blue while recorded videos play, amber for a request. */
-function ScreenBadge({ live, req, down }: { live: boolean; req: boolean; down: boolean }) {
+/** A small strip across the top of the screen: red for the live stream, blue while recorded videos play, amber for a request, green for a scheduled video. */
+function ScreenBadge({ live, req, show, down }: { live: boolean; req: boolean; show: boolean; down: boolean }) {
   const cv = useMemo(() => makeCanvas(512, 104), [])
   useEffect(() => {
     const { g } = cv
@@ -543,7 +550,7 @@ function ScreenBadge({ live, req, down }: { live: boolean; req: boolean; down: b
     g.beginPath()
     g.roundRect(0, 0, 512, 104, 28)
     g.fill()
-    g.fillStyle = req ? '#ffb020' : live ? '#ff3b30' : '#3d8bff'
+    g.fillStyle = req ? '#ffb020' : live ? '#ff3b30' : show ? '#2fb58a' : '#3d8bff'
     g.beginPath()
     g.arc(64, 52, 26, 0, 7)
     g.fill()
@@ -551,9 +558,9 @@ function ScreenBadge({ live, req, down }: { live: boolean; req: boolean; down: b
     g.font = `800 54px ${FONT}`
     g.textAlign = 'left'
     g.textBaseline = 'middle'
-    g.fillText(req ? 'REQUESTED' : live ? 'LIVE NOW' : 'PLAYBACK', 110, 54, 380)
+    g.fillText(req ? 'REQUESTED' : live ? 'LIVE NOW' : show ? 'NOW SHOWING' : 'PLAYBACK', 110, 54, 380)
     cv.tex.needsUpdate = true
-  }, [cv, live, req])
+  }, [cv, live, req, show])
   useEffect(() => () => cv.tex.dispose(), [cv])
   return (
     <mesh visible={!down} position={[0, MAIN_SCREEN.y + MAIN_SCREEN.h / 2 - 0.75, MAIN_SCREEN.z + 0.12]}>

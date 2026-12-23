@@ -266,3 +266,18 @@ test('loadouts only keep what the wallet owns', async () => {
   assert.equal(magOf(BLASTERS.gelBlaster!, 3), 60)
   assert.ok(BLASTERS.gelFrost!.speed * 1.1 < 327, 'shot speeds must fit the int16 packing')
 })
+
+test('scheduled videos take their own time and never share it', async () => {
+  const { showClash, showNow, showsNext } = await import('../src/index.ts')
+  const show = (id: number, at: number, until: number) => ({ id, vid: 'x0000000000', title: '', at, until, live: false })
+  const list = [show(2, 5000, 6000), show(1, 1000, 2000)]
+  assert.equal(showNow(list, 999), null)
+  assert.equal(showNow(list, 999, 100)?.id, 1)
+  assert.equal(showNow(list, 1000)?.id, 1)
+  assert.equal(showNow(list, 2000), null)
+  assert.deepEqual(showsNext(list, 500).map((s) => s.id), [1, 2])
+  assert.deepEqual(showsNext(list, 1500).map((s) => s.id), [2])
+  assert.equal(showClash(list, 2000, 5000), null)
+  assert.equal(showClash(list, 1999, 3000)?.id, 1)
+  assert.equal(showClash(list, 500, 9000)?.id, 2)
+})

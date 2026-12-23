@@ -5,7 +5,7 @@ import type { GameId, TierId } from './constants.ts'
 import type { LegendId, SpellId } from './legends.ts'
 import type { ItemId, StockItem } from './items.ts'
 import type { StallInfo } from './stalls.ts'
-import type { Stage } from './stage.ts'
+import type { Show, Stage } from './stage.ts'
 import type { War } from './war.ts'
 import type { BizClientMsg, BizMsg, BizState } from './biz.ts'
 import type { CarnivalGame } from './park.ts'
@@ -239,7 +239,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; pin?: Pinned | null }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** The pinned chat message changed, or null when an admin took it down. */
@@ -315,6 +315,8 @@ export type ServerMsg =
   /** The music requests: what plays now and what waits. */
   | ({ t: 'music' } & MusicState)
   | { t: 'stage'; stage: Stage }
+  /** Videos an admin scheduled for the main screen, the one on now included. */
+  | { t: 'shows'; shows: Show[] }
   | { t: 'stalls'; stalls: StallInfo[]; stallOwners?: Record<number, StallOwner> }
   /** A moderator sent you out. */
   | { t: 'removed'; banned: boolean; afk?: boolean }

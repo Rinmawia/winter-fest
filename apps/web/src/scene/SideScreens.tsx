@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_CONTACT, AD_HEADLINE, type Ad, camAd, screenAd, type Donation, SIDE_SCREEN, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
+import { AD_CONTACT, AD_HEADLINE, type Ad, camAd, screenAd, type Donation, SIDE_SCREEN, type Show, showNow, showsNext, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { serverNow } from '../lib/runtime.ts'
@@ -9,7 +9,7 @@ import { drawLogo, loadLogo } from './BizScene.tsx'
 import { currentShot, feed } from './feed.ts'
 import { FONT, fitText, makeCanvas } from './prims.tsx'
 
-type Slot = 'cam' | 'super' | 'ad' | 'charity'
+type Slot = 'cam' | 'super' | 'ad' | 'charity' | 'show'
 /** The house card on the ad screen takes turns with the charity drive's numbers, ten seconds each. */
 const CHARITY_MS = 10_000
 /** Pictures that finished loading, for ads and super chats. The card is drawn again once one arrives. */
@@ -29,6 +29,26 @@ function adNow(now: number, cam: boolean): { ad: Ad; s: StallInfo } | null {
   if (!ads.length) return null
   const i = cam ? camAd(now, ads.length) : screenAd(now, ads.length)
   return i === null ? null : ads[i]
+}
+/** Only what is close enough to plan for, and this many of them at most. */
+const SHOW_AHEAD_MS = 24 * 60 * 60_000
+const SHOW_CARDS = 3
+/**
+ * The scheduled video to tell people about, if it is this screen's turn: the one on now, else the next few
+ * one after another. The camera screen gives it twelve seconds a minute; the ad screen shares it with the
+ * house card and the charity drive, never with a paid ad.
+ */
+function showCard(now: number, cam: boolean): Show | null {
+  const shows = get().shows
+  if (!shows.length || (cam ? now % 60_000 < 30_000 || now % 60_000 >= 42_000 : Math.floor(now / CHARITY_MS) % 3 !== 2)) return null
+  const next = showsNext(shows, now).filter((s) => s.at - now < SHOW_AHEAD_MS).slice(0, SHOW_CARDS)
+  return showNow(shows, now) ?? next[Math.floor(now / (cam ? 60_000 : CHARITY_MS * 3)) % (next.length || 1)] ?? null
+}
+/** The start in the player's own time, like "Today, 8:00 PM". */
+function startsAt(at: number, now: number) {
+  const day = (t: number) => new Date(t).setHours(0, 0, 0, 0)
+  const days = Math.round((day(at) - day(now)) / 86_400_000)
+  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : new Date(at).toLocaleDateString('en-IN', { weekday: 'long' })}, ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()}`
 }
 const W = 960
 const H = 540
@@ -60,7 +80,8 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
     const sc = own === 'ad' ? (get().supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000) ?? null) : null
     const paid = sc ? null : adNow(now, own === 'cam')
     const donation = useBiz.getState().donation
-    const slot: Slot = sc ? 'super' : paid ? 'ad' : own === 'ad' && donation.goal > 0 && Math.floor(now / CHARITY_MS) % 2 === 1 ? 'charity' : own
+    const show = sc || paid ? null : showCard(now, own === 'cam')
+    const slot: Slot = sc ? 'super' : paid ? 'ad' : show ? 'show' : own === 'ad' && donation.goal > 0 && Math.floor(now / CHARITY_MS) % 2 === 1 ? 'charity' : own
     live[side] = slot === 'cam'
     feed.on = Boolean(live[1] || live[-1])
     inView[side] = slot === 'cam' && facing(camera, group.current.position)
@@ -68,11 +89,13 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
     cam.current.visible = slot === 'cam'
     // The card is redrawn only when its content changes
     const who = slot === 'cam' ? currentShot().name : ''
-    const pic = slot === 'super' ? want(sc?.img) : slot === 'ad' ? want(paid?.s.logo) : null
-    const k = slot === 'charity' ? `charity${donation.raised}|${donation.goal}|${donation.donors}|${donation.cause}` : slot === 'cam' ? `cam${who}` : slot === 'super' ? `super${sc?.id ?? 0}${pic ? 'i' : ''}` : paid ? `ad${paid.ad.id}${paid.s.name}${pic ? 'i' : ''}` : 'ad'
+    const pic = slot === 'super' ? want(sc?.img) : slot === 'ad' ? want(paid?.s.logo) : show ? want(`https://i.ytimg.com/vi/${show.vid}/hqdefault.jpg`) : null
+    const time = show && (now >= show.at ? '' : startsAt(show.at, now))
+    const k = show ? `show${show.id}${time}${pic ? 'i' : ''}` : slot === 'charity' ? `charity${donation.raised}|${donation.goal}|${donation.donors}|${donation.cause}` : slot === 'cam' ? `cam${who}` : slot === 'super' ? `super${sc?.id ?? 0}${pic ? 'i' : ''}` : paid ? `ad${paid.ad.id}${paid.s.name}${pic ? 'i' : ''}` : 'ad'
     if (k === drawn.current) return
     drawn.current = k
-    if (slot === 'charity') drawCharity(cv.g, donation)
+    if (show) drawShow(cv.g, show, time ?? '', pic)
+    else if (slot === 'charity') drawCharity(cv.g, donation)
     else if (paid && slot === 'ad') drawAd(cv.g, paid.ad, paid.s, pic)
     else draw(cv.g, slot, who, sc, pic)
     cv.tex.needsUpdate = true
@@ -90,6 +113,27 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
       </mesh>
     </group>
   )
+}
+
+/** A scheduled video: its picture, its name, and when it starts. `time` is empty while it is on. */
+function drawShow(g: CanvasRenderingContext2D, s: Show, time: string, pic: HTMLImageElement | null) {
+  g.fillStyle = '#10243a'
+  g.fillRect(0, 0, W, H)
+  g.fillStyle = time ? '#ffb84d' : '#2fb58a'
+  g.fillRect(0, 0, W, 78)
+  g.fillStyle = '#0f1d2b'
+  fitText(g, time ? 'Coming up on the big screen' : 'Now on the big screen', W / 2, 40, W - 60, 60, 46, 800)
+  g.fillStyle = '#07131e'
+  g.fillRect(36, 122, 440, 248)
+  // YouTube's cover is 4:3 with black bars, so only its middle is used
+  if (pic) {
+    const h = (pic.naturalWidth * 9) / 16
+    g.drawImage(pic, 0, Math.max(0, (pic.naturalHeight - h) / 2), pic.naturalWidth, Math.min(h, pic.naturalHeight), 36, 122, 440, 248)
+  }
+  g.fillStyle = '#ffffff'
+  fitText(g, s.title || 'A special video', 712, 246, 420, 248, 60, 800)
+  g.fillStyle = time ? '#ffb84d' : '#eef4f7'
+  fitText(g, time || 'Look up at the main stage', W / 2, 456, W - 80, 100, 76, 900)
 }
 
 /** The charity drive: how much is raised, a progress bar, and where the booth is. */

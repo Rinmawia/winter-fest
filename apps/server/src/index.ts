@@ -7,7 +7,7 @@ import {
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
-  MUSIC, type MusicState, youtubeId, notASong,
+  MUSIC, type MusicState, youtubeId, notASong, SHOWS, type Show, showNow, showsNext, showClash,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -178,6 +178,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   shownOwners = '{}'
   /** What the YouTube channel has on. Kept in kv, so the first visitor after a restart has a picture too. */
   stage: Stage | null = null
+  /** Videos an admin scheduled, soonest first. */
+  shows: Show[] = []
   stageAt = 0
   liveSeen = 0
   adminOk = new Map<string, number>()
@@ -237,6 +239,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.shownStalls = JSON.stringify(this.stalls())
     this.shownOwners = JSON.stringify(this.stallOwners())
     this.stage = JSON.parse(this.kv('stage') ?? 'null') as Stage | null
+    this.shows = JSON.parse(this.kv('shows') ?? '[]') as Show[]
     this.promoAt = Number(this.kv('festPromoAt')) || Date.now()
     this.promoIndex = Number(this.kv('festPromoIndex')) || 0
   }
@@ -505,6 +508,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepBlast()
     this.stepFireworks()
     this.stepFestPromo()
+    this.stepShows()
     this.stepMusic()
     this.crews.tick()
     this.biz.tick()
@@ -520,6 +524,51 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.moved.clear()
     this.shots = []
     for (const c of this.shards.values()) c.send(frame)
+  }
+
+  showsAt = 0
+  /** Keeps the schedule and tells everyone. */
+  setShows(list: Show[]) {
+    this.shows = list.sort((a, b) => a.at - b.at)
+    this.put('shows', JSON.stringify(this.shows))
+    this.all({ t: 'shows', shows: this.shows })
+  }
+  /** Once a second: says when a scheduled video starts, and forgets the ones that are over. Players switch by the clock. */
+  stepShows() {
+    const now = Date.now()
+    if (now - this.showsAt < 1000) return
+    this.showsAt = now
+    if (this.shows.some((s) => s.until <= now)) this.setShows(this.shows.filter((s) => s.until > now))
+    const on = showNow(this.shows, now)
+    if (!on || this.kv('showTold') === String(on.id)) return
+    this.put('showTold', String(on.id))
+    this.all({ t: 'announce', kind: 'fest', text: `Now on the big screen: ${on.title || 'a special video'}. Song requests are back when it ends.` })
+  }
+  /** An admin gives a video a time. Returns why not, or null once it is in. */
+  async addShow(url: string, at: number, mins: number): Promise<string | null> {
+    const vid = youtubeId(url)
+    if (!vid) return 'That does not look like a YouTube link. Copy it from the Share button on YouTube.'
+    if (!Number.isFinite(at) || at < Date.now() - 2 * 60_000) return 'Pick a time that has not passed yet.'
+    if (at > Date.now() + SHOWS.aheadMs) return 'Pick a time in the next 60 days.'
+    if (mins && !(mins >= 1 && mins <= SHOWS.maxMins)) return `The length must be between 1 and ${SHOWS.maxMins} minutes.`
+    const info = await videoInfo(this.env, vid)
+    if (info === 'missing') return 'YouTube has no public video at that link.'
+    if (!info) return 'Could not check that video with YouTube just now. Try again in a minute.'
+    if (!info.embeddable) return 'The owner of that video does not let it play outside YouTube.'
+    if (info.adult) return 'YouTube does not play age-restricted videos on other sites.'
+    // A set length cuts a video short; it never runs past its own end
+    const set = Math.round(mins * 60)
+    const secs = info.live || !info.secs ? set : Math.min(info.secs, set || Infinity)
+    if (!secs) return info.live ? 'That is a live stream, so say how many minutes it should stay on.' : 'YouTube did not say how long that video is, so fill in how many minutes it should play.'
+    const from = Math.max(at, Date.now() + SHOWS.leadMs)
+    const until = from + secs * 1000
+    if (this.shows.length >= SHOWS.max) return `There are already ${SHOWS.max} videos scheduled.`
+    const clash = showClash(this.shows, from, until)
+    if (clash) return `That overlaps with "${clash.title || clash.vid}". Pick another time, or a shorter length.`
+    const id = (Number(this.kv('showId')) || 0) + 1
+    this.put('showId', String(id))
+    this.setShows([...this.shows, { id, vid, title: cleanAndCensor(info.title, 80), at: from, until, live: info.live }])
+    return null
   }
 
   musicAt = 0
@@ -539,12 +588,20 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!force && now - this.musicAt < 1000) return
     this.musicAt = now
     const on = this.sql<{ id: number; at: number; secs: number }>`SELECT id, at, secs FROM music WHERE status = 'playing' LIMIT 1`[0]
+    const show = showNow(this.shows, now)
+    if (on && show && now < on.at + on.secs * 1000) {
+      // Cut off by a scheduled video: it was paid for, so it plays again from the top afterwards
+      this.sql`UPDATE music SET status = 'queued', at = 0 WHERE id = ${on.id}`
+      return this.all({ t: 'music', ...this.musicState() })
+    }
     if (on && now < on.at + on.secs * 1000) {
       if (force) this.all({ t: 'music', ...this.musicState() })
       return
     }
     if (on) this.sql`UPDATE music SET status = 'done' WHERE id = ${on.id}`
-    const next = this.kv('stream') || this.stage?.live ? undefined : this.sql<{ id: number; name: string; title: string }>`SELECT id, name, title FROM music WHERE status = 'queued' ORDER BY id LIMIT 1`[0]
+    const first = this.kv('stream') || this.stage?.live || show ? undefined : this.sql<{ id: number; name: string; title: string; secs: number }>`SELECT id, name, title, secs FROM music WHERE status = 'queued' ORDER BY id LIMIT 1`[0]
+    // One that would run into a scheduled video waits until after it
+    const next = first && now + MUSIC.leadMs + first.secs * 1000 <= (showsNext(this.shows, now)[0]?.at ?? Infinity) ? first : undefined
     if (next) {
       this.sql`UPDATE music SET status = 'playing', at = ${now + MUSIC.leadMs} WHERE id = ${next.id}`
       this.all({ t: 'announce', kind: 'music', text: `Now on the big screen: ${next.title || 'a music request'}, requested by ${next.name}.` })
@@ -557,6 +614,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const vid = youtubeId(url)
     // Rin's call: no requests while the channel is live on the stage
     if (this.stage?.live) return tell('Requests are closed while the stage is live. Try again after the show.')
+    // Rin's call: none while a scheduled video plays either
+    const closed = () => showNow(this.shows, Date.now()) !== null
+    const shut = 'Song requests are off while a scheduled video is playing. Try again when it ends.'
+    if (closed()) return tell(shut)
     if (!vid) return tell('That does not look like a YouTube link. Copy it from the Share button on YouTube and paste it here.')
     if (this.coins(me.uid) < MUSIC.price) return tell(`A request is ${MUSIC.price.toLocaleString('en-IN')} coins. Top up first.`)
     const count = (rows: { n: number }[]) => rows[0]?.n ?? 0
@@ -571,6 +632,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!info) return tell('Could not check that video with YouTube just now. Try again in a minute.')
     const why = notASong({ id: vid, ...info })
     if (why) return tell(why)
+    // One may have started while YouTube was answering
+    if (closed()) return tell(shut)
     const title = cleanAndCensor(info.title, 80)
     const row = this.sql<{ id: number }>`INSERT INTO music (uid, name, vid, title, secs, status, ts) VALUES (${me.uid}, ${me.name}, ${vid}, ${title}, ${info.secs || MUSIC.guessSecs}, 'queued', ${Date.now()}) RETURNING id`[0]
     if (!this.book(me.uid, -MUSIC.price, 'music', `music:${row.id}`)) {
@@ -1389,7 +1452,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
-      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), pin: this.pinned(),
+      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.sendTo(me.id, { t: 'rich', list: JSON.parse(this.rich.json) as [string, number][] })
@@ -2250,7 +2313,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return {
       found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true',
       shards: new Set(people.map((p) => p.at)).size,
-      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, music: this.musicState(), live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null, pin: this.pinned(),
+      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, music: this.musicState(), shows: this.shows, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null, pin: this.pinned(),
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
       players: found.slice(0, 100).map((p) => ({ id: p.id, name: p.name, muted: p.muted, wallet: walletId(p.uid), coins: this.coins(p.uid) })),
       bans: this.sql<{ uid: string; kind: string; name: string; ts: number }>`SELECT uid, kind, name, ts FROM bans ORDER BY ts DESC LIMIT 200`.map(({ uid, ...b }) => ({ ...b, wallet: walletId(uid) })),
@@ -2291,7 +2354,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       })
     }
     if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
-    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean; donation?: Partial<Donation> }
+    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean; mins?: number; donation?: Partial<Donation> }
     const mine = this.biz.admin(body)
     if (mine) return mine
     const id = Number(body.id)
@@ -2341,6 +2404,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const raw = String(body.id ?? '').trim()
         const v = raw ? (youtubeId(raw) ?? '') : ''
         if (raw && !v) return Response.json({ ok: false, error: 'use a YouTube link or an 11 character video id' }, { status: 400 })
+        // Picking something to play now ends the scheduled video that is on
+        const on = showNow(this.shows, Date.now(), SHOWS.leadMs)
+        if (v && on) this.setShows(this.shows.filter((s) => s !== on))
         this.put('stream', v)
         this.all({ t: 'stream', id: v || null })
         return done
@@ -2351,6 +2417,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.all({ t: 'otb', paused })
         return done
       }
+      case 'showAdd': {
+        // id is a YouTube link, amount the start in ms, mins how long (needed for live streams)
+        const why = await this.addShow(String(body.id ?? '').slice(0, 300), Number(body.amount), Number(body.mins) || 0)
+        return why ? no(why) : done
+      }
+      case 'showRemove':
+        // Also stops the one that is on
+        if (!this.shows.some((s) => s.id === id)) return no('that video is no longer on the schedule')
+        this.setShows(this.shows.filter((s) => s.id !== id))
+        return done
       case 'musicSkip':
         // Ends the request on the screen now. The coins are not given back.
         this.sql`UPDATE music SET status = 'skipped' WHERE status = 'playing'`

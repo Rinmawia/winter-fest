@@ -7,6 +7,7 @@
 .work .cols { display: grid; gap: 12px; } .work .bare { display: grid; gap: 12px; border: 0; padding: 0; min-width: 0; }
 .work .inner { display: grid; gap: 12px; width: 100%; padding-bottom: 12px; border-bottom: 1px solid #f6f5f52e; }
 .work .two { display: grid; gap: 12px; }
+.work .two > * { min-width: 0; }
 .work .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .work .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .work .acts .btn { flex: 1 1 auto; padding: 8px 12px; min-height: 44px; }
 .work .line { display: flex; gap: 8px; width: 100%; } .work .line input { flex: 1; min-width: 0; }

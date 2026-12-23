@@ -25,3 +25,22 @@ export function liveAt(stage: Stage | null, now: number): number | null {
   if (!stage?.live) return null
   return Math.max(0, Math.floor((now - stage.live.at) / 1000))
 }
+
+/** Videos an admin gave a time on the main screen. */
+export const SHOWS = {
+  /** How many can wait at once, and how far ahead. */
+  max: 50, aheadMs: 60 * 24 * 60 * 60_000,
+  /** The longest an admin can ask for when setting the length by hand, in minutes. */
+  maxMins: 12 * 60,
+  /** The gap before one that was asked for right away starts, so every screen loads it together. */
+  leadMs: 3000,
+} as const
+/** `at` and `until` are server times. `live` is a stream on YouTube, which has no part to start from. */
+export interface Show { id: number; vid: string; title: string; at: number; until: number; live: boolean }
+
+/** The scheduled video on now, if any. `early` opens it a little before its time, so players can load. */
+export const showNow = (shows: readonly Show[], now: number, early = 0): Show | null => shows.find((s) => now >= s.at - early && now < s.until) ?? null
+/** The ones still to come, soonest first. */
+export const showsNext = (shows: readonly Show[], now: number): Show[] => shows.filter((s) => s.at > now).sort((a, b) => a.at - b.at)
+/** The first one that would share screen time with this one. */
+export const showClash = (shows: readonly Show[], at: number, until: number): Show | null => shows.find((s) => at < s.until && until > s.at) ?? null
