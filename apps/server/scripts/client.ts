@@ -66,7 +66,7 @@ export class TestPlayer {
       }
       const timer = setTimeout(() => {
         this.handlers = this.handlers.filter((h) => h !== take)
-        reject(new Error(`${this.name}: no "${t}" within ${ms}ms`))
+        reject(new Error(`${this.name}: no "${t}" within ${ms}ms. Heard: ${JSON.stringify(this.log.filter((m) => m.t === 'notice').slice(-3))}`))
       }, ms)
       if (!take()) this.handlers.push(take)
     })

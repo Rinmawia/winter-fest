@@ -1,0 +1,140 @@
+import { type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
+import { blip } from './audio.ts'
+import { ents, me, ride } from './runtime.ts'
+import { collect, dropItem, get, nextKey, set, toast } from './store.ts'
+
+/** How long a new request stays on a rider's screen. It waits in the app after that. */
+export const OFFER_MS = 25_000
+const DONE_MS = 25_000
+
+/** You are the rider of a job right now. */
+export const working = (s = get()) => s.job?.role === 'rider'
+/** Somebody sits behind you on your scooter. */
+export const hasPassenger = (s = get()) => s.links.some((l) => l.kind === 'ride' && l.leader === s.myId)
+/** You sit behind a rider. */
+export const isPassenger = (s = get()) => s.links.some((l) => l.kind === 'ride' && l.follower === s.myId)
+/** Riders ride there and passengers sit still: says so, and is true, when a teleport is out of the question. */
+export function mustRide() {
+  if (isPassenger()) toast('You are on the scooter. Get off first, in Taxi & food on your phone.')
+  else if (working()) toast('No teleporting on a job. Follow the arrow, or give the job up in the Hnaruak app.')
+  else return false
+  return true
+}
+
+// ---- What the server says ----
+
+export function gotRider(card: Extract<ServerMsg, { t: 'rider' }>['card']) {
+  const was = get().rider
+  set({ rider: card, ...(!card.duty && { jobs: [], jobAsks: [] }) })
+  keepBike()
+  if (card.signed && !was.signed) blip('good')
+}
+/** The scooter and its helmet belong to the job: in the bag of everybody who signed up, and of nobody else. */
+export function keepBike() {
+  const { rider, items } = get()
+  if (rider.signed) collect(WORK_ITEM)
+  else if (items.includes(WORK_ITEM)) { if (get().hold === WORK_ITEM) ride.on = false; dropItem(WORK_ITEM) }
+}
+export function gotOffers(jobs: JobOffer[]) {
+  const s = get()
+  const known = new Set(s.jobs.map((j) => j.id))
+  const fresh = jobs.filter((j) => !known.has(j.id))
+  if (fresh.length) blip('ping')
+  const open = new Set(jobs.map((j) => j.id))
+  set({ jobs, jobAsks: [...s.jobAsks.filter((a) => open.has(a.id)), ...fresh.map((j) => ({ id: j.id, until: Date.now() + OFFER_MS }))].slice(-3) })
+}
+export function gotJob(job: MyJob | null) {
+  const was = get().job
+  set({ job, ...(job && { jobAsks: [], jobDone: null }) })
+  if (!job) { guide.way = null; guide.pts = []; return }
+  // A rider is on the scooter at once, helmet on
+  if (job.role === 'rider' && was?.id !== job.id) {
+    collect(WORK_ITEM)
+    ride.v = 0
+    ride.on = true
+    set({ hold: WORK_ITEM, armed: false, scope: false, reload: null, phone: null, modal: null, bag: false, fly: false, following: null })
+    blip('good')
+  }
+}
+export function gotJobAt(m: Extract<ServerMsg, { t: 'jobAt' }>) {
+  const { job } = get()
+  if (job) set({ job: { ...job, at: { x: m.x, z: m.z }, left: m.left } })
+}
+export function gotJobNews(m: Extract<ServerMsg, { t: 'jobNews' }>) {
+  blip(m.good === false ? 'bad' : 'ping')
+  toast(m.text)
+}
+export function gotJobDone(m: Extract<ServerMsg, { t: 'jobDone' }>) {
+  blip('tada')
+  set({ jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, until: Date.now() + DONE_MS, key: nextKey() } })
+}
+
+// ---- The way there ----
+
+const REPLAN_M = 2
+const REPLAN_MS = 900
+/** The rider's way to the next stop: points from here on, a street's lap unwrapped, and the metres left. */
+export const guide: { way: Way | null; pts: { x: number; z: number }[]; left: number; at: number; planned: number } = { way: null, pts: [], left: 0, at: 0, planned: 0 }
+/** A few times a second is plenty: finding where to turn is quick, finding the way itself is not. */
+export function stepGuide(now: number) {
+  if (now - guide.at < 220) return
+  guide.at = now
+  const { job } = get()
+  if (job?.role !== 'rider' || !job.at) { guide.way = null; guide.pts = []; return }
+  const w = guide.way
+  if (!w || (Math.hypot(w.x - job.at.x, w.z - job.at.z) > REPLAN_M && now - guide.planned > REPLAN_MS)) {
+    guide.way = wayTo(job.at.x, job.at.z)
+    guide.planned = now
+  }
+  guide.left = metresOn(guide.way!, me.pos.x, me.pos.z)
+  guide.pts = follow(guide.way!, me.pos.x, me.pos.z, 60)
+}
+/** The ground under a point of the way, past the ends of Ramhlun North too. */
+export function floorAt(x: number, z: number) {
+  const lap = z < RN.z1 && !inArena(z) ? (x < RN.x0 ? -1 : x > RN.x1 ? 1 : 0) : 0
+  const on = x - lap * RN_LAP
+  return groundAt(on, z, hill(on) + 0.4) - lap * RN_RISE
+}
+/** On the street, a spot past its end is just next door. */
+const near = (p: { x: number; z: number }) => (p.z < RN.z1 && me.pos.z < RN.z1 && !inArena(p.z) ? p.x + lapsTo(p.x, me.pos.x) * RN_LAP : p.x)
+
+/** What the big marker in the world stands over, and what it says. */
+export function marker(): { text: string; x: number; y: number; z: number; tone: 'you' | 'work' } | null {
+  const { job } = get()
+  if (!job || job.stage === 'open') return null
+  const over = (p: { x: number; z: number } | undefined, up: number) => (p ? { x: near(p), y: floorAt(near(p), p.z) + up, z: p.z } : null)
+  const other = job.other && ents.get(job.other.id)
+  const head = (p?: { x: number; z: number }) => (other && !inArena(other.pos.z) ? { x: other.pos.x, y: other.pos.y + 2.75, z: other.pos.z } : over(p, 2.75))
+  const put = (text: string, tone: 'you' | 'work', p: { x: number; y: number; z: number } | null) => p && { text, tone, ...p }
+  if (job.role === 'customer') {
+    // On the back seat, the marker shows where you are going instead
+    if (job.kind === 'ride' && job.stage === 'drop') return put(job.to.name, 'you', over(job.to, 3))
+    return put(job.kind === 'ride' ? 'Your driver' : job.stage === 'pickup' ? 'Your rider' : 'Your order', 'you', head(job.at))
+  }
+  if (job.kind === 'food' && job.stage === 'pickup') return put('Pick up the order', 'work', over(job.at ?? job.from, 3))
+  if (job.kind === 'ride' && job.stage === 'drop') return put('Drop off here', 'work', over(job.to, 3))
+  return put(job.kind === 'food' ? 'Deliver here' : 'Your passenger', 'work', head(job.at))
+}
+/** Where the next stop is as seen on screen: 0 is straight ahead, clockwise in radians. Null when there is nothing to point at. */
+export function bearing(yaw: number): number | null {
+  const m = marker()
+  // Riders are led round corners, customers just look
+  const p = guide.pts.length ? ahead(6) : m
+  if (!p) return null
+  const dx = p.x - me.pos.x
+  const dz = p.z - me.pos.z
+  return Math.atan2(dx * Math.cos(yaw) - dz * Math.sin(yaw), -dx * Math.sin(yaw) - dz * Math.cos(yaw))
+}
+/** The point `d` metres along the way. */
+export function ahead(d: number): { x: number; z: number } | null {
+  let x = me.pos.x
+  let z = me.pos.z
+  for (const p of guide.pts) {
+    const l = Math.hypot(p.x - x, p.z - z)
+    if (l >= d) return { x: x + ((p.x - x) * d) / l, z: z + ((p.z - z) * d) / l }
+    d -= l
+    x = p.x
+    z = p.z
+  }
+  return guide.pts.length ? { x, z } : null
+}

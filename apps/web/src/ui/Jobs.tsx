@@ -1,0 +1,331 @@
+import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, wayTo } from '@winter-fest/shared'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { blip } from '../lib/audio.ts'
+import { bearing, guide, hasPassenger, working } from '../lib/jobs.ts'
+import { send } from '../lib/net.ts'
+import { inMatch } from '../lib/actions.ts'
+import { cam, ents, me } from '../lib/runtime.ts'
+import { set, useStore } from '../lib/store.ts'
+import { Icon, ItemIcon } from './Icon.tsx'
+
+type Bar = (p: { title: string; children?: React.ReactNode }) => React.ReactNode
+const plural = (n: number, one: string) => `${n.toLocaleString('en-IN')} ${one}${n === 1 ? '' : 's'}`
+const metres = (m: number) => `${Math.max(0, Math.round(m)).toLocaleString('en-IN')} m`
+const menu = (d: Dish[] = []) => d.map((x) => `${x.n > 1 ? `${x.n} × ` : ''}${ITEMS[x.item].name}`).join(', ')
+/** For the pill, where every letter counts. */
+const short = (m: number) => { const s = m / JOBS.pace; return s < 50 ? 'under 1 min' : `${Math.max(1, Math.round(s / 60))} min` }
+
+/** Where you stand, looked at every couple of seconds: prices follow you while an app is open. */
+function useHere() {
+  const [here, setHere] = useState({ x: me.pos.x, z: me.pos.z })
+  useEffect(() => {
+    const t = setInterval(() => setHere((h) => (Math.hypot(h.x - me.pos.x, h.z - me.pos.z) > 3 ? { x: me.pos.x, z: me.pos.z } : h)), 1500)
+    return () => clearInterval(t)
+  }, [])
+  return here
+}
+const Coins = ({ n }: { n: number }) => <span className="fare"><Icon n="coin" size={16} />{n.toLocaleString('en-IN')}</span>
+
+// ---- Taxi & food: for everybody ----
+
+const TABS = [['food', 'Food'], ['ride', 'Ride']] as const
+export function TaxiApp({ Bar }: { Bar: Bar }) {
+  const job = useStore((s) => s.job)
+  const riders = useStore((s) => s.riders)
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('food')
+  return (
+    <>
+      <Bar title="Taxi & food" />
+      <div className="jobs-app">
+        {job?.role === 'customer' ? <Status job={job} /> : job ? <p className="note">You are on a job yourself. Finish it first, then order or ride.</p> : <>
+          <div className="seg" role="tablist">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
+          <p className="duty-line"><i className={riders ? 'on' : ''} />{riders ? `${plural(riders, 'rider')} on duty` : `No riders on duty yet. Ask anyway: your coins come back if nobody takes it in ${JOBS.openMs / 60_000} minutes.`}</p>
+          {tab === 'food' ? <Order /> : <Ride />}
+        </>}
+      </div>
+    </>
+  )
+}
+function Order() {
+  const [cart, setCart] = useState<Partial<Record<string, number>>>({})
+  const coins = useStore((s) => s.coins)
+  const stock = useStore((s) => s.stock)
+  const here = useHere()
+  const dishes = CAFE_ITEMS.flatMap((item): Dish[] => (cart[item] ? [{ item, n: cart[item]! }] : []))
+  const count = dishes.reduce((n, d) => n + d.n, 0)
+  const way = useMemo(() => wayTo(KITCHEN.x, KITCHEN.z), [])
+  const far = Math.round(metresOn(way, here.x, here.z))
+  const total = dishesCost(dishes) + fareFor(far)
+  const add = (item: string, d: number) => { setCart((c) => ({ ...c, [item]: Math.max(0, (c[item] ?? 0) + d) })); blip('tap') }
+  return (
+    <>
+      {!count && <p className="hint">Mizo food from Thingpui Dawr, brought to wherever you are. You can walk on while you wait: the rider follows you.</p>}
+      <ul className="guns menu-list">
+        {CAFE_ITEMS.map((item) => {
+          const n = cart[item] ?? 0
+          const no = count >= JOBS.portions || (!n && dishes.length >= JOBS.dishes) || n + (stock[item] ?? 0) >= FIREWORK.most
+          return (
+            <li key={item} className={n ? 'picked' : undefined}>
+              <ItemIcon item={item} size={40} />
+              <div><b>{ITEMS[item].name}</b><Coins n={STOCK[item].price} /></div>
+              <span className="job-count">
+                {n > 0 && <><button className="btn icon" aria-label={`One ${ITEMS[item].name} less`} onClick={() => add(item, -1)}>−</button><b>{n}</b></>}
+                <button className="btn icon" aria-label={`Add ${ITEMS[item].name}`} disabled={no} onClick={() => add(item, 1)}>+</button>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {count > 0 && (
+        <div className="jobs-foot">
+          <p><span>{plural(count, 'portion')}, {metres(far)} away</span><span>{dishesCost(dishes)} + {fareFor(far)} delivery</span></p>
+          {coins < total ? <button className="btn primary" onClick={() => set({ phone: null, modal: { k: 'coins' } })}>Top up: {total} coins needed</button>
+            : <button className="btn primary" onClick={() => send({ t: 'jobAsk', kind: 'food', dishes })}>Order for <Coins n={total} /></button>}
+        </div>
+      )}
+    </>
+  )
+}
+/** The signs of the fest first, then every stall and store somebody has. */
+const SPOTS: RideTo[] = [...(Object.keys(PLACES) as PlaceId[]).map((id): RideTo => `place:${id}`), 'cafe', 'booth:jobs', 'booth:recharge', 'booth:store', 'booth:spin']
+function Ride() {
+  const [to, setTo] = useState<RideTo | null>(null)
+  const [q, setQ] = useState('')
+  const coins = useStore((s) => s.coins)
+  const stalls = useStore((s) => s.stalls)
+  const here = useHere()
+  const list = useMemo(() => {
+    if (inArena(here.z)) return []
+    const way = wayTo(here.x, here.z)
+    const spots = [...SPOTS.map((key) => ({ key, at: rideTo(key)! })), ...stalls.flatMap((s) => { const key: RideTo = `plot:${s.n}`; const at = rideTo(key); return at ? [{ key, at: { ...at, name: s.name } }] : [] })]
+    return spots.map(({ key, at }) => ({ key, name: at.name, far: Math.round(metresOn(way, at.x, at.z)) }))
+  }, [here, stalls])
+  const shown = list.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const pick = list.find((x) => x.key === to && x.far >= JOBS.shortest)
+  return (
+    <>
+      {!pick && <p className="hint">A rider picks you up where you are and takes you there on the back of the scooter. Where to?</p>}
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places and stalls" aria-label="Search places and stalls" autoComplete="off" />
+      <ul className="spots">
+        {!shown.length && <li className="hint">No place has that name.</li>}
+        {shown.map((x) => {
+          const close = x.far < JOBS.shortest
+          return <li key={x.key}><button aria-pressed={to === x.key} disabled={close} onClick={() => { setTo(x.key); blip('tap') }}><b>{x.name}</b><small>{close ? 'Right here' : metres(x.far)}</small>{!close && <Coins n={fareFor(x.far)} />}</button></li>
+        })}
+      </ul>
+      {pick && (
+        <div className="jobs-foot">
+          <p><span>To {pick.name}</span><span>{metres(pick.far)}</span></p>
+          {coins < fareFor(pick.far) ? <button className="btn primary" onClick={() => set({ phone: null, modal: { k: 'coins' } })}>Top up: {fareFor(pick.far)} coins needed</button>
+            : <button className="btn primary" onClick={() => send({ t: 'jobAsk', kind: 'ride', to: pick.key })}>Request ride for <Coins n={fareFor(pick.far)} /></button>}
+        </div>
+      )}
+    </>
+  )
+}
+const STAGES: MyJob['stage'][] = ['open', 'pickup', 'drop']
+/** How your order or ride is doing, step by step. */
+function Status({ job }: { job: MyJob }) {
+  const food = job.kind === 'food'
+  const who = job.other?.name ?? 'Your rider'
+  const at = STAGES.indexOf(job.stage)
+  const left = job.left ?? job.metres
+  const steps = food
+    ? ['Looking for a rider', `${who} is picking up your food`, `Food is on the way`]
+    : ['Looking for a driver', `${who} is on the way to you`, `Riding to ${job.to.name}`]
+  return (
+    <>
+      <div className="job-card">
+        <b>{food ? menu(job.dishes) : `Ride to ${job.to.name}`}</b>
+        <ol className="job-steps">{steps.map((t, i) => <li key={i} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}>
+          <span>{i > at && i === 1 ? (food ? 'Your food is picked up' : 'Your driver comes to you') : i > at ? (food ? 'It is brought to you' : `Ride to ${job.to.name}`) : t}</span>
+          {i === at && <small>{i === 0 ? 'First rider to accept gets it' : `${food ? 'With you' : i === 1 ? 'With you' : 'There'} ${etaText(left)} · ${metres(left)}`}</small>}
+        </li>)}</ol>
+      </div>
+      {job.stage !== 'open' && <p className="hint">Look for the arrow over {food ? 'your rider' : 'your driver'}. The map shows them too.</p>}
+      <Actions job={job} off={job.stage === 'open' || job.stage === 'pickup' ? 'Cancel, coins back' : food ? null : 'Get off here'} />
+    </>
+  )
+}
+function Actions({ job, off }: { job: MyJob; off: string | null }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t) }, [sure])
+  useEffect(() => setSure(false), [job.stage])
+  return (
+    <div className="job-acts">
+      {job.other?.id && <button className="btn" onClick={() => set({ dmWith: job.other!.id, phone: 'messages' })}><Icon n="chat" size={18} />Message</button>}
+      {off && <button className={sure ? 'btn danger' : 'btn'} onClick={() => { if (!sure) return setSure(true); send({ t: 'jobOff' }); setSure(false) }}>{sure ? 'Tap again to confirm' : off}</button>}
+    </div>
+  )
+}
+
+// ---- Hnaruak: for riders ----
+
+function Stats() {
+  const r = useStore((s) => s.rider)
+  return <dl className="rider-stats">{([['Today', r.today], ['Earned', r.earned], ['Trips', r.done], ['Hearts', r.hearts]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
+}
+function Duty() {
+  const duty = useStore((s) => s.rider.duty)
+  return <button className="duty" role="switch" aria-checked={duty} onClick={() => { send({ t: 'jobDuty', on: !duty }); blip('tap') }}><span><b>{duty ? 'On duty' : 'Off duty'}</b><small>{duty ? 'New requests ring here' : 'No requests until you switch on'}</small></span><i /></button>
+}
+export function WorkApp({ Bar }: { Bar: Bar }) {
+  const job = useStore((s) => s.job)
+  const jobs = useStore((s) => s.jobs)
+  const card = useStore((s) => s.rider)
+  if (!card.signed) return <><Bar title="Hnaruak" /><p className="hint pad">Sign up at the Hnaruak stall, next to Thingpui Dawr, to get this app.</p></>
+  return (
+    <>
+      <Bar title="Hnaruak" />
+      <div className="jobs-app">
+        <Stats />
+        {job?.role === 'rider' ? <Task job={job} /> : <>
+          <Duty />
+          {job ? <p className="note">You have an order or ride of your own running. New requests wait until it is done.</p> : card.duty && <>
+            <h3>Open requests</h3>
+            {jobs.length ? <ul className="offers">{jobs.map((j) => <li key={j.id}><Offer job={j} /><button className="btn primary" onClick={() => send({ t: 'jobTake', id: j.id })}>Accept</button></li>)}</ul>
+              : <p className="hint">Nothing right now. Keep the fest open: your phone rings as soon as somebody orders food or needs a ride.</p>}
+          </>}
+        </>}
+      </div>
+    </>
+  )
+}
+/** What a request is about: what, from where to where, how far, and what it pays. */
+function Offer({ job }: { job: JobOffer }) {
+  // How far it is to the pick up, as the crow flies
+  const to = Math.hypot(job.from.x - me.pos.x, job.from.z - me.pos.z)
+  return (
+    <div className="offer-info">
+      <p><Icon n={job.kind === 'food' ? 'food' : 'taxi'} size={22} /><b>{job.kind === 'food' ? `Food for ${job.name}` : `Ride for ${job.name}`}</b><Coins n={job.fare} /></p>
+      {job.kind === 'food' && <small>{menu(job.dishes)}</small>}
+      <small>{job.from.name} to {job.to.name} · {metres(job.metres)}</small>
+      <small>Pick up is about {metres(to)} from you</small>
+    </div>
+  )
+}
+function Task({ job }: { job: MyJob }) {
+  return (
+    <>
+      <div className="job-card">
+        <b>{nextStop(job)}</b>
+        <p><span>{metres(job.left ?? 0)} to go</span><Coins n={job.fare} /></p>
+        {job.kind === 'food' && <small>{menu(job.dishes)}</small>}
+        <small>{job.stage === 'pickup' ? 'Just ride into the yellow ring. It is picked up by itself.' : 'Ride into the yellow ring and it is done.'}</small>
+      </div>
+      <button className="btn primary" onClick={() => set({ phone: null })}>Show me the way</button>
+      <Actions job={job} off="Give it up" />
+    </>
+  )
+}
+const nextStop = (job: MyJob) => job.kind === 'food'
+  ? job.stage === 'pickup' ? 'Pick up at Thingpui Dawr' : `Deliver to ${job.other?.name ?? job.name}`
+  : job.stage === 'pickup' ? `Pick up ${job.other?.name ?? job.name}` : `Take ${job.other?.name ?? job.name} to ${job.to.name}`
+
+/** The stall: what the work is, and signing up for it. */
+export function Hnaruak() {
+  const card = useStore((s) => s.rider)
+  const job = useStore(working)
+  const [quit, setQuit] = useState(false)
+  if (!card.signed) return (
+    <div className="hnaruak">
+      <p>We are hiring riders for two-wheeler delivery and taxi. Anyone can start right away, for free.</p>
+      <ul className="perks">
+        <li><ItemIcon item="bike" size={44} /><span><b>A scooter and a yellow helmet</b><small>They go in your bag. The helmet goes on by itself when you ride.</small></span></li>
+        <li><Icon n="helmet" size={30} /><span><b>The Hnaruak app</b><small>Food orders and ride requests ring on your phone. The first rider to accept gets the job, and arrows show the way.</small></span></li>
+        <li><Icon n="coin" size={30} /><span><b>Paid by distance</b><small>{JOBS.base} coins a trip, and 1 more for every {JOBS.per} m. A {metres(150)} trip pays {fareFor(150)} coins.</small></span></li>
+      </ul>
+      <button className="btn primary" onClick={() => send({ t: 'jobSign', on: true })}>Sign up as a rider</button>
+    </div>
+  )
+  return (
+    <div className="hnaruak">
+      <p>You are a rider. Stay on duty and requests ring wherever you are in the fest.</p>
+      <Stats />
+      <Duty />
+      <button className="btn primary" onClick={() => set({ modal: null, phone: 'work' })}>Open the Hnaruak app</button>
+      {!job && <button className={quit ? 'btn danger' : 'btn'} onClick={() => { if (!quit) return setQuit(true); send({ t: 'jobSign', on: false }); setQuit(false) }}>{quit ? 'Tap again to quit' : 'Quit the job'}</button>}
+    </div>
+  )
+}
+
+// ---- On screen while you play ----
+
+/** New requests for a rider on duty, and how a trip ended. Lives in the stack of requests in the middle of the screen. */
+export function JobCards() {
+  const asks = useStore((s) => s.jobAsks)
+  const jobs = useStore((s) => s.jobs)
+  const done = useStore((s) => s.jobDone)
+  const match = useStore(inMatch)
+  const inApp = useStore((s) => s.phone === 'work')
+  useEffect(() => {
+    if (!asks.length && !done) return
+    const t = setInterval(() => set((s) => ({ jobAsks: s.jobAsks.filter((a) => a.until > Date.now()), jobDone: s.jobDone && s.jobDone.until > Date.now() ? s.jobDone : null })), 1000)
+    return () => clearInterval(t)
+  }, [asks.length, done])
+  const skip = (id: number) => set((s) => ({ jobAsks: s.jobAsks.filter((a) => a.id !== id) }))
+  const thank = () => { if (done) send({ t: 'jobThanks', id: done.id }); set({ jobDone: null }); blip('good') }
+  return (
+    <>
+      {done && (
+        <div key={done.key} className="panel job-done" role="status">
+          {done.role === 'rider' ? <>
+            <p><b>{done.kind === 'food' ? `Delivered to ${done.name}.` : `${done.name} is there.`}</b> You earned <Coins n={done.fare} /></p>
+            <div className="one"><button className="btn primary" onClick={() => set({ jobDone: null })}>Nice</button></div>
+          </> : <>
+            <p>{done.kind === 'food' ? <><b>Your food is here!</b> It is in your bag. Thank {done.name} for bringing it?</> : <><b>You are there!</b> Thank {done.name} for the ride?</>}</p>
+            <div><button className="btn" onClick={() => set({ jobDone: null })}>Close</button><button className="btn primary" onClick={thank}><Icon n="heart" size={18} />Send a heart</button></div>
+          </>}
+        </div>
+      )}
+      {!match && !inApp && asks.slice(-2).map((a) => {
+        const job = jobs.find((j) => j.id === a.id)
+        return job && (
+          <div key={a.id} className="panel job-ask" role="alertdialog" aria-label="New request">
+            <Offer job={job} />
+            <div><button className="btn" onClick={() => skip(a.id)}>Skip</button><button className="btn primary" onClick={() => { send({ t: 'jobTake', id: a.id }); skip(a.id) }}>Accept</button></div>
+          </div>
+        )
+      })}
+    </>
+  )
+}
+/** One line at the bottom while a job runs: a needle that points there, what is next, and how far. A tap opens the app. */
+export function JobPill() {
+  const job = useStore((s) => s.job)
+  const full = useStore(hasPassenger)
+  const needle = useRef<HTMLElement>(null)
+  const dist = useRef<HTMLElement>(null)
+  const on = job !== null && job.stage !== 'open'
+  useEffect(() => {
+    if (!on) return
+    const t = setInterval(() => {
+      const b = bearing(cam.yaw)
+      if (needle.current) { needle.current.style.rotate = `${b ?? 0}rad`; needle.current.style.visibility = b === null ? 'hidden' : '' }
+      if (dist.current && guide.way) dist.current.textContent = metres(guide.left)
+    }, 90)
+    return () => clearInterval(t)
+  }, [on])
+  if (!job) return null
+  const mine = job.role === 'customer'
+  const who = job.other?.name ?? 'Your rider'
+  const what = !mine ? nextStop(job) : job.stage === 'open' ? (job.kind === 'food' ? 'Looking for a rider' : 'Looking for a driver')
+    : job.kind === 'food' ? (job.stage === 'pickup' ? `${who} is getting your food` : `${who} has your food`) : job.stage === 'pickup' ? `${who} is coming for you` : `Riding to ${job.to.name}`
+  const left = job.left ?? job.metres
+  return (
+    <button className={`status job-pill${mine ? '' : ' work'}`} aria-label={`${what}. Open the app`} onClick={() => set({ phone: mine ? 'taxi' : 'work', bag: false })}>
+      <span className="needle">{on ? <i ref={needle}><Icon n="needle" size={22} /></i> : <Icon n={job.kind === 'food' ? 'food' : 'taxi'} size={22} />}</span>
+      <span><em>{what}</em><small>{on ? <><span ref={dist}>{metres(left)}</span>{mine ? ` · ${short(left)}` : full ? ' · Passenger on board' : ''}</> : 'Tap to see or cancel'}</small></span>
+      {!mine && <Coins n={job.fare} />}
+    </button>
+  )
+}
+/** Both ends of the job on the phone's map, drawn by MapApp. */
+export function jobPins(s: { job: MyJob | null }): { x: number; z: number; c: string; t: string }[] {
+  const { job } = s
+  if (!job) return []
+  const other = job.other && ents.get(job.other.id)
+  const rider = job.role === 'customer' && job.stage !== 'open' ? other?.pos ?? job.at : undefined
+  const goal = job.role === 'rider' ? job.at : job.kind === 'ride' ? job.to : undefined
+  return [...(goal ? [{ x: goal.x, z: goal.z, c: '#ffc400', t: job.role === 'rider' ? 'Next stop' : job.to.name }] : []), ...(rider ? [{ x: rider.x, z: rider.z, c: '#5ff0b0', t: job.kind === 'food' ? 'Your rider' : 'Your driver' }] : [])]
+}

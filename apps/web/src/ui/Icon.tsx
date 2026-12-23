@@ -17,6 +17,12 @@ const P = {
   mouse: <><rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v3.5" /></>,
   mouseOff: <><rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v3.5M4 4l16 16" /></>,
   // A push pin
+  /** A motor scooter from the side. */
+  taxi: <><circle cx="6" cy="17.5" r="2.6" /><circle cx="18" cy="17.5" r="2.6" /><path d="M8.6 17.5h5.2c.3-3 1.4-4.6 3-5.2L14.8 5.5h-2.6M3.4 14.6c.3-2.2 1.7-3.4 3.8-3.4h4.3c.6 0 1 .4 1 1v5M4.5 8.5h6.5v2.7" /></>,
+  helmet: <><path d="M3.5 15.5a8.5 8.5 0 0 1 17 0v1.5H3.5z" /><path d="M20.5 15.5l1.5 1.5v1.5h-9M12 7v5M8.5 7.8l.8 4M15.5 7.8l-.8 4" /></>,
+  food: <><path d="M4 11h16a8 8 0 0 1-5 7.4V20H9v-1.6A8 8 0 0 1 4 11z" /><path d="M9 7.5c-1-1.2 1-2.2 0-3.7M13 7.5c-1-1.2 1-2.2 0-3.7" /></>,
+  /** Points straight up; the pill turns it. */
+  needle: <path d="M12 3l6.5 17L12 16.2 5.5 20z" fill="currentColor" />,
   pin: <path d="M8.5 3h7M10 3v6l-3.5 4.5h11L14 9V3M12 13.5V21" />,
   trash: <><path d="M4.5 7h15M9.5 7V4.5h5V7" /><path d="M6.5 7l1 13h9l1-13" /><path d="M10.5 11v5.5M13.5 11v5.5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
@@ -101,6 +107,7 @@ const I: Record<ItemId, React.ReactNode> = {
   gelScatter: <><path d="M2 9h12v5.500H9l-1 6H4.500l1-6H2z" fill="#dfeffa" /><path d="M14 8l8-2v11l-8-2z" fill="#7fb8ff" /><circle cx="7.5" cy="6.5" r="3" fill="#9fdcff" /></>,
   gelComet: <><rect x="2" y="8" width="19" height="7" rx="3.5" fill="#4a2c1a" /><rect x="17" y="7" width="4.5" height="9" rx="1.5" fill="#f2bf2f" /><path d="M8 15h4l-1.500 6H7z" fill="#2c1a10" /><circle cx="7" cy="11.5" r="2.2" fill="#ff7a3d" /></>,
   skateboard: <><path d="M2 10l3 3h14l3-3" fill="none" stroke="#e5383b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><circle cx="7.5" cy="17" r="2.3" fill="#f2f5f7" /><circle cx="16.5" cy="17" r="2.3" fill="#f2f5f7" /></>,
+  bike: <><path d="M15.5 4.5l2 8.5c-1.8.6-2.7 2-3 4H7.5" fill="none" stroke="#ffc400" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><path d="M4 12.5h8v3H4z" fill="#ffc400" /><rect x="2.5" y="6.5" width="6.5" height="5" rx="1" fill="#c83313" /><path d="M12.5 4.5h3" stroke="#c9d3dc" strokeWidth="2" strokeLinecap="round" /><circle cx="6" cy="18.5" r="2.5" fill="#f2f5f7" /><circle cx="18.5" cy="18.5" r="2.5" fill="#f2f5f7" /></>,
   scooter: <><path d="M14 4h4l2 14H5" fill="none" stroke="#38a3ff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="5" cy="19" r="2.3" fill="#f2f5f7" /><circle cx="20" cy="19" r="2.3" fill="#f2f5f7" /></>,
   balloon: <><path d="M12 15v7" stroke="#f4f2ec" strokeWidth="1.2" /><path d="M12 15c-4 0-6-3.5-6-6.5S8.5 2.5 12 2.5s6 3 6 6-2 6.5-6 6.5z" fill="#ff3b6b" /><path d="M10.5 15.5h3l-1.5 1.5z" fill="#ff3b6b" /></>,
   plush: <><circle cx="12" cy="8.5" r="5" fill="#b98e62" /><circle cx="7.5" cy="4.5" r="2" fill="#8a6a4a" /><circle cx="16.5" cy="4.5" r="2" fill="#8a6a4a" /><ellipse cx="12" cy="17" rx="6" ry="5" fill="#b98e62" /><ellipse cx="12" cy="10" rx="2" ry="1.4" fill="#e8d9bd" /><rect x="8" y="12.6" width="8" height="1.6" fill="#e5383b" /></>,

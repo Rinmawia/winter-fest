@@ -1,3 +1,4 @@
+import { mustRide } from './jobs.ts'
 import { Anim, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, teamOf } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -78,6 +79,7 @@ export function joinPod(i: number, side: number) {
 export function joinFromAfar(pod: number, side?: number) {
   const s = get()
   if (teamOf(s.war, s.myId) >= 0) return toast('Finish your match first.')
+  if (mustRide()) return
   const l = s.war.lobbies[pod]
   if (!l) return
   const pick = side ?? (l.sides[0].length <= l.sides[1].length ? 0 : 1)

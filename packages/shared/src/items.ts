@@ -21,6 +21,8 @@ export const ITEMS = {
   gelComet: { name: 'Comet launcher', use: 'Shoot', hint: 'One slow, huge splat.' },
   skateboard: { name: 'Skateboard', use: 'Ride', hint: 'The fastest way around.' },
   scooter: { name: 'Mini scooter', use: 'Ride', hint: 'Quick, and easy to steer.' },
+  // Only for riders who signed up at Hnaruak. A yellow helmet comes with it (Rin, 2026-12-23)
+  bike: { name: 'Work scooter', use: 'Ride', hint: 'For riders at work. The yellow helmet goes on by itself.' },
   balloon: { name: 'Heart balloon', use: 'Wave', hint: 'Won at the carnival.' },
   plush: { name: 'Teddy bear', use: 'Hug', hint: 'Won at the carnival.' },
   cottonCandy: { name: 'Cotton candy', use: 'Eat', hint: 'Won at the carnival.' },
@@ -89,7 +91,9 @@ export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboar
 export const PRIZE_ITEMS: ItemId[] = ['balloon', 'plush', 'cottonCandy', 'pinwheel']
 
 /** Top speed in metres per second for things you ride. Running is 8.5. */
-export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15 }
+export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15, bike: 14 }
+/** Comes with a job and goes with it, so it is never found, given or bought. */
+export const WORK_ITEM: ItemId = 'bike'
 /** You never run out of these: giving one away hands over a copy. */
 export const keepsCopy = (i: ItemId) => STARTER_ITEMS.includes(i)
 export const isItem = (x: unknown): x is ItemId => typeof x === 'string' && Object.hasOwn(ITEMS, x)

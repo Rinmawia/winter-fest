@@ -26,7 +26,7 @@ export interface Ent {
 export interface Pose {
   anim: number
   hold: ItemId | null
-  link: 'carrier' | 'carried' | 'handL' | 'handR' | null
+  link: 'carrier' | 'carried' | 'handL' | 'handR' | 'pillion' | null
   /** Holding a cat against the chest, for a selfie with it. */
   cradle?: boolean
   /** For a dance everyone sees in step (the OTB show): when it started, on the server's clock. 0 is your own time. */

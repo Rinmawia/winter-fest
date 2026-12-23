@@ -32,6 +32,7 @@ import { Backyard } from './Backyard.tsx'
 import { Fest } from './Areas.tsx'
 import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
+import { JobGuide } from './JobGuide.tsx'
 import { Cats } from './Cats.tsx'
 import { Api } from './Api.tsx'
 import { Arcade, Arena, Booths, Cafe, Christmas, Ground, NearLamp, Photobooth, Pickups, Pods, Proximity, Stalls } from './Zones.tsx'
@@ -133,6 +134,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Arena />
       {gfx.lamps > 0 && <NearLamp />}
       <Snowballs />
+      <JobGuide />
       <Fireworks />
       <Snow />
       <Proximity />

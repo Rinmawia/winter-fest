@@ -1,0 +1,383 @@
+import {
+  Anim, type CoinKind, type Dish, FIREWORK, ITEMS, JOBS, KITCHEN, type JobKind, type JobOffer, type JobPoint, type JobStage, type Link, type MyJob, NO_CARD, type Pos, type RiderCard,
+  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, indiaDay, inArena, reachable, rideTo, routeMetres, zoneAt,
+} from '@winter-fest/shared'
+
+type Sql = <T = Record<string, string | number | boolean | null>>(strings: TemplateStringsArray, ...values: (string | number | boolean | null)[]) => T[]
+/** Somebody here, as far as a job cares. */
+export interface Who { id: string; uid: string; device?: string; name: string; p: Pos; bot?: unknown }
+/** The parts of the hub this needs. */
+export interface Host {
+  sql: Sql
+  players: Map<string, Who>
+  links: Link[]
+  book(uid: string, delta: number, kind: CoinKind, ref: string): boolean
+  coins(uid: string): number
+  stockOf(uid: string, item: StockItem): number
+  addStock(uid: string, item: StockItem, d: number): void
+  sendTo(id: string, m: ServerMsg): void
+  sendAll(uid: string, m: ServerMsg): void
+  all(m: ServerMsg): void
+  unlink(id: string): void
+}
+
+/** One side of a job. They keep their place for a while when their connection drops. */
+interface Side { uid: string; id: string; name: string; x: number; y: number; z: number; anim: number; gone: number }
+interface Trip {
+  id: number
+  kind: JobKind
+  stage: JobStage
+  customer: Side
+  rider: Side | null
+  dishes?: Dish[]
+  /** What the food cost, on top of the fare. */
+  food: number
+  fare: number
+  metres: number
+  from: JobPoint
+  to: JobPoint
+  until: number
+  /** This leg cannot be done before then. */
+  soonest: number
+  /** How much longer the way is than a straight line, for this leg and for the one after it. */
+  bend: number
+  next: number
+  told: { near?: boolean; seat?: boolean }
+  /** Riders who gave it back, and are not asked again. */
+  no: Set<string>
+}
+
+const STEP_MS = 500
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
+const listOf = (d: Dish[]) => d.map((x) => `${x.n > 1 ? `${x.n} ` : ''}${ITEMS[x.item].name}`).join(', ')
+/** On a carnival ride, a swing or a gym bar. */
+const UP: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.fly])
+
+/** Food runs and scooter rides between players: who asked, who took it, how far they are and what it pays. */
+export class Jobs {
+  trips = new Map<number, Trip>()
+  stepAt = 0
+  shown = -1
+  constructor(private h: Host) {}
+
+  static tables(sql: SqlStorage) {
+    sql.exec(`CREATE TABLE IF NOT EXISTS riders (uid TEXT PRIMARY KEY, name TEXT NOT NULL, signed INTEGER NOT NULL, duty INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, earned INTEGER NOT NULL DEFAULT 0, hearts INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, uid TEXT NOT NULL, rider TEXT, what TEXT NOT NULL, paid INTEGER NOT NULL, fare INTEGER NOT NULL, metres INTEGER NOT NULL, status TEXT NOT NULL, day INTEGER NOT NULL, ts INTEGER NOT NULL)`)
+    sql.exec(`CREATE INDEX IF NOT EXISTS jobs_rider ON jobs (rider, day)`)
+    sql.exec(`DELETE FROM jobs WHERE status != 'open' AND ts < ?`, Date.now() - 60 * 86_400_000)
+  }
+  /** Jobs live in memory, so whatever a restart cut short is paid back. */
+  start() {
+    for (const j of this.h.sql<{ id: number; uid: string; paid: number }>`SELECT id, uid, paid FROM jobs WHERE status = 'open'`) this.payBack(j.id, j.uid, j.paid)
+  }
+  private payBack(id: number, uid: string, n: number) {
+    this.h.sql`UPDATE jobs SET status = 'back' WHERE id = ${id}`
+    this.h.book(uid, n, 'jobBack', `job:${id}`)
+  }
+
+  // ---- Riders ----
+
+  card(uid: string): RiderCard {
+    const r = this.h.sql<{ signed: number; duty: number; done: number; earned: number; hearts: number }>`SELECT signed, duty, done, earned, hearts FROM riders WHERE uid = ${uid}`[0]
+    if (!r) return NO_CARD
+    const today = this.h.sql<{ n: number }>`SELECT COALESCE(SUM(fare), 0) AS n FROM jobs WHERE rider = ${uid} AND day = ${indiaDay(Date.now())} AND status IN ('done', 'thanked')`[0].n
+    return { signed: r.signed > 0, duty: r.duty > 0, done: r.done, earned: r.earned, hearts: r.hearts, today }
+  }
+  signed = (uid: string) => this.h.sql`SELECT 1 AS x FROM riders WHERE uid = ${uid} AND signed = 1`.length > 0
+  sign(me: Who, on: boolean) {
+    if (on) this.h.sql`INSERT INTO riders (uid, name, signed, duty, ts) VALUES (${me.uid}, ${me.name}, 1, 1, ${Date.now()}) ON CONFLICT (uid) DO UPDATE SET signed = 1, duty = 1, name = excluded.name`
+    else {
+      if (this.of(me.uid)?.rider?.uid === me.uid) return this.h.sendTo(me.id, { t: 'notice', text: 'Finish the trip you are on first.' })
+      this.h.sql`UPDATE riders SET signed = 0, duty = 0 WHERE uid = ${me.uid}`
+    }
+    this.h.sendAll(me.uid, { t: 'rider', card: this.card(me.uid) })
+    this.tell()
+  }
+  duty(me: Who, on: boolean) {
+    this.h.sql`UPDATE riders SET duty = ${on ? 1 : 0}, name = ${me.name} WHERE uid = ${me.uid} AND signed = 1`
+    this.h.sendAll(me.uid, { t: 'rider', card: this.card(me.uid) })
+    this.tell()
+  }
+  /** Everybody here who takes requests now, once for each tab. */
+  private onDuty(): Who[] {
+    const uids = new Set(this.h.sql<{ uid: string }>`SELECT uid FROM riders WHERE signed = 1 AND duty = 1`.map((r) => r.uid))
+    return uids.size ? [...this.h.players.values()].filter((p) => !p.bot && uids.has(p.uid)) : []
+  }
+  riders = () => new Set(this.onDuty().map((p) => p.uid)).size
+
+  // ---- What people see ----
+
+  /** The job somebody is in, on either side. */
+  of(uid: string): Trip | undefined {
+    for (const t of this.trips.values()) if (t.customer.uid === uid || t.rider?.uid === uid) return t
+  }
+  private offer = (t: Trip): JobOffer => ({ id: t.id, kind: t.kind, name: t.customer.name, dishes: t.dishes, from: t.from, to: t.to, fare: t.fare, metres: t.metres, until: t.until })
+  /** Requests this rider could take. */
+  open(who: Who): JobOffer[] {
+    if (this.of(who.uid)) return []
+    return [...this.trips.values()].filter((t) => t.stage === 'open' && !t.no.has(who.uid)).map(this.offer)
+  }
+  mine(uid: string): MyJob | null {
+    const t = this.of(uid)
+    if (!t) return null
+    const role = t.customer.uid === uid ? 'customer' : 'rider'
+    const other = role === 'customer' ? t.rider : t.customer
+    const go = this.goal(t)
+    return {
+      ...this.offer(t), role, stage: t.stage,
+      ...(other && { other: { id: other.gone ? '' : other.id, name: other.name } }),
+      ...(t.rider && { at: role === 'customer' ? { x: t.rider.x, z: t.rider.z } : { x: go.x, z: go.z }, left: this.left(t, role) }),
+    }
+  }
+  private news(t: Trip) {
+    for (const s of [t.customer, t.rider]) if (s && !s.gone) this.h.sendAll(s.uid, { t: 'job', job: this.mine(s.uid) })
+  }
+  private say = (s: Side | null, text: string, good = true) => { if (s && !s.gone) this.h.sendAll(s.uid, { t: 'jobNews', text, good }) }
+  /** Tells riders on duty what is waiting, and everybody how many riders there are. */
+  tell() {
+    const on = this.onDuty()
+    for (const p of on) this.h.sendTo(p.id, { t: 'jobs', jobs: this.open(p) })
+    const n = new Set(on.map((p) => p.uid)).size
+    if (n === this.shown) return
+    this.shown = n
+    this.h.all({ t: 'riders', n })
+  }
+
+  /** Where the rider has to go now. */
+  private goal(t: Trip): { x: number; z: number } {
+    if (t.kind === 'food') return t.stage === 'drop' ? t.customer : KITCHEN
+    return t.stage === 'drop' ? t.to : t.customer
+  }
+  /** Metres still to go: the customer waits for the food, not for the rider to reach the kitchen. */
+  private left(t: Trip, role: MyJob['role']): number {
+    const here = dist(t.rider!, this.goal(t)) * t.bend
+    return Math.round(here + (role === 'customer' && t.kind === 'food' && t.stage === 'pickup' ? dist(KITCHEN, t.customer) * t.next : 0))
+  }
+  /** A new leg begins: how long it is, and the earliest it can be over. */
+  private leg(t: Trip) {
+    const go = this.goal(t)
+    const m = routeMetres(t.rider!, go)
+    t.bend = Math.max(1, m / Math.max(1, dist(t.rider!, go)))
+    t.soonest = Date.now() + (Math.max(0, m - JOBS.reach) / JOBS.fastest) * 1000
+    t.until = Date.now() + JOBS.legMs
+    t.told = {}
+  }
+
+  // ---- Asking and taking ----
+
+  ask(me: Who, m: { kind?: unknown; dishes?: unknown; to?: unknown }) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    if (m.kind !== 'food' && m.kind !== 'ride') return
+    if (!reachable(me.p[2])) return no('Riders do not come into the arena.')
+    const now = this.of(me.uid)
+    if (now) return no(now.customer.uid === me.uid ? 'You already have one on the way. One at a time.' : 'Finish the trip you are on first.')
+    const here = { x: me.p[0], z: me.p[2] }
+    const spot = (p: { x: number; z: number }): JobPoint => ({ ...p, name: ZONE_NAMES[zoneAt(p.x, p.z)] })
+    let trip: Pick<Trip, 'dishes' | 'food' | 'from' | 'to'>
+    if (m.kind === 'food') {
+      const dishes = cleanDishes(m.dishes)
+      if (!dishes) return no(`Pick up to ${JOBS.dishes} dishes and ${JOBS.portions} portions.`)
+      const full = dishes.find((d) => this.h.stockOf(me.uid, d.item) + d.n > FIREWORK.most)
+      if (full) return no(`Your bag has no room for more ${ITEMS[full.item].name}.`)
+      trip = { dishes, food: dishesCost(dishes), from: KITCHEN, to: spot(here) }
+    } else {
+      const to = rideTo(m.to)
+      if (!to) return
+      trip = { food: 0, from: spot(here), to }
+    }
+    const metres = routeMetres(trip.from, trip.to)
+    if (m.kind === 'ride' && metres < JOBS.shortest) return no('That is right here. You can walk it.')
+    const fare = fareFor(metres)
+    const paid = fare + trip.food
+    if (this.h.coins(me.uid) < paid) return no(`You need ${paid} coins for that.`)
+    const { id } = this.h.sql<{ id: number }>`INSERT INTO jobs (kind, uid, what, paid, fare, metres, status, day, ts) VALUES (${m.kind}, ${me.uid}, ${trip.dishes ? listOf(trip.dishes) : trip.to.name}, ${paid}, ${fare}, ${metres}, 'open', ${indiaDay(Date.now())}, ${Date.now()}) RETURNING id`[0]
+    this.h.book(me.uid, -paid, 'job', `job:${id}`)
+    const t: Trip = { id, kind: m.kind, stage: 'open', customer: this.side(me), rider: null, ...trip, fare, metres, until: Date.now() + JOBS.openMs, soonest: 0, bend: 1.3, next: metres / Math.max(1, dist(trip.from, trip.to)), told: {}, no: new Set() }
+    this.trips.set(id, t)
+    this.news(t)
+    this.tell()
+  }
+  private side = (p: Who): Side => ({ uid: p.uid, id: p.id, name: p.name, x: p.p[0], y: p.p[1], z: p.p[2], anim: p.p[4], gone: 0 })
+  take(me: Who, id: unknown) {
+    const no = (text: string) => { this.h.sendTo(me.id, { t: 'notice', text }); this.h.sendTo(me.id, { t: 'jobs', jobs: this.open(me) }) }
+    const t = this.trips.get(Number(id))
+    if (!this.signed(me.uid)) return no('Sign up at Hnaruak first.')
+    if (this.of(me.uid)) return no('Finish the one you have first.')
+    if (!t || t.stage !== 'open') return no('Another rider was faster. The next one is yours!')
+    if (!reachable(me.p[2])) return no('Leave the arena first.')
+    // Nobody pays themselves from a second tab or as a guest next to their ID
+    if (me.device && this.h.players.get(t.customer.id)?.device === me.device) return no('That request is your own.')
+    const pair = this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM jobs WHERE uid = ${t.customer.uid} AND rider = ${me.uid} AND day = ${indiaDay(Date.now())} AND status IN ('done', 'thanked')`[0].n
+    if (pair >= JOBS.pairADay) { t.no.add(me.uid); return no(`You already did ${pair} trips for ${t.customer.name} today. Let another rider have this one.`) }
+    t.rider = this.side(me)
+    t.stage = 'pickup'
+    this.leg(t)
+    this.say(t.customer, t.kind === 'food' ? `Rider found! ${me.name} is off to Thingpui Dawr. Your order comes ${etaText(this.left(t, 'customer'))}.` : `Driver found! ${me.name} reaches you ${etaText(this.left(t, 'customer'))}. Look for the arrow.`)
+    this.news(t)
+    this.tell()
+  }
+  /** Either side calls it off. */
+  off(me: Who) {
+    const t = this.of(me.uid)
+    if (!t) return
+    if (t.rider?.uid === me.uid) {
+      t.no.add(me.uid)
+      return this.reopen(t, `${me.name} had to give up your ${t.kind === 'food' ? 'order' : 'ride'}. Looking for another rider.`)
+    }
+    if (t.stage === 'drop') {
+      if (t.kind === 'food') return this.h.sendTo(me.id, { t: 'notice', text: 'Your food is already on its way, so it can no longer be called off.' })
+      // Getting off early is fine, but the rider did the work
+      return this.finish(t)
+    }
+    this.refund(t, 'You called it off. Your coins are back.', `${t.customer.name} called it off. You are free for the next one.`)
+  }
+  thanks(me: Who, id: unknown) {
+    const j = this.h.sql<{ rider: string }>`UPDATE jobs SET status = 'thanked' WHERE id = ${Number(id) || 0} AND uid = ${me.uid} AND status = 'done' RETURNING rider`[0]
+    if (!j) return
+    this.h.sql`UPDATE riders SET hearts = hearts + 1 WHERE uid = ${j.rider}`
+    this.h.sendAll(j.rider, { t: 'rider', card: this.card(j.rider) })
+    this.h.sendAll(j.rider, { t: 'jobNews', text: `${me.name} sent you a heart for the trip!`, good: true })
+  }
+
+  // ---- How a job ends ----
+
+  private close(t: Trip) {
+    this.trips.delete(t.id)
+    if (t.kind === 'ride' && t.rider) this.letOff(t)
+    for (const s of [t.customer, t.rider]) if (s) this.h.sendAll(s.uid, { t: 'job', job: null })
+  }
+  private letOff(t: Trip) {
+    if (this.h.links.some((l) => l.kind === 'ride' && l.follower === t.customer.id)) this.h.unlink(t.customer.id)
+  }
+  private refund(t: Trip, customer: string, rider = '') {
+    this.close(t)
+    this.payBack(t.id, t.customer.uid, t.fare + t.food)
+    this.say(t.customer, customer, false)
+    if (rider) this.say(t.rider, rider, false)
+    this.tell()
+  }
+  /** The rider gave up or got lost: somebody else may have it, from where things stand now. */
+  private reopen(t: Trip, why: string) {
+    if (t.kind === 'ride') {
+      this.letOff(t)
+      t.from = { x: t.customer.x, z: t.customer.z, name: ZONE_NAMES[zoneAt(t.customer.x, t.customer.z)] }
+    }
+    const was = t.rider
+    t.rider = null
+    t.stage = 'open'
+    t.until = Date.now() + JOBS.openMs
+    t.told = {}
+    if (was) this.h.sendAll(was.uid, { t: 'job', job: null })
+    this.say(t.customer, why, false)
+    this.news(t)
+    this.tell()
+  }
+  /** Done: the food goes in the bag, the rider gets paid. */
+  private finish(t: Trip) {
+    const r = t.rider!
+    this.close(t)
+    for (const d of t.dishes ?? []) this.h.addStock(t.customer.uid, d.item, Math.min(d.n, Math.max(0, FIREWORK.most - this.h.stockOf(t.customer.uid, d.item))))
+    this.h.sql`UPDATE jobs SET status = 'done', rider = ${r.uid}, day = ${indiaDay(Date.now())} WHERE id = ${t.id}`
+    this.h.sql`UPDATE riders SET done = done + 1, earned = earned + ${t.fare}, name = ${r.name} WHERE uid = ${r.uid}`
+    // What the customer paid went to the fest. The rider's pay comes from the fest, so no coins pass between players
+    this.h.book(r.uid, t.fare, 'fare', `job:${t.id}`)
+    this.h.sendAll(r.uid, { t: 'rider', card: this.card(r.uid) })
+    this.h.sendAll(r.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'rider', name: t.customer.name, fare: t.fare })
+    this.h.sendAll(t.customer.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'customer', name: r.name, fare: t.fare })
+    this.tell()
+  }
+
+  // ---- Coming and going ----
+
+  /** Somebody came in: a job that waited for them goes on. Called before their welcome is put together. */
+  enter(me: Who) {
+    const t = this.of(me.uid)
+    if (t) for (const s of [t.customer, t.rider]) if (s?.uid === me.uid && !this.h.players.get(s.id)) {
+      Object.assign(s, { ...this.side(me), x: s.x, y: s.y, z: s.z })
+      const other = s === t.customer ? t.rider : t.customer
+      if (other && !other.gone) this.h.sendAll(other.uid, { t: 'job', job: this.mine(other.uid) })
+    }
+  }
+  /** Once they are in the list of players, as a rider or not. */
+  came(uid: string) {
+    if (this.signed(uid)) this.tell()
+  }
+  leave(me: Who) {
+    const t = this.of(me.uid)
+    if (t) for (const s of [t.customer, t.rider]) if (s?.id === me.id) {
+      // Another tab of theirs carries on
+      const tab = [...this.h.players.values()].find((p) => p.uid === me.uid && p.id !== me.id)
+      if (tab) Object.assign(s, { id: tab.id })
+      else s.gone = Date.now()
+    }
+    if (this.signed(me.uid)) this.tell()
+  }
+
+  tick() {
+    const now = Date.now()
+    if (now - this.stepAt < STEP_MS) return
+    this.stepAt = now
+    for (const t of [...this.trips.values()]) this.step(t, now)
+  }
+  private step(t: Trip, now: number) {
+    const { customer: c, rider: r } = t
+    for (const s of [c, r]) {
+      const p = s && !s.gone && this.h.players.get(s.id)
+      // In a match they stand far away behind the stage: what counts is where they went in
+      if (p && !inArena(p.p[2])) { s.x = p.p[0]; s.y = p.p[1]; s.z = p.p[2]; s.anim = p.p[4] }
+    }
+    const lost = (s: Side) => s.gone > 0 && now - s.gone > JOBS.graceMs
+    if (t.stage === 'open') {
+      if (now > t.until || lost(c)) this.refund(t, 'No rider was free this time. Your coins are back.')
+      return
+    }
+    if (!r) return
+    if (lost(c)) {
+      if (t.stage === 'drop') return this.finish(t)
+      return this.refund(t, '', `${c.name} left the fest. You are free for the next one.`)
+    }
+    if (lost(r) || now > t.until) {
+      this.say(r, 'That took too long, so the job went to somebody else.', false)
+      t.no.add(r.uid)
+      return this.reopen(t, `${r.name} did not make it. Looking for another rider.`)
+    }
+    if (c.gone || r.gone) return
+    const left = this.left(t, 'customer')
+    this.h.sendAll(c.uid, { t: 'jobAt', x: r.x, z: r.z, left })
+    const go = this.goal(t)
+    this.h.sendAll(r.uid, { t: 'jobAt', x: go.x, z: go.z, left: this.left(t, 'rider') })
+    const far = dist(r, go)
+    // The passenger sits on the scooter, unless they came back from a lost connection
+    if (t.kind === 'ride' && t.stage === 'drop' && !this.h.links.some((l) => l.kind === 'ride' && l.follower === c.id)) this.board(t)
+    const meeting = t.kind === 'ride' ? t.stage === 'pickup' : t.stage === 'drop'
+    if (meeting && !t.told.near && far < JOBS.nearby) {
+      t.told.near = true
+      this.say(c, t.kind === 'food' ? `${r.name} is close by with your order!` : `${r.name} is close by. Get ready to hop on!`)
+    }
+    if (far > JOBS.reach + (t.kind === 'ride' && t.stage === 'drop' ? 2 : 0) || now < t.soonest) return
+    if (meeting && Math.abs(r.y - c.y) > 3) return
+    if (t.kind === 'ride' && t.stage === 'pickup' && UP.has(c.anim)) {
+      if (!t.told.seat) { t.told.seat = true; this.say(c, 'Your driver is here. Get up from where you are to hop on.'); this.say(r, `${c.name} is on a ride. They were told you are here.`) }
+      return
+    }
+    if (t.stage === 'drop') return this.finish(t)
+    t.stage = 'drop'
+    this.leg(t)
+    if (t.kind === 'food') {
+      this.say(c, `Order picked up! ${r.name} is with you ${etaText(this.left(t, 'customer'))}.`)
+      this.say(r, `You have the food. Bring it to ${c.name}.`)
+    } else {
+      this.board(t)
+      this.say(c, `You are on! ${t.to.name} ${etaText(this.left(t, 'customer'))}.`)
+      this.say(r, `${c.name} is on the back. Take them to ${t.to.name}.`)
+    }
+    this.news(t)
+  }
+  private board(t: Trip) {
+    this.h.unlink(t.customer.id)
+    this.h.unlink(t.rider!.id)
+    const link: Link = { kind: 'ride', leader: t.rider!.id, follower: t.customer.id }
+    this.h.links.push(link)
+    this.h.all({ t: 'link', link })
+  }
+}

@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -15,6 +15,7 @@ import { type SupabaseEnv, isAdmin, loadStalls, owners, supabase, testStall } fr
 import { Biz, WALLET_LEN, walletId } from './biz.ts'
 import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
+import { Jobs } from './jobs.ts'
 import { Crews } from './crews.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
@@ -86,6 +87,7 @@ export interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
+  jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
   chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
@@ -193,6 +195,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   warNews = 0
   /** Stall requests, ads, decorations, the stats board and the charity booth: biz.ts. */
   biz = new Biz(this)
+  /** Riders, food orders and scooter rides: jobs.ts. */
+  jobs = new Jobs(this)
 
   onStart() {
     const sql = this.ctx.storage.sql
@@ -233,6 +237,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS outfits (uid TEXT NOT NULL, slot INTEGER NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, slot))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
     Biz.tables(sql)
+    Jobs.tables(sql)
+    this.jobs.start()
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
     // Guests who never had coins are forgotten after a while
@@ -493,6 +499,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       other.gifts.delete(id)
     }
     this.unlink(id)
+    if (!p.bot) this.jobs.leave(p)
     this.all({ t: 'leave', id })
     this.quitWar(id)
     if (!this.humans && this.timer) {
@@ -518,6 +525,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepMusic()
     this.crews.tick()
     this.biz.tick()
+    this.jobs.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
     if (Date.now() - this.rich.at > RICH_MS) this.sendRich()
@@ -720,7 +728,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.remember(me)
         return this.all({ t: 'status', id: me.id, status: me.status })
       case 'hold':
-        me.hold = isItem(m.item) && this.has(me.uid, m.item) ? m.item : null
+        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) ? m.item : null
         me.phone = Number.isInteger(m.phone) && m.phone >= 0 && m.phone <= 7 ? m.phone : 0
         return this.all({ t: 'hold', id: me.id, item: me.hold, phone: me.phone }, me.id)
       // Items are free toys that live in each player's browser, so the server only makes sure that
@@ -728,6 +736,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'give': {
         const to = this.players.get(String(m.to))
         if (!to || to.id === me.id || !isItem(m.item)) return
+        if (m.item === WORK_ITEM) return
         if (ITEM_PRICE[m.item]) return this.sendTo(me.id, { t: 'notice', text: 'Bought items stay with you.' })
         // Food is a count on the server: you need one to hand over
         if (isFood(m.item) && this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
@@ -844,7 +853,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'podJoin':
         return this.podJoin(me, String(m.from))
       case 'unlink':
+        // Hopping off a rider's scooter, or a rider letting a passenger go, ends the trip as well
+        if (this.links.some((l) => l.kind === 'ride' && (l.leader === me.id || l.follower === me.id))) return this.jobs.off(me)
         return this.unlink(me.id)
+      case 'jobSign': return this.jobs.sign(me, m.on === true)
+      case 'jobDuty': return this.jobs.duty(me, m.on === true)
+      case 'jobAsk': return this.jobs.ask(me, m)
+      case 'jobTake': return this.jobs.take(me, m.id)
+      case 'jobOff': return this.jobs.off(me)
+      case 'jobThanks': return this.jobs.thanks(me, m.id)
       case 'wish': {
         const text = cleanAndCensor(m.text, WISH_MAX)
         if (!text || this.hushed(me)) return
@@ -1010,6 +1027,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'topup':
         return this.topup(me, m.pack)
       case 'war':
+        { const t = m.on === true ? this.jobs.of(me.uid) : undefined; if (t && (t.rider?.uid === me.uid || t.stage === 'drop')) return this.sendTo(me.id, { t: 'notice', text: 'Finish your trip first.' }) }
         return m.on === true ? this.joinWar(me, Number(m.pod), Number(m.side)) : this.quitWar(me.id)
       case 'warVote':
         return this.voteWar(me, Number(m.map))
@@ -1435,6 +1453,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
     this.backToRun(me)
+    this.jobs.enter(me)
     this.remember(me, items)
     if (firstJoin) this.book(uid, REWARDS.join, 'join', uid)
     this.timer ??= setInterval(() => this.tick(), TICK_MS)
@@ -1461,8 +1480,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
+      rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [],
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
+    this.jobs.came(uid)
     this.sendTo(me.id, { t: 'rich', list: JSON.parse(this.rich.json) as [string, number][] })
     // Show the newcomer in everyone's list soon
     this.rich.at = Math.min(this.rich.at, Date.now() - RICH_MS + 1000)
@@ -2001,7 +2022,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 
   /** Holding hands or carrying: the two go on rides and into the booth together. */
   together(a: string, b: string) {
-    return this.links.some((l) => l.kind !== 'dance' && ((l.leader === a && l.follower === b) || (l.leader === b && l.follower === a)))
+    return this.links.some((l) => l.kind !== 'dance' && l.kind !== 'ride' && ((l.leader === a && l.follower === b) || (l.leader === b && l.follower === a)))
   }
   /** Whether these two hold hands now. */
   holding(a: string, b: string) {
@@ -2551,7 +2572,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 const CODE = 'ACDEFHJKMNPRTUVWXY3479'
 /** What can be carried around: found items only. Bought ones are in `owned`. */
 const bagOf = (items: unknown): ItemId[] => {
-  const list = Array.isArray(items) ? [...new Set(items.slice(0, 100))].filter((i): i is ItemId => isItem(i) && !ITEM_PRICE[i]) : []
+  const list = Array.isArray(items) ? [...new Set(items.slice(0, 100))].filter((i): i is ItemId => isItem(i) && !ITEM_PRICE[i] && i !== WORK_ITEM) : []
   return list.length ? list : STARTER_ITEMS
 }
 const shardOf = (c: Connection) => parseInt(c.id, 10)

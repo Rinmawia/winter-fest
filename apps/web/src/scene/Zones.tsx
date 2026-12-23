@@ -11,13 +11,14 @@ import * as THREE from 'three'
 import tlangmi from '../assets/tlangmi.svg'
 import logo from '../assets/winterfest.svg'
 import { blip } from '../lib/audio.ts'
-import { cam, ents, me, newPose, serverNow } from '../lib/runtime.ts'
+import { cam, ents, me, newPose, ride, serverNow } from '../lib/runtime.ts'
 import { keepers } from '../lib/stallMusic.ts'
 import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
 import { enterPod } from '../lib/pod.ts'
-import { Avatar, HeldItem } from './Avatar.tsx'
+import { working } from '../lib/jobs.ts'
+import { Avatar, Bike, HeldItem } from './Avatar.tsx'
 import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { catsOffers } from './Cats.tsx'
@@ -76,8 +77,10 @@ export function Ground() {
     for (const s of [1, -1]) for (let i = 0; i < 7; i++) {
       const z = -7 + i * 9.84
       // Every string hangs from a post at each side of the street
-      pole(41.6 * s, z, 5.3); pole(48.4 * s, z, 5.3)
-      bulbs.push(...garland([41.6 * s, 5.2, z], [48.4 * s, 5.2, z], 9, 0.5))
+      // The last one on the right stands between Thingpui Dawr and Hnaruak, not in front of the counter
+      const far = s > 0 && i === 6 ? (CAFE.z + BOOTHS[0].z) / 2 : z
+      pole(41.6 * s, z, 5.3); pole(48.4 * s, far, 5.3)
+      bulbs.push(...garland([41.6 * s, 5.2, z], [48.4 * s, 5.2, far], 9, 0.5))
       if (i < 6) bulbs.push(...garland([48.4 * s, 5.2, z], [41.6 * s, 5.2, z + 9.84], 13, 0.6))
     }
     const top = [-26, -15.6, -5.2, 5.2, 15.6, 26].map((x) => pole(x, 52.6))
@@ -341,6 +344,7 @@ export function Stalls() {
 
 /** The three tents of the rewards and recharge corner, each with something to tell them apart from afar. */
 const BOOTH_LOOK: Record<BoothId, { c: string; sub: string }> = {
+  jobs: { c: '#c98a00', sub: 'We are hiring' },
   store: { c: '#2c6fa8', sub: 'Clothes, blasters, rides, pets. Free stuff too' },
   recharge: { c: '#e9a93a', sub: 'Top up coins and claim your daily bonus' },
   spin: { c: '#c83313', sub: 'A free spin every few hours' },
@@ -349,6 +353,8 @@ const SHOW = [
   sanitizeLook({ ...DEFAULT_LOOK, hair: 'quiff', top: 'flannel', outer: 'parka', bottom: 'cargo', shoes: 'work', beard: 'stubble', colors: { ...DEFAULT_LOOK.colors, outer: '#2c4a3a' } }),
   sanitizeLook({ ...DEFAULT_LOOK, hair: 'ribbon', outer: 'fur', bottom: 'slim', shoes: 'platform', glasses: 'cat', colors: { ...DEFAULT_LOOK.colors, outer: '#1d3f8f' } }),
 ]
+/** Who stands at Hnaruak, showing what a rider looks like. */
+const HIRED = sanitizeLook({ ...DEFAULT_LOOK, hair: 'short', top: 'hoodie', outer: 'none', bottom: 'cargo', shoes: 'work', colors: { ...DEFAULT_LOOK.colors, top: '#23262d' } })
 const WHEEL = ['#c83313', '#f6f4ee', '#2c6fa8', '#f2bf2f', '#2f8f5f', '#f6f4ee', '#8a3b6b', '#f2bf2f']
 const standing = newPose()
 export function Booths() {
@@ -366,6 +372,12 @@ export function Booths() {
       {BOOTHS.map((b) => (
         <group key={b.id} position={[b.x, 0, b.z]} rotation-y={b.ry} scale={BOOTH_SCALE}>
           <Sign text={b.name} sub={BOOTH_LOOK[b.id].sub} w={5.4} h={1.5} bg={BOOTH_LOOK[b.id].c} fg="#ffffff" at={[0, 4.15 + TENT_LIFT, STALL_HALF + 0.3]} />
+          {b.id === 'jobs' && <>
+            {/* Two scooters out front, and somebody in the helmet behind them */}
+            {[-1.75, 1.75].map((x) => <group key={x} position={[x, 0.1, 1.5]} rotation-y={x < 0 ? 0.55 : -0.55} scale={1.25}><Bake><Bike /></Bake></group>)}
+            <group position={[0, 0.2, 0.2]} scale={1.2}><Avatar look={HIRED} pose={standing} hold={null} helmet /></group>
+            <Sign text="Ride. Deliver. Earn." sub="Two-wheeler delivery and taxi" w={6} h={1.7} bg="#231a00" fg="#ffd34d" at={[0, 2.75, -STALL_HALF + 0.08]} />
+          </>}
           {b.id === 'recharge' && <group ref={turn(1)} position={[-1.2, 1.2, 0.8]}><Bake>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Cyl key={i} s={[1.1, 0.14, 1.1]} at={[Math.sin(i * 2.1) * 0.05, 0.08 + i * 0.16, Math.cos(i * 1.7) * 0.05]} c={i % 2 ? '#f2bf2f' : '#ffd76a'} glow={0.25} />)}<Cyl s={[1.5, 0.2, 1.5]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#ffd76a" glow={0.35} /><Cyl s={[1.15, 0.24, 1.15]} at={[0, 2.1, 0]} rotation-x={Math.PI / 2} c="#f2bf2f" glow={0.3} /></Bake></group>}
           {b.id === 'recharge' && <group ref={turn(0)} position={[1.4, 1.6, 0.6]}><Bake><Box s={[1.2, 1.05, 1.2]} c="#ff5a2a" glow={0.2} /><Box s={[1.3, 0.26, 1.3]} at={[0, 0.6, 0]} c="#ff6d3d" glow={0.2} /><Box s={[0.26, 1.32, 1.32]} at={[0, 0.06, 0]} c="#f6f4ee" /><Box s={[1.32, 1.32, 0.26]} at={[0, 0.06, 0]} c="#f6f4ee" />{[1, -1].map((s) => <Ball key={s} s={[0.6, 0.3, 0.26]} at={[0.27 * s, 0.85, 0]} rotation-z={0.5 * s} c="#f6f4ee" />)}</Bake></group>}
           {b.id === 'store' && (['gelScatter', 'skates', 'gelComet'] as ItemId[]).map((item, i) => <group key={item} position={[(i - 1) * 2.4, i === 1 ? 2.6 : 1.8, 0.8]}><group ref={turn(2 + i)}><group scale={1.7}><HeldItem item={item} /></group></group></group>)}
@@ -391,7 +403,7 @@ export function Booths() {
 }
 
 /** Thingpui Dawr, the Mizo cafe in the tent next to Recharge: a warm wooden stall with food on the counter and a kettle on the fire. */
-const CAFE_TENT: Tent[] = [{ ...CAFE, c: '#7a3e1d' }]
+const CAFE_TENT: Tent[] = [{ ...CAFE, c: '#7a3e1d', k: BOOTH_SCALE }]
 const ON_COUNTER = CAFE_ITEMS.filter((_, i) => i % 2 === 0).slice(0, 7)
 export function Cafe() {
   const steam = useRef<THREE.Group>(null!)
@@ -399,7 +411,7 @@ export function Cafe() {
   return (
     <group>
       <Tents at={CAFE_TENT} />
-      <group position={[CAFE.x, 0, CAFE.z]} rotation-y={CAFE.ry}>
+      <group position={[CAFE.x, 0, CAFE.z]} rotation-y={CAFE.ry} scale={BOOTH_SCALE}>
         <Sign text="Thingpui Dawr" sub="Authentic Mizo food" w={5.6} h={1.5} bg="#7a3e1d" fg="#fff3d6" at={[0, 4.15 + TENT_LIFT, STALL_HALF + 0.3]} />
         <Sign text="Thingpui Dawr" sub="Chhangban · Thingpui · Chow · Vawksa rep · and more" w={6} h={2} bg="#2a1a10" fg="#ffd9a0" at={[0, 1.95, -STALL_HALF + 0.08]} />
         {ON_COUNTER.map((f, i) => <group key={f} position={[-2.7 + i * 0.9, 1.22, STALL_HALF - 0.5]} scale={1.6}><HeldItem item={f} /></group>)}
@@ -982,15 +994,16 @@ export function Proximity() {
         best = { key, label, run, at: [px, py ?? hill(px) + 2.4, pz] }
       }
     }
-    if (!uiBusy() && !cam.photo && zone !== 'arena') {
+    // On a job nothing else is on offer while the scooter rolls, so labels never cover the way
+    if (!uiBusy() && !cam.photo && zone !== 'arena' && !(ride.on && working(s))) {
       // Holding hands or carrying someone, everything still works (rides and the booth take your partner along).
-      // Only a dance keeps you busy
-      const link = s.links.find((l) => l.kind === 'dance' && (l.leader === s.myId || l.follower === s.myId))
+      // Only a dance, or a seat on a scooter, keeps you busy
+      const link = s.links.find((l) => (l.kind === 'dance' || l.kind === 'ride') && (l.leader === s.myId || l.follower === s.myId))
       if (!link) {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
         STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? `Rent stall ${n + 1}`, open({ k: 'stall', n }), 3.2) })
-        { const f = before(CAFE, STALL_HALF); offer(f.x, f.z, 4, 'cafe', 'Thingpui Dawr: Mizo food', open({ k: 'cafe' }), 3.2) }
-        BOOTHS.forEach((p) => { const f = before(p, BOOTH_TENT); offer(f.x, f.z, 4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : { k: 'spin' }), 3.2) })
+        { const f = before(CAFE, BOOTH_TENT); offer(f.x, f.z, 4, 'cafe', 'Thingpui Dawr: Mizo food', open({ k: 'cafe' }), 3.2) }
+        BOOTHS.forEach((p) => { const f = before(p, BOOTH_TENT); offer(f.x, f.z, 4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : p.id === 'jobs' ? 'Hnaruak: work as a rider' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : p.id === 'jobs' ? { k: 'jobs' } : { k: 'spin' }), 3.2) })
         parkOffers(offer, x, z)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)

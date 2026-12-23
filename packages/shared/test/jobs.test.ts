@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, metresOn, plotFull, rideTo, routeMetres, solidAt, wayTo } from '../src/index.ts'
+
+test('a fare is a base and a coin for every started stretch', () => {
+  assert.equal(fareFor(0), JOBS.base)
+  assert.equal(fareFor(1), JOBS.base + 1)
+  assert.equal(fareFor(150), JOBS.base + 15)
+})
+test('orders only hold what the cafe sells, in amounts one can carry', () => {
+  assert.deepEqual(cleanDishes([{ item: 'thingpui', n: 1 }, { item: 'thingpui', n: 2 }, { item: 'gelComet', n: 1 }]), [{ item: 'thingpui', n: 3 }])
+  assert.equal(dishesCost([{ item: 'thingpui', n: 3 }]), 15)
+  for (const bad of [null, [], [{ item: 'thingpui', n: -1 }], [{ item: 'thingpui', n: 1.5 }], [{ item: 'chaw', n: JOBS.portions + 1 }, { item: 'thingpui', n: 1 }]]) assert.equal(cleanDishes(bad), null)
+})
+test('the corner row holds four tents, evenly spaced', () => {
+  const row = [CAFE, ...BOOTHS.filter((b) => b.id !== 'spin')].sort((a, b) => a.z - b.z)
+  assert.equal(row.length, 4)
+  assert.ok(row.every((b) => b.x === CAFE.x && b.ry === CAFE.ry))
+  const gaps = row.slice(1).map((b, i) => Math.round((b.z - row[i].z) * 100) / 100)
+  assert.equal(new Set(gaps).size, 1)
+})
+test('every place a ride goes to can be reached, and the way never runs through a wall', () => {
+  const keys = [...(Object.keys(PLACES) as PlaceId[]).map((id) => `place:${id}`), 'cafe', ...BOOTHS.map((b) => `booth:${b.id}`), 'plot:3', `plot:${PLOTS.length - 1}`]
+  for (const k of keys) {
+    const at = rideTo(k)!
+    const w = wayTo(at.x, at.z)
+    const m = metresOn(w, KITCHEN.x, KITCHEN.z)
+    // Round the end of the street can be shorter than straight across
+    const straight = Math.min(...(at.z < RN.z1 ? [0, RN_LAP] : [0]).map((lap) => Math.hypot(at.x + lap - KITCHEN.x, at.z - KITCHEN.z)))
+    assert.ok(Number.isFinite(m) && m >= straight - 3 && m < straight * 2.2 + 40, `${k}: ${m} for ${straight}`)
+    for (const p of follow(w, KITCHEN.x, KITCHEN.z).slice(0, -1)) {
+      const x = p.x < RN.x0 ? p.x + RN_LAP : p.x > RN.x1 ? p.x - RN_LAP : p.x
+      if (k !== 'place:stage') assert.ok(!solidAt(x, hill(x) + 0.9, p.z) || Math.abs(p.z) > 100, `${k} passes ${x}, ${p.z}`)
+    }
+  }
+  assert.equal(rideTo('plot:3')!.name, plotFull(3))
+  for (const bad of ['place:moon', 'plot:999', 'booth:x', 7, undefined]) assert.equal(rideTo(bad), null)
+})
+test('the way round the end of Ramhlun North is the short one', () => {
+  assert.ok(routeMetres({ x: RN.x0 + 5, z: -36 }, { x: RN.x1 - 5, z: -36 }) < 60)
+})

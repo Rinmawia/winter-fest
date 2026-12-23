@@ -874,6 +874,24 @@ export const beanie = (f: Fit, c: string) => {
 }
 export const HATS: Record<string, Build> = {
   none: () => {},
+  /** The rider's helmet. It is not in the wardrobe: it goes on with the work scooter, see helmeted(). */
+  helmet: (f, c) => {
+    const h = f.p.head
+    // A smooth shell down over the ears and the back of the neck, open at the face, with a dark padded edge
+    h.cap([[0, 60], [38, 64], [62, 104], [95, 118], [180, 122]], (_p, t) => 0.074 - 0.01 * t * t, c, { seg: 36 })
+    h.cap([[0, 63], [38, 67], [60, 107], [95, 121], [180, 125]], 0.05, '#23262d', { from: 40, seg: 36 })
+    // A short peak, and a clear visor pushed up over it
+    h.surf(14, 4, (u, v) => {
+      const a = (u - 0.5) * 2
+      const [x, y, z] = skull((a * 180) / Math.PI * 0.8, 57, 0.074)
+      return [x * (1 + 0.03 * v), y - v * 0.012, z + v * 0.075 * Math.cos((u - 0.5) * Math.PI) ** 0.6]
+    }, '#23262d')
+    // A black stripe over the crown and a white badge in front
+    h.surf(3, 16, (u, v) => { const t = -46 + v * 150; const [x, y, z] = skull(t < 0 ? 0 : 180, Math.abs(t), 0.0785); return [x + (u - 0.5) * 0.05, y, z] }, '#23262d')
+    for (const s of [1, -1]) h.blob([0.03, 0.03, 0.012], '#23262d', { at: skull(90 * s, 88, 0.074), rot: [0, (Math.PI / 2) * s, 0], seg: 12 })
+    // The strap under the chin
+    h.rope([skull(66, 104, 0.02), skull(48, 138, 0.02), skull(0, 158, 0.022), skull(-48, 138, 0.02), skull(-66, 104, 0.02)], 0.009, '#23262d', { flat: 0.5 })
+  },
   cap: (f, c) => {
     const h = f.p.head
     h.cap([[0, 58], [60, 62], [100, 78], [180, 96]], (_p, t) => 0.05 + 0.012 * (1 - t), c)
@@ -1303,9 +1321,13 @@ const meshes = (p: Parts) => Object.fromEntries(LIMBS.map((l) => [l, p[l].build(
 /** Everybody dressed the same shares one set of shapes. The last few stay around for whoever comes back. */
 const made = new Map<string, { geo: Record<Limb, THREE.BufferGeometry | null>; used: number }>()
 const SPARE = 24
-export function dressed(own: AvatarLook) {
-  const look = worn(own)
-  const key = `${fine.q}|${packLook(look)}`
+/** Yellow, as Rin asked (2026-12-23). */
+export const HELMET = '#ffc400'
+/** Dressed for work: the rider's helmet in place of whatever is on the head. */
+export function dressed(own: AvatarLook, helmet = false) {
+  const was = worn(own)
+  const look: AvatarLook = helmet ? { ...was, hat: 'helmet' as AvatarLook['hat'], ears: 'none', colors: { ...was.colors, hat: HELMET } } : was
+  const key = `${fine.q}|${helmet ? 'helmet|' : ''}${packLook(was)}`
   let m = made.get(key)
   if (!m) {
     const f = fit(look)

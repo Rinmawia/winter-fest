@@ -1,0 +1,137 @@
+/** Rider jobs: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. SLOW=1 also waits for the timeouts. */
+import assert from 'node:assert/strict'
+import { JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
+import { TestPlayer } from './client.ts'
+
+const HOST = process.env.HOST ?? '127.0.0.1:8790'
+const admin = async (body: object) => (await fetch(`http://${HOST}/parties/festival/main`, { method: 'POST', headers: { authorization: 'Bearer dev' }, body: JSON.stringify(body) })).json()
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+let n = 0
+const ok = (what: string) => console.log(`ok ${++n} ${what}`)
+const none = async (p: TestPlayer, t: string, ms = 700) => { p.log = p.log.filter((m) => m.t !== t); await wait(ms); assert.ok(!p.log.some((m) => m.t === t), `${p.name} should hear no ${t}`) }
+
+const tokens = { r1: crypto.randomUUID(), c: crypto.randomUUID() }
+const c = new TestPlayer('Cust', [30, 0, 50, 0, 0], tokens.c)
+const r1 = new TestPlayer('Rider1', [45, 0, 45, 0, 0], tokens.r1)
+const r2 = new TestPlayer('Rider2', [45, 0, 50, 0, 0])
+await Promise.all([c.ready, r1.ready, r2.ready])
+assert.equal(c.welcome.rider?.signed, false)
+let coins = c.welcome.coins
+
+r1.send({ t: 'jobTake', id: 1 })
+await r1.wait('notice', (m) => /Sign up/.test(m.text))
+r1.send({ t: 'hold', item: 'bike', phone: 0 })
+assert.equal((await c.wait('hold', (m) => m.id === r1.id)).item, null)
+for (const r of [r1, r2]) { r.send({ t: 'jobSign', on: true }); assert.deepEqual([(await r.wait('rider')).card.duty], [true]) }
+await c.wait('riders', (m) => m.n === 2)
+r1.send({ t: 'hold', item: 'bike', phone: 0 })
+assert.equal((await c.wait('hold', (m) => m.id === r1.id)).item, 'bike')
+ok('signing up gives the scooter, and nobody else can have it')
+
+// Food
+const dishes = [{ item: 'chaw' as const, n: 2 }, { item: 'thingpui' as const, n: 1 }]
+const fare = fareFor(routeMetres(KITCHEN, { x: 30, z: 50 }))
+const cost = fare + 2 * STOCK.chaw.price + STOCK.thingpui.price
+c.send({ t: 'jobAsk', kind: 'food', dishes })
+const job = (await c.wait('job')).job!
+assert.equal(job.fare, fare)
+assert.equal((await c.wait('coins', (m) => m.why === 'job')).coins, (coins -= cost))
+const [o1, o2] = await Promise.all([r1.wait('jobs', (m) => m.jobs.length === 1), r2.wait('jobs', (m) => m.jobs.length === 1)])
+assert.equal(o1.jobs[0].id, o2.jobs[0].id)
+c.send({ t: 'jobAsk', kind: 'ride', to: 'place:carnival' })
+await c.wait('notice', (m) => /One at a time/.test(m.text))
+c.send({ t: 'jobTake', id: job.id })
+await c.wait('notice', (m) => /Sign up/.test(m.text))
+ok(`an order costs the food and ${fare} coins for the way, and every rider hears of it`)
+
+r1.send({ t: 'jobTake', id: job.id })
+r2.send({ t: 'jobTake', id: job.id })
+assert.equal((await r1.wait('job')).job!.role, 'rider')
+await r2.wait('notice', (m) => /faster/.test(m.text))
+await c.wait('jobNews', (m) => /Rider found! Rider1/.test(m.text))
+await r2.wait('jobs', (m) => m.jobs.length === 0)
+ok('the first rider gets it')
+
+r1.move([KITCHEN.x, 0, KITCHEN.z, 0, 0])
+await c.wait('jobNews', (m) => /picked up/.test(m.text))
+const at = await c.wait('jobAt', (m) => Math.abs(m.x - KITCHEN.x) < 0.5)
+assert.ok(at.left > 10)
+c.send({ t: 'jobOff' })
+await c.wait('notice', (m) => /already on its way/.test(m.text))
+// They walk off, so the food follows them
+c.move([20, 0, 50, 0, 0])
+await r1.wait('jobAt', (m) => Math.abs(m.x - 20) < 0.5)
+r1.move([22, 0, 50, 0, 0])
+await c.wait('jobNews', (m) => /close by/.test(m.text))
+const done = await c.wait('jobDone', undefined, 6000)
+assert.equal((await c.wait('stock', (m) => m.item === 'chaw')).n, 2)
+assert.equal((await r1.wait('coins', (m) => m.why === 'fare')).added ?? fare, fare)
+const card = (await r1.wait('rider', (m) => m.card.done === 1)).card
+assert.deepEqual([card.earned, card.today], [fare, fare])
+c.send({ t: 'jobThanks', id: done.id })
+c.send({ t: 'jobThanks', id: done.id })
+assert.equal((await r1.wait('rider', (m) => m.card.hearts > 0)).card.hearts, 1)
+await none(r1, 'rider')
+ok(`the food lands in the bag, the rider earns ${fare}, and one heart can be sent`)
+
+// Ride
+c.send({ t: 'jobAsk', kind: 'ride', to: 'place:arcade' })
+const ride = (await c.wait('job', (m) => m.job?.kind === 'ride')).job!
+coins -= ride.fare
+r2.send({ t: 'jobTake', id: ride.id })
+await c.wait('jobNews', (m) => /Driver found! Rider2/.test(m.text))
+r2.send({ t: 'jobOff' })
+await c.wait('jobNews', (m) => /give up/.test(m.text))
+await r1.wait('jobs', (m) => m.jobs.some((j) => j.id === ride.id))
+await wait(700)
+assert.equal(r2.log.filter((m) => m.t === 'jobs').at(-1)?.jobs.length ?? 0, 0)
+ok('a rider can give a job back, and it goes to the others')
+r1.send({ t: 'jobTake', id: ride.id })
+await r1.wait('job', (m) => m.job?.stage === 'pickup')
+r1.move([20, 0, 48, 0, 0])
+const link = (await c.wait('link', undefined, 6000)).link
+assert.deepEqual(link, { kind: 'ride', leader: r1.id, follower: c.id })
+await wait(300)
+r1.move([PLACES.arcade.x, 0, PLACES.arcade.z - 2, 0, 0])
+await c.wait('unlink', (m) => m.follower === c.id, 6000)
+await c.wait('jobDone', (m) => m.kind === 'ride')
+await r1.wait('jobDone', (m) => m.kind === 'ride' && m.fare === ride.fare)
+ok('a ride picks up, carries and lets off by itself')
+
+// Calling it off
+c.move([20, 0, 50, 0, 0])
+c.send({ t: 'jobAsk', kind: 'ride', to: 'plot:3' })
+const off = (await c.wait('job', (m) => m.job?.kind === 'ride' && m.job.stage === 'open' && m.job.id !== ride.id)).job!
+r1.send({ t: 'jobTake', id: off.id })
+await c.wait('job', (m) => m.job?.id === off.id && m.job.stage === 'pickup')
+c.send({ t: 'jobOff' })
+assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
+await r1.wait('job', (m) => m.job === null)
+ok('calling it off before the pick up gives every coin back')
+
+// Losing the connection
+c.send({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })
+const lost = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id)).job!
+r1.send({ t: 'jobTake', id: lost.id })
+await c.wait('job', (m) => m.job?.id === lost.id && m.job.stage === 'pickup')
+r1.ws.close()
+await c.wait('leave')
+const back = new TestPlayer('Rider1', [45, 0, 45, 0, 0], tokens.r1)
+await back.ready
+assert.deepEqual([back.welcome.job?.id, back.welcome.job?.role, back.welcome.rider?.done], [lost.id, 'rider', 2])
+assert.equal((await c.wait('job', (m) => m.job?.other?.id === back.id)).job!.stage, 'pickup')
+ok('a rider who drops out for a moment still has the job')
+
+if (process.env.SLOW) {
+  // A connection with nothing to say is closed after a while
+  setInterval(() => { for (const p of [c, r2]) p.ws.send(new Uint8Array(1)) }, 20_000)
+  back.ws.close()
+  await c.wait('jobNews', (m) => /did not make it/.test(m.text), JOBS.graceMs + 5000)
+  await c.wait('jobNews', (m) => /No rider was free/.test(m.text), JOBS.openMs + 5000)
+  assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
+  ok('a rider who stays away loses the job, and a request nobody takes is paid back')
+}
+r2.send({ t: 'jobSign', on: false })
+assert.equal((await r2.wait('rider', (m) => !m.card.signed)).card.duty, false)
+ok('riders can quit')
+process.exit(0)

@@ -1,0 +1,244 @@
+/**
+ * Rider jobs (Rin, 2026-12-23): people sign up at Hnaruak and bring food from Thingpui Dawr, or take
+ * people somewhere on the back of their scooter. The server keeps every job, see apps/server/src/jobs.ts.
+ */
+import { CAFE_ITEMS, FIREWORK, STOCK, type FoodItem } from './items.ts'
+import { hill } from './park.ts'
+import { RN, RN_LAP, onRoad } from './ramhlun.ts'
+import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, before, inArena, plotFull } from './world.ts'
+
+export type JobKind = 'food' | 'ride'
+/** Waiting for a rider, the rider on the way to pick up (the food or the passenger), and on the way to the end. */
+export type JobStage = 'open' | 'pickup' | 'drop'
+export interface Dish { item: FoodItem; n: number }
+export interface JobPoint { x: number; z: number; name: string }
+/** What riders see of a job nobody has taken yet. `until` is when it gives up, on the server's clock. */
+export interface JobOffer { id: number; kind: JobKind; name: string; dishes?: Dish[]; from: JobPoint; to: JobPoint; fare: number; metres: number; until: number }
+/** The job you are in, on either side of it. */
+export interface MyJob extends JobOffer {
+  role: 'customer' | 'rider'
+  stage: JobStage
+  /** The other person, once there is one. Their id is missing for a moment while they reconnect. */
+  other?: { id: string; name: string }
+  /** For the customer, where the rider is; for the rider, where to go next. */
+  at?: { x: number; z: number }
+  /** How far the rider still has to go: to the end for food, to the next stop for a ride. */
+  left?: number
+}
+/** Your papers as a rider. */
+export interface RiderCard { signed: boolean; duty: boolean; done: number; earned: number; hearts: number; today: number }
+export const NO_CARD: RiderCard = { signed: false, duty: false, done: 0, earned: 0, hearts: 0, today: 0 }
+
+export const JOBS = {
+  /** A fare is this much, and a coin more for every `per` metres of the way there. */
+  base: 5, per: 10,
+  /** How long a request looks for a rider before the coins go back. */
+  openMs: 3 * 60_000,
+  /** How long a rider may take for one leg of a job. */
+  legMs: 5 * 60_000,
+  /** How long somebody who lost their connection keeps their place. */
+  graceMs: 45_000,
+  /** Close enough to pick up or hand over, in metres. */
+  reach: 5,
+  /** From here the customer hears that the rider is close by. */
+  nearby: 28,
+  /** Nobody covers ground faster than this, in metres a second. A leg done sooner waits for the clock. */
+  fastest: 22,
+  /** What a scooter really makes, round corners and through people. For saying how long it takes. */
+  pace: 9,
+  /** Different dishes and portions in one order. */
+  dishes: 6, portions: 10,
+  /** Paid trips one rider can do for the same person in a day, so a friend is not a coin machine. */
+  pairADay: 5,
+  /** Shortest ride worth asking for. */
+  shortest: 15,
+} as const
+
+export const fareFor = (metres: number) => JOBS.base + Math.ceil(metres / JOBS.per)
+export const dishesCost = (d: Dish[]) => d.reduce((n, x) => n + STOCK[x.item].price * x.n, 0)
+/** Only what the cafe sells, in amounts one can carry. Null when nothing is left of it. */
+export function cleanDishes(x: unknown): Dish[] | null {
+  if (!Array.isArray(x)) return null
+  const by = new Map<FoodItem, number>()
+  for (const d of x.slice(0, 40) as Partial<Dish>[]) {
+    if (!d || !(CAFE_ITEMS as readonly FoodItem[]).includes(d.item as FoodItem) || !Number.isInteger(d.n) || d.n! < 1) continue
+    by.set(d.item as FoodItem, Math.min(FIREWORK.most, (by.get(d.item as FoodItem) ?? 0) + d.n!))
+  }
+  const out = [...by].map(([item, n]): Dish => ({ item, n }))
+  return out.length && out.length <= JOBS.dishes && out.reduce((n, d) => n + d.n, 0) <= JOBS.portions ? out : null
+}
+/** "in under a minute", "in about 2 minutes" */
+export function etaText(metres: number): string {
+  const s = metres / JOBS.pace
+  if (s < 50) return 'in under a minute'
+  const m = Math.max(1, Math.round(s / 60))
+  return `in about ${m} minute${m > 1 ? 's' : ''}`
+}
+
+/** Where the food is handed out. */
+export const KITCHEN: JobPoint = { ...before(CAFE, BOOTH_TENT + 1.2), name: 'Thingpui Dawr' }
+/** A place a ride can go: one the fingerposts know, a tent in the corner row, or `plot:4` for a stall or store. */
+export type RideTo = `place:${PlaceId}` | 'cafe' | `booth:${string}` | `plot:${number}`
+export function rideTo(key: unknown): JobPoint | null {
+  if (typeof key !== 'string') return null
+  if (key === 'cafe') return KITCHEN
+  const [kind, id] = key.split(':')
+  if (kind === 'place' && Object.hasOwn(PLACES, id)) { const p = PLACES[id as PlaceId]; return { x: p.x, z: p.z, name: p.name } }
+  if (kind === 'booth') { const b = BOOTHS.find((b) => b.id === id); return b ? { ...before(b, BOOTH_TENT + 1.2), name: b.name } : null }
+  if (kind === 'plot' && /^\d{1,2}$/.test(id)) { const p = PLOTS[Number(id)]; return p ? { ...before(p, STALL_HALF + 1.4), name: plotFull(Number(id)) } : null }
+  return null
+}
+
+// ---- Finding the way ----
+
+const CELL = 1.25
+const X0 = GROUND.x0
+const Z0 = RN.z0
+const W = Math.floor((GROUND.x1 - X0) / CELL)
+const H = Math.floor((GROUND.z1 - Z0) / CELL)
+/** How far from a wall somebody on a scooter keeps. */
+const ROOM = 0.55
+const cx = (i: number) => X0 + ((i % W) + 0.5) * CELL
+const cz = (i: number) => Z0 + (Math.floor(i / W) + 0.5) * CELL
+
+let grid: Uint8Array | null = null
+/** 0 where nobody can go, 1 next to something, 2 in the open. */
+function ground(): Uint8Array {
+  if (grid) return grid
+  const g = new Uint8Array(W * H).fill(2)
+  const wall = (x0: number, x1: number, z0: number, z1: number) => {
+    const a = Math.max(0, Math.ceil((x0 - ROOM - X0) / CELL - 0.5)), b = Math.min(W - 1, Math.floor((x1 + ROOM - X0) / CELL - 0.5))
+    const c = Math.max(0, Math.ceil((z0 - ROOM - Z0) / CELL - 0.5)), d = Math.min(H - 1, Math.floor((z1 + ROOM - Z0) / CELL - 0.5))
+    for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) g[z * W + x] = 0
+  }
+  for (const b of BOXES) {
+    const h = hill((b.x0 + b.x1) / 2)
+    if (b.top - h <= STEP || (b.bottom ?? 0) - h > 1.6) continue
+    // The stage and its runway can be stood on: only their edges are in the way, and the ramp leads up
+    if (b.top === STAGE.h && b.z0 >= STAGE.back && b.z1 <= CATWALK.z1 && b.x0 === -b.x1) continue
+    wall(b.x0, b.x1, b.z0, b.z1)
+  }
+  for (const s of [-1, 1]) {
+    wall(s * STAGE.x, s * STAGE.x, STAGE.back, STAGE.front)
+    wall(Math.min(s * CATWALK.x, s * STAGE.x), Math.max(s * CATWALK.x, s * STAGE.x), STAGE.front, STAGE.front)
+    wall(s * CATWALK.x, s * CATWALK.x, CATWALK.z0, CATWALK.z1)
+    wall(Math.min(s * RAMP.x, s * CATWALK.x), Math.max(s * RAMP.x, s * CATWALK.x), CATWALK.z1, CATWALK.z1)
+    wall(s * RAMP.x, s * RAMP.x, RAMP.z0, RAMP.z1 - 1)
+  }
+  for (const d of DISCS) {
+    const r = d.r + ROOM
+    for (let i = 0; i < W * H; i++) if (Math.abs(cz(i) - d.z) < r && Math.hypot(cx(i) - d.x, cz(i) - d.z) < r) g[i] = 0
+  }
+  // Pockets nobody can walk to are as good as walls
+  const seen = new Uint8Array(W * H)
+  const at = (x: number, z: number) => Math.floor((z - Z0) / CELL) * W + Math.floor((x - X0) / CELL)
+  const todo = [at(KITCHEN.x, KITCHEN.z)]
+  seen[todo[0]] = 1
+  while (todo.length) {
+    const i = todo.pop()!
+    for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && g[j] && !seen[j] && Math.abs((j % W) - (i % W)) < 2) { seen[j] = 1; todo.push(j) }
+  }
+  for (let i = 0; i < W * H; i++) if (!seen[i]) g[i] = 0
+  const open = g.slice()
+  for (let i = 0; i < W * H; i++) if (open[i] && [i - 1, i + 1, i - W, i + W].some((j) => !open[j])) g[i] = 1
+  return (grid = g)
+}
+/** The cell somebody stands in, or the closest one that can be walked on. */
+function cellAt(x: number, z: number): number {
+  const g = ground()
+  const px = Math.max(0, Math.min(W - 1, Math.floor((x - X0) / CELL)))
+  const pz = Math.max(0, Math.min(H - 1, Math.floor((z - Z0) / CELL)))
+  for (let r = 0; r < 40; r++) {
+    let best = -1
+    let d = Infinity
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue
+      const i = (pz + b) * W + px + a
+      if (px + a < 0 || px + a >= W || pz + b < 0 || pz + b >= H || !g[i]) continue
+      const k = Math.hypot(cx(i) - x, cz(i) - z)
+      if (k < d) { d = k; best = i }
+    }
+    if (best >= 0) return best
+  }
+  return pz * W + px
+}
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const
+/** The cell one step on, round the end of Ramhlun North when it is open there, or -1. Never past a corner. */
+function step(g: Uint8Array, i: number, dx: number, dz: number): number {
+  const z = Math.floor(i / W) + dz
+  let x = (i % W) + dx
+  if (z < 0 || z >= H) return -1
+  if (x < 0 || x >= W) { if (dz || !onRoad(cz(i))) return -1; x = (x + W) % W }
+  const j = z * W + x
+  if (!g[j] || (dx && dz && (!g[i + dx] || !g[i + dz * W]))) return -1
+  return j
+}
+/** How far it is from everywhere to one spot, walking round what is in the way. */
+export interface Way { x: number; z: number; far: Float32Array }
+export function wayTo(x: number, z: number): Way {
+  const g = ground()
+  const far = new Float32Array(W * H).fill(Infinity)
+  // A bucket for every half metre keeps it quick enough for a phone
+  const buckets: number[][] = []
+  const put = (i: number, d: number) => { far[i] = d; (buckets[Math.floor(d * 2)] ??= []).push(i) }
+  put(cellAt(x, z), 0)
+  for (let k = 0; k < buckets.length; k++) {
+    const b = buckets[k]
+    if (b) for (let n = 0; n < b.length; n++) {
+      const i = b[n]
+      if (Math.floor(far[i] * 2) < k) continue
+      for (const [dx, dz] of STEPS) {
+        const j = step(g, i, dx, dz)
+        if (j < 0) continue
+        // Keeping to the middle looks better than scraping along the tents
+        const d = far[i] + (dx && dz ? Math.SQRT2 : 1) * CELL * (g[j] === 1 ? 1.5 : 1)
+        if (d < far[j] - 1e-3) put(j, d)
+      }
+    }
+  }
+  return { x, z, far }
+}
+/** Metres left on the way from here, or as the crow flies where there is no way. */
+export function metresOn(w: Way, x: number, z: number): number {
+  const d = w.far[cellAt(x, z)]
+  return Number.isFinite(d) ? Math.max(d, Math.min(d + 2, Math.hypot(w.x - x, w.z - z))) : Math.hypot(w.x - x, w.z - z)
+}
+/** Points to follow from here to the spot, first the next one. Past an end of Ramhlun North x simply goes on, a lap further. */
+export function follow(w: Way, x: number, z: number, most = 400): { x: number; z: number }[] {
+  const g = ground()
+  const raw = [{ x, z }]
+  let lap = 0
+  let i = cellAt(x, z)
+  for (let n = 0; n < most && w.far[i] > 0 && Number.isFinite(w.far[i]); n++) {
+    let best = -1
+    for (const [dx, dz] of STEPS) { const j = step(g, i, dx, dz); if (j >= 0 && w.far[j] < w.far[best < 0 ? i : best]) best = j }
+    if (best < 0) break
+    if (Math.abs(cx(best) - cx(i)) > RN_LAP / 2) lap += cx(best) < cx(i) ? 1 : -1
+    i = best
+    raw.push({ x: cx(i) + lap * RN_LAP, z: cz(i) })
+  }
+  // Leave out the corners of the grid wherever the way between is clear
+  const clear = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+    const d = Math.hypot(b.x - a.x, b.z - a.z)
+    for (let t = CELL / 2; t < d; t += CELL / 2) {
+      const px = a.x + ((b.x - a.x) * t) / d
+      const pz = a.z + ((b.z - a.z) * t) / d
+      const c = Math.floor((px - X0) / CELL)
+      if (g[Math.floor((pz - Z0) / CELL) * W + ((c % W) + W) % W] !== 2) return false
+    }
+    return true
+  }
+  const out: { x: number; z: number }[] = []
+  for (let a = 0; a < raw.length - 1;) {
+    let b = a + 1
+    for (let k = Math.min(raw.length - 1, a + 24); k > b; k--) if (clear(raw[a], raw[k])) { b = k; break }
+    out.push(raw[b])
+    a = b
+  }
+  if (!out.length || Number.isFinite(w.far[i])) out.push({ x: w.x + lap * RN_LAP, z: w.z })
+  return out
+}
+/** The way between two spots, in metres. */
+export const routeMetres = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.round(metresOn(wayTo(b.x, b.z), a.x, a.z))
+/** Where a rider can be sent: not into a match. */
+export const reachable = (z: number) => !inArena(z)

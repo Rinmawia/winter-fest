@@ -4,6 +4,7 @@ import { tipsy } from './tipsy.ts'
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
 import { blip } from './audio.ts'
+import { hasPassenger, isPassenger, mustRide } from './jobs.ts'
 import { send, sendShot } from './net.ts'
 import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
 import { announce, get, set, toast } from './store.ts'
@@ -34,7 +35,7 @@ export function handPartner() {
 /** Whoever you hold hands with or carry, or who carries you: they come along on rides and into the booth. */
 export function linkPartner() {
   const s = get()
-  const l = s.links.find((x) => x.kind !== 'dance' && (x.leader === s.myId || x.follower === s.myId))
+  const l = s.links.find((x) => x.kind !== 'dance' && x.kind !== 'ride' && (x.leader === s.myId || x.follower === s.myId))
   return l ? (l.leader === s.myId ? l.follower : l.leader) : null
 }
 /** Ask them for a kiss in the selfie. It only happens if they say yes. */
@@ -57,6 +58,8 @@ export function strikePose(code: number | null) {
   emote.until = Infinity
 }
 export function hopOff() {
+  // Not with somebody on the back seat
+  if (hasPassenger()) return
   ride.on = false
   ride.v = 0
 }
@@ -75,10 +78,17 @@ export function syncHands(force = false) {
   send({ t: 'hold', item: s.hold, phone })
 }
 
+/** Hands on the bars, or round the rider: nothing else goes into them until the trip is over. */
+function seated() {
+  if (hasPassenger()) toast('Drop off your passenger first.')
+  else if (!isPassenger()) return false
+  return true
+}
 /** Something from the bag into the hand, or back. Weapons come from the loadout instead, see armWith. */
 export function equip(item: ItemId | null) {
   // Frogs, rats, rocks and trees have no hands
   if (get().spelled[get().myId]) return
+  if (seated()) return
   if (item && isWeapon(item)) return armWith(MELEE[item] ? 'secondary' : 'primary')
   hopOff()
   const next = get().hold === item ? null : item
@@ -100,6 +110,7 @@ export function equip(item: ItemId | null) {
 export const myLoadout = (s = get()) => cleanLoadout(s.loadout, s.owned)
 /** Arm mode: the primary gun or the melee weapon in hand. */
 export function armWith(slot: 'primary' | 'secondary') {
+  if (seated()) return
   const l = myLoadout()
   const s = get()
   hopOff()
@@ -373,6 +384,7 @@ export function useHeld() {
     return send({ t: 'eat', item })
   }
   if (RIDES[item]) {
+    if (seated()) return
     if (get().links.some((l) => l.follower === get().myId)) return
     ride.on = !ride.on
     ride.v = 0
@@ -485,6 +497,7 @@ export function teleportToPlayer(id: string) {
   const e = ents.get(id)
   const name = s.players[id]?.name ?? 'them'
   if (!e) return toast(`${name} is not here right now.`)
+  if (mustRide()) return
   if (teamOf(s.war, s.myId) >= 0) return toast('You are in a match. Finish it first.')
   if (teamOf(s.war, id) >= 0) return toast(`${name} is in a Gel Blaster match.`)
   const spot = standSpot(e.pos.x + Math.sin(e.ry) * 1.3, e.pos.z + Math.cos(e.ry) * 1.3)

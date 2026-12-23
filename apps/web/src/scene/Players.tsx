@@ -88,7 +88,8 @@ function stepMe(dt: number) {
   // Riding beside your partner, the ride holds you, not their hand
   if (led && !(seat.on && led.kind !== 'dance')) {
     force.x = force.z = force.kick = 0
-    if (tapped) letGo()
+    // Getting off a scooter is asked for in the app, so a jump does not end a trip by accident
+    if (tapped && led.kind !== 'ride') letGo()
     vy = 0
     me.pose.aim = led.kind === 'carry' && aiming() ? -cam.pitch : 0
     // A dance partner picks their own moves, and sways in between
@@ -281,6 +282,8 @@ function stepMe(dt: number) {
 
 /** A shoulder carry, in body heights: where the rider sits on the carrier (the shoulders, raised a little for the big heads), the rider's hip joint above their seat, and how far behind the neck they sit, for the carrier's head and the rider's own body. */
 const SHOULDERS = { top: 1.42, seat: 0.74, back: 0.1, backRider: 0.05 }
+/** From the rider to whoever sits behind them, in metres. */
+const PILLION = 0.48
 const behindYard = (e: Ent) => e.pos.z < RN.z1 && !inArena(e.pos.z)
 const byLaps = (e: Ent, k: number) => { e.pos.x += k * RN_LAP; e.pos.y -= k * RN_RISE }
 /** Over an end of Ramhlun North you come in at the other one, which looks just the same from there. */
@@ -330,7 +333,13 @@ function Simulation() {
       const cos = Math.cos(a.ry)
       // Sizes differ, so the gap follows the leader's size
       const k = sizeOf(tallOf(players[a.id]?.look))
-      if (l.kind === 'carry') {
+      if (l.kind === 'ride') {
+        // On the back seat, close behind the rider
+        b.pos.set(a.pos.x - sin * PILLION * k, a.pos.y, a.pos.z - cos * PILLION * k)
+        b.pose.link = 'pillion'
+        b.ry = a.ry
+        b.anim = Anim.idle
+      } else if (l.kind === 'carry') {
         // On the carrier's shoulders: the rider's seat on the carrier's shoulder line, just behind the
         // head, each scaled by its own size so tall and short pairs both sit right
         const kb = sizeOf(tallOf(players[b.id]?.look))

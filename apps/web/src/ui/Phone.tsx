@@ -19,6 +19,8 @@ import { ArmsApp } from './Arms.tsx'
 import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
+import { TaxiApp, WorkApp, jobPins } from './Jobs.tsx'
+import { mustRide } from '../lib/jobs.ts'
 import { MusicApp } from './Music.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { startTour } from './Tour.tsx'
@@ -40,7 +42,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -77,7 +79,7 @@ const TINT: Partial<Record<IconName, [string, string]>> = {
   map: ['#4fc3f7', '#1e6fd9'], sky: ['#ffb84d', '#ff5d8f'], coin: ['#ffe066', '#f29f05'], pencil: ['#b388ff', '#6a3de8'], shop: ['#ff8a65', '#e0402a'],
   contacts: ['#64e0b4', '#16967a'], hanger: ['#ff8fc8', '#c2337a'], paw: ['#ffcf7a', '#d9822b'], user: ['#9fb4ff', '#4b5fd1'], gear: ['#c9d3dc', '#6b7a88'],
   bag: ['#ffd36e', '#c7841a'], smile: ['#ffe27a', '#ff9f43'], bolt: ['#ffef7a', '#ff7a2f'], shield: ['#ff7a7a', '#a8233a'], camera: ['#7d8bff', '#3341c9'],
-  snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'],
+  snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'], taxi: ['#5ff0b0', '#12806a'], helmet: ['#ffdf4d', '#e59a00'],
 }
 function App({ n, label, badge, onClick, on, k }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void; k?: string }) {
   const [a, z] = TINT[n] ?? ['#f6f5f540', '#f6f5f51a']
@@ -92,6 +94,9 @@ function Home() {
   const online = useStore((s) => s.online)
   const zone = useStore((s) => s.zone)
   const waiting = useAdminWaiting()
+  const job = useStore((s) => s.job)
+  const signed = useStore((s) => s.rider.signed)
+  const offers = useStore((s) => s.jobs.length)
   const now = useClock()
   return (
     <div className="home">
@@ -106,6 +111,8 @@ function Home() {
         <App n="sky" label="Super chat" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
         <App n="coin" label="Coins" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
         <App n="pencil" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
+        <App n="taxi" label="Taxi & food" badge={job?.role === 'customer' ? 1 : 0} onClick={() => go('taxi')} />
+        {signed && <App n="helmet" label="Hnaruak" badge={job?.role === 'rider' ? 1 : offers} onClick={() => go('work')} />}
         <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
         <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />
         <App n="hanger" label="Outfits" k="O" onClick={openOutfits} />
@@ -334,6 +341,11 @@ function MapApp() {
         const tag = s.players[e.id]?.tag
         disc(e.pos.x, e.pos.z, 2.6, tag && isContact(s, tag) ? hueOf(tag) : '#bfe6d8')
       }
+      for (const j of jobPins(s)) {
+        disc(j.x, j.z, 10, `${j.c}55`); disc(j.x, j.z, 5.5, j.c)
+        g.font = '700 12px "Inter Variable", sans-serif'
+        g.lineWidth = 3; g.strokeStyle = '#0b211bcc'; g.strokeText(j.t, SX(j.x), SZ(j.z) - 15); g.fillStyle = j.c; g.fillText(j.t, SX(j.x), SZ(j.z) - 15)
+      }
       const p = pickRef.current
       if (p) { disc(p.x, p.z, 9, '#f2bf2f55'); disc(p.x, p.z, 4.5, '#f2bf2f') }
       disc(me.pos.x, me.pos.z, 7, '#ffffff')
@@ -429,6 +441,7 @@ function MapApp() {
       setPick(null)
       return toast('You are in a match. Finish it first.')
     }
+    if (mustRide()) return setPick(null)
     hopOff()
     follow(null)
     me.pos.set(pick.x, hill(pick.x), pick.z)

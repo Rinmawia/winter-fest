@@ -12,6 +12,7 @@ import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
 import type { MusicState } from './music.ts'
+import type { Dish, JobKind, JobOffer, MyJob, RiderCard, RideTo } from './jobs.ts'
 import type { InvCrew, InvShip } from './invaders.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -74,7 +75,9 @@ export const OUTFIT_SLOTS = 8
 export const CONTACTS_MAX = 200
 /** A thrown snowball, or a gel ball and the blaster it came from. */
 export interface Shot { n: number; p: [number, number, number]; v: [number, number, number]; gel: ItemId | null }
-export type LinkKind = 'carry' | 'hands' | 'dance'
+/** `ride` is a passenger on the back of a rider's scooter. Only the server makes those, see jobs.ts. */
+export type LinkKind = 'carry' | 'hands' | 'dance' | 'ride'
+/** What one player can ask another for. */
 export const LINK_KINDS: readonly LinkKind[] = ['carry', 'hands', 'dance']
 /** The follower's position is derived from the leader's on every client. */
 export interface Link { kind: LinkKind; leader: string; follower: string }
@@ -106,13 +109,13 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
-export const PROTOCOL = 8
+export const PROTOCOL = 9
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -232,6 +235,17 @@ export type ClientMsg =
   | { t: 'music'; url: string }
   /** Admins only: pin a line at the top of everyone's chat, or null to take it down. */
   | { t: 'pin'; text: string | null; name?: string }
+  /** Sign up as a rider at Hnaruak, or stop. Then whether requests may come in now. */
+  | { t: 'jobSign'; on: boolean }
+  | { t: 'jobDuty'; on: boolean }
+  /** Order food to where you are, or a ride from there. */
+  | { t: 'jobAsk'; kind: JobKind; dishes?: Dish[]; to?: RideTo }
+  /** Take an open request. The first rider gets it. */
+  | { t: 'jobTake'; id: number }
+  /** Call off the job you are in, as either side. */
+  | { t: 'jobOff' }
+  /** A heart for the rider after a trip. */
+  | { t: 'jobThanks'; id: number }
   | BizClientMsg
   | { t: 'buy'; pack: PackId }
   | { t: 'paid'; order: string; payment: string; sig: string }
@@ -239,7 +253,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[] }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** The pinned chat message changed, or null when an admin took it down. */
@@ -357,4 +371,18 @@ export type ServerMsg =
   | { t: 'notice'; text: string; quiet?: boolean }
   /** The richest players here, [player id, coins], richest first, at most RICH_MAX. For the player list. */
   | { t: 'rich'; list: [string, number][] }
+  /** Your papers as a rider changed. */
+  | { t: 'rider'; card: RiderCard }
+  /** How many riders are on duty, to everyone. */
+  | { t: 'riders'; n: number }
+  /** To riders on duty: every request that waits. */
+  | { t: 'jobs'; jobs: JobOffer[] }
+  /** The job you are in, or null once it is over. */
+  | { t: 'job'; job: MyJob | null }
+  /** Where the other one is now and how far it still is, every second or so. See MyJob. */
+  | { t: 'jobAt'; x: number; z: number; left: number }
+  /** Something worth hearing about your job: a rider was found, the food was picked up, they are close by. */
+  | { t: 'jobNews'; text: string; good?: boolean }
+  /** A trip is over. For the rider with the pay, for the customer with whom to thank. */
+  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number }
   | BizMsg

@@ -88,8 +88,8 @@ export const STALLS = [
   ...[-28.3, -18.9, -9.4, 9.4, 18.9, 28.3].map((x) => at(x, 47.1, 0)),
   ...rows.map((z) => at(-52.1, z, EAST)), ...rows.slice(0, 5).map((z) => at(52.1, z, WEST)),
 ]
-/** Thingpui Dawr, the Mizo cafe, in the tent that was stall 30. */
-export const CAFE = at(52.1, rows[5], WEST)
+/** Thingpui Dawr, the Mizo cafe, where stall 30 was. As small as the tents it shares a row with since 2026-12-23 (Rin). */
+export const CAFE = at(52.6, 45.2, WEST)
 /**
  * Everywhere a business can rent, by number: the market tents, a gap where stall 30 was before it became
  * the cafe, and the stores in Ramhlun North. A stall's `n` is its index here, and the numbers that are
@@ -105,15 +105,16 @@ export const plotName = (n: number) => (isStore(n) ? `Store ${n - FIRST_STORE + 
 export const plotFull = (n: number) => (isStore(n) ? `${plotName(n)} in Ramhlun North` : plotName(n))
 /** For the middle of a sentence, from the number that is paid for and saved: "stall 5", "store 3 in Ramhlun North". */
 export const slotText = (slot: number) => { const s = plotFull(slot - 1); return s[0].toLowerCase() + s.slice(1) }
-export type BoothId = 'store' | 'recharge' | 'spin'
-/** The Recharge, Store and Spin tents are this much smaller than a stall (Rin, 2026-12-20). */
+export type BoothId = 'jobs' | 'store' | 'recharge' | 'spin'
+/** The cafe, Hnaruak, Recharge, Store and Spin tents are this much smaller than a stall (Rin, 2026-12-20). */
 export const BOOTH_SCALE = 0.72
 /** Half the width of one of those tents. */
 export const BOOTH_TENT = STALL_HALF * BOOTH_SCALE
-/** Rewards and recharge station, in the bottom right corner. */
+/** The bottom right corner: below the cafe, Hnaruak (sign up as a rider), Recharge and the Store in one row, then the wheel. */
 export const BOOTHS: { id: BoothId; name: string; x: number; z: number; ry: number }[] = [
-  { id: 'recharge', name: 'Recharge', x: 52.6, z: 56.9, ry: WEST },
-  { id: 'store', name: 'Store', x: 52.6, z: 65.8, ry: WEST },
+  { id: 'jobs', name: 'Hnaruak', x: 52.6, z: 52.6, ry: WEST },
+  { id: 'recharge', name: 'Recharge', x: 52.6, z: 60, ry: WEST },
+  { id: 'store', name: 'Store', x: 52.6, z: 67.4, ry: WEST },
   { id: 'spin', name: 'Spin the wheel', x: 41.9, z: 75, ry: Math.PI },
 ]
 /** Three walls around an open front that looks north. */
@@ -180,7 +181,7 @@ export const BOXES: Box[] = [
   ...[1, -1].map((s) => ({ x0: s * 16.6 - 1.1, x1: s * 16.6 + 1.1, z0: 1.2, z1: 3.4, top: 6.8 })),
   ...STALLS.map((p) => tent(p)),
   ...BOOTHS.map((p) => tent(p, (3.4 + TENT_LIFT) * BOOTH_SCALE, BOOTH_TENT)),
-  tent(CAFE),
+  tent(CAFE, (3.4 + TENT_LIFT) * BOOTH_SCALE, BOOTH_TENT),
   // Photobooth
   { x0: PHOTO.x0, x1: PHOTO.x0 + PHOTO.wall, z0: PHOTO.z0, z1: PHOTO.z1, top: PHOTO.h },
   // with presents stacked up its inside

@@ -1,5 +1,6 @@
 import type { Saving } from './save.ts'
 import {
+  type JobKind, type JobOffer, type MyJob, NO_CARD, type RiderCard,
   type AnnounceKind, type MusicState, type Show, type Pinned, type BoothPod, type InvCrew, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, type SpellId, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot, type StockItem, STOCK_ITEMS,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
@@ -39,6 +40,8 @@ export type Modal =
   | { k: 'donate' }
   /** Thingpui Dawr, the Mizo cafe. */
   | { k: 'cafe' }
+  /** Hnaruak: sign up as a rider, or stop. */
+  | { k: 'jobs' }
   /** Api and her ice cream, by the entrance. */
   | { k: 'api' }
   /** Someone's outfit, with prices, and a button to copy it. */
@@ -48,7 +51,7 @@ export type Modal =
   /** One of the fest's cats: pat it, feed it, or take a selfie holding it. */
   | { k: 'cat'; i: number }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'emotes' | 'pets' | 'cafe' | 'skins'
-export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music'
+export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work'
 export const UI_SIZES = { xsmall: 0.74, small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
@@ -84,6 +87,15 @@ interface State {
   /** Who is drawn with a full avatar, a name and speech bubbles. */
   near: string[]
   links: Link[]
+  /** Your papers as a rider, how many riders are on duty, and the job you are in, on either side. */
+  rider: RiderCard
+  riders: number
+  job: MyJob | null
+  /** Open requests, for a rider on duty, and the ones on screen until then. */
+  jobs: JobOffer[]
+  jobAsks: { id: number; until: number }[]
+  /** The trip that just ended, for its card. */
+  jobDone: { id: number; kind: JobKind; role: MyJob['role']; name: string; fare: number; until: number; key: number } | null
   lines: ChatLine[]
   bubbles: Record<string, { text: string; until: number }>
   /** Players who drank rice beer just now, for their DRUNK tag. */
@@ -262,7 +274,7 @@ const gender: Gender = loadLocal<Gender>('gender', 'female') === 'male' ? 'male'
 const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
-  phase: 'create', loading: false, editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], lines: [], bubbles: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
+  phase: 'create', loading: false, editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], rider: NO_CARD, riders: 0, job: null, jobs: [], jobAsks: [], jobDone: null, lines: [], bubbles: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { invaders: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, shows: [], stage: null, otbPaused: false, streamState: 'loading', needsTap: false,
   modal: null, phone: null, saving: null, drone: false, droneRec: false, droneTrack: null, droneList: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), mouseLook: loadLocal('mouseLook', true), mouseSpeed: loadLocal('mouseSpeed', 100), level, quality: level === 'auto' ? autoLevel() : level, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],

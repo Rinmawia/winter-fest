@@ -1498,3 +1498,33 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 @keyframes hush-in { from { opacity: 0; } }
 @media (max-height: 520px) and (orientation: landscape) { .hush { padding-top: calc(60px + var(--t)); } .wand-tip { top: calc(14px + var(--t)); } }
 @media (max-width: 480px) { .skin-tabs { flex-wrap: nowrap; } .skin-tabs button { font-size: 13px; padding: 4px 5px; } }
+
+/* Taxi & food, and Hnaruak for riders */
+.jobs-app { display: grid; gap: 12px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 4px 14px 14px; grid-template-columns: minmax(0, 1fr); }
+.jobs-app h3 { font-size: 15px; font-weight: 650; }
+.jobs-app input[type='search'] { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--edge); background: #0c211c99; color: inherit; }
+.hint.pad { padding: 18px; }
+.fare { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.duty-line { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; color: var(--dim); line-height: 1.4; } .duty-line i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #8a9a94; } .duty-line i.on { background: #5ff0b0; }
+.menu-list li { flex-wrap: nowrap; padding: 8px 10px; gap: 10px; } .menu-list div { min-width: 0; } .menu-list .fare { font-size: 13px; color: var(--dim); }
+.menu-list li.picked, .spots button[aria-pressed='true'] { background: #ffc40026; outline: 1.5px solid #ffc400; }
+.job-count { display: flex; align-items: center; gap: 8px; flex: none; } .job-count b { min-width: 14px; text-align: center; } .guns .job-count .btn { width: 36px; min-height: 36px; padding: 0; font-size: 20px; }
+.jobs-foot { position: sticky; bottom: -14px; display: grid; gap: 8px; margin: 0 -14px -14px; padding: 12px 14px 14px; background: #0f332bf5; border-top: 1px solid var(--edge); }
+.jobs-foot p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px; color: var(--dim); }
+.spots { display: grid; gap: 6px; } .spots button { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 10px 14px; border-radius: 14px; background: var(--raise); text-align: left; } .spots b { flex: 1 1 110px; min-width: 0; font-weight: 600; } .spots small { color: var(--dim); font-size: 13px; } .spots button:disabled { opacity: .5; }
+.job-card { display: grid; gap: 8px; padding: 14px; border-radius: 18px; background: var(--raise); } .job-card > b { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; } .job-card p { display: flex; justify-content: space-between; gap: 10px; } .job-card small { color: var(--dim); font-size: 13.5px; line-height: 1.4; }
+.job-steps { display: grid; } .job-steps li { position: relative; display: grid; gap: 2px; padding: 0 0 16px 26px; color: var(--dim); } .job-steps li:last-child { padding-bottom: 0; }
+.job-steps li::before { content: ''; position: absolute; left: 3px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #54706a; } .job-steps li:not(:last-child)::after { content: ''; position: absolute; left: 8px; top: 18px; bottom: -2px; width: 2px; background: #54706a; }
+.job-steps li.done { color: #fff; } .job-steps li.done::before, .job-steps li.done::after { background: #5ff0b0 !important; } .job-steps li.now { color: #fff; font-weight: 650; } .job-steps li.now::before { background: #ffc400; box-shadow: 0 0 0 4px #ffc40044; } .job-steps small { font-weight: 400; }
+.job-acts { display: flex; flex-wrap: wrap; gap: 8px; } .job-acts .btn { flex: 1 1 auto; white-space: normal; line-height: 1.2; }
+.rider-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .rider-stats div { display: grid; justify-items: center; gap: 2px; padding: 10px 2px; border-radius: 14px; background: var(--raise); } .rider-stats dt { order: 1; font-size: 12px; color: var(--dim); } .rider-stats dd { margin: 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.duty { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--raise); text-align: left; } .duty span { display: grid; gap: 2px; } .duty small { color: var(--dim); font-size: 13px; }
+.duty i { flex: none; position: relative; width: 52px; height: 30px; border-radius: 15px; background: #54706a; transition: background .15s; } .duty i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: translate .15s; } .duty[aria-checked='true'] i { background: #2fb58a; } .duty[aria-checked='true'] i::after { translate: 22px 0; }
+.offers { display: grid; gap: 8px; } .offers li { display: grid; gap: 10px; padding: 12px; border-radius: 18px; background: var(--raise); }
+.offer-info { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; } .offer-info p { display: flex; align-items: center; gap: 8px; } .offer-info p b { flex: 1; min-width: 0; overflow-wrap: anywhere; } .offer-info small { color: var(--dim); font-size: 13.5px; line-height: 1.35; }
+.asks .job-ask { border: 1.5px solid #ffc400; } .job-done .fare { vertical-align: -3px; } .asks .panel > div.one { grid-template-columns: 1fr; }
+.hnaruak { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); } .hnaruak .btn { white-space: normal; }
+.perks { display: grid; gap: 10px; } .perks li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; background: var(--raise); } .perks li > svg { flex: none; width: 40px; color: #ffc400; } .perks span { display: grid; gap: 2px; min-width: 0; } .perks small { color: var(--dim); font-size: 13.5px; line-height: 1.4; }
+.job-pill { padding: 6px 16px 6px 8px; gap: 10px; text-align: left; background: #0f372ed9; max-width: 100%; } .job-pill > span:nth-child(2) { display: grid; min-width: 0; } .job-pill em { font-style: normal; font-weight: 650; line-height: 1.2; } .job-pill small { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.job-pill .needle { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #ffffff; color: var(--night); } .job-pill .needle i { display: grid; } .job-pill.work .needle { background: #ffc400; } .job-pill.work { border-color: #ffc40088; }
+.to-order { width: 100%; }

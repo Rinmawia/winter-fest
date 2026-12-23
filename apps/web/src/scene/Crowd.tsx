@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS, sizeOf, tallOf, worn } from '@winter-fest/shared'
+import { Anim, WORK_ITEM, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS, sizeOf, tallOf, worn } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { type Ent, ents } from '../lib/runtime.ts'
 import { outOfShot } from '../lib/pod.ts'
 import { useStore } from '../lib/store.ts'
+import { HELMET } from './wardrobe.ts'
 import { shadowTex } from './prims.tsx'
 
 /**
@@ -204,7 +205,7 @@ class Field {
     this.color('shin', n, !short ? c.bottom! : legs === 'none' || legs === 'socks' ? skin : c.legs!)
     this.color('shoe', n, c.shoes!)
     this.color('hair', n, hair === 'none' ? null : c.hair!, LONG.has(hair) || (legend && legend !== 'vanapa' && legend !== 'lal') ? 1 : 0.5)
-    this.color('hat', n, legend === 'vanapa' || legend === 'lalruanga' ? c.hat! : hat === 'santa' ? '#c81e2b' : HATS.has(hat) ? c.hat! : null)
+    this.color('hat', n, info.hold === WORK_ITEM ? HELMET : legend === 'vanapa' || legend === 'lalruanga' ? c.hat! : hat === 'santa' ? '#c81e2b' : HATS.has(hat) ? c.hat! : null)
     const [kind, hex, glow] = itemOf(info)
     this.color('item', n, hex, glow)
     this.act.setZ(n, kind)
@@ -216,7 +217,7 @@ const HATS = new Set<string>(['cap', 'beanie', 'pom', 'bucket', 'wide', 'muffs',
 const LOOKS: Record<ItemId, [number, string, number]> = {
   glowstick: [ITEM.stick, '#5ff0b0', 1], sparkler: [ITEM.stick, '#ffe9a8', 1], candyCane: [ITEM.stick, '#e5383b', 0.2], snowball: [ITEM.thing, '#f4fbff', 0.4], cocoa: [ITEM.thing, '#d4202e', 0], foamHand: [ITEM.thing, '#ffb84d', 0.25],
   gift: [ITEM.thing, '#2fb58a', 0], guitar: [ITEM.thing, '#e5383b', 0], gelBlaster: [ITEM.thing, '#2f6fed', 0.1], gelPistol: [ITEM.thing, '#c8742a', 0.1], gelViper: [ITEM.thing, '#1d2330', 0.2], gelLongshot: [ITEM.thing, '#6b7a88', 0.1], gelFrost: [ITEM.thing, '#5fc8ff', 0.3], gelRepeater: [ITEM.thing, '#8a7bff', 0.3], gelScatter: [ITEM.thing, '#cfeeff', 0.3], gelComet: [ITEM.thing, '#c83313', 0.2], skateboard: [ITEM.none, '#e5383b', 0], scooter: [ITEM.none, '#2f6fed', 0],
-  balloon: [ITEM.stick, '#ff3b6b', 0.2], plush: [ITEM.thing, '#b98e62', 0], cottonCandy: [ITEM.stick, '#ff9fd6', 0.15], popcorn: [ITEM.thing, '#e5383b', 0], pinwheel: [ITEM.stick, '#5fd3ff', 0.2], skates: [ITEM.none, '#ff5dc8', 0], hoverboard: [ITEM.none, '#8a7bff', 0.4],
+  balloon: [ITEM.stick, '#ff3b6b', 0.2], plush: [ITEM.thing, '#b98e62', 0], cottonCandy: [ITEM.stick, '#ff9fd6', 0.15], popcorn: [ITEM.thing, '#e5383b', 0], pinwheel: [ITEM.stick, '#5fd3ff', 0.2], skates: [ITEM.none, '#ff5dc8', 0], bike: [ITEM.none, HELMET, 0], hoverboard: [ITEM.none, '#8a7bff', 0.4],
   knife: [ITEM.thing, '#dfe9f2', 0.1], bat: [ITEM.stick, '#f4fbff', 0.2], sword: [ITEM.stick, '#bfefff', 0.4], zopaChem: [ITEM.stick, '#cfd8e0', 0.2], firework: [ITEM.thing, '#e63e6d', 0.3], fountain: [ITEM.thing, '#2fb58a', 0.3], bomb: [ITEM.thing, '#273347', 0.4],
   ...Object.fromEntries(FOOD_ITEMS.map((f) => [f, [ITEM.thing, FOODS[f].c, 0]])) as Record<(typeof FOOD_ITEMS)[number], [number, string, number]>,
 }

@@ -1,3 +1,4 @@
+import { hasPassenger, isPassenger } from './jobs.ts'
 import { AURA_R, Anim, type LegendId, POWERS, SPELL, type ServerMsg, type SpellId, bowRing, hill, seatOf, teamOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { follow, hopOff, inMatch } from './actions.ts'
@@ -19,6 +20,7 @@ export const canFly = (s: State = get()) =>
 export function toggleFly() {
   const s = get()
   if (s.fly) return set({ fly: false })
+  if (hasPassenger(s) || isPassenger(s)) return toast('Not on the scooter. Finish the trip first.')
   if (!canFly(s)) return toast('You can\'t fly from here.')
   hopOff()
   emote.until = 0

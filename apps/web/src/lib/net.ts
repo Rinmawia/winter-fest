@@ -1,6 +1,7 @@
 import { crewNews } from './crew.ts'
 import { Anim, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
-import { STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
+import { NO_CARD, STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
+import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRider } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
@@ -13,7 +14,7 @@ import { authToken } from './account.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
-import { rideWith, spun, won } from './fun.ts'
+import { leaveSeat, rideWith, spun, won } from './fun.ts'
 import { gotMole, gotPower, gotSpell } from './magic.ts'
 import { adminHello, gotAdminAlert, gotBiz, useBiz } from './biz.ts'
 import { addLine, announce, dropItem, get, notify, reveal, set, toast, useStore } from './store.ts'
@@ -142,6 +143,10 @@ function handle(m: ServerMsg) {
       })
       for (const i of STOCK_ITEMS) haveStock(i, get().stock[i])
       if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
+      // An older server knows nothing of riders
+      gotRider(m.rider ?? NO_CARD)
+      set({ riders: m.riders ?? 0, jobs: m.jobs ?? [], jobAsks: [] })
+      gotJob(m.job ?? null)
       gotBiz(m.biz)
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
@@ -369,7 +374,7 @@ function handle(m: ServerMsg) {
     case 'rideWith':
       return rideWith(m)
     case 'link':
-      if (m.link.follower === s.myId) hopOff()
+      if (m.link.follower === s.myId) { hopOff(); if (m.link.kind === 'ride') { leaveSeat(true); set({ fly: false, phone: s.phone === 'map' ? null : s.phone }) } }
       set({ links: [...s.links, m.link], asks: s.asks.filter((a) => a.from !== m.link.leader), following: m.link.follower === s.myId ? null : s.following })
       return
     case 'unlink':
@@ -484,6 +489,13 @@ function handle(m: ServerMsg) {
     case 'notice':
       toast(m.text, m.quiet)
       return
+    case 'rider': return gotRider(m.card)
+    case 'riders': return set({ riders: m.n })
+    case 'jobs': return gotOffers(m.jobs)
+    case 'job': return gotJob(m.job)
+    case 'jobAt': return gotJobAt(m)
+    case 'jobNews': return gotJobNews(m)
+    case 'jobDone': return gotJobDone(m)
     case 'biz':
       return gotBiz(m)
     case 'adminAlert':

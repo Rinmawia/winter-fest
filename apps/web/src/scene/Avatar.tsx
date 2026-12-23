@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -8,7 +8,7 @@ import { useStore } from '../lib/store.ts'
 import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
 import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
-import { JOINT, dressed } from './wardrobe.ts'
+import { HELMET, JOINT, dressed } from './wardrobe.ts'
 import { BODY, MOUTH, RAISE, kissBend, sizeOf } from './body.ts'
 
 /** Extra animation codes that only the band uses. Past 63, the last one a position can carry, so they never clash with a player's. */
@@ -25,7 +25,7 @@ const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true, mole = false }: { mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true, mole = false, helmet = hold === WORK_ITEM }: { /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
   const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
@@ -58,7 +58,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
   const lean = useRef(0)
   /** Bowing at the waist: the upper body turns around the hips. */
   const waist = useRef<THREE.Group>(null!)
-  const { geo, hold: keep } = useMemo(() => dressed(look), [look, q])
+  const { geo, hold: keep } = useMemo(() => dressed(look, helmet), [look, q, helmet])
   useEffect(() => keep(), [keep])
 
   useFrame(({ clock }, dt) => {
@@ -217,6 +217,9 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     else if (a === Anim.ride && pose.hold === 'skates') {
       const w = s(t * 4.5)
       p = [w * 0.6 - 0.2, -w * 0.6 - 0.2, 0.25, -0.25, -w * 0.4, w * 0.4, 0.09, w * 0.12, 0.05, 0, 0, 0.1 + Math.abs(w) * 0.12, 0.18]
+    } else if (a === Anim.ride && pose.hold === WORK_ITEM) {
+      // Sitting on the scooter, feet on the board, hands on the bars
+      p = [-1.16, -1.16, -0.05, 0.05, -1.32, -1.32, BIKE_SEAT, 0, 0.02, 0, 0, 0.05, 0.05]
     } else if (a === Anim.ride) p = [-0.68, -0.68, -0.1, 0.1, -0.08, 0.28 + s(t * 2) * 0.05, 0.12, 0, 0, 0, 0, 0, 0]
 
     const riding = a === Anim.ride
@@ -251,7 +254,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
       else if (pose.hold === 'skateboard' || pose.hold === 'hoverboard') { p[1] = p[1] * 0.3 - 0.12; p[3] = -0.3 }
       else if (pose.hold === 'skates') { p[1] = -0.3 + p[1] * 0.2; p[3] = -0.12 }
       else if (pose.hold === 'balloon') { p[1] = -2.2 + p[1] * 0.1; p[3] = -0.25 }
-      else if (pose.hold === 'scooter') { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
+      else if (pose.hold === 'scooter' || pose.hold === WORK_ITEM) { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
       else if (pose.hold === 'guitar' && free) { p[0] = -0.95; p[1] = -0.75; p[2] = -0.35; p[3] = 0.45 }
       else p[1] = -1.1 + p[1] * 0.2
     }
@@ -270,6 +273,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
         p[7] = 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12
       }
     }
+    // On the back of a rider's scooter: knees either side, hands on their waist
+    else if (pose.link === 'pillion') p = [-1.05, -1.05, -0.18, 0.18, -1.38, -1.38, BIKE_SEAT + 0.1, 0, 0.02, s(t * 0.6) * 0.12, 0, 0.24, 0.05]
     // Cradling a cat against the chest: the left arm under it and across
     else if (pose.cradle) { p[0] = -1.2; p[2] = -0.95 }
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
@@ -640,6 +645,7 @@ function Vehicle({ item }: { item: ItemId }) {
         {[-0.11, 0.11].flatMap((x) => [-0.28, 0.28].map((z) => wheel(x, z, 0.1, 0.06)))}
       </>
     )
+  if (item === 'bike') return <Bike />
   return (
     <>
       <Box s={[0.2, 0.05, 0.85]} at={[0, 0.11, -0.05]} c="#2f6fed" />
@@ -649,6 +655,43 @@ function Vehicle({ item }: { item: ItemId }) {
       {[1, -1].map((x) => <Box key={x} s={[0.14, 0.07, 0.07]} at={[x * 0.27, 1, 0.37]} c="#ff5dc8" />)}
       <Box s={[0.1, 0.08, 0.06]} at={[0, 0.86, 0.43]} c="#ffe9a8" glow={1} />
       {wheel(0, 0.46, 0.18, 0.05)}{wheel(0, -0.45, 0.18, 0.05)}
+    </>
+  )
+}
+
+/** How far the body comes down to sit on the work scooter. */
+const BIKE_SEAT = -0.14
+/** The rider's motor scooter: yellow, with a long seat for two and a delivery box behind it. */
+export function Bike() {
+  const y = HELMET
+  const dark = '#23262d'
+  return (
+    <>
+      {[-0.68, 0.72].map((z) => <group key={z}><Cyl s={[0.46, 0.13, 0.46]} at={[0, 0.23, z]} rotation-z={Math.PI / 2} c="#15171b" /><Cyl s={[0.24, 0.14, 0.24]} at={[0, 0.23, z]} rotation-z={Math.PI / 2} c="#c3cad3" /></group>)}
+      {/* Mudguards, the board for the feet and the body under the seat */}
+      <Box s={[0.18, 0.05, 0.42]} at={[0, 0.49, 0.72]} c={y} />
+      <Box s={[0.36, 0.09, 0.62]} at={[0, 0.27, 0.2]} c={dark} />
+      <Box s={[0.32, 0.3, 0.86]} at={[0, 0.46, -0.46]} c={y} />
+      <Box s={[0.34, 0.06, 0.88]} at={[0, 0.34, -0.46]} c="#f6f4ee" />
+      <Box s={[0.3, 0.1, 0.98]} at={[0, 0.65, -0.42]} c={dark} />
+      {/* The front shield, the lamp and the bars */}
+      <Box s={[0.42, 0.62, 0.07]} at={[0, 0.6, 0.52]} rotation-x={-0.2} c={y} />
+      <Box s={[0.14, 0.5, 0.075]} at={[0, 0.6, 0.525]} rotation-x={-0.2} c="#f6f4ee" />
+      <Cyl s={[0.07, 0.8, 0.07]} at={[0, 0.62, 0.6]} rotation-x={-0.24} c="#8d95a0" />
+      <Box s={[0.24, 0.16, 0.16]} at={[0, 0.98, 0.5]} c={y} />
+      <Ball s={[0.15, 0.13, 0.07]} at={[0, 0.98, 0.58]} c="#fff6d8" glow={1} />
+      <Cyl s={[0.045, 0.7, 0.045]} at={[0, 1.02, 0.44]} rotation-z={Math.PI / 2} c="#4b515c" />
+      {[1, -1].map((x) => <group key={x}>
+        <Cyl s={[0.06, 0.15, 0.06]} at={[x * 0.3, 1.02, 0.44]} rotation-z={Math.PI / 2} c="#15171b" />
+        <Cyl s={[0.015, 0.2, 0.015]} at={[x * 0.24, 1.12, 0.46]} rotation-z={-x * 0.35} c="#8d95a0" />
+        <Ball s={[0.13, 0.09, 0.03]} at={[x * 0.28, 1.22, 0.46]} c="#aebccb" />
+        <Ball s={[0.06, 0.05, 0.04]} at={[x * 0.17, 0.72, 0.57]} c="#ff9f2e" glow={0.8} />
+      </group>)}
+      {/* The box for the food, over the back wheel, with a lamp under it */}
+      <Box s={[0.44, 0.38, 0.4]} at={[0, 0.94, -1.12]} c="#c83313" />
+      <Box s={[0.46, 0.05, 0.42]} at={[0, 1.14, -1.12]} c="#f6f4ee" />
+      <Box s={[0.4, 0.05, 0.5]} at={[0, 0.72, -1.05]} c={dark} />
+      <Box s={[0.26, 0.07, 0.04]} at={[0, 0.56, -0.91]} c="#ff3b30" glow={0.9} />
     </>
   )
 }
@@ -767,6 +810,8 @@ function Thing({ item }: { item: ItemId }) {
     case 'skateboard': return <group rotation-z={Math.PI / 2} position={[0.02, 0.02, 0.05]}><group position-y={-0.12}><Vehicle item={item} /></group></group>
     // Wheeled along by its handlebar
     case 'scooter': return <group position={[0.14, -0.84, -0.32]} scale={0.84}><Vehicle item={item} /></group>
+    // Pushed along at the side
+    case 'bike': return <group position={[-0.32, -0.84, -0.3]}><Bike /></group>
     case 'hoverboard': return <group rotation-z={Math.PI / 2} position={[0.02, -0.08, 0.05]}><group position-y={-0.2}><Vehicle item={item} /></group></group>
     case 'skates': return <>{[1, -1].map((k) => <group key={k} position={[k * 0.06, -0.24, 0]}><Box s={[0.1, 0.16, 0.1]} at={[0, 0.12, -0.02]} c="#f4f2ec" /><Skate /></group>)}<Cyl s={[0.01, 0.2, 0.01]} at={[0, 0.02, 0]} c="#ff5dc8" /></>
     case 'balloon': return <><Cyl s={[0.008, 1.1, 0.008]} at={[0, 0.55, 0]} c="#f4f2ec" />{[1, -1].map((k) => <Ball key={k} s={[0.26, 0.26, 0.2]} at={[k * 0.09, 1.25, 0]} c="#ff3b6b" glow={0.2} />)}<Cone s={[0.36, 0.3, 0.2]} at={[0, 1.08, 0]} rotation-z={Math.PI} c="#ff3b6b" glow={0.2} /></>
