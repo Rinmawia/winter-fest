@@ -1,4 +1,5 @@
-import { type ApiSales, donationCoins, paiseFor, type MusicState, type Show, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { MainSponsor } from './MainSponsor.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
@@ -21,6 +22,8 @@ interface Overview {
     requests: Fee[]
     ads: { id: number; tier: string; text: string; from: number; until: number; shows?: number; stall: number | null }[]
     discord: string; donation: Donation; stats: FestStats
+    /** Missing from a server older than it. */
+    sponsor?: Sponsor | null
     /** Api's ice cream. Missing from a server older than it. */
     api?: ApiSales
     /** Charity gifts players say they made, waiting ones first. */
@@ -383,6 +386,7 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
         <h2>Right now</h2>
         <dl className="stats">{([['Here now', st.online], ['Most today', st.peak], ['Came today', st.today], ['Ever', st.visitors], ['IDs', st.accounts], ['Wishes', st.wishes], ['Wishes today', st.wishesToday], ['Super chats today', st.supersToday], ['Live stalls', st.stalls]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
       </section>
+      {b.sponsor === undefined ? <section className="card"><h2>Main sponsor</h2><p className="small">The game server is older than this page. Deploy again to set the main sponsor.</p></section> : <MainSponsor s={b.sponsor} act={act} />}
       <section className="card">
         <h2>Support booth</h2>
         <form className="bare" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? '').trim(); act({ action: 'donation', donation: { cause: v('cause'), about: v('about'), raised: Number(v('raised')), goal: Number(v('goal')), donors: Number(v('donors')), upi: v('upi'), payee: v('payee') } }, 'The booth is updated for everyone.') }}>

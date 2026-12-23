@@ -111,7 +111,7 @@ Open the phone in the game, then Settings, Admin sign in. Admin opens in a big w
 - **Players:** give or take coins, mute, kick, ban. Bans go by browser, so clearing cookies gets around one.
 - **Posts:** remove public snaps, super chats and wishes.
 - **Shops:** approve, reject, suspend, pick a stall, with the stall fee each business paid. This needs an admin account, not the key.
-- **Fest:** the numbers on the stats board, the charity booth, the Discord link, running ads (take one down and refund the hours left) and stall fees.
+- **Fest:** the main sponsor (name and logo on banners across the fest), the numbers on the stats board, the charity booth, the Discord link, running ads (take one down and refund the hours left) and stall fees.
 
 Telegram top-up and shop approval buttons, including the Cloudflare webhook and Supabase setup, are in [docs/telegram.md](docs/telegram.md).
 
@@ -127,7 +127,7 @@ curl -H "Authorization: Bearer dev" -d '{"action":"coins","id":"WALLET_ID","amou
 curl -H "Authorization: Bearer dev" -d '{"action":"stream","id":"YOUTUBE_ID"}' localhost:8790/parties/festival/main
 ```
 
-Actions, as `{action, id, amount, text, on}`: `bots`, `clearBots`, `botMode`, `testStall`, `refreshStalls`, `testSuper`, `announce`, `chat`, `kick`, `ban`, `unban`, `mute`, `removeSuper`, `coins` (adds or removes), `topup` (approves or refuses),  `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed, `stallFee`, `removeAd`, `discord` and `donation`. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
+Actions, as `{action, id, amount, text, on}`: `bots`, `clearBots`, `botMode`, `testStall`, `refreshStalls`, `testSuper`, `announce`, `chat`, `kick`, `ban`, `unban`, `mute`, `removeSuper`, `coins` (adds or removes), `topup` (approves or refuses),  `removeWish`, `removeSnap`, `stream`, and `approve` for super chats requested before coins existed, `stallFee`, `removeAd`, `discord`, `sponsor` (with `sponsor: {name, dark, logo}`, or null to take it down) and `donation`. To move coins after someone loses their cookie, take them from the old wallet and add them to the new one.
 
 ## Deploy
 

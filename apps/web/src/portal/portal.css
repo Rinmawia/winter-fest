@@ -14,7 +14,7 @@
 .work .links { display: flex; flex-wrap: wrap; gap: 0 18px; } .work .links button { color: var(--lamp); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 
 .work .field { min-width: 0; align-content: start; } .work .field i { font-style: normal; font-weight: 400; }
-.work input:not([type='file']), .work textarea, .work select { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 14px; border: 1px solid #f6f5f52e; background: var(--night); }
+.work input:not([type='file'], [type='checkbox']), .work textarea, .work select { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 14px; border: 1px solid #f6f5f52e; background: var(--night); }
 .work .num { width: 92px; }
 .work .pic div { display: flex; align-items: center; gap: 12px; } .work .pic img, .work .pic b { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; } .work .pic b { display: grid; place-items: center; border: 1px dashed #f6f5f52e; font-size: 24px; color: var(--dim); }
 .work .pic input { min-width: 0; width: 100%; font-size: 14px; }
@@ -60,3 +60,7 @@
 .work .biz-pick button { flex: none; display: grid; gap: 1px; max-width: 180px; padding: 8px 14px; border-radius: 14px; background: var(--raise); border: 1.5px solid transparent; text-align: left; }
 .work .biz-pick b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .work .biz-pick small { font-size: 12px; color: var(--dim); }
 .work .biz-pick button[aria-pressed='true'] { border-color: var(--lamp); background: #fff6bd26; }
+/* The main sponsor's banner, as it will look */
+.work .sponsor-try { display: grid; justify-items: center; align-content: center; gap: 8px; aspect-ratio: 8 / 3; padding: 10px; border: 3px solid #ffd166; background: #fff; color: #1d2230; text-align: center; overflow: hidden; }
+.work .sponsor-try.dark { background: #10141f; color: #fff; } .work .sponsor-try small { color: inherit; font-weight: 700; }
+.work .sponsor-try img { max-width: 86%; height: 84px; object-fit: contain; } .work .sponsor-try b { font-size: 26px; overflow-wrap: anywhere; }
