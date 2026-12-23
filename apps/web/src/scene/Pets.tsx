@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, inArena, PETS, type PetId, type PetKind } from '@winter-fest/shared'
+import { Anim, DANCES, groundAt, inArena, PETS, type PetId, type PetKind } from '@winter-fest/shared'
 import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { seat } from '../lib/fun.ts'
@@ -24,6 +24,8 @@ export function Pets() {
 
 /** Behind the owner: left, right, further back, then two wider spots for a fourth and fifth pet. */
 const SLOTS: [number, number][] = [[-0.85, -1.05], [0.85, -1.15], [0, -1.9], [-1.6, -1.8], [1.6, -1.9]]
+/** Up in the air with Lalruanga they spread out at either wing, so the view ahead and the flying trail stay clear, the fifth overhead: across, back, up. */
+const AIR: [number, number, number][] = [[-1.5, 0.5, 0.1], [1.5, 0.35, 0.4], [-2.4, -0.7, 0.75], [2.4, -0.8, 0.15], [0, 0.6, 2.2]]
 /** Pets wait out Gel Blaster War and the rides, and come back to the owner's side after. */
 const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide])
 /** The owner is dancing or cheering: the pets bounce along. */
@@ -58,6 +60,7 @@ export function emit(x: number, y: number, z: number, vx: number, vy: number, vz
   dGrav[i] = grav
   dSway[i] = sway
 }
+const pivot = new THREE.Vector3()
 const rnd = (k = 1) => (Math.random() - 0.5) * 2 * k
 
 const dustMat = new THREE.ShaderMaterial({
@@ -120,7 +123,7 @@ function Dust() {
 
 // ---- What each paid pet does on top of following you ----
 
-type Trick = 'spin' | 'stretch' | 'pounce' | 'twirl' | 'prance' | 'loop' | 'breath' | 'rear'
+type Trick = 'roll' | 'spin' | 'stretch' | 'pounce' | 'twirl' | 'prance' | 'loop' | 'breath' | 'rear'
 /** Where the pet is this frame, for its effects. */
 type Here = { x: number; y: number; z: number; fx: number; fz: number; v: number; t: number }
 interface Fx {
@@ -158,25 +161,32 @@ const FX: Partial<Record<PetId, Fx>> = {
   unicorn: { aura: ['#b06bff', 1.5], auraY: 0.5, rate: 6, run: 18, tricks: ['rear', 'prance'],
     dot: (h) => emit(h.x + rnd(0.3) - h.fx * 0.3, h.y + 0.2 + Math.random() * 0.6, h.z + rnd(0.3) - h.fz * 0.3, rnd(0.15), 0.25, rnd(0.15), RAINBOW[(((h.t * 3) | 0) + ((Math.random() * 2) | 0)) % RAINBOW.length], 1.3, 0.1, 0, 0.1) },
 }
-const TRICK_S: Record<Trick, number> = { spin: 0.9, stretch: 1.6, pounce: 0.8, twirl: 1.1, prance: 1, loop: 1.2, breath: 1.4, rear: 1.4 }
+const TRICK_S: Record<Trick, number> = { roll: 0.9, spin: 0.9, stretch: 1.6, pounce: 0.8, twirl: 1.1, prance: 1, loop: 1.2, breath: 1.4, rear: 1.4 }
 /** Dots per second on each graphics setting. */
 const DUST: Record<Quality, number> = { low: 0, mid: 0.5, high: 1, super: 1.4 }
 const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2)
 
-/** The parts that move on their own: wings and tails. */
-type Parts = { tail?: THREE.Group; wl?: THREE.Group; wr?: THREE.Group }
+/** The parts that move on their own: wings, tails, the light wings magic lends them, and front and back legs. */
+type Parts = { tail?: THREE.Group; wl?: THREE.Group; wr?: THREE.Group; ml?: THREE.Group; mr?: THREE.Group; front?: THREE.Group; back?: THREE.Group }
+
+/** In the air: how high the middle of the body is, which it rolls and loops around, and how far it leans into the wind. */
+const MIDDLE: Partial<Record<PetId, number>> = { bunny: 0.2, duckling: 0.18, corgi: 0.24, penguin: 0.27, reindeer: 0.38, unicorn: 0.38, chick: 0, owl: 0, dragon: 0 }
+const LEAN: Partial<Record<PetId, number>> = { penguin: 1.15, bunny: 0.35, duckling: 0.3, chick: 0.45, owl: 0.5 }
+const AIR_TRICKS: Trick[] = ['loop', 'twirl', 'spin']
+const MAGIC = ['#7dffcf', '#b9a4ff', '#ffe9a8']
 
 const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: PetId; slot: number; mine: boolean }) {
   const ref = useRef<THREE.Group>(null!)
   const body = useRef<THREE.Group>(null!)
   const aura = useRef<THREE.Sprite>(null)
   const nose = useRef<THREE.Sprite>(null)
+  const shade = useRef<THREE.Mesh>(null)
   const light = useRef<THREE.PointLight>(null)
   const parts = useRef<Parts>({})
   const kind = PETS[pet] as PetKind
   const fx = FX[pet]
   const quality = useStore((s) => s.quality)
-  const st = useRef({ ready: false, v: 0, t: Math.random() * 10, tt: Math.random() * 10, acc: 0, next: 4 + Math.random() * 6, trick: null as Trick | null, at: 0, n: 0 })
+  const st = useRef({ ready: false, v: 0, t: Math.random() * 10, tt: Math.random() * 10, acc: 0, next: 4 + Math.random() * 6, trick: null as Trick | null, at: 0, n: 0, air: false, up: 0, vy: 0, bank: 0, puff: 0 })
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     const o: Ent | undefined = mine ? me : ents.get(owner)
@@ -187,12 +197,19 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       return void (g.visible = false)
     }
     g.visible = true
-    const [sx, sz] = SLOTS[slot % SLOTS.length]
+    // Lalruanga takes off and the pets go too, until the owner's feet are back near the ground
+    const ground = o.pos.y > 0.6 ? groundAt(o.pos.x, o.pos.z, o.pos.y) : o.pos.y
+    S.air = o.pos.y - ground > 0.6 && (S.air || o.anim === Anim.fly || o.anim === Anim.float)
+    S.up += ((S.air ? 1 : 0) - S.up) * (1 - Math.exp(-4 * dt))
+    const up = S.up
+    const [ax, az, ay] = AIR[slot % AIR.length]
+    const sx = THREE.MathUtils.lerp(SLOTS[slot % SLOTS.length][0], ax, up)
+    const sz = THREE.MathUtils.lerp(SLOTS[slot % SLOTS.length][1], az, up)
     const c = Math.cos(o.ry)
     const s = Math.sin(o.ry)
     const tx = o.pos.x + c * sx + s * sz
     const tz = o.pos.z - s * sx + c * sz
-    const ty = kind.fly ? o.pos.y + 1.75 + (slot % 3) * 0.25 : o.pos.y
+    const ty = THREE.MathUtils.lerp(kind.fly ? o.pos.y + 1.75 + (slot % 3) * 0.25 : o.pos.y, o.pos.y + ay + (kind.fly ? 0.3 : 0), up)
     const p = g.position
     const d = Math.hypot(tx - p.x, tz - p.z)
     if (!S.ready || d > 16) {
@@ -200,8 +217,9 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       S.ready = true
     }
     // Catches up quickly when far behind, ambles when close
-    const want = d < 0.25 ? 0 : Math.min(11, d * 2.6)
+    const want = d < 0.25 ? 0 : Math.min(11 + 4 * up, d * (2.6 + 1.8 * up))
     S.v += (want - S.v) * (1 - Math.exp(-8 * dt))
+    const was = g.rotation.y
     if (d > 0.01) {
       const k = Math.min(1, (S.v * dt) / d)
       p.x += (tx - p.x) * k
@@ -209,7 +227,18 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       if (S.v > 0.3) g.rotation.y += Math.atan2(Math.sin(Math.atan2(tx - p.x, tz - p.z) - g.rotation.y), Math.cos(Math.atan2(tx - p.x, tz - p.z) - g.rotation.y)) * (1 - Math.exp(-10 * dt))
       else g.rotation.y += Math.atan2(Math.sin(o.ry - g.rotation.y), Math.cos(o.ry - g.rotation.y)) * (1 - Math.exp(-3 * dt))
     }
-    p.y += (ty - p.y) * (1 - Math.exp(-6 * dt))
+    // Taking off one after the other, so they stream up behind their owner
+    const rise = (ty - p.y) * (1 - Math.exp(-(6 - up * (2 + slot * 0.4)) * dt))
+    p.y += rise
+    if (dt > 0) {
+      S.vy += (rise / dt - S.vy) * (1 - Math.exp(-6 * dt))
+      const turn = Math.atan2(Math.sin(g.rotation.y - was), Math.cos(g.rotation.y - was)) / dt
+      S.bank += (THREE.MathUtils.clamp(-turn * 0.28, -0.7, 0.7) - S.bank) * (1 - Math.exp(-5 * dt))
+    }
+    if (shade.current) {
+      shade.current.position.y = ground - p.y + 0.02 + (p.y - o.pos.y) * (1 - up)
+      shade.current.scale.setScalar(1 - 0.45 * up)
+    }
     S.t += dt * (2 + S.v * 1.6)
     S.tt += dt
     const t = S.t
@@ -229,6 +258,14 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       b.position.y = S.v > 0.4 ? Math.abs(Math.sin(t * 2)) * 0.04 : 0
       b.rotation.z = pet === 'penguin' || pet === 'duckling' ? Math.sin(t * 2) * 0.18 : 0
     }
+    // Flying: stretched out into the wind when it moves, treading air when it hovers, leaning into every turn
+    const mid = MIDDLE[pet] ?? 0.28
+    const cruise = Math.min(1, S.v / 5) * up
+    if (up > 0.01) {
+      b.position.y = b.position.y * (1 - up) + Math.sin(S.tt * 2.1 + slot * 1.7) * 0.09 * up
+      b.rotation.x = b.rotation.x * (1 - up) + (LEAN[pet] ?? 0.08) * cruise - THREE.MathUtils.clamp(S.vy * 0.22, -0.5, 0.6) * up
+      b.rotation.z = b.rotation.z * (1 - up) + S.bank * up + Math.sin(S.tt * 1.3 + slot) * 0.09 * (up - cruise)
+    }
     const party = PARTY.has(o.anim)
     if (party && S.v < 0.4 && !S.trick) b.position.y += Math.abs(Math.sin(S.tt * 6 + slot)) * (kind.fly ? 0.1 : 0.16)
 
@@ -236,27 +273,43 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const P = parts.current
     if (P.tail) P.tail.rotation.y = pet === 'corgi' ? Math.sin(S.tt * (party ? 22 : 14)) * 0.55 : Math.sin(S.tt * 2.6 + slot) * 0.3
     if (P.wl && P.wr) {
-      const flap = pet === 'dragon' ? Math.sin(S.tt * (S.v > 0.5 ? 10 : 6)) * 0.55 : S.v > 0.5 || party ? Math.sin(S.tt * 14) * 0.6 : Math.sin(S.tt * 2) * 0.12
+      const flap = up > 0.3 ? Math.sin(S.tt * (cruise > 0.5 ? 12 : 8)) * 0.65 : pet === 'dragon' ? Math.sin(S.tt * (S.v > 0.5 ? 10 : 6)) * 0.55 : S.v > 0.5 || party ? Math.sin(S.tt * 14) * 0.6 : Math.sin(S.tt * 2) * 0.12
       P.wl.rotation.z = flap
       P.wr.rotation.z = -flap
     }
+    if (P.ml && P.mr) {
+      // Quick beats to climb and hover, long glides at speed
+      const beat = 0.35 + Math.sin(S.tt * (9 - cruise * 3) + slot) * (0.62 - cruise * 0.22)
+      P.ml.visible = P.mr.visible = up > 0.03
+      P.ml.rotation.set(0, 0.35 * cruise, beat)
+      P.mr.rotation.set(0, -0.35 * cruise, -beat)
+      P.ml.scale.setScalar(Math.max(0.01, up))
+      P.mr.scale.setScalar(Math.max(0.01, up))
+    }
+    if (P.front && P.back) {
+      // A gallop on air that opens into a full stretch, and slow paddling on the spot
+      const swing = Math.sin(S.tt * (4 + cruise * 5) + slot)
+      P.front.rotation.x = up * (-1.05 * cruise + swing * (0.35 - 0.1 * cruise))
+      P.back.rotation.x = up * (1.15 * cruise - swing * (0.35 - 0.1 * cruise))
+    }
 
-    if (!fx) return
     const fwdX = Math.sin(g.rotation.y)
     const fwdZ = Math.cos(g.rotation.y)
     // Now and then, standing still, a little trick
-    if (!S.trick && S.v < 0.2 && S.tt > S.next) {
-      S.trick = fx.tricks[S.n++ % fx.tricks.length]
+    const tricks = S.air ? AIR_TRICKS : fx?.tricks
+    if (tricks && !S.trick && (S.air ? up > 0.9 : up < 0.05 && S.v < 0.2) && S.tt > S.next) {
+      S.trick = S.air && S.v > 1.5 ? 'roll' : tricks[(S.n++ + slot) % tricks.length]
       S.at = S.tt
     }
     if (S.trick) {
       const u = (S.tt - S.at) / TRICK_S[S.trick]
-      if (u >= 1 || S.v > 1.5) {
+      if (u >= 1 || (S.v > 1.5 && S.trick !== 'roll') || (S.trick === 'roll' && !S.air)) {
         S.trick = null
         S.next = S.tt + 6 + Math.random() * 7
       } else {
         const arc = Math.sin(u * Math.PI)
         switch (S.trick) {
+          case 'roll': b.rotation.z += ease(u) * Math.PI * 2; break
           case 'spin': b.rotation.y = ease(u) * Math.PI * 2; break
           case 'twirl': b.rotation.y = ease(u) * Math.PI * 2; b.position.y += arc * 0.3; break
           case 'stretch': b.scale.set(1, 1 - 0.18 * arc, 1 + 0.22 * arc); b.rotation.x = 0.15 * arc; break
@@ -273,11 +326,27 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
         if (m && (S.trick === 'rear' || S.trick === 'twirl' || S.trick === 'loop') && Math.abs(u - 0.5) < dt / TRICK_S[S.trick]) {
           for (let i = 0; i < 24 * m; i++) {
             const a = Math.random() * Math.PI * 2
-            emit(p.x, p.y + (kind.fly ? 0 : 0.45), p.z, Math.cos(a) * 1.4, 0.6 + Math.random(), Math.sin(a) * 1.4, pet === 'unicorn' ? RAINBOW[i % RAINBOW.length] : fx.aura?.[0] ?? '#ffffff', 0.9, 0.1, -1)
+            emit(p.x, p.y + (kind.fly ? 0 : 0.45), p.z, Math.cos(a) * 1.4, 0.6 + Math.random(), Math.sin(a) * 1.4, pet === 'unicorn' ? RAINBOW[i % RAINBOW.length] : fx?.aura?.[0] ?? MAGIC[i % 3], 0.9, 0.1, -1)
           }
         }
       }
     }
+    // In the air it turns about its own middle, not its feet
+    if (mid && up > 0.01) {
+      pivot.set(0, mid, 0).applyEuler(b.rotation)
+      b.position.x -= pivot.x * up
+      b.position.y += (mid - pivot.y) * up
+      b.position.z -= pivot.z * up
+    }
+    const m = DUST[quality]
+    if (m && up > 0.3) {
+      S.puff += (4 + 18 * cruise) * m * dt
+      while (S.puff >= 1) {
+        S.puff -= 1
+        emit(p.x - fwdX * 0.25 + rnd(0.16), p.y + mid + b.position.y + rnd(0.12), p.z - fwdZ * 0.25 + rnd(0.16), rnd(0.2), -0.15, rnd(0.2), MAGIC[(Math.random() * 3) | 0], 1.1, 0.1, -0.2, 0.12)
+      }
+    }
+    if (!fx) return
     // Glow that breathes, a nose that blinks, and the pet's own dots
     const pulse = 0.85 + 0.15 * Math.sin(S.tt * 2.2 + slot)
     if (aura.current) {
@@ -290,7 +359,6 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       nose.current.scale.setScalar(0.34 * on + 0.1)
       if (light.current) light.current.intensity = 2.5 * on
     }
-    const m = DUST[quality]
     if (m) {
       S.acc += (S.v > 0.5 ? fx.run : fx.rate) * (party ? 2 : 1) * m * dt
       const h: Here = { x: p.x, y: p.y + b.position.y, z: p.z, fx: fwdX, fz: fwdZ, v: S.v, t: S.tt }
@@ -300,10 +368,12 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
   const reg = parts.current
   return (
     <group ref={ref}>
-      {!kind.fly && <mesh rotation-x={-Math.PI / 2} position-y={0.02}><circleGeometry args={[0.28, 16]} /><meshBasicMaterial color="#000" transparent opacity={0.22} depthWrite={false} /></mesh>}
+      {!kind.fly && <mesh ref={shade} rotation-x={-Math.PI / 2} position-y={0.02}><circleGeometry args={[0.28, 16]} /><meshBasicMaterial color="#000" transparent opacity={0.22} depthWrite={false} /></mesh>}
       <group ref={body}>
         <Bake k={`pet.${pet}`}><Model pet={pet} /></Bake>
         <Moving pet={pet} reg={reg} />
+        <Legs pet={pet} reg={reg} />
+        <LightWings pet={pet} reg={reg} />
         {pet === 'reindeer' && <sprite ref={nose} position={[0, 0.62, 0.47]}><spriteMaterial map={glowDot} color="#ff3b3b" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
       </group>
       {fx?.aura && quality !== 'low' && <sprite ref={aura} scale={fx.aura[1]} raycast={() => null}><spriteMaterial map={glowDot} color={fx.aura[0]} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
@@ -338,7 +408,7 @@ function Moving({ pet, reg }: { pet: PetId; reg: Parts }) {
       return <>{([1, -1] as const).map((s) => <Pivot key={s} at={[0.09 * s, 0.08, 0]} reg={reg} k={s > 0 ? 'wl' : 'wr'}>
         <Box s={[0.3, 0.018, 0.2]} at={[0.22 * s, 0.1, -0.02]} rotation-z={0.5 * s} c={b} glow={0.6} />
         <Box s={[0.22, 0.016, 0.16]} at={[0.42 * s, 0.24, -0.06]} rotation-z={0.9 * s} c={b} glow={0.6} />
-        <Cyl s={[0.025, 0.5, 0.025]} at={[0.3 * s, 0.17, 0.06]} rotation-z={(Math.PI / 2 - 0.65) * s} c={a} glow={0.3} />
+        <Cyl s={[0.025, 0.5, 0.025]} at={[0.3 * s, 0.17, 0.06]} rotation-z={-(Math.PI / 2 - 0.65) * s} c={a} glow={0.3} />
       </Pivot>)}</>
     default:
       return null
@@ -354,13 +424,66 @@ const eye = (x: number, y: number, z: number, glow = 0, c = '#15131a', k = 1) =>
 ))
 const cheeks = (x: number, y: number, z: number) => [1, -1].map((s) => <Ball key={`c${s}`} s={[0.06, 0.035, 0.02]} at={[x * s, y, z]} c="#ff9fb4" />)
 const whiskers = (x: number, y: number, z: number, c: string) => [1, -1].flatMap((s) => [0.12, -0.08].map((r) => <Box key={`w${s}${r}`} s={[0.13, 0.006, 0.006]} at={[x * s, y + r * 0.1, z]} rotation-z={r * s} c={c} />))
-/** Four little legs with rounder paws at the bottom. */
-const legs = (c: string, w: number, l: number, h = 0.14, paw = c) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => (
-  <group key={`${a}${b}`}>
-    <Cyl s={[0.075, h, 0.075]} at={[a * w, h / 2 + 0.02, b * l]} c={c} />
-    <Ball s={[0.09, 0.05, 0.11]} at={[a * w, 0.025, b * l + 0.015]} c={paw} />
-  </group>
-))
+/** Four little legs with rounder paws: color, how far out, how far apart, how long, paw color. */
+const LEGS: Partial<Record<PetId, [string, number, number, number, string]>> = {
+  kitten: [PETS.kitten.c[0], 0.075, 0.12, 0.16, PETS.kitten.c[1]],
+  blackcat: [PETS.blackcat.c[0], 0.075, 0.12, 0.16, '#3a3842'],
+  puppy: [PETS.puppy.c[0], 0.085, 0.14, 0.16, PETS.puppy.c[1]],
+  corgi: [PETS.corgi.c[0], 0.085, 0.14, 0.1, PETS.corgi.c[1]],
+  fox: [PETS.fox.c[0], 0.08, 0.13, 0.17, PETS.fox.c[1]],
+  panda: [PETS.panda.c[1], 0.08, 0.13, 0.17, PETS.panda.c[1]],
+  reindeer: [PETS.reindeer.c[0], 0.08, 0.15, 0.24, '#3a2a20'],
+  unicorn: [PETS.unicorn.c[0], 0.08, 0.15, 0.24, '#f2bf2f'],
+}
+/** The front pair and the back pair each swing from the hip, for flying. */
+function Legs({ pet, reg }: { pet: PetId; reg: Parts }) {
+  const l = LEGS[pet]
+  if (!l) return null
+  const [c, w, long, h, paw] = l
+  return <>{([['front', 1], ['back', -1]] as const).map(([k, d]) => (
+    <Pivot key={k} at={[0, h + 0.05, d * long]} reg={reg} k={k}>
+      <Bake k={`pet.${pet}.${k}`}>{[1, -1].map((s) => (
+        <group key={s}>
+          <Cyl s={[0.075, h, 0.075]} at={[s * w, h / 2 + 0.02, d * long]} c={c} />
+          <Ball s={[0.09, 0.05, 0.11]} at={[s * w, 0.025, d * long + 0.015]} c={paw} />
+        </group>
+      ))}</Bake>
+    </Pivot>
+  ))}</>
+}
+
+/** One wing of three long feathers of light, reaching out along +x and sweeping back, bright at the root. */
+const wingGeo = (() => {
+  const at: number[] = []
+  const tint: number[] = []
+  const root = new THREE.Color('#ffffff')
+  for (const [k, [len, sweep, wide]] of ([[0.62, -0.1, 0.075], [0.5, -0.24, 0.07], [0.34, -0.32, 0.06]] as const).entries()) {
+    const tip = new THREE.Color(MAGIC[k])
+    const mid = root.clone().lerp(tip, 0.45)
+    const [bx, bz] = [len * 0.55, sweep * 0.45]
+    const lift = 0.07
+    // Two halves folded along the quill, root to tip
+    for (const side of [1, -1]) {
+      at.push(0, 0, 0, bx, lift - 0.02, bz + side * wide, bx, lift, bz, bx, lift, bz, bx, lift - 0.02, bz + side * wide, len, 0.03, sweep)
+      for (const c of [root, mid, mid, mid, mid, tip]) tint.push(c.r, c.g, c.b)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3))
+  return g
+})()
+const wingMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+/** What Lalruanga's magic lends a pet that can't really fly. The owl and the dragon have their own. */
+function LightWings({ pet, reg }: { pet: PetId; reg: Parts }) {
+  if (pet === 'owl' || pet === 'dragon') return null
+  const y = (MIDDLE[pet] ?? 0.28) + 0.07
+  return <>{([1, -1] as const).map((s) => (
+    <group key={s} visible={false} position={[0.09 * s, y, 0]} ref={(g) => { if (g) reg[s > 0 ? 'ml' : 'mr'] = g }}>
+      <mesh geometry={wingGeo} material={wingMat} scale-x={s} raycast={() => null} dispose={null} />
+    </group>
+  ))}</>
+}
 /** A tail that curls up from `at`, in `n` pieces. */
 const tail = (at: [number, number, number], c: string, tip: string, n = 3, w = 0.05, len = 0.13) => Array.from({ length: n }, (_, i) => {
   const a = -0.7 + i * 0.55
@@ -379,7 +502,6 @@ function Model({ pet }: { pet: PetId }) {
         <>
           <Ball s={[0.25, 0.23, 0.38]} at={[0, 0.25, 0]} c={a} />
           <Ball s={[0.18, 0.17, 0.12]} at={[0, 0.3, 0.15]} c={soft} />
-          {legs(a, 0.075, 0.12, 0.16, soft)}
           <Ball s={[0.31, 0.27, 0.27]} at={[0, 0.47, 0.2]} c={a} />
           <Ball s={[0.14, 0.085, 0.075]} at={[0, 0.42, 0.32]} c={soft} />
           <Ball s={[0.035, 0.025, 0.02]} at={[0, 0.455, 0.355]} c="#ff8fa3" />
@@ -402,7 +524,6 @@ function Model({ pet }: { pet: PetId }) {
         <>
           <Ball s={[0.29, 0.25, 0.46]} at={[0, h + 0.12, 0]} c={a} />
           <Ball s={[0.2, 0.17, 0.3]} at={[0, h + 0.09, 0.05]} c={b} />
-          {legs(a, 0.085, 0.14, h, b)}
           <Ball s={[0.3, 0.28, 0.28]} at={[0, h + 0.3, 0.22]} c={a} />
           <Ball s={[0.15, 0.11, 0.15]} at={[0, h + 0.25, 0.35]} c={b} />
           <Ball s={[0.06, 0.045, 0.035]} at={[0, h + 0.29, 0.425]} c="#15131a" />
@@ -493,7 +614,6 @@ function Model({ pet }: { pet: PetId }) {
         <>
           <Ball s={[0.26, 0.22, 0.44]} at={[0, 0.27, 0]} c={a} />
           {!panda && <Ball s={[0.17, 0.15, 0.14]} at={[0, 0.3, 0.17]} c={face} />}
-          {legs(panda ? b : a, 0.08, 0.13, 0.17, panda ? b : b)}
           <Ball s={[0.27, 0.24, 0.25]} at={[0, 0.46, 0.22]} c={a} />
           <Cone s={[0.12, 0.13, 0.14]} at={[0, 0.42, 0.37]} rotation-x={Math.PI / 2} c={face} />
           <Ball s={[0.045, 0.035, 0.03]} at={[0, 0.425, 0.44]} c="#15131a" />
@@ -512,7 +632,6 @@ function Model({ pet }: { pet: PetId }) {
         <>
           <Ball s={[0.29, 0.27, 0.47]} at={[0, 0.36, 0]} c={a} />
           <Ball s={[0.19, 0.18, 0.16]} at={[0, 0.4, 0.17]} c="#f6ead2" />
-          {legs(a, 0.08, 0.15, 0.24, '#3a2a20')}
           <Cyl s={[0.11, 0.24, 0.11]} at={[0, 0.52, 0.19]} rotation-x={0.4} c={a} />
           <Ball s={[0.22, 0.21, 0.25]} at={[0, 0.64, 0.27]} c={a} />
           <Ball s={[0.14, 0.11, 0.12]} at={[0, 0.6, 0.38]} c="#c49a6c" />
@@ -549,7 +668,6 @@ function Model({ pet }: { pet: PetId }) {
       return (
         <>
           <Ball s={[0.29, 0.27, 0.47]} at={[0, 0.36, 0]} c={a} />
-          {legs(a, 0.08, 0.15, 0.24, '#f2bf2f')}
           <Cyl s={[0.11, 0.26, 0.11]} at={[0, 0.52, 0.19]} rotation-x={0.4} c={a} />
           <Ball s={[0.2, 0.21, 0.27]} at={[0, 0.64, 0.28]} c={a} />
           <Ball s={[0.14, 0.12, 0.12]} at={[0, 0.6, 0.39]} c="#ffe1ec" />
