@@ -1,4 +1,4 @@
-import { type AvatarLook, type Slot, packLook } from '@winter-fest/shared'
+import { type AvatarLook, type Slot, packLook, worn } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { OPEN, faceOf } from '../scene/face.ts'
 import { bakedMat } from '../scene/prims.tsx'
@@ -113,7 +113,16 @@ export function drawFace(to: HTMLCanvasElement, look: AvatarLook) {
   ask(`who|${packLook(look)}`, to, () => {
     const d = dressed(look)
     const drop = d.hold()
-    shoot(d.geo, look, [1.46, 0.42], 0.3)
+    shoot(d.geo, worn(look), [1.46, 0.42], 0.3)
+    drop()
+  })
+}
+/** The whole figure, for the skins. */
+export function drawFigure(to: HTMLCanvasElement, look: AvatarLook) {
+  ask(`all|${packLook(look)}`, to, () => {
+    const d = dressed(look)
+    const drop = d.hold()
+    shoot(d.geo, worn(look), null, 0.4)
     drop()
   })
 }

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS } from '@winter-fest/shared'
+import { Anim, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS, sizeOf, tallOf, worn } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -183,7 +183,7 @@ class Field {
   }
   dress(n: number, info: PlayerInfo) {
     this.drawn[n] = info
-    const { skin, top, outer, bottom, legs, hair, hat, colors: c }: AvatarLook = info.look
+    const { skin, top, outer, bottom, legs, hair, hat, legend, colors: c }: AvatarLook = worn(info.look)
     const coat = outer !== 'none'
     const short = bottom === 'shorts' || bottom === 'mini' || bottom === 'tartan'
     this.color('skin', n, skin)
@@ -192,14 +192,14 @@ class Field {
     this.color('leg', n, outer === 'fur' || outer === 'coat' ? c.outer! : c.bottom!)
     this.color('shin', n, !short ? c.bottom! : legs === 'none' || legs === 'socks' ? skin : c.legs!)
     this.color('shoe', n, c.shoes!)
-    this.color('hair', n, hair === 'none' ? null : c.hair!, LONG.has(hair) ? 1 : 0.5)
-    this.color('hat', n, hat === 'santa' ? '#c81e2b' : HATS.has(hat) ? c.hat! : null)
+    this.color('hair', n, hair === 'none' ? null : c.hair!, LONG.has(hair) || (legend && legend !== 'vanapa' && legend !== 'lal') ? 1 : 0.5)
+    this.color('hat', n, legend === 'vanapa' || legend === 'lalruanga' ? c.hat! : hat === 'santa' ? '#c81e2b' : HATS.has(hat) ? c.hat! : null)
     const [kind, hex, glow] = itemOf(info)
     this.color('item', n, hex, glow)
     this.act.setZ(n, kind)
   }
 }
-const BARE_ARMS = new Set<string>(['tank', 'tee', 'dots', 'sequin'])
+const BARE_ARMS = new Set<string>(['bare', 'tank', 'tee', 'dots', 'sequin'])
 const LONG = new Set<string>(['bob', 'straight', 'waves', 'wolf', 'ribbon', 'pony', 'braids', 'twists', 'manbun'])
 const HATS = new Set<string>(['cap', 'beanie', 'pom', 'bucket', 'wide', 'muffs', 'back', 'flat', 'trapper', 'fedora', 'band'])
 const LOOKS: Record<ItemId, [number, string, number]> = {
@@ -253,5 +253,6 @@ function place(f: Field, e: Ent, info: PlayerInfo) {
   a[e.n * 4] = e.anim
   a[e.n * 4 + 1] = (e.n * 0.618) % 10
   a[e.n * 4 + 2] = e.anim === Anim.ride && info.hold && RIDES[info.hold] ? ITEM.board : itemOf(info)[0]
-  a[e.n * 4 + 3] = 1
+  // Legends keep their own size, so a Phung towers over the crowd from afar too
+  a[e.n * 4 + 3] = info.look.legend ? sizeOf(tallOf(info.look)) : 1
 }

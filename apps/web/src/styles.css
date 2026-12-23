@@ -1411,3 +1411,13 @@ li .pin-it:hover { opacity: 1; }
 .cat-bio b { font-size: 21px; font-weight: 650; line-height: 1.2; }
 .cat-bio small { font-size: 14px; opacity: .8; }
 .cat-story { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Legend skins: whole figures instead of pieces */
+canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
+.skin-grid.legends { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+.skin-grid .show { width: 100%; padding: 4px; border-radius: 12px; background: #ffffff0a; border: 2px solid transparent; }
+.skin-grid .show[aria-pressed="true"] { border-color: var(--accent, #5ff0b0); }
+.skin-grid em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 13px; color: var(--dim); }
+.rack.legends ul { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.rack.legends .btn { margin-top: auto; }
+.legend-on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }

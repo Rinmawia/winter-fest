@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, BOUNCE, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, BOUNCE, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
@@ -240,11 +240,11 @@ function Simulation() {
       const sin = Math.sin(a.ry)
       const cos = Math.cos(a.ry)
       // Sizes differ, so the gap follows the leader's size
-      const k = sizeOf(players[a.id]?.look.tall)
+      const k = sizeOf(tallOf(players[a.id]?.look))
       if (l.kind === 'carry') {
         // On the carrier's shoulders: the rider's seat on the carrier's shoulder line, just behind the
         // head, each scaled by its own size so tall and short pairs both sit right
-        const kb = sizeOf(players[b.id]?.look.tall)
+        const kb = sizeOf(tallOf(players[b.id]?.look))
         const y = a.pos.y + SHOULDERS.top * k - SHOULDERS.seat * kb
         const back = SHOULDERS.back * k + SHOULDERS.backRider * kb
         b.pos.set(a.pos.x - sin * back, y, a.pos.z - cos * back)
@@ -254,7 +254,7 @@ function Simulation() {
         b.anim = Anim.idle
       } else if (l.kind === 'dance') {
         // Face to face, close enough for the hands to meet. Each keeps their own moves
-        const gap = 0.62 * (k + sizeOf(players[b.id]?.look.tall)) / 2
+        const gap = 0.62 * (k + sizeOf(tallOf(players[b.id]?.look))) / 2
         b.pos.set(a.pos.x + sin * gap, a.pos.y, a.pos.z + cos * gap)
         b.ry = a.ry + Math.PI
         continue
@@ -265,7 +265,7 @@ function Simulation() {
         const kissing = a.anim === Anim.kiss || b.anim === Anim.kiss
         // Different heights: the taller one bows at the waist and the shorter one lifts the chin, so the lips meet.
         // Bowing also brings the face forward, so they stand that much further apart
-        const kb0 = sizeOf(players[b.id]?.look.tall)
+        const kb0 = sizeOf(tallOf(players[b.id]?.look))
         const dh = kissing ? MOUTH * (k - kb0) : 0
         const chin = Math.min(Math.abs(dh), 0.12)
         a.pose.kissDip = dh > 0 ? dh - chin * 0.4 : -chin
@@ -278,7 +278,7 @@ function Simulation() {
         a.pose.link = swap > 0 ? 'handL' : 'handR'
         b.pose.link = swap > 0 ? 'handR' : 'handL'
         // The hands meet between them, nearer the smaller one, at a height both arms can reach
-        const kb = sizeOf(players[b.id]?.look.tall)
+        const kb = sizeOf(tallOf(players[b.id]?.look))
         const share = k / (k + kb)
         let g = grips.get(b.id)
         if (!g) grips.set(b.id, (g = new THREE.Vector3()))
@@ -472,10 +472,10 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={2.05 * sizeOf(info.look.tall) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={2.05 * sizeOf(tallOf(info.look)) + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
-      {bubble && <Label text={bubble.text} y={2.05 * sizeOf(info.look.tall) + 0.45} bubble />}
-      <Pleas ent={ent} y={1.5 * sizeOf(info.look.tall)} />
+      {bubble && <Label text={bubble.text} y={2.05 * sizeOf(tallOf(info.look)) + 0.45} bubble />}
+      <Pleas ent={ent} y={1.5 * sizeOf(tallOf(info.look))} />
     </group>
   )
 })

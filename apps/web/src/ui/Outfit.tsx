@@ -1,4 +1,4 @@
-import { type AvatarLook, ITEMS, type Slot, WARDROBE, nameOf, petKey, pieceKey, priceOf, unpaid, wearable } from '@winter-fest/shared'
+import { type AvatarLook, ITEMS, LEGENDS, legendKey, type Slot, WARDROBE, nameOf, petKey, pieceKey, priceOf, unpaid, wearable } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { saveCharacter } from '../lib/cookies.ts'
@@ -14,8 +14,9 @@ const SLOT_NAMES: Partial<Record<Slot, string>> = { top: 'Top', outer: 'Jacket',
 const coins = (n: number) => `${n.toLocaleString('en-IN')} coins`
 
 /** Their clothes and colors on your face and body. */
-const copied = (mine: AvatarLook, theirs: AvatarLook): AvatarLook => ({
+const copied = (mine: AvatarLook, theirs: AvatarLook): AvatarLook => (theirs.legend ? { ...mine, legend: theirs.legend } : {
   ...mine,
+  legend: undefined,
   ...Object.fromEntries(OUTFIT.map((s) => [s, theirs[s]])),
   colors: { ...mine.colors, ...Object.fromEntries(OUTFIT.filter((s) => theirs.colors[s]).map((s) => [s, theirs.colors[s]])) },
 })
@@ -47,7 +48,9 @@ export function OutfitView({ id }: { id: string }) {
     return () => clearTimeout(t)
   }, [waiting])
   if (!p || !mine) return <p>They have left.</p>
-  const pieces = OUTFIT.filter((s) => p.look[s] !== 'none').map((s) => {
+  const legend = p.look.legend
+  // A legend covers their clothes, so it is the whole outfit
+  const pieces: { key: string; slot: Slot | null; name: string; price: number; color?: string }[] = legend ? [{ key: legendKey(legend), slot: null, name: LEGENDS[legend].name, price: LEGENDS[legend].price }] : OUTFIT.filter((s) => p.look[s] !== 'none').map((s) => {
     const key = pieceKey(s, p.look[s])
     const piece = (WARDROBE[s] as Record<string, { name: string; price?: number }>)[p.look[s]]
     return { key, slot: s, name: piece?.name ?? p.look[s], price: piece?.price ?? 0, color: p.look.colors[s] }
@@ -73,7 +76,7 @@ export function OutfitView({ id }: { id: string }) {
       <div className="outfit-list">
         <h3 className="desk-h">Clothes and accessories</h3>
         <ul>
-          {pieces.map((x) => <li key={x.key}><i style={{ background: x.color ?? 'transparent' }} /><span><b>{x.name}</b><small>{SLOT_NAMES[x.slot]}</small></span><em className={x.price && !owned.includes(x.key) ? 'paid' : undefined}>{tag(x.price, x.key)}</em></li>)}
+          {pieces.map((x) => <li key={x.key}><i style={{ background: x.color ?? 'transparent' }} /><span><b>{x.name}</b><small>{x.slot ? SLOT_NAMES[x.slot] : 'Legend skin'}</small></span><em className={x.price && !owned.includes(x.key) ? 'paid' : undefined}>{tag(x.price, x.key)}</em></li>)}
         </ul>
         {things.length > 0 && (
           <>

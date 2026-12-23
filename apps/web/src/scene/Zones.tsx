@@ -3,6 +3,7 @@ import {
   BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
   BEER,
+  tallOf,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -293,7 +294,7 @@ export function Stalls() {
                 their head. A mannequin stands in until they have one. */}
             <group position={[0, 0.12, STALL_HALF - 1.35]}>
               <Avatar look={owner?.look ?? SHOW[b.n % SHOW.length]} pose={standing} hold={null} />
-              {owner && <Label text={owner.name} star subtitle="Stall owner" y={2.05 * sizeOf(owner.look.tall) + 0.14} />}
+              {owner && <Label text={owner.name} star subtitle="Stall owner" y={2.05 * sizeOf(tallOf(owner.look)) + 0.14} />}
             </group>
           </group>
         )

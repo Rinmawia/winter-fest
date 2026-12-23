@@ -1,4 +1,4 @@
-import { PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { LEGENDS, LEGEND_IDS, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -6,8 +6,8 @@ import { unlock } from '../lib/shop.ts'
 import { takeFree } from '../lib/fun.ts'
 import { type StoreTab, set, useStore } from '../lib/store.ts'
 import { PetList } from './Fun.tsx'
-import { tryOn } from './Editor.tsx'
-import { Piece } from './Face.tsx'
+import { LEGEND_LOOKS, tryOn } from './Editor.tsx'
+import { Figure, Piece } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { MapCards } from './WarLobby.tsx'
 import { Armory, StockShop } from './Arms.tsx'
@@ -43,7 +43,7 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
 ]
 const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i))
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
-const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', emotes: 'Emotes', pets: 'Pets', cafe: 'Thingpui Dawr' }
+const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets', cafe: 'Thingpui Dawr' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
@@ -79,6 +79,13 @@ export function Store({ first }: { first: StoreTab }) {
           ))}</ul>
           <p className="hint">Bought emotes show up with the others under the smile button, and stay yours for good.</p>
         </>
+      ) : tab === 'skins' ? (
+        <section className="rack legends"><h3>Mizo legends</h3>
+          <ul>{LEGEND_IDS.map((id) => (
+            <li key={id}><button className="show" aria-label={`Try on ${LEGENDS[id].name}`} onClick={() => tryOn(legendKey(id))}><Figure look={LEGEND_LOOKS[id]} /><em>Try on</em></button><b>{LEGENDS[id].name}</b><small>{LEGENDS[id].tag}</small><small>{LEGENDS[id].about}</small><Buy k={legendKey(id)} /></li>
+          ))}</ul>
+          <p className="hint">Skins are yours for good. Wear them from Edit avatar, Skins.</p>
+        </section>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to five pets can follow you at once. Bought pets glow, sparkle and do little tricks. More pets are won at the carnival games.</p></>
       : tab === 'weapons' ? <Armory />
       : tab === 'cafe' ? <CafeMenu />

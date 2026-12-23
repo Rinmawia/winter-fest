@@ -1,3 +1,5 @@
+import { LEGEND_IDS, type LegendId, isLegend, legendKey } from './legends.ts'
+
 /** Wish baubles and stall colors. */
 export const CLOTH_COLORS = ['#e5383b', '#ff8f3d', '#ffd166', '#1f7a5c', '#2f6fed', '#7b4bd6', '#f2f5f7', '#1d2530'] as const
 
@@ -105,6 +107,8 @@ export interface AvatarLook extends Wear {
   feet: number
   /** By slot, for the slots that have colors. */
   colors: Partial<Record<Slot, string>>
+  /** A legend skin worn over all of this, see legends.ts. Draw worn(look), not the look itself. */
+  legend?: LegendId
 }
 
 export const DEFAULT_LOOK: AvatarLook = {
@@ -133,13 +137,44 @@ export function pieceOf(key: string): { slot: Slot; id: string; piece: Piece } |
   return { slot, id, piece: piecesOf(slot)[id] }
 }
 /** Paid pieces in this look that are not in `owned`. */
-export const unpaid = (look: AvatarLook, owned: readonly string[]): string[] =>
-  SLOTS.filter((s) => piecesOf(s)[look[s]].price && !owned.includes(pieceKey(s, look[s]))).map((s) => pieceKey(s, look[s]))
+export const unpaid = (look: AvatarLook, owned: readonly string[]): string[] => [
+  ...(look.legend && !owned.includes(legendKey(look.legend)) ? [legendKey(look.legend)] : []),
+  ...SLOTS.filter((s) => piecesOf(s)[look[s]].price && !owned.includes(pieceKey(s, look[s]))).map((s) => pieceKey(s, look[s])),
+]
 /** The look without anything that was not paid for. */
 export function wearable(look: AvatarLook, owned: readonly string[]): AvatarLook {
   const off = unpaid(look, owned)
-  return off.length ? { ...look, ...Object.fromEntries(off.map((k) => pieceOf(k)!.slot).map((s) => [s, bare(s)])) } : look
+  if (!off.length) return look
+  const { legend, ...own } = look
+  const kept = legend && owned.includes(legendKey(legend)) ? { legend } : {}
+  return { ...own, ...kept, ...Object.fromEntries(off.flatMap((k) => pieceOf(k)?.slot ?? []).map((s) => [s, bare(s)])) } as AvatarLook
 }
+
+/** What each legend changes about the body and face underneath. Its clothes are made in the web app's scene/legends.ts. */
+const LEGEND_BODY: Record<LegendId, Partial<Omit<AvatarLook, 'colors'>> & { c?: Partial<Record<Slot, string>> }> = {
+  vanapa: { c: { top: '#f1ead8', bottom: '#f1ead8', hat: '#c4281f' } },
+  lal: { c: { top: '#1d2c56', bottom: '#1d2c56', hat: '#14161d' } },
+  khuavang: { skin: '#cdeee4', head: 'round', tall: 3, wide: 7, headSize: 13, feet: 8, face: 'mole', brows: 'soft', eyes: 'sparkle', lips: 'smile', beard: 'none', c: { eyes: '#35b89a', lips: '#7fb8c9', hair: '#e9fbff', top: '#9fe6d2', bottom: '#dff8f0' } },
+  phung: { skin: '#1a171d', head: 'square', tall: 26, wide: 15, headSize: 11, feet: 15, face: 'plain', brows: 'bold', eyes: 'sharp', lips: 'line', beard: 'none', c: { eyes: '#ff5a1f', lips: '#3a2430', hair: '#0c0a0e', top: '#1a171d', bottom: '#4a3a28' } },
+  lalruanga: { c: { top: '#241a3f', bottom: '#241a3f', hat: '#8f1f2e' } },
+}
+const dressedAs = new WeakMap<AvatarLook, AvatarLook>()
+/** The figure as everyone sees it: the look itself, or the legend skin over it. The same look gives the same object. */
+export function worn(look: AvatarLook): AvatarLook {
+  if (!look.legend) return look
+  let out = dressedAs.get(look)
+  if (!out) {
+    const { c, ...body } = LEGEND_BODY[look.legend]
+    // `bare` is on no list: nothing from the wardrobe is made for it
+    const nothing = Object.fromEntries(['hair', 'top', 'bottom', 'shoes'].map((s) => [s, 'bare']).concat(['outer', 'legs', 'hat', 'glasses', 'neck', 'ears', 'bag', 'back'].map((s) => [s, 'none'])))
+    out = { ...look, ...nothing, ...body, colors: { ...look.colors, ...c } } as AvatarLook
+    dressedAs.set(look, out)
+    dressedAs.set(out, out)
+  }
+  return out
+}
+/** How tall they stand, for sizeOf: a legend has a height of its own. */
+export const tallOf = (look: AvatarLook | undefined) => (look ? worn(look).tall : undefined)
 
 /** A whole outfit that goes together, then a few changes. Only free pieces. */
 const OUTFITS: (Partial<Wear> & { c: Partial<Record<Slot, number>> })[] = [
@@ -208,6 +243,7 @@ export function sanitizeLook(input: unknown): AvatarLook {
     out[s] = typeof v[s] === 'string' && Object.hasOwn(WARDROBE[s], v[s]) ? v[s] : Object.keys(v).length ? bare(s) : DEFAULT_LOOK[s]
     if (COLORS[s]) (out.colors as Record<string, string>)[s] = color(colors[s], DEFAULT_LOOK.colors[s]!)
   }
+  if (isLegend(v.legend)) out.legend = v.legend
   return out as unknown as AvatarLook
 }
 
@@ -223,6 +259,8 @@ export const OTB_SKINS: { name: string; look: AvatarLook }[] = [
 
 /** Where a slot number would be, for a skin color of your own. */
 const SKIN_AT = '_'
+/** And for a legend skin: its place in LEGEND_IDS, written as six digits like a color. */
+const LEGEND_AT = '*'
 /**
  * A look as about 40 characters, so a thousand players fit in one welcome. Colors somebody picked
  * themselves follow at the end, 7 characters each: which slot, then rrggbb. Older pages skip those
@@ -232,7 +270,8 @@ export function packLook(l: AvatarLook): string {
   const d = (list: readonly string[], v: string | undefined) => Math.max(0, list.indexOf(v ?? '')).toString(36)
   const own = (at: string, list: readonly string[], v: string | undefined) => (v && !list.includes(v) ? at + v.slice(1) : '')
   return d(SKINS, l.skin) + d(HEADS, l.head) + l.tall.toString(36) + l.wide.toString(36) + SLOTS.map((s) => d(Object.keys(WARDROBE[s]), l[s]) + (COLORS[s] ? d(COLORS[s], l.colors[s]) : '')).join('') + l.headSize.toString(36) + l.feet.toString(36) +
-    own(SKIN_AT, SKINS, l.skin) + SLOTS.map((s, i) => (COLORS[s] ? own(i.toString(36), COLORS[s], l.colors[s]) : '')).join('')
+    own(SKIN_AT, SKINS, l.skin) + SLOTS.map((s, i) => (COLORS[s] ? own(i.toString(36), COLORS[s], l.colors[s]) : '')).join('') +
+    (l.legend ? LEGEND_AT + String(LEGEND_IDS.indexOf(l.legend)).padStart(6, '0') : '')
 }
 export function unpackLook(p: string): AvatarLook {
   let at = 0
@@ -248,7 +287,8 @@ export function unpackLook(p: string): AvatarLook {
   out.feet = next()
   for (; at + 7 <= p.length; at += 7) {
     const c = `#${p.slice(at + 1, at + 7)}`
-    if (p[at] === SKIN_AT) out.skin = c
+    if (p[at] === LEGEND_AT) out.legend = LEGEND_IDS[Number(p.slice(at + 1, at + 7))]
+    else if (p[at] === SKIN_AT) out.skin = c
     else colors[SLOTS[parseInt(p[at], 36)]] = c
   }
   return sanitizeLook({ ...out, colors })

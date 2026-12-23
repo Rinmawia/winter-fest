@@ -1,4 +1,4 @@
-import { API, CAROUSEL, FERRIS, PLACES, type PlaceId, STALLS, TREE, ZIP, hill, sizeOf } from '@winter-fest/shared'
+import { API, CAROUSEL, FERRIS, PLACES, type PlaceId, STALLS, TREE, ZIP, hill, sizeOf, tallOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { CATS } from './cats.ts'
 import { ents, me } from './runtime.ts'
@@ -40,7 +40,7 @@ export function where(t: Target, out: THREE.Vector3): boolean {
   if (t.kind === 'player') {
     const e = t.id === me.id ? me : ents.get(t.id)
     if (!e) return false
-    out.set(e.pos.x, e.pos.y + 1.2 * sizeOf(get().players[t.id]?.look.tall), e.pos.z)
+    out.set(e.pos.x, e.pos.y + 1.2 * sizeOf(tallOf(get().players[t.id]?.look)), e.pos.z)
   } else if (t.kind === 'cat') {
     const c = cats.at[t.i]
     if (!c?.ready) return false

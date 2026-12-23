@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { hill, sizeOf } from '@winter-fest/shared'
+import { hill, sizeOf, tallOf } from '@winter-fest/shared'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { meowAt, munchAt, purrAt } from '../lib/audio.ts'
@@ -208,7 +208,7 @@ function Cat({ i }: { i: number }) {
     const size = kind.size
     if (pose === 'held') {
       // Held up against your chest, looking out the same way you do
-      const k = sizeOf(get().players[get().myId]?.look.tall)
+      const k = sizeOf(tallOf(get().players[get().myId]?.look))
       const c = Math.cos(me.ry)
       const sn = Math.sin(me.ry)
       g.position.set(me.pos.x + sn * 0.28 * k - c * 0.04, me.pos.y + 0.98 * k - 0.2 * size, me.pos.z + c * 0.28 * k + sn * 0.04)

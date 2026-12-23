@@ -47,7 +47,7 @@ export type Modal =
   | { k: 'wall' }
   /** One of the fest's cats: pat it, feed it, or take a selfie holding it. */
   | { k: 'cat'; i: number }
-export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'emotes' | 'pets' | 'cafe'
+export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'emotes' | 'pets' | 'cafe' | 'skins'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music'
 export const UI_SIZES = { xsmall: 0.74, small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES

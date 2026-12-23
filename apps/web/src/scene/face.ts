@@ -1,4 +1,4 @@
-import { type AvatarLook, HEADS, type HeadShape } from '@winter-fest/shared'
+import { type AvatarLook, HEADS, type HeadShape, worn } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { HEAD, blend, shade, shape, skull } from './clay.ts'
 import { fit, texScale } from './texSize.ts'
@@ -125,7 +125,8 @@ function draw(g: G, l: AvatarLook, shut: boolean) {
 }
 
 const faces = new Map<string, THREE.Material>()
-export function faceOf(l: AvatarLook): THREE.Material {
+export function faceOf(own: AvatarLook): THREE.Material {
+  const l = worn(own)
   const key = [l.skin, l.face, l.brows, l.eyes, l.lips, l.colors.eyes, l.colors.lips, l.colors.hair, texScale()].join()
   let m = faces.get(key)
   if (m) return m

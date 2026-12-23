@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood } from '@winter-fest/shared'
+import { Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -11,8 +11,8 @@ import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.
 import { JOINT, dressed } from './wardrobe.ts'
 import { BODY, MOUTH, RAISE, kissBend, sizeOf } from './body.ts'
 
-/** Extra animation codes that only the band uses. */
-export const Band = { guitar: 40, drums: 41, sing: 42, keys: 43 } as const
+/** Extra animation codes that only the band uses. Past 63, the last one a position can carry, so they never clash with a player's. */
+export const Band = { guitar: 64, drums: 65, sing: 66, keys: 67 } as const
 
 /** See Cull.tsx: no arms or heads go missing on their own. */
 const WHOLE = { whole: 1.2 }
@@ -25,7 +25,8 @@ const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look, pose, hold, phone = 0, kit = 0, beam = true }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true }: { look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
+  const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
   const armL = useRef<THREE.Group>(null!)

@@ -1,4 +1,4 @@
-import { type AvatarLook, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, unpaid, wearable } from '@winter-fest/shared'
+import { type AvatarLook, LEGENDS, LEGEND_IDS, legendKey, legendOf, nameOf, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, sanitizeLook, MALE_LOOK, unpaid, wearable } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
@@ -6,7 +6,7 @@ import { saveOutfit } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { unlock } from '../lib/shop.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
-import { Face, Piece } from './Face.tsx'
+import { Face, Figure, Piece } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { Model } from './Model.tsx'
 import { CustomButton, Picker, ShadeBar, Shades, useSideways } from './Shades.tsx'
@@ -18,7 +18,7 @@ const TABS: { name: string; parts: [Part, string][] }[] = [
   { name: 'Clothes', parts: [['top', 'Tops'], ['outer', 'Jackets'], ['bottom', 'Bottoms'], ['legs', 'Socks'], ['shoes', 'Shoes']] },
   { name: 'Accessories', parts: [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['ears', 'Ears'], ['bag', 'Bags'], ['back', 'Back']] },
   { name: 'Outfits', parts: [['saved', 'Saved looks']] },
-  { name: 'Skins', parts: [['skins', 'OTB members']] },
+  { name: 'Skins', parts: [['skins', 'Skins']] },
 ]
 const SIZES: ['tall' | 'wide' | 'headSize' | 'feet', string, string[]][] = [
   ['tall', 'Height', ['Tiny', 'Short', 'Average', 'Tall', 'Towering']],
@@ -29,6 +29,9 @@ const SIZES: ['tall' | 'wide' | 'headSize' | 'feet', string, string[]][] = [
 const SHAPES: Record<HeadShape, string> = { oval: 'Oval', round: 'Round', square: 'Square' }
 const CLOSE: Part[] = ['face', 'hair', 'beard', 'eyes', 'brows', 'lips', 'skin', 'shape', 'hat', 'glasses', 'neck', 'ears']
 
+/** How each legend looks in the pictures of the shop and the closet. */
+export const LEGEND_LOOKS = Object.fromEntries(LEGEND_IDS.map((legend) => [legend, sanitizeLook({ ...MALE_LOOK, beard: 'none', legend })])) as Record<(typeof LEGEND_IDS)[number], AvatarLook>
+
 /** Where to open: a piece somebody wants to try on. */
 let start: string | null = null
 /** Opens the editor on the saved looks. */
@@ -37,10 +40,17 @@ export function openOutfits() {
   set({ editing: true, phone: null, modal: null })
 }
 export function tryOn(key: string) {
+  const legend = legendOf(key)
+  if (legend) {
+    start = 'skins'
+    set((s) => ({ draft: { ...s.draft, look: { ...s.draft.look, legend } }, editing: true, modal: null, phone: null }))
+    return
+  }
   const p = pieceOf(key)
   if (!p) return
   start = p.slot
-  set((s) => ({ draft: { ...s.draft, look: { ...s.draft.look, [p.slot]: p.id } }, editing: true, modal: null, phone: null }))
+  // A legend covers everything, so it comes off to show the piece
+  set((s) => ({ draft: { ...s.draft, look: { ...s.draft.look, legend: undefined, [p.slot]: p.id } }, editing: true, modal: null, phone: null }))
 }
 
 export function Editor() {
@@ -69,7 +79,7 @@ export function Editor() {
   const done = () => {
     const was = get().me
     const me = { name: cleanText(name, NAME_MAX) || was?.name || '', look: wearable(look, owned) }
-    if (trying.length) toast(trying.length === 1 ? `${pieceOf(trying[0])!.piece.name} went back to the shop` : 'Pieces you have not bought went back to the shop')
+    if (trying.length) toast(trying.length === 1 ? `${nameOf(trying[0])} went back to the shop` : 'Pieces you have not bought went back to the shop')
     saveCharacter(me)
     if (restoringSkin) { saveLocal(skinBackupKey, null); setSkinBackup(null); setRestoringSkin(false) }
     set({ draft: me, editing: false, ...(inside && { me }) })
@@ -79,12 +89,14 @@ export function Editor() {
   const now = slot && look[slot]
   const piece = slot && now ? piecesOf(slot)[now] : null
   const buying = slot && now && piece?.price && !owned.includes(pieceKey(slot, now)) ? pieceKey(slot, now) : null
+  const legend = look.legend
+  const askLegend = part === 'skins' && legend && !owned.includes(legendKey(legend)) ? legend : null
   return (
     <div className="editor" role="dialog" aria-label="Edit avatar">
       <div className="model"><Model look={look} on={CLOSE.includes(part) ? 'head' : part === 'shoes' || part === 'legs' ? 'legs' : 'all'} /></div>
       <button className="orb save" aria-label="Save and go back" onClick={done}><Icon n="back" /></button>
       <div className="editor-top">
-        <button className="orb" aria-label="Surprise me" title="Surprise me" onClick={() => put(randomLook(Math.random, useStore.getState().gender))}><Icon n="dice" /></button>
+        <button className="orb" aria-label="Surprise me" title="Surprise me" onClick={() => put({ ...randomLook(Math.random, useStore.getState().gender), legend: undefined })}><Icon n="dice" /></button>
         <button className="orb" aria-label="Change name" title="Change name" aria-pressed={naming} onClick={() => setNaming(!naming)}><Icon n="pencil" /></button>
       </div>
       {naming && <form className="naming" onSubmit={(e) => { e.preventDefault(); setNaming(false) }}><input autoFocus value={name} maxLength={NAME_MAX} placeholder="Enter name" aria-label="Your name" onChange={(e) => set({ draft: { name: e.target.value, look } })} /><button className="btn primary">OK</button></form>}
@@ -99,6 +111,7 @@ export function Editor() {
             ))}
           </nav>
           <div className="closet-list" ref={list}>
+            {legend && part !== 'skins' && part !== 'saved' && <p className="hint legend-on">{LEGENDS[legend].name} covers your own look. <button className="btn" onClick={() => put({ legend: undefined })}>Take off</button></p>}
             {part === 'skin' && picking && <ShadeBar><Picker value={look.skin} onPick={(c) => put({ skin: c })} close={() => setPicking(false)} /></ShadeBar>}
             {part === 'skin' && <div className="tiles plain">{SKINS.map((c, i) => <button key={c} aria-label={`Skin ${i + 1}`} aria-pressed={c === look.skin} onClick={() => put({ skin: c })}><b style={{ background: c }} /></button>)}<CustomButton list={SKINS} value={look.skin} picking={picking} setPicking={setPicking} /></div>}
             {part === 'shape' && <div className="tiles words">{HEADS.map((v) => <button key={v} aria-pressed={look.head === v} onClick={() => put({ head: v })}><i className={`head-${v}`} />{SHAPES[v]}</button>)}</div>}
@@ -113,6 +126,17 @@ export function Editor() {
             {part === 'saved' && <Saved look={look} put={(l) => set({ draft: { name, look: l } })} />}
             {part === 'skins' && (
               <div className="skin-picker">
+                <h3 className="desk-h">Mizo legends</h3>
+                <p className="hint">A whole costume over your own look. Take it off and everything is as you left it.</p>
+                {legend && <button className="btn" onClick={() => { put({ legend: undefined }); blip('tap') }}>Take off {LEGENDS[legend].name}</button>}
+                <ul className="skin-grid legends">
+                  {LEGEND_IDS.map((id) => <li key={id}>
+                    <button className="show" aria-pressed={legend === id} aria-label={`Try on ${LEGENDS[id].name}`} onClick={() => { put({ legend: id }); blip('tap') }}><Figure look={LEGEND_LOOKS[id]} /></button>
+                    <b>{LEGENDS[id].name}</b>
+                    <em>{owned.includes(legendKey(id)) ? <><Icon n="check" size={13} />Yours</> : <><Icon n="coin" size={13} />{LEGENDS[id].price}</>}</em>
+                  </li>)}
+                </ul>
+                <h3 className="desk-h">OTB members</h3>
                 <p className="hint">Become an OTB member. Your full avatar, including clothes and accessories, will change. Your current outfit is saved first and can be restored here.</p>
                 {skinBackup && <button className="btn" onClick={() => { put(skinBackup); setRestoringSkin(true); blip('tap') }}>Restore my saved outfit</button>}
                 <ul className="skin-grid">
@@ -145,6 +169,12 @@ export function Editor() {
             )}
           </div>
         </div>
+        {askLegend && (
+          <div className="try">
+            <p><b>{LEGENDS[askLegend].name}</b><small>{LEGENDS[askLegend].about}</small></p>
+            {inside ? <button className="btn primary" onClick={() => unlock(legendKey(askLegend))}><Icon n="coin" size={18} />{LEGENDS[askLegend].price}</button> : <small>Buy it once you are inside</small>}
+          </div>
+        )}
         {buying && (
           <div className="try">
             <p><b>{piece!.name}</b><small>{piece!.tag}</small></p>

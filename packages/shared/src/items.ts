@@ -1,3 +1,4 @@
+import { LEGENDS, legendOf } from './legends.ts'
 import { pieceOf } from './avatar.ts'
 import { PETS, type PetKind, petOf } from './pets.ts'
 
@@ -110,6 +111,8 @@ export const priceOf = (key: string): number | undefined => {
   if (att) return ATTACHMENTS[att].price
   const em = emoteOf(key)
   if (em) return PAID_EMOTES[em].price
+  const legend = legendOf(key)
+  if (legend) return LEGENDS[legend].price
   const pet = petOf(key)
   if (pet) return (PETS[pet] as PetKind).price
   return pieceOf(key)?.piece.price
@@ -120,6 +123,8 @@ export const nameOf = (key: string): string => {
   if (att) return ATTACHMENTS[att].name
   const em = emoteOf(key)
   if (em) return PAID_EMOTES[em].name
+  const legend = legendOf(key)
+  if (legend) return LEGENDS[legend].name
   const pet = petOf(key)
   return pet ? PETS[pet].name : (pieceOf(key)?.piece.name ?? '')
 }

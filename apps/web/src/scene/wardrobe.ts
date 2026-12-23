@@ -1,5 +1,6 @@
-import { type AvatarLook, type Slot, feetOf, packLook } from '@winter-fest/shared'
+import { type AvatarLook, type Slot, feetOf, packLook, worn } from '@winter-fest/shared'
 import * as THREE from 'three'
+import { LEGEND_WEAR } from './legends.ts'
 import { Clay, HEAD, type P3, blend, curve, fine, rad, shade, shape, skull } from './clay.ts'
 
 /**
@@ -13,7 +14,7 @@ export type Parts = Record<Limb, Clay>
 export const newParts = () => Object.fromEntries(LIMBS.map((l) => [l, new Clay()])) as Parts
 
 /** What the pieces need to know about the rest of the look. */
-interface Fit { p: Parts; skin: string; shoes: string; bottom: string; hat: string; hair: string; outer: string; under: boolean; girth: number; c: Partial<Record<Slot, string>> }
+export interface Fit { p: Parts; skin: string; shoes: string; bottom: string; hat: string; hair: string; outer: string; under: boolean; girth: number; c: Partial<Record<Slot, string>> }
 type Build = (f: Fit, c: string) => void
 
 const NAVY = '#1b1c20'
@@ -23,12 +24,12 @@ const D = 0.76 // how deep the body is compared to its width
 
 /** Half width of the bare body at each height. */
 const WAIST: [number, number][] = [[0.66, 0.136], [0.76, 0.142], [0.9, 0.12], [1.04, 0.136], [1.13, 0.15], [1.19, 0.138], [1.235, 0.09], [1.262, 0.06], [1.36, 0.054]]
-const body = (f: Fit, y: number) => curve(WAIST, y) * (y < 1.22 ? f.girth : 1)
-const arms = (f: Fit, make: (c: Clay, mirror: boolean) => void) => { make(f.p.armL, false); make(f.p.armR, true) }
-const legs = (f: Fit, make: (c: Clay, mirror: boolean) => void) => { make(f.p.legL, false); make(f.p.legR, true) }
+export const body = (f: Fit, y: number) => curve(WAIST, y) * (y < 1.22 ? f.girth : 1)
+export const arms = (f: Fit, make: (c: Clay, mirror: boolean) => void) => { make(f.p.armL, false); make(f.p.armR, true) }
+export const legs = (f: Fit, make: (c: Clay, mirror: boolean) => void) => { make(f.p.legL, false); make(f.p.legR, true) }
 
 /** Cloth around the torso from `top` down to `low`, `t` off the skin, `flare` wider at the hem. */
-function wrap(f: Fit, c: string | ((x: number, y: number, z: number) => string), { top = 1.262, low = 0.76, t = 0.02, flare = 0, gap = 0, glow = 0, rows = 0 }: { top?: number; low?: number; t?: number; flare?: number; gap?: number; glow?: number; rows?: number }) {
+export function wrap(f: Fit, c: string | ((x: number, y: number, z: number) => string), { top = 1.262, low = 0.76, t = 0.02, flare = 0, gap = 0, glow = 0, rows = 0 }: { top?: number; low?: number; t?: number; flare?: number; gap?: number; glow?: number; rows?: number }) {
   // Under a jacket, cloth lies flat
   if (f.under) { t = Math.min(t, 0.016); flare = 0 }
   const n = 7
@@ -56,7 +57,7 @@ function sleeve(f: Fit, c: string, { len = 0.42, t = 0.018, puff = 0, cuff = '',
 }
 const buttons = (f: Fit, c: string, ys: number[], x: number, z: (y: number) => number) => { for (const y of ys) f.p.torso.blob([0.011, 0.011, 0.005], c, { at: [x, y, z(y)], seg: 8 }) }
 /** Where the front of the cloth is. */
-const front = (f: Fit, y: number, t: number) => body(f, y) * D + t
+export const front = (f: Fit, y: number, t: number) => body(f, y) * D + t
 /** Both edges of an open jacket, as a soft border or a zip. */
 function edges(f: Fit, c: string, { gap, t, flare = 0, top = 1.235, low, w = 0.01 }: { gap: number; t: number; flare?: number; top?: number; low: number; w?: number }) {
   for (const s of [1, -1]) {
@@ -83,11 +84,11 @@ function hood(f: Fit, c: string, big = 1) {
   f.p.torso.blob([0.082 * big, 0.075 * big, 0.05 * big], shade(c, -0.06), { at: [0, 1.17, -0.135] })
 }
 /** The part of a coat or skirt below the hips, half on each leg so it swings with the walk. */
-function tails(f: Fit, c: string | ((x: number, y: number, z: number) => string), { t, low, flare, gap = 0, top = 0.02, trim = '' }: { t: number; low: number; flare: number; gap?: number; top?: number; trim?: string }) {
+export function tails(f: Fit, c: string | ((x: number, y: number, z: number) => string), { t, low, flare, gap = 0, top = 0.02, trim = '', rows = 0, glow = 0 }: { t: number; low: number; flare: number; gap?: number; top?: number; trim?: string; rows?: number; glow?: number }) {
   const r0 = body(f, JOINT.hip) + t
   legs(f, (l, mirror) => {
     const at: P3 = [-JOINT.hipX, 0, 0]
-    l.turn([[r0, top], [r0 + flare * 0.35, low * 0.35], [r0 + flare * 0.7, low * 0.7], [r0 + flare, low]], c, { sz: D + 0.06, half: 1, gap, at, mirror, seg: 24 })
+    l.turn([[r0, top], [r0 + flare * 0.35, low * 0.35], [r0 + flare * 0.7, low * 0.7], [r0 + flare, low]], c, { sz: D + 0.06, half: 1, gap, at, mirror, seg: 24, rows, glow })
     if (trim) l.rope([[Math.sin(gap) * r0 + at[0], top, Math.cos(gap) * r0 * (D + 0.06)], [Math.sin(gap) * (r0 + flare) + at[0], low, Math.cos(gap) * (r0 + flare) * (D + 0.06)]], 0.016, trim, { mirror })
   })
 }
@@ -645,15 +646,15 @@ const SHOES: Record<string, Build> = {
 }
 
 /** Degrees from the crown down to the edge of the hair, at each angle from the nose. */
-const LINE = [[0, 50], [30, 54], [52, 72], [66, 92], [84, 98], [100, 112], [130, 124], [180, 130]] as const
+export const LINE = [[0, 50], [30, 54], [52, 72], [66, 92], [84, 98], [100, 112], [130, 124], [180, 130]] as const
 const BARE = new Set(['none', 'phones', 'antlers', 'bow', 'ears', 'crown', 'muffs', 'band'])
 /** Set while a hat is on: hair under it lies flat. */
 let pressed = false
-const sk = (phi: number, theta: number, out = 0) => skull(phi, theta, pressed ? out * Math.min(1, Math.max(0.25, (theta - 50) / 30)) : out)
+export const sk = (phi: number, theta: number, out = 0) => skull(phi, theta, pressed ? out * Math.min(1, Math.max(0.25, (theta - 50) / 30)) : out)
 const ROUND = (p: THREE.Vector3) => p.clone().setY(0).normalize()
 const on = (pts: [number, number, number][]): P3[] => pts.map(([phi, theta, out]) => sk(phi, theta, out))
 /** Hair that hangs free: down the head to its widest point, then straight to `low` metres above the neck joint. */
-function drape(h: Clay, c: string, from: number, to: number, low: number, { out = 0.03, flare = 0, start = 20, wave = 0, seg = 26 } = {}) {
+export function drape(h: Clay, c: string, from: number, to: number, low: number, { out = 0.03, flare = 0, start = 20, wave = 0, seg = 26 } = {}) {
   h.surf(seg, 16, (u, v) => {
     const phi = from + (to - from) * u
     const e = out * Math.min(1, Math.min(u, 1 - u) * 14 + 0.25)
@@ -1278,7 +1279,8 @@ const meshes = (p: Parts) => Object.fromEntries(LIMBS.map((l) => [l, p[l].build(
 /** Everybody dressed the same shares one set of shapes. The last few stay around for whoever comes back. */
 const made = new Map<string, { geo: Record<Limb, THREE.BufferGeometry | null>; used: number }>()
 const SPARE = 24
-export function dressed(look: AvatarLook) {
+export function dressed(own: AvatarLook) {
+  const look = worn(own)
   const key = `${fine.q}|${packLook(look)}`
   let m = made.get(key)
   if (!m) {
@@ -1294,6 +1296,7 @@ export function dressed(look: AvatarLook) {
       set[look[slot as Slot]]?.(f, look.colors[slot as Slot] ?? '#ffffff')
       if (f.under) [f.p.armL, f.p.armR] = bareArms
     }
+    if (look.legend) { pressed = false; LEGEND_WEAR[look.legend](f) }
     bigFeet(f.p, feetOf(look.feet))
     m = { geo: meshes(f.p), used: 0 }
     made.set(key, m)

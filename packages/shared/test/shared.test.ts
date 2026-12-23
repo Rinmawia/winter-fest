@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -38,6 +38,25 @@ test('OTB skins cover the five band members and use complete, wearable looks', (
     assert.deepEqual(unpaid(skin.look, []), [])
     assert.equal(packLook(sanitizeLook(skin.look)), packLook(skin.look))
   }
+})
+test('a legend skin covers the look, travels with it, and comes off when it is not owned', () => {
+  for (const id of LEGEND_IDS) {
+    const l = sanitizeLook({ ...DEFAULT_LOOK, legend: id })
+    assert.equal(l.legend, id)
+    assert.deepEqual(unpackLook(packLook(l)), l)
+    // With colors of your own at the end as well
+    const own = sanitizeLook({ ...l, skin: '#123456', colors: { ...l.colors, top: '#abcdef' } })
+    assert.deepEqual(unpackLook(packLook(own)), own)
+    assert.deepEqual(unpaid(l, []), [legendKey(id)])
+    assert.deepEqual(wearable(l, []), DEFAULT_LOOK)
+    assert.equal(wearable(l, [legendKey(id)]), l)
+    assert.ok(priceOf(legendKey(id))! >= 300 && priceOf(legendKey(id))! <= 1000)
+    assert.equal(worn(l), worn(l))
+    assert.equal(worn(l).outer, 'none')
+  }
+  assert.equal(worn(DEFAULT_LOOK), DEFAULT_LOOK)
+  assert.equal(sanitizeLook({ ...DEFAULT_LOOK, legend: 'constructor' }).legend, undefined)
+  assert.equal(Math.max(...LEGEND_IDS.map((id) => priceOf(legendKey(id))!)), priceOf('legend.lalruanga'))
 })
 test('you can walk up the ramp but not through the stage', () => {
   const p = { x: 0, y: 0, z: RAMP.z1 + 2 }
