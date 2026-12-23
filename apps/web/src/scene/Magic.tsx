@@ -76,7 +76,9 @@ function grow(p: Patch, top: THREE.InstancedMesh, foot: THREE.InstancedMesh, now
     if (u >= 1) p.buds[i] = undefined
     else alive = true
     // Springs open a little past its size, and shuts gently
-    const open = !b || u <= 0 || u >= 1 ? 0 : Math.min(1, ((now - b.born) / 420) * (1.7 - (now - b.born) / 600)) * Math.min(1, (b.ms - (now - b.born)) / 700)
+    const age = b ? now - b.born : 0
+    const k = Math.min(1, age / 420)
+    const open = !b || u <= 0 || u >= 1 ? 0 : k * (1 + 1.1 * (1 - k) * k * 2) * Math.min(1, (b.ms - age) / 700)
     m4.compose(b ? at.set(b.x, b.y, b.z) : at.set(0, -50, 0), turn.setFromAxisAngle(UP, b?.ry ?? 0), big.setScalar(Math.max(0, open) * (b?.size ?? 0)))
     top.setMatrixAt(i, m4)
     foot.setMatrixAt(i, m4)

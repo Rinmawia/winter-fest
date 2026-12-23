@@ -1441,3 +1441,8 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 .spells kbd { position: absolute; top: 3px; left: 4px; padding: 1px 3px; font-size: 10px; background: none; color: var(--dim); }
 .spelled { position: absolute; left: 50%; top: calc(24% + var(--t)); translate: -50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(var(--vw) - 32px); padding: 10px 18px 10px 14px; border-radius: 20px; background: var(--panel); border: 1px solid #8f7bff88; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); zoom: var(--ui); pointer-events: none; }
 .spelled span { display: grid; } .spelled small { color: var(--dim); }
+/* On its side a phone has no room at the right edge, so the magic sits at the left, over the stick */
+@media (max-height: 480px) {
+  .magic-dock.on-touch { right: auto; left: calc(14px + var(--l, 0px)); top: calc(64px + var(--t)); translate: none; flex-direction: row; }
+  .on-touch .spells { right: auto; left: calc(100% + 10px); top: 0; translate: none; }
+}

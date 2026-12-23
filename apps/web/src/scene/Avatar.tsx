@@ -173,15 +173,17 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
       const b = s(t * 2.1)
       p = [0.3 + b * 0.05, -2.85 + b * 0.05, 0.2, -0.06, 0.1 + s(t * 5) * 0.07, 0.24 - s(t * 5) * 0.07, 0.3 + b * 0.05, 0, -0.85, 0, s(t * 1.3) * 0.05, 0.05, 1.12]
     } else if (a === Anim.float) {
-      // Sitting on nothing, hands open on the knees, bobbing
+      // Hanging in the air, arms open, robe and toes drifting
       const b = s(t * 1.7)
-      p = [-0.95 + b * 0.04, -0.95 + b * 0.04, 0.42, -0.42, -1.42, -1.42, -0.1 + b * 0.08, s(t * 0.5) * 0.12, -0.05 + b * 0.04, 0, 0, 0.42, 0]
+      p = [-0.12 + b * 0.05, -0.12 - b * 0.05, 0.72 + b * 0.08, -0.72 - b * 0.08, 0.16 + b * 0.05, 0.3 - b * 0.05, 0.34 + b * 0.09, s(t * 0.5) * 0.14, -0.1 + b * 0.04, 0, s(t * 0.8) * 0.05, 0.02, 0.03]
     } else if (a === Anim.conjure) {
       // Winding light between the palms, the feet just off the ground
       const c = Math.cos(t * 3.2)
       p = [-1.55 + s(t * 3.2) * 0.5, -1.55 - s(t * 3.2) * 0.5, -0.1 + c * 0.35, 0.1 + c * 0.35, 0.12, -0.1, 0.14 + s(t * 2) * 0.05, s(t * 1.6) * 0.35, -0.12, c * 0.15, 0, 0.05, 0.04]
     } else if (a === Anim.horn) p = [-1.75, -2.02 + s(t * 7) * 0.03, -0.62, 0.78, 0.1, -0.12, 0, 0.2, -0.3 + s(t * 7) * 0.02, 0, 0, 0.08, -0.1]
     else if (a === Anim.cast) p = [0.45, -1.62, 0.4, -0.02, 0.35, -0.3, -0.04, 0.3, -0.02, -0.25, 0, 0.06, 0.12]
+    // Long robes take short steps, or the legs would swing out through the cloth
+    if ((look.legend === 'khuavang' || look.legend === 'lalruanga') && (a === Anim.walk || a === Anim.run)) { p[4] *= 0.45; p[5] *= 0.45 }
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
     // The chief's bamboo pipe works the same way, again and again, whenever he stands still with empty hands
     const piping = look.legend === 'lal' && a === Anim.idle && !pose.hold && !(pose.phone & 3) && !pose.link && !pose.cradle && !pose.noSmoke
@@ -193,8 +195,9 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     if (smoking) {
       const drag = step(0.5, 0.8, su) * (1 - step(1.4, 1.7, su))
       const out = step(1.9, 2.2, su) * (1 - step(3.1, 3.5, su))
-      const low = piping ? 0.7 : 0.35
-      p = [s(t * 1.6) * 0.04, -low - (2.3 - low) * raise, 0.06, 0.12 + 0.78 * raise, 0, 0, 0, 0, -0.06 * drag - 0.22 * out, 0.22 * out, 0.06 * out, 0, -0.05 * drag]
+      // The pipe is held out in front, so its stem meets the lips; a cigarette goes right up to them
+      const [low, top, across] = piping ? [0.7, 1.9, 0.32] : [0.35, 2.3, 0.78]
+      p = [s(t * 1.6) * 0.04, -low - (top - low) * raise, 0.06, 0.12 + across * raise, 0, 0, 0, 0, -0.06 * drag - 0.22 * out, 0.22 * out, 0.06 * out, 0, -0.05 * drag]
     }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
@@ -334,7 +337,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
     legR.current.rotation.z = ease(legR.current.rotation.z, -(p[11] ?? 0))
     // Whatever the arm does, the thing in the hand stays upright
     const aimed = isBlaster(pose.hold) && !inHand
-    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (smoking ? -0.15 - 0.7 * raise : a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
+    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (piping ? 0 : smoking ? -0.15 - 0.7 * raise : a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     hand.current.rotation.x += bell * 0.7
     hand.current.rotation.z = bell * -0.55
@@ -466,7 +469,7 @@ const PIPE_MS = 8600
 function Pipe() {
   return (
     <>
-      <Cyl s={[0.018, 0.24, 0.018]} at={[0, 0.03, -0.02]} rotation-x={1.25} c="#d9b36a" />
+      <Cyl s={[0.018, 0.24, 0.018]} at={[0, 0.045, -0.04]} rotation-x={-1.25} c="#d9b36a" />
       <Cyl s={[0.05, 0.1, 0.05]} at={[0, 0.035, 0.1]} c="#b98a45" />
       <Cyl s={[0.056, 0.014, 0.056]} at={[0, 0.08, 0.1]} c="#7d5a2c" />
       <Cyl s={[0.056, 0.012, 0.056]} at={[0, 0.0, 0.1]} c="#7d5a2c" />

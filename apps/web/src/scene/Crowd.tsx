@@ -73,7 +73,7 @@ else if (a == ${Anim.sit}) { aL = aR = -.5; lL = lR = -1.5; hop = -.64; }
 else if (a == ${Anim.sorry}) { aL = aR = -1.8 + sin(t * 5.) * .14; zL = -.4; zR = .4; lL = lR = 1.45; hop = -.6; }
 else if (a == ${Anim.ride}) { aL = aR = -.25; zL = .75; zR = -.75; hop = .12; sway = -1.25; }
 else if (a == ${Anim.fly}) { aL = .3; aR = -2.85; lL = .7; lR = .85; }
-else if (a == ${Anim.float}) { aL = aR = -.95; zL = .42; zR = -.42; lL = lR = -1.42; hop = -.1 + sin(t * 1.7) * .08; }
+else if (a == ${Anim.float}) { aL = aR = -.12; zL = .72; zR = -.72; lL = .16; lR = .3; hop = .34 + sin(t * 1.7) * .09; }
 else if (a == ${Anim.conjure}) { aL = -1.55 + sin(t * 3.2) * .5; aR = -3.1 - aL; hop = .14; }
 else if (a == ${Anim.horn}) { aL = -1.75; zL = -.6; aR = -2.; zR = .7; }
 else if (a == ${Anim.cast}) { aR = -1.6; zL = .4; }
