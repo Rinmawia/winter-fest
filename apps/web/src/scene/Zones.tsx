@@ -481,7 +481,11 @@ function Board({ game, at }: { game: number; at: V3 }) {
       const y = 112 + i * 53
       c.textAlign = 'left'
       c.fillStyle = i ? '#eef4f7' : '#ffd166'
-      c.fillText(`${i + 1}. ${s.name}`, 36, y, 420)
+      // A crew's line has several names: smaller letters first, squeezed only if that is not enough
+      const line = `${i + 1}. ${s.name}`
+      if (c.measureText(line).width > 440) c.font = `600 28px ${FONT}`
+      c.fillText(line, 36, y, 450)
+      c.font = `600 38px ${FONT}`
       c.textAlign = 'right'
       c.fillText(String(s.score), 604, y)
     })

@@ -102,10 +102,44 @@ if (steps) {
   await board(steps[2])
   cy.send({ t: 'score', game: 'invaders', score: steps[2] + 1 })
   await wait(300)
-  assert.ok(!a.log.some((m) => m.t === 'scores' && m.top.some((t) => t.score > steps[2])))
+  assert.ok(!a.log.some((m) => m.t === 'scores' && m.top.some((t) => t.name === 'Cy' && t.score > steps[2])))
   ok('the board follows a run, also across a lost connection, and stops at the final score')
 } else console.log('skipped the board: start with a fresh .wrangler/state')
 cy.close()
+
+// Two people on one line. Fresh players, so their line is new; scores stay low to pass the pace check
+const tokens = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
+const [f, g, h] = ['Fela', 'Gina', 'Hma'].map((name, i) => new TestPlayer(name, [i, 0, 40, 0, 0], tokens[i]))
+for (const p of [f, g, h]) await p.ready
+let lines: { name: string; score: number }[] = f.welcome.scores.invaders
+f.handlers.push((m) => { if (m.t === 'scores' && m.game === 'invaders') lines = m.top })
+const floor = lines[7]?.score ?? 0
+const invite = async (from: TestPlayer, to: TestPlayer) => { from.send({ t: 'invAsk', to: to.id }); await to.wait('invAsk'); to.send({ t: 'invJoin', from: from.id }); await to.wait('invCrew') }
+const line = (names: string) => lines.filter((l) => l.name === names).map((l) => l.score)
+if (floor < 300) {
+  f.send({ t: 'invNew' })
+  await f.wait('invCrew')
+  await invite(f, g)
+  f.send({ t: 'invGo' })
+  await g.wait('invCrew', (m) => !!m.crew?.run)
+  f.send({ t: 'gameStart', game: 'invaders' })
+  f.send(ship(1, { s: 200 }))
+  g.send(ship(1, { s: 160 }))
+  await wait(3600)
+  f.send({ t: 'score', game: 'invaders', score: 210, final: true })
+  await wait(200)
+  assert.deepEqual([line('Fela & Gina'), line('Fela'), line('Gina')], [[360], [], []])
+  await invite(g, h)
+  h.send(ship(1, { s: 10 }))
+  await wait(3300)
+  assert.deepEqual([line('Fela, Gina & Hma'), line('Fela & Gina')], [[370], []])
+  for (const [p, s] of [[f, 220], [g, 170], [h, 30]] as const) p.send(ship(1, { l: 0, s }))
+  await f.wait('invCrew', (m) => !!m.crew?.last)
+  await wait(200)
+  assert.deepEqual(line('Fela, Gina & Hma'), [420])
+  ok('a crew has one line on the board, with all their names and what they made together')
+} else console.log('skipped the crew line: start with a fresh .wrangler/state')
+for (const p of [f, g, h]) p.close()
 for (const p of all) p.close()
 console.log('\nall good')
 setTimeout(() => process.exit(0), 200)

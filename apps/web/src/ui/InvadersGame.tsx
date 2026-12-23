@@ -104,7 +104,8 @@ export function InvadersGame() {
     if (!playing) return
     setHud({ score: 0, bombs: game.bombs, snacks: 0, wave: 1 })
     setShips([])
-    send({ t: 'gameStart', game: 'invaders' })
+    // A crew's score is the server's to keep, on one line for all of them
+    if (!inCrew) send({ t: 'gameStart', game: 'invaders' })
     const p = pad.current
     Object.assign(p, { x: null, y: null, left: false, right: false, up: false, down: false, bomb: false })
     const letGo = steer(c, p)
@@ -132,7 +133,7 @@ export function InvadersGame() {
       // Alone, a word now and then shows the server somebody is still here
       if (now - sent > (inCrew ? 100 : 30_000)) { sent = now; send({ t: 'inv', ...game.take() }) }
       // The board follows along, so nothing is lost if the page closes
-      if (game.score > posted && now - postedAt > 3000 && get().conn === 'online') { posted = game.score; postedAt = now; send({ t: 'score', game: 'invaders', score: posted }) }
+      if (!inCrew && game.score > posted && now - postedAt > 3000 && get().conn === 'online') { posted = game.score; postedAt = now; send({ t: 'score', game: 'invaders', score: posted }) }
       if (on) raf = requestAnimationFrame(loop)
       else setSolo('over')
     }
@@ -142,7 +143,7 @@ export function InvadersGame() {
       letGo()
       unsub()
       crewNews.hear = null
-      finalScore(game.score)
+      if (!inCrew) finalScore(game.score)
       const n = Math.max(loadLocal('best_invaders', 0), game.score)
       saveLocal('best_invaders', n)
       setBest(n)
@@ -170,7 +171,7 @@ export function InvadersGame() {
         )}
         {!playing && crew && (
           <div className="cabinet-over">
-            {last ? <><span>Your crew reached wave {last.wave}</span><ol className="inv-result">{last.list.map((r) => <li key={r.id}><span>{r.name}</span><strong>{r.score}</strong></li>)}</ol></> : <span>{crew.members.length > 1 ? 'Your crew is ready.' : 'Invite people, then start when they are here.'}</span>}
+            {last ? <><span>Your crew reached wave {last.wave} with {last.list.reduce((n, r) => n + r.score, 0)} points</span><ol className="inv-result">{last.list.map((r) => <li key={r.id}><span>{r.name}</span><strong>{r.score}</strong></li>)}</ol></> : <span>{crew.members.length > 1 ? 'Your crew is ready.' : 'Invite people, then start when they are here.'}</span>}
             {host
               ? <button className="btn primary" onClick={() => send({ t: 'invGo' })}>{last ? 'Play again' : crew.members.length > 1 ? `Start with ${crew.members.length} players` : 'Start'}</button>
               : <span>Waiting for {players[crew.host]?.name ?? 'the host'} to start</span>}
@@ -206,7 +207,7 @@ export function InvadersGame() {
           {crew && <button className="btn" onClick={() => { setInviting(false); send({ t: 'invLeave' }) }}>Leave crew</button>}
         </div>
         {inviting && crew && !full && <InvitePeople members={crew.members} />}
-        <p className="hint">Drag, move the mouse or use the arrow keys to fly; your sleigh shoots by itself. Green boxes make your gun stronger, momos are worth points, and {SNACKS_FOR_BOMB} of them make a snow bomb (space or the bomb button). A yeti waits every sixth wave.{crew && ' If you are out, you come back when your crew clears the wave.'}</p>
+        <p className="hint">Drag, move the mouse or use the arrow keys to fly; your sleigh shoots by itself. Green boxes make your gun stronger, momos are worth points, and {SNACKS_FOR_BOMB} of them make a snow bomb (space or the bomb button). A yeti waits every sixth wave.{crew && ' If you are out, you come back when your crew clears the wave. The high scores show your crew on one line, with your points added up.'}</p>
         <h3>High scores</h3>
         <ol>{top.length ? top.map((s, i) => <li key={i}><span>{s.name}</span><b>{s.score}</b></li>) : <li>Nobody yet. Be first!</li>}</ol>
       </div>

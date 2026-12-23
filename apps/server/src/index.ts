@@ -34,6 +34,7 @@ export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, TelegramEnv {
   COINS_DEMO?: string
 }
 
+export interface ScoreRow { name: string; score: number; ts: number }
 export interface Player extends PlayerInfo {
   /** Stable across visits and secret-derived; never sent to other players. */
   uid: string
@@ -852,7 +853,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.all({ t: 'wish', wish: { id: row.id, name: me.name, text, color } })
       }
       case 'gameStart':
-        if (GAMES.some((g) => g.id === m.game)) {
+        // A crew's run is scored by crews.ts, for all of them together
+        if (GAMES.some((g) => g.id === m.game) && !(m.game === 'invaders' && this.crews.of.has(me.id))) {
           me.game = { id: m.game, at: Date.now() }
           if (m.game === BLAST.game && !me.account) this.sendTo(me.id, { t: 'notice', text: `Sign in to win the ${BLAST.prize}-coin hourly prize.` })
         }
@@ -1874,17 +1876,35 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       return
     }
-    const mine = this.sql<{ score: number }>`SELECT score FROM scores WHERE game = ${game} AND uid = ${me.uid}`[0]
-    if (mine && score <= mine.score) return
+    if (this.putScore(game, me.uid, me.name, score)) this.recordCoins(me, game)
+  }
+  scoreRow(game: GameId, uid: string): ScoreRow | null {
+    return this.sql<{ name: string; score: number; ts: number }>`SELECT name, score, ts FROM scores WHERE game = ${game} AND uid = ${uid}`[0] ?? null
+  }
+  /** Puts a personal best on the board. `uid` is one player, or a crew's own key (see crews.ts). True when it beats everyone. */
+  putScore(game: GameId, uid: string, name: string, score: number): boolean {
+    const mine = this.scoreRow(game, uid)
+    if (mine && score <= mine.score) return false
     const old = this.top(game)
     const record = score > (old[0]?.score ?? 0)
-    this.sql`INSERT INTO scores (game, uid, name, score, ts) VALUES (${game}, ${me.uid}, ${me.name}, ${score}, ${Date.now()})
+    this.sql`INSERT INTO scores (game, uid, name, score, ts) VALUES (${game}, ${uid}, ${name}, ${score}, ${Date.now()})
       ON CONFLICT (game, uid) DO UPDATE SET score = excluded.score, name = excluded.name, ts = excluded.ts WHERE excluded.score > scores.score`
     const top = this.top(game)
     // Scores sent along the way mostly change nothing on the board
     if (JSON.stringify(top) !== JSON.stringify(old)) this.all({ t: 'scores', game, top })
+    return record
+  }
+  /** Puts a row back as it was. */
+  resetScore(game: GameId, uid: string, was: ScoreRow | null) {
+    const old = this.top(game)
+    if (was) this.sql`UPDATE scores SET name = ${was.name}, score = ${was.score}, ts = ${was.ts} WHERE game = ${game} AND uid = ${uid}`
+    else this.sql`DELETE FROM scores WHERE game = ${game} AND uid = ${uid}`
+    const top = this.top(game)
+    if (JSON.stringify(top) !== JSON.stringify(old)) this.all({ t: 'scores', game, top })
+  }
+  recordCoins(me: Player, game: GameId) {
     // Once a day for each game, so inching up the board pays only once
-    if (record && me.account) this.book(me.uid, REWARDS.record, 'record', `${me.uid}:${game}:${indiaDay(Date.now())}`)
+    if (me.account) this.book(me.uid, REWARDS.record, 'record', `${me.uid}:${game}:${indiaDay(Date.now())}`)
   }
 
   snap(me: Player, m: Extract<ClientMsg, { t: 'snap' }>) {

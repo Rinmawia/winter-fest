@@ -508,6 +508,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .scores .now b { font-size: 30px; color: var(--lamp); margin-left: 6px; font-variant-numeric: tabular-nums; }
 .scores ol { display: grid; gap: 4px; }
 .scores li { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.scores li > span { min-width: 0; overflow-wrap: anywhere; }
 .scores li small { display: block; font-size: 12px; opacity: .65; }
 .inv-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .inv-bomb { min-height: 48px; padding: 6px 14px; font-size: 18px; font-weight: 800; }
