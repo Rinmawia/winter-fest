@@ -515,7 +515,7 @@ function Settings() {
         </label>}
         <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui2', v) }} name={(v) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))} />
         <Pick label="Graphics" tour="graphics" all={['auto', ...LEVELS] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? detect() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
-        <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Simple shapes and lighting, no haze, and fewer people in full detail.' : 'Auto picks this for you.'}</p>
+        <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Simple shapes and lighting, no haze, smaller pictures on signs, and fewer people in full detail.' : 'Auto picks this for you.'}</p>
         <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
         <button className="btn" onClick={() => { set({ phone: null }); startTour() }}><Icon n="eye" size={18} />Show the tour again</button>
         <button className="btn" onClick={() => set({ modal: { k: 'account' }, phone: null })}><Icon n="user" size={18} />{login ? 'Your account' : 'Create ID or sign in'}</button>

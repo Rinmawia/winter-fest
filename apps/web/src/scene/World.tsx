@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { memo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
 import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
@@ -25,6 +25,7 @@ import { Park } from './Park.tsx'
 import { Skyline } from './Skyline.tsx'
 import { PromptPin } from './PromptPin.tsx'
 import { setLite } from './prims.tsx'
+import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
 import { Signposts } from './Signposts.tsx'
 import { Cats } from './Cats.tsx'
@@ -65,6 +66,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
   const gfx = GFX[quality]
   fine.q = gfx.fine
   setLite(gfx.lite)
+  useEffect(shrinkTextures, [gfx.tex])
   return (
     <>
       <color attach="background" args={[NIGHT]} />

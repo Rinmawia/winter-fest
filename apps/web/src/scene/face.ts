@@ -1,6 +1,7 @@
 import { type AvatarLook, HEADS, type HeadShape } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { HEAD, blend, shade, shape, skull } from './clay.ts'
+import { fit, texScale } from './texSize.ts'
 
 /** The face is a picture on a thin patch over the front of the head: two drawings side by side, eyes open and eyes shut. */
 const HALF = 0.205
@@ -125,13 +126,13 @@ function draw(g: G, l: AvatarLook, shut: boolean) {
 
 const faces = new Map<string, THREE.Material>()
 export function faceOf(l: AvatarLook): THREE.Material {
-  const key = [l.skin, l.face, l.brows, l.eyes, l.lips, l.colors.eyes, l.colors.lips, l.colors.hair].join()
+  const key = [l.skin, l.face, l.brows, l.eyes, l.lips, l.colors.eyes, l.colors.lips, l.colors.hair, texScale()].join()
   let m = faces.get(key)
   if (m) return m
   const canvas = document.createElement('canvas')
-  canvas.width = PX * 2
-  canvas.height = PX
   const g = canvas.getContext('2d')!
+  const tex = new THREE.CanvasTexture(canvas)
+  fit({ canvas, g, tex, w: PX * 2, h: PX })
   g.lineCap = g.lineJoin = 'round'
   for (const shut of [false, true]) {
     g.save()
@@ -143,7 +144,6 @@ export function faceOf(l: AvatarLook): THREE.Material {
     draw(g, l, shut)
     g.restore()
   }
-  const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   m = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.06, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })

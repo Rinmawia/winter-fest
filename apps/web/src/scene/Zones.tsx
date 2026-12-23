@@ -646,13 +646,13 @@ export function Photobooth() {
     return { lights, gifts, bars }
   }, [])
   const sky = useMemo(() => {
-    const { g, tex, canvas } = makeCanvas(1024, 320)
+    const { g, tex } = makeCanvas(1024, 320)
     const back = g.createLinearGradient(0, 0, 0, 320)
     back.addColorStop(0, '#07131f')
     back.addColorStop(1, '#123a44')
     g.fillStyle = back
     g.fillRect(0, 0, 1024, 320)
-    for (let x = 0; x < canvas.width; x += 3) {
+    for (let x = 0; x < 1024; x += 3) {
       const y = 90 + Math.sin(x * 0.012) * 42 + Math.sin(x * 0.031) * 18
       const h = 120 + Math.sin(x * 0.05) * 34
       const k = g.createLinearGradient(0, y, 0, y + h)

@@ -348,7 +348,7 @@ async function refreshStill() {
     if (!img && !sameVideo) img = (await picture(`${at}hq720.jpg`)) ?? (await picture(`${at}hqdefault.jpg`))
   }
   if (!img || still.key !== key) return
-  still.cv ??= makeCanvas(STILL_W, STILL_H)
+  still.cv ??= makeCanvas(STILL_W, STILL_H, false, true)
   // Fills the screen, cutting the black bars off the older 4:3 pictures
   const k = Math.max(STILL_W / img.naturalWidth, STILL_H / img.naturalHeight)
   const w = img.naturalWidth * k

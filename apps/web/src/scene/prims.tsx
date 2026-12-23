@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GFX } from '../lib/gfx.ts'
 import { useStore } from '../lib/store.ts'
+import { fit } from './texSize.ts'
 
 /** Blocking kit: every primitive shares one geometry and materials are cached by look. */
 export const GEO = {
@@ -199,8 +200,9 @@ export function Picture({ url, w, h, at, ry = 0, halo }: { url: string; w: numbe
     const img = new Image()
     img.onload = () => {
       if (!live) return
-      const { canvas, g, tex: t } = makeCanvas(1024, Math.round((1024 * h) / w))
-      g.drawImage(img, 0, 0, canvas.width, canvas.height)
+      const ph = Math.round((1024 * h) / w)
+      const { g, tex: t } = makeCanvas(1024, ph)
+      g.drawImage(img, 0, 0, 1024, ph)
       t.anisotropy = 4
       pictures.set(url, t)
       setTex(t)
@@ -217,13 +219,16 @@ export function Picture({ url, w, h, at, ry = 0, halo }: { url: string; w: numbe
 }
 
 export const FONT = '"Inter Variable", Inter, system-ui, sans-serif'
-export function makeCanvas(w: number, h: number, read = false) {
+/** `full` keeps its size at every graphics level: for reading pixels back, and for names and photos seen up close. */
+export function makeCanvas(w: number, h: number, read = false, full = read) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
   const g = canvas.getContext('2d', read ? { willReadFrequently: true } : undefined)!
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
+  // The little ones weigh nothing
+  if (!full && w > 256) fit({ canvas, g, tex, w, h })
   return { canvas, g, tex }
 }
 /** The soft spot under everybody's feet. */

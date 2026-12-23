@@ -355,7 +355,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
     const w = Math.max(badgeH ? 150 : 0, Math.ceil(Math.max(...(bubble ? lines : [name]).map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20))
     const subH = subtitle ? 34 : 0
     const h = bubble ? lines.length * 42 + 22 : 40 + subH + badgeH
-    const { g, tex } = makeCanvas(w, h)
+    const { g, tex } = makeCanvas(w, h, false, true)
     if (bubble) {
       g.fillStyle = '#f6f5f5'
       g.beginPath()
