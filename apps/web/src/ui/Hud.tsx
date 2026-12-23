@@ -529,7 +529,7 @@ function Connection() {
   if (conn === 'newer')
     return <div className="scrim"><section className="sheet panel"><h2>A new version is out</h2><p>Reload to get the latest fest.</p><button className="btn primary" onClick={() => location.reload()}>Reload</button></section></div>
   if (conn === 'older')
-    return <div className="scrim"><section className="sheet panel"><h2>The fest is updating</h2><p>We are putting up something new. Try again in a minute.</p><button className="btn primary" onClick={() => location.reload()}>Try again</button></section></div>
+    return <div className="scrim"><section className="sheet panel" role="status"><h2>The fest is updating</h2><p>We are putting up something new. Stay here and you will come in by yourself as soon as it is ready, usually within a few minutes.</p><button className="btn primary" onClick={() => location.reload()}>Try again now</button></section></div>
   if (conn === 'full')
     return <div className="scrim"><section className="sheet panel"><h2>The ground is full</h2><p>Every spot is taken right now. Try again in a minute.</p><button className="btn primary" onClick={() => location.reload()}>Try again</button></section></div>
   return <p className="conn" role="status">{conn === 'connecting' ? 'Joining the fest…' : 'Connection lost. Reconnecting…'}</p>

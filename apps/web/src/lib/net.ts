@@ -51,6 +51,15 @@ export function sendMove(now: number) {
 
 /** The login changed: come back in as the new person. */
 export const reconnect = () => ws?.reconnect()
+/**
+ * After an update the page can be out minutes before the game server. Keep asking until it has caught up;
+ * its welcome then clears the notice. Spread out, so a waiting crowd does not come back all at once.
+ */
+let again: ReturnType<typeof setTimeout> | undefined
+function askAgain() {
+  clearTimeout(again)
+  again = setTimeout(() => { if (get().conn === 'older') ws?.reconnect() }, 4000 + Math.random() * 3000)
+}
 let opens = 0
 export function connect() {
   if (ws) return
@@ -167,7 +176,11 @@ function handle(m: ServerMsg) {
           location.reload()
         }
         set({ conn: newer ? 'newer' : 'older' })
-      } else set({ conn: 'full' })
+        ws?.close()
+        if (!newer) askAgain()
+        return
+      }
+      set({ conn: 'full' })
       ws?.close()
       return
     case 'removed':
