@@ -45,7 +45,7 @@ test('ready-made outfits use real pieces and colors, keep your own face and body
     for (const [s, id] of Object.entries(r.wear)) assert.ok(id in WARDROBE[s as keyof typeof WARDROBE], `${r.name}: ${s}.${id}`)
     for (const [s, i] of Object.entries(r.c)) assert.ok(COLORS[s as keyof typeof COLORS]?.[i as number], `${r.name}: color of ${s}`)
     const l = dressIn(mine, r)
-    assert.deepEqual([l.skin, l.hair, l.tall, l.legend, l.back], [mine.skin, 'afro', 3, undefined, 'none'])
+    assert.deepEqual([l.skin, l.hair, l.tall, l.legend, l.back], [mine.skin, 'afro', 3, undefined, r.wear.back ?? 'none'])
     assert.deepEqual(unpackLook(packLook(l)), l)
   }
 })

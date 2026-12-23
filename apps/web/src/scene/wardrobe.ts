@@ -1,5 +1,6 @@
 import { type AvatarLook, type Slot, feetOf, packLook, worn } from '@winter-fest/shared'
 import * as THREE from 'three'
+import { ANIME_BACKS, ANIME_BAGS, ANIME_BARE, ANIME_BOTTOMS, ANIME_HAIR, ANIME_HANDS, ANIME_HATS, ANIME_NECKS, ANIME_OUTERS, ANIME_SHAFT, ANIME_SHOES, ANIME_SLIM, ANIME_TOPS } from './anime.ts'
 import { LEGEND_WEAR } from './legends.ts'
 import { Clay, HEAD, type P3, blend, curve, fine, rad, shade, shape, skull } from './clay.ts'
 import { HANDS, MORE_BACKS, MORE_BAGS, MORE_BARE, MORE_BOTTOMS, MORE_EARS, MORE_GLASSES, MORE_HATS, MORE_LEGS, MORE_NECKS, MORE_OUTERS, MORE_SHAFT, MORE_SHOES, MORE_SLIM, MORE_TOPS } from './closet.ts'
@@ -270,6 +271,7 @@ export const TOPS: Record<string, Build> = {
     f.p.torso.turn([[0.066, 1.33], [0.074, 1.3], [0.086, 1.262]], WHITE, { seg: 18 })
   },
   ...MORE_TOPS,
+  ...ANIME_TOPS,
 }
 
 const OUTERS: Record<string, Build> = {
@@ -448,6 +450,7 @@ const OUTERS: Record<string, Build> = {
     arms(f, (a, mirror) => { const w = 0.048 * f.girth + 0.06; a.turn([[0.01, 0.07], [w, 0.03], [w + 0.012, -0.15], [w + 0.01, -0.32], [w, -0.41]], fur, { seg: 16, mirror, rows: 12 }) })
   },
   ...MORE_OUTERS,
+  ...ANIME_OUTERS,
 }
 
 export const HIPS = (f: Fit, c: string | ((x: number, y: number, z: number) => string), t: number, top = 0.9, low = 0.68, rows = 0, seg = 20) => {
@@ -559,6 +562,7 @@ export const BOTTOMS: Record<string, Build> = {
     legs(f, (l, mirror) => l.rope([[0.004, 0.02, 0.104], [0.004, -0.3, 0.118], [0.004, -0.69, 0.13]], 0.004, shade(c, 0.12), { mirror }))
   },
   ...MORE_BOTTOMS,
+  ...ANIME_BOTTOMS,
 }
 
 export const legTube = (f: Fit, c: string, y0: number, y1: number, t: number, glow = 0) => legs(f, (l, mirror) => {
@@ -609,8 +613,8 @@ export const shaft = (f: Fit, c: string, y1: number, r0: number, r1: number) => 
   // Wide trousers fall over the boot
   if (!SLIM.has(f.bottom)) return
   l.turn([[r1, y1], [r1 * 0.97, (y1 - 0.66) / 2], [r0, -0.62], [r0 * 1.06, -0.68]], c, { seg: 16, mirror }); l.ring(r1 - 0.004, 0.006, shade(c, 0.12), { at: [0, y1, 0], mirror, seg: 14 }) })
-const SLIM = new Set(['slim', 'shorts', 'mini', 'maxi', 'tartan', 'cargoShorts', 'joggers', ...MORE_SLIM])
-export const SHAFT: Record<string, number> = { high: -0.56, ankle: -0.54, knee: -0.36, heel: -0.36, snow: -0.5, platform: -0.44, work: -0.55, jordans: -0.57, ...MORE_SHAFT }
+export const SLIM = new Set(['slim', 'shorts', 'mini', 'maxi', 'tartan', 'cargoShorts', 'joggers', ...MORE_SLIM, ...ANIME_SLIM])
+export const SHAFT: Record<string, number> = { high: -0.56, ankle: -0.54, knee: -0.36, heel: -0.36, snow: -0.5, platform: -0.44, work: -0.55, jordans: -0.57, ...MORE_SHAFT, ...ANIME_SHAFT }
 export const SHOES: Record<string, Build> = {
   sneaker: (f, c) => { shoe(f, c, { sole: WHITE, up: 0.05 }); laces(f, shade(c, -0.1), -0.638, 0.06); legs(f, (l, mirror) => l.blob([0.057, 0.014, 0.04], shade(c, -0.2), { e: 0.5, at: [0.004, -0.685, 0.02], mirror })) },
   chunky: (f, c) => {
@@ -652,11 +656,12 @@ export const SHOES: Record<string, Build> = {
     legs(f, (l, mirror) => { l.blob([0.06, 0.03, 0.06], c, { e: 0.5, at: [0.004, -0.66, -0.06], mirror }); l.blob([0.012, 0.03, 0.03], '#1b1c20', { e: 0.6, at: [0.074, -0.66, 0], mirror }) })
   },
   ...MORE_SHOES,
+  ...ANIME_SHOES,
 }
 
 /** Degrees from the crown down to the edge of the hair, at each angle from the nose. */
 export const LINE = [[0, 50], [30, 54], [52, 72], [66, 92], [84, 98], [100, 112], [130, 124], [180, 130]] as const
-const BARE = new Set(['none', 'phones', 'antlers', 'bow', 'ears', 'crown', 'muffs', 'band', ...MORE_BARE])
+const BARE = new Set(['none', 'phones', 'antlers', 'bow', 'ears', 'crown', 'muffs', 'band', ...MORE_BARE, ...ANIME_BARE])
 /** Set while a hat is on: hair under it lies flat. */
 let pressed = false
 export const sk = (phi: number, theta: number, out = 0) => skull(phi, theta, pressed ? out * Math.min(1, Math.max(0.25, (theta - 50) / 30)) : out)
@@ -1036,6 +1041,7 @@ export const HATS: Record<string, Build> = {
     f.p.head.blob([0.04, 0.03, 0.02], shade(c, -0.05), { at: skull(0, 50, 0.062), seg: 10 })
   },
   ...MORE_HATS,
+  ...ANIME_HATS,
 }
 export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -1137,6 +1143,7 @@ export const NECKS: Record<string, Build> = {
     f.p.torso.rope([[0.08, 0.95, 0.18], [0.16, 1.12, 0.14], [0.17, 1.24, 0], [0.08, 1.27, -0.12], [-0.08, 1.27, -0.12], [-0.17, 1.24, 0], [-0.16, 1.12, 0.14], [-0.08, 0.95, 0.18]], 0.05, fur, { seg: 12, rows: 28 })
   },
   ...MORE_NECKS,
+  ...ANIME_NECKS,
 }
 
 export const EARLOBE = (s: number): P3 => [(HEAD.x + 0.034) * s, HEAD.up - 0.086, -0.004]
@@ -1195,6 +1202,7 @@ const BAGS: Record<string, Build> = {
     strap(f, '#2a2c31', -1, 0.01)
   },
   ...MORE_BAGS,
+  ...ANIME_BAGS,
 }
 const TINT_DARK = '#6b4330'
 
@@ -1234,9 +1242,10 @@ const BACKS: Record<string, Build> = {
     }
   },
   ...MORE_BACKS,
+  ...ANIME_BACKS,
 }
 
-export const PIECES: Partial<Record<Slot, Record<string, Build>>> = { hair: HAIR, beard: BEARDS, top: TOPS, outer: OUTERS, bottom: BOTTOMS, legs: LEGWEAR, shoes: SHOES, hat: HATS, glasses: GLASSES, neck: NECKS, ears: EARS, bag: BAGS, back: BACKS, hands: HANDS }
+export const PIECES: Partial<Record<Slot, Record<string, Build>>> = { hair: { ...HAIR, ...ANIME_HAIR }, beard: BEARDS, top: TOPS, outer: OUTERS, bottom: BOTTOMS, legs: LEGWEAR, shoes: SHOES, hat: HATS, glasses: GLASSES, neck: NECKS, ears: EARS, bag: BAGS, back: BACKS, hands: { ...HANDS, ...ANIME_HANDS } }
 
 /** The bare figure. */
 function figure(f: Fit) {

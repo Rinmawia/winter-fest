@@ -190,7 +190,7 @@ class Field {
     this.drawn[n] = info
     const { skin, top, outer, bottom, legs, hair, hat, legend, colors: c }: AvatarLook = worn(info.look)
     const coat = outer !== 'none'
-    const short = bottom === 'shorts' || bottom === 'mini' || bottom === 'tartan' || bottom === 'bike' || bottom === 'tutu' || bottom === 'tiered'
+    const short = bottom === 'shorts' || bottom === 'mini' || bottom === 'tartan' || bottom === 'bike' || bottom === 'tutu' || bottom === 'tiered' || bottom === 'petals' || bottom === 'soundbars'
     this.color('skin', n, skin)
     this.color('top', n, outer === 'aurora' ? '#57b8ff' : coat ? c.outer! : top === 'shirt' || top === 'dots' ? '#f6f4ee' : c.top!)
     this.color('sleeve', n, outer === 'aurora' ? '#8a7bff' : outer === 'varsity' ? '#f1e7d0' : coat && outer !== 'vest' ? c.outer! : BARE_ARMS.has(top) ? skin : top === 'shirt' ? '#f6f4ee' : c.top!)
@@ -204,9 +204,9 @@ class Field {
     this.act.setZ(n, kind)
   }
 }
-const BARE_ARMS = new Set<string>(['bare', 'tank', 'tee', 'dots', 'sequin', 'halter', 'tiedye', 'holiday', 'corset', 'kawrchei'])
-const LONG = new Set<string>(['bob', 'straight', 'waves', 'wolf', 'ribbon', 'pony', 'braids', 'twists', 'manbun'])
-const HATS = new Set<string>(['cap', 'beanie', 'pom', 'bucket', 'wide', 'muffs', 'back', 'flat', 'trapper', 'fedora', 'band', 'headscarf', 'bandana', 'chullo', 'catbeanie', 'frog', 'elf', 'tophat'])
+const BARE_ARMS = new Set<string>(['bare', 'tank', 'tee', 'dots', 'sequin', 'halter', 'tiedye', 'holiday', 'corset', 'kawrchei', 'uniform', 'cometdress', 'soundtop'])
+const LONG = new Set<string>(['bob', 'straight', 'waves', 'wolf', 'ribbon', 'pony', 'braids', 'twists', 'manbun', 'twintails', 'princess', 'longbraid', 'fadebob'])
+const HATS = new Set<string>(['cap', 'beanie', 'pom', 'bucket', 'wide', 'muffs', 'back', 'flat', 'trapper', 'fedora', 'band', 'headscarf', 'bandana', 'chullo', 'catbeanie', 'frog', 'elf', 'tophat', 'stormhood', 'tricorn', 'mechahelm'])
 const LOOKS: Record<ItemId, [number, string, number]> = {
   glowstick: [ITEM.stick, '#5ff0b0', 1], sparkler: [ITEM.stick, '#ffe9a8', 1], candyCane: [ITEM.stick, '#e5383b', 0.2], snowball: [ITEM.thing, '#f4fbff', 0.4], cocoa: [ITEM.thing, '#d4202e', 0], foamHand: [ITEM.thing, '#ffb84d', 0.25],
   gift: [ITEM.thing, '#2fb58a', 0], guitar: [ITEM.thing, '#e5383b', 0], gelBlaster: [ITEM.thing, '#2f6fed', 0.1], gelPistol: [ITEM.thing, '#c8742a', 0.1], gelViper: [ITEM.thing, '#1d2330', 0.2], gelLongshot: [ITEM.thing, '#6b7a88', 0.1], gelFrost: [ITEM.thing, '#5fc8ff', 0.3], gelRepeater: [ITEM.thing, '#8a7bff', 0.3], gelScatter: [ITEM.thing, '#cfeeff', 0.3], gelComet: [ITEM.thing, '#c83313', 0.2], skateboard: [ITEM.none, '#e5383b', 0], scooter: [ITEM.none, '#2f6fed', 0],
