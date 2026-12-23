@@ -104,7 +104,9 @@ export function drawPiece(to: HTMLCanvasElement, slot: Slot, id: string, look: A
   const key = [slot, id, look.colors[slot], look.wide, look.head, ...(head ? [look.skin, look.eyes, look.brows, look.lips, look.colors.eyes, look.colors.lips, look.colors.hair] : [])].join()
   ask(key, to, () => {
     const geo = alone(slot, id, look)
-    shoot(geo, head ? { ...look, [slot]: id } : null, VIEW[slot] ?? null, slot === 'ears' ? 0.9 : slot === 'back' || slot === 'bag' ? Math.PI - 0.4 : VIEW[slot] ? 0 : 0.35)
+    // One hand, up close: a pair would be two specks far apart
+    if (slot === 'hands') { geo.armR?.dispose(); geo.armR = null }
+    shoot(geo, head ? { ...look, [slot]: id } : null, VIEW[slot] ?? null, slot === 'ears' ? 0.9 : slot === 'back' || slot === 'bag' ? Math.PI - 0.4 : slot === 'hands' ? 0.9 : VIEW[slot] ? 0 : 0.35)
     for (const g of Object.values(geo)) g?.dispose()
   })
 }

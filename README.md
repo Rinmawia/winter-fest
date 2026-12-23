@@ -46,7 +46,7 @@ You can keep walking while the phone is open.
 
 Items are free toys kept in each player's browser. Glow stick, snowball and cocoa never run out, so giving one shares a copy. Anything else leaves the giver's bag when the other player accepts, and shows up again where it was first found. Coins and bought items can never be given.
 
-Three blasters and about thirty outfit pieces cost coins: `ITEM_PRICE` in `packages/shared/src/items.ts`, and `price` in the catalog in `packages/shared/src/avatar.ts`. The geometry of every piece is in `apps/web/src/scene/wardrobe.ts`. The server keeps who owns what.
+Three blasters and almost ninety outfit pieces cost coins: `ITEM_PRICE` in `packages/shared/src/items.ts`, and `price` in the catalog in `packages/shared/src/avatar.ts`. The geometry of every piece is in `apps/web/src/scene/wardrobe.ts` and `closet.ts` next to it, and the ready-made outfits are `READY_MADE` in the catalog. The server keeps who owns what.
 
 ## Gel Blaster War
 

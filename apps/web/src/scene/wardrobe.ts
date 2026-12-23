@@ -2,6 +2,7 @@ import { type AvatarLook, type Slot, feetOf, packLook, worn } from '@winter-fest
 import * as THREE from 'three'
 import { LEGEND_WEAR } from './legends.ts'
 import { Clay, HEAD, type P3, blend, curve, fine, rad, shade, shape, skull } from './clay.ts'
+import { HANDS, MORE_BACKS, MORE_BAGS, MORE_BARE, MORE_BOTTOMS, MORE_EARS, MORE_GLASSES, MORE_HATS, MORE_LEGS, MORE_NECKS, MORE_OUTERS, MORE_SHAFT, MORE_SHOES, MORE_SLIM, MORE_TOPS } from './closet.ts'
 
 /**
  * Builds the figure and everything it can wear. The torso is in avatar space (feet at 0, facing +z),
@@ -14,13 +15,13 @@ export type Parts = Record<Limb, Clay>
 export const newParts = () => Object.fromEntries(LIMBS.map((l) => [l, new Clay()])) as Parts
 
 /** What the pieces need to know about the rest of the look. */
-export interface Fit { p: Parts; skin: string; shoes: string; bottom: string; hat: string; hair: string; outer: string; under: boolean; girth: number; c: Partial<Record<Slot, string>> }
-type Build = (f: Fit, c: string) => void
+export interface Fit { p: Parts; skin: string; top: string; shoes: string; bottom: string; hat: string; hair: string; outer: string; under: boolean; /** How far down the top reaches */ low: number; girth: number; c: Partial<Record<Slot, string>> }
+export type Build = (f: Fit, c: string) => void
 
-const NAVY = '#1b1c20'
-const SILVER = '#d5dae2'
-const WHITE = '#f6f4ee'
-const D = 0.76 // how deep the body is compared to its width
+export const NAVY = '#1b1c20'
+export const SILVER = '#d5dae2'
+export const WHITE = '#f6f4ee'
+export const D = 0.76 // how deep the body is compared to its width
 
 /** Half width of the bare body at each height. */
 const WAIST: [number, number][] = [[0.66, 0.136], [0.76, 0.142], [0.9, 0.12], [1.04, 0.136], [1.13, 0.15], [1.19, 0.138], [1.235, 0.09], [1.262, 0.06], [1.36, 0.054]]
@@ -29,24 +30,25 @@ export const arms = (f: Fit, make: (c: Clay, mirror: boolean) => void) => { make
 export const legs = (f: Fit, make: (c: Clay, mirror: boolean) => void) => { make(f.p.legL, false); make(f.p.legR, true) }
 
 /** Cloth around the torso from `top` down to `low`, `t` off the skin, `flare` wider at the hem. */
-export function wrap(f: Fit, c: string | ((x: number, y: number, z: number) => string), { top = 1.262, low = 0.76, t = 0.02, flare = 0, gap = 0, glow = 0, rows = 0 }: { top?: number; low?: number; t?: number; flare?: number; gap?: number; glow?: number; rows?: number }) {
+export function wrap(f: Fit, c: string | ((x: number, y: number, z: number) => string), { top = 1.262, low = 0.76, t = 0.02, flare = 0, gap = 0, glow = 0, rows = 0, seg = 20 }: { top?: number; low?: number; t?: number; flare?: number; gap?: number; glow?: number; rows?: number; seg?: number }) {
   // Under a jacket, cloth lies flat
   if (f.under) { t = Math.min(t, 0.016); flare = 0 }
+  if (!gap) f.low = Math.min(f.low, low)
   const n = 7
   const line = Array.from({ length: n + 1 }, (_, i): [number, number] => {
     const k = i / n
     const y = top + (low - top) * k
     return [body(f, y) + t * Math.min(1, 0.35 + k * 2.4) + flare * k * k, y]
   })
-  f.p.torso.turn(line, c, { sz: D, gap, glow, rows })
+  f.p.torso.turn(line, c, { sz: D, gap, glow, rows, seg })
   return line[n][0]
 }
 /** Ribbed band at the bottom of a top. */
-const hem = (f: Fit, c: string, r: number, y: number, w = 0.014) => f.under ? f.p.torso : f.p.torso.ring(r - w * 0.6, w, c, { sz: D, at: [0, y, 0], scale: [1, 1.8, 1] })
-const collar = (f: Fit, c: string, r = 0.074, w = 0.012, y = 1.258) => f.p.torso.ring(r, w, c, { sz: 0.92, at: [0, y, 0.004], rot: [0.16, 0, 0] })
+export const hem = (f: Fit, c: string, r: number, y: number, w = 0.014, seg = 20) => f.under ? f.p.torso : f.p.torso.ring(r - w * 0.6, w, c, { seg, sz: D, at: [0, y, 0], scale: [1, 1.8, 1] })
+export const collar = (f: Fit, c: string, r = 0.074, w = 0.012, y = 1.258) => f.p.torso.ring(r, w, c, { sz: 0.92, at: [0, y, 0.004], rot: [0.16, 0, 0] })
 
 /** Widths are from the shoulder down, `puff` swells the lower half. */
-function sleeve(f: Fit, c: string, { len = 0.42, t = 0.018, puff = 0, cuff = '', glow = 0 }: { len?: number; t?: number; puff?: number; cuff?: string; glow?: number }) {
+export function sleeve(f: Fit, c: string, { len = 0.42, t = 0.018, puff = 0, cuff = '', glow = 0 }: { len?: number; t?: number; puff?: number; cuff?: string; glow?: number }) {
   if (f.under) return
   const w = 0.048 * f.girth
   arms(f, (a, mirror) => {
@@ -55,11 +57,11 @@ function sleeve(f: Fit, c: string, { len = 0.42, t = 0.018, puff = 0, cuff = '',
     else a.ring(w * 0.8 + t * 0.7 + puff * 0.8, 0.007, shade(c, -0.12), { at: [0, -len, 0], seg: 14, mirror })
   })
 }
-const buttons = (f: Fit, c: string, ys: number[], x: number, z: (y: number) => number) => { for (const y of ys) f.p.torso.blob([0.011, 0.011, 0.005], c, { at: [x, y, z(y)], seg: 8 }) }
+export const buttons = (f: Fit, c: string, ys: number[], x: number, z: (y: number) => number) => { for (const y of ys) f.p.torso.blob([0.011, 0.011, 0.005], c, { at: [x, y, z(y)], seg: 8 }) }
 /** Where the front of the cloth is. */
 export const front = (f: Fit, y: number, t: number) => body(f, y) * D + t
 /** Both edges of an open jacket, as a soft border or a zip. */
-function edges(f: Fit, c: string, { gap, t, flare = 0, top = 1.235, low, w = 0.01 }: { gap: number; t: number; flare?: number; top?: number; low: number; w?: number }) {
+export function edges(f: Fit, c: string, { gap, t, flare = 0, top = 1.235, low, w = 0.01 }: { gap: number; t: number; flare?: number; top?: number; low: number; w?: number }) {
   for (const s of [1, -1]) {
     f.p.torso.rope(Array.from({ length: 6 }, (_, i): P3 => {
       const k = i / 5
@@ -70,7 +72,7 @@ function edges(f: Fit, c: string, { gap, t, flare = 0, top = 1.235, low, w = 0.0
   }
 }
 /** Turned-down collar with lapels, size 1 for a blazer. */
-function lapels(f: Fit, c: string, t: number, { gap = 0.4, down = 0.98, w = 0.045 } = {}) {
+export function lapels(f: Fit, c: string, t: number, { gap = 0.4, down = 0.98, w = 0.045 } = {}) {
   for (const s of [1, -1]) {
     f.p.torso.rope([[0.05 * s, 1.285, -0.062], [0.088 * s, 1.272, 0.01], [0.085 * s, 1.215, front(f, 1.2, t) * 0.86], [Math.sin(gap) * body(f, 1.1) * s * 1.05, 1.1, front(f, 1.1, t) * 0.99], [Math.sin(gap) * body(f, down) * s, down, front(f, down, t) * 0.97]],
       (k) => w * (k < 0.1 ? 0.4 + k * 6 : k < 0.62 ? 1 : Math.max(0.08, (1 - k) / 0.38)), c, { flat: 0.2, seg: 8, rows: 14, face: (p) => p.clone().setY(0.02).normalize() })
@@ -84,11 +86,11 @@ function hood(f: Fit, c: string, big = 1) {
   f.p.torso.blob([0.082 * big, 0.075 * big, 0.05 * big], shade(c, -0.06), { at: [0, 1.17, -0.135] })
 }
 /** The part of a coat or skirt below the hips, half on each leg so it swings with the walk. */
-export function tails(f: Fit, c: string | ((x: number, y: number, z: number) => string), { t, low, flare, gap = 0, top = 0.02, trim = '', rows = 0, glow = 0 }: { t: number; low: number; flare: number; gap?: number; top?: number; trim?: string; rows?: number; glow?: number }) {
+export function tails(f: Fit, c: string | ((x: number, y: number, z: number) => string), { t, low, flare, gap = 0, top = 0.02, trim = '', rows = 0, seg = 24, glow = 0 }: { t: number; low: number; flare: number; gap?: number; top?: number; trim?: string; rows?: number; seg?: number; glow?: number }) {
   const r0 = body(f, JOINT.hip) + t
   legs(f, (l, mirror) => {
     const at: P3 = [-JOINT.hipX, 0, 0]
-    l.turn([[r0, top], [r0 + flare * 0.35, low * 0.35], [r0 + flare * 0.7, low * 0.7], [r0 + flare, low]], c, { sz: D + 0.06, half: 1, gap, at, mirror, seg: 24, rows, glow })
+    l.turn([[r0, top], [r0 + flare * 0.35, low * 0.35], [r0 + flare * 0.7, low * 0.7], [r0 + flare, low]], c, { sz: D + 0.06, half: 1, gap, at, mirror, rows, seg, glow })
     if (trim) l.rope([[Math.sin(gap) * r0 + at[0], top, Math.cos(gap) * r0 * (D + 0.06)], [Math.sin(gap) * (r0 + flare) + at[0], low, Math.cos(gap) * (r0 + flare) * (D + 0.06)]], 0.016, trim, { mirror })
   })
 }
@@ -119,7 +121,7 @@ export const aurora = (k: number) => {
   return blend(AURORA[Math.floor(x)], AURORA[Math.floor(x) + 1], x % 1)
 }
 
-const TOPS: Record<string, Build> = {
+export const TOPS: Record<string, Build> = {
   tank: (f, c) => {
     const r = wrap(f, c, { top: 1.185, low: 0.965, t: 0.01 })
     for (const s of [1, -1]) f.p.torso.rope([[0.085 * s, 1.16, 0.094], [0.082 * s, 1.236, 0.03], [0.078 * s, 1.21, -0.06], [0.07 * s, 1.15, -0.1]], 0.016, c, { flat: 0.5 })
@@ -267,6 +269,7 @@ const TOPS: Record<string, Build> = {
     sleeve(f, c, { t: 0.03, puff: 0.026, cuff: WHITE })
     f.p.torso.turn([[0.066, 1.33], [0.074, 1.3], [0.086, 1.262]], WHITE, { seg: 18 })
   },
+  ...MORE_TOPS,
 }
 
 const OUTERS: Record<string, Build> = {
@@ -444,24 +447,27 @@ const OUTERS: Record<string, Build> = {
     f.p.torso.ring(0.1, 0.045, shade(c, 0.1), { at: [0, 1.27, -0.01], rot: [0.12, 0, 0] })
     arms(f, (a, mirror) => { const w = 0.048 * f.girth + 0.06; a.turn([[0.01, 0.07], [w, 0.03], [w + 0.012, -0.15], [w + 0.01, -0.32], [w, -0.41]], fur, { seg: 16, mirror, rows: 12 }) })
   },
+  ...MORE_OUTERS,
 }
 
-const HIPS = (f: Fit, c: string | ((x: number, y: number, z: number) => string), t: number, top = 0.9, low = 0.68) => {
-  f.p.torso.turn([[body(f, top) + t * 0.5, top], [body(f, 0.84) + t * 0.9, 0.84], [body(f, 0.8) + t * 0.9, 0.79], [0.142 * f.girth, 0.74], [0.105, low + 0.014], [0.06, low - 0.004], [0.002, low - 0.008]], c, { sz: D })
+export const HIPS = (f: Fit, c: string | ((x: number, y: number, z: number) => string), t: number, top = 0.9, low = 0.68, rows = 0, seg = 20) => {
+  f.p.torso.turn([[body(f, top) + t * 0.5, top], [body(f, 0.84) + t * 0.9, 0.84], [body(f, 0.8) + t * 0.9, 0.79], [0.142 * f.girth, 0.74], [0.105, low + 0.014], [0.06, low - 0.004], [0.002, low - 0.008]], c, { sz: D, rows, seg })
 }
-const belt = (f: Fit, c: string, buckle: string, y = 0.885) => {
+export const belt = (f: Fit, c: string, buckle: string, y = 0.885) => {
+  // A top worn over the belt hides it
+  if (f.low < y - 0.02) return
   f.p.torso.ring(body(f, y) + 0.008, 0.011, c, { sz: D + 0.02, at: [0, y, 0], scale: [1, 1.5, 1] })
   f.p.torso.blob([0.024, 0.018, 0.007], buckle, { e: 0.35, at: [0, y, front(f, y, 0.02)] })
   f.p.torso.blob([0.015, 0.01, 0.008], c, { e: 0.35, at: [0, y, front(f, y, 0.021)] })
 }
 /** Trouser legs: half widths at the thigh, knee and hem, with `folds` of loose cloth over the shoe. */
-function trousers(f: Fit, c: string | ((x: number, y: number, z: number) => string), [a, b, h]: [number, number, number], { low = -0.67, folds = 0, glow = 0 } = {}) {
+export function trousers(f: Fit, c: string | ((x: number, y: number, z: number) => string), [a, b, h]: [number, number, number], { low = -0.67, folds = 0, glow = 0, rows = 0, seg = 16 } = {}) {
   const g = 0.94 + f.girth * 0.06
   legs(f, (l, mirror) => {
     const line: [number, number][] = [[a * g * 0.82, 0.06], [a * g * 0.98, 0.0], [a * g, -0.06], [b * g, low * 0.5], [h, low * 0.8]]
     if (folds) line.push([h + folds, low + 0.075], [h - folds * 0.2, low + 0.05], [h + folds * 1.2, low + 0.028], [h - 0.01, low])
     else line.push([h, low])
-    l.turn(line, c, { seg: 16, sz: 0.98, mirror, glow, at: [0.004, 0, 0] })
+    l.turn(line, c, { seg, rows, sz: 0.98, mirror, glow, at: [0.004, 0, 0] })
   })
 }
 /** Pleats: every other fold is darker. */
@@ -478,7 +484,7 @@ function skirt(f: Fit, c: string, d: string, low: number, n: number) {
   HIPS(f, shade(d, -0.3), 0.004, 0.86)
 }
 
-const BOTTOMS: Record<string, Build> = {
+export const BOTTOMS: Record<string, Build> = {
   wide: (f, c) => {
     const wash = (_x: number, y: number, z: number) => blend(c, '#dfe8f2', z > 0.03 ? 0.22 * Math.exp(-(((y + 0.28) / 0.2) ** 2)) : 0)
     HIPS(f, c, 0.02); belt(f, NAVY, SILVER); trousers(f, wash, [0.098, 0.1, 0.108], { folds: 0.008 })
@@ -552,9 +558,10 @@ const BOTTOMS: Record<string, Build> = {
     HIPS(f, c, 0.02); belt(f, shade(c, -0.3), '#c9a24a', 0.9); trousers(f, c, [0.104, 0.118, 0.13], { low: -0.7 })
     legs(f, (l, mirror) => l.rope([[0.004, 0.02, 0.104], [0.004, -0.3, 0.118], [0.004, -0.69, 0.13]], 0.004, shade(c, 0.12), { mirror }))
   },
+  ...MORE_BOTTOMS,
 }
 
-const legTube = (f: Fit, c: string, y0: number, y1: number, t: number, glow = 0) => legs(f, (l, mirror) => {
+export const legTube = (f: Fit, c: string, y0: number, y1: number, t: number, glow = 0) => legs(f, (l, mirror) => {
   const r = (y: number) => curve([[-0.7, 0.04], [-0.5, 0.05], [-0.36, 0.05], [0, 0.074]], y) + t
   l.turn([[r(y0), y0], [r((y0 * 2 + y1) / 3), (y0 * 2 + y1) / 3], [r((y0 + y1 * 2) / 3), (y0 + y1 * 2) / 3], [r(y1), y1]], c, { seg: 14, mirror, glow })
 })
@@ -573,13 +580,14 @@ const LEGWEAR: Record<string, Build> = {
       l.blob([0.014, 0.026, 0.014], shade(c, i % 3 ? 0.12 : -0.05), { at: [Math.sin(a) * r, y, Math.cos(a) * r], rot: [0.5 * Math.cos(a), 0, -0.5 * Math.sin(a)], seg: 6, mirror })
     }
   }),
+  ...MORE_LEGS,
 }
 
 /**
  * Sole, toe box, heel and ankle collar of a shoe. The ground is at -0.74. A little bigger than life,
  * like the character sheet: chunky shoes under long thin legs.
  */
-function shoe(f: Fit, c: string, { sole = WHITE, w = 0.062, l: len = 0.135, h = 0.03, up = 0.055, glow = 0, toe = '', e = 0.55, collar = true }: { sole?: string; w?: number; l?: number; h?: number; up?: number; glow?: number; toe?: string; e?: number; collar?: boolean }) {
+export function shoe(f: Fit, c: string, { sole = WHITE, w = 0.062, l: len = 0.135, h = 0.03, up = 0.055, glow = 0, toe = '', e = 0.55, collar = true }: { sole?: string; w?: number; l?: number; h?: number; up?: number; glow?: number; toe?: string; e?: number; collar?: boolean }) {
   w *= 1.12
   len *= 1.1
   h *= 1.15
@@ -595,15 +603,15 @@ function shoe(f: Fit, c: string, { sole = WHITE, w = 0.062, l: len = 0.135, h = 
     if (toe) l.blob([w * 0.84, up * 0.5, len * 0.34], toe, { e: 0.75, at: [0.004, y0 + up * 0.32, 0.035 + len * 0.62], mirror, seg: 14 })
   })
 }
-const laces = (f: Fit, c: string, y: number, z: number, n = 3) => legs(f, (l, mirror) => { for (let i = 0; i < n; i++) l.rope([[-0.032, y - i * 0.014, z + i * 0.022], [0.004, y + 0.008 - i * 0.014, z + 0.004 + i * 0.022], [0.04, y - i * 0.014, z + i * 0.022]], 0.006, c, { mirror, seg: 5, rows: 4 }) })
+export const laces = (f: Fit, c: string, y: number, z: number, n = 3) => legs(f, (l, mirror) => { for (let i = 0; i < n; i++) l.rope([[-0.032, y - i * 0.014, z + i * 0.022], [0.004, y + 0.008 - i * 0.014, z + 0.004 + i * 0.022], [0.04, y - i * 0.014, z + i * 0.022]], 0.006, c, { mirror, seg: 5, rows: 4 }) })
 /** A boot leg up to `y1`. */
-const shaft = (f: Fit, c: string, y1: number, r0: number, r1: number) => legs(f, (l, mirror) => {
+export const shaft = (f: Fit, c: string, y1: number, r0: number, r1: number) => legs(f, (l, mirror) => {
   // Wide trousers fall over the boot
   if (!SLIM.has(f.bottom)) return
   l.turn([[r1, y1], [r1 * 0.97, (y1 - 0.66) / 2], [r0, -0.62], [r0 * 1.06, -0.68]], c, { seg: 16, mirror }); l.ring(r1 - 0.004, 0.006, shade(c, 0.12), { at: [0, y1, 0], mirror, seg: 14 }) })
-const SLIM = new Set(['slim', 'shorts', 'mini', 'maxi', 'tartan', 'cargoShorts', 'joggers'])
-const SHAFT: Record<string, number> = { high: -0.56, ankle: -0.54, knee: -0.36, heel: -0.36, snow: -0.5, platform: -0.44, work: -0.55, jordans: -0.57 }
-const SHOES: Record<string, Build> = {
+const SLIM = new Set(['slim', 'shorts', 'mini', 'maxi', 'tartan', 'cargoShorts', 'joggers', ...MORE_SLIM])
+export const SHAFT: Record<string, number> = { high: -0.56, ankle: -0.54, knee: -0.36, heel: -0.36, snow: -0.5, platform: -0.44, work: -0.55, jordans: -0.57, ...MORE_SHAFT }
+export const SHOES: Record<string, Build> = {
   sneaker: (f, c) => { shoe(f, c, { sole: WHITE, up: 0.05 }); laces(f, shade(c, -0.1), -0.638, 0.06); legs(f, (l, mirror) => l.blob([0.057, 0.014, 0.04], shade(c, -0.2), { e: 0.5, at: [0.004, -0.685, 0.02], mirror })) },
   chunky: (f, c) => {
     shoe(f, c, { w: 0.078, l: 0.155, h: 0.048, up: 0.06, sole: WHITE }); laces(f, NAVY, -0.608, 0.06)
@@ -643,11 +651,12 @@ const SHOES: Record<string, Build> = {
     shaft(f, c, -0.57, 0.064, 0.064); laces(f, WHITE, -0.61, 0.07, 4)
     legs(f, (l, mirror) => { l.blob([0.06, 0.03, 0.06], c, { e: 0.5, at: [0.004, -0.66, -0.06], mirror }); l.blob([0.012, 0.03, 0.03], '#1b1c20', { e: 0.6, at: [0.074, -0.66, 0], mirror }) })
   },
+  ...MORE_SHOES,
 }
 
 /** Degrees from the crown down to the edge of the hair, at each angle from the nose. */
 export const LINE = [[0, 50], [30, 54], [52, 72], [66, 92], [84, 98], [100, 112], [130, 124], [180, 130]] as const
-const BARE = new Set(['none', 'phones', 'antlers', 'bow', 'ears', 'crown', 'muffs', 'band'])
+const BARE = new Set(['none', 'phones', 'antlers', 'bow', 'ears', 'crown', 'muffs', 'band', ...MORE_BARE])
 /** Set while a hat is on: hair under it lies flat. */
 let pressed = false
 export const sk = (phi: number, theta: number, out = 0) => skull(phi, theta, pressed ? out * Math.min(1, Math.max(0.25, (theta - 50) / 30)) : out)
@@ -821,7 +830,7 @@ const HAIR: Record<string, Build> = {
     if (!pressed) for (let i = 0; i < 12; i++) { const t = -50 + i * 15; const th = Math.abs(t); const a = t < 0 ? 0 : 180; const p = sk(a, th, 0.01); const q = sk(a, th, 0.13 - Math.abs(i - 4) * 0.008); h.lock([p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], q], 0.07, shade(c, i % 2 ? 0.07 : -0.02), { tip: 0.15, thick: 0.25 }) }
   },
 }
-function bowAt(h: Clay, c: string, at: P3, k: number, rot: P3 = [0, 0, 0]) {
+export function bowAt(h: Clay, c: string, at: P3, k: number, rot: P3 = [0, 0, 0]) {
   for (const s of [1, -1]) {
     h.blob([0.05 * k, 0.034 * k, 0.018 * k], c, { e: 0.8, at: [at[0] + 0.05 * k * s, at[1] + 0.008 * k, at[2]], rot: [rot[0], rot[1], 0.35 * s], seg: 10 })
     h.rope([at, [at[0] + 0.03 * k * s, at[1] - 0.05 * k, at[2] + (rot[1] ? -0.01 : 0.01)], [at[0] + 0.05 * k * s, at[1] - 0.12 * k, at[2]]], 0.012 * k, shade(c, -0.06), { flat: 0.4 })
@@ -854,11 +863,11 @@ const BEARDS: Record<string, Build> = {
 }
 
 const BRIM = [[0, 56], [40, 58], [80, 66], [130, 92], [180, 100]] as const
-const beanie = (f: Fit, c: string) => {
+export const beanie = (f: Fit, c: string) => {
   f.p.head.cap([[0, 54], [60, 62], [90, 76], [180, 104]], (_phi, t) => 0.052 + 0.03 * (1 - t), c, { seg: 34 })
   f.p.head.cap([[0, 60], [60, 68], [90, 82], [180, 108]], 0.066, (x, _y, z) => (Math.sin(Math.atan2(x, z) * 40) > 0 ? shade(c, 0.07) : shade(c, -0.08)), { from: 46, seg: 60 })
 }
-const HATS: Record<string, Build> = {
+export const HATS: Record<string, Build> = {
   none: () => {},
   cap: (f, c) => {
     const h = f.p.head
@@ -1026,13 +1035,14 @@ const HATS: Record<string, Build> = {
     f.p.head.surf(40, 4, (u, w) => skull(u * 360, 42 + w * 22, 0.04 + 0.012 * Math.sin(w * Math.PI)), rib, true)
     f.p.head.blob([0.04, 0.03, 0.02], shade(c, -0.05), { at: skull(0, 50, 0.062), seg: 10 })
   },
+  ...MORE_HATS,
 }
-const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
 const EYE = { x: 0.092, theta: 98, phi: 25 }
 const lens = (s: number, out = 0.02) => skull(EYE.phi * s, EYE.theta - 1, out)
-const temples = (h: Clay, c: string, w = 0.006) => { for (const s of [1, -1]) h.rope([skull(46 * s, 93, 0.016), skull(70 * s, 92, 0.012), skull(96 * s, 94, 0.008)], w, c) }
-const frames = (make: (h: Clay, s: number, at: P3) => void, w = 0.006): Build => (f, c) => {
+export const temples = (h: Clay, c: string, w = 0.006) => { for (const s of [1, -1]) h.rope([skull(46 * s, 93, 0.016), skull(70 * s, 92, 0.012), skull(96 * s, 94, 0.008)], w, c) }
+export const frames = (make: (h: Clay, s: number, at: P3) => void, w = 0.006): Build => (f, c) => {
   const h = f.p.head
   for (const s of [1, -1]) make(h, s, lens(s))
   h.rope([skull(9, 95, 0.022), skull(0, 94, 0.03), skull(-9, 95, 0.022)], w, c); temples(h, c, w)
@@ -1083,12 +1093,13 @@ const GLASSES: Record<string, Build> = {
     h.ring(0.13, 0.012, '#f4f2ec', { at: skull(0, 65, 0.072), rot: [Math.PI / 2 - 0.9, 0, 0], sx: 1, sz: 0.5, seg: 22 })
   },
   slim: (f, c) => frames((h, s, at) => h.ring(0.05, 0.0048, c, { at, rot: [Math.PI / 2, 0, -0.42 * s], seg: 22, scale: [1.25, 1, 0.68] }), 0.0045)(f, c),
+  ...MORE_GLASSES,
 }
 
-const beads = (f: Fit, c: string, n: number, r: number, size: number, y: number, drop: number, glow = 0) => {
+export const beads = (f: Fit, c: string, n: number, r: number, size: number, y: number, drop: number, glow = 0) => {
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const k = Math.max(0, Math.cos(a)); f.p.torso.blob([size, size, size], i % 2 ? c : shade(c, -0.12), { at: [Math.sin(a) * r, y - drop * k ** 1.5, Math.cos(a) * r * 0.9 + 0.03 * k], seg: 7, glow }) }
 }
-const NECKS: Record<string, Build> = {
+export const NECKS: Record<string, Build> = {
   none: () => {},
   scarf: (f, c) => {
     const t = f.p.torso
@@ -1125,9 +1136,10 @@ const NECKS: Record<string, Build> = {
     const fur = (x: number, y: number, z: number) => (Math.sin(x * 260 + z * 220) * Math.sin(y * 260) > 0 ? c : shade(c, 0.1))
     f.p.torso.rope([[0.08, 0.95, 0.18], [0.16, 1.12, 0.14], [0.17, 1.24, 0], [0.08, 1.27, -0.12], [-0.08, 1.27, -0.12], [-0.17, 1.24, 0], [-0.16, 1.12, 0.14], [-0.08, 0.95, 0.18]], 0.05, fur, { seg: 12, rows: 28 })
   },
+  ...MORE_NECKS,
 }
 
-const EARLOBE = (s: number): P3 => [(HEAD.x + 0.034) * s, HEAD.up - 0.086, -0.004]
+export const EARLOBE = (s: number): P3 => [(HEAD.x + 0.034) * s, HEAD.up - 0.086, -0.004]
 const EARS: Record<string, Build> = {
   none: () => {},
   studs: (f, c) => { for (const s of [1, -1]) f.p.head.blob([0.012, 0.012, 0.012], c, { at: EARLOBE(s), seg: 8, glow: 0.15 }) },
@@ -1139,9 +1151,10 @@ const EARS: Record<string, Build> = {
   hearts: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.surf(16, 3, (u, w) => { const a = u * Math.PI * 2; const k = 0.0018 * (0.75 + 0.25 * Math.sin(w * Math.PI)); return [(0.5 - w) * 0.006, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * k, 16 * Math.sin(a) ** 3 * k] }, c, true, { at: [x, y - 0.034, z], glow: 0.12 }) } },
   stars: (f, c) => { for (const s of [1, -1]) { const at = EARLOBE(s); f.p.head.surf(10, 3, (u, w) => { const a = u * Math.PI * 2; const r = (Math.floor(u * 10 + 0.5) % 2 ? 0.007 : 0.016) * Math.sin(w * Math.PI) ** 0.5; return [(0.5 - w) * 0.006, Math.cos(a) * r, Math.sin(a) * r] }, c === SILVER ? '#ffe08a' : c, true, { at, glow: 1 }) } },
   chains: (f, c) => { for (const s of [1, -1]) { const [x, y, z] = EARLOBE(s); f.p.head.rope([[x, y, z], [x + 0.002 * s, y - 0.08, z]], 0.0028, c); f.p.head.blob([0.004, 0.01, 0.01], c, { e: 0.4, at: [x + 0.002 * s, y - 0.088, z], glow: 0.2 }) } },
+  ...MORE_EARS,
 }
 
-const strap = (f: Fit, c: string, s: number, r = 0.011) => f.p.torso.rope([[-0.15 * s, 0.86, 0.11], [-0.03 * s, 1.06, 0.205], [0.1 * s, 1.235, 0.1], [0.125 * s, 1.28, -0.02], [0.02 * s, 1.1, -0.2], [-0.15 * s, 0.86, -0.1]], r, c, { flat: 0.5, rows: 24 })
+export const strap = (f: Fit, c: string, s: number, r = 0.011) => f.p.torso.rope([[-0.15 * s, 0.86, 0.11], [-0.03 * s, 1.06, 0.205], [0.1 * s, 1.235, 0.1], [0.125 * s, 1.28, -0.02], [0.02 * s, 1.1, -0.2], [-0.15 * s, 0.86, -0.1]], r, c, { flat: 0.5, rows: 24 })
 const BAGS: Record<string, Build> = {
   none: () => {},
   // Carried on the left forearm, so the right hand stays free for things
@@ -1181,6 +1194,7 @@ const BAGS: Record<string, Build> = {
     t.rope([[0.0, 0.97, z - 0.05], [-0.2, 1.36, z - 0.03]], 0.018, '#4a2c1a'); t.blob([0.03, 0.06, 0.02], '#2a1a10', { at: [-0.22, 1.41, z - 0.03], rot: [0, 0, -0.5] })
     strap(f, '#2a2c31', -1, 0.01)
   },
+  ...MORE_BAGS,
 }
 const TINT_DARK = '#6b4330'
 
@@ -1219,9 +1233,10 @@ const BACKS: Record<string, Build> = {
       f.p.torso.surf(16, 6, (u, w) => { const t = u * Math.PI * 2; const r = w; return [(0.04 + (a * 0.5 + Math.cos(t) * a * 0.5) * r) * s * k, 1.1 + (b * 0.5 + Math.sin(t) * 0.14) * r * k, -0.2 - 0.04 * r] }, (x, y) => blend(tint, '#ffffff', 0.3 + 0.3 * Math.sin((x + y) * 30)), false, { glow: 0.55 })
     }
   },
+  ...MORE_BACKS,
 }
 
-export const PIECES: Partial<Record<Slot, Record<string, Build>>> = { hair: HAIR, beard: BEARDS, top: TOPS, outer: OUTERS, bottom: BOTTOMS, legs: LEGWEAR, shoes: SHOES, hat: HATS, glasses: GLASSES, neck: NECKS, ears: EARS, bag: BAGS, back: BACKS }
+export const PIECES: Partial<Record<Slot, Record<string, Build>>> = { hair: HAIR, beard: BEARDS, top: TOPS, outer: OUTERS, bottom: BOTTOMS, legs: LEGWEAR, shoes: SHOES, hat: HATS, glasses: GLASSES, neck: NECKS, ears: EARS, bag: BAGS, back: BACKS, hands: HANDS }
 
 /** The bare figure. */
 function figure(f: Fit) {
@@ -1272,7 +1287,7 @@ function bigFeet(p: Parts, k: number) {
 const girth = (wide: number) => 0.86 + wide * 0.014
 const fit = (look: AvatarLook): Fit => {
   shape.now = look.head
-  return { p: newParts(), skin: look.skin, shoes: look.shoes, bottom: look.bottom, hat: look.hat, hair: look.hair, outer: look.outer, under: false, girth: girth(look.wide), c: look.colors }
+  return { p: newParts(), skin: look.skin, top: look.top, shoes: look.shoes, bottom: look.bottom, hat: look.hat, hair: look.hair, outer: look.outer, under: false, low: 9, girth: girth(look.wide), c: look.colors }
 }
 const meshes = (p: Parts) => Object.fromEntries(LIMBS.map((l) => [l, p[l].build()])) as Record<Limb, THREE.BufferGeometry | null>
 

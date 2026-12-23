@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -38,6 +38,29 @@ test('OTB skins cover the five band members and use complete, wearable looks', (
     assert.deepEqual(unpaid(skin.look, []), [])
     assert.equal(packLook(sanitizeLook(skin.look)), packLook(skin.look))
   }
+})
+test('ready-made outfits use real pieces and colors, keep your own face and body, and travel whole', () => {
+  const mine = sanitizeLook({ ...DEFAULT_LOOK, skin: '#7f4c2e', hair: 'afro', tall: 3, back: 'angel', legend: 'lal' })
+  for (const r of READY_MADE) {
+    for (const [s, id] of Object.entries(r.wear)) assert.ok(id in WARDROBE[s as keyof typeof WARDROBE], `${r.name}: ${s}.${id}`)
+    for (const [s, i] of Object.entries(r.c)) assert.ok(COLORS[s as keyof typeof COLORS]?.[i as number], `${r.name}: color of ${s}`)
+    const l = dressIn(mine, r)
+    assert.deepEqual([l.skin, l.hair, l.tall, l.legend, l.back], [mine.skin, 'afro', 3, undefined, 'none'])
+    assert.deepEqual(unpackLook(packLook(l)), l)
+  }
+})
+test('every piece in the wardrobe survives the trip, also past the 36th in a slot', () => {
+  for (const s of Object.keys(WARDROBE) as (keyof typeof WARDROBE)[]) {
+    assert.ok(Object.keys(WARDROBE[s]).length <= 62, s)
+    for (const id of Object.keys(WARDROBE[s])) {
+      const l = sanitizeLook({ ...DEFAULT_LOOK, [s]: id })
+      assert.equal(l[s], id)
+      assert.deepEqual(unpackLook(packLook(l)), l)
+    }
+  }
+  // Empty hands add nothing, and looks from before there was a hands slot have none
+  assert.ok(!packLook(DEFAULT_LOOK).includes('~'))
+  assert.equal(sanitizeLook({ ...DEFAULT_LOOK, hands: undefined }).hands, 'none')
 })
 test('a legend skin covers the look, travels with it, and comes off when it is not owned', () => {
   for (const id of LEGEND_IDS) {

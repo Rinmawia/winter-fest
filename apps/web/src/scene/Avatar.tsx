@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -427,7 +427,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true 
             <Bake k="mag"><Box s={[0.07, 0.16, 0.1]} at={[0, 0, 0]} c="#2a303b" /><Box s={[0.074, 0.03, 0.104]} at={[0, 0.07, 0]} c="#5fe9ff" glow={0.6} /></Bake>
           </group>
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
-            {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
+            {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
           </group>
           <group ref={fheart} visible={false} position={[0, JOINT.hand - 0.07, 0.06]}>
             <Bake k="fheart">{[1, -1].map((k) => <Ball key={k} s={[0.035, 0.035, 0.02]} at={[k * 0.014, 0.01, 0]} c="#ff3b6b" glow={0.8} />)}<Box s={[0.03, 0.03, 0.018]} at={[0, -0.006, 0]} rotation-z={Math.PI / 4} c="#ff3b6b" glow={0.8} /></Bake>
@@ -498,6 +498,8 @@ function Skate() {
     </>
   )
 }
+/** The fingers of a V are the color of the glove. */
+const GLOVED = new Set(['mittens', 'gloves', 'opera'])
 const FINGER = new THREE.CapsuleGeometry(0.0115, 0.05, 3, 8)
 const skins = new Map<string, THREE.Material>()
 const skinMat = (c: string) => skins.get(c) ?? skins.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c)!

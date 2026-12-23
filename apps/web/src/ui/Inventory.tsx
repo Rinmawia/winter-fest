@@ -17,7 +17,7 @@ type Tab = 'all' | 'toys' | 'clothes' | 'pets'
 const TABS: Record<Tab, string> = { all: 'All', toys: 'Toys', clothes: 'Clothes', pets: 'Pets' }
 const SLOT_NAMES: Record<Slot, string> = {
   face: 'Face', brows: 'Brows', eyes: 'Eyes', lips: 'Lips', hair: 'Hair', beard: 'Beard', top: 'Top', outer: 'Jacket', bottom: 'Bottoms', legs: 'Socks', shoes: 'Shoes',
-  hat: 'Hat', glasses: 'Glasses', neck: 'Neck', ears: 'Ears', bag: 'Bag', back: 'Back',
+  hat: 'Hat', glasses: 'Glasses', neck: 'Neck', ears: 'Ears', bag: 'Bag', back: 'Back', hands: 'Hands',
 }
 
 /** One thing in the inventory. `giftable` things are kept by the server and can change owner. */
