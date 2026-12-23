@@ -76,9 +76,10 @@ export function Ground() {
     const top = [-26, -15.6, -5.2, 5.2, 15.6, 26].map((x) => pole(x, 52.6))
     const low = [-26, -13.6, -3.4, 7.2, 13.8, 28.6].map((x) => pole(x, 59.4))
     top.forEach((p, i) => { bulbs.push(...garland(p, low[i], 8, 0.6)); if (top[i + 1]) bulbs.push(...garland(low[i], top[i + 1], 14, 0.9)) })
+    // Turned so that no pole stands in front of the wish board or the banner beside it
     for (let i = 0; i < 10; i++) {
-      const a = ((i + 0.5) / 10) * Math.PI * 2
-      const b = ((i + 1.5) / 10) * Math.PI * 2
+      const a = ((i + 0.764) / 10) * Math.PI * 2
+      const b = ((i + 1.764) / 10) * Math.PI * 2
       const r = TREE.ring
       const p = pole(TREE.x + Math.cos(a) * r, TREE.z + Math.sin(a) * r, 3.4)
       bulbs.push(...garland(p, [TREE.x + Math.cos(b) * r, 3.3, TREE.z + Math.sin(b) * r], 9, 0.6))
