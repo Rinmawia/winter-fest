@@ -21,7 +21,7 @@ import { GalleryApp } from './Gallery.tsx'
 import { MusicApp } from './Music.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { startTour } from './Tour.tsx'
-import { stageSound, unlockStream } from '../scene/MainScreen.tsx'
+import { stageSound, turnOnStageSound } from '../scene/MainScreen.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 export function Phone() {
@@ -467,12 +467,12 @@ function StageSoundButton() {
     // A slider at 0 would make the button look broken, so bring it back up too
     if (get().volume === 0) { set({ volume: 80 }); setMaster(80); saveLocal('volume', 80) }
     if (get().stageVolume === 0) { set({ stageVolume: 80 }); setStageVolume(80); saveLocal('stageVolume', 80) }
-    unlockStream()
+    turnOnStageSound()
     setTimeout(() => setState(stageSound()), 600)
   }
   return (
     <>
-      <button className={state === 'on' ? 'btn' : 'btn primary'} onClick={turnOn}><Icon n="music" size={18} />{state === 'on' ? 'Stage sound is on' : 'Turn on stage sound'}</button>
+      <button className={state === 'on' ? 'btn' : 'btn primary'} data-sound onClick={turnOn}><Icon n="music" size={18} />{state === 'on' ? 'Stage sound is on' : 'Turn on stage sound'}</button>
       <p className="hint">{state === 'on' ? 'Walk up to the stage to hear it. Tap again if you still hear nothing.' : state === 'blocked' ? 'Your browser is holding the stage sound back. Tap the button to let it play.' : 'Nothing is playing on the stage screen right now. Tap to start it.'}</p>
     </>
   )

@@ -79,6 +79,7 @@ interface YTPlayer {
   getDuration(): number
   getPlayerState(): number
   seekTo(s: number, ahead: boolean): void
+  pauseVideo(): void
   loadVideoById(o: { videoId: string; startSeconds?: number }): void
   loadPlaylist(o: { list: string; listType: 'playlist'; index?: number; startSeconds?: number }): void
   destroy(): void
@@ -192,13 +193,15 @@ export function prepareStream() {
         onStateChange: ({ data }) => {
           if (data === 1) {
             set({ streamState: 'playing' })
+            if (facing && !player?.isMuted()) setTimeout(backToStage, 400)
             show.on?.play()
             if (!player?.isMuted() || Date.now() - unmutedAt < 2500) return
             unmutedAt = Date.now()
             applied = -1
             player?.unMute()
           } else if (data === 0) show.on?.ended()
-          else if (data === 2 && Date.now() - unmutedAt < 2500) {
+          else if (data === 2 && Date.now() - unmutedAt < 2500 && !facing) {
+            quietOnPurpose = false
             player?.mute()
             player?.playVideo()
             set({ needsTap: true })
@@ -238,6 +241,70 @@ export function unlockStream(quiet = false) {
   applied = -1
   set({ needsTap: false })
   if (!quiet && streamGain(me.pos.x, me.pos.z) < 0.2) toast('Sound is on. Walk up to the stage to hear it.')
+}
+
+/** Sound on, with the stream running (quiet only on purpose, far away on iOS), and no tap pending. */
+const soundOn = () => !!player && !get().needsTap && player.getPlayerState() === 1 && (!player.isMuted() || quietOnPurpose)
+
+/**
+ * The buttons that turn the stage sound on. Chrome and Edge take the tap from our page, but Safari
+ * (all iPhone browsers) and Firefox may only let a tap *inside* YouTube's own player start sound. So if
+ * the sound is still off a moment later, the video comes up flat in front of everything, paused and
+ * unmuted, and the player taps it: that tap is YouTube's own, which every browser accepts.
+ */
+export function turnOnStageSound() {
+  unlockStream()
+  setTimeout(() => { if (!soundOn()) faceVideo() }, 1500)
+}
+
+/** While true, the video is shown flat for a tap instead of on the stage. */
+let facing: null | { saved: [HTMLElement, string][]; box: HTMLDivElement; done: ReturnType<typeof setTimeout> } = null
+function faceVideo() {
+  const frame = show.frame
+  const host = css?.domElement
+  const view = host?.firstElementChild as HTMLElement | null | undefined
+  const cam = view?.firstElementChild as HTMLElement | null | undefined
+  if (facing || !frame || !host || !view || !cam || !player || get().streamState === 'error') return
+  set({ phone: null, needsTap: false })
+  // Paused with the sound on, so the tap on YouTube's play button starts it with sound
+  quietOnPurpose = false
+  player.unMute()
+  player.pauseVideo()
+  // The renderer's own transforms come back exactly as they were, or its cache would keep the flat ones
+  const saved: [HTMLElement, string][] = [[view, view.style.transform], [cam, cam.style.transform], [frame, frame.style.transform], [frame, frame.style.visibility]]
+  const W = host.clientWidth
+  const H = host.clientHeight
+  const k = Math.min((W * 0.92) / Number(frame.width), (H * 0.62) / Number(frame.height))
+  view.style.transform = 'none'
+  cam.style.transform = 'none'
+  frame.style.transform = `translate(${W / 2}px, ${H / 2}px) translate(-50%, -50%) scale(${k})`
+  frame.style.visibility = 'visible'
+  host.classList.add('facing')
+  const box = document.createElement('div')
+  box.className = 'sound-tap'
+  const p = document.createElement('p')
+  p.textContent = 'Tap the video to turn on the stage sound'
+  const no = document.createElement('button')
+  no.className = 'btn'
+  no.textContent = 'Not now'
+  no.addEventListener('click', () => backToStage())
+  box.append(p, no)
+  host.append(box)
+  facing = { saved, box, done: setTimeout(() => backToStage(), 45_000) }
+}
+/** Puts the video back on the stage, playing. */
+function backToStage() {
+  if (!facing) return
+  const { saved, box, done } = facing
+  facing = null
+  clearTimeout(done)
+  // The two frame entries restore transform, then visibility
+  saved.forEach(([el, v], i) => { if (i === 3) el.style.visibility = v; else el.style.transform = v })
+  box.remove()
+  css?.domElement.classList.remove('facing')
+  applied = -1
+  player?.playVideo()
+  if (streamGain(me.pos.x, me.pos.z) < 0.2) toast('Sound is on. Walk up to the stage to hear it.')
 }
 
 const STILL_W = 1280
@@ -378,7 +445,7 @@ export function MainScreen() {
     /** The length the player last reported, to tell a live edge from a placeholder. */
     let edgeAt = 0
     const watch = setInterval(() => {
-      if (gone || !player?.getPlayerState || get().needsTap) { stuckSince = 0; return }
+      if (gone || !player?.getPlayerState || get().needsTap || facing) { stuckSince = 0; return }
       const state = player.getPlayerState()
       const ok = state === 1 || (state === 2 && !live)
       if (ok) {
@@ -415,7 +482,8 @@ export function MainScreen() {
   // While the sound is blocked, the next tap or key anywhere turns it on. Only events every browser
   // counts as a tap for sound: Safari ignores pointerdown and touchstart.
   useEffect(() => {
-    const tap = () => { if (get().needsTap) unlockStream(true) }
+    // The sound buttons do their own unlocking, with the flat video to fall back on
+    const tap = (e: Event) => { if (get().needsTap && !(e.target as Element | null)?.closest?.('[data-sound]')) unlockStream(true) }
     const kinds = ['pointerup', 'touchend', 'click', 'keydown'] as const
     kinds.forEach((k) => window.addEventListener(k, tap, true))
     return () => kinds.forEach((k) => window.removeEventListener(k, tap, true))
@@ -429,12 +497,13 @@ export function MainScreen() {
     const tv = otbOnScreen(now)
     const want = tv ? otbMat : down ? cardMat : holeMat
     if (ref.current.material !== want) ref.current.material = want
-    if (el) el.element.style.visibility = camera.position.z > MAIN_SCREEN.z + 0.2 && !tv ? 'visible' : 'hidden'
+    if (el && !facing) el.element.style.visibility = camera.position.z > MAIN_SCREEN.z + 0.2 && !tv ? 'visible' : 'hidden'
     acc.current += dt
     if (acc.current < 0.2) return
     acc.current = 0
     otbStageMusic(tv ? otbShow(now).start : null, now, streamGain(me.pos.x, me.pos.z))
-    if (!player?.setVolume) return
+    // The flat video keeps its sound while it waits for the tap
+    if (!player?.setVolume || facing) return
     const gain = tv ? 0 : streamGain(me.pos.x, me.pos.z) * (get().volume / 100) * (get().stageVolume / 100)
     const v = Math.round(gain * 100)
     if (v === applied) return
@@ -582,7 +651,7 @@ export function RenderLoop() {
       })
     }
     gl.render(scene, camera)
-    css?.render(cssScene, camera)
+    if (!facing) css?.render(cssScene, camera)
   }, 1)
   return null
 }

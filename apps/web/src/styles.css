@@ -415,6 +415,10 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .asks .panel { pointer-events: auto; padding: 16px; display: grid; gap: 12px; background: #0f372ee6; }
 .asks p { font-size: 17px; line-height: 1.35; }
 .asks .panel > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.css-layer.facing { z-index: 80; }
+.css-layer.facing iframe { pointer-events: auto; }
+.sound-tap { position: absolute; left: 0; right: 0; bottom: calc(24px + var(--b, 0px)); display: grid; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; pointer-events: auto; zoom: var(--ui); }
+.sound-tap p { margin: 0; font-size: 17px; font-weight: 700; color: #fff; }
 .tap-sound { position: absolute; top: calc(70px + var(--t)); right: calc(14px + var(--r)); min-height: 40px; font-size: 14px; }
 @media (max-width: 560px) { .tap-sound { top: calc(118px + var(--t)); } }
 

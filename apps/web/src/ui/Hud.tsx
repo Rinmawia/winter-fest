@@ -8,7 +8,7 @@ import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, setPopups, useStore, toggleMouseLook } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
-import { unlockStream } from '../scene/MainScreen.tsx'
+import { turnOnStageSound } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
 import { GiftAsks } from './Inventory.tsx'
 import { Face } from './Face.tsx'
@@ -145,7 +145,7 @@ export function Hud() {
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />
-      {needsTap && !photo && <button className="btn primary tap-sound" onClick={() => unlockStream()}>Turn on stage sound</button>}
+      {needsTap && !photo && <button className="btn primary tap-sound" data-sound onClick={turnOnStageSound}>Turn on stage sound</button>}
       {bag && <Bag />}
       <Phone />
       <Connection />
