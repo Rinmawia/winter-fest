@@ -1,4 +1,4 @@
-import { CAFE, BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, hill, inArena, inWorld, solidAt, teamOf } from '@winter-fest/shared'
+import { RN, RN_ARCHES, RN_LANES, RN_ROAD, RN_STORES, CAFE, BACKYARD, COSMOS, RESTROOMS, ZIP, ARCADE, BOOTHS, CARNIVAL, CATWALK, CLEARINGS, COASTER, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, SHOPS, STAGE, STALLS, STATUS_MAX, TREE, ZONE_NAMES, hill, inArena, inWorld, solidAt, teamOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { myEmotes, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster, setStageVolume } from '../lib/audio.ts'
@@ -207,14 +207,15 @@ const AREA_SPOTS = [
   { name: 'Store', x: 46, z: 60, rect: { x0: 36.7, x1: 58, z0: 52.3, z1: 70 } },
   { name: 'Zip line', x: ZIP.x + ZIP.half + 1.6, z: ZIP.z, rect: { x0: -70, x1: -58, z0: 64, z1: 76 } },
   { name: 'Restrooms', x: RESTROOMS.x1 + 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, rect: { x0: -58, x1: -44, z0: -19, z1: -8.5 } },
+  { name: 'Ramhlun North', x: RN_ARCHES[0].x, z: RN_ARCHES[0].z + 3.4, rect: { x0: RN.x0, x1: RN.x1, z0: RN.z0, z1: BACKYARD.z0 } },
   { name: 'Cosmos garden', x: 0, z: -12, rect: { x0: -44, x1: 58, z0: -19, z1: -8.5 } },
   { name: 'Zip line', x: -74, z: 76, rect: { x0: -104, x1: -58, z0: 57, z1: 81 } },
   { name: 'Carnival', x: -130, z: 4, rect: { x0: -156, x1: -104, z0: -8.5, z1: 20 } },
   { name: 'Ferris wheel', x: FERRIS.x - 3.5, z: FERRIS.z + 5, rect: { x0: -156, x1: -126, z0: 20, z1: 45 } },
 ] as const
 
-/** What the map covers: the whole ground and the back yard behind the stage. */
-const MAP = { ...GROUND, z0: BACKYARD.z0 }
+/** What the map covers: the whole ground, the back yard behind the stage and Ramhlun North behind that. */
+const MAP = { ...GROUND, z0: RN.z0 }
 /** Map labels, in world metres, with how far you must zoom in before the small ones show (pixels per metre). */
 const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[] = [
   { t: 'Stage', x: 0, z: -2.6, big: true }, { t: 'Fan pit', x: 0, z: 30, big: true }, { t: 'Wishing tree', x: TREE.x, z: 76.5 }, { t: 'Photobooth', x: -13.6, z: 69 },
@@ -222,7 +223,7 @@ const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[]
   { t: 'Open gym', x: -82, z: 41, min: 2.2 }, { t: 'Carnival games', x: -130, z: 4 }, { t: 'Shops', x: (SHOPS.x0 + SHOPS.x1) / 2, z: (SHOPS.z0 + SHOPS.z1) / 2, min: 2.2 },
   { t: 'Ferris wheel', x: FERRIS.x, z: FERRIS.z + 14 }, { t: 'Kids', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2, min: 2.2 }, { t: 'Roller coaster', x: -130, z: 68 },
   { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
-  { t: 'Cosmos garden', x: -19, z: -16.4 }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
+  { t: 'Cosmos garden', x: -19, z: -14 }, { t: 'Ramhlun North', x: -2, z: RN_ROAD.z, big: true }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
 ]
 /** A name for any spot: the area it is in, else the nearest label. */
 function placeName(x: number, z: number): string {
@@ -291,6 +292,10 @@ function MapApp() {
       g.fillRect(0, 0, W, H)
       box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 6)
       box(BACKYARD.x0, BACKYARD.z0, BACKYARD.x1, BACKYARD.z1 + 1, '#1d4a3c', 2)
+      box(RN.x0, RN.z0, RN.x1, RN.z1, '#1d4a3c', 0)
+      box(RN.x0, RN_ROAD.z - RN_ROAD.half, RN.x1, RN_ROAD.z + RN_ROAD.half, '#5a606b', 0)
+      for (const l of RN_LANES) box(l.x0, RN_ROAD.z, l.x1, BACKYARD.z0, '#5a606b', 0)
+      for (const st of RN_STORES) box(st.x - st.w / 2 + 0.2, st.z - 3.9, st.x + st.w / 2 - 0.2, st.z + 3.9, '#d8a08a', 0.6)
       box(RESTROOMS.x0, RESTROOMS.z0, RESTROOMS.x1, RESTROOMS.z1, '#3f6fd8')
       for (const f of COSMOS) box(f.x0, f.z0, f.x1, f.z1, '#c86f9c')
       box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 2)
@@ -396,6 +401,8 @@ function MapApp() {
       if (was !== 1 || moved > 6) return
       const { px, py } = at(e)
       const w = worldAt(px, py)
+      // Ramhlun North is walked into from the back yard: a tap on it from elsewhere takes you to its gate of light
+      if (w.z < RN.z1 && me.pos.z > RN.z1) return setPick({ name: 'Ramhlun North', x: RN_ARCHES[0].x, z: RN_ARCHES[0].z + 3.4 })
       const spot = standAt(w.x, w.z)
       if (!spot) { setPick(null); return toast('You cannot go there. Tap somewhere inside the fest.') }
       setPick({ name: placeName(spot.x, spot.z), ...spot })

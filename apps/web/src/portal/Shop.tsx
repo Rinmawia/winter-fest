@@ -1,4 +1,4 @@
-import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, STALLS, STALL_FEE_MAX, STALL_FEE_MIN, STALL_FEES, stallFee, rupees, paiseFor } from '@winter-fest/shared'
+import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, PLOTS, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MAX, STALL_FEE_MIN, isStore, plotFull, plotName, slotText, stallFee, rupees, paiseFor } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -13,7 +13,7 @@ export default function Shop({ slot }: { slot?: number }) {
   if (session === null) return <p>Loading…</p>
   if (recovering && session) return <NewPassword done={recovered} />
   if (session) return <Dashboard key={session.user.id} uid={session.user.id} email={session.user.email ?? ''} slot={slot} />
-  return <><p>Register your business, add your products, and get a market stall that players can walk up to.{slot ? ` Stall ${slot} is free right now.` : ''} A stall costs {STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins depending on how close it is to where players arrive, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
+  return <><p>Register your business, add your products, and get a market stall or a store in Ramhlun North that players can walk up to.{slot ? ` ${plotFull(slot - 1)} is free right now.` : ''} A stall costs {STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins depending on how close it is to where players arrive, and a store {RN_FEE_MIN.toLocaleString('en-IN')} to {RN_FEE_MAX.toLocaleString('en-IN')}, most in the middle of the street, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
 }
 
 /** Ads and analytics have their own tabs (Rin, 2026-12-21). */
@@ -53,7 +53,7 @@ function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: nu
       {boss && <button className="btn primary" onClick={() => set({ modal: { k: 'admin' }, phone: null })}>Open Admin</button>}
       {list.length > 0 && (
         <div className="biz-pick" role="group" aria-label="Your businesses">
-          {list.map((b) => <button key={b.id} type="button" aria-pressed={b.id === biz?.id} onClick={() => setPicked(b.id)}><b>{b.name}</b><small>{b.status === 'approved' && b.stall ? `Stall ${b.stall}` : b.status === 'approved' ? 'Approved' : b.status === 'pending' ? 'In review' : b.status === 'rejected' ? 'Not accepted' : 'Suspended'}</small></button>)}
+          {list.map((b) => <button key={b.id} type="button" aria-pressed={b.id === biz?.id} onClick={() => setPicked(b.id)}><b>{b.name}</b><small>{b.status === 'approved' && b.stall ? plotFull(b.stall - 1) : b.status === 'approved' ? 'Approved' : b.status === 'pending' ? 'In review' : b.status === 'rejected' ? 'Not accepted' : 'Suspended'}</small></button>)}
           <button type="button" aria-pressed={!biz} onClick={() => setPicked('new')}><b>+ Add a business</b><small>Another stall</small></button>
         </div>
       )}
@@ -80,7 +80,7 @@ function OneBusiness({ biz, first, uid, email, slot, saved }: { biz: Business | 
 function Status({ b }: { b: Business }) {
   const text = {
     pending: 'Waiting for review. You can keep adding products while you wait.',
-    approved: b.stall ? `You are live at stall ${b.stall}. Changes show up in the fest within a minute or so.` : 'Approved. We will give you a stall soon.',
+    approved: b.stall ? `You are live at ${slotText(b.stall)}. Changes show up in the fest within a minute or so.` : 'Approved. We will give you a stall soon.',
     rejected: 'Not accepted.',
     suspended: 'Suspended. Players cannot see your stall.',
   }[b.status]
@@ -264,7 +264,7 @@ function StallTab({ b, slot, part }: { b: Business; slot?: number; part: 'Stall'
   if (!live) return part === 'Stall' ? <Request b={b} slot={slot} /> : <section className="card"><p>{part === 'Ads' ? 'Ads' : 'Analytics'} open once your stall is live. Ask for a stall in the Stall tab first.</p></section>
   if (part === 'Ads') return <Ads stall={live} biz={b.id} />
   if (part === 'Analytics') return <Insights stall={live} biz={b.id} />
-  return <><section className="card"><p>You are live at stall {live}. Run ads in the Ads tab, and see who visits in Analytics.</p></section><Decorations biz={b.id} /></>
+  return <><section className="card"><p>You are live at {slotText(live)}. Run ads in the Ads tab, and see who visits in Analytics.</p></section><Decorations biz={b.id} /></>
 }
 
 const WEEKDAY = (offset: number) => new Date(Date.now() - offset * 86_400_000).toLocaleDateString([], { weekday: 'short', timeZone: 'Asia/Kolkata' })
@@ -308,7 +308,7 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
   const booked = useStore((s) => s.stalls)
   const req = mine?.request ?? null
   const taken = new Set(booked.filter((x) => !x.test).map((x) => x.n + 1))
-  const first = [slot, req?.status === 'paid' ? req.slot : undefined].find((n) => n && !taken.has(n)) ?? STALLS.findIndex((_, i) => !taken.has(i + 1)) + 1
+  const first = [slot, req?.status === 'paid' ? req.slot : undefined].find((n) => n && !taken.has(n)) ?? PLOTS.findIndex((p, i) => p && !taken.has(i + 1)) + 1
   const [pick, setPick] = useState(first)
   const [sure, setSure] = useState(false)
   const fee = stallFee(pick)
@@ -320,20 +320,26 @@ function Request({ b, slot }: { b: Business; slot?: number }) {
   }
   return (
     <section className="card">
-      <h2>Ask for a stall</h2>
+      <h2>Ask for a stall or store</h2>
       {b.status === 'rejected' || b.status === 'suspended' ? <p>Your business is {b.status}. Message us before asking again.</p> : null}
-      {paid ? <p className="note" role="status">You paid {req.paid.toLocaleString('en-IN')} coins for stall {req.slot} on {new Date(req.ts).toLocaleDateString([], { dateStyle: 'medium' })}. We approve requests by hand, usually within a day.</p>
+      {paid ? <p className="note" role="status">You paid {req.paid.toLocaleString('en-IN')} coins for {slotText(req.slot)} on {new Date(req.ts).toLocaleDateString([], { dateStyle: 'medium' })}. We approve requests by hand, usually within a day.</p>
         : req?.status === 'refunded' ? <p className="note bad" role="status">Your last request was not accepted and the {req.paid.toLocaleString('en-IN')} coins went back to your wallet.</p>
-        : <p>Stalls cost <b>{STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins</b>: the closer to where players arrive, the more it costs. You pay now, and if we cannot take you, every coin goes back. Pick the stall you want: walk up to a free one in the market, or choose here.</p>}
-      <div className="stall-grid" role="group" aria-label="Pick a stall">
-        {STALLS.map((_, i) => {
-          const n = i + 1
-          return <button key={n} type="button" aria-pressed={pick === n} disabled={taken.has(n)} onClick={() => { setPick(n); setSure(false) }}><b>{n}</b><small>{taken.has(n) ? 'Taken' : `${STALL_FEES[i].toLocaleString('en-IN')} coins`}</small></button>
-        })}
-      </div>
-      {paid ? <button className="btn primary" disabled={pick === req.slot} onClick={go}>{pick === req.slot ? `Asked for stall ${pick}` : fee > req.paid ? `Ask for stall ${pick} instead, ${(fee - req.paid).toLocaleString('en-IN')} more coins` : fee < req.paid ? `Ask for stall ${pick} instead, ${(req.paid - fee).toLocaleString('en-IN')} coins back` : `Ask for stall ${pick} instead`}</button>
+        : <p>Stalls cost <b>{STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins</b>: the closer to where players arrive, the more it costs. Stores in Ramhlun North, the street behind the back yard, cost <b>{RN_FEE_MIN.toLocaleString('en-IN')} to {RN_FEE_MAX.toLocaleString('en-IN')} coins</b>, most in the middle. You pay now, and if we cannot take you, every coin goes back. Pick the one you want: walk up to it, or choose here.</p>}
+      {[false, true].map((stores) => (
+        <div key={String(stores)}>
+          <h3>{stores ? 'Stores in Ramhlun North' : 'Market stalls'}</h3>
+          <div className="stall-grid" role="group" aria-label={stores ? 'Pick a store in Ramhlun North' : 'Pick a stall'}>
+            {PLOTS.map((p, i) => {
+              if (!p || isStore(i) !== stores) return null
+              const n = i + 1
+              return <button key={n} type="button" aria-label={plotFull(i)} aria-pressed={pick === n} disabled={taken.has(n)} onClick={() => { setPick(n); setSure(false) }}><b>{plotName(i).split(' ')[1]}</b><small>{taken.has(n) ? 'Taken' : `${stallFee(n).toLocaleString('en-IN')} coins`}</small></button>
+            })}
+          </div>
+        </div>
+      ))}
+      {paid ? <button className="btn primary" disabled={pick === req.slot} onClick={go}>{pick === req.slot ? `Asked for ${slotText(pick)}` : fee > req.paid ? `Ask for ${slotText(pick)} instead, ${(fee - req.paid).toLocaleString('en-IN')} more coins` : fee < req.paid ? `Ask for ${slotText(pick)} instead, ${(req.paid - fee).toLocaleString('en-IN')} coins back` : `Ask for ${slotText(pick)} instead`}</button>
         : coins < fee ? <button className="btn primary" onClick={() => set({ modal: { k: 'coins' } })}>Top up: you have {coins.toLocaleString('en-IN')} of {fee.toLocaleString('en-IN')} coins</button>
-        : <button className="btn primary" onClick={go}>{sure ? `Pay ${fee.toLocaleString('en-IN')} coins for stall ${pick}?` : `Request stall ${pick}, ${fee.toLocaleString('en-IN')} coins`}</button>}
+        : <button className="btn primary" onClick={go}>{sure ? `Pay ${fee.toLocaleString('en-IN')} coins for ${slotText(pick)}?` : `Request ${slotText(pick)}, ${fee.toLocaleString('en-IN')} coins`}</button>}
     </section>
   )
 }

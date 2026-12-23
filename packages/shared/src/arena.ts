@@ -1,10 +1,10 @@
 /**
- * The three maps of Gel Blaster War, played behind the stage. Each is the same size and mirrored left
+ * The three maps of Gel Blaster War, played far behind the stage, out past Ramhlun North. Each is the same size and mirrored left
  * to right, so neither team has the better side, but they play very differently: high ground, a maze,
  * or a bridge over everything. Steps rise 0.3 m at a time, so anyone can walk up them.
  */
 export interface ArenaRect { x0: number; x1: number; z0: number; z1: number }
-export const ARENA: ArenaRect = { x0: -25, x1: 25, z0: -66, z1: -30 }
+export const ARENA: ArenaRect = { x0: -25, x1: 25, z0: -102, z1: -66 }
 export type CoverKind = 'wall' | 'crate' | 'deck' | 'step' | 'stall' | 'ice' | 'bridge' | 'rail'
 export interface Cover { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number; kind: CoverKind }
 export interface ArenaMap { name: string; blurb: string; floor: [string, string]; covers: Cover[] }

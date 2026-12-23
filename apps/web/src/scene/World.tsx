@@ -29,6 +29,7 @@ import { PromptPin } from './PromptPin.tsx'
 import { setLite } from './prims.tsx'
 import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
+import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
 import { Cats } from './Cats.tsx'
 import { Api } from './Api.tsx'
@@ -108,6 +109,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Park />
       <Carnival />
       <Backyard />
+      <Ramhlun />
       <Signposts />
       <Cats />
       <Photobooth />

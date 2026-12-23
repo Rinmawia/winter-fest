@@ -1,4 +1,4 @@
-import { BACKYARD, COSMOS, RESTROOMS, ZIP, hill } from '@winter-fest/shared'
+import { BACKYARD, RN_LANES, COSMOS, RESTROOMS, ZIP, hill } from '@winter-fest/shared'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -80,7 +80,13 @@ function Fence() {
     for (const y of [0.5, 1.05]) out.push(<Box key={`${k}${y}`} s={[w, 0.12, d]} at={[x, y, z]} c="#6a4a36" />)
     out.push(<Box key={`${k}p`} s={[0.14, 1.25, 0.14]} at={[x - w / 2, 0.62, z]} c="#5a3c2a" />)
   }
-  for (let x = BACKYARD.x0; x < BACKYARD.x1; x += 6) rail(Math.min(x + 3, (x + BACKYARD.x1) / 2), BACKYARD.z0 - 0.3, Math.min(6, BACKYARD.x1 - x), 0.08, `n${x}`)
+  // Along the back it is open where the two lanes to Ramhlun North begin
+  const ends = [BACKYARD.x0, ...RN_LANES.flatMap((l) => [l.x0, l.x1]), BACKYARD.x1]
+  for (let i = 0; i < ends.length; i += 2) {
+    const n = Math.ceil((ends[i + 1] - ends[i]) / 6)
+    const w = (ends[i + 1] - ends[i]) / n
+    for (let j = 0; j < n; j++) rail(ends[i] + (j + 0.5) * w, BACKYARD.z0 - 0.3, w, 0.08, `n${i}${j}`)
+  }
   for (const s of [-1, 1]) rail(s < 0 ? BACKYARD.x0 - 0.3 : BACKYARD.x1 + 0.3, (BACKYARD.z0 + BACKYARD.z1) / 2, 0.08, BACKYARD.z1 - BACKYARD.z0, `s${s}`)
   return <>{out}</>
 }

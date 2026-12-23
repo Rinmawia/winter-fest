@@ -1,4 +1,4 @@
-import { API, CAROUSEL, FERRIS, PLACES, type PlaceId, STALLS, TREE, ZIP, hill, sizeOf, tallOf } from '@winter-fest/shared'
+import { API, CAROUSEL, FERRIS, PLACES, type PlaceId, PLOTS, plotName, TREE, ZIP, hill, sizeOf, tallOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { CATS } from './cats.ts'
 import { ents, me } from './runtime.ts'
@@ -92,7 +92,7 @@ export function pickAt(x: number, y: number, camera: THREE.PerspectiveCamera, sc
   }
   if (best || !hit) return best
   const at = hit.point.clone()
-  const stall = STALLS.findIndex((p) => Math.hypot(p.x - at.x, p.z - at.z) < 3.4)
+  const stall = PLOTS.findIndex((p) => p && Math.hypot(p.x - at.x, p.z - at.z) < 3.4)
   const place = LANDMARKS.filter((l) => l.at.distanceTo(at) < l.r).sort((a, b) => a.r - b.r)[0]
-  return { kind: 'thing', name: stall >= 0 && at.y < 6 ? `Stall ${stall + 1}` : (place?.name ?? 'This spot'), r: 1.5, obj: hit.object, local: hit.object.worldToLocal(at.clone()), at }
+  return { kind: 'thing', name: stall >= 0 && at.y < 6 ? plotName(stall) : (place?.name ?? 'This spot'), r: 1.5, obj: hit.object, local: hit.object.worldToLocal(at.clone()), at }
 }

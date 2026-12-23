@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, ZIP, HILL, hill, CLEARINGS, DEER, FEST, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
+  PARK_BENCHES, ZIP, HILL, hill, CLEARINGS, DEER, FEST, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
 } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -25,7 +25,7 @@ const flock = PIGEON_SPOTS.map(() => ({ scared: 0, fed: -1e9 }))
 /** Everything in Ngei Ngei Park you can walk up to. */
 export function parkOffers(offer: Offer, x: number, z: number) {
   if (x > FEST.x0 + 2 || x < PARK.x0 - 2 || seat.on) return
-  BENCHES.forEach((b, i) => offer(b.x, b.z, 1.8, `bench${i}`, 'Sit on the bench', () => sitBench(i)))
+  PARK_BENCHES.forEach((b, i) => offer(b.x, b.z, 1.8, `bench${i}`, 'Sit on the bench', () => sitBench(i)))
   GYM.forEach((g, i) => offer(g.x, g.z, 1.9, `gym${i}`, g.kind === 'bar' ? 'Do pull-ups' : g.kind === 'weights' ? 'Lift weights' : 'Do push-ups', () => workOut(i)))
   deerAt.forEach((d, i) => offer(d.x, d.z, 2.6, `deer${i}`, 'Pet the deer', () => { d.pet = performance.now(); blip('good') }))
   squirrelAt.forEach((s, i) => { if (s.y < 0.3) offer(s.x, s.z, 2.4, `squirrel${i}`, 'Feed the squirrel', () => { s.fed = performance.now(); blip('good'); toast('It took the nut!') }) })
@@ -133,7 +133,7 @@ export function Park() {
       <Many kind="ball" items={strings} c="#ffe2a6" glow={1} thin={2} />
       <Bake k="park">
         <Hedges />
-        {BENCHES.map((b, i) => <group key={i} position={at(b.x, b.z)} rotation-y={b.ry}><BenchModel /></group>)}
+        {PARK_BENCHES.map((b, i) => <group key={i} position={at(b.x, b.z)} rotation-y={b.ry}><BenchModel /></group>)}
         {GYM.map((g, i) => <group key={i} position={at(g.x, g.z)} rotation-y={g.ry}><GymModel kind={g.kind} /></group>)}
         {lamps.map(([x, z], i) => <group key={i} position={at(x, z)}><Lamp /></group>)}
         <group position={at(-68.5, 7)}><Gazebo /></group>

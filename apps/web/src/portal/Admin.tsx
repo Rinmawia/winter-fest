@@ -1,4 +1,4 @@
-import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, STALLS, rupees } from '@winter-fest/shared'
+import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
 import { MainSponsor } from './MainSponsor.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
@@ -155,11 +155,12 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
       </section>
       <section className="card">
         <h2>Test stalls</h2>
-        <p className="small">Tap a stall to put a sample shop there or take it away. Stalls with a real business are not touched.</p>
-        <div className="stalls">{STALLS.map((_, i) => {
+        <p className="small">Tap a stall, or an RN store in Ramhlun North, to put a sample shop there or take it away. Stalls with a real business are not touched.</p>
+        <div className="stalls">{PLOTS.map((p, i) => {
+          if (!p) return null
           const s = o.stalls.find((x) => x.n === i)
           const on = o.testStalls.includes(i)
-          return <button key={i} aria-pressed={on} disabled={s !== undefined && !s.test} onClick={() => act({ action: 'testStall', id: i + 1, on: !on })}><b>{i + 1}</b><small>{s ? s.name : 'Empty'}</small></button>
+          return <button key={i} aria-pressed={on} disabled={s !== undefined && !s.test} onClick={() => act({ action: 'testStall', id: i + 1, on: !on })}><b>{isStore(i) ? `RN ${plotName(i).slice(6)}` : i + 1}</b><small>{s ? s.name : 'Empty'}</small></button>
         })}</div>
         <div className="acts"><button className="btn" onClick={() => act({ action: 'testStall', id: 'all' }, 'Every empty stall has a sample shop.')}>Fill all</button><button className="btn" disabled={!o.testStalls.length} onClick={() => act({ action: 'testStall', id: 'all', on: false }, 'Sample shops removed.')}>Clear all</button></div>
       </section>
@@ -338,7 +339,7 @@ function Businesses({ o, action, reviews }: { o: Overview; action: (body: object
   const feeOf = (b: Business) => fees.get(b.id) ?? fees.get(b.owner)
   const review = (b: Full, status: string, stall: number | null, text: string) => void run(async () => {
     const r = await sb!.rpc('review_business', { business_id: b.id, new_status: status, new_stall: stall, new_note: text })
-    if (r.error) throw new Error(r.error.code === '23505' ? `Stall ${stall} is already taken.` : r.error.code === '23514' ? `Stall ${stall} is over the limit the database still has. Run the newest migration in supabase/migrations, see docs/supabase.md.` : r.error.message)
+    if (r.error) throw new Error(r.error.code === '23505' ? `${plotFull(stall! - 1)} is already taken.` : r.error.code === '23514' ? `${plotFull(stall! - 1)} is over the limit the database still has. Run the newest migration in supabase/migrations, see docs/supabase.md.` : r.error.message)
     // An approval uses the stall fee up; turning a request down gives it back
     const fee = feeOf(b)
     if (fee?.status === 'paid' && status === 'approved' && stall) await action({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: true })
@@ -357,13 +358,13 @@ function Review({ b, fee, taken, review }: { b: Full; fee?: Fee; taken: Set<numb
   const go = (status: string) => () => review(b, status, stall ? Number(stall) : null, text.trim())
   return (
     <section className="card">
-      <div className="who">{b.logo_path && <img src={imageUrl(b.logo_path)} alt="" />}<div><h2>{b.name}</h2><small>{b.tagline}</small></div><span className={`status ${b.status}`}>{b.status}{b.stall ? `, stall ${b.stall}` : ''}</span></div>
+      <div className="who">{b.logo_path && <img src={imageUrl(b.logo_path)} alt="" />}<div><h2>{b.name}</h2><small>{b.tagline}</small></div><span className={`status ${b.status}`}>{b.status}{b.stall ? `, ${slotText(b.stall)}` : ''}</span></div>
       {b.about && <p className="pre">{b.about}</p>}
-      {b.status !== 'approved' && <p className={fee?.status === 'paid' ? 'note' : 'note bad'}>{fee?.status === 'paid' ? `Paid the ${fee.paid} coin stall fee and asked for stall ${fee.slot}.` : fee?.status === 'refunded' ? 'Their stall fee was given back. They have not paid again.' : 'Has not paid the stall fee yet. You can still approve.'}</p>}
+      {b.status !== 'approved' && <p className={fee?.status === 'paid' ? 'note' : 'note bad'}>{fee?.status === 'paid' ? `Paid the ${fee.paid} coin stall fee and asked for ${slotText(fee.slot)}.` : fee?.status === 'refunded' ? 'Their stall fee was given back. They have not paid again.' : 'Has not paid the stall fee yet. You can still approve.'}</p>}
       <dl>{([['Contact', b.contact_name], ['Address', b.address], ['Phone', b.phone], ['Email', b.email], ['Website', b.website], ['Instagram', b.instagram], ['Registered', when(Date.parse(b.created_at))]] as const).map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <details><summary>{b.products.length} {b.products.length === 1 ? 'product' : 'products'}</summary><ul className="list">{b.products.map((p) => <li key={p.id}>{p.image_path ? <img src={imageUrl(p.image_path)} alt="" /> : <span className="noimg" />}<div><b>{p.name}</b><small>{[p.price_paise !== null && rupees(p.price_paise), p.about, !p.available && 'Hidden'].filter(Boolean).join(', ')}</small></div></li>)}</ul></details>
       <div className="two">
-        <label className="field"><span>Stall</span><select value={stall} onChange={(e) => setStall(e.target.value)}><option value="">No stall yet</option>{STALLS.map((_, i) => <option key={i} value={i + 1} disabled={taken.has(i + 1) && b.stall !== i + 1}>Stall {i + 1}{taken.has(i + 1) && b.stall !== i + 1 ? ' (taken)' : ''}</option>)}</select></label>
+        <label className="field"><span>Stall</span><select value={stall} onChange={(e) => setStall(e.target.value)}><option value="">No stall yet</option>{PLOTS.map((p, i) => p && <option key={i} value={i + 1} disabled={taken.has(i + 1) && b.stall !== i + 1}>{plotFull(i)}{taken.has(i + 1) && b.stall !== i + 1 ? ' (taken)' : ''}</option>)}</select></label>
         <Field label="Message to the owner" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} />
       </div>
       <div className="acts">
@@ -410,12 +411,12 @@ function Fest({ o, act }: { o: Overview; act: Act }) {
       <section className="card">
         <h2>Ads running</h2>
         {!b.ads.length && <p className="small">None right now. Businesses buy them in My stall.</p>}
-        <ul className="list">{b.ads.map((a) => <li key={a.id}><div><b>Stall {a.stall ?? '?'}, {AD_TIERS.find((t) => t.id === a.tier)?.label ?? a.tier}</b><small>{a.text || 'Name and logo only'}</small><small>{when(a.from)} to {when(a.until)}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} times` : ''}</small></div><Sure label="Take down" ask="Tap to take down and refund the rest" onClick={() => act({ action: 'removeAd', id: a.id }, 'Ad taken down, unused hours refunded.')} /></li>)}</ul>
+        <ul className="list">{b.ads.map((a) => <li key={a.id}><div><b>{a.stall ? plotFull(a.stall - 1) : 'Stall ?'}, {AD_TIERS.find((t) => t.id === a.tier)?.label ?? a.tier}</b><small>{a.text || 'Name and logo only'}</small><small>{when(a.from)} to {when(a.until)}{a.shows ? `, shown ${a.shows.toLocaleString('en-IN')} times` : ''}</small></div><Sure label="Take down" ask="Tap to take down and refund the rest" onClick={() => act({ action: 'removeAd', id: a.id }, 'Ad taken down, unused hours refunded.')} /></li>)}</ul>
       </section>
       <section className="card">
         <h2>Stall fees</h2>
         {!b.requests.length && <p className="small">Nobody has paid one yet.</p>}
-        <ul className="list">{b.requests.map((f) => <li key={f.biz ?? f.sub}><div><b>{f.name ?? 'Unknown'}, stall {f.slot}</b><small>{f.email ?? f.sub}</small><small>{f.paid} coins, {f.status === 'paid' ? 'waiting for review' : f.status === 'used' ? 'approved' : 'refunded'}, {when(f.ts)}</small></div>{f.status === 'paid' && <Sure label="Refund" ask="Tap to give the coins back" onClick={() => act({ action: 'stallFee', id: f.biz ?? f.sub, on: false }, 'Fee refunded.')} />}</li>)}</ul>
+        <ul className="list">{b.requests.map((f) => <li key={f.biz ?? f.sub}><div><b>{f.name ?? 'Unknown'}, {slotText(f.slot)}</b><small>{f.email ?? f.sub}</small><small>{f.paid} coins, {f.status === 'paid' ? 'waiting for review' : f.status === 'used' ? 'approved' : 'refunded'}, {when(f.ts)}</small></div>{f.status === 'paid' && <Sure label="Refund" ask="Tap to give the coins back" onClick={() => act({ action: 'stallFee', id: f.biz ?? f.sub, on: false }, 'Fee refunded.')} />}</li>)}</ul>
       </section>
     </div>
   )

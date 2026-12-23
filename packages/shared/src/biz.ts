@@ -4,7 +4,8 @@
  */
 import { COIN_PAISE, UPI } from './coins.ts'
 import type { Sponsor } from './sponsor.ts'
-import { BOXES, SPAWN, STALLS, before } from './world.ts'
+import { RN_FEES } from './ramhlun.ts'
+import { BOXES, PLOTS, SPAWN, STALLS, before, isStore } from './world.ts'
 
 /**
  * What a business pays, in coins, when it asks for a stall, given back if the request is turned down.
@@ -19,8 +20,8 @@ export const STALL_FEES: number[] = (() => {
   const hi = Math.max(...d)
   return d.map((x) => Math.round((STALL_FEE_MAX - ((STALL_FEE_MAX - STALL_FEE_MIN) * (x - lo)) / (hi - lo)) / 250) * 250)
 })()
-/** The fee for a stall, counting from 1 like the signs. */
-export const stallFee = (slot: number) => STALL_FEES[slot - 1] ?? STALL_FEE_MAX
+/** The fee for a stall or a Ramhlun North store by its number in PLOTS, counting from 1. */
+export const stallFee = (slot: number) => (isStore(slot - 1) ? RN_FEES[slot - 2 - STALLS.length] : STALL_FEES[slot - 1]) ?? STALL_FEE_MAX
 
 /** Daily ads. Basic runs on the two small screens beside the stage; pro adds the drone show. ₹250 and ₹500 (Rin, 2026-12-20). */
 export const AD_TIERS = [
@@ -217,6 +218,6 @@ export type BizAction =
   | { do: 'view'; n: number; product: string }
 export type BizClientMsg = { t: 'biz' } & BizAction
 
-export const stallOk = (slot: unknown): slot is number => Number.isInteger(slot) && (slot as number) >= 1 && (slot as number) <= STALLS.length
+export const stallOk = (slot: unknown): slot is number => Number.isInteger(slot) && !!PLOTS[(slot as number) - 1]
 /** Discord invites only, so the link on the banner can never point anywhere else. */
 export const discordOk = (url: string) => /^https:\/\/(discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]{2,40}$/.test(url)

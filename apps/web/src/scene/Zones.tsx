@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BACKYARD, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, inArena, sanitizeLook, zoneAt,
+  RN, RN_ROAD, isStore, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
 } from '@winter-fest/shared'
@@ -19,6 +19,7 @@ import { Avatar, HeldItem } from './Avatar.tsx'
 import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { catsOffers } from './Cats.tsx'
+import { ramhlunOffers } from './Ramhlun.tsx'
 import { parkOffers } from './Park.tsx'
 import { bizOffers } from '../ui/Biz.tsx'
 import { ProductDisplay } from './BizScene.tsx'
@@ -54,11 +55,13 @@ export function Ground() {
       const t = ((i * 0.618) % 1) * 2 - 1
       const out = 4 + ((i * 37) % 23)
       const x = side < 2 ? (side ? GROUND.x1 + out : GROUND.x0 - out) : (GROUND.x0 + GROUND.x1) / 2 + t * ((GROUND.x1 - GROUND.x0) / 2 + 22)
-      // North of the festival the wood starts behind the back yard, and keeps clear of the arena
-      const north = x > BACKYARD.x0 - 2 ? BACKYARD.z0 - 3 - out * 0.5 : -12 - out * 0.5
+      // In the north the wood starts behind Ramhlun North, and keeps clear of the arena
+      const north = RN.z0 - 4 - out * 0.5
       const z = side < 2 ? 36 + t * 58 : side === 2 ? GROUND.z1 + out : north
       if (Math.hypot(x - ZIP.x, z - ZIP.z) < 21) continue
-      if (side === 3 && (x > BACKYARD.x0 - 2 ? inside(ARENA, x, z, 4) : Math.abs(x) < 36 || inArena(z))) continue
+      if (side === 3 && inside(ARENA, x, z, 4)) continue
+      // The hillside under the cross
+      if (side < 2 && x < GROUND.x0 && z < RN.z1 + 6) continue
       const h = 6 + ((i * 53) % 8)
       const y = hill(x)
       trunks.push({ at: [x, y + 0.6, z], s: [0.7, 1.4, 0.7] })
@@ -273,10 +276,20 @@ function Logo({ url }: { url: string }) {
   return tex && <mesh position={[-2, 1.95, -STALL_HALF + 0.1]}><planeGeometry args={[1.7, 1.7]} /><meshBasicMaterial map={tex} /></mesh>
 }
 
+/** The owner minds their stall from just behind the counter, in the avatar they keep, with their name over
+ * their head. A mannequin stands in until they have one. */
+export function Keeper({ n }: { n: number }) {
+  const owner = useStore((s) => s.stallOwners[n])
+  return (
+    <group position={[0, 0.12, STALL_HALF - 1.35]}>
+      <Avatar look={owner?.look ?? SHOW[n % SHOW.length]} pose={standing} hold={null} />
+      {owner && <Label text={owner.name} star subtitle={isStore(n) ? 'Store owner' : 'Stall owner'} y={2.05 * sizeOf(tallOf(owner.look)) + 0.14} />}
+    </group>
+  )
+}
 
 export function Stalls() {
   const booked = useStore((s) => s.stalls)
-  const owners = useStore((s) => s.stallOwners)
   const tents = useMemo(() => STALLS.map((s, i): Tent => ({ ...s, c: booked.find((b) => b.n === i)?.color ?? ROOFS[i % ROOFS.length] })), [booked])
   const free = useMemo(() => STALLS.map((_, i) => i).filter((i) => !booked.some((b) => b.n === i)), [booked])
   return (
@@ -285,18 +298,12 @@ export function Stalls() {
       <Signs free={free} />
       {booked.filter((b) => STALLS[b.n]).map((b) => {
         const s = STALLS[b.n]
-        const owner = owners[b.n]
         return (
           <group key={b.n} position={[s.x, 0, s.z]} rotation-y={s.ry}>
             <Sign text={b.name} sub={b.tagline || undefined} fg="#ffffff" bg="#0f372e" w={b.logo ? 4.2 : 6} h={2} at={[b.logo ? 1.05 : 0, 1.95, -STALL_HALF + 0.08]} />
             {b.logo && <Logo url={b.logo} />}
             <ProductDisplay s={b} />
-            {/* The owner minds their stall from just behind the counter, in the avatar they keep, with their name over
-                their head. A mannequin stands in until they have one. */}
-            <group position={[0, 0.12, STALL_HALF - 1.35]}>
-              <Avatar look={owner?.look ?? SHOW[b.n % SHOW.length]} pose={standing} hold={null} />
-              {owner && <Label text={owner.name} star subtitle="Stall owner" y={2.05 * sizeOf(tallOf(owner.look)) + 0.14} />}
-            </group>
+            <Keeper n={b.n} />
           </group>
         )
       })}
@@ -845,7 +852,7 @@ export function Arena() {
           const mid = (c.x0 + c.x1) / 2
           return <CoverBlock key={i} c={c} tint={mid < -1 ? TEAMS[0].color : mid > 1 ? TEAMS[1].color : '#f0c24b'} />
         })}
-        {[[-24, -65], [24, -65], [-24, -31], [24, -31]].map(([x, z]) => <group key={`${x}${z}`}><Box s={[0.3, 9, 0.3]} at={[x, 4.5, z]} c="#3a475a" /><Box s={[1.8, 0.9, 0.3]} at={[x, 9, z]} c="#f4f8ff" glow={1} /></group>)}
+        {[-24, 24].flatMap((x) => [ARENA.z0 + 1, ARENA.z1 - 1].map((z) => [x, z])).map(([x, z]) => <group key={`${x}${z}`}><Box s={[0.3, 9, 0.3]} at={[x, 4.5, z]} c="#3a475a" /><Box s={[1.8, 0.9, 0.3]} at={[x, 9, z]} c="#f4f8ff" glow={1} /></group>)}
       </Bake>
       {TEAMS.map((t) => <Sign key={t.name} text={`Team ${t.name}`} w={9} h={1.7} bg="#0c211c" fg={t.color} at={[Math.sign(t.x) * (ARENA.x1 - 0.05), 2.2, cz]} ry={-Math.sign(t.x) * (Math.PI / 2)} />)}
       <Sign text={map.name} w={8} h={1.4} bg="#0c211c" fg="#fff6bd" at={[0, 3.2, ARENA.z0 + 0.05]} />
@@ -861,7 +868,9 @@ export { PODS } from '../lib/pods.ts'
 /** One lamp that is always at the warm spot nearest to you. Lamps are worked out for every pixel, so one has to do. */
 const SPOTS: [V3, string, number][] = [
   ...[0, 20, 40].flatMap((z) => [1, -1].map((s): [V3, string, number] => [[45 * s, 5, z], '#ffc98a', 190])),
-  [[0, 5.5, 56], '#ffd0a0', 170], [[TREE.x + 5, 7, TREE.z - 6], WARM, 260], [[-13.6, 5, 68], '#fff0d8', 260], [[20, 4.6, 71], '#c79bff', 200], [[45, 5, 67], '#ffd79a', 220], [[0, 9, -48], '#e8f4ff', 460],
+  [[0, 5.5, 56], '#ffd0a0', 170], [[TREE.x + 5, 7, TREE.z - 6], WARM, 260], [[-13.6, 5, 68], '#fff0d8', 260], [[20, 4.6, 71], '#c79bff', 200], [[45, 5, 67], '#ffd79a', 220], [[0, 9, (ARENA.z0 + ARENA.z1) / 2], '#e8f4ff', 460],
+  // Along the road in Ramhlun North
+  ...[45, 20, -5, -30, -55, -80, -106, -132].map((x): [V3, string, number] => [[x, hill(x) + 5.5, RN_ROAD.z], '#ffd9ae', 230]),
 ]
 export function NearLamp() {
   const ref = useRef<THREE.PointLight>(null!)
@@ -950,6 +959,7 @@ export function Proximity() {
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)
         backyardOffers(offer, x, z)
+        ramhlunOffers(offer, x, z, names)
         catsOffers(offer, x, z)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id }), 3))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))

@@ -79,7 +79,7 @@ export function sitBench(i: number) {
       }
       // Hand in hand, the other one is placed beside you, so the two of you share the middle
       const side = two ? -(handGap(l) / 2) * handSwap(l) : half ? 0.45 : -0.45
-      return { x: b.x + Math.cos(b.ry) * side, y: hill(b.x) + 0.42, z: b.z - Math.sin(b.ry) * side, ry: b.ry, anim: Anim.sit }
+      return { x: b.x + Math.cos(b.ry) * side, y: hill(b.x) + (b.y ?? 0) + 0.42, z: b.z - Math.sin(b.ry) * side, ry: b.ry, anim: Anim.sit }
     },
   })
 }

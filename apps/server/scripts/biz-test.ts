@@ -1,6 +1,6 @@
 /** Checks the business, ads, stats and charity parts of the server. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
-import { SOCIAL_REWARD, donationCoins, stallFee } from '@winter-fest/shared'
+import { PLOTS, RN_FEE_MAX, RN_STORES, SOCIAL_REWARD, donationCoins, stallFee } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -168,6 +168,16 @@ if (nb.welcome.account) {
   assert.equal((await nb.wait('coins', (m) => m.coins === start - near)).coins, start - near)
   nb.send({ t: 'biz', do: 'request', slot: 25 })
   assert.equal((await nb.wait('coins', (m) => m.coins === start - far)).coins, start - far)
+  // Plot 30 is the cafe: nothing is paid. Then a store in Ramhlun North, by its number after the stalls
+  nb.send({ t: 'biz', do: 'request', slot: 30 })
+  const store = PLOTS.length - RN_STORES.length + 9
+  assert.ok(stallFee(store) === RN_FEE_MAX)
+  await admin({ action: 'coins', id: nb.welcome.wallet, amount: RN_FEE_MAX })
+  nb.send({ t: 'biz', do: 'request', slot: store })
+  assert.match((await nb.wait('notice', (m) => /instead/.test(m.text) && /store/.test(m.text))).text, /store 9 in Ramhlun North/)
+  nb.send({ t: 'biz', do: 'request', slot: 25 })
+  await nb.wait('notice', (m) => /stall 25 instead/.test(m.text))
+  await admin({ action: 'coins', id: nb.welcome.wallet, amount: -RN_FEE_MAX })
   assert.equal((await admin({ action: 'stallFee', id: 'u-new', on: false })).ok, true)
   assert.equal((await nb.wait('coins', (m) => m.coins === start)).coins, start)
   ok('stalls cost more near the entrance, moving a request settles the difference, and a refusal pays it all back')

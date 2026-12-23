@@ -1,4 +1,4 @@
-import { CLOTH_COLORS, STALLS, SUPABASE, type StallInfo, cleanAndCensor } from '@winter-fest/shared'
+import { CLOTH_COLORS, SUPABASE, type StallInfo, cleanAndCensor, slotText, stallOk } from '@winter-fest/shared'
 
 export interface SupabaseEnv { SUPABASE_URL?: string; SUPABASE_KEY?: string }
 /** The project in packages/shared/src/stalls.ts, unless the worker is started with another one. */
@@ -47,7 +47,7 @@ export async function loadStalls(env: SupabaseEnv): Promise<StallInfo[] | null> 
     return null
   }
   const img = (path: string | null) => (path ? `${sb.url}/storage/v1/object/public/business/${path}` : null)
-  const rows = ((await r.json()) as Row[]).filter((b) => b.stall >= 1 && b.stall <= STALLS.length)
+  const rows = ((await r.json()) as Row[]).filter((b) => stallOk(b.stall))
   owners.clear()
   bizAt.clear()
   for (const b of rows) {
@@ -71,7 +71,7 @@ const SAMPLES = [
 export function testStall(n: number): StallInfo {
   const s = SAMPLES[n % SAMPLES.length]
   return {
-    n, name: s.name, tagline: s.tagline, about: `This is a test stall, so nothing here is really for sale. It shows how a business will look at stall ${n + 1}.`, color: CLOTH_COLORS[n % 6], logo: null,
+    n, name: s.name, tagline: s.tagline, about: `This is a test stall, so nothing here is really for sale. It shows how a business will look at ${slotText(n + 1)}.`, color: CLOTH_COLORS[n % 6], logo: null,
     phone: '', email: '', website: 'https://example.com', instagram: '', test: true,
     products: s.items.map((name, i) => ({ id: `test-${n}-${i}`, name, about: 'Sample product', paise: (i + 1) * 12000 + n * 500, img: null })),
   }

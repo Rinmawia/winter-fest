@@ -239,7 +239,9 @@ ok('bots join, accept gifts and hands, shoot back and leave')
 // A stall far down the street, so a business booked on the real list does not take its place
 await act({ action: 'testStall', id: 12 })
 assert.ok((await a.wait('stalls')).stalls.some((x) => x.n === 11 && x.test))
-assert.equal((await act({ action: 'testStall', id: 31 })).ok, false)
+// 30 is the cafe, and from 31 on they are the stores in Ramhlun North
+assert.equal((await act({ action: 'testStall', id: 30 })).ok, false)
+assert.equal((await act({ action: 'testStall', id: 57 })).ok, false)
 await act({ action: 'testStall', id: 12, on: false })
 assert.ok(!(await a.wait('stalls')).stalls.some((x) => x.n === 11))
 await act({ action: 'announce', text: 'doors open' })

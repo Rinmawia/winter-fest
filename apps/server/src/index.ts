@@ -2,7 +2,7 @@ import { type Connection, Server, type WSMessage, getServerByName, routePartykit
 import {
   Anim, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
-  type Stage, BOT_MODES, type BotMode, MAX_BOTS, STALLS, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
+  type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
@@ -309,9 +309,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       await telegram(this.env, `${text}\nNo pending business profile was found. Review the shop in Admin → Shops.`)
       return
     }
-    const slots = Array.isArray(info.availableStalls) ? info.availableStalls.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= STALLS.length) : []
+    const slots = Array.isArray(info.availableStalls) ? info.availableStalls.filter((n): n is number => stallOk(n)) : []
+    // The one they paid for comes first, as there are more plots than fit on a phone
+    slots.sort((a, b) => Number(b === requestedSlot) - Number(a === requestedSlot))
     const rows: { text: string; callback_data: string }[][] = []
-    for (let i = 0; i < slots.length; i += 3) rows.push(slots.slice(i, i + 3).map((n) => ({ text: `Approve ${n === requestedSlot ? '★ ' : ''}stall ${n}`, callback_data: `wf:business:approve:${business.id}:${n}` })))
+    for (let i = 0; i < slots.length; i += 3) rows.push(slots.slice(i, i + 3).map((n) => ({ text: `Approve ${n === requestedSlot ? '★ ' : ''}${slotText(n).replace(' in Ramhlun North', ', Ramhlun N')}`, callback_data: `wf:business:approve:${business.id}:${n}` })))
     rows.push([{ text: 'Reject & refund fee', callback_data: `wf:business:reject:${business.id}` }])
     await telegram(this.env, `${text}\nBusiness: ${business.name ?? 'New shop'} (${business.status}). Choose an available stall to approve, or reject and refund.`, rows)
   }
@@ -398,7 +400,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         else {
           if (approved) await this.refreshStalls()
           this.notify('')
-          message = approved ? `${record.name ?? 'Shop'} approved for stall ${slot}.` : `${record.name ?? 'Shop'} rejected and fee refunded.`
+          message = approved ? `${record.name ?? 'Shop'} approved for ${slotText(slot!)}.` : `${record.name ?? 'Shop'} rejected and fee refunded.`
         }
       }
     } else message = 'This approval button is no longer valid.'
@@ -2454,8 +2456,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return done
       case 'testStall': {
         // id is a stall number from 1, or "all"
-        const list = body.id === 'all' ? STALLS.map((_, n) => n) : [id - 1]
-        if (!list.every((n) => Number.isInteger(n) && n >= 0 && n < STALLS.length)) return no('there is no such stall')
+        const list = body.id === 'all' ? PLOTS.flatMap((p, n) => (p ? [n] : [])) : [id - 1]
+        if (!list.every((n) => stallOk(n + 1))) return no('there is no such stall')
         const now = this.testStalls()
         this.put('testStalls', JSON.stringify(body.on === false ? now.filter((n) => !list.includes(n)) : [...new Set([...now, ...list])]))
         this.showStalls()

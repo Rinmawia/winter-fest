@@ -6,7 +6,7 @@
 export const SUPABASE = { url: 'https://pxfajbngketspvacskeu.supabase.co', key: 'sb_publishable_6QULs339qK-lf_kHP7XvVw_f7h07E1V' }
 
 export interface Product { id: string; name: string; about: string; paise: number | null; img: string | null }
-/** What a market stall shows. `n` is the index in STALLS, so the sign reads n + 1. */
+/** What a market stall or a Ramhlun North store shows. `n` is the index in PLOTS, see plotName. */
 export interface StallInfo {
   n: number
   name: string

@@ -2,7 +2,7 @@ import {
   type StallInsights, type Sponsor, type SponsorEdit, SPONSOR_LOGO_MAX, SPONSOR_NAME_MAX,
   paiseFor, rupees as inr,
   type ApiSales, AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
-  SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk,
+  SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk, plotFull, slotText,
   DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd,
 } from '@winter-fest/shared'
 import { bizAt, owners } from './stalls.ts'
@@ -254,7 +254,7 @@ export class Biz {
       const row = this.h.sql<{ uid: string; shows: number }>`UPDATE ads SET shows = shows + 1 WHERE id = ${a.id} RETURNING uid, shows`[0]
       if (!row) continue
       a.shows = row.shows
-      this.h.sendAll(row.uid, { t: 'notice', quiet: true, text: `Stall ${a.n + 1} ad on ${where[k].replace(/^on (the )?/, '')} · shown ${row.shows.toLocaleString('en-IN')}×` })
+      this.h.sendAll(row.uid, { t: 'notice', quiet: true, text: `${plotFull(a.n)} ad on ${where[k].replace(/^on (the )?/, '')} · shown ${row.shows.toLocaleString('en-IN')}×` })
     }
   }
   /** After the stall list was read again: decorations and ads follow stalls that moved or closed. */
@@ -331,7 +331,7 @@ export class Biz {
     if (m.do === 'request') {
       if (!stallOk(m.slot)) return
       const holder = bizAt.get(m.slot - 1) ?? this.subAt(m.slot - 1)
-      if (holder && holder !== biz) return tell(`Stall ${m.slot} is taken. Pick a free one.`)
+      if (holder && holder !== biz) return tell(`${plotFull(m.slot - 1)} is taken. Pick a free one.`)
       if (this.stallOfBiz(biz, sub) !== null) return tell('This business already has a stall. Ask us if you want to move.')
       const old = this.request(sub, biz)
       const fee = stallFee(m.slot)
@@ -340,22 +340,22 @@ export class Biz {
         const diff = fee - old.paid
         const at = Date.now()
         if (diff > 0) {
-          if (this.h.coins(me.uid) < diff) return tell(`Stall ${m.slot} is ${fee.toLocaleString('en-IN')} coins, ${diff.toLocaleString('en-IN')} more than you paid. Top up first.`)
+          if (this.h.coins(me.uid) < diff) return tell(`${plotFull(m.slot - 1)} is ${fee.toLocaleString('en-IN')} coins, ${diff.toLocaleString('en-IN')} more than you paid. Top up first.`)
           if (!this.h.book(me.uid, -diff, 'stall', `fee:${biz}:${old.ts}:+${at}`)) return
         } else if (diff < 0) this.h.book(me.uid, -diff, 'stallBack', `fee:${biz}:${old.ts}:-${at}`)
         this.h.sql`UPDATE stall_reqs SET slot = ${m.slot}, paid = ${fee} WHERE biz = ${biz}`
-        tell(`You asked for stall ${m.slot} instead.${diff > 0 ? ` ${diff.toLocaleString('en-IN')} more coins paid.` : diff < 0 ? ` ${(-diff).toLocaleString('en-IN')} coins back.` : ''}`)
+        tell(`You asked for ${slotText(m.slot)} instead.${diff > 0 ? ` ${diff.toLocaleString('en-IN')} more coins paid.` : diff < 0 ? ` ${(-diff).toLocaleString('en-IN')} coins back.` : ''}`)
         return mine()
       }
-      if (this.h.coins(me.uid) < fee) return tell(`Stall ${m.slot} is ${fee.toLocaleString('en-IN')} coins. Top up first.`)
+      if (this.h.coins(me.uid) < fee) return tell(`${plotFull(m.slot - 1)} is ${fee.toLocaleString('en-IN')} coins. Top up first.`)
       const now = Date.now()
       const ref = `fee:${biz}:${now}`
       if (!this.h.book(me.uid, -fee, 'stall', ref)) return
       this.h.sql`INSERT INTO stall_reqs (biz, sub, uid, slot, paid, ref, status, ts) VALUES (${biz}, ${sub}, ${me.uid}, ${m.slot}, ${fee}, ${ref}, 'paid', ${now})
         ON CONFLICT (biz) DO UPDATE SET sub = excluded.sub, uid = excluded.uid, slot = excluded.slot, paid = excluded.paid, ref = excluded.ref, status = 'paid', ts = excluded.ts`
-      tell(`Paid. We will look at your request for stall ${m.slot} soon.`)
+      tell(`Paid. We will look at your request for ${slotText(m.slot)} soon.`)
       const email = this.h.sql<{ email: string | null }>`SELECT email FROM accounts WHERE sub = ${sub}`[0]?.email
-      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for stall ${m.slot}. Review it in Admin → Shops.`, { kind: 'stall', owner: sub, slot: m.slot, ...(biz !== sub && { biz }) })
+      this.h.notify(`Stall request: ${email ?? sub} paid ${fee} coins for ${slotText(m.slot)}. Review it in Admin → Shops.`, { kind: 'stall', owner: sub, slot: m.slot, ...(biz !== sub && { biz }) })
       return mine()
     }
     const n = this.stallOfBiz(biz, sub)

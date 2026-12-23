@@ -1,4 +1,4 @@
-import { BLAST, stallFee, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
+import { BLAST, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
@@ -169,13 +169,13 @@ function Stall({ n }: { n: number }) {
     return (
       <Sheet title={s.name} wide>
         <div className="reach">
-          <button className="btn like" aria-pressed={!!liked?.mine} aria-label={liked?.mine ? 'Unlike this stall' : 'Like this stall'} onClick={() => { sendBiz({ do: 'like', n, on: !liked?.mine }); blip('tap') }}><Icon n="heart" size={18} />{liked?.mine ? 'Liked' : 'Like'}{liked && liked.count > 0 && <span className="like-n">{liked.count.toLocaleString('en-IN')}</span>}</button>
+          <button className="btn like" aria-pressed={!!liked?.mine} aria-label={liked?.mine ? `Unlike this ${isStore(n) ? 'store' : 'stall'}` : `Like this ${isStore(n) ? 'store' : 'stall'}`} onClick={() => { sendBiz({ do: 'like', n, on: !liked?.mine }); blip('tap') }}><Icon n="heart" size={18} />{liked?.mine ? 'Liked' : 'Like'}{liked && liked.count > 0 && <span className="like-n">{liked.count.toLocaleString('en-IN')}</span>}</button>
           {s.phone && <a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, '')}`}>Call</a>}
           {s.email && <a className="btn" href={`mailto:${s.email}`}>Email</a>}
           {s.instagram && <a className="btn" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noopener nofollow">Instagram</a>}
           {s.website && <a className="btn" href={s.website} target="_blank" rel="noopener nofollow">Website</a>}
         </div>
-        <div className="stall-top">{s.logo && <img src={s.logo} alt="" />}<p>{s.tagline || `Stall ${n + 1}`}</p></div>
+        <div className="stall-top">{s.logo && <img src={s.logo} alt="" />}<p>{s.tagline || plotFull(n)}</p></div>
         {s.about && <p className="stall-about">{s.about}</p>}
         {s.products.length > 0 && (
           <>
@@ -200,8 +200,8 @@ function Stall({ n }: { n: number }) {
   }
   return (
     <Sheet title={AD_HEADLINE}>
-      <p>Stall {n + 1} is free. Put your brand on the banner, show your products, and run ads on the stage screens and the drone show. This one is {stallFee(n + 1).toLocaleString('en-IN')} coins, given back if we cannot take you.</p>
-      <button className="btn primary" onClick={() => set({ modal: { k: 'biz', slot: n + 1 }, phone: null })}>Rent stall {n + 1}</button>
+      <p>{plotFull(n)} is free. Put your brand on the {isStore(n) ? 'sign' : 'banner'}, show your products, and run ads on the stage screens and the drone show. This one is {stallFee(n + 1).toLocaleString('en-IN')} coins, given back if we cannot take you.</p>
+      <button className="btn primary" onClick={() => set({ modal: { k: 'biz', slot: n + 1 }, phone: null })}>Rent {slotText(n + 1)}</button>
       <p className="hint">Rent it from the My stall app on your phone.</p>
     </Sheet>
   )

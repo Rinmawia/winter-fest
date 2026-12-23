@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_STORES, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -147,14 +147,14 @@ test('every stall, booth and game can be reached, and nothing sticks out of the 
   }
   assert.equal(seen.size, 4)
   // The park and carnival stretch west, as far as positions can be packed
-  for (const r of [GROUND, ARENA]) assert.ok(r.x0 >= -160 && r.z0 > -80 && r.x1 < 61 && r.z1 < 83, JSON.stringify(r))
+  for (const r of [GROUND, ARENA, RN]) assert.ok(r.x0 >= -160 && r.z0 > -106 && r.x1 < 61 && r.z1 < 83, JSON.stringify(r))
 })
 test('positions, throws and looks survive the trip', () => {
   const v = new DataView(new ArrayBuffer(20))
-  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [-150.2, 2, 40, 0, 0], [3, 0.5, 3, -2.2, 23], [4, 10.9, 4, 0.5, 63], [5, 18.3, 5, 0.5, 40]] as Pos[]) {
+  for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [20, 0, -101.5, 0, 1], [-150.2, 2, 40, 0, 0], [3, 0.5, 3, -2.2, 23], [4, 10.9, 4, 0.5, 63], [5, 18.3, 5, 0.5, 40]] as Pos[]) {
     packPos(v, 3, p)
     const q = unpackPos(v, 3)
-    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= (p[1] < 11 ? 0.02 : 0.09) && Math.abs(p[2] - q[2]) <= 0.011, `${p} ${q}`)
+    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= (p[1] < 11 ? 0.02 : 0.09) && Math.abs(p[2] - q[2]) <= 0.012, `${p} ${q}`)
     // 128 headings round the circle
     assert.ok(Math.abs(Math.sin((p[3] - q[3]) / 2)) < 0.013)
     assert.equal(q[4], p[4])
@@ -246,15 +246,56 @@ test('the zip line stays in the world and lands in the back yard', () => {
     collide(q)
     assert.ok(Math.hypot(q.x - exit.x, q.z - exit.z) < 0.01 && zoneAt(q.x, q.z) === 'backyard')
   }
-  // Behind the stage is open now, but not behind the park
+  // Behind the stage is open, and a fence closes off the park's north side
   const a = { x: 0, y: 0, z: -15 }
   collide(a)
   assert.equal(a.z, -15)
-  const b = { x: -80, y: 0, z: -15 }
-  collide(b)
+  const b = { x: -80, y: hill(-80), z: -5 }
+  for (let i = 0; i < 200; i++) { b.z -= 0.1; collide(b) }
   assert.ok(b.z >= GROUND.z0)
 })
 
+test('Ramhlun North is entered from the back yard only, and every store there can be reached and rented', () => {
+  // Floods the ground in half metre steps, the way feet move, from a spot in front of the stage
+  const flood = (shut: boolean) => {
+    const seen = new Set<string>()
+    const todo = [{ x: 0, y: 0, z: 30 }]
+    while (todo.length) {
+      const a = todo.pop()!
+      for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
+        const p = { x: a.x + dx, y: a.y, z: a.z + dz }
+        if (shut && RN_LANES.some((l) => p.z < -18 && p.z > -20 && p.x > l.x0 - 1 && p.x < l.x1 + 1)) continue
+        const k = `${p.x},${p.z}`
+        if (seen.has(k)) continue
+        const q = { ...p }
+        collide(q)
+        if (Math.hypot(q.x - p.x, q.z - p.z) > 0.01) continue
+        p.y = groundAt(p.x, p.z, a.y)
+        if (p.y > a.y + 0.36) continue
+        seen.add(k)
+        todo.push(p)
+      }
+    }
+    return seen
+  }
+  const open = flood(false)
+  const near = (seen: Set<string>, x: number, z: number, r: number) => [...seen].some((k) => { const [a, b] = k.split(',').map(Number); return Math.hypot(a - x, b - z) < r })
+  for (const s of RN_STORES) { const f = before(s); assert.ok(near(open, f.x, f.z, 0.8), JSON.stringify(s)); assert.equal(zoneAt(f.x, f.z), 'ramhlun') }
+  for (const b of RN_BENCHES) assert.ok(near(open, b.x, b.z, 2.2), JSON.stringify(b))
+  const shut = flood(true)
+  assert.ok(![...shut].some((k) => Number(k.split(',')[1]) < -20.5), 'there is another way in')
+  // Rent runs from 5,000 to 10,000 coins, dearer toward the main lane
+  assert.deepEqual([Math.min(...RN_FEES), Math.max(...RN_FEES)], [5000, 10000])
+  const mid = (RN_LANES[0].x0 + RN_LANES[0].x1) / 2
+  const by = RN_STORES.map((s, i) => ({ d: Math.abs(s.x - mid), fee: RN_FEES[i] })).sort((a, b) => a.d - b.d)
+  by.forEach((s, i) => assert.ok(!i || s.fee <= by[i - 1].fee))
+  // Numbers that are already saved keep their meaning, and 30, once a tent, cannot be rented
+  assert.equal(PLOTS.length, 30 + RN_STORES.length)
+  assert.deepEqual([stallOk(29), stallOk(30), stallOk(31), stallOk(PLOTS.length), stallOk(PLOTS.length + 1)], [true, false, true, true, false])
+  assert.deepEqual([plotName(28), plotName(30), isStore(28), isStore(30)], ['Stall 29', 'Store 1', false, true])
+  assert.equal(stallFee(31), RN_FEES[0])
+  assert.equal(BENCHES.length - RN_BENCHES.length, 9)
+})
 test('loadouts only keep what the wallet owns', async () => {
   const { cleanLoadout, magOf, BLASTERS, DEFAULT_LOADOUT, kitOf } = await import('../src/index.ts')
   assert.deepEqual(cleanLoadout({ primary: 'gelFrost', secondary: 'sword', laser: true, suppressor: true, mag: 3 }, []), DEFAULT_LOADOUT)

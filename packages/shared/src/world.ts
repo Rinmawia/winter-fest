@@ -1,11 +1,12 @@
 /**
  * The festival ground, in metres, drawn from the layout plan: one unit there is 5.5 cm here. +z is
  * south, where players arrive, and the front edge of the stage is at z = 4. Positions travel as
- * small numbers, so x has to stay between -160 and 61 and z between -80 and 83, see packPos. The park
+ * small numbers, so x has to stay between -160 and 61 and z between -106 and 83, see packPos. The park
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
-import { COASTER, ZIP, BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R } from './park.ts'
+import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_LANES, RN_STORES, RN_WEST } from './ramhlun.ts'
+import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** The festival itself. */
@@ -14,7 +15,7 @@ export const FEST: Rect = { x0: -58, x1: 58, z0: -8.5, z1: 81 }
 export const GROUND: Rect = { x0: -156, x1: 58, z0: -8.5, z1: 81 }
 /**
  * The back yard: a strip behind the stage, the width of the festival, with the restrooms, the cosmos
- * fields and the zip line landings. The arena starts further back.
+ * fields and the zip line landings. Ramhlun North starts behind it, see ramhlun.ts, and the arena further back.
  */
 export const BACKYARD: Rect = { x0: FEST.x0, x1: FEST.x1, z0: -19, z1: FEST.z0 }
 /** Restrooms in the back yard's west corner, doors to the east: men's to the north, women's to the south. */
@@ -23,9 +24,9 @@ export const RESTROOMS = { x0: FEST.x0 + 1, x1: -50, z0: -18.6, z1: -9.6, h: 3.6
 export const COSMOS: Rect[] = [{ x0: -40, x1: 2.5, z0: -18.4, z1: -14.4 }, { x0: 13, x1: 47, z0: -18.4, z1: -14.4 }, { x0: 49.5, x1: 57.4, z0: -13.6, z1: -9.2 }]
 /** Gel Blaster War is played behind the stage, see arena.ts. The only way in is through the pods at the arcade. */
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
-export const inArena = (z: number) => z < -20
+export const inArena = (z: number) => z < -60
 /** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
-export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(ARENA, x, z, 1)
+export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1)
 
 export const PLAYER_R = 0.4
 export const PLAYER_H = 1.8
@@ -89,6 +90,21 @@ export const STALLS = [
 ]
 /** Thingpui Dawr, the Mizo cafe, in the tent that was stall 30. */
 export const CAFE = at(52.1, rows[5], WEST)
+/**
+ * Everywhere a business can rent, by number: the market tents, a gap where stall 30 was before it became
+ * the cafe, and the stores in Ramhlun North. A stall's `n` is its index here, and the numbers that are
+ * paid for and saved count from 1.
+ */
+export const PLOTS: ({ x: number; z: number; ry: number } | null)[] = [...STALLS, null, ...RN_STORES]
+const FIRST_STORE = STALLS.length + 1
+/** Is plot `n` (from 0) a store in Ramhlun North? */
+export const isStore = (n: number) => n >= FIRST_STORE
+/** What people call plot `n`, counting from 0: "Stall 5", or "Store 3" in Ramhlun North, which has its own numbers. */
+export const plotName = (n: number) => (isStore(n) ? `Store ${n - FIRST_STORE + 1}` : `Stall ${n + 1}`)
+/** The same with the street, where stalls and stores are mixed. */
+export const plotFull = (n: number) => (isStore(n) ? `${plotName(n)} in Ramhlun North` : plotName(n))
+/** For the middle of a sentence, from the number that is paid for and saved: "stall 5", "store 3 in Ramhlun North". */
+export const slotText = (slot: number) => { const s = plotFull(slot - 1); return s[0].toLowerCase() + s.slice(1) }
 export type BoothId = 'store' | 'recharge' | 'spin'
 /** The Recharge, Store and Spin tents are this much smaller than a stall (Rin, 2026-12-20). */
 export const BOOTH_SCALE = 0.72
@@ -113,10 +129,11 @@ export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
-export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden' }
+export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun'
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North' }
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
+  if (inside(RN, x, z) || z < GROUND.z0 - 1 && x < BACKYARD.x0) return 'ramhlun'
   if (x < CARNIVAL.x1) return 'carnival'
   if (x < PARK.x1) return 'park'
   if (z < BACKYARD.z1) return 'backyard'
@@ -135,6 +152,9 @@ export function streamGain(x: number, z: number): number {
   const t = Math.min(1, d / 17)
   return 1 - (t * t * (3 - 2 * t)) * 0.93
 }
+
+/** Every seat for two, park first. Their order is their number, which partners send each other. */
+export const BENCHES: SeatSpot[] = [...PARK_BENCHES, ...RN_BENCHES]
 
 export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number }
 export interface Disc { x: number; z: number; r: number; top: number }
@@ -191,6 +211,7 @@ export const BOXES: Box[] = [
   { x0: RESTROOMS.x0, x1: RESTROOMS.x1, z0: RESTROOMS.z0, z1: RESTROOMS.z1, top: RESTROOMS.h },
   { x0: ZIP.x - ZIP.half, x1: ZIP.x + ZIP.half, z0: ZIP.z - ZIP.half, z1: ZIP.z + ZIP.half, top: ZIP.y + 1 },
   ...ZIP.lines.map((l) => ({ x0: l.x - ZIP.half, x1: l.x + ZIP.half, z0: l.z - ZIP.half, z1: l.z + ZIP.half, top: l.y + 1 })),
+  ...RN_BOXES,
 ]
 /** A thin wall along x, except in the gaps. */
 function hedge(x: number, gaps: readonly (readonly [number, number])[]): Box[] {
@@ -229,6 +250,7 @@ export const PLACES = {
   restrooms: { name: 'Restrooms', x: RESTROOMS.x1, z: -14 },
   landing: { name: 'Zip line landing', x: ZIP.lines[0].x, z: ZIP.lines[0].z },
   cosmos: { name: 'Cosmos garden', x: -20, z: -16.4 },
+  ramhlun: { name: 'Ramhlun North', x: (RN_LANES[0].x0 + RN_LANES[0].x1) / 2, z: -24 },
 } as const
 export type PlaceId = keyof typeof PLACES
 /** Fingerposts at the crossroads, each pointing to a few places with how far they are. */
@@ -237,7 +259,8 @@ export const SIGNPOSTS: { x: number; z: number; to: PlaceId[] }[] = [
   { x: -82, z: 52.5, to: ['zip', 'gym', 'carnival', 'entrance'] },
   { x: -100, z: 44, to: ['coaster', 'ferris', 'kids', 'carousel', 'zip', 'entrance'] },
   { x: -132, z: 33, to: ['ferris', 'coaster', 'carousel', 'kids', 'shops', 'park'] },
-  { x: -36, z: -12, to: ['restrooms', 'cosmos', 'landing', 'stage'] },
+  { x: -36, z: -12, to: ['ramhlun', 'restrooms', 'cosmos', 'landing', 'stage'] },
+  { x: 45.6, z: -11.5, to: ['ramhlun', 'landing', 'stage', 'entrance'] },
 ]
 export const DISCS: Disc[] = [
   { x: TREE.x, z: TREE.z, r: TREE.r, top: 18 },
@@ -250,6 +273,7 @@ export const DISCS: Disc[] = [
   { x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.r, top: 6 },
   // Legs of the ferris wheel
   ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * (FERRIS.w + 0.9), z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
+  ...RN_DISCS,
 ]
 
 // Everything west of the festival stands on the hill, so its heights are measured from there
@@ -318,14 +342,9 @@ export function collide(p: Body, r = PLAYER_R): void {
     p.z = Math.max(ARENA.z0 + r, Math.min(p.z, ARENA.z1 - r))
     return
   }
-  // The ground, with the back yard open behind the festival only
+  // The ground, back to the far side of Ramhlun North. Its fences are among the boxes
   p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
-  p.z = Math.max(BACKYARD.z0 + r, Math.min(p.z, GROUND.z1 - r))
-  if (p.z < GROUND.z0 + r && p.x < BACKYARD.x0 + r) {
-    // In the corner, step back whichever way is shorter
-    if (BACKYARD.x0 + r - p.x < GROUND.z0 + r - p.z) p.x = BACKYARD.x0 + r
-    else p.z = GROUND.z0 + r
-  }
+  p.z = Math.max(RN.z0 + r, Math.min(p.z, GROUND.z1 - r))
 }
 
 /** A place somebody might wander to: mostly the pit, otherwise something to look at. */

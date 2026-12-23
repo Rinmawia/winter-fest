@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_CONTACT, AD_HEADLINE, type Ad, camAd, screenAd, type Donation, SIDE_SCREEN, type Show, showNow, showsNext, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
+import { slotText, AD_CONTACT, AD_HEADLINE, type Ad, camAd, screenAd, type Donation, SIDE_SCREEN, type Show, showNow, showsNext, type StallInfo, SUPER_TIERS } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { serverNow } from '../lib/runtime.ts'
@@ -188,7 +188,7 @@ function drawAd(g: CanvasRenderingContext2D, ad: Ad, s: StallInfo, logo: HTMLIma
   g.textAlign = 'left'
   g.textBaseline = 'middle'
   g.font = `700 32px ${FONT}`
-  g.fillText(`Visit stall ${s.n + 1}`, 28, H - 32)
+  g.fillText(`Visit ${slotText(s.n + 1)}`, 28, H - 32)
   g.textAlign = 'right'
   g.font = `600 26px ${FONT}`
   g.fillText('Ad', W - 28, H - 32)
