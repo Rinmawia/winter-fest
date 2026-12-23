@@ -2,6 +2,7 @@ import type { AvatarLook } from './avatar.ts'
 import type { Entry } from './crowd.ts'
 import type { PackId, ShopMode, TopUp } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
+import type { SpellId } from './legends.ts'
 import type { ItemId, StockItem } from './items.ts'
 import type { StallInfo } from './stalls.ts'
 import type { Stage } from './stage.ts'
@@ -28,11 +29,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** Two people holding hands turn to each other for a kiss in a selfie, eyes closed. Both must agree. */
   kiss: 35,
   /** Kneeling with the hands together, begging forgiveness ("Ka tih palh", "Min ngaidam rawh"). */
-  sorry: 36 } as const
+  sorry: 36,
+  /** Lalruanga's, see legends.ts: flying, his three emotes (floating cross-legged, conjuring, blowing the horn) and casting a spell. */
+  fly: 37, float: 38, conjure: 39, horn: 40, cast: 41 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.sorry
+export const ANIM_MAX = Anim.cast
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -188,6 +191,8 @@ export type ClientMsg =
   | { t: 'buyStock'; item: StockItem }
   /** Eat or drink one Thingpui Dawr food from your stock. */
   | { t: 'eat'; item: StockItem }
+  /** Lalruanga turns the player `to` into something for a moment, or makes the ground bloom at `p`. See SPELL. */
+  | { t: 'spell'; as: SpellId; to?: string; p?: [number, number, number] }
   /** Wake up a player who passed out from rice beer. */
   | { t: 'revive'; id: string }
   /** Set a fountain or a bomb down where you stand. */
@@ -330,6 +335,10 @@ export type ServerMsg =
   | { t: 'reload'; id: string; ms: number }
   /** Somebody drank rice beer: they wear a DRUNK tag and spinning eyes for a while. */
   | { t: 'drunk'; id: string }
+  /** A spell was cast by player `by`: on player `id`, or on the ground at `p`, for `ms`. */
+  | { t: 'spell'; as: SpellId; by: string; id?: string; p?: [number, number, number]; ms: number }
+  /** Your own spell did not land, so it can be cast again after `wait` ms. */
+  | { t: 'spellNo'; wait: number }
   /** Somebody passed out for `ms` (lying flat), or was saved or woke up (`ms` 0, `by` the saver). */
   | { t: 'passOut'; id: string; ms: number; by?: string }
   /** Fireworks lying around the fest, to pick up. */

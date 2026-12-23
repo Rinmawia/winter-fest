@@ -654,7 +654,7 @@ export const sk = (phi: number, theta: number, out = 0) => skull(phi, theta, pre
 const ROUND = (p: THREE.Vector3) => p.clone().setY(0).normalize()
 const on = (pts: [number, number, number][]): P3[] => pts.map(([phi, theta, out]) => sk(phi, theta, out))
 /** Hair that hangs free: down the head to its widest point, then straight to `low` metres above the neck joint. */
-export function drape(h: Clay, c: string, from: number, to: number, low: number, { out = 0.03, flare = 0, start = 20, wave = 0, seg = 26 } = {}) {
+export function drape(h: Clay, c: string, from: number, to: number, low: number, { out = 0.03, flare = 0, start = 20, wave = 0, seg = 26, glow = 0 }: { out?: number; flare?: number; start?: number; wave?: number; seg?: number; glow?: number } = {}) {
   h.surf(seg, 16, (u, v) => {
     const phi = from + (to - from) * u
     const e = out * Math.min(1, Math.min(u, 1 - u) * 14 + 0.25)
@@ -665,7 +665,7 @@ export function drape(h: Clay, c: string, from: number, to: number, low: number,
     const in_ = 1 - 0.1 * Math.sin(t * Math.PI) + flare * t * t + wave * Math.sin(t * 9 + u * 5)
     // A ragged edge, not a ruler line
     return [p[0] * in_, p[1] + (low - p[1]) * t - 0.018 * Math.sin(u * seg * 1.7) * t, p[2] * in_ - 0.01 * t]
-  }, (x, y, z) => (Math.sin(Math.atan2(x, z) * 17 + y * 3) > 0.25 ? c : shade(c, -0.14)))
+  }, (x, y, z) => (Math.sin(Math.atan2(x, z) * 17 + y * 3) > 0.25 ? c : shade(c, -0.14)), false, { glow })
 }
 function bangs(h: Clay, c: string, end: number, { half = 50, out = 0.022, n = 7, sweep = 0 } = {}) {
   for (let i = 0; i < n; i++) {

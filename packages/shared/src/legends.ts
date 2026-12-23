@@ -15,3 +15,14 @@ export const LEGEND_IDS = Object.keys(LEGENDS) as LegendId[]
 export const isLegend = (x: unknown): x is LegendId => typeof x === 'string' && Object.hasOwn(LEGENDS, x)
 export const legendKey = (id: LegendId) => `legend.${id}`
 export const legendOf = (key: string): LegendId | undefined => (key.startsWith('legend.') && isLegend(key.slice(7)) ? (key.slice(7) as LegendId) : undefined)
+
+/** What Lalruanga can turn someone into. `bloom` is for the ground instead: glowing mushrooms and flowers spring up. */
+export const SPELLS = { rock: 'Rock', frog: 'Frog', rat: 'Rat', tree: 'Tree', bloom: 'Bloom' } as const
+export type SpellId = keyof typeof SPELLS
+export const isSpell = (x: unknown): x is SpellId => typeof x === 'string' && Object.hasOwn(SPELLS, x)
+/** `ms` is how long it lasts, `every` the wait between two spells of one magician, `safe` how long nobody can enchant the same player again once it wears off, `reach` in metres. */
+export const SPELL = { ms: 8000, every: 20_000, safe: 45_000, reach: 12, bloomMs: 14_000 } as const
+/** Frogs and rats can still get about, slowly. Rocks and trees stay put. */
+export const SPELL_SPEED: Partial<Record<SpellId, number>> = { frog: 3.4, rat: 5 }
+/** Flying: how high the feet are above the ground, over the heads of everyone else, how much higher Space goes, and the speeds in metres a second. */
+export const FLY = { up: 3.1, more: 1.4, speed: 8, fast: 12 } as const
