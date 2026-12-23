@@ -1,6 +1,6 @@
 import { BOOTH_SPOT, boothPairs, boothPlaces, type Link } from '@winter-fest/shared'
 import { send } from './net.ts'
-import { me } from './runtime.ts'
+import { cam, me } from './runtime.ts'
 import { get, set, useStore } from './store.ts'
 
 /** Your place in the photobooth pod, or -1. */
@@ -9,6 +9,17 @@ export const inPod = (s = get()) => podIndex(s) >= 0
 
 /** These two are in the booth together, still holding hands or carrying. */
 export const heldInPod = (l: Link, s = get()) => !!s.pod && boothPairs(s.pod.members, [l]).length > 0
+
+/**
+ * While the booth camera is looking, only the people in the booth are in its picture: anyone else who
+ * walks past or stands in front is left out, for you alone. Someone held or carried by a person inside
+ * belongs with them, also when the booth had no place left.
+ */
+export function outOfShot(id: string, s = get()) {
+  const inside = s.pod?.members
+  if (!cam.booth || !inside?.includes(s.myId) || inside.includes(id)) return false
+  return !s.links.some((l) => l.kind !== 'dance' && ((l.leader === id && inside.includes(l.follower)) || (l.follower === id && inside.includes(l.leader))))
+}
 
 /** Stands you on your place on the platform, facing the booth camera. Led or carried, you are where they are. */
 export function takePlace(seed?: number, shot?: number) {

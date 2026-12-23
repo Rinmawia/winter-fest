@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ears, setMaster, soundAt } from '../lib/audio.ts'
 import { type PowerMsg, aim, auras, castFx, force, spellTargets } from '../lib/magic.ts'
 import { type Ent, ents, me, quake } from '../lib/runtime.ts'
+import { outOfShot } from '../lib/pod.ts'
 import { get, set, uiBusy, useStore } from '../lib/store.ts'
 import { GFX } from '../lib/gfx.ts'
 import { emit } from './Pets.tsx'
@@ -401,6 +402,7 @@ function stepPowers(dt: number, now: number, thin: boolean) {
   for (const [id, until] of auras) {
     const e = id === me.id ? me : ents.get(id)
     if (!e || until < now) { if (e !== me || until < now) auras.delete(id); continue }
+    if (outOfShot(id)) continue
     const a = Math.min(1, (until - now) / 700)
     glows.push({ x: e.pos.x, y: e.pos.y, z: e.pos.z, r: AURA_R, c: '#ff8a2a', a: 0.75 * a }, { x: e.pos.x, y: e.pos.y, z: e.pos.z, r: 0.95, c: '#ffb14a', a: 0.75 * a, up: 2.9 }, { x: e.pos.x, y: e.pos.y, z: e.pos.z, r: 0.7, c: '#ff4a1a', a: 0.6 * a, up: 2.1 })
     if (Math.floor(now / 900) !== Math.floor((now - dt * 1000) / 900)) wave(e.pos.x, e.pos.y, e.pos.z, 0.5, AURA_R + 0.4, 750, '#ffb14a')
@@ -428,7 +430,7 @@ export function stepLegends(dt: number) {
   stepPowers(dt, now, thin)
   for (const e of [me, ...near.map((id) => ents.get(id))]) {
     const legend = e && players[e.id]?.look.legend
-    if (e && spelled[e.id] === 'lift' && !blocked.includes(e.id)) lifted(e, dt, now)
+    if (e && spelled[e.id] === 'lift' && !blocked.includes(e.id) && !outOfShot(e.id)) lifted(e, dt, now)
     if (!e || !legend || !e.obj?.visible && e !== me || spelled[e.id] || blocked.includes(e.id)) continue
     let t = tracks.get(e.id)
     if (!t) tracks.set(e.id, (t = { x: e.pos.x, z: e.pos.z, step: 0, walked: 0, anim: -1, since: now, dots: 0, top: null }))
@@ -451,6 +453,7 @@ export function stepLegends(dt: number) {
   if (tracks.size > 60) for (const id of tracks.keys()) if (id !== me.id && !near.includes(id)) tracks.delete(id)
 
   for (const f of castFx.splice(0)) {
+    if (outOfShot(f.kind === 'power' ? f.m.by : f.kind === 'cast' ? f.by : f.id)) continue
     if (f.kind === 'power') { powerFx(f.m, thin); continue }
     if (f.kind !== 'cast') {
       const e = f.id === me.id ? me : ents.get(f.id)

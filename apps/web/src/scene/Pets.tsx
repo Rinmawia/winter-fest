@@ -4,6 +4,7 @@ import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { seat } from '../lib/fun.ts'
 import type { Quality } from '../lib/gfx.ts'
+import { outOfShot } from '../lib/pod.ts'
 import { type Ent, ents, me } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, glowDot } from './prims.tsx'
@@ -192,7 +193,7 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const o: Ent | undefined = mine ? me : ents.get(owner)
     const g = ref.current
     const S = st.current
-    if (!o || away(o, mine)) {
+    if (!o || away(o, mine) || outOfShot(owner)) {
       S.ready = false
       return void (g.visible = false)
     }

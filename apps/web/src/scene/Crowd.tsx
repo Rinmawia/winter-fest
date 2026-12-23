@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { type Ent, ents } from '../lib/runtime.ts'
+import { outOfShot } from '../lib/pod.ts'
 import { useStore } from '../lib/store.ts'
 import { shadowTex } from './prims.tsx'
 
@@ -242,7 +243,7 @@ export function Crowd() {
     for (const e of ents.values()) {
       const info = players[e.id]
       // Full avatars draw themselves
-      if (!info || e.obj || hidden.has(e.id)) continue
+      if (!info || e.obj || hidden.has(e.id) || outOfShot(e.id)) continue
       if (Math.hypot(camera.position.x - e.pos.x, camera.position.y - e.pos.y - 1.2, camera.position.z - e.pos.z) < 1.7) continue
       if (f.drawn[e.n] !== info) f.dress(e.n, info)
       shown++

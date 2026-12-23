@@ -8,7 +8,7 @@ import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
 import { handGap, handSwap } from '../lib/bench.ts'
-import { heldInPod } from '../lib/pod.ts'
+import { heldInPod, outOfShot } from '../lib/pod.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { stickToRide } from '../lib/rides.ts'
@@ -395,7 +395,7 @@ function Simulation() {
       // Anyone pressed up against the lens is hidden, so a crowd never blocks the view
       const lens = Math.hypot(camera.position.x - e.pos.x, camera.position.y - e.pos.y - 1.2, camera.position.z - e.pos.z)
       if (e === me) feed.meShown = !gone.includes(me.id)
-      e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && lens > 1.7
+      e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
     }
     stepLegends(dt)
     hideLabels()
@@ -575,7 +575,7 @@ function pickNear(camera: THREE.Camera) {
   const was = new Set(s.near)
   camera.getWorldDirection(view)
   const zoomed = s.scope || (drone.on && drone.lens > 1.5)
-  const must = new Set([s.following, drone.target?.kind === 'player' ? drone.target.id : null, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...Object.keys(s.spelled), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
+  const must = new Set([...(cam.booth ? s.pod?.members ?? [] : []), s.following, drone.target?.kind === 'player' ? drone.target.id : null, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...Object.keys(s.spelled), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
   const list: [string, number][] = []
   for (const e of ents.values()) {
     if (!s.players[e.id] || s.blocked.includes(e.id)) continue
