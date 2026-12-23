@@ -16,6 +16,10 @@ const P = {
   // A computer mouse, with a strike through it for off (mouseOff)
   mouse: <><rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v3.5" /></>,
   mouseOff: <><rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v3.5M4 4l16 16" /></>,
+  reply: <path d="M10 5L3.5 11.5 10 18v-4c5 0 8.5 1.5 10.5 5.5C20 13 16.5 9 10 9z" />,
+  more: <><circle cx="5.5" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="18.5" cy="12" r="1.2" fill="currentColor" /></>,
+  copy: <><rect x="8.5" y="8.5" width="12" height="12" rx="2.5" /><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5" /></>,
+  ticks: <path d="M2 12.5l4.5 4.5L15 8M11.5 16l1 1L22 8" />,
   // A push pin
   /** A motor scooter from the side. */
   taxi: <><circle cx="6" cy="17.5" r="2.6" /><circle cx="18" cy="17.5" r="2.6" /><path d="M8.6 17.5h5.2c.3-3 1.4-4.6 3-5.2L14.8 5.5h-2.6M3.4 14.6c.3-2.2 1.7-3.4 3.8-3.4h4.3c.6 0 1 .4 1 1v5M4.5 8.5h6.5v2.7" /></>,

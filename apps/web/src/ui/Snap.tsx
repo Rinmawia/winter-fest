@@ -6,6 +6,7 @@ import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
+import { openDmWith } from '../lib/dm.ts'
 import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
 import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, set, toast, useStore } from '../lib/store.ts'
@@ -215,7 +216,7 @@ function Who({ id, onClose }: { id: number; onClose: () => void }) {
             <Face name={name} size={40} />
             <p><b>{name}</b><small>{liked.has(name) ? 'Hearted it' : 'Viewed'}</small></p>
             {liked.has(name) ? <i className="who-heart"><Icon n="heart" size={20} /></i> : <i className="who-eye"><Icon n="eye" size={18} /></i>}
-            {p && players[p.id] && p.id !== get().myId && <button className="pill" onClick={() => set({ dmWith: p.id, phone: 'messages' })}>Message</button>}
+            {p && players[p.id] && p.id !== get().myId && <button className="pill" onClick={() => openDmWith(p.id)}>Message</button>}
           </li>
         )
       })}</ul>
@@ -232,7 +233,7 @@ function Replies({ list, onClose }: { list: SnapReply[]; onClose: () => void }) 
         <li key={r.id}>
           <Face name={r.from} size={40} />
           <p><b>{r.from}</b><small>{ago(r.ts)}</small><span>{r.text}</span></p>
-          {r.pid && players[r.pid] && <button className="pill" onClick={() => set({ dmWith: r.pid!, phone: 'messages' })}>Message</button>}
+          {r.pid && players[r.pid] && <button className="pill" onClick={() => openDmWith(r.pid)}>Message</button>}
         </li>
       ))}</ul>
     </section>

@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -130,7 +130,8 @@ ${supers}
 <li><b>Your avatar.</b> The name and look you choose are kept in a cookie in your browser and shown to other players. You do not have to use your real name.</li>
 <li><b>A random ID.</b> A cookie holds a random code that links this browser to its coins, items, scores and private photos. We store a scrambled version of it, with the name, avatar and items last used. For guests who never had coins we delete this 90 days after their last visit.</li>
 <li><b>Your ID.</b> If you create one, we store your email, a scrambled version of your password, and your name, avatar, items and coins, so they follow you to other devices.</li>
-<li><b>What you post.</b> Wishes, super chats, high scores and in-game photos are stored, and so are replies to photos and a record of which players opened one. The sender sees the replies and the number. Chat messages are passed on to players and not stored by us.</li>
+<li><b>What you post.</b> Wishes, super chats, high scores and in-game photos are stored, and so are replies to photos and a record of which players opened one. The sender sees the replies and the number. Messages in the public chat are passed on to players and not stored by us.</li>
+<li><b>Private chats.</b> Messages, photos and reactions you send to one person are stored, so both of you find them again, also when one of you was away. The other person can see that you are writing and which messages you have read.</li>
 <li><b>Purchases.</b> We store the top-up code, amount, time and your coin history. When you send us a payment screenshot on WhatsApp, we see your phone number and what the screenshot shows, such as your name and the UPI reference. We never see your UPI PIN or bank password.</li>
 <li><b>Business accounts.</b> If you register a business we store your sign-in email, a scrambled version of your password, the business profile, your products and pictures, and the contact person and address you give us.</li>
 <li><b>Moderation.</b> If someone is muted or banned, we keep the scrambled ID of their browser, the name they used and the date.</li>
@@ -141,7 +142,7 @@ ${supers}
 <p>To run the game, remember your avatar, deliver coins, review businesses and show their stalls, answer support requests, prevent abuse and fraud, and keep the records the law asks for. We do not use it for advertising.</p>
 <h2>Who else receives it</h2>
 <ul>
-<li><b>Other players</b> see your name, avatar, movement, public messages, wishes, scores, super chats, how you do in a match, the photos you send them and your replies to theirs. They can save those photos to their own device.</li>
+<li><b>Other players</b> see your name, avatar, movement, public messages, wishes, scores, super chats, how you do in a match, the photos and private messages you send them and your replies to theirs. They can save those photos to their own device.</li>
 <li><b>Your UPI app and the banks</b> process payments, and <b>WhatsApp</b> carries the screenshot you send.</li>
 <li><b>Cloudflare</b> hosts the site and the game's database.</li>
 <li><b>Supabase</b> stores player and business logins, products and pictures, and sends the emails that confirm them. Approved business profiles are public, except the contact person and address.</li>
@@ -150,7 +151,7 @@ ${supers}
 </ul>
 <p>These companies may process data outside India.</p>
 <h2>How long we keep it</h2>
-<p>Photos and the replies to them stop being available after ${SNAP_TTL_MS / 3_600_000} hours and are then deleted. Wishes, scores and super chats stay until the event is over or you ask us to remove them. Player IDs and business accounts stay until you ask us to delete them. Mutes and bans stay until we lift them. Payment records are kept for as long as tax and accounting law requires. Cookies last up to a year, and you can clear them in your browser at any time, but without an ID this also removes access to your coins and items.</p>
+<p>Private chats are kept until both of you delete the chat, or you delete a message for everyone. Each chat keeps its latest ${DM_KEEP.toLocaleString('en-IN')} messages, and the oldest photos go first when space runs out. Snaps and the replies to them stop being available after ${SNAP_TTL_MS / 3_600_000} hours and are then deleted. Wishes, scores and super chats stay until the event is over or you ask us to remove them. Player IDs and business accounts stay until you ask us to delete them. Mutes and bans stay until we lift them. Payment records are kept for as long as tax and accounting law requires. Cookies last up to a year, and you can clear them in your browser at any time, but without an ID this also removes access to your coins and items.</p>
 <h2>Children</h2>
 <p>If you are under 18, ask a parent or guardian before using Winter Fest. If a child has shared personal data without permission, tell us and we will delete it.</p>
 <h2>Your rights</h2>

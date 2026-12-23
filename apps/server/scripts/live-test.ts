@@ -33,10 +33,10 @@ ok('positions are broadcast, and stay on the ground')
 a.send({ t: 'chat', text: 'oh fuck  hello' })
 assert.equal((await c.wait('chat')).text, 'oh **** hello')
 await wait(1000)
-a.send({ t: 'chat', text: 'secret', to: b.id })
-assert.equal((await b.wait('chat', (m) => !!m.to)).text, 'secret')
+a.send({ t: 'dm', to: b.tag, text: 'secret', k: 'k1' })
+assert.equal((await b.wait('dm')).chat.last!.text, 'secret')
 await wait(200)
-assert.ok(!c.log.some((m) => m.t === 'chat' && m.to))
+assert.ok(!c.log.some((m) => m.t === 'dm'))
 ok('global chat is censored, private chat stays private')
 
 const dyed = { ...DEFAULT_LOOK, skin: '#7fd0a1', colors: { ...DEFAULT_LOOK.colors, top: '#12ab9f', hair: '#ff00aa' } }

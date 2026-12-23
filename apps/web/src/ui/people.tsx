@@ -1,5 +1,6 @@
 import type { PlayerInfo } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
+import { tagOf, useDm } from '../lib/dm.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { get, useStore } from '../lib/store.ts'
 
@@ -9,14 +10,14 @@ function find(q: string): PlayerInfo[] {
   const s = get()
   const want = q.trim().toLowerCase()
   const last = new Map<string, number>()
-  for (const l of s.lines) if (l.to) last.set(l.id === s.myId ? l.to : l.id, l.key)
+  for (const c of useDm.getState().chats) if (c.last) last.set(c.tag, c.last.id)
   const far = (id: string) => {
     const e = ents.get(id)
     return e ? Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) : Infinity
   }
   return Object.values(s.players)
     .filter((p) => p.id !== s.myId && (!want || p.name.toLowerCase().includes(want)))
-    .map((p) => ({ p, talk: last.get(p.id) ?? 0, far: far(p.id) }))
+    .map((p) => ({ p, talk: last.get(tagOf(p)) ?? 0, far: far(p.id) }))
     .sort((a, b) => b.talk - a.talk || a.far - b.far)
     .slice(0, MOST).map((x) => x.p)
 }

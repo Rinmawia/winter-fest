@@ -151,6 +151,7 @@ players ── shard 9 ──────────────┘
 - **The hub** (`Festival` in `apps/server/src/index.ts`) owns everything that is stored. Shards send it their players' movement every 50 ms, and it sends every shard one merged frame every 100 ms.
 - **Positions** are 8 bytes a player (`packages/shared/src/crowd.ts`). Clients send theirs at most five times a second and only when it changed. The nearest 100 people reach you on every frame, the next 300 about three times a second and the rest once a second.
 - **Chat** reaches people within 20 m, or the whole ground while 40 or fewer are here. Messages to everyone are limited per player and in total. One message a second each.
+- **Private chats** are kept in the hub (`apps/server/src/dms.ts`, messages in `packages/shared/src/dm.ts`) and wait for people who are away. Each chat keeps 1,000 messages. Deleting a chat clears it for one side; once both have, it is gone. Test with `npm run test:dm -w @winter-fest/server`.
 - **The browser** gives the nearest people, up to 40, a full avatar, a name and speech bubbles (fewer on lower graphics levels). Everybody else is drawn in two draw calls by `apps/web/src/scene/Crowd.tsx`.
 
 `SHARD_COUNT`, `SHARD_SIZE` and `SHARD_REGION` are in `apps/server/wrangler.jsonc`. Values set in the Cloudflare dashboard are replaced by these on the next deploy. Changing them moves nobody's data.

@@ -7,6 +7,7 @@ import { InvadersGame } from './InvadersGame.tsx'
 import { blip } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
+import { block, openDmWith, tagOf } from '../lib/dm.ts'
 import { ents, input, me, serverNow } from '../lib/runtime.ts'
 import { NO_SCORES, set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
@@ -130,9 +131,9 @@ function PlayerMenu({ id }: { id: string }) {
         <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>
         <button className="btn" disabled={busy} onClick={() => ask('carry')}>Ask to carry</button>
         {p.tag && <button className={saved ? 'btn' : 'btn primary'} onClick={() => toggleContact(p.tag, !saved, p.name)}>{saved ? 'Remove from contacts' : 'Save to contacts'}</button>}
-        <button className="btn" onClick={() => set({ dmWith: id, phone: 'messages', modal: null })}>Message</button>
+        <button className="btn" onClick={() => openDmWith(id)}>Message</button>
         <button className="btn" onClick={() => set({ chatTo: id, phone: 'camera', modal: null })}>Send a snap</button>
-        <button className="btn danger" onClick={() => { set((s) => ({ blocked: [...s.blocked, id], modal: null, chatTo: null })); send({ t: 'unlink' }); toast(`${p.name} is blocked. Undo it in phone settings.`) }}>Block</button>
+        <button className="btn danger" onClick={() => { set({ modal: null, chatTo: null }); send({ t: 'unlink' }); block(tagOf(p), true, p.name) }}>Block</button>
       </div>
     </Sheet>
   )

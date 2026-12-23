@@ -1,6 +1,7 @@
 import { crewNews } from './crew.ts'
 import { Anim, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
+import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
@@ -157,6 +158,7 @@ function handle(m: ServerMsg) {
       set({ riders: m.riders ?? 0, jobs: m.jobs ?? [], jobAsks: [], rate: m.rate ?? null })
       gotJob(m.job ?? null)
       gotBiz(m.biz)
+      dmWelcome(m.dms ?? [], m.wallet)
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
       saveLocal('items', get().items)
@@ -210,6 +212,7 @@ function handle(m: ServerMsg) {
       const { info, p } = fromEntry(m.p)
       addEnt(info.id, info.n, p)
       edit()[info.id] = info
+      if (blockedTag(info.tag)) set({ blocked: [...s.blocked, info.id] })
       // With many people here this would be all the chat says
       if (s.online <= SMALL_CROWD) addLine({ id: '', name: '', text: `${info.name} joined the fest`, system: true })
       return
@@ -338,14 +341,18 @@ function handle(m: ServerMsg) {
       if (s.blocked.includes(m.id)) return
       const { t: _t, ...line } = m
       addLine(line)
-      if (!m.to) bubble(m.id, m.text)
-      else if (m.id !== s.myId) {
-        blip('ping')
-        if (s.phone !== 'messages') set({ unreadDm: s.unreadDm + 1 })
-        if (s.phone !== 'messages') notify(`New message from ${m.name}`)
-      }
+      bubble(m.id, m.text)
       return
     }
+    case 'dm':
+    case 'dmNo':
+    case 'dmPage':
+    case 'dmMsg':
+    case 'dmImg':
+    case 'dmRead':
+    case 'dmChats':
+    case 'dmType':
+      return gotDm(m)
     case 'ask':
       if (s.blocked.includes(m.from)) return send({ t: 'answer', from: m.from, ok: false })
       blip('ping')

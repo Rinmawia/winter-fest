@@ -16,6 +16,6 @@ export const BUSINESS = {
   courts: 'Aizawl, Mizoram',
   /** Leave empty if not registered for GST */
   gstin: '',
-  policiesUpdated: '17 December 2026',
+  policiesUpdated: '24 December 2026',
 }
 export const missingBusiness = () => Object.entries(BUSINESS).filter(([, v]) => v.includes('XXXX')).map(([k]) => k)

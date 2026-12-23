@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { revealSpin, spinText, startCarnival, toggleContact, togglePet, wearOutfit, winCarnival } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
+import { openDm } from '../lib/dm.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
 import { teleportToPlayer } from '../lib/actions.ts'
 import { unlock } from '../lib/shop.ts'
@@ -237,7 +238,7 @@ export function ContactsApp({ Bar }: { Bar: (p: { title: string }) => React.Reac
                 </div>
               ) : (
                 <div className="acts">
-                  <button className="act" disabled={!p} onClick={() => p && set({ dmWith: p.id, phone: 'messages' })}><Icon n="chat" size={20} /><span>Message</span></button>
+                  <button className="act" onClick={() => openDm(c.tag)}><Icon n="chat" size={20} /><span>Message</span></button>
                   <button className="act" disabled={!p} onClick={() => p && teleportToPlayer(p.id)}><Icon n="map" size={20} /><span>Teleport</span></button>
                   <button className="act del" onClick={() => setAsk(c.tag)}><Icon n="trash" size={20} /><span>Delete</span></button>
                 </div>

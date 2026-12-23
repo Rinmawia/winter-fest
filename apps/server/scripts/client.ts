@@ -7,6 +7,8 @@ type Of<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>
 export class TestPlayer {
   ws: WebSocket
   id = ''
+  /** What others find you by, on every visit. */
+  tag = ''
   welcome!: Of<'welcome'>
   /** Your own number, and where everyone was last seen, by number. */
   n = -1
@@ -34,7 +36,7 @@ export class TestPlayer {
       this.id = w.id
       for (const e of w.players) {
         const { info, p } = fromEntry(e)
-        if (info.id === w.id) this.n = info.n
+        if (info.id === w.id) { this.n = info.n; this.tag = info.tag }
         this.at.set(info.n, p)
       }
     })

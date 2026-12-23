@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -339,4 +339,8 @@ test('scheduled videos take their own time and never share it', async () => {
   assert.equal(showClash(list, 2000, 5000), null)
   assert.equal(showClash(list, 1999, 3000)?.id, 1)
   assert.equal(showClash(list, 500, 9000)?.id, 2)
+})
+test('messages of only emoji are counted, everything else is text', () => {
+  for (const [s, n] of [['❤️', 1], ['👍🏽', 1], ['👩‍❤️‍👨', 1], ['🇮🇳', 1], ['1️⃣', 1], ['😂 😂', 2], ['🎄🎅🏻⛄', 3], ['hi 😂', 0], ['12', 0], ['', 0], [' ', 0], ['*', 0]] as const) assert.equal(emojiCount(s), n, s)
+  assert.ok(isReaction('🙏') && !isReaction('🙏🙏') && !isReaction('ok') && !isReaction(null))
 })

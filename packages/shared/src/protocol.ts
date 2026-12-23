@@ -14,6 +14,7 @@ import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
 import type { MusicState } from './music.ts'
 import type { Dish, JobKind, JobOffer, MyJob, RiderCard, RideTo, ToRate } from './jobs.ts'
 import type { InvCrew, InvShip } from './invaders.ts'
+import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -109,7 +110,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 12
+export const PROTOCOL = 13
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -151,8 +152,9 @@ export type ClientMsg =
   | { t: 'takeGift'; from: string; ok: boolean }
   /** Answer to an offer. `has` means it was turned down only because they own one. */
   | { t: 'take'; from: string; ok: boolean; has?: boolean }
-  /** To one person, or to the global chat. With a big crowd it may only reach people nearby. */
-  | { t: 'chat'; text: string; to?: string }
+  /** To the global chat. With a big crowd it may only reach people nearby. Private chats are in dm.ts. */
+  | { t: 'chat'; text: string }
+  | DmClientMsg
   | { t: 'contact'; tag: string; on: boolean }
   | { t: 'outfit'; slot: number; name: string; look: AvatarLook }
   | { t: 'unoutfit'; slot: number }
@@ -253,7 +255,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[] }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** The pinned chat message changed, or null when an admin took it down. */
@@ -276,7 +278,8 @@ export type ServerMsg =
   | { t: 'unwrap'; from: string; key: string }
   /** Your gift went through. */
   | { t: 'gifted'; to: string; key: string }
-  | { t: 'chat'; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string }
+  | { t: 'chat'; id: string; name: string; text: string; near?: boolean }
+  | DmServerMsg
   | { t: 'contacts'; contacts: Contact[] }
   | { t: 'outfits'; outfits: Outfit[] }
   | { t: 'pets'; id: string; pets: PetId[] }

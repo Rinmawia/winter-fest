@@ -8,7 +8,7 @@ import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.t
 import { autoLevel } from './crash.ts'
 import { GFX, type Quality, type Level } from './gfx.ts'
 
-export interface ChatLine { key: number; id: string; name: string; text: string; near?: boolean; to?: string; toName?: string; system?: boolean; tone?: AnnounceKind }
+export interface ChatLine { key: number; id: string; name: string; text: string; near?: boolean; system?: boolean; tone?: AnnounceKind }
 export type Modal =
   | { k: 'player'; id: string }
   | { k: 'stall'; n: number }
@@ -126,7 +126,7 @@ interface State {
   /** Players lying passed out, who can be saved. */
   passedOut: Record<string, true>
   unreadDm: number
-  /** Whom Messages should open with. */
+  /** Whom Messages should open with, by their tag. See openDm in dm.ts. */
   dmWith: string | null
   chatOpen: boolean
   /** Whether floating chat lines are visible on phones and tablets. */

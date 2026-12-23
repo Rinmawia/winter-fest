@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { MAX_PLACES, bearing, guide, hasPassenger, isPassenger, same, savePlaces, startWay, stopWay, working } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
+import { openDmWith } from '../lib/dm.ts'
 import { inMatch } from '../lib/actions.ts'
 import { cam, me } from '../lib/runtime.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
@@ -271,7 +272,7 @@ function Actions({ job, off }: { job: MyJob; off: string | null }) {
   useEffect(() => setSure(false), [job.stage])
   return (
     <div className="job-acts">
-      {job.other?.id && <button className="btn" onClick={() => set({ dmWith: job.other!.id, phone: 'messages' })}><Icon n="chat" size={18} />Message</button>}
+      {job.other?.id && <button className="btn" onClick={() => openDmWith(job.other!.id)}><Icon n="chat" size={18} />Message</button>}
       {off && <button className={sure ? 'btn danger' : 'btn'} onClick={() => { if (!sure) return setSure(true); send({ t: 'jobOff' }); setSure(false) }}>{sure ? 'Tap again to confirm' : off}</button>}
     </div>
   )

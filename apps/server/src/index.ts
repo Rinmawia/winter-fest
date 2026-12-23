@@ -17,6 +17,7 @@ import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
 import { Crews } from './crews.ts'
+import { Dms } from './dms.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
@@ -87,6 +88,7 @@ export interface Player extends PlayerInfo {
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
+  dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
   chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
@@ -197,6 +199,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   biz = new Biz(this)
   /** Riders, food orders and scooter rides: jobs.ts. */
   jobs = new Jobs(this)
+  /** Private chats: dms.ts. */
+  dms = new Dms(this)
 
   onStart() {
     const sql = this.ctx.storage.sql
@@ -238,6 +242,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
     Biz.tables(sql)
     Jobs.tables(sql)
+    Dms.tables(sql)
+    this.ctx.waitUntil(this.tagPeople())
     this.jobs.start()
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
@@ -713,7 +719,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (m.t === 'biz' && (m.do === 'visit' || m.do === 'view' || m.do === 'like')) { if (!this.allow(me, 'bizPing')) return }
     // A burst after a hiccup is nothing to scold about: the hits are sent again
     else if (m.t === 'inv') { if (!this.allow(me, 'inv')) return }
-    else if (!this.allow(me, m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
+    // Reading and typing go by themselves, so they are dropped quietly too
+    else if (m.t === 'dmType' || m.t === 'dmRead' || m.t === 'dmImg') { if (!this.allow(me, m.t)) return }
+    else if (m.t === 'dm' && !this.allow(me, 'dm')) {
+      this.sendTo(me.id, { t: 'dmNo', k: String(m.k ?? '') })
+      return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
+    }
+    else if (m.t !== 'dm' && !this.allow(me, m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
     me.active = Date.now()
     me.afkWarned = false
     switch (m.t) {
@@ -776,30 +788,28 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'chat': {
         const text = cleanAndCensor(m.text, CHAT_MAX)
         if (!text || this.hushed(me)) return
-        if (m.to === undefined) {
-          if (!this.kv('chatOff')) this.breakHush(me)
-          if (this.kv('chatOff')) return this.sendTo(me.id, { t: 'notice', text: 'Public chat is paused right now.' })
-          // One global chat. When the whole ground is talking at once, a line only reaches people nearby.
-          const near: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, near: true }
-          if (this.players.size <= SMALL_CROWD) return this.all({ t: 'chat', id: me.id, name: me.name, text })
-          const now = Date.now()
-          const w = this.worldChat
-          w.n = Math.min(WORLD_CHAT[0], w.n + ((now - w.at) / 1000) * WORLD_CHAT[1])
-          w.at = now
-          if (w.n < 1 || !this.allow(me, 'world')) return this.near(me, near)
-          w.n--
-          return this.all({ t: 'chat', id: me.id, name: me.name, text })
-        }
-        const to = this.players.get(String(m.to))
-        if (!to) return this.sendTo(me.id, { t: 'notice', text: 'That player has left.' })
-        const out: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, to: to.id, toName: to.name }
-        this.sendTo(to.id, out)
-        if (to.id !== me.id) this.sendTo(me.id, out)
-        if (to.bot) setTimeout(() => {
-          if (this.players.get(to.id) === to && this.players.get(me.id) === me) this.sendTo(me.id, { t: 'chat', id: to.id, name: to.name, text: 'hey! come find me by the stage', to: me.id, toName: me.name })
-        }, 1200)
-        return
+        if (!this.kv('chatOff')) this.breakHush(me)
+        if (this.kv('chatOff')) return this.sendTo(me.id, { t: 'notice', text: 'Public chat is paused right now.' })
+        // One global chat. When the whole ground is talking at once, a line only reaches people nearby.
+        const near: ServerMsg = { t: 'chat', id: me.id, name: me.name, text, near: true }
+        if (this.players.size <= SMALL_CROWD) return this.all({ t: 'chat', id: me.id, name: me.name, text })
+        const now = Date.now()
+        const w = this.worldChat
+        w.n = Math.min(WORLD_CHAT[0], w.n + ((now - w.at) / 1000) * WORLD_CHAT[1])
+        w.at = now
+        if (w.n < 1 || !this.allow(me, 'world')) return this.near(me, near)
+        w.n--
+        return this.all({ t: 'chat', id: me.id, name: me.name, text })
       }
+      case 'dm':
+      case 'dmGet':
+      case 'dmImg':
+      case 'dmRead':
+      case 'dmReact':
+      case 'dmUnsend':
+      case 'dmType':
+      case 'dmChat':
+        return this.dms.onMessage(me, m)
       case 'ask': {
         const to = this.players.get(String(m.to))
         if (!to || to.id === me.id || !LINK_KINDS.includes(m.kind)) return
@@ -1191,9 +1201,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sendTo(from.id, { t: 'notice', text: has ? `${me.name} already has a ${ITEMS[offer.item].name.toLowerCase()}.` : `${me.name} said no thanks.` })
   }
   /** True, with a notice, when a moderator has muted this player. */
-  hushed(me: Player) {
+  hushed(me: Pick<Player, 'id'> & { muted?: boolean }) {
     if (me.muted) this.sendTo(me.id, { t: 'notice', text: 'A moderator has muted you, so others cannot see what you post.' })
-    return me.muted
+    return me.muted === true
   }
   /** The admin's pinned chat message, kept until an admin takes it down. */
   pinned(): Pinned | null {
@@ -1481,6 +1491,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
       rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),
+      dms: this.dms.chats(uid),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.jobs.came(uid)
@@ -2088,7 +2099,18 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sql`INSERT INTO people (uid, name, look, items, seen) VALUES (${p.uid}, ${p.name}, ${JSON.stringify(p.look)}, ${JSON.stringify(items ?? STARTER_ITEMS)}, ${now})
       ON CONFLICT (uid) DO UPDATE SET name = excluded.name, look = excluded.look, seen = excluded.seen`
     if (items) this.sql`UPDATE people SET items = ${JSON.stringify(items)} WHERE uid = ${p.uid}`
-    this.sql`UPDATE people SET status = ${p.status} WHERE uid = ${p.uid}`
+    this.sql`UPDATE people SET status = ${p.status}, tag = ${p.tag} WHERE uid = ${p.uid}`
+  }
+  /** People from before tags were kept get theirs, so a contact who is away can be written to. */
+  async tagPeople() {
+    for (;;) {
+      const some = this.sql<{ uid: string }>`SELECT uid FROM people WHERE tag IS NULL LIMIT 200`
+      if (!some.length) return
+      for (const { uid } of some) {
+        const tag = (await hash(`tag:${uid}`)).slice(0, 12)
+        this.sql`UPDATE people SET tag = ${tag} WHERE uid = ${uid}`
+      }
+    }
   }
   owned = (uid: string) => this.sql<{ item: string }>`SELECT item FROM owned WHERE uid = ${uid}`.map((r) => r.item).filter((k) => priceOf(k) !== undefined || petOf(k) !== undefined)
   has = (uid: string, item: ItemId) => !ITEM_PRICE[item] || this.owned(uid).includes(item)

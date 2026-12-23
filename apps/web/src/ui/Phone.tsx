@@ -1,15 +1,14 @@
 import { STATUS_MAX, ZONE_NAMES } from '@winter-fest/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { myEmotes, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster, setStageVolume } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
+import { block, tagOf } from '../lib/dm.ts'
 import { send } from '../lib/net.ts'
-import { usePeople } from './people.tsx'
 import { autoLevel } from '../lib/crash.ts'
 import { GFX, LEVELS, type Level } from '../lib/gfx.ts'
 import { type PhoneApp, UI_SIZES, type UiSize, get, set, setPopups, useStore } from '../lib/store.ts'
-import { ChatBox, ChatLineView } from './Chat.tsx'
-import { Face } from './Face.tsx'
+import { Messages } from './Messages.tsx'
 import { InventoryApp } from './Inventory.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { Camera, Snaps } from './Snap.tsx'
@@ -40,7 +39,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages Bar={Bar} /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -154,40 +153,6 @@ function Wallpaper() {
 function Bar({ title, children, back }: { title: string; children?: React.ReactNode; back?: () => void }) {
   return <header className="phone-bar"><button aria-label="Back" onClick={back ?? (() => go('home'))}><Icon n="back" /></button><h2>{title}</h2>{children}</header>
 }
-function Messages() {
-  // A reply to a snap opens the conversation with whoever wrote it
-  const [to, setTo] = useState<string | null>(get().dmWith)
-  const name = useStore((s) => (to ? s.players[to]?.name : undefined))
-  const { list, search } = usePeople()
-  const lines = useStore((s) => s.lines)
-  const end = useRef<HTMLLIElement>(null)
-  useEffect(() => { set({ unreadDm: 0, dmWith: null }) }, [])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [lines, to])
-  const dms = lines.filter((l) => l.to)
-  if (to) {
-    const thread = dms.filter((l) => l.id === to || l.to === to)
-    return (
-      <>
-        <header className="phone-bar"><button aria-label="Back" onClick={() => setTo(null)}><Icon n="back" /></button><h2>{name ?? 'Left the fest'}</h2></header>
-        <ul className="rows thread">{!thread.length && <li className="empty">Only the two of you can read this.</li>}{thread.map((l) => <ChatLineView key={l.key} l={l} />)}<li ref={end} /></ul>
-        {name !== undefined && <ChatBox to={to} onSent={() => {}} />}
-      </>
-    )
-  }
-  return (
-    <>
-      <Bar title="Messages" />
-      {search}
-      <ul className="rows">
-        {!list.length && <li className="empty">{search ? 'Nobody here has that name.' : 'Nobody else is here yet.'}</li>}
-        {list.map((p) => {
-          const last = dms.findLast((l) => l.id === p.id || l.to === p.id)
-          return <li key={p.id}><button onClick={() => setTo(p.id)}><Face name={p.name} look={p.look} size={44} /><span><b>{p.name}</b><small>{last?.text ?? 'Start a private chat'}</small></span></button></li>
-        })}
-      </ul>
-    </>
-  )
-}
 function Poses() {
   const strike = (run: () => void) => () => { go(null); run() }
   return (
@@ -274,7 +239,7 @@ function Settings() {
         <button className="btn" onClick={() => set({ modal: { k: 'account' }, phone: null })}><Icon n="user" size={18} />{login ? 'Your account' : 'Create ID or sign in'}</button>
         {/* Only on a device that has signed in to Admin once (the /admin page sets this) */}
         {loadLocal('admin', false) && <button className="btn" onClick={() => go('admin')}>Admin</button>}
-        {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => set({ blocked: blocked.filter((b) => b !== id) })}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
+        {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => { const p = players[id]; if (p) block(tagOf(p), false, p.name); else set({ blocked: blocked.filter((b) => b !== id) }) }}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
       </div>
     </>
   )

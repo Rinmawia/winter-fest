@@ -11,12 +11,10 @@ const hue = (id: string) => HUES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0
 
 /** `pinnable` lists let admins pin a line for everyone. */
 export function ChatLineView({ l, pinnable }: { l: ChatLine; pinnable?: boolean }) {
-  const myId = useStore((s) => s.myId)
   const admin = useAdminWaiting((s) => s !== null)
-  const pin = pinnable && admin && !l.to && <button className="pin-it" aria-label="Pin for everyone" title="Pin for everyone" onClick={() => send({ t: 'pin', text: l.text, name: l.system ? '' : l.name })}><Icon n="pin" size={14} /></button>
+  const pin = pinnable && admin && <button className="pin-it" aria-label="Pin for everyone" title="Pin for everyone" onClick={() => send({ t: 'pin', text: l.text, name: l.system ? '' : l.name })}><Icon n="pin" size={14} /></button>
   if (l.system) return <li className={l.tone ? `sys tone tone-${l.tone}` : 'sys'}>{l.text}{pin}</li>
-  const mine = l.id === myId
-  return <li className={l.to ? 'dm' : undefined}><b style={{ color: hue(l.id) }}>{mine && l.to ? 'You' : l.name}</b> {l.text}{pin}</li>
+  return <li><b style={{ color: hue(l.id) }}>{l.name}</b> {l.text}{pin}</li>
 }
 
 /** The message an admin pinned, on top of the chat for everyone. Admins can take it down from the open chat. */
@@ -33,19 +31,18 @@ function PinBar({ peek }: { peek?: boolean }) {
   )
 }
 
-/** One box for the global chat, or for a private chat inside the Messages app when `to` is given. */
-export function ChatBox({ to, onSent, id, autoFocus }: { to: string | null; onSent?: () => void; id?: string; autoFocus?: boolean }) {
+/** The box for the global chat. Private chats have their own, in Messages.tsx. */
+export function ChatBox({ onSent, id, autoFocus }: { onSent?: () => void; id?: string; autoFocus?: boolean }) {
   const [text, setText] = useState('')
-  const name = useStore((s) => (to ? s.players[to]?.name : null))
-  const label = to ? `Message ${name ?? 'them'}` : 'Say something'
+  const label = 'Say something'
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const t = text.trim()
     if (!t) return (document.activeElement as HTMLElement)?.blur()
     // Admins: "/pin message" pins it for everyone, "/unpin" takes it down
-    const cmd = !to && useAdminWaiting.getState() && t.match(/^\/(pin|unpin)\b\s*([\s\S]*)$/i)
+    const cmd = useAdminWaiting.getState() && t.match(/^\/(pin|unpin)\b\s*([\s\S]*)$/i)
     if (cmd) send({ t: 'pin', text: cmd[1].toLowerCase() === 'unpin' ? null : cmd[2].trim() || null })
-    else send(to ? { t: 'chat', text: t, to } : { t: 'chat', text: t })
+    else send({ t: 'chat', text: t })
     setText('')
     onSent?.()
   }
@@ -62,7 +59,7 @@ export function ChatBox({ to, onSent, id, autoFocus }: { to: string | null; onSe
 function useGlobal() {
   const lines = useStore((s) => s.lines)
   const blocked = useStore((s) => s.blocked)
-  return lines.filter((l) => !l.to && !blocked.includes(l.id))
+  return lines.filter((l) => !blocked.includes(l.id))
 }
 
 /** `open` keeps the list and its box up whatever the chat button says, as over the drone's view. */
@@ -93,7 +90,7 @@ export function Chat({ open: always }: { open?: boolean } = {}) {
       <ul ref={list} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30 }}>
         {shown.length ? shown.map((l) => <ChatLineView key={l.key} l={l} pinnable />) : <li className="sys">Say hi to everyone at the fest. Private chats are in the Messages app on your phone.</li>}
       </ul>
-      <ChatBox to={null} id="chat-input" onSent={() => (document.activeElement as HTMLElement)?.blur()} />
+      <ChatBox id="chat-input" onSent={() => (document.activeElement as HTMLElement)?.blur()} />
     </section>
   )
 }
@@ -111,7 +108,7 @@ export function TouchChat() {
         <PinBar />
         <ul ref={list}>{shown.length ? shown.slice(-40).map((l) => <ChatLineView key={l.key} l={l} pinnable />) : <li className="sys">Say hi to everyone at the fest.</li>}</ul>
         <div className="touch-chat-bar">
-          <ChatBox to={null} id="chat-input" autoFocus />
+          <ChatBox id="chat-input" autoFocus />
           <button className="icon-btn" aria-label="Close chat" onClick={() => set({ typing: false })}><Icon n="close" size={18} /></button>
         </div>
       </section>
