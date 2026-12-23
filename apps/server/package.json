@@ -11,6 +11,7 @@
     "load": "node --experimental-strip-types --no-warnings scripts/load.ts",
     "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
     "test:accounts": "node --experimental-strip-types --no-warnings scripts/account-test.ts",
+    "test:topups": "node --experimental-strip-types --no-warnings scripts/topup-test.ts",
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"

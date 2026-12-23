@@ -17,7 +17,8 @@ interface Overview {
   snaps: { id: number; name: string; caption: string; ts: number }[]
   wall?: { id: number; name: string; ts: number }[]
   supers: (Row & { tier: string; status: string })[]
-  topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string }[]
+  /** `twin` is one of the same size approved for this player meanwhile. Missing from a server older than it. */
+  topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string; twin?: string | null }[]
   biz?: {
     requests: Fee[]
     ads: { id: number; tier: string; text: string; from: number; until: number; shows?: number; stall: number | null }[]
@@ -208,8 +209,8 @@ function Coins({ o, act, find }: { o: Overview; act: Act; find: (q: string) => P
         <p className="small">Match the code in the WhatsApp message and the amount in your bank app, then approve. Approve only once you can see the money.</p>
         {!o.topups.length && <p className="small">None waiting.</p>}
         <ul className="list">{o.topups.map((t) => (
-          <li key={t.id}><div><b>{t.id}, {rupees(t.paise)}</b><small>{t.coins} coins for {t.name ?? 'a player'}, {t.email ?? `wallet ${t.wallet}`}</small><small>{when(t.ts)}</small></div>
-            <div className="acts"><Sure label={`Approve ${t.coins} coins`} ask="Money is in. Add coins" onClick={() => act({ action: 'topup', id: t.id, on: true }, `${t.coins} coins added for ${t.name ?? t.wallet}.`)} /><Sure label="Refuse" ask="Tap to refuse" onClick={() => act({ action: 'topup', id: t.id, on: false }, 'Top-up refused.')} /></div></li>
+          <li key={t.id}><div><b>{t.id}, {rupees(t.paise)}</b><small>{t.coins} coins for {t.name ?? 'a player'}, {t.email ?? `wallet ${t.wallet}`}</small><small>{when(t.ts)}</small>{t.twin && <small><b>Probably a duplicate.</b> {t.twin}, for the same amount, was approved after this was sent. Refuse this one unless they paid twice.</small>}</div>
+            <div className="acts"><Sure label={`Approve ${t.coins} coins`} ask={t.twin ? 'They paid twice. Add coins' : 'Money is in. Add coins'} onClick={() => act({ action: 'topup', id: t.id, on: true }, `${t.coins} coins added for ${t.name ?? t.wallet}.`)} /><Sure label="Refuse" ask="Tap to refuse" onClick={() => act({ action: 'topup', id: t.id, on: false }, 'Top-up refused.')} /></div></li>
         ))}</ul>
       </section>
       {o.biz?.api && <ApiIce a={o.biz.api} />}

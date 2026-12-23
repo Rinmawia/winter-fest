@@ -2146,7 +2146,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const tell = (text: string) => this.sendTo(me.id, { t: 'notice', text })
     if (!pack || !this.payTo) return tell('Top-ups are closed right now.')
     if (!me.account) return tell('Sign up first, so your coins are safe.')
-    if (this.sql`SELECT id FROM topups WHERE uid = ${me.uid} AND status = 'waiting'`.length >= TOPUPS_OPEN) return tell('You already have top-ups waiting. Send the screenshots for those first.')
+    const open = this.sql<{ coins: number }>`SELECT coins FROM topups WHERE uid = ${me.uid} AND status = 'waiting'`
+    // Tapping Pay twice is still one payment, and a second code for it could be approved, and credited, as well
+    if (open.some((t) => t.coins === pack.coins)) {
+      tell('You already have this top-up waiting. Pay it with the same code. Once it is approved you can buy another.')
+      return this.sendTopups(me.uid)
+    }
+    if (open.length >= TOPUPS_OPEN) return tell('You already have top-ups waiting. Send the screenshots for those first.')
     const id = `WF${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => CODE[b % CODE.length]).join('')}`
     this.sql`INSERT INTO topups (id, uid, coins, paise, status, ts) VALUES (${id}, ${me.uid}, ${pack.coins}, ${paiseFor(pack.coins)}, 'waiting', ${Date.now()})`
     this.sendTopups(me.uid)
@@ -2325,7 +2331,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       wall: this.wall(),
       supers: this.sql`SELECT id, name, text, tier, status, ts FROM supers ORDER BY id DESC LIMIT 50`,
       biz: this.biz.overview(),
-      topups: this.sql<{ id: string; uid: string; coins: number; paise: number; ts: number; name: string | null; email: string | null }>`SELECT t.id, t.uid, t.coins, t.paise, t.ts, p.name, a.email FROM topups t LEFT JOIN people p ON p.uid = t.uid LEFT JOIN accounts a ON a.uid = t.uid WHERE t.status = 'waiting' ORDER BY t.ts LIMIT 100`.map(({ uid, ...t }) => ({ ...t, wallet: walletId(uid) })),
+      // `twin`: the same player's top-up of the same size, approved while this one was waiting, so most likely the same payment
+      topups: this.sql<{ id: string; uid: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; twin: string | null }>`SELECT t.id, t.uid, t.coins, t.paise, t.ts, p.name, a.email, (SELECT d.id FROM topups d JOIN ledger l ON l.kind = 'buy' AND l.ref = d.id WHERE d.uid = t.uid AND d.coins = t.coins AND l.ts > t.ts ORDER BY l.ts DESC LIMIT 1) AS twin FROM topups t LEFT JOIN people p ON p.uid = t.uid LEFT JOIN accounts a ON a.uid = t.uid WHERE t.status = 'waiting' ORDER BY t.ts LIMIT 100`.map(({ uid, ...t }) => ({ ...t, wallet: walletId(uid) })),
     }
   }
 

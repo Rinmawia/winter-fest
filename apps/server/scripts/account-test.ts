@@ -119,7 +119,7 @@ assert.equal((await again.wait('coins')).coins, 1050)
 again.send({ t: 'unlock', item: 'gelScatter' })
 again.send({ t: 'unlock', item: 'gelScatter' })
 assert.deepEqual((await again.wait('owned')).items, ['gelScatter'])
-assert.equal((await again.wait('coins')).coins, 650)
+assert.equal((await again.wait('coins')).coins, 450)
 again.send({ t: 'hold', item: 'gelScatter', phone: 0 })
 assert.equal((await thief.wait('hold')).item, 'gelScatter')
 again.send({ t: 'give', to: thief.id, item: 'gelScatter' })
@@ -135,10 +135,10 @@ const list = await admin<{ topups: { id: string; email: string; wallet: string }
 assert.deepEqual([list.topups[0].id, list.topups[0].email, list.topups[0].wallet], [waiting[0].id, 'ada@example.com', again.welcome.wallet])
 assert.deepEqual(await Promise.all([1, 2].map(async () => (await admin<{ ok: boolean }>('', { action: 'topup', id: waiting[0].id, on: true })).ok)), [true, false])
 const paid = await again.wait('coins')
-assert.deepEqual([paid.coins, paid.added, paid.why], [950, 300, 'buy'])
+assert.deepEqual([paid.coins, paid.added, paid.why], [750, 300, 'buy'])
 ok('a UPI top-up waits for an admin and is credited once')
 
-for (const pack of ['c100', 'c100', 'c100', 'c100'] as const) again.send({ t: 'topup', pack })
+for (const pack of ['c100', 'c300', 'c500', 'c1000'] as const) again.send({ t: 'topup', pack })
 await wait(400)
 const open = (await admin<{ topups: { id: string }[] }>()).topups
 assert.equal(open.length, 3)
@@ -156,7 +156,7 @@ for (const q of ['ADA@exam', 'ada b', again.welcome.wallet]) {
 assert.equal((await admin<Found>('?people=%25')).people.length, 0)
 guest.close()
 await wait(300)
-assert.equal((await admin<{ ok: boolean; coins: number }>('', { action: 'coins', id: again.welcome.wallet, amount: 25 })).coins, 975)
+assert.equal((await admin<{ ok: boolean; coins: number }>('', { action: 'coins', id: again.welcome.wallet, amount: 25 })).coins, 775)
 ok('admins find people by email, name or wallet and can give coins while they are away')
 
 down = true

@@ -38,6 +38,9 @@ export function Coins() {
   const go = () => {
     if (guest) return set({ modal: { k: 'account', why: 'Create an ID before you top up, so your coins and items are safe. It comes with 100 free coins.' } })
     if (shop !== 'upi') return buy(pack)
+    // One of this size is already waiting: show its code again, so one payment never gets two
+    const same = topups.find((t) => t.status === 'waiting' && t.coins === COIN_PACKS.find((p) => p.id === pack)!.coins)
+    if (same) return setPaying(same.id)
     const had = new Set(topups.map((t) => t.id))
     send({ t: 'topup', pack })
     // The new one opens as soon as it is there
