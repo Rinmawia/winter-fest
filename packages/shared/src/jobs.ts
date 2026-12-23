@@ -35,6 +35,35 @@ export interface ToRate { id: number; kind: JobKind; name: string }
 export interface RiderCard { signed: boolean; duty: boolean; done: number; earned: number; tips: number; rating: Rating; today: number }
 export const NO_CARD: RiderCard = { signed: false, duty: false, done: 0, earned: 0, tips: 0, rating: { avg: 0, n: 0 }, today: 0 }
 
+/** What the Admin sees of Hnaruak: GET ?riders=<search>&days=&sort= on the game server. */
+export const RIDER_SORTS = { trips: 'Most trips', earned: 'Most earned', low: 'Lowest rating', quits: 'Gave up most', new: 'Newest' } as const
+export type RiderSort = keyof typeof RIDER_SORTS
+export interface AdminRider {
+  wallet: string; name: string; email: string | null; here: boolean; duty: boolean; signed: boolean; barred: boolean
+  since: number; last: number | null
+  /** Since they signed up. `quits` counts trips they gave back or did not make in time. */
+  done: number; earned: number; tips: number; rating: Rating; quits: number
+  /** In the days asked for. */
+  trips: number; pay: number
+}
+export interface AdminTrip { id: number; kind: JobKind; what: string; customer: string; rider: string | null; fare: number; stage: JobStage; ts: number }
+export interface RidersReport {
+  days: number
+  now: { duty: number; signed: number; trips: AdminTrip[] }
+  /** `nobody` found no rider in time, `off` were called off or cut short. `wait` is the average time to find a rider in ms, 0 when unknown. */
+  sum: { asked: number; food: number; ride: number; nobody: number; off: number; fares: number; tips: number; metres: number; wait: number; workers: number; rating: Rating }
+  /** One entry for each day, oldest first, days without trips included. */
+  daily: { day: number; food: number; ride: number; coins: number }[]
+  /** Requests by hour of the day in India. */
+  hours: number[]
+  riders: AdminRider[]
+  found: number
+  /** The same customer and rider again and again, which can be friends passing coins. */
+  pairs: { rider: string; customer: string; n: number; coins: number }[]
+}
+/** One rider's newest trips: GET ?rider=<wallet>. */
+export interface RiderTrip { id: number; kind: JobKind; what: string; customer: string; fare: number; tip: number; stars: number; metres: number; ts: number }
+
 export const JOBS = {
   /** A fare is this much, and a coin more for every `per` metres of the way there. */
   base: 5, per: 10,

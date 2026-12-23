@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
 import { Shows } from './Shows.tsx'
+import { Riders } from './Riders.tsx'
 import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.ts'
 
 interface Row { id: number; name: string; text: string; ts: number }
@@ -68,7 +69,7 @@ function KeyForm({ use }: { use: (k: string) => void }) {
   )
 }
 
-const TABS = ['Coins', 'Tools', 'Players', 'Posts', 'Shops', 'Fest'] as const
+const TABS = ['Coins', 'Tools', 'Players', 'Riders', 'Posts', 'Shops', 'Fest'] as const
 function Panel({ token, out, reviews }: { token: string; out: () => void; reviews: boolean }) {
   const [o, setO] = useState<Overview | 'denied' | null>(null)
   const [offline, setOffline] = useState(false)
@@ -111,7 +112,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
       <Tabs all={TABS} tab={tab} pick={setTab} />
       {note}
       <fieldset disabled={busy} className="bare">
-        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : tab === 'Fest' ? <Fest o={o} act={act} /> : <Businesses o={o} action={action} reviews={reviews} />}
+        {tab === 'Coins' ? <Coins o={o} act={act} find={async (w) => { const r = await call(`?people=${encodeURIComponent(w)}`); if (!r.ok) throw new Error('The server refused that.'); return (await r.json() as { people: Person[] }).people }} /> : tab === 'Tools' ? <Tools o={o} act={act} /> : tab === 'Players' ? <Players o={o} act={act} q={q} setQ={setQ} /> : tab === 'Riders' ? <Riders call={call} action={action} /> : tab === 'Posts' ? <Posts o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} /> : tab === 'Fest' ? <Fest o={o} act={act} /> : <Businesses o={o} action={action} reviews={reviews} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>

@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -2411,6 +2411,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const snap = url.searchParams.get('snap')
       const people = url.searchParams.get('people')?.trim()
       if (people) return Response.json({ people: this.search(people) })
+      const riders = url.searchParams.get('riders')
+      if (riders !== null) return Response.json(this.jobs.report(riders.trim(), Math.max(1, Math.min(60, Math.floor(Number(url.searchParams.get('days'))) || 7)), (url.searchParams.get('sort') ?? 'trips') as RiderSort))
+      const rider = url.searchParams.get('rider')
+      if (rider !== null) return Response.json({ trips: this.jobs.tripsOf(this.jobs.find(rider) ?? '') })
       // Private snaps stay private, from admins too
       if (snap) return Response.json({ img: this.sql<{ img: string }>`SELECT img FROM snaps WHERE id = ${Number(snap) || 0} AND aud = 'all'`[0]?.img ?? null })
       const hung = url.searchParams.get('wall')
@@ -2444,6 +2448,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.book(uid, n, 'admin', crypto.randomUUID())
         return Response.json({ ok: true, coins: this.coins(uid) })
       }
+      case 'riderBar': {
+        const uid = this.jobs.find(String(body.id ?? ''))
+        return uid && this.jobs.bar(uid, body.on === true) ? done : no('that is not a rider')
+      }
+      case 'jobCancel':
+        return this.jobs.cancel(id) ? done : no('that trip is already over')
+      case 'unrate':
+        return this.jobs.unrate(id) ? done : no('that trip has no stars')
       case 'topup':
         // on: true once the money has arrived
         if (!this.closeTopup(String(body.id ?? ''), body.on === true)) return no('that top-up is already settled')

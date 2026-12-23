@@ -1,6 +1,6 @@
 /** Rider jobs: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. SLOW=1 also waits for the timeouts. */
 import assert from 'node:assert/strict'
-import { JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
+import { type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -130,7 +130,6 @@ for (let i = 0; i < 6; i++) {
   await wait(3200)
   c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'chaw', n: 1 }] })
   const j = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + i)).job!
-  coins -= j.paid
   r1.send({ t: 'jobTake', id: j.id })
   await r1.wait('job', (m) => m.job?.id === j.id)
   r1.move([48, 0, 45.2, 0, 0])
@@ -139,13 +138,59 @@ for (let i = 0; i < 6; i++) {
   await r1.wait('jobDone', (m) => m.id === j.id, 6000)
   assert.equal((await r1.wait('coins', (m) => m.why === 'fare', 200)).added, j.fare)
 }
+coins = c.log.filter((m) => m.t === 'coins').at(-1)!.coins
 ok('six more trips for the same customer all pay at once')
 c.move([20, 0, 50, 0, 0])
 await wait(300)
 
+// The Admin's page
+const report = async (q = 'riders=') => (await fetch(`http://${HOST}/parties/festival/main?${q}`, { headers: { authorization: 'Bearer dev' } })).json() as Promise<any>
+const all = await report('riders=&days=7&sort=trips') as RidersReport
+assert.deepEqual([all.sum.food, all.sum.ride, all.sum.off, all.sum.nobody, all.sum.tips, all.sum.workers, all.sum.rating], [7, 1, 1, 0, 10, 1, { avg: 3.5, n: 2 }])
+assert.deepEqual([all.daily.length, all.daily[6].food, all.daily[6].ride, all.hours.reduce((a, b) => a + b), all.sum.asked], [7, 7, 1, 9, 9])
+assert.deepEqual(all.pairs.map((x) => [x.rider, x.customer, x.n]), [['Rider1', 'Cust', 8]])
+const row = all.riders[0]
+assert.deepEqual([row.name, row.trips, row.done, row.quits, row.here, row.duty, row.pay], ['Rider1', 8, 8, 0, true, true, row.earned])
+assert.equal(all.riders.find((x) => x.name === 'Rider2')?.quits, 1)
+assert.ok(all.sum.wait > 0 && all.sum.wait < 20_000)
+assert.deepEqual((await report('riders=rider2')).riders.map((x: { name: string }) => x.name), ['Rider2'])
+assert.equal((await report('riders=%25')).found, 0)
+assert.equal((await fetch(`http://${HOST}/parties/festival/main?riders=`)).status, 401)
+ok('admins see trips, coins, ratings, busy hours and every rider')
+const theirs = (await report(`rider=${row.wallet}`)).trips as RiderTrip[]
+assert.equal(theirs.length, 8)
+const low = theirs.find((x) => x.stars === 2)!
+r1.log = []
+assert.equal((await admin({ action: 'unrate', id: low.id }) as { ok: boolean }).ok, true)
+assert.deepEqual((await r1.wait('rider')).card.rating, { avg: 5, n: 1 })
+assert.equal((await admin({ action: 'unrate', id: low.id }) as { ok: boolean }).ok, false)
+await wait(3000)
+c.send({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })
+const stop = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + 6)).job!
+r1.send({ t: 'jobTake', id: stop.id })
+await r1.wait('job', (m) => m.job?.id === stop.id)
+r1.log = []
+await admin({ action: 'riderBar', id: row.wallet, on: true })
+assert.equal((await r1.wait('rider')).card.signed, false)
+await r1.wait('job', (m) => m.job === null)
+await c.wait('jobNews', (m) => /cannot finish/.test(m.text))
+r1.send({ t: 'jobTake', id: stop.id })
+await r1.wait('notice', (m) => /Sign up/.test(m.text))
+r1.send({ t: 'jobSign', on: true })
+await r1.wait('notice', (m) => /not taking you back/.test(m.text))
+const busy = await report() as RidersReport
+assert.deepEqual(busy.now.trips.map((x) => [x.id, x.stage, x.rider]), [[stop.id, 'open', null]])
+c.log = []
+await admin({ action: 'jobCancel', id: stop.id })
+assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
+await admin({ action: 'riderBar', id: row.wallet, on: false })
+await r1.wait('rider', (m) => m.card.signed)
+ok('admins can take stars back, pause a rider in the middle of a trip, and call a trip off')
+await wait(3000)
+
 // Losing the connection
 c.send({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })
-const lost = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + 6)).job!
+const lost = (await c.wait('job', (m) => (m.job?.id ?? 0) > stop.id)).job!
 r1.send({ t: 'jobTake', id: lost.id })
 await c.wait('job', (m) => m.job?.id === lost.id && m.job.stage === 'pickup')
 r1.ws.close()

@@ -64,3 +64,14 @@
 .work .sponsor-try { display: grid; justify-items: center; align-content: center; gap: 8px; aspect-ratio: 8 / 3; padding: 10px; border: 3px solid #ffd166; background: #fff; color: #1d2230; text-align: center; overflow: hidden; }
 .work .sponsor-try.dark { background: #10141f; color: #fff; } .work .sponsor-try small { color: inherit; font-weight: 700; }
 .work .sponsor-try img { max-width: 86%; height: 84px; object-fit: contain; } .work .sponsor-try b { font-size: 26px; overflow-wrap: anywhere; }
+/* Riders: numbers and bars. Food and requests are blue, rides orange, told apart by color-blind people too */
+.work .seg.three { grid-template-columns: repeat(3, 1fr); } .work .list em.off-duty { background: #f6f5f526; }
+.work .list .trips { width: 100%; padding: 4px 0 4px 14px; border-left: 2px solid #f6f5f52e; } .work .trips .btn { padding: 8px 12px; min-height: 44px; }
+.work .legend { display: flex; gap: 16px; font-size: 14px; color: var(--dim); } .work .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; }
+.work .s0 { background: #3987e5; } .work .s1 { background: #d95926; }
+.work .bars { margin: 0; display: grid; gap: 8px; min-width: 0; } .work .bars figcaption { font-size: 14px; min-height: 20px; }
+.work .bars > div { display: flex; } .work .bars button { flex: 1; min-width: 0; padding: 0 1px; }
+.work .bars span { display: flex; flex-direction: column-reverse; gap: 2px; height: 120px; max-width: 24px; margin: 0 auto; } .work .bars span i { min-height: 2px; flex: 0 1 auto; } .work .bars span i:last-child { border-radius: 4px 4px 0 0; }
+.work .bars .at span { background: #f6f5f51f; border-radius: 4px 4px 0 0; }
+.work .bars small { display: block; height: 20px; border-top: 1px solid #f6f5f52e; font-size: 12px; line-height: 20px; white-space: nowrap; direction: ltr; } .work .bars button:last-child small { direction: rtl; }
+.work table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; } .work th { color: var(--dim); font-weight: 500; } .work th, .work td { padding: 5px 0; text-align: right; } .work th:first-child, .work td:first-child { text-align: left; }
