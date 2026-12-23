@@ -122,6 +122,18 @@ assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
 await r1.wait('job', (m) => m.job === null)
 ok('calling it off before the pick up gives every coin back')
 
+// Any spot on the map
+c.send({ t: 'jobAsk', kind: 'ride', to: 'at:0,-90' })
+c.send({ t: 'jobAsk', kind: 'ride', to: 'at:44.5,60.5' })
+const spot = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id)).job!
+assert.deepEqual([spot.to.x, spot.to.z, spot.id], [44.5, 60.5, off.id + 1])
+assert.ok(spot.to.name)
+c.log = []
+c.send({ t: 'jobOff' })
+await c.wait('coins', (m) => m.why === 'jobBack')
+ok('a ride can go to any spot on the map, but not into the arena')
+
+
 // As many trips as they like, for the same customer too, each paid the moment it ends
 c.move([40, 0, 49, 0, 0])
 await wait(300)
@@ -129,7 +141,7 @@ for (let i = 0; i < 6; i++) {
   // Asking again and again is slowed down, riding is not
   await wait(3200)
   c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'chaw', n: 1 }] })
-  const j = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + i)).job!
+  const j = (await c.wait('job', (m) => (m.job?.id ?? 0) > spot.id + i)).job!
   r1.send({ t: 'jobTake', id: j.id })
   await r1.wait('job', (m) => m.job?.id === j.id)
   r1.move([48, 0, 45.2, 0, 0])
@@ -146,8 +158,8 @@ await wait(300)
 // The Admin's page
 const report = async (q = 'riders=') => (await fetch(`http://${HOST}/parties/festival/main?${q}`, { headers: { authorization: 'Bearer dev' } })).json() as Promise<any>
 const all = await report('riders=&days=7&sort=trips') as RidersReport
-assert.deepEqual([all.sum.food, all.sum.ride, all.sum.off, all.sum.nobody, all.sum.tips, all.sum.workers, all.sum.rating], [7, 1, 1, 0, 10, 1, { avg: 3.5, n: 2 }])
-assert.deepEqual([all.daily.length, all.daily[6].food, all.daily[6].ride, all.hours.reduce((a, b) => a + b), all.sum.asked], [7, 7, 1, 9, 9])
+assert.deepEqual([all.sum.food, all.sum.ride, all.sum.off, all.sum.nobody, all.sum.tips, all.sum.workers, all.sum.rating], [7, 1, 2, 0, 10, 1, { avg: 3.5, n: 2 }])
+assert.deepEqual([all.daily.length, all.daily[6].food, all.daily[6].ride, all.hours.reduce((a, b) => a + b), all.sum.asked], [7, 7, 1, 10, 10])
 assert.deepEqual(all.pairs.map((x) => [x.rider, x.customer, x.n]), [['Rider1', 'Cust', 8]])
 const row = all.riders[0]
 assert.deepEqual([row.name, row.trips, row.done, row.quits, row.here, row.duty, row.pay], ['Rider1', 8, 8, 0, true, true, row.earned])
@@ -166,7 +178,7 @@ assert.deepEqual((await r1.wait('rider')).card.rating, { avg: 5, n: 1 })
 assert.equal((await admin({ action: 'unrate', id: low.id }) as { ok: boolean }).ok, false)
 await wait(3000)
 c.send({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })
-const stop = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + 6)).job!
+const stop = (await c.wait('job', (m) => (m.job?.id ?? 0) > spot.id + 6)).job!
 r1.send({ t: 'jobTake', id: stop.id })
 await r1.wait('job', (m) => m.job?.id === stop.id)
 r1.log = []

@@ -5,7 +5,7 @@
 import { CAFE_ITEMS, FIREWORK, STOCK, type FoodItem } from './items.ts'
 import { hill } from './park.ts'
 import { RN, RN_LAP, onRoad } from './ramhlun.ts'
-import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, before, inArena, plotFull } from './world.ts'
+import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
 export type JobKind = 'food' | 'ride'
 /** Waiting for a rider, the rider on the way to pick up (the food or the passenger), and on the way to the end. */
@@ -118,8 +118,8 @@ export function etaText(metres: number): string {
 
 /** Where the food is handed out. */
 export const KITCHEN: JobPoint = { ...before(CAFE, BOOTH_TENT + 1.2), name: 'Thingpui Dawr' }
-/** A place a ride can go: one the fingerposts know, a tent in the corner row, or `plot:4` for a stall or store. */
-export type RideTo = `place:${PlaceId}` | 'cafe' | `booth:${string}` | `plot:${number}`
+/** A place a ride can go: one the fingerposts know, a tent in the corner row, `plot:4` for a stall or store, or `at:12.5,-40` for any spot on the map. */
+export type RideTo = `place:${PlaceId}` | 'cafe' | `booth:${string}` | `plot:${number}` | `at:${number},${number}`
 export function rideTo(key: unknown): JobPoint | null {
   if (typeof key !== 'string') return null
   if (key === 'cafe') return KITCHEN
@@ -127,7 +127,28 @@ export function rideTo(key: unknown): JobPoint | null {
   if (kind === 'place' && Object.hasOwn(PLACES, id)) { const p = PLACES[id as PlaceId]; return { x: p.x, z: p.z, name: p.name } }
   if (kind === 'booth') { const b = BOOTHS.find((b) => b.id === id); return b ? { ...before(b, BOOTH_TENT + 1.2), name: b.name } : null }
   if (kind === 'plot' && /^\d{1,2}$/.test(id)) { const p = PLOTS[Number(id)]; return p ? { ...before(p, STALL_HALF + 1.4), name: plotFull(Number(id)) } : null }
+  if (kind === 'at' && /^-?\d{1,3}(\.\d{1,2})?,-?\d{1,3}(\.\d{1,2})?$/.test(id)) { const [x, z] = id.split(',').map(Number); return spotAt(x, z) }
   return null
+}
+let known: JobPoint[] | null = null
+/** Every place with a name of its own. */
+const places = () => (known ??= [...Object.keys(PLACES).map((id) => `place:${id}`), 'cafe', ...BOOTHS.map((b) => `booth:${b.id}`), ...PLOTS.map((_, n) => `plot:${n}`)].flatMap((k) => rideTo(k) ?? []))
+/** What to call a spot: the place that is right there, one close by, or the part of the fest it is in. */
+export function spotName(x: number, z: number): string {
+  const far = (p: JobPoint) => Math.hypot(p.x - x, p.z - z)
+  const p = places().reduce((a, b) => (far(b) < far(a) ? b : a))
+  if (far(p) < 2) return p.name
+  return far(p) < 10 ? `Near ${/^Stall|^Store \d/.test(p.name) ? p.name[0].toLowerCase() + p.name.slice(1) : p.name}` : ZONE_NAMES[zoneAt(x, z)]
+}
+/** Where a ride to a spot on the map ends: right there, or at the closest place a scooter gets to. Null outside the fest, in the arena, or too deep inside a building. */
+export function spotAt(x: number, z: number): JobPoint | null {
+  if (!inWorld(x, z) || inArena(z)) return null
+  const place = places().find((p) => Math.hypot(p.x - x, p.z - z) < 1)
+  if (place) return place
+  const i = cellAt(x, z)
+  const inside = i === Math.floor((z - Z0) / CELL) * W + Math.floor((x - X0) / CELL)
+  const at = inside ? { x, z } : { x: cx(i), z: cz(i) }
+  return Math.hypot(at.x - x, at.z - z) > 8 ? null : { ...at, name: spotName(at.x, at.z) }
 }
 
 // ---- Finding the way ----

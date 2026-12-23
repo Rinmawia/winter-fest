@@ -1,14 +1,15 @@
-import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, wayTo } from '@winter-fest/shared'
+import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { bearing, guide, hasPassenger, working } from '../lib/jobs.ts'
+import { MAX_PLACES, bearing, guide, hasPassenger, same, savePlaces, working } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { inMatch } from '../lib/actions.ts'
-import { cam, ents, me } from '../lib/runtime.ts'
-import { set, useStore } from '../lib/store.ts'
-import { Icon, ItemIcon } from './Icon.tsx'
+import { cam, me } from '../lib/runtime.ts'
+import { get, set, toast, useStore } from '../lib/store.ts'
+import { FestMap, type Spot } from './FestMap.tsx'
+import { Icon, type IconName, ItemIcon } from './Icon.tsx'
 
-type Bar = (p: { title: string; children?: React.ReactNode }) => React.ReactNode
+type Bar = React.ComponentType<{ title: string; back?: () => void }>
 const plural = (n: number, one: string) => `${n.toLocaleString('en-IN')} ${one}${n === 1 ? '' : 's'}`
 const metres = (m: number) => `${Math.max(0, Math.round(m)).toLocaleString('en-IN')} m`
 const menu = (d: Dish[] = []) => d.map((x) => `${x.n > 1 ? `${x.n} × ` : ''}${ITEMS[x.item].name}`).join(', ')
@@ -36,6 +37,9 @@ export function TaxiApp({ Bar }: { Bar: Bar }) {
   // While the card at the end of the trip is up, it asks
   const card = useStore((s) => s.jobDone?.role === 'customer')
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('food')
+  const [to, setTo] = useState<Spot | null>(null)
+  const [map, setMap] = useState(false)
+  if (map && !job) return <><Bar title="Drop-off" back={() => setMap(false)} /><PickOnMap done={(p) => { setTo(p); setMap(false); blip('tap') }} /></>
   return (
     <>
       <Bar title="Taxi & food" />
@@ -44,7 +48,7 @@ export function TaxiApp({ Bar }: { Bar: Bar }) {
           {rate && !card && <div className="job-card"><b>Your last {rate.kind === 'food' ? 'delivery' : 'ride'}</b><Rate key={rate.id} trip={rate} /></div>}
           <div className="seg" role="tablist">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
           <p className="duty-line"><i className={riders ? 'on' : ''} />{riders ? `${plural(riders, 'rider')} on duty` : `No riders on duty yet. Ask anyway: your coins come back if nobody takes it in ${JOBS.openMs / 60_000} minutes.`}</p>
-          {tab === 'food' ? <Order /> : <Ride />}
+          {tab === 'food' ? <Order /> : <Ride to={to} pick={setTo} map={() => { if (inArena(me.pos.z)) toast('Riders do not come into the arena.'); else setMap(true) }} />}
         </>}
       </div>
     </>
@@ -92,39 +96,84 @@ function Order() {
 }
 /** The signs of the fest first, then every stall and store somebody has. */
 const SPOTS: RideTo[] = [...(Object.keys(PLACES) as PlaceId[]).map((id): RideTo => `place:${id}`), 'cafe', 'booth:jobs', 'booth:recharge', 'booth:store', 'booth:spin']
-function Ride() {
-  const [to, setTo] = useState<RideTo | null>(null)
+const round = (n: number) => Math.round(n * 10) / 10
+/** Where to go, first choice first: a spot on the map, then your own places, then where you have been, then everywhere with a name. */
+function Ride({ to, pick, map }: { to: Spot | null; pick: (p: Spot | null) => void; map: () => void }) {
   const [q, setQ] = useState('')
   const coins = useStore((s) => s.coins)
   const stalls = useStore((s) => s.stalls)
+  const saved = useStore((s) => s.places)
+  const recent = useStore((s) => s.recent)
   const here = useHere()
-  const list = useMemo(() => {
-    if (inArena(here.z)) return []
-    const way = wayTo(here.x, here.z)
-    const spots = [...SPOTS.map((key) => ({ key, at: rideTo(key)! })), ...stalls.flatMap((s) => { const key: RideTo = `plot:${s.n}`; const at = rideTo(key); return at ? [{ key, at: { ...at, name: s.name } }] : [] })]
-    return spots.map(({ key, at }) => ({ key, name: at.name, far: Math.round(metresOn(way, at.x, at.z)) }))
+  const [far, list] = useMemo(() => {
+    const way = inArena(here.z) ? null : wayTo(here.x, here.z)
+    const spots = way ? [...SPOTS.map((key) => rideTo(key)!), ...stalls.flatMap((s) => { const at = rideTo(`plot:${s.n}`); return at ? [{ ...at, name: s.name }] : [] })] : []
+    return [(p: Spot) => (way ? Math.round(metresOn(way, p.x, p.z)) : 0), spots] as const
   }, [here, stalls])
   const shown = list.filter((x) => x.name.toLowerCase().includes(q.trim().toLowerCase()))
-  const pick = list.find((x) => x.key === to && x.far >= JOBS.shortest)
+  const row = (p: Spot, icon?: IconName, extra?: React.ReactNode) => {
+    const m = far(p)
+    const close = m < JOBS.shortest
+    return <li key={`${p.name}:${p.x}:${p.z}`}><button aria-pressed={same(p, to)} disabled={close} onClick={() => { pick(p); blip('tap') }}>{icon && <Icon n={icon} size={18} />}<b>{p.name}</b><small>{close ? 'Right here' : metres(m)}</small>{!close && <Coins n={fareFor(m)} />}</button>{extra}</li>
+  }
+  const m = to ? far(to) : 0
+  if (inArena(here.z)) return <p className="hint">Riders do not come into the arena.</p>
   return (
     <>
-      {!pick && <p className="hint">A rider picks you up where you are and takes you there on the back of the scooter. Where to?</p>}
+      <p className="hint">Where to? A rider picks you up right here.</p>
+      <button className="btn primary on-map" onClick={map}><Icon n="map" size={20} />Select on map</button>
+      <div className="spots-head"><h3>Saved places</h3>{saved.length < MAX_PLACES && !saved.some((p) => Math.hypot(p.x - here.x, p.z - here.z) < 4) && <SaveAs at={{ ...here, name: spotName(here.x, here.z) }} label="Save where I am" />}</div>
+      {saved.length ? <ul className="spots">{saved.map((p) => row(p, 'heart', <button className="btn icon" aria-label={`Remove ${p.name}`} onClick={() => { savePlaces(saved.filter((x) => x !== p)); if (same(p, to)) pick(null) }}><Icon n="trash" size={18} /></button>))}</ul>
+        : <p className="hint">Save your stall or a meeting spot, and it is one tap away next time.</p>}
+      {recent.length > 0 && <><div className="spots-head"><h3>Recent</h3></div><ul className="spots">{recent.map((p) => row(p, 'clock'))}</ul></>}
+      <div className="spots-head"><h3>All places</h3></div>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places and stalls" aria-label="Search places and stalls" autoComplete="off" />
       <ul className="spots">
         {!shown.length && <li className="hint">No place has that name.</li>}
-        {shown.map((x) => {
-          const close = x.far < JOBS.shortest
-          return <li key={x.key}><button aria-pressed={to === x.key} disabled={close} onClick={() => { setTo(x.key); blip('tap') }}><b>{x.name}</b><small>{close ? 'Right here' : metres(x.far)}</small>{!close && <Coins n={fareFor(x.far)} />}</button></li>
-        })}
+        {shown.map((p) => row(p))}
       </ul>
-      {pick && (
+      {to && (
         <div className="jobs-foot">
-          <p><span>To {pick.name}</span><span>{metres(pick.far)}</span></p>
-          {coins < fareFor(pick.far) ? <button className="btn primary" onClick={() => set({ phone: null, modal: { k: 'coins' } })}>Top up: {fareFor(pick.far)} coins needed</button>
-            : <button className="btn primary" onClick={() => send({ t: 'jobAsk', kind: 'ride', to: pick.key })}>Request ride for <Coins n={fareFor(pick.far)} /></button>}
+          <p><span>To <b>{to.name}</b></span><span>{m < JOBS.shortest ? 'Right here' : metres(m)}</span></p>
+          {saved.length < MAX_PLACES && !saved.some((p) => same(p, to)) && <SaveAs key={`${to.x}:${to.z}`} at={to} label="Save this place" />}
+          {m < JOBS.shortest ? <button className="btn primary" disabled>You can walk it</button>
+            : coins < fareFor(m) ? <button className="btn primary" onClick={() => set({ phone: null, modal: { k: 'coins' } })}>Top up: {fareFor(m)} coins needed</button>
+              : <button className="btn primary" onClick={() => send({ t: 'jobAsk', kind: 'ride', to: `at:${round(to.x)},${round(to.z)}` })}>Request ride for <Coins n={fareFor(m)} /></button>}
         </div>
       )}
     </>
+  )
+}
+/** Keeps a spot under a name of your own, like Home. */
+function SaveAs({ at, label }: { at: Spot; label: string }) {
+  const [on, setOn] = useState(false)
+  if (!on) return <button className="btn save-place" onClick={() => setOn(true)}><Icon n="plus" size={16} />{label}</button>
+  return (
+    <form className="save-as" onSubmit={(e) => {
+      e.preventDefault()
+      const name = String(new FormData(e.currentTarget).get('name')).trim() || at.name
+      savePlaces([...get().places, { name, x: round(at.x), z: round(at.z) }])
+      setOn(false)
+      toast(`${name} is saved.`)
+    }}><input name="name" defaultValue={at.name} maxLength={24} aria-label="Name of the place" autoFocus onFocus={(e) => e.currentTarget.select()} autoComplete="off" /><button className="btn primary">Save</button></form>
+  )
+}
+/** Tap the map to say where the ride ends. */
+function PickOnMap({ done }: { done: (p: Spot) => void }) {
+  const here = useHere()
+  const saved = useStore((s) => s.places)
+  const way = useMemo(() => wayTo(here.x, here.z), [here])
+  return (
+    <FestMap near label="Map of the fest. Tap where you want to go." hint="Tap where you want to go. Pinch or scroll to zoom." find={spotAt} pins={saved}>{(p, clear) => {
+      const m = Math.round(metresOn(way, p.x, p.z))
+      return (
+        <div className="map-go" role="dialog" aria-label="Drop-off">
+          <span>{p.name}<small>{m < JOBS.shortest ? 'Too close, you can walk it' : <>{metres(m)} <Coins n={fareFor(m)} /></>}</small></span>
+          <button className="btn primary" disabled={m < JOBS.shortest} onClick={() => done(p)}>Go here</button>
+          <button className="btn icon" aria-label="Cancel" onClick={clear}><Icon n="close" /></button>
+        </div>
+      )
+    }}</FestMap>
   )
 }
 const STAGES: MyJob['stage'][] = ['open', 'pickup', 'drop']
@@ -351,13 +400,4 @@ export function JobPill() {
       {!mine && <Coins n={job.fare} />}
     </button>
   )
-}
-/** Both ends of the job on the phone's map, drawn by MapApp. */
-export function jobPins(s: { job: MyJob | null }): { x: number; z: number; c: string; t: string }[] {
-  const { job } = s
-  if (!job) return []
-  const other = job.other && ents.get(job.other.id)
-  const rider = job.role === 'customer' && job.stage !== 'open' ? other?.pos ?? job.at : undefined
-  const goal = job.role === 'rider' ? job.at : job.kind === 'ride' ? job.to : undefined
-  return [...(goal ? [{ x: goal.x, z: goal.z, c: '#ffc400', t: job.role === 'rider' ? 'Next stop' : job.to.name }] : []), ...(rider ? [{ x: rider.x, z: rider.z, c: '#5ff0b0', t: job.kind === 'food' ? 'Your rider' : 'Your driver' }] : [])]
 }

@@ -1,6 +1,7 @@
 import { type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { ents, me, ride } from './runtime.ts'
+import { saveLocal } from './cookies.ts'
 import { collect, dropItem, get, nextKey, set, toast } from './store.ts'
 
 /** How long a new request stays on a rider's screen. It waits in the app after that. */
@@ -46,6 +47,8 @@ export function gotOffers(jobs: JobOffer[]) {
 }
 export function gotJob(job: MyJob | null) {
   const was = get().job
+  // You are on: remember both ends, to go there again or back
+  if (job?.kind === 'ride' && job.role === 'customer' && job.stage === 'drop' && (was?.id !== job.id || was.stage !== 'drop')) keepRecent(job.to, job.from)
   set({ job, ...(job && { jobAsks: [], jobDone: null }) })
   if (!job) { guide.way = null; guide.pts = []; return }
   // A rider is on the scooter at once, helmet on
@@ -76,6 +79,34 @@ export function gotRated(id: number) {
   const s = get()
   set({ rate: s.rate?.id === id ? null : s.rate, jobDone: s.jobDone?.role === 'customer' && s.jobDone.id === id ? null : s.jobDone })
   if (s.rate?.id === id) { blip('good'); toast('Thank you! Your rating was sent.') }
+}
+
+// ---- Places to go again ----
+
+export const MAX_PLACES = 12
+type Place = { name: string; x: number; z: number }
+export const same = (a: Place, b: Place | null) => b !== null && Math.hypot(a.x - b.x, a.z - b.z) < 2
+/** Your own places are kept in this browser. */
+export function savePlaces(places: Place[]) {
+  set({ places })
+  saveLocal('places', places)
+}
+/** The newest first, each spot once. */
+function keepRecent(...ends: Place[]) {
+  const fresh = ends.map(({ name, x, z }) => ({ name, x, z }))
+  const recent = [...fresh, ...get().recent].filter((p, i, all) => all.findIndex((o) => same(o, p)) === i).slice(0, 6)
+  set({ recent })
+  saveLocal('recentPlaces', recent)
+}
+
+/** Both ends of the job on the phone's map, drawn by MapApp. */
+export function jobPins(s: { job: MyJob | null }): { x: number; z: number; c: string; t: string }[] {
+  const { job } = s
+  if (!job) return []
+  const other = job.other && ents.get(job.other.id)
+  const rider = job.role === 'customer' && job.stage !== 'open' ? other?.pos ?? job.at : undefined
+  const goal = job.role === 'rider' ? job.at : job.kind === 'ride' ? job.to : undefined
+  return [...(goal ? [{ x: goal.x, z: goal.z, c: '#ffc400', t: job.role === 'rider' ? 'Next stop' : job.to.name }] : []), ...(rider ? [{ x: rider.x, z: rider.z, c: '#5ff0b0', t: job.kind === 'food' ? 'Your rider' : 'Your driver' }] : [])]
 }
 
 // ---- The way there ----

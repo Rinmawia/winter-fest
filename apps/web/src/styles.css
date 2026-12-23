@@ -1534,3 +1534,8 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 .tips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .tips button { min-height: 44px; padding: 4px 2px; border-radius: 13px; background: var(--raise); border: 1px solid var(--edge); font-weight: 600; font-size: 14px; white-space: nowrap; } .tips button[aria-checked='true'] { border-color: #ffc400; background: #ffc40033; } .tips button:disabled { opacity: .4; }
 .rate-acts { display: flex; gap: 8px; } .rate-acts .btn { flex: 1; min-width: 0; }
 .their-stars { display: flex; align-items: center; gap: 6px; font-size: 14px; } .their-stars svg { flex: none; color: #ffc400; fill: currentColor; } .their-stars span { color: var(--dim); }
+.on-map { width: 100%; } .spots-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 4px; } .spots-head h3 { font-size: 15px; font-weight: 650; }
+.spots li { display: flex; align-items: center; gap: 6px; } .spots li > button:first-child { flex: 1; min-width: 0; } .spots li > .btn.icon { width: 44px; min-height: 44px; flex: none; display: grid; place-items: center; padding: 0; background: none; border-color: transparent; color: var(--dim); }
+.save-place { min-height: 38px; padding: 4px 12px; font-size: 14px; } .save-as { display: flex; gap: 8px; width: 100%; } .save-as input { flex: 1; min-width: 0; } .save-as .btn { flex: none; }
+.spots li:has(.icon) b { flex-basis: 70px; }
+.map-go small { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; color: var(--dim); }

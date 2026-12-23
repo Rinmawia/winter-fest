@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, plotFull, ratingText, rideTo, routeMetres, solidAt, wayTo } from '../src/index.ts'
+import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, plotFull, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
@@ -35,6 +35,18 @@ test('every place a ride goes to can be reached, and the way never runs through 
   }
   assert.equal(rideTo('plot:3')!.name, plotFull(3))
   for (const bad of ['place:moon', 'plot:999', 'booth:x', 7, undefined]) assert.equal(rideTo(bad), null)
+})
+test('a ride can go to any spot on the map that a scooter gets to', () => {
+  // Out in the open it is exactly the spot, on a place it is that place
+  assert.deepEqual([rideTo('at:30,56')?.x, rideTo('at:30,56')?.z], [30, 56])
+  assert.deepEqual(rideTo(`at:${PLACES.stage.x},${PLACES.stage.z}`), rideTo('place:stage'))
+  assert.equal(spotName(PLACES.arcade.x, PLACES.arcade.z - 5), `Near ${PLACES.arcade.name}`)
+  for (const bad of ['at:0,-90', 'at:900,0', 'at:1', 'at:1,2,3', 'at:NaN,0', 'at:1e2,3', 'at:']) assert.equal(rideTo(bad), null, bad)
+  // Anywhere else it ends where one can stand
+  for (let x = RN.x0; x < RN.x1; x += 7) for (let z = RN.z0; z < 84; z += 7) {
+    const p = spotAt(x, z)
+    if (p) assert.ok(p.name && Math.hypot(p.x - x, p.z - z) <= 8 && Number.isFinite(wayTo(p.x, p.z).far.find((d) => d === 0) ?? NaN), `${x}, ${z}`)
+  }
 })
 test('the way round the end of Ramhlun North is the short one', () => {
   assert.ok(routeMetres({ x: RN.x0 + 5, z: -36 }, { x: RN.x1 - 5, z: -36 }) < 60)
