@@ -5,7 +5,7 @@
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
-import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_LANES, RN_STORES, RN_WEST } from './ramhlun.ts'
+import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
 import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -302,8 +302,8 @@ export function groundAt(x: number, z: number, y: number): number {
 }
 
 export interface Body { x: number; y: number; z: number }
-/** Push a body out of everything solid, mutating it. */
-export function collide(p: Body, r = PLAYER_R): void {
+/** Push a body out of everything solid, mutating it. With `open` it may walk off the ends of Ramhlun North, for a caller that then brings it round. */
+export function collide(p: Body, r = PLAYER_R, open = false): void {
   const push = (b: Box) => {
     if (p.y >= b.top - STEP || p.y + PLAYER_H <= (b.bottom ?? 0)) return
     const cx = Math.max(b.x0, Math.min(p.x, b.x1))
@@ -343,7 +343,7 @@ export function collide(p: Body, r = PLAYER_R): void {
     return
   }
   // The ground, back to the far side of Ramhlun North. Its fences are among the boxes
-  p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
+  if (!open || !onRoad(p.z)) p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
   p.z = Math.max(RN.z0 + r, Math.min(p.z, GROUND.z1 - r))
 }
 
@@ -361,6 +361,8 @@ export function spot(rnd: () => number, pit = 0.6): { x: number; z: number } {
 
 /** Is this point inside something solid? Used to keep the camera out of walls. */
 export function solidAt(x: number, y: number, z: number): boolean {
+  // A camera behind somebody at one end of Ramhlun North is still at the other
+  if (z < RN.z1 && !inArena(z) && (x < RN.x0 || x > RN.x1)) { const k = x < RN.x0 ? 1 : -1; x += k * RN_LAP; y -= k * RN_RISE }
   if (y < hill(x) + 0.15) return true
   for (const b of solids(z)) if (y < b.top + 0.1 && y > (b.bottom ?? -1) - 0.1 && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2) return true
   for (const d of DISCS) if (d.r > 1.5 && y < Math.min(d.top, 9) && Math.hypot(x - d.x, z - d.z) < d.r) return true

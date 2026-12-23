@@ -10,6 +10,7 @@ import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
 import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Sign, glowDot, makeCanvas, useLite } from './prims.tsx'
 import type { Offer, V3 } from './Park.tsx'
+import { useFestFrame } from './Areas.tsx'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
 
@@ -253,7 +254,7 @@ function Station() {
 function Departures() {
   const { g, tex } = useMemo(() => makeCanvas(512, 160), [])
   const last = useRef('')
-  useFrame(() => {
+  useFestFrame(() => {
     const t = trainAt(serverNow())
     const secs = Math.max(0, Math.ceil((t.moving ? t.leaveIn - COASTER.dwellMs : t.leaveIn) / 1000))
     const head = t.moving ? `Next ride in ${secs}s` : secs <= 3 ? 'Departing now' : `Departs in ${secs}s`
@@ -272,7 +273,7 @@ function Departures() {
     g.font = `600 28px ${FONT}`
     g.fillText(sub, 256, 128)
     tex.needsUpdate = true
-  })
+  }, true)
   const at = (side: 1 | -1) => [COASTER.station.x, 6.85, COASTER.station.z - 0.9 + side * 0.08] as V3
   return (
     <>
@@ -293,7 +294,7 @@ function Pads() {
     ...COASTER_PADS.flatMap((p) => [-1, 1].map((k) => ({ x: p.x + k * PAD_SPOT, z: p.z, y: STATION_DECK.top }))),
   ], [])
   const mats = useRef<(THREE.MeshBasicMaterial | null)[]>([])
-  useFrame(() => {
+  useFestFrame(() => {
     const who = [me.pos, ...[...ents.values()].map((e) => e.pos)]
     spots.forEach((p, i) => {
       const m = mats.current[i]
@@ -302,7 +303,7 @@ function Pads() {
       m.color.set(on ? '#ff5d8f' : '#ffd1dc')
       m.opacity = on ? 1 : 0.55
     })
-  })
+  }, true)
   return (
     <>
       <Bake k="pads">
@@ -332,11 +333,11 @@ function Carousel() {
   const spin = useRef<THREE.Group>(null!)
   const horses = useRef<(THREE.Group | null)[]>([])
   const N = CAROUSEL.horses
-  useFrame(() => {
+  useFestFrame(() => {
     const t = serverNow()
     spin.current.rotation.y = ((t % CAROUSEL.periodMs) / CAROUSEL.periodMs) * Math.PI * 2
     horses.current.forEach((h, i) => { if (h) h.position.y = 1.05 + Math.sin(t / 520 + i * 1.3) * 0.28 })
-  })
+  }, true)
   const R = CAROUSEL.r
   return (
     <group position={[CAROUSEL.x, 0, CAROUSEL.z]}>
@@ -425,7 +426,7 @@ function Glows() {
   }, [])
   const mat = useMemo(() => new THREE.PointsMaterial({ size: 2.2, map: glowDot, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: true }), [])
   const wheel = useRef<THREE.Group>(null!)
-  useFrame(() => { wheel.current.rotation.x = -((serverNow() % FERRIS.periodMs) / FERRIS.periodMs) * Math.PI * 2 })
+  useFestFrame(() => { wheel.current.rotation.x = -((serverNow() % FERRIS.periodMs) / FERRIS.periodMs) * Math.PI * 2 }, true)
   return (
     <>
       <points geometry={fixed} material={mat} />
@@ -456,7 +457,7 @@ function Haze() {
       gl_FragColor = vec4(mix(lo, hi, clamp(v.y * .5 + .5, 0., 1.)), k * a); }`,
   })), [])
   const refs = useRef<(THREE.Mesh | null)[]>([])
-  useFrame(({ camera, clock }) => {
+  useFestFrame(({ camera, clock }) => {
     const d = Math.hypot(camera.position.x - cx, camera.position.z - cz)
     // Nothing inside the carnival, full from the park gate on
     const fade = THREE.MathUtils.smoothstep(d, 40, 85)
@@ -469,7 +470,7 @@ function Haze() {
       u.a.value = HAZE[i].a * fade
       u.t.value = clock.elapsedTime
     })
-  })
+  }, true)
   return (
     <>
       {HAZE.map((l, i) => (
@@ -492,10 +493,10 @@ function Beams() {
     fragmentShader: 'uniform vec3 c; varying float v; void main(){ gl_FragColor = vec4(c, pow(1. - v, 1.6) * .22); }',
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [])
-  useFrame(() => {
+  useFestFrame(() => {
     const t = serverNow() / 1000
     refs.current.forEach((g, i) => { if (g) { g.rotation.z = Math.sin(t * 0.21 + i * 2.1) * 0.55; g.rotation.x = Math.cos(t * 0.17 + i) * 0.35 } })
-  })
+  }, true)
   return (
     <>
       {spots.map(([x, z], i) => (
@@ -610,7 +611,7 @@ function Ferris() {
   const wheel = useRef<THREE.Group>(null!)
   const legs = useRef<THREE.Group>(null!)
   const cabins = useRef<(THREE.Group | null)[]>([])
-  useFrame(() => {
+  useFestFrame(() => {
     const now = serverNow()
     wheel.current.rotation.x = -((now % FERRIS.periodMs) / FERRIS.periodMs) * Math.PI * 2
     const clear = cam.photo && cam.selfie && seat.on?.kind === 'ferris'
@@ -622,7 +623,7 @@ function Ferris() {
       g.position.set(x, y, z)
       g.rotation.z = Math.sin(now / 900 + i) * 0.025
     }
-  })
+  }, true)
   const spokes = Array.from({ length: FERRIS.cabins }, (_, i) => (i / FERRIS.cabins) * Math.PI * 2)
   const W = FERRIS.w
   const COL = ['#c83313', '#2c6fa8', '#f2bf2f', '#2f8f5f']
@@ -703,7 +704,7 @@ function Cabin({ c }: { c: string }) {
 /** Swing seats hang on their ropes, and swing with whoever sits on them. */
 function Swings() {
   const arms = useRef<(THREE.Group | null)[]>([])
-  useFrame(() => {
+  useFestFrame(() => {
     const who = [me, ...ents.values()]
     SWINGS.seats.forEach((z, i) => {
       const g = arms.current[i]
@@ -712,7 +713,7 @@ function Swings() {
       const want = on ? -Math.asin(Math.max(-1, Math.min(1, (SWINGS.x - on.pos.x) / SWINGS.len))) : 0
       g.rotation.z += (want - g.rotation.z) * (on ? 0.6 : 0.08)
     })
-  })
+  }, true)
   return (
     <>
       {SWINGS.seats.map((z, i) => (
@@ -790,7 +791,7 @@ function Coaster() {
     return { rails: [side(0.5), side(-0.5), side(0).translate(0, -0.18, 0)], supports }
   }, [lite])
   const cars = useRef<(THREE.Group | null)[]>([])
-  useFrame(() => {
+  useFestFrame(() => {
     const t = trainAt(serverNow())
     for (let n = 0; n < COASTER.cars; n++) {
       const g = cars.current[n]
@@ -801,7 +802,7 @@ function Coaster() {
       // Nose up on a climb; the inside of a curve dips
       g.children[0].rotation.set(-pitch, 0, -roll)
     }
-  })
+  }, true)
   return (
     <group>
       {rails.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color={i === 2 ? '#8a3b6b' : '#e8eef5'} /></mesh>)}

@@ -7,6 +7,7 @@ import { serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
+import { useFestFrame } from './Areas.tsx'
 
 const PALETTE = ['#ff3d6e', '#38a3ff', '#5ff0b0', '#ffb84d', '#a46bff'].map((c) => new THREE.Color(c))
 /** A 2-second bar keeps every client's lights on the same beat. */
@@ -38,7 +39,7 @@ export function Beams() {
       return m
     })
   }, [n])
-  useFrame(() => {
+  useFestFrame(() => {
     const b = beat()
     heads.forEach((m, i) => {
       const u = (m.material as THREE.ShaderMaterial).uniforms
@@ -58,7 +59,7 @@ export function Lasers() {
   const fans = useRef<THREE.Group>(null!)
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#5ff0b0', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), [])
   const geo = useMemo(() => new THREE.BoxGeometry(0.035, 0.035, 60).translate(0, 0, 30), [])
-  useFrame(() => {
+  useFestFrame(() => {
     const b = beat()
     fans.current.visible = b % 8 < 4
     material.color.copy(PALETTE[(Math.floor(b / 4) * 2 + 1) % PALETTE.length])
@@ -119,7 +120,7 @@ function Emitter({ at, each, rise, spread, size, life, kind, power }: EmitProps)
     p.renderOrder = kind === 'fire' ? 4 : 2
     return p
   }, [at, each, rise, spread, size, life, kind])
-  useFrame(({ clock }) => {
+  useFestFrame(({ clock }) => {
     const u = (pts.material as THREE.ShaderMaterial).uniforms
     u.t.value = clock.elapsedTime
     if (power) u.power.value += (power(serverNow()) - u.power.value) * 0.25
@@ -135,6 +136,10 @@ const blast = (now: number) => (now % 10000 < 1600 ? 1 : 0)
 
 export function Fire() {
   const fx = useStore((s) => GFX[s.quality].fx)
+  return <Emitter kind="fire" at={JETS} each={Math.round(70 * fx)} rise={6.5} spread={1.1} size={1.3} life={0.7} power={blast} />
+}
+/** The light and the sound of the blasts. */
+export function FireLamp() {
   const lamps = useStore((s) => GFX[s.quality].lamps)
   const light = useRef<THREE.PointLight>(null)
   const was = useRef(0)
@@ -144,12 +149,7 @@ export function Fire() {
     was.current = on
     if (light.current) light.current.intensity += (on * (260 + Math.random() * 80) - light.current.intensity) * 0.3
   })
-  return (
-    <>
-      <Emitter kind="fire" at={JETS} each={Math.round(70 * fx)} rise={6.5} spread={1.1} size={1.3} life={0.7} power={blast} />
-      {lamps > 0 && <pointLight ref={light} position={[0, 4, 6]} color="#ff7a2a" intensity={0} distance={34} />}
-    </>
-  )
+  return lamps > 0 ? <pointLight ref={light} position={[0, 4, 6]} color="#ff7a2a" intensity={0} distance={34} /> : null
 }
 export function Smoke() {
   const fx = useStore((s) => GFX[s.quality].fx)

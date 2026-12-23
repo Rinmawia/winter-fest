@@ -14,7 +14,7 @@ import { LaserSight } from './Laser.tsx'
 import { CameraRig } from './CameraRig.tsx'
 import { Drones } from './Drones.tsx'
 import { FestInfo, StallDressing } from './BizScene.tsx'
-import { Beams, Fire, Lasers, Smoke, Snow, StageLights } from './Effects.tsx'
+import { Beams, Fire, FireLamp, Lasers, Smoke, Snow, StageLights } from './Effects.tsx'
 import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SponsorBanners } from './Sponsor.tsx'
@@ -29,6 +29,7 @@ import { PromptPin } from './PromptPin.tsx'
 import { setLite } from './prims.tsx'
 import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
+import { Fest } from './Areas.tsx'
 import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
 import { Cats } from './Cats.tsx'
@@ -63,6 +64,13 @@ function Sky() {
   )
 }
 
+/** So far off that it keeps its place in the sky, wherever you walk. */
+function Moon() {
+  const ball = useRef<THREE.Mesh>(null!)
+  useFrame(({ camera }) => ball.current.position.set(camera.position.x - 110, camera.position.y + 118, camera.position.z - 190), -1)
+  return <mesh ref={ball}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
+}
+
 /** Tells the loading screen how far the first picture is. Runs after RenderLoop has drawn. */
 function Arrival() {
   useEffect(() => { arrival.built = true }, [])
@@ -83,44 +91,50 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <fog key={quality} attach="fog" args={[NIGHT, ...gfx.fog]} />
       <Sky />
       <Skyline />
-      <mesh position={[-110, 120, -190]}><sphereGeometry args={[9, 20, 14]} /><meshBasicMaterial color="#f3f0dc" fog={false} /></mesh>
+      <Moon />
       <Players />
       <CameraRig />
       <FirstPersonGun />
       <LaserSight />
       <Ground />
-      <Stage />
-      <MainScreen />
-      <SideScreens />
-      <StallDressing />
-      <FestInfo />
-      <SponsorBanners />
+      {/* Lamps stay outside: with another number of them, every material would have to be made again */}
       <StageLights />
-      <Beams />
-      {gfx.lasers && <Lasers />}
-      <Fire />
-      {!gfx.lite && <Smoke />}
-      <Stalls />
-      <Arcade />
-      <Christmas />
-      <Booths />
-      <Cafe />
-      <Api />
-      <Park />
-      <Carnival />
-      <Backyard />
+      <FireLamp />
+      <Fest>
+        <Stage />
+        <MainScreen />
+        <SideScreens />
+        <StallDressing />
+        <FestInfo />
+        <SponsorBanners />
+        <Beams />
+        {gfx.lasers && <Lasers />}
+        <Fire />
+        {!gfx.lite && <Smoke />}
+        <Stalls />
+        <Arcade />
+        <Cafe />
+        <Backyard />
+        <Signposts />
+        <Cats />
+        <Pods />
+        <Drones />
+      </Fest>
+      <Fest off>
+        <Park />
+        <Carnival />
+        <Christmas />
+        <Booths />
+        <Api />
+        <Photobooth />
+        <Pickups />
+      </Fest>
       <Ramhlun />
-      <Signposts />
-      <Cats />
-      <Photobooth />
       <Arena />
-      <Pods />
       {gfx.lamps > 0 && <NearLamp />}
-      <Pickups />
       <Snowballs />
       <Fireworks />
       <Snow />
-      <Drones />
       <Proximity />
       <PromptPin />
       {gfx.lite && <Cull fog={gfx.fog[1]} />}

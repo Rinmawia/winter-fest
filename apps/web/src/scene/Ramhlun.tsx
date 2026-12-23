@@ -1,14 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, PLOTS, RN, RN_ARCHES, RN_LANES, RN_POLES, RN_RAILS, RN_ROAD, RN_SCOOTERS, RN_SPOTS, RN_STEP, RN_STORES, RN_TAXIS, STALL_HALF, type StallInfo,
-  before, hill, inArena, isStore, paiseFor, plotName, rupees, stallFee,
+  BENCHES, PLOTS, RN, RN_ARCHES, RN_ENDS, RN_LAP, RN_RISE, RN_LANES, RN_POLES, RN_RAILS, RN_ROAD, RN_SCOOTERS, RN_SPOTS, RN_STEP, RN_STORES, RN_TAXIS, STALL_HALF, type StallInfo,
+  before, hill, inArena, isStore, lapsTo, paiseFor, plotName, rupees, stallFee,
 } from '@winter-fest/shared'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useBiz } from '../lib/biz.ts'
 import { seat, sitBench } from '../lib/fun.ts'
-import { me } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
+import { STREET_END, lapped, show, useLook } from './Areas.tsx'
 import { Decor, ProductDisplay, drawLogo, loadLogo, shade } from './BizScene.tsx'
 import { Frame, Kit, Quads } from './kit.ts'
 import type { Offer } from './Park.tsx'
@@ -40,8 +40,8 @@ function rng(seed: number) {
 }
 
 /** What the builders below work with: solid pieces, light curtains and pictures, all moved together. */
-interface Ctx { f: Frame; kit: Kit; led: Quads; art: Quads; r: () => number }
-const context = (seed: number): Ctx => { const f = new Frame(); return { f, kit: new Kit(f), led: new Quads(f), art: new Quads(f), r: rng(seed) } }
+interface Ctx { f: Frame; kit: Kit; led: Quads; art: Quads; r: () => number; /** Only what shows from the fest, see build. */ rough: boolean }
+const context = (seed: number, rough = false): Ctx => { const f = new Frame(); return { f, kit: new Kit(f), led: new Quads(f), art: new Quads(f), r: rng(seed), rough } }
 /** A curtain of little lamps on strings. The pattern repeats every 1.2 m. */
 const curtain = (c: Ctx, w: number, h: number, at: V3, color = BLUE, ry = 0) => c.led.put(w, h, at, [0, 0, w / 1.2, h / 1.2], color, ry)
 
@@ -236,17 +236,34 @@ function scooterShape() {
   k.box([0.24, 0.07, 0.04], [0, 0.66, -0.81], '#ff3b30', 0.8)
   return k.done()
 }
-function Copies({ shape, at }: { shape: () => THREE.BufferGeometry; at: { x: number; y: number; z: number; ry: number }[] }) {
-  const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(shape(), bakedMat, at.length)
+/** Copies of one shape. Only those in the parts of the street that are there now are drawn, each on its part's lap. */
+interface Spot { x: number; y: number; z: number; ry: number }
+function useCopies(make: () => [THREE.BufferGeometry, THREE.Material], at: Spot[]) {
+  const mesh = useMemo(() => new THREE.InstancedMesh(...make(), at.length), [make, at])
+  useEffect(() => {
     const o = new THREE.Object3D()
-    at.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
-    m.computeBoundingSphere()
-    return m
-  }, [shape, at])
-  useEffect(() => () => { mesh.geometry.dispose(); mesh.dispose() }, [mesh])
-  return <primitive object={mesh} />
+    const place = () => {
+      let n = 0
+      for (const p of at) {
+        const laps = there[partAt(p.x)]
+        if (laps === null) continue
+        o.position.set(p.x + laps * RN_LAP, p.y - laps * RN_RISE, p.z)
+        o.rotation.y = p.ry
+        o.updateMatrix()
+        mesh.setMatrixAt(n++, o.matrix)
+      }
+      mesh.count = n
+      mesh.visible = n > 0
+      mesh.instanceMatrix.needsUpdate = true
+      if (n) mesh.computeBoundingSphere()
+    }
+    place()
+    placers.add(place)
+    return () => { placers.delete(place); mesh.geometry.dispose(); mesh.dispose() }
+  }, [mesh, at])
+  return mesh
 }
+const Copies = ({ shape, at }: { shape: () => THREE.BufferGeometry; at: Spot[] }) => <primitive object={useCopies(useCallback(() => [shape(), bakedMat], [shape]), at)} />
 
 // ---- The buildings ----
 
@@ -254,16 +271,17 @@ const WALLS = ['#cfc8ba', '#aab7c4', '#c4573c', '#8297ad', '#dcd4c2', '#93a08a',
 const ROOFS = ['#7d2f2a', '#2f5d4a', '#35506e', '#5b6069']
 /** Everything of a building but its shop front, which changes when somebody rents it. The front is +z. */
 function building(c: Ctx, i: number, w: number, floors: number, shop: boolean) {
-  const { kit: k, r } = c
+  const { kit: k, rough } = c
+  // Its own dice, so both versions of the street have the same windows lit
+  const r = rng(101 + i * 37)
   const wall = WALLS[(i * 7 + 2) % WALLS.length]
   const trim = shade(wall, 0.62)
   const H = STALL_HALF
   const top = 6 + floors * 3
   const pier = w / 2 - H
   if (shop) {
-    for (const s of [-1, 1]) k.box([pier, 5.4, 2 * H], [s * (H + pier / 2), 1.7, 0], trim)
-    k.box([w, 5.4, 0.12], [0, 1.7, -H - 0.02], trim)
-    k.box([w, 0.16, 1], [0, 4.32, H + 0.42], '#8d9096')
+    if (!rough) { for (const s of [-1, 1]) k.box([pier, 5.4, 2 * H], [s * (H + pier / 2), 1.7, 0], trim); k.box([w, 0.16, 1], [0, 4.32, H + 0.42], '#8d9096') }
+    k.box([w, 5.4, rough ? 2 * H : 0.12], [0, 1.7, rough ? -0.08 : -H - 0.02], trim)
     // The back door, a kitchen window and the drain, for those who only see it from the yard
     const door = w * 0.2 * (i % 2 ? 1 : -1)
     k.box([1.15, 2.25, 0.08], [door, 1.12, -H - 0.1], ['#7a4a2f', '#35506e', '#2f5d4a'][i % 3])
@@ -274,8 +292,8 @@ function building(c: Ctx, i: number, w: number, floors: number, shop: boolean) {
   } else k.box([w, 5.4, 2 * H], [0, 1.7, 0], trim)
   k.box([w - 0.04, top - 4.4, 2 * H], [0, (top + 4.4) / 2, 0], wall)
   // Behind the sign
-  k.box([w - 0.4, 1.5, 0.12], [0, 5.15, H + 0.06], shade(wall, 0.4))
-  const n = w > 9.7 ? 4 : 3
+  if (shop) k.box([w - 0.4, 1.5, 0.12], [0, 5.15, H + 0.06], shade(wall, 0.4))
+  const n = w > 9.7 ? 4 : w > 7 ? 3 : 2
   for (let f = 0; f < floors; f++) {
     const y = 6 + f * 3
     k.box([w + 0.06, 0.14, 0.12], [0, y + 0.02, H + 0.04], trim)
@@ -286,18 +304,18 @@ function building(c: Ctx, i: number, w: number, floors: number, shop: boolean) {
       const door = balcony && j === 1
       const h = door ? 2.1 : 1.35
       const cy = door ? y + 1.2 : y + 1.65
-      k.box([1.34, h + 0.16, 0.08], [x, cy, H + 0.03], '#e8e6df')
+      if (!rough) k.box([1.34, h + 0.16, 0.08], [x, cy, H + 0.03], '#e8e6df')
       k.box([1.14, h, 0.08], [x, cy, H + 0.06], lit ? (r() < 0.3 ? '#cfe0ff' : '#ffd394') : '#1d2a40', lit ? 0.85 : 0)
-      k.box([0.06, h, 0.1], [x, cy, H + 0.07], '#e8e6df')
+      if (!rough) k.box([0.06, h, 0.1], [x, cy, H + 0.07], '#e8e6df')
     }
-    if (balcony) {
+    if (balcony && !rough) {
       k.box([w - 0.5, 0.14, 1.05], [0, y + 0.08, H + 0.5], '#a5a39c')
       for (const ry of [1.05, 0.62]) k.box([w - 0.5, 0.06, 0.05], [0, y + ry, H + 1], '#39404b')
       for (let x = -w / 2 + 0.3; x <= w / 2 - 0.25; x += (w - 0.6) / 10) k.box([0.04, 0.95, 0.04], [x, y + 0.6, H + 1], '#39404b')
     }
     // The backs look over the back yard
     for (const s of [-1, 1]) { const lit = r() < 0.4; k.box([1.2, 1.2, 0.08], [s * w * 0.24, y + 1.6, -H - 0.03], lit ? '#ffcf8c' : '#1d2a40', lit ? 0.8 : 0) }
-    if (r() < 0.4) k.box([0.8, 0.55, 0.35], [w * 0.36 * (r() < 0.5 ? 1 : -1), y + 0.55, H + 0.2], '#d6dade')
+    if (r() < 0.4 && !rough) k.box([0.8, 0.55, 0.35], [w * 0.36 * (r() < 0.5 ? 1 : -1), y + 0.55, H + 0.2], '#d6dade')
   }
   if (i % 3 === 1) {
     // A pitched tin roof
@@ -324,11 +342,12 @@ function building(c: Ctx, i: number, w: number, floors: number, shop: boolean) {
 
 /** The shop fronts: a rolled-down shutter while a store is free, an open and lit shop once it is taken. */
 function fronts(booked: StallInfo[]) {
-  const c = context(3)
-  const k = c.kit
+  const parts = PARTS.map((_, i) => context(3 + i))
   const H = STALL_HALF
   RN_STORES.forEach((s, i) => {
     const b = booked.find((x) => x.n === FIRST + i)
+    const c = parts[partAt(s.x)]
+    const k = c.kit
     c.f.place(s.x, hill(s.x), s.z, s.ry, () => {
       if (!b) {
         const color = ['#8f979f', '#5f7f9c', '#9c8f7a', '#7d8a80'][i % 4]
@@ -354,22 +373,23 @@ function fronts(booked: StallInfo[]) {
       k.box([2 * H - 0.5, 0.95, 0.04], [0, 0.55, H - 0.13], b.color)
     })
   })
-  return k.done()
+  return parts.map((c) => c.kit.done())
 }
 
 /** The signs over all the stores, on one sheet: the name and logo of a business, or the rent of a free store. */
 const CELL = { w: 512, h: 128, cols: 4, rows: Math.ceil(RN_STORES.length / 4) }
-function Signs({ booked }: { booked: StallInfo[] }) {
-  const { cv, mesh } = useMemo(() => {
+function useSigns(booked: StallInfo[]) {
+  const { cv, signs, mat } = useMemo(() => {
     const cv = makeCanvas(CELL.w * CELL.cols, CELL.h * CELL.rows)
     cv.tex.anisotropy = 4
-    const q = new Quads()
+    const q = PARTS.map(() => new Quads())
     RN_STORES.forEach((s, i) => {
       const u = (i % CELL.cols) / CELL.cols
       const v = 1 - Math.floor(i / CELL.cols) / CELL.rows
-      q.frame.place(s.x, hill(s.x), s.z, s.ry, () => q.put(5.6, 1.4, [0, 5.15, STALL_HALF + 0.3], [u, v - 1 / CELL.rows, u + 1 / CELL.cols, v]))
+      const p = q[partAt(s.x)]
+      p.frame.place(s.x, hill(s.x), s.z, s.ry, () => p.put(5.6, 1.4, [0, 5.15, STALL_HALF + 0.3], [u, v - 1 / CELL.rows, u + 1 / CELL.cols, v]))
     })
-    return { cv, mesh: new THREE.Mesh(q.done(), new THREE.MeshBasicMaterial({ map: cv.tex })) }
+    return { cv, signs: q.map((p) => p.done()), mat: new THREE.MeshBasicMaterial({ map: cv.tex }) }
   }, [])
   useEffect(() => {
     let live = true
@@ -401,8 +421,8 @@ function Signs({ booked }: { booked: StallInfo[] }) {
     cv.tex.needsUpdate = true
     return () => { live = false }
   }, [cv, booked])
-  useEffect(() => () => { cv.tex.dispose(); mesh.geometry.dispose(); mesh.material.dispose() }, [cv, mesh])
-  return <primitive object={mesh} />
+  useEffect(() => () => { cv.tex.dispose(); signs.forEach((g) => g.dispose()); mat.dispose() }, [cv, signs, mat])
+  return { signs, mat }
 }
 
 // ---- What is put up for Christmas ----
@@ -431,13 +451,14 @@ function torch(c: Ctx, x: number, y: number, z: number) {
   k.put('cyl', [0.17, 0.34, 0.17], [x, y + 1.68, z], '#ffb52e', 1)
   k.put('cyl', [0.26, 0.09, 0.26], [x, y + 1.88, z], '#7a5630')
 }
-function rails(c: Ctx) {
+function rails(part: (x: number) => Ctx) {
   for (const [x0, z0, x1, z1] of RN_RAILS) {
     const len = Math.hypot(x1 - x0, z1 - z0)
     const n = Math.max(2, Math.round(len / 2.6))
     const at = (t: number, y: number): V3 => { const x = x0 + (x1 - x0) * t; return [x, hill(x) + y, z0 + (z1 - z0) * t] }
     for (let i = 0; i <= n; i++) {
       const [x, y, z] = at(i / n, 0)
+      const c = part(x)
       c.kit.box([0.12, 1.1, 0.12], [x, y + 0.55, z], '#c9b458')
       if (i % 2 === 0) torch(c, x + (z0 === z1 ? 0.14 : 0), y, z + (z0 === z1 ? 0 : 0.14))
       if (!i) continue
@@ -587,9 +608,10 @@ function hall(c: Ctx) {
   const k = c.kit
   const w = S.hall.x1 - S.hall.x0
   k.box([w - 0.4, 4.2, 6.6], [0, 1.9, -3.9], '#5b4634')
+  k.box([w + 0.4, 0.1, 4.4], [0, 4.55, -1.9], '#4d545e', 0, { rx: 0.3 }); k.box([w + 0.4, 0.1, 4.4], [0, 4.55, -6], '#454c56', 0, { rx: -0.3 })
+  if (c.rough) return
   for (let i = 0; i < 24; i++) k.box([0.03, 3.1, 0.04], [((i + 0.5) / 24 - 0.5) * (w - 0.5), 1.55, -0.58], '#3b2c20')
   for (const x of [-3.6, 0.4, 4]) { k.box([1.8, 2.3, 0.08], [x, 1.15, -0.55], '#6d5541'); k.bar([x - 0.8, 0.2, -0.5], [x + 0.8, 2.1, -0.5], 0.08, '#4b392a'); k.box([0.05, 2.3, 0.1], [x, 1.15, -0.52], '#3b2c20') }
-  k.box([w + 0.4, 0.1, 4.4], [0, 4.55, -1.9], '#4d545e', 0, { rx: 0.3 }); k.box([w + 0.4, 0.1, 4.4], [0, 4.55, -6], '#454c56', 0, { rx: -0.3 })
   icing(c, -w / 2, w / 2, 3.35, 0.15, 0.75)
   k.box([9.7, 1.2, 0.12], [0, 4.15, 0.16], '#6d141c')
   put(c, 'hall', 9.4, 1.01, [0, 4.15, 0.24])
@@ -603,12 +625,13 @@ function nativity(c: Ctx) {
   const LIT = '#fff4dd'
   const G = 0.72
   const deck = 0.95
-  k.box([w - 0.2, deck, 3.4], [0, deck / 2, -1.7], '#5c1620')
-  k.box([w - 0.2, 0.06, 3.4], [0, deck, -1.7], '#1f5a38')
   k.box([w, 6.8, 0.3], [0, 3.4, -3.7], '#14141c')
   // From the back yard: planks and a string of lamps instead of a black board
   for (let i = 0; i < 15; i++) k.box([w / 15 - 0.06, 6.6, 0.06], [((i + 0.5) / 15 - 0.5) * w, 3.4, -3.88], i % 2 ? '#5b4634' : '#665040')
   k.line(Array.from({ length: 13 }, (_, i): V3 => [(i / 12 - 0.5) * w, 6.2 - (i % 2) * 0.5, -3.95]), 0.06, WARM)
+  if (c.rough) return
+  k.box([w - 0.2, deck, 3.4], [0, deck / 2, -1.7], '#5c1620')
+  k.box([w - 0.2, 0.06, 3.4], [0, deck, -1.7], '#1f5a38')
   put(c, 'sky', w - 0.4, 6.2, [0, 3.95, -3.52])
   for (let i = 0; i < 44; i++) k.box([0.15, 0.8, 0.05], [((i + 0.5) / 44 - 0.5) * w, 0.55, 0.1], '#e9e7e0', 0.05)
   for (const y of [0.35, 0.75]) k.box([w, 0.07, 0.05], [0, y, 0.06], '#e9e7e0')
@@ -643,6 +666,7 @@ function pavilion(c: Ctx) {
   k.box([w, 3.1, 0.24], [0, y + 1.55, -3.4], '#efe8da', 0.2)
   for (const s of [-1, 1]) k.box([0.22, 3.1, 1.2], [s * (w / 2 - 0.11), y + 1.55, -2.9], '#efe8da', 0.15)
   k.box([w + 0.5, 0.2, 3.9], [0, y + 3.2, -1.75], '#f4eee0', 0.4)
+  if (c.rough) return
   for (const s of [-1, 1]) k.put('cyl', [0.14, 3.1, 0.14], [s * (w / 2 - 0.2), y + 1.55, 0], '#e9e2d2')
   garland(c, [-w / 2 - 0.2, y + 3.42, 0.15], [w / 2 + 0.2, y + 3.42, 0.15], 0.42, '#ff5a4d')
   for (let i = 0; i < 20; i++) k.put('ball', [0.15, 0.15, 0.15], [((i + 0.5) / 20 - 0.5) * w, y + 3.42 + ((i * 7) % 5) * 0.05, 0.36], ['#d62f3a', '#ffd35c', '#e9edf2'][i % 3], 0.3)
@@ -716,100 +740,118 @@ function taxi(c: Ctx) {
   for (const x of [-0.55, 0.55]) { k.box([0.3, 0.16, 0.05], [x, 0.72, 1.8], '#fff6d8', 0.7); k.box([0.26, 0.14, 0.05], [x, 0.72, -1.8], '#ff3b30', 0.7) }
 }
 
-/** Road, pavements, kerbs and markings. */
-function street(k: Kit) {
+/** Road, pavements, kerbs and markings, from `x0` to `x1`. */
+function street(k: Kit, x0: number, x1: number, rough: boolean) {
   const { z, half } = RN_ROAD
   const paint = '#d9dcd8'
-  k.ground(RN.x0, RN.x1, z - half, z + half, 0.03, '#454a53')
-  k.ground(RN.x0, RN.x1, NORTH, z - half, 0.05, '#85837d')
-  k.ground(RN.x0, RN.x1, z + half, SOUTH, 0.05, '#85837d')
-  for (const l of RN_LANES) k.ground(l.x0, l.x1, SOUTH, -19.2, 0.04, '#565b64')
-  k.ground(46.5, RN.x1, SOUTH, -19.6, 0.035, '#76777a')
-  for (let x = RN.x0 + 1; x < RN.x1 - 3; x += 6) if (x < -52 || x > -44) k.ground(x, x + 2.6, z - 0.08, z + 0.08, 0.045, paint)
+  const mine = (x: number) => x >= x0 && x < x1
+  k.ground(x0, x1, z - half, z + half, 0.03, '#454a53')
+  k.ground(x0, x1, NORTH, z - half, 0.05, '#85837d')
+  k.ground(x0, x1, z + half, SOUTH, 0.05, '#85837d')
+  for (const l of RN_LANES) if (mine(l.x0)) k.ground(l.x0, l.x1, SOUTH, -19.2, 0.04, '#565b64')
+  if (mine(46.5)) k.ground(46.5, RN.x1, SOUTH, -19.6, 0.035, '#76777a')
+  if (rough) return
+  for (let x = RN.x0 + 1; x < RN.x1 - 3; x += 6) if (mine(x) && (x < -52 || x > -44)) k.ground(x, x + 2.6, z - 0.08, z + 0.08, 0.045, paint)
   // A crossing in front of the main lane
-  for (let q = z - half + 0.6; q < z + half - 0.4; q += 1.1) k.ground(-47.5, -44.5, q, q + 0.55, 0.045, paint)
+  if (mine(-46)) for (let q = z - half + 0.6; q < z + half - 0.4; q += 1.1) k.ground(-47.5, -44.5, q, q + 0.55, 0.045, paint)
   for (let x = RN.x0; x < RN.x1; x += 2) for (const s of [-1, 1]) {
     // Kerbs in yellow and black, open at the lanes
-    if (s > 0 && RN_LANES.some((l) => x + 1 > l.x0 && x + 1 < l.x1)) continue
+    if (!mine(x) || (s > 0 && RN_LANES.some((l) => x + 1 > l.x0 && x + 1 < l.x1))) continue
     const y = (hill(x) + hill(x + 2)) / 2
     k.box([2, 0.1, 0.18], [x + 1, y + 0.05, z + s * (half + 0.06)], Math.round((x - RN.x0) / 2) % 2 ? '#33363c' : '#c2a647', 0, { rz: Math.atan2(hill(x + 2) - hill(x), 2) })
   }
 }
-/** Houses up the hillsides that close the view: above the stone wall, south of the pavement, and west under the cross. */
-function hillside(c: Ctx) {
-  const k = c.kit
-  const house = (x: number, y: number, z: number, w: number, h: number, ry: number) => c.f.place(x, y, z, ry, () => {
-    const wall = WALLS[Math.floor(c.r() * WALLS.length)]
+const CROSS = { x: -84 }
+/** Houses up the hillsides that close the view: above the stone wall, under the cross, and south of the pavement. */
+function hillside(at: (x: number) => Ctx) {
+  const r = rng(9)
+  const house = (x: number, y: number, z: number, w: number, h: number, ry: number, back = false) => at(x).f.place(x, y, z, ry, () => {
+    const k = at(x).kit
+    const wall = WALLS[Math.floor(r() * WALLS.length)]
     k.box([w, h + 3, w * 0.8], [0, h / 2 - 1.5, 0], shade(wall, 0.72))
-    for (const s of [-1, 1]) k.box([w + 0.4, 0.1, w * 0.52], [0, h + 0.4, s * w * 0.22], ROOFS[Math.floor(c.r() * 4)], 0, { rx: s * 0.42 })
-    for (let f = 0; f * 2.6 + 2 < h; f++) for (const s of [-1, 0, 1]) { const lit = c.r() < 0.6; k.box([0.8, 0.9, 0.06], [s * w * 0.3, 1.5 + f * 2.6, w * 0.4 + 0.02], lit ? '#ffcf8c' : '#1d2a40', lit ? 0.9 : 0) }
-    if (c.r() < 0.4) k.line([[-w / 2 - 0.1, h + 0.05, w * 0.43], [w / 2 + 0.1, h + 0.05, w * 0.43]], 0.06, c.r() < 0.5 ? GOLD : '#7d95ff')
+    for (const s of [-1, 1]) k.box([w + 0.4, 0.1, w * 0.52], [0, h + 0.4, s * w * 0.22], ROOFS[Math.floor(r() * 4)], 0, { rx: s * 0.42 })
+    for (let f = 0; f * 2.6 + 2 < h; f++) for (const s of [-1, 0, 1]) { const lit = r() < 0.6; k.box([0.8, 0.9, 0.06], [s * w * 0.3, 1.5 + f * 2.6, w * 0.4 + 0.02], lit ? '#ffcf8c' : '#1d2a40', lit ? 0.9 : 0) ; if (back) k.box([0.8, 0.9, 0.06], [-s * w * 0.3, 1.5 + f * 2.6, -w * 0.4 - 0.02], lit ? '#1d2a40' : '#ffcf8c', lit ? 0 : 0.9) }
+    if (r() < 0.4) k.line([[-w / 2 - 0.1, h + 0.05, w * 0.43], [w / 2 + 0.1, h + 0.05, w * 0.43]], 0.06, r() < 0.5 ? GOLD : '#7d95ff')
   })
   for (let i = 0; i < 7; i++) { const x = -66 - i * 5.4; house(x, hill(x) + 5.8, -51.6 - (i % 2) * 1.5, 4.2, 3.2 + (i % 3) * 1.6, 0) }
-  for (let i = 0; i < 9; i++) { const x = -64 - i * 10.6; house(x, hill(x), -15 - (i % 2) * 1.6, 5, 3 + (i % 3) * 1.8, Math.PI) }
-  for (let row = 0; row < 4; row++) for (let j = 0; j < 7; j++) house(-157.5 - row * 5.5 - (j % 2), 5.5 + row * 3.4, -56 + j * 6 + (row % 2) * 2.4, 4.4, 3 + ((row + j) % 3) * 1.3, Math.PI / 2)
+  // Side by side where the street is open to the park, and further apart behind the stores
+  for (let i = 0; i < 8; i++) { const x = -62.6 - i * 5.3; house(x, hill(x), -13.4 - (i % 2) * 1.6, 5.1, 5 + ((i * 3) % 4) * 1.5, Math.PI, true) }
+  for (let i = 0; i < 4; i++) { const x = -109 - i * 11; house(x, hill(x), -15 - (i % 2) * 1.6, 5, 3 + (i % 3) * 1.8, Math.PI, true) }
+  for (let i = 0; i < 6; i++) { const x = -68.5 - i * 5.6; house(x, hill(x) + 10.6 + (i % 2) * 0.8, -57 - (i % 2), 4.4, 3 + ((i * 2) % 3) * 1.3, 0) }
   // The lit cross that stands over the town
-  k.box([0.5, 6, 0.5], [-180, 27, -39], WHITE, 1); k.box([0.5, 0.5, 3.4], [-180, 28.2, -39], WHITE, 1)
-  for (let i = 0; i < 34; i++) { const x = -60 - ((i * 29) % 92); const z = -21.5 + ((i * 7) % 11); const h = 3 + (i % 4); for (let t = 0; t < 3; t++) k.put('cone', [h * (0.56 - t * 0.13), h * 0.46, h * (0.56 - t * 0.13)], [x, hill(x) + h * (0.3 + t * 0.26), z], ['#143f33', '#1a4d3e', '#23604b'][t]) }
+  { const k = at(CROSS.x).kit; k.box([0.5, 6, 0.5], [CROSS.x, 24, -58], WHITE, 1); k.box([3.4, 0.5, 0.5], [CROSS.x, 25.2, -58], WHITE, 1); k.box([2.4, 7, 2], [CROSS.x, 17.6, -58], '#5b6069') }
+  for (let i = 0; i < 34; i++) { const x = -60 - ((i * 29) % 92); const z = -21.5 + ((i * 7) % 11); const h = 3 + (i % 4); for (let t = 0; t < 3; t++) at(x).kit.put('cone', [h * (0.56 - t * 0.13), h * 0.46, h * (0.56 - t * 0.13)], [x, hill(x) + h * (0.3 + t * 0.26), z], ['#143f33', '#1a4d3e', '#23604b'][t]) }
 }
-/** Power and phone lines from pole to pole, as over any street in Aizawl. */
-function wires(k: Kit) {
+/** Power and phone lines from pole to pole, as over any street in Aizawl, and on over the end to the first pole again. */
+function wires(at: (x: number) => Ctx) {
   for (const north of [true, false]) {
-    const row = RN_POLES.filter((p) => p.north === north)
+    const row = RN_POLES.filter((p) => p.north === north).map((p) => ({ x: p.x, y: hill(p.x), z: p.z }))
+    row.push({ x: row[0].x - RN_LAP, y: row[0].y + RN_RISE, z: row[0].z })
     row.slice(1).forEach((b, i) => {
       const a = row[i]
       for (const [y, out] of [[6.5, -0.1], [5.6, -0.2]]) for (let j = 0; j < 6; j++) {
-        const at = (t: number): V3 => [a.x + (b.x - a.x) * t, hill(a.x) + (hill(b.x) - hill(a.x)) * t + y - Math.sin(t * Math.PI) * 0.7, a.z + (north ? out : -out)]
-        k.bar(at(j / 6), at((j + 1) / 6), 0.025, '#0d1013')
+        // What hangs past the west end belongs to the east end
+        const over = a.x + ((b.x - a.x) * (j + 0.5)) / 6 < RN.x0 ? 1 : 0
+        const p = (t: number): V3 => [a.x + (b.x - a.x) * t + over * RN_LAP, a.y + (b.y - a.y) * t + y - Math.sin(t * Math.PI) * 0.7 - over * RN_RISE, a.z + (north ? out : -out)]
+        at(p((j + 0.5) / 6)[0]).kit.bar(p(j / 6), p((j + 1) / 6), 0.025, '#0d1013')
       }
     })
   }
 }
 
+/** A door, a lamp and a garland for the narrow houses where the two ends of the street meet. */
+function doorway(c: Ctx, w: number) {
+  if (c.rough) return
+  const z = STALL_HALF
+  c.kit.box([1.3, 2.3, 0.1], [-w * 0.2, 1.15, z + 0.03], '#35506e'); c.kit.box([1.1, 1.1, 0.1], [w * 0.22, 1.8, z + 0.03], '#ffcf8c', 0.8)
+  c.kit.box([w - 0.4, 0.12, 0.8], [0, 2.75, z + 0.4], '#8d9096'); c.kit.put('ball', [0.2, 0.2, 0.2], [-w * 0.2, 2.6, z + 0.3], WARM, 1)
+  garland(c, [-w / 2 + 0.2, 3.1, z + 0.2], [w / 2 - 0.2, 3.1, z + 0.2], 0.34, GOLD)
+}
+
+/** Where the street is cut into parts, between two houses wherever it can be. Short enough that the far end of each is always in the fog when it moves on by a lap. */
+const CUTS = [RN.x1, 28.1, 4.45, -14.9, -41, -61, -80, -102, -121.6, -141.6, RN.x0]
+const PARTS = CUTS.slice(1).map((x0, i) => ({ x0, x1: CUTS[i], x: (x0 + CUTS[i]) / 2, half: (CUTS[i] - x0) / 2 }))
+/** Which parts are drawn in full now, and on which lap. Null is not drawn. */
+const there: (number | null)[] = PARTS.map(() => null)
+const placers = new Set<() => void>()
+const partAt = (x: number) => Math.max(0, PARTS.findIndex((p) => x >= p.x0))
 /**
- * The whole street as a few meshes, cut into five lengths so the parts behind you are not drawn.
- * Built once: nothing in here moves or changes.
+ * Everything that never moves or changes, each part of the street in a few meshes. Built once in full, and
+ * once `rough`: only what can be seen from the fest, over and between the houses, for when you are there.
  */
-const CUTS = [15, -20, -61, -102]
-function build() {
-  const parts = Array.from({ length: CUTS.length + 1 }, (_, i) => context(11 + i * 13))
-  const at = (x: number) => parts[CUTS.filter((q) => x < q).length]
+function build(rough: boolean) {
+  const parts = PARTS.map((_, i) => context(11 + i * 13, rough))
+  const at = (x: number) => parts[partAt(x)]
   const north = (x: number, fn: (c: Ctx) => void, z = NORTH) => { const c = at(x); c.f.place(x, hill(x), z, 0, () => fn(c)) }
   const south = (x: number, fn: (c: Ctx) => void, z = SOUTH) => { const c = at(x); c.f.place(x, hill(x), z, Math.PI, () => fn(c)) }
   const mid = (s: { x0: number; x1: number }) => (s.x0 + s.x1) / 2
   RN_STORES.forEach((s, i) => { const c = at(s.x); c.f.place(s.x, hill(s.x), s.z, s.ry, () => building(c, i, s.w, s.floors, true)) })
+  RN_ENDS.forEach((s, i) => { const c = at(s.x); c.f.place(s.x, hill(s.x), s.z, s.ry, () => { building(c, 51 + i, s.w, 2 + i, false); doorway(c, s.w) }) })
   // The buildings behind the photo spots stand further back, and their ground floors are covered
   ;[S.moon, S.flowers, S.band].forEach((s, i) => north(mid(s), (c) => building(c, 40 + i, s.x1 - s.x0, 1 + (i % 2), false), NORTH - 2.95 - STALL_HALF))
-  north(mid(S.moon), moon); north(mid(S.flowers), flowers); north(mid(S.band), band)
-  north(S.canopy.x, canopy, S.canopy.z)
-  north(S.taxi.x, taxiStand)
   south(mid(S.hall), hall); south(mid(S.nativity), nativity)
   { const c = at(mid(S.pavilion)); c.f.place(mid(S.pavilion), 0, SOUTH, Math.PI, () => pavilion(c)) }
-  south(mid(S.noel), noel); south(S.booth.x, booth, S.booth.z); south(S.tree.x, oldTree, S.tree.z); south(S.cone.x, coneLight, S.cone.z)
-  south(S.xmas.x, xmasTree, S.xmas.z)
-  for (const a of RN_ARCHES) { const c = at(a.x); c.f.place(a.x, 0, a.z, a.ry, () => arch(c, a.w)) }
-  for (const t of RN_TAXIS) { const c = at(t.x); c.f.place(t.x, hill(t.x), t.z, t.ry, () => taxi(c)) }
-  const whole = context(5)
-  street(whole.kit); rails(whole); wires(whole.kit)
-  const far = context(9)
-  hillside(far)
-  return { parts: parts.map((c) => ({ kit: c.kit.done(), led: c.led.done(), art: c.art.done() })), whole: whole.kit.done(), far: far.kit.done() }
+  south(mid(S.noel), noel); south(S.tree.x, oldTree, S.tree.z); south(S.xmas.x, xmasTree, S.xmas.z)
+  hillside(at)
+  PARTS.forEach((p, i) => street(parts[i].kit, p.x0, p.x1, rough))
+  if (!rough) {
+    north(mid(S.moon), moon); north(mid(S.flowers), flowers); north(mid(S.band), band)
+    north(S.canopy.x, canopy, S.canopy.z)
+    north(S.taxi.x, taxiStand)
+    south(S.booth.x, booth, S.booth.z); south(S.cone.x, coneLight, S.cone.z)
+    for (const a of RN_ARCHES) { const c = at(a.x); c.f.place(a.x, 0, a.z, a.ry, () => arch(c, a.w)) }
+    for (const t of RN_TAXIS) { const c = at(t.x); c.f.place(t.x, hill(t.x), t.z, t.ry, () => taxi(c)) }
+    rails(at); wires(at)
+  }
+  const wall = PARTS.map(() => new Quads())
+  const n = 8
+  const w = (S.wall.x1 - S.wall.x0) / n
+  // The retaining wall, stepped with the slope
+  for (let i = 0; i < n; i++) { const x = S.wall.x0 + (i + 0.5) * w; const y = hill(x); wall[partAt(x)].put(w, 7.2, [x, y + 2.4, S.wall.z], [i * (w / 3), (y - 1.2) / 3, (i + 1) * (w / 3), (y + 6) / 3]) }
+  const filled = (q: Quads) => { const g = q.done(); if (!g.index!.count) return null; g.computeVertexNormals(); return g }
+  return parts.map((c, i) => ({ kit: c.kit.done(), led: filled(c.led), art: filled(c.art), wall: filled(wall[i]) }))
 }
-
-/** The retaining wall, stepped with the slope, with its stone as a repeating picture. */
-function StoneWall() {
-  const { geo, tex } = useMemo(() => {
-    const q = new Quads()
-    const n = 8
-    const w = (S.wall.x1 - S.wall.x0) / n
-    for (let i = 0; i < n; i++) { const x = S.wall.x0 + (i + 0.5) * w; const y = hill(x); q.put(w, 7.2, [x, y + 2.4, S.wall.z], [i * (w / 3), (y - 1.2) / 3, (i + 1) * (w / 3), (y + 6) / 3]) }
-    const geo = q.done()
-    geo.computeVertexNormals()
-    return { geo, tex: paintStone() }
-  }, [])
-  useEffect(() => () => { geo.dispose(); tex.dispose() }, [geo, tex])
-  return <mesh geometry={geo}><meshLambertMaterial map={tex} emissive="#ffb060" emissiveMap={tex} emissiveIntensity={0.12} /></mesh>
-}
+type Built = ReturnType<typeof build>[number]
 
 const DROPS = 30
 /** The lights that run down through the old tree, slowly changing from blue to green. */
@@ -820,10 +862,9 @@ function Falling() {
     return m
   }, [])
   const o = useMemo(() => new THREE.Object3D(), [])
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock }) => {
+    if (there[partAt(S.tree.x)] === null) return
     const y = hill(S.tree.x)
-    mesh.visible = camera.position.distanceToSquared(o.position.set(S.tree.x, y, S.tree.z)) < 90 ** 2
-    if (!mesh.visible) return
     const t = clock.elapsedTime
     mesh.material.color.setHSL(0.5 - Math.cos(t * 0.25) * 0.11, 1, 0.6)
     for (let i = 0; i < DROPS; i++) {
@@ -864,22 +905,16 @@ function Blower() {
   return <primitive object={pts} />
 }
 /** A soft light round every shooting star, seen from along the road. */
-function Halos({ at }: { at: { x: number; y: number; z: number }[] }) {
-  const mesh = useMemo(() => {
-    const g = new THREE.PlaneGeometry(4.2, 4.2).rotateY(Math.PI / 2)
-    const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: glowDot, color: '#9fb8ff', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), at.length)
-    const o = new THREE.Object3D()
-    at.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.updateMatrix(); m.setMatrixAt(i, o.matrix) })
-    m.computeBoundingSphere()
-    return m
-  }, [at])
-  useEffect(() => () => { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose() }, [mesh])
-  return <primitive object={mesh} />
-}
+const halo = (): [THREE.BufferGeometry, THREE.Material] => [
+  new THREE.PlaneGeometry(4.2, 4.2).rotateY(Math.PI / 2),
+  new THREE.MeshBasicMaterial({ map: glowDot, color: '#9fb8ff', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+]
+const Halos = ({ at }: { at: Spot[] }) => <primitive object={useCopies(halo, at)} />
 
-/** The owner, their goods and their decorations, for the rented stores near you only: that is where the photos load. */
+/** The owner, their goods and their decorations, for the rented stores near you only: that is where the photos load. `part` is the part of the street they are in. */
 const INSIDE = 45
-function Shops({ booked }: { booked: StallInfo[] }) {
+function Shops({ booked: all, part }: { booked: StallInfo[]; part: number }) {
+  const booked = useMemo(() => all.filter((b) => partAt(PLOTS[b.n]!.x) === part), [all, part])
   const decor = useBiz((s) => s.decor)
   const [near, setNear] = useState('')
   const acc = useRef(1)
@@ -888,7 +923,7 @@ function Shops({ booked }: { booked: StallInfo[] }) {
     if (acc.current < 0.5) return
     acc.current = 0
     const p = camera.position
-    const list = booked.filter((b) => { const s = PLOTS[b.n]!; const d = Math.hypot(s.x - p.x, s.z - p.z); return d < INSIDE + (near.split(',').includes(String(b.n)) ? 6 : 0) }).map((b) => b.n).join(',')
+    const list = booked.filter((b) => { const s = PLOTS[b.n]!; const d = Math.hypot(s.x + lapsTo(s.x, p.x) * RN_LAP - p.x, s.z - p.z); return d < INSIDE + (near.split(',').includes(String(b.n)) ? 6 : 0) }).map((b) => b.n).join(',')
     if (list !== near) setNear(list)
   })
   const on = new Set(near.split(',').filter(Boolean).map(Number))
@@ -909,54 +944,87 @@ function Shops({ booked }: { booked: StallInfo[] }) {
   )
 }
 
+/** How near the houses you must be, at the fest, for the full street. Before that the rough one looks the same. */
+const NEAR = 34
+/** Straight out from a lane you look into the street from much further off. */
+const AHEAD = 95
+/** The rough parts stand where they are, and near the ends a few more on the next lap. */
+const ROUGH = [...PARTS.map((_, part) => ({ part, laps: 0 })), { part: 0, laps: -1 }, { part: 1, laps: -1 }, { part: PARTS.length - 1, laps: 1 }, { part: PARTS.length - 2, laps: 1 }]
+
 export function Ramhlun() {
   const lite = useLite()
-  const root = useRef<THREE.Group>(null!)
   const all = useStore((s) => s.stalls)
   const booked = useMemo(() => all.filter((b) => isStore(b.n) && PLOTS[b.n]), [all])
-  const { parts, whole, far } = useMemo(build, [])
+  const [full, rough] = useMemo(() => [build(false), build(true)], [])
   const front = useMemo(() => fronts(booked), [booked])
+  const { signs, mat } = useSigns(booked)
   const mats = useMemo(() => ({
     led: new THREE.MeshBasicMaterial({ map: paintLeds(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     art: new THREE.MeshBasicMaterial({ map: paintSheet(), vertexColors: true, alphaTest: 0.5 }),
+    wall: ((map) => new THREE.MeshLambertMaterial({ map, emissive: '#ffb060', emissiveMap: map, emissiveIntensity: 0.12 }))(paintStone()),
   }), [])
   const poles = useMemo(() => RN_POLES.map((p) => ({ x: p.x, y: hill(p.x), z: p.z, ry: p.north ? -Math.PI / 2 : Math.PI / 2, angel: p.angel })), [])
   const angels = useMemo(() => poles.filter((p) => p.angel), [poles])
   const ribbons = useMemo(() => poles.filter((p) => !p.angel), [poles])
-  const stars = useMemo(() => RN_POLES.map((p) => ({ x: p.x, y: hill(p.x) + STAR_AT.y, z: p.z + (p.north ? 1 : -1) * STAR_AT.out })), [])
+  const stars = useMemo(() => RN_POLES.map((p) => ({ x: p.x, y: hill(p.x) + STAR_AT.y, z: p.z + (p.north ? 1 : -1) * STAR_AT.out, ry: 0 })), [])
   const bikes = useMemo(() => RN_SCOOTERS.map((s) => ({ ...s, y: hill(s.x) })), [])
-  useEffect(() => () => front.dispose(), [front])
-  useEffect(() => () => {
-    parts.forEach((p) => { p.kit.dispose(); p.led.dispose(); p.art.dispose() })
-    whole.dispose(); far.dispose()
-  }, [parts, whole, far])
-  useEffect(() => () => { for (const m of [mats.led, mats.art]) { m.map!.dispose(); m.dispose() } }, [mats])
-  useFrame(({ camera }) => {
+  useEffect(() => () => front.forEach((g) => g.dispose()), [front])
+  useEffect(() => () => { for (const p of [...full, ...rough]) { p.kit.dispose(); p.led?.dispose(); p.art?.dispose(); p.wall?.dispose() } }, [full, rough])
+  useEffect(() => () => { for (const m of Object.values(mats)) { m.map!.dispose(); m.dispose() } }, [mats])
+
+  const near = useRef<(THREE.Group | null)[]>([])
+  const far = useRef<(THREE.Group | null)[]>([])
+  useLook((eye, street) => {
     // Nobody in the arena sees it, and on Low it goes while the stage or the stalls hide nearly all of it
-    root.current.visible = !inArena(me.pos.z) && !(lite && camera.position.z > 18 && camera.position.y < 12)
-  }, -1)
+    const none = inArena(eye.z) || (lite && eye.z > 18 && eye.y < 12 && Math.abs(eye.x) < 36)
+    const out = Math.max(0, eye.z - RN.z1)
+    let moved = false
+    PARTS.forEach((p, i) => {
+      const laps = lapsTo(p.x, eye.x)
+      const along = Math.max(0, Math.abs(eye.x - p.x - laps * RN_LAP) - p.half)
+      const d = Math.hypot(along, out)
+      const ahead = () => RN_LANES.some((l) => partAt((l.x0 + l.x1) / 2) === i && eye.x > l.x0 - 6 && eye.x < l.x1 + 6)
+      const on = !none && (street > 0 ? along < STREET_END : d < NEAR || (d < AHEAD && (ahead() || eye.y > 14)))
+      const now = on ? laps : null
+      if (there[i] === now) return
+      there[i] = now
+      moved = true
+      const g = near.current[i]
+      if (!g) return
+      show(g, on)
+      if (on) lapped(g, laps)
+    })
+    if (moved) placers.forEach((f) => f())
+    ROUGH.forEach((r, i) => { const g = far.current[i]; if (g) g.visible = !none && street < 1 && there[r.part] !== r.laps })
+  })
+  const meshes = (p: Built) => (
+    <>
+      <mesh geometry={p.kit} material={bakedMat} />
+      {p.led && <mesh geometry={p.led} material={mats.led} renderOrder={2} />}
+      {p.art && <mesh geometry={p.art} material={mats.art} />}
+      {p.wall && <mesh geometry={p.wall} material={mats.wall} />}
+    </>
+  )
   return (
-    <group ref={root}>
-      <mesh geometry={whole} material={bakedMat} />
-      <mesh geometry={far} material={bakedMat} />
-      <mesh geometry={front} material={bakedMat} />
-      {parts.map((p, i) => (
-        <group key={i}>
-          <mesh geometry={p.kit} material={bakedMat} />
-          <mesh geometry={p.led} material={mats.led} renderOrder={2} />
-          <mesh geometry={p.art} material={mats.art} />
+    <group>
+      {ROUGH.map((r, i) => (
+        <group key={i} ref={(g) => { far.current[i] = g; if (g) lapped(g, r.laps) }}>{meshes(rough[r.part])}</group>
+      ))}
+      {full.map((p, i) => (
+        <group key={i} ref={(g) => { near.current[i] = g; if (g) { show(g, there[i] !== null); lapped(g, there[i] ?? 0) } }}>
+          {meshes(p)}
+          <mesh geometry={front[i]} material={bakedMat} />
+          <mesh geometry={signs[i]} material={mat} />
+          <Shops booked={booked} part={i} />
+          {i === partAt(S.tree.x) && <Falling />}
+          {!lite && i === partAt(S.canopy.x) && <Blower />}
         </group>
       ))}
-      <Signs booked={booked} />
-      <StoneWall />
       <Copies shape={poleShape} at={poles} />
       <Copies shape={angelShape} at={angels} />
       <Copies shape={ribbonShape} at={ribbons} />
       <Copies shape={scooterShape} at={bikes} />
       {!lite && <Halos at={stars} />}
-      <Falling />
-      {!lite && <Blower />}
-      <Shops booked={booked} />
     </group>
   )
 }

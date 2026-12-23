@@ -1,5 +1,4 @@
 import { BACKYARD, RN_LANES, COSMOS, RESTROOMS, ZIP, hill } from '@winter-fest/shared'
-import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { blip } from '../lib/audio.ts'
@@ -8,6 +7,7 @@ import { ents, me } from '../lib/runtime.ts'
 import { toast } from '../lib/store.ts'
 import type { Offer, V3 } from './Park.tsx'
 import { Bake, Bars, type Bar, Box, Cone, Cyl, Many, type Placed, Sign } from './prims.tsx'
+import { useFestFrame } from './Areas.tsx'
 
 /**
  * The spots added from the plan: the zip line from the park over the stage, the restrooms in the back
@@ -140,7 +140,7 @@ function Elevators() {
     ...ZIP.lines.map((l) => ({ x: l.x, z: l.z, rest: l.y - CAB.hang, y0: 0, top: l.y - CAB.hang })),
   ], [])
   const refs = useRef<(THREE.Group | null)[]>([])
-  useFrame((_, raw) => {
+  useFestFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     shafts.forEach((t, i) => {
       const g = refs.current[i]
@@ -243,7 +243,7 @@ function onZip(x: number, y: number, z: number): { tx: number; ty: number; tz: n
 }
 function Harnesses() {
   const refs = useRef<(THREE.Group | null)[]>([])
-  useFrame(() => {
+  useFestFrame(() => {
     let i = 0
     for (const e of [me, ...ents.values()]) {
       if (i >= RIGS) break
@@ -306,18 +306,22 @@ function Cables() {
   )
 }
 
+const PLOT = 9
 /** Cosmos flowers in rows on brown beds: pink, magenta and white heads on thin stems over a soft green. */
 function Cosmos() {
-  const { stems, heads, hearts, leaves } = useMemo(() => {
+  const plots = useMemo(() => {
     let seed = 7
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    const stems: Placed[] = []
-    const heads: Placed[] = []
-    const hearts: Placed[] = []
-    const leaves: Placed[] = []
+    const plots: { x: number; z: number; stems: Placed[]; heads: Placed[]; hearts: Placed[]; leaves: Placed[] }[] = []
     const tones = ['#ff8fc4', '#f05a9e', '#ffffff', '#ffc2de', '#d6388a', '#ffb3d1']
     for (const f of COSMOS) {
+      // In short lengths, so those out of sight are not drawn
+      const n = Math.ceil((f.x1 - f.x0) / PLOT)
+      const w = (f.x1 - f.x0) / n
+      const mine = Array.from({ length: n }, (_, i) => ({ x: f.x0 + (i + 0.5) * w, z: (f.z0 + f.z1) / 2, stems: [], heads: [], hearts: [], leaves: [] }) as (typeof plots)[number])
+      plots.push(...mine)
       for (let x = f.x0 + 0.3; x < f.x1 - 0.2; x += 0.42) {
+        const { stems, heads, hearts, leaves } = mine[Math.min(n - 1, Math.floor((x - f.x0) / w))]
         for (let z = f.z0 + 0.3; z < f.z1 - 0.2; z += 0.42) {
           const px = x + (rnd() - 0.5) * 0.3
           const pz = z + (rnd() - 0.5) * 0.3
@@ -331,8 +335,20 @@ function Cosmos() {
         }
       }
     }
-    return { stems, heads, hearts, leaves }
+    return plots
   }, [])
+  const near = useRef<(THREE.Group | null)[]>([])
+  const blooms = useRef<(THREE.Group | null)[]>([])
+  useFestFrame(({ camera }) => {
+    // From a distance only the color is left, and then only the green
+    plots.forEach((p, i) => {
+      const d = Math.hypot(camera.position.x - p.x, camera.position.y, camera.position.z - p.z)
+      const a = near.current[i]
+      const b = blooms.current[i]
+      if (a) a.visible = d < 30
+      if (b) b.visible = d < 70
+    })
+  })
   return (
     <>
       {COSMOS.map((f, i) => (
@@ -344,10 +360,16 @@ function Cosmos() {
           {[f.x0 - 0.06, f.x1 + 0.06].map((x) => <Box key={x} s={[0.12, 0.18, f.z1 - f.z0]} at={[x, 0.09, (f.z0 + f.z1) / 2]} c="#7a5a3e" />)}
         </group>
       ))}
-      <Many kind="ball" items={leaves} c="#3f7d4a" thin={2} />
-      <Many kind="cyl" items={stems} c="#4f8a3e" thin={3} />
-      <Many kind="cyl" items={heads} c="#ff8fc4" glow={0.25} thin={3} />
-      <Many kind="ball" items={hearts} c="#f6c33a" glow={0.3} thin={3} />
+      {plots.map((p, i) => (
+        <group key={i}>
+          <Many kind="ball" items={p.leaves} c="#3f7d4a" thin={2} few />
+          <group ref={(g) => { blooms.current[i] = g }}><Many kind="cyl" items={p.heads} c="#ff8fc4" glow={0.25} thin={3} few /></group>
+          <group ref={(g) => { near.current[i] = g }}>
+            <Many kind="cyl" items={p.stems} c="#4f8a3e" thin={3} few />
+            <Many kind="ball" items={p.hearts} c="#f6c33a" glow={0.3} thin={3} few />
+          </group>
+        </group>
+      ))}
     </>
   )
 }

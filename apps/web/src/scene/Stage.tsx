@@ -13,6 +13,7 @@ import { Avatar, Band, Guitar } from './Avatar.tsx'
 import { Clay, type P3, blend } from './clay.ts'
 import { type Bar, Bake, Ball, Bars, Box, Cyl, Live, Many, Picture, type Placed, bakedMat } from './prims.tsx'
 import { OTB_SPOTS } from './otbSpots.ts'
+import { useFestFrame } from './Areas.tsx'
 
 const DECK = '#141824'
 const STEEL = '#8b96a8'
@@ -234,7 +235,7 @@ function Performer({ at, ry = 0, anim, look, kit }: (typeof BAND)[number]) {
 
 function Drums() {
   const cymbals = useRef<THREE.Group>(null!)
-  useFrame(({ clock }) => {
+  useFestFrame(({ clock }) => {
     cymbals.current.children.forEach((c, i) => { c.rotation.x = 0.2 + Math.sin(clock.elapsedTime * 13 + i * 2) * 0.08 })
   })
   return (

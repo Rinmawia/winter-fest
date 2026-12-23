@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_STORES, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
+import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -253,6 +253,24 @@ test('the zip line stays in the world and lands in the back yard', () => {
   const b = { x: -80, y: hill(-80), z: -5 }
   for (let i = 0; i < 200; i++) { b.z -= 0.1; collide(b) }
   assert.ok(b.z >= GROUND.z0)
+})
+
+test('Ramhlun North has no end', () => {
+  assert.equal(hill(RN.x0), hill(RN.x1) + RN_RISE)
+  for (const from of [RN.x0 + 3, RN.x1 - 3]) for (let z = -45.4; z < -32; z += 0.5) {
+    const p = { x: from, y: hill(from), z }
+    const out = from < 0 ? RN.x0 - 1 : RN.x1 + 1
+    if (RN_POLES.some((q) => Math.abs(q.z - z) < 0.6)) continue
+    while (from < 0 ? p.x > out : p.x < out) { const was = p.x; p.x += from < 0 ? -0.25 : 0.25; collide(p, undefined, true); assert.ok(Math.abs(p.x - was) > 0.2, `stuck at ${p.x} ${z}`) }
+    // The same step for anybody who is not brought round stays on the map
+    collide(p)
+    assert.ok(p.x > RN.x0 && p.x < RN.x1)
+  }
+  assert.equal(lapsTo(-150, 50), 1)
+  assert.equal(lapsTo(50, -150), -1)
+  assert.equal(lapsTo(-40, 10), 0)
+  // A camera past the end stands in the same street
+  for (const [x, y, z] of [[56.5, 3, -48], [-153, 7, -29], [50, 2, -39]]) assert.equal(solidAt(x, y, z), solidAt(x + (x > 0 ? -RN_LAP : RN_LAP), y + (x > 0 ? RN_RISE : -RN_RISE), z))
 })
 
 test('Ramhlun North is entered from the back yard only, and every store there can be reached and rented', () => {

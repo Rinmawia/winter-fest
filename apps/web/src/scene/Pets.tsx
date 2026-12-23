@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, groundAt, inArena, PETS, type PetId, type PetKind } from '@winter-fest/shared'
+import { Anim, DANCES, groundAt, inArena, PETS, RN, RN_LAP, RN_RISE, lapsTo, type PetId, type PetKind } from '@winter-fest/shared'
 import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { seat } from '../lib/fun.ts'
@@ -212,6 +212,9 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const tz = o.pos.z - s * sx + c * sz
     const ty = THREE.MathUtils.lerp(kind.fly ? o.pos.y + 1.75 + (slot % 3) * 0.25 : o.pos.y, o.pos.y + ay + (kind.fly ? 0.3 : 0), up)
     const p = g.position
+    // The owner went over an end of Ramhlun North, and so do they
+    const laps = tz < RN.z1 ? lapsTo(p.x, tx) : 0
+    if (laps) { p.x += laps * RN_LAP; p.y -= laps * RN_RISE }
     const d = Math.hypot(tx - p.x, tz - p.z)
     if (!S.ready || d > 16) {
       p.set(tx, ty, tz)

@@ -144,14 +144,14 @@ export function Live({ children }: { children: React.ReactNode }) {
 
 /** `rx` tilts about x before `ry` turns it, so a stick can lean out from a trunk. */
 export interface Placed { at: V3; s: V3; ry?: number; rx?: number; c?: string }
-/** Many copies of one primitive in a single draw call. On Low only every `thin`th one is drawn. */
-export function Many({ kind, items: all, c, glow = 0, thin = 1 }: { kind: keyof typeof GEO; items: Placed[]; c: string; glow?: number; thin?: number }) {
+/** Many copies of one primitive in a single draw call. On Low only every `thin`th one is drawn. `few` uses the simple shapes at every setting, for small things there are thousands of. */
+export function Many({ kind, items: all, c, glow = 0, thin = 1, few = false }: { kind: keyof typeof GEO; items: Placed[]; c: string; glow?: number; thin?: number; few?: boolean }) {
   const lite = useLite()
   const mesh = useMemo(() => {
     const items = lite && thin > 1 ? all.filter((_, i) => i % thin === 0) : all
     const width = items.reduce((w, i) => Math.max(w, i.s[0], i.s[2], kind === 'ball' ? i.s[1] : 0), 0)
     const tinted = items.some((i) => i.c)
-    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2)), tinted ? mat('#ffffff', glow) : mat(c, glow), items.length)
+    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite || few, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2)), tinted ? mat('#ffffff', glow) : mat(c, glow), items.length)
     const o = new THREE.Object3D()
     const col = new THREE.Color()
     items.forEach((it, i) => {
@@ -164,7 +164,7 @@ export function Many({ kind, items: all, c, glow = 0, thin = 1 }: { kind: keyof 
     })
     m.computeBoundingSphere()
     return m
-  }, [kind, all, c, glow, lite, thin])
+  }, [kind, all, c, glow, lite, thin, few])
   useEffect(() => () => void mesh.dispose(), [mesh])
   return <primitive object={mesh} />
 }

@@ -12,6 +12,7 @@ import { get, set, toast, useStore } from '../lib/store.ts'
 import { FAR_LAYER } from './Cull.tsx'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
+import { area, look, lookOwn } from './Areas.tsx'
 
 /**
  * The YouTube iframe is a real DOM element drawn by CSS3DRenderer *behind* the WebGL canvas.
@@ -632,12 +633,13 @@ export function RenderLoop() {
   }, [gl, scene, camera, size])
   useFrame(() => {
     const now = serverNow()
-    if (otbOnScreen(now) && performance.now() - otbTv.last > Math.min(150, Math.max(50, GFX[get().quality].feedMs * 0.5))) {
+    if (area.fest && camera.position.z > MAIN_SCREEN.z && otbOnScreen(now) && performance.now() - otbTv.last > Math.min(150, Math.max(50, GFX[get().quality].feedMs * 0.5))) {
       otbTv.last = performance.now()
       aimOtb(now)
       // The screen must not show up in its own picture
       const m = hole?.material
       if (hole) hole.material = cardMat
+      look(scene, otbTv.camera.position)
       gl.setRenderTarget(otbTv.target)
       gl.render(scene, otbTv.camera)
       gl.setRenderTarget(null)
@@ -650,6 +652,7 @@ export function RenderLoop() {
         const mine = me.obj
         const was = mine?.visible ?? false
         if (mine && feed.meShown) mine.visible = true
+        look(scene, feed.camera.position)
         gl.setRenderTarget(feed.target)
         gl.render(scene, feed.camera)
         gl.setRenderTarget(null)
@@ -657,6 +660,7 @@ export function RenderLoop() {
         feed.hide.forEach((o) => { o.visible = true })
       })
     }
+    lookOwn(scene, camera.position)
     gl.render(scene, camera)
     if (!facing) css?.render(cssScene, camera)
   }, 1)

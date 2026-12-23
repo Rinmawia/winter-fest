@@ -1,4 +1,4 @@
-import { Anim, type CamSpot, type ItemId, MOVE_MS, type Pos, spawnAt } from '@winter-fest/shared'
+import { Anim, type CamSpot, type ItemId, MOVE_MS, type Pos, RN, RN_LAP, RN_RISE, lapsTo, spawnAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 
 /** Per-frame state. It changes 60 times a second, so it lives outside React and the store. */
@@ -85,7 +85,9 @@ export function heard(e: Ent, to: Pos, now: number) {
   // The same place again, sent in case we missed it
   if (to[0] === e.to[0] && to[1] === e.to[1] && to[2] === e.to[2] && to[3] === e.to[3]) return void (e.to = to)
   const gap = now - e.since
-  e.from = [e.pos.x, e.pos.y, e.pos.z, e.ry, 0]
+  // Over an end of Ramhlun North they walk on from the other one
+  const laps = to[2] < RN.z1 ? lapsTo(e.pos.x, to[0]) : 0
+  e.from = [e.pos.x + laps * RN_LAP, e.pos.y - laps * RN_RISE, e.pos.z, e.ry, 0]
   e.to = to
   e.since = now
   e.takes = gap < 1400 ? Math.max(MOVE_MS / 2, gap) * 1.1 : MOVE_MS * 1.2

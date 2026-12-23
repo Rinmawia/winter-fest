@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
@@ -210,7 +210,7 @@ function stepMe(dt: number) {
   }
   if (grounded) groundAt_ = now
   if (spell === 'lift') {
-    collide(me.pos, PLAYER_R)
+    collide(me.pos, PLAYER_R, true)
     const want = groundAt(me.pos.x, me.pos.z, me.pos.y) + LIFT_UP + Math.sin(now / 420) * 0.18
     me.pos.y += (want - me.pos.y) * (1 - Math.exp(-2.4 * dt))
     me.ry += Math.sin(now / 900) * 0.5 * dt
@@ -220,7 +220,7 @@ function stepMe(dt: number) {
     return
   }
   if (flying) {
-    collide(me.pos, PLAYER_R)
+    collide(me.pos, PLAYER_R, true)
     // A steady height over the heads of the crowd, a little more while jump is held, and just clear of anything it passes over
     const want = Math.max(hill(me.pos.x) + FLY.up + (held ? FLY.more : 0), groundAt(me.pos.x, me.pos.z, me.pos.y) + 0.4)
     me.pos.y += (want - me.pos.y) * (1 - Math.exp(-3.2 * dt))
@@ -241,7 +241,7 @@ function stepMe(dt: number) {
   }
   const wantX = me.pos.x
   const wantZ = me.pos.z
-  collide(me.pos, PLAYER_R)
+  collide(me.pos, PLAYER_R, true)
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
   // Rising slower while jump is held, so a tap is a hop and a press is a jump; falling is quick
@@ -281,6 +281,16 @@ function stepMe(dt: number) {
 
 /** A shoulder carry, in body heights: where the rider sits on the carrier (the shoulders, raised a little for the big heads), the rider's hip joint above their seat, and how far behind the neck they sit, for the carrier's head and the rider's own body. */
 const SHOULDERS = { top: 1.42, seat: 0.74, back: 0.1, backRider: 0.05 }
+const behindYard = (e: Ent) => e.pos.z < RN.z1 && !inArena(e.pos.z)
+const byLaps = (e: Ent, k: number) => { e.pos.x += k * RN_LAP; e.pos.y -= k * RN_RISE }
+/** Over an end of Ramhlun North you come in at the other one, which looks just the same from there. */
+function comeRound() {
+  if (behindYard(me)) byLaps(me, me.pos.x < RN.x0 ? 1 : me.pos.x > RN.x1 ? -1 : 0)
+}
+/** Somebody just past the end of the street is next to you, not a whole street away. */
+function nearMe(e: Ent) {
+  if (behindYard(me) && behindYard(e)) byLaps(e, lapsTo(e.pos.x, me.pos.x))
+}
 /** One loop moves everybody: me, then remote players, then whoever is being carried or led. */
 function Simulation() {
   const fwd = useMemo(() => new THREE.Vector3(), [])
@@ -291,6 +301,7 @@ function Simulation() {
     // Splatted players sit the rest of the round out, out of sight
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
+    comeRound()
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250
       pickNear(camera)
@@ -300,6 +311,7 @@ function Simulation() {
     for (const e of ents.values()) {
       glide(e, now)
       stickToRide(e, serverNow())
+      nearMe(e)
       e.pose.link = null
       e.pose.grip = null
     }

@@ -1,4 +1,3 @@
-import { useFrame } from '@react-three/fiber'
 import { POD_NAMES, SIDE_NAMES, TEAMS, lobbyReady } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import { drone } from '../lib/drone.ts'
@@ -7,6 +6,7 @@ import { PODS, POD_REACH, joinPod, podDist, podSeat } from '../lib/pods.ts'
 import { cam, serverNow } from '../lib/runtime.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
 import { Bake, Box, fitText, makeCanvas } from './prims.tsx'
+import { useFestFrame } from './Areas.tsx'
 
 const SIDE = [TEAMS[0].color, TEAMS[1].color] as const
 
@@ -31,7 +31,7 @@ function PodBoard({ i }: { i: number }) {
   const cv = useMemo(() => makeCanvas(640, 360), [])
   const drawn = useRef('')
   const acc = useRef(1)
-  useFrame((_, dt) => {
+  useFestFrame((_, dt) => {
     acc.current += dt
     if (acc.current < 0.25) return
     acc.current = 0

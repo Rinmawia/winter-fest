@@ -4,6 +4,7 @@ import {
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
+  RN_LAP, RN_RISE, lapsTo,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -26,6 +27,7 @@ import { ProductDisplay } from './BizScene.tsx'
 import { Label } from './Players.tsx'
 import { Clay, blend } from './clay.ts'
 import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
+import { Fest, useFestFrame } from './Areas.tsx'
 
 type V3 = [number, number, number]
 const WARM = '#ffd9a0'
@@ -44,9 +46,9 @@ const FENCE: [number, number, number, number][] = ([
   // Open behind the zip line tower, so its plaza looks out over the wood
 ] as [number, number, number, number][]).filter(([x, z]) => Math.hypot(x - ZIP.x, z - ZIP.z) > 17)
 export function Ground() {
-  const { pines, trunks, posts, bulbs } = useMemo(() => {
-    const pines: Placed[] = []
-    const trunks: Placed[] = []
+  const { wood, posts, bulbs } = useMemo(() => {
+    // Each side in two or three lengths, so the trees behind you are not drawn
+    const wood = Array.from({ length: 10 }, () => ({ pines: [] as Placed[], trunks: [] as Placed[] }))
     const posts: Placed[] = []
     const bulbs: Placed[] = []
     // A wood all around, outside the fence
@@ -64,6 +66,7 @@ export function Ground() {
       if (side < 2 && x < GROUND.x0 && z < RN.z1 + 6) continue
       const h = 6 + ((i * 53) % 8)
       const y = hill(x)
+      const { pines, trunks } = wood[side < 2 ? side * 2 + (z > 36 ? 1 : 0) : 4 + (side - 2) * 3 + (x < -85 ? 0 : x < -15 ? 1 : 2)]
       trunks.push({ at: [x, y + 0.6, z], s: [0.7, 1.4, 0.7] })
       for (let k = 0; k < 3; k++) pines.push({ at: [x, y + 1.2 + h * (0.22 + k * 0.26), z], s: [h * (0.62 - k * 0.15), h * 0.5, h * (0.62 - k * 0.15)], c: ['#123d31', '#184c3c', '#25604c'][k] })
     }
@@ -87,7 +90,7 @@ export function Ground() {
       const p = pole(TREE.x + Math.cos(a) * r, TREE.z + Math.sin(a) * r, 3.4)
       bulbs.push(...garland(p, [TREE.x + Math.cos(b) * r, 3.3, TREE.z + Math.sin(b) * r], 9, 0.6))
     }
-    return { pines, trunks, posts, bulbs }
+    return { wood, posts, bulbs }
   }, [])
   const w = PIT.x1 - PIT.x0
   return (
@@ -101,16 +104,17 @@ export function Ground() {
       <Flat x={45} z={66} w={14} d={14} y={0.005} c="#8d9cae" />
       <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.008, TREE.z]}><circleGeometry args={[TREE.ring, 48]} /><meshLambertMaterial color="#e6eef5" /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.012, TREE.z]}><ringGeometry args={[TREE.ring - 0.22, TREE.ring, 64]} /><meshBasicMaterial color="#f0c24b" /></mesh>
-      <Many kind="cyl" items={trunks} c="#4a2c1a" />
-      <Many kind="cone" items={pines} c="#1b5645" />
-      <Posts at={posts} />
-      <Many kind="ball" items={bulbs} c="#ffb84d" glow={1} />
-      <Bake>
-        {/* Fence: open to the wood, closed to feet */}
-        {/* Fence: open to the wood, closed to feet. In short lengths, so it follows the slope up to the carnival */}
-        {FENCE.map(([x, z, fw, fd], k) => <group key={k} position-y={hill(x)}>{[0.5, 1.05].map((y) => <Box key={y} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />)}<Box s={[0.14, 1.25, 0.14]} at={[x - fw / 2, 0.62, z]} c="#5a3c2a" /></group>)}
-        <Gate />
-      </Bake>
+      <Fest>
+        {wood.map((w, i) => <group key={i}><Many kind="cyl" items={w.trunks} c="#4a2c1a" few /><Many kind="cone" items={w.pines} c="#1b5645" /></group>)}
+        <Posts at={posts} />
+        <Many kind="ball" items={bulbs} c="#ffb84d" glow={1} />
+        <Bake>
+          {/* Fence: open to the wood, closed to feet */}
+          {/* Fence: open to the wood, closed to feet. In short lengths, so it follows the slope up to the carnival */}
+          {FENCE.map(([x, z, fw, fd], k) => <group key={k} position-y={hill(x)}>{[0.5, 1.05].map((y) => <Box key={y} s={[fw, 0.12, fd]} at={[x, y, z]} c="#6a4a36" />)}<Box s={[0.14, 1.25, 0.14]} at={[x - fw / 2, 0.62, z]} c="#5a3c2a" /></group>)}
+          <Gate />
+        </Bake>
+      </Fest>
     </group>
   )
 }
@@ -134,7 +138,7 @@ function Posts({ at }: { at: Placed[] }) {
     return m
   }, [at])
   const o = useMemo(() => new THREE.Object3D(), [])
-  useFrame(({ camera }) => {
+  useFestFrame(({ camera }) => {
     const c = camera.position
     const dx = me.pos.x - c.x
     const dz = me.pos.z - c.z
@@ -327,7 +331,7 @@ export function Booths() {
   const tents = useMemo(() => BOOTHS.map((b): Tent => ({ ...b, c: BOOTH_LOOK[b.id].c, k: BOOTH_SCALE })), [])
   const spin = useRef<THREE.Group[]>([])
   const wheel = useRef<THREE.Group>(null!)
-  useFrame((_, dt) => {
+  useFestFrame((_, dt) => {
     for (const g of spin.current) if (g) g.rotation.y += dt * 0.7
     wheel.current.rotation.z += dt * 0.35
   })
@@ -367,7 +371,7 @@ const CAFE_TENT: Tent[] = [{ ...CAFE, c: '#7a3e1d' }]
 const ON_COUNTER = CAFE_ITEMS.filter((_, i) => i % 2 === 0).slice(0, 7)
 export function Cafe() {
   const steam = useRef<THREE.Group>(null!)
-  useFrame(({ clock }) => { const t = clock.elapsedTime; steam.current.children.forEach((c, i) => { const u = (t * 0.5 + i / 3) % 1; c.position.y = 0.3 + u * 0.7; c.scale.setScalar(0.06 + u * 0.08) }) })
+  useFestFrame(({ clock }) => { const t = clock.elapsedTime; steam.current.children.forEach((c, i) => { const u = (t * 0.5 + i / 3) % 1; c.position.y = 0.3 + u * 0.7; c.scale.setScalar(0.06 + u * 0.08) }) })
   return (
     <group>
       <Tents at={CAFE_TENT} />
@@ -467,7 +471,7 @@ function Board({ game, at }: { game: number; at: V3 }) {
 function WarBoard() {
   const cv = useMemo(() => makeCanvas(900, 340), [])
   const drawn = useRef('')
-  useFrame(({ clock }) => {
+  useFestFrame(({ clock }) => {
     const { war, warTop } = get()
     if (war.phase !== 'play' && warTop.length && Math.floor(clock.elapsedTime / 8) % 2 === 1) {
       const key = `top|${warTop.map((t) => `${t.name}:${t.splats}`).join(',')}`
@@ -552,7 +556,7 @@ export function Christmas() {
     return { at: [TREE.x + Math.cos(a) * r, y, TREE.z + Math.sin(a) * r], s: [0.52, 0.52, 0.52], c: w.color }
   }), [wishes])
   const star = useRef<THREE.Group>(null!)
-  useFrame((_, dt) => { star.current.rotation.y += dt * 0.6 })
+  useFestFrame((_, dt) => { star.current.rotation.y += dt * 0.6 })
   const gifts: [V3, V3, string, string][] = [[[3.9, 0.6, 2.4], [1.3, 1.2, 1.3], '#ff5a2a', '#f6f4ee'], [[2.5, 0.4, 4], [0.9, 0.8, 0.8], '#0f5a44', '#f2bf2f'], [[-3.9, 0.5, -2.6], [1.1, 1, 1], '#c83313', '#f2bf2f'], [[-2.4, 0.45, -4.1], [1, 0.9, 1], '#e9a93a', '#f6f4ee'], [[4.3, 0.45, -1.7], [0.9, 0.9, 0.9], '#8a3b6b', '#f6f4ee'], [[-4.4, 0.4, 1.4], [0.8, 0.8, 0.8], '#2c6fa8', '#f6f4ee']]
   return (
     <group>
@@ -585,7 +589,7 @@ export function Christmas() {
 function WishBoard() {
   const cv = useMemo(() => makeCanvas(720, 520), [])
   const drawn = useRef('')
-  useFrame(({ clock }) => {
+  useFestFrame(({ clock }) => {
     const w = get().wishes
     const pages = Math.max(1, Math.ceil(w.length / 4))
     const page = Math.floor(clock.elapsedTime / 6) % pages
@@ -878,7 +882,9 @@ export function NearLamp() {
   useFrame((_, dt) => {
     let best = 0
     let d = Infinity
-    SPOTS.forEach(([p], i) => { const k = Math.hypot(p[0] - me.pos.x, p[2] - me.pos.z); if (k < d) { d = k; best = i } })
+    // The ones on the street count from its next lap too, near the ends
+    const laps = ([x, , z]: V3) => (z === RN_ROAD.z ? lapsTo(x, me.pos.x) : 0)
+    SPOTS.forEach(([p], i) => { const k = Math.hypot(p[0] + laps(p) * RN_LAP - me.pos.x, p[2] - me.pos.z); if (k < d) { d = k; best = i } })
     const l = ref.current
     const k = 1 - Math.exp(-5 * dt)
     // Dim, move, and come back up
@@ -886,9 +892,11 @@ export function NearLamp() {
       l.intensity *= 1 - k
       if (l.intensity > 8) return
       at.current = best
-      l.position.set(...SPOTS[best][0])
       l.color.set(SPOTS[best][1])
     }
+    const [x, y, z] = SPOTS[best][0]
+    const n = laps(SPOTS[best][0])
+    l.position.set(x + n * RN_LAP, y - n * RN_RISE, z)
     l.intensity += (SPOTS[best][2] - l.intensity) * k
   })
   return <pointLight ref={ref} distance={36} intensity={0} />

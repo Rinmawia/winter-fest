@@ -1,4 +1,3 @@
-import { useFrame } from '@react-three/fiber'
 import {
   PARK_BENCHES, ZIP, HILL, hill, CLEARINGS, DEER, FEST, GATES, GROUND, GYM, PARK, PARK_TREES, PATHS, PATH_W, PIGEON_SPOTS, type ParkTree,
 } from '@winter-fest/shared'
@@ -9,6 +8,7 @@ import { seat, sitBench, workOut } from '../lib/fun.ts'
 import { me, serverNow } from '../lib/runtime.ts'
 import { toast } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, Many, type Placed, Sign } from './prims.tsx'
+import { useFestFrame } from './Areas.tsx'
 
 type V3 = [number, number, number]
 /** `y` is where its label floats, in world height. By default a little over head height above the ground there. */
@@ -268,7 +268,7 @@ function Deer() {
   const refs = useRef<(THREE.Group | null)[]>([])
   const heads = useRef<(THREE.Group | null)[]>([])
   const hearts = useRef<(THREE.Group | null)[]>([])
-  useFrame(() => {
+  useFestFrame(() => {
     const t = serverNow() / 1000
     DEER.forEach(([hx, hz], i) => {
       const g = refs.current[i]
@@ -301,7 +301,7 @@ function Deer() {
         hr.scale.setScalar(0.6 + Math.sin(a * Math.PI) * 0.6)
       }
     })
-  })
+  }, true)
   return (
     <>
       {DEER.map((_, i) => (
@@ -341,7 +341,7 @@ function Heart() {
 function Squirrels() {
   const refs = useRef<(THREE.Group | null)[]>([])
   const trees = useMemo(() => PARK_TREES.filter((t) => t.kind !== 2 && t.x < -62), [])
-  useFrame(() => {
+  useFestFrame(() => {
     const t = serverNow() / 1000
     squirrelAt.forEach((s, i) => {
       const g = refs.current[i]
@@ -381,7 +381,7 @@ function Squirrels() {
       g.position.set(x, y + hill(x), z)
       g.rotation.set(u < 0.35 && !fed && y > 0.05 ? -Math.PI / 2 : 0, s.ry, 0)
     })
-  })
+  }, true)
   return (
     <>
       {squirrelAt.map((_, i) => (
@@ -403,7 +403,7 @@ function Squirrels() {
 function Pigeons() {
   const refs = useRef<(THREE.Group | null)[][]>(PIGEON_SPOTS.map(() => []))
   const seeds = useMemo(() => PIGEON_SPOTS.map((_, f) => Array.from({ length: PIGEONS }, (_, i) => ({ a: (i / PIGEONS) * Math.PI * 2 + f, r: 0.8 + ((i * 37) % 10) / 6 }))), [])
-  useFrame(() => {
+  useFestFrame(() => {
     const now = performance.now()
     const t = now / 1000
     PIGEON_SPOTS.forEach(([cx, cz], f) => {
@@ -433,7 +433,7 @@ function Pigeons() {
         g.children[0].rotation.x = !up && Math.sin(t * 5 + i * 1.3) > 0.6 ? 0.6 : 0
       })
     })
-  })
+  }, true)
   return (
     <>
       {seeds.map((flk, f) => flk.map((_, i) => (

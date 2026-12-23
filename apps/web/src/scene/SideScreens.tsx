@@ -8,6 +8,7 @@ import { useBiz } from '../lib/biz.ts'
 import { drawLogo, loadLogo } from './BizScene.tsx'
 import { currentShot, feed } from './feed.ts'
 import { FONT, fitText, makeCanvas } from './prims.tsx'
+import { area } from './Areas.tsx'
 
 type Slot = 'cam' | 'super' | 'ad' | 'charity' | 'show'
 /** The house card on the ad screen takes turns with the charity drive's numbers, ten seconds each. */
@@ -84,7 +85,8 @@ function SideScreen({ side, slot: own }: { side: 1 | -1; slot: 'cam' | 'ad' }) {
     const slot: Slot = sc ? 'super' : paid ? 'ad' : show ? 'show' : own === 'ad' && donation.goal > 0 && Math.floor(now / CHARITY_MS) % 2 === 1 ? 'charity' : own
     live[side] = slot === 'cam'
     feed.on = Boolean(live[1] || live[-1])
-    inView[side] = slot === 'cam' && facing(camera, group.current.position)
+    // Not from behind, and not from Ramhlun North: the feed draws the whole scene once more
+    inView[side] = slot === 'cam' && area.fest && camera.position.z > SIDE_SCREEN.z && facing(camera, group.current.position)
     feed.seen = Boolean(inView[1] || inView[-1])
     cam.current.visible = slot === 'cam'
     // The card is redrawn only when its content changes

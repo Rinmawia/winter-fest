@@ -18,6 +18,19 @@ export const RN_LANES = [{ x0: -49.3, x1: -40.3 }, { x0: 47, x1: 50.8 }] as cons
 /** Where the buildings' fronts stand, north and south of the road. */
 const NORTH = RN_ROAD.z - RN_ROAD.half - RN_ROAD.walk
 const SOUTH = RN_ROAD.z + RN_ROAD.half + RN_ROAD.walk
+/**
+ * The street never ends: past its west end comes its east end again, one lap further, and the other way
+ * round. The west stands on the hill, so a lap also counts for height. Whoever walks over an end is set
+ * down at the other one, so real positions stay between RN.x0 and RN.x1.
+ */
+export const RN_LAP = RN.x1 - RN.x0
+export const RN_RISE = hill(RN.x0) - hill(RN.x1)
+/** On the road or its pavements, the part that is open at both ends. */
+export const onRoad = (z: number) => z > NORTH && z < SOUTH
+/** How many laps to move something at `x`, so that it is as near to `to` as it can be. Up by one is east, and down by RN_RISE. */
+export const lapsTo = (x: number, to: number) => Math.round((to - x) / RN_LAP)
+/** Narrow houses that close both sides of the road where the two ends meet. The north one reaches over the seam. */
+export const RN_ENDS: Omit<RnStore, 'floors'>[] = [{ x: -154.1, z: NORTH - 3.9, ry: 0, w: 5.8 }, { x: -153.6, z: SOUTH + 3.9, ry: Math.PI, w: 4.8 }]
 /** Half the depth of a store: the same as a market tent, so what a business gets inside fits both. */
 const DEEP = 3.9
 
@@ -78,7 +91,7 @@ export const RN_STEP = 0.3
 /** Poles that would stand in a lane or right in front of a photo spot are a little further along. */
 const MOVED: Record<number, number> = { 3: 3.7, 6: -14.6, 9: -50.6, 10: -64, 11: -69.9 }
 /** Lamp poles, by turns on either kerb. Each carries a shooting star over the road and an angel or a ribbon of light. */
-export const RN_POLES: { x: number; z: number; north: boolean; angel: boolean }[] = Array.from({ length: 20 }, (_, i) => {
+export const RN_POLES: { x: number; z: number; north: boolean; angel: boolean }[] = Array.from({ length: 21 }, (_, i) => {
   const north = i % 2 === 0
   // The one that would stand in the mouth of the main lane moves beside it
   return { x: MOVED[i] ?? 38 - i * 9.6, z: RN_ROAD.z + (north ? -1 : 1) * (RN_ROAD.half + 0.35), north, angel: i % 4 < 2 }
@@ -121,8 +134,9 @@ export const RN_BOXES: Box[] = [
   { x0: -58.4, x1: -58, z0: -24, z1: -8.5, top: 3 }, ...lengths(RN.x0, -58, -9, -8.6, 3),
   // Behind the pavement on the south side the hillside starts
   ...lengths(-102, -58.7, SOUTH + 7.3, SOUTH + 7.7, 3), ...lengths(S.wall.x0, S.wall.x1, S.wall.z - 1.4, S.wall.z, 6),
-  // The far west end, under the cross
-  { x0: -152.6, x1: -151.2, z0: RN.z0, z1: -23.8, top: 6 },
+  // The fronts of the narrow houses at the seam, each at both ends of the street
+  ...[[-156.9, -151.2], [RN.x1 - 1, RN.x1 + 0.9]].map(([x0, x1]) => ({ x0, x1, z0: NORTH - 1.6, z1: NORTH, top: 12 })),
+  ...[[-156.9, -151.2], [RN.x1, RN.x1 + 0.9]].map(([x0, x1]) => ({ x0, x1, z0: SOUTH, z1: SOUTH + 1.6, top: 12 })),
   // Buildings behind the photo spots, and the platforms before them
   { x0: S.moon.x0, x1: S.moon.x1, z0: RN.z0, z1: NORTH - 2.9, top: 9 }, { x0: S.moon.x0 + 0.4, x1: S.moon.x1 - 0.4, z0: NORTH - 2.9, z1: NORTH - 0.2, top: RN_STEP },
   { x0: S.flowers.x0, x1: S.flowers.x1, z0: RN.z0, z1: NORTH - 2.9, top: 9 }, { x0: S.flowers.x0 + 0.3, x1: S.flowers.x1 - 0.3, z0: NORTH - 2.9, z1: NORTH - 0.2, top: RN_STEP },
