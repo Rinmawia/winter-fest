@@ -1,3 +1,4 @@
+import type { Link } from './protocol.ts'
 import { BOOTH_CAM, BOOTH_SPOT } from './world.ts'
 
 /**
@@ -32,6 +33,9 @@ const SLOTS: readonly [number, number][] = [[0, -0.35], [-0.8, -0.2], [0.8, -0.2
 /** Where someone stands, facing the camera. */
 export function boothSlot(i: number) {
   const [dx, dz] = SLOTS[i % SLOTS.length]
+  return facing(dx, dz)
+}
+function facing(dx: number, dz: number) {
   const x = BOOTH_SPOT.x + dx
   const z = BOOTH_SPOT.z + dz
   return { x, z, ry: Math.atan2(BOOTH_CAM.x - x, BOOTH_CAM.z - z) }
@@ -49,4 +53,54 @@ export function boothShuffle(seed: number, shot: number, n: number): { slot: num
   const slots = [...Array(n).keys()]
   for (let i = n - 1; i > 0; i--) { const j = mix(seed + shot * 31 + i) % (i + 1); [slots[i], slots[j]] = [slots[j], slots[i]] }
   return slots.map((slot, i) => ({ slot, pose: mix(seed * 7 + shot * 131 + i * 17) }))
+}
+
+type Held = Pick<Link, 'kind' | 'leader' | 'follower'>
+/** Holding hands or carrying, with both of them in the pod: they are photographed that way. */
+export const boothPairs = <L extends Held>(members: readonly string[], links: readonly L[]) =>
+  links.filter((l) => l.kind !== 'dance' && members.includes(l.leader) && members.includes(l.follower))
+const ROWS = [-0.4, 0.4, 1.15]
+/**
+ * Where everybody stands, by player id. Whoever is led or carried has no place of their own: they are
+ * beside, or on the shoulders of, the one who leads. Hand holders take two places next to each other.
+ * With a seed, places are shuffled for strip shot `shot`; without one, they go by who came first.
+ */
+export function boothPlaces(members: readonly string[], links: readonly Held[], seed?: number, shot = 0): Map<string, ReturnType<typeof boothSlot>> {
+  const pairs = boothPairs(members, links)
+  if (!pairs.length) {
+    const order = seed === undefined ? null : boothShuffle(seed, shot, members.length)
+    return new Map(members.map((id, i) => [id, boothSlot(order ? order[i].slot : i)]))
+  }
+  const led = new Set(pairs.map((l) => l.follower))
+  const wide = (id: string) => (pairs.some((l) => l.kind === 'hands' && l.leader === id) ? 2 : 1)
+  let units = members.filter((id) => !led.has(id))
+  if (seed !== undefined) {
+    const from = units
+    units = boothShuffle(seed, shot, from.length).map((o) => from[o.slot])
+  }
+  // Pairs first, as they need the room; three pairs take a row each
+  units = [...units.filter((id) => wide(id) === 2), ...units.filter((id) => wide(id) === 1)]
+  const room = units.filter((id) => wide(id) === 2).length > 2 ? [2, 2, 2] : [3, 2, 1]
+  const rows: string[][] = [[], [], []]
+  for (const id of units) {
+    const r = room.findIndex((n) => n >= wide(id))
+    room[r] -= wide(id)
+    rows[r].push(id)
+  }
+  const at = new Map<string, ReturnType<typeof boothSlot>>()
+  let before = 0
+  rows.forEach((row, r) => {
+    if (seed !== undefined && mix(seed + shot * 17 + r) % 2) row.reverse()
+    const n = row.reduce((sum, id) => sum + wide(id), 0)
+    // Look out between the heads of the row in front, never from right behind them
+    let x = -(n * 0.8) / 2 + (n && before && n % 2 === before % 2 ? (r === 1 ? 0.4 : -0.4) : 0)
+    for (const id of row) {
+      const w = wide(id) * 0.8
+      // Facing the camera, the leader's left is towards -x, and that is where the other one stands
+      at.set(id, facing(x + w / 2 + (wide(id) === 2 ? 0.37 : 0), ROWS[r]))
+      x += w
+    }
+    before = n
+  })
+  return at
 }

@@ -3,6 +3,7 @@ import {
   carouselHorse, ferrisNext, trainAt, HILL, hill, ZIP, zipAt, type RideWith,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
+import { benchHalves, benchRank, handGap, handSwap, held } from './bench.ts'
 import { FERRIS_ALONG, coasterSeat, ferrisSeat } from './rides.ts'
 import { hopOff, linkPartner } from './actions.ts'
 import { send } from './net.ts'
@@ -50,11 +51,37 @@ export function leaveSeat(force = false): boolean {
 const behind = (x: number, z: number, ry: number, d: number) => ({ x: x + Math.sin(ry) * d, z: z + Math.cos(ry) * d })
 export function sitBench(i: number) {
   const b = BENCHES[i]
-  // Two people fit; the second sits on the other half
-  const side = Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 0.2 ? 0.45 : -0.45
-  const x = b.x + Math.cos(b.ry) * side
-  const z = b.z - Math.sin(b.ry) * side
-  take({ kind: 'bench', walkOff: true, exit: behind(b.x, b.z, b.ry, 1.1), at: () => ({ x, y: hill(b.x) + 0.42, z, ry: b.ry, anim: Anim.sit }) })
+  if (!b) return
+  // Whoever leads or carries sits down for the two of them
+  const mine = held()
+  if (mine?.follower === get().myId) return send({ t: 'rideWith', to: mine.leader, ride: 'bench', pad: i, spot: 0, at: serverNow() })
+  // Two people fit, one on each half. Take the free one, or the nearer one if both are
+  const taken = benchHalves(b)
+  const pair = mine?.kind === 'hands'
+  if (pair ? taken[0] || taken[1] : taken[0] && taken[1]) return toast(pair ? 'There is no room for two on this bench' : 'This bench is full')
+  let half: 0 | 1 = taken[0] ? 1 : taken[1] ? 0 : (me.pos.x - b.x) * Math.cos(b.ry) - (me.pos.z - b.z) * Math.sin(b.ry) > 0 ? 1 : 0
+  let clash = 0
+  take({
+    kind: 'bench', walkOff: true, exit: behind(b.x, b.z, b.ry, 1.1),
+    at: () => {
+      const l = held()
+      const two = l?.kind === 'hands' && l.leader === get().myId
+      const now = performance.now()
+      // Two who sat down at the same moment can land on the same half: one of them moves over, or gets up
+      const at = benchHalves(b)
+      const over = (h: 0 | 1) => { const o = at[h]; return !!o && benchRank(o) < benchRank(get().myId) }
+      if (!(two ? over(0) || over(1) : over(half))) clash = 0
+      else if (!clash) clash = now
+      else if (now - clash > 700) {
+        clash = 0
+        if (two || at[half ? 0 : 1]) { toast('Someone else is sitting there'); return null }
+        half = half ? 0 : 1
+      }
+      // Hand in hand, the other one is placed beside you, so the two of you share the middle
+      const side = two ? -(handGap(l) / 2) * handSwap(l) : half ? 0.45 : -0.45
+      return { x: b.x + Math.cos(b.ry) * side, y: hill(b.x) + 0.42, z: b.z - Math.sin(b.ry) * side, ry: b.ry, anim: Anim.sit }
+    },
+  })
 }
 export function workOut(i: number) {
   const g = GYM[i]
@@ -197,6 +224,7 @@ export function rideWith(m: RideWith & { from: string }) {
   const p = ents.get(m.from)
   if (p && Math.hypot(p.pos.x - me.pos.x, p.pos.z - me.pos.z) > 8) return
   const s = get()
+  if (m.ride === 'bench') return void (seat.on || sitBench(m.pad))
   const led = s.links.some((l) => l.kind !== 'dance' && l.follower === s.myId)
   if (seat.on) {
     if (!led || seat.on.kind !== m.ride || performance.now() - seat.on.since > 3000) return

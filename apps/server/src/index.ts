@@ -742,7 +742,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'rideWith': {
         const to = this.players.get(String(m.to))
-        if (!to || !this.together(me.id, to.id) || !['ferris', 'coaster', 'carousel'].includes(m.ride)) return
+        if (!to || !this.together(me.id, to.id) || !['ferris', 'coaster', 'carousel', 'bench'].includes(m.ride)) return
         const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : undefined)
         const pad = n(m.pad, 16) ?? 0
         const spot = n(m.spot, 1) ?? 0
@@ -1866,13 +1866,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (pod.members.includes(me.id)) return this.podNews()
     if (pod.state === 'shooting') return this.sendTo(me.id, { t: 'notice', text: 'A photo is being taken. Step in when it is done.' })
     if (pod.members.length >= BOOTH_MAX) return this.sendTo(me.id, { t: 'notice', text: 'The photobooth is full.' })
+    // Holding hands or carrying, you step in together or not at all, so the photo never pulls you apart
+    const l = this.links.find((l) => l.kind !== 'dance' && (l.leader === me.id || l.follower === me.id))
+    const mate = l && this.players.get(l.leader === me.id ? l.follower : l.leader)
+    const both = mate && !pod.members.includes(mate.id) && Math.hypot(mate.p[0] - me.p[0], mate.p[2] - me.p[2]) < 8
+    if (both && pod.members.length + 2 > BOOTH_MAX) return this.sendTo(me.id, { t: 'notice', text: 'The photobooth only has room for one more, and there are two of you.' })
     pod.members.push(me.id)
-    // Holding hands, you step in together, while there is room
-    for (const l of this.links) {
-      if (l.kind === 'dance' || (l.leader !== me.id && l.follower !== me.id)) continue
-      const mate = this.players.get(l.leader === me.id ? l.follower : l.leader)
-      if (mate && !pod.members.includes(mate.id) && pod.members.length < BOOTH_MAX && Math.hypot(mate.p[0] - me.p[0], mate.p[2] - me.p[2]) < 8) pod.members.push(mate.id)
-    }
+    if (both) pod.members.push(mate.id)
     this.podNews()
   }
   podLeave(id: string) {

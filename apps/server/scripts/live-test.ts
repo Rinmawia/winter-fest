@@ -87,6 +87,8 @@ assert.deepEqual((await c.wait('link')).link, { kind: 'hands', leader: a.id, fol
 // Boarding a ride while holding hands brings the partner along, and nobody else
 a.send({ t: 'rideWith', to: b.id, ride: 'coaster', pad: 1, spot: 0, at: 123 })
 assert.deepEqual(await b.wait('rideWith'), { t: 'rideWith', from: a.id, ride: 'coaster', pad: 1, spot: 0, at: 123 })
+a.send({ t: 'rideWith', to: b.id, ride: 'bench', pad: 2, spot: 0, at: 5 })
+assert.equal((await b.wait('rideWith', (m) => m.ride === 'bench')).pad, 2)
 a.send({ t: 'rideWith', to: c.id, ride: 'ferris', pad: 0, spot: 0, cabin: 3, at: 1 })
 await wait(200)
 assert.ok(!c.log.some((m) => m.t === 'rideWith'))

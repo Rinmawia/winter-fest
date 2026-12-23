@@ -105,6 +105,29 @@ test('stream is full volume in the pit and faint elsewhere', () => {
   for (const s of [...STALLS.filter((s) => Math.abs(s.x) > 50), ...CABINETS, TREE]) assert.ok(streamGain(s.x, s.z) < 0.1)
   assert.equal(zoneAt(SPAWN.x, SPAWN.z), 'plaza')
 })
+test('the photobooth keeps hand holders side by side and riders up, with nobody in the same place', async () => {
+  const { boothPlaces, BOOTH_SPOT } = await import('../src/index.ts')
+  const all = ['a', 'b', 'c', 'd', 'e', 'f']
+  const L = (kind: 'hands' | 'carry' | 'dance', leader: string, follower: string) => ({ kind, leader, follower })
+  const sets = [[], [L('hands', 'a', 'b')], [L('carry', 'b', 'a')], [L('hands', 'a', 'd'), L('hands', 'c', 'b')], [L('hands', 'a', 'b'), L('hands', 'c', 'd'), L('hands', 'e', 'f')], [L('hands', 'f', 'a'), L('carry', 'c', 'd')], [L('dance', 'a', 'b')]]
+  for (const links of sets) for (let n = 1; n <= 6; n++) for (const seed of [undefined, 1, 2, 3, 99]) for (let shot = 0; shot < 4; shot++) {
+    const members = all.slice(0, n)
+    const at = boothPlaces(members, links, seed, shot)
+    const stand = [...at.values()].map((p) => ({ x: p.x, z: p.z }))
+    for (const l of links) {
+      if (l.kind === 'dance' || !members.includes(l.leader) || !members.includes(l.follower)) continue
+      assert.ok(!at.has(l.follower))
+      const p = at.get(l.leader)!
+      if (l.kind === 'hands') stand.push({ x: p.x + Math.cos(p.ry) * 0.74, z: p.z - Math.sin(p.ry) * 0.74 })
+    }
+    for (const id of members) assert.ok(at.has(id) || links.some((l) => l.follower === id && at.has(l.leader)))
+    stand.forEach((p, i) => {
+      assert.ok(Math.hypot(p.x - BOOTH_SPOT.x, p.z - BOOTH_SPOT.z) < BOOTH_SPOT.r)
+      for (const q of stand.slice(i + 1)) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 0.55, JSON.stringify([links, n, seed, shot]))
+    })
+  }
+})
+
 test('every stall, booth and game can be reached, and nothing sticks out of the ground', () => {
   for (const s of [...STALLS, ...BOOTHS, ...CABINETS, TICKETS]) {
     const p = { ...before(s), y: 0 }

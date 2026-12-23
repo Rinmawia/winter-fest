@@ -261,7 +261,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     // straddle the head and hang down the front, with the rider's hands relaxed at their sides
     if (pose.link === 'carrier') { p[0] = p[1] = -0.8; p[2] = 0.12; p[3] = -0.12; p[8] = -0.05; p[12] = 0 }
     else if (pose.link === 'carried') {
+      const up = p
       p = [-0.15, -0.15, -0.16, 0.16, -0.4, -0.4, 0, 0, 0.18, 0, 0, 0.4, 0.05]
+      // Posing for the photobooth from up there: the arms and head only
+      if (POSE_SET.has(a) || a === Anim.wave || a === Anim.cheer) for (const i of [0, 1, 2, 3, 8, 9, 10]) p[i] = up[i] ?? 0
       if (isBlaster(pose.hold)) {
         p[0] = -1.42 - pose.aim; p[1] = -1.5 - pose.aim; p[2] = -0.68; p[3] = 0.2
         p[7] = 0; p[8] = -pose.aim * 0.8 + 0.05; p[9] = -0.1; p[10] = -0.12

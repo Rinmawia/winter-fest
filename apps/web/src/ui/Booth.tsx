@@ -1,12 +1,12 @@
-import { Anim, BOOTH_CAM, BOOTH_MAX, BOOTH_PRINTS, BOOTH_SPOT, BOOTH_TICK_MS, type BoothFrame, type BoothPod, type BoothPrint, STRIP_GAP_MS, STRIP_SHOTS, WALL_IMG_MAX, boothShuffle } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_MAX, BOOTH_PRINTS, BOOTH_SPOT, BOOTH_TICK_MS, type BoothFrame, type BoothPod, type BoothPrint, STRIP_GAP_MS, STRIP_SHOTS, WALL_IMG_MAX, boothPairs, boothShuffle } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { playEmote } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
 import { savePhoto, sharePhoto, shrinkAny, wallPrint } from '../lib/photo.ts'
-import { leavePod, standAt } from '../lib/pod.ts'
-import { boothView, cam, capture, ents, me, serverNow } from '../lib/runtime.ts'
+import { leavePod, takePlace } from '../lib/pod.ts'
+import { boothView, cam, capture, emote, ents, me, serverNow } from '../lib/runtime.ts'
 import { isContact, useStore } from '../lib/store.ts'
 import { FONT } from '../scene/prims.tsx'
 import { Face } from './Face.tsx'
@@ -185,6 +185,11 @@ function developStrip(photos: HTMLCanvasElement[], f: Frame, name: string): { c:
 
 /** Poses for strip shots: the free selfie poses and a few emotes that read well in a still. */
 const STRIP_POSES = [Anim.heart, Anim.fingerHeart, Anim.kpeace, Anim.hairTouch, Anim.wave, Anim.cheer, Anim.dance, Anim.disco, Anim.bounce, Anim.salsa]
+/** Holding hands, one arm is taken: these use the free one, the right for whoever leads and the left for the other. */
+const LEAD_POSES = [Anim.wave, Anim.cheer, Anim.dance, Anim.disco, Anim.bounce, Anim.salsa]
+const LED_POSES = [Anim.heart, Anim.fingerHeart, Anim.kpeace, Anim.hairTouch, Anim.cheer, Anim.bounce]
+/** On someone's shoulders. */
+const RIDER_POSES = [Anim.wave, Anim.cheer, Anim.heart, Anim.fingerHeart, Anim.kpeace, Anim.hairTouch]
 /** When each shot is taken, from the start of the shoot. */
 const shotAt = (i: number) => 3 * BOOTH_TICK_MS + i * (2 * BOOTH_TICK_MS + STRIP_GAP_MS)
 
@@ -360,12 +365,17 @@ function Shoot({ pod, onDone }: { pod: BoothPod; onDone: (c: HTMLCanvasElement) 
         posed = i
         const n = pod.members.length
         const mine = pod.members.indexOf(myId)
-        const { slot, pose } = boothShuffle(pod.seed, i, n)[Math.max(0, mine)]
-        standAt(slot)
-        // Every photo, strip or not, gets fresh places and poses (alone, just a pose)
-        playEmote(STRIP_POSES[pose % STRIP_POSES.length], (i ? 2 : 3) * BOOTH_TICK_MS + STRIP_GAP_MS + 600)
+        const { pose } = boothShuffle(pod.seed, i, n)[Math.max(0, mine)]
+        takePlace(pod.seed, i)
+        const pairs = boothPairs(pod.members, useStore.getState().links)
+        const held = pairs.find((l) => l.leader === myId || l.follower === myId)
+        const led = held?.follower === myId
+        const poses = !held ? STRIP_POSES : held.kind === 'hands' ? (led ? LED_POSES : LEAD_POSES) : led ? RIDER_POSES : null
+        // Every photo, strip or not, gets fresh places and poses (alone, just a pose). Carrying someone takes both arms
+        if (!poses) emote.until = 0
+        else playEmote(poses[pose % poses.length], (i ? 2 : 3) * BOOTH_TICK_MS + STRIP_GAP_MS + 600)
         // Close-ups only go as close as a crowd allows
-        boothView.zoom = strip ? 1 + (STRIP_ZOOM[i % STRIP_ZOOM.length] - 1) * (n <= 2 ? 1 : n <= 4 ? 0.5 : 0.2) : 1
+        boothView.zoom = strip ? 1 + (STRIP_ZOOM[i % STRIP_ZOOM.length] - 1) * (pairs.some((l) => l.kind === 'carry') ? 0.2 : n <= 2 ? 1 : n <= 4 ? 0.5 : 0.2) : 1
       }
       const left = shotAt(i) - e
       const c = Math.ceil(left / BOOTH_TICK_MS)

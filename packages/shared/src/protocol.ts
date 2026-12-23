@@ -124,9 +124,9 @@ export interface Pinned { text: string; name: string; ts: number }
 /**
  * Boarding together while holding hands. `pad`/`spot` are the coaster car or ferris pad and the half
  * the first one took; `cabin` is the ferris cabin and `horse` the carousel horse; `at` is the server
- * time they boarded, so both rides end together.
+ * time they boarded, so both rides end together. For a bench, `pad` is which one.
  */
-export interface RideWith { ride: 'ferris' | 'coaster' | 'carousel'; pad: number; spot: number; cabin?: number; horse?: number; at: number }
+export interface RideWith { ride: 'ferris' | 'coaster' | 'carousel' | 'bench'; pad: number; spot: number; cabin?: number; horse?: number; at: number }
 
 export type ClientMsg =
   /** `auth` is the access token of a signed-in player. `known` is the account this browser already took its avatar from. */

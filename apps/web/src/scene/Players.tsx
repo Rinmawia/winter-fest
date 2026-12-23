@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, PhoneBit, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
@@ -7,6 +7,8 @@ import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sendMove } from '../lib/net.ts'
 import { leaveSeat, seat } from '../lib/fun.ts'
+import { handGap, handSwap } from '../lib/bench.ts'
+import { heldInPod } from '../lib/pod.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { stickToRide } from '../lib/rides.ts'
@@ -81,6 +83,8 @@ function stepMe(dt: number) {
     return
   }
   const led = s.links.find((l) => l.follower === me.id)
+  // Someone took your hand on a bench: from now on you sit where they do
+  if (led && seat.on?.kind === 'bench') seat.on = null
   // Riding beside your partner, the ride holds you, not their hand
   if (led && !(seat.on && led.kind !== 'dance')) {
     force.x = force.z = force.kick = 0
@@ -89,6 +93,8 @@ function stepMe(dt: number) {
     me.pose.aim = led.kind === 'carry' && aiming() ? -cam.pitch : 0
     // A dance partner picks their own moves, and sways in between
     if (led.kind === 'dance') me.anim = performance.now() < emote.until ? emote.code : Anim.duet
+    // In the photobooth you strike your own pose, still holding on
+    else if (heldInPod(led, s)) me.anim = performance.now() < emote.until ? emote.code : Anim.idle
     else emote.until = 0
     return
   }
@@ -281,7 +287,7 @@ function Simulation() {
   const pickAt = useRef(0)
   useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.05)
-    const { links, players, myId, blocked, war, pod } = get()
+    const { links, players, myId, blocked, war } = get()
     // Splatted players sit the rest of the round out, out of sight
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
@@ -304,8 +310,10 @@ function Simulation() {
       const a = byId(l.leader)
       const b = byId(l.follower)
       if (!a || !b) continue
-      // Holding hands on a ride, each sits in their own seat; in the photobooth each stands on their own spot
-      if (l.kind !== 'dance' && (a.anim === Anim.seat || b.anim === Anim.seat || (pod?.members.includes(a.id) && pod.members.includes(b.id)))) continue
+      // Holding hands on a ride, each sits in their own seat
+      if (l.kind !== 'dance' && (a.anim === Anim.seat || b.anim === Anim.seat)) continue
+      // In the photobooth they hold on, and each keeps their own pose
+      const posing = heldInPod(l)
       const sin = Math.sin(a.ry)
       const cos = Math.cos(a.ry)
       // Sizes differ, so the gap follows the leader's size
@@ -314,13 +322,13 @@ function Simulation() {
         // On the carrier's shoulders: the rider's seat on the carrier's shoulder line, just behind the
         // head, each scaled by its own size so tall and short pairs both sit right
         const kb = sizeOf(tallOf(players[b.id]?.look))
-        const y = a.pos.y + SHOULDERS.top * k - SHOULDERS.seat * kb
+        const y = a.pos.y + (SHOULDERS.top - (a.anim === Anim.sit ? 0.64 : 0)) * k - SHOULDERS.seat * kb
         const back = SHOULDERS.back * k + SHOULDERS.backRider * kb
         b.pos.set(a.pos.x - sin * back, y, a.pos.z - cos * back)
         a.pose.link = 'carrier'
         b.pose.link = 'carried'
         b.ry = b.id === myId && aiming() ? cam.yaw + Math.PI : a.ry
-        b.anim = Anim.idle
+        if (!posing) b.anim = Anim.idle
       } else if (l.kind === 'dance') {
         // Face to face, close enough for the hands to meet. Each keeps their own moves
         const gap = 0.62 * (k + sizeOf(tallOf(players[b.id]?.look))) / 2
@@ -340,23 +348,22 @@ function Simulation() {
         a.pose.kissDip = dh > 0 ? dh - chin * 0.4 : -chin
         b.pose.kissDip = dh < 0 ? -dh - chin * 0.4 : -chin
         const reach = (dip: number, size: number) => MOUTH_HIP * size * Math.sin(kissBend(dip, size)) * 0.35
-        const gap = kissing ? 0.56 * (k + kb0) / 2 + reach(a.pose.kissDip, k) + reach(b.pose.kissDip, kb0) : 0.74 * (k + kb0) / 2
-        const selfie = (id: string) => ((players[id]?.phone ?? 0) & 3) === PhoneBit.selfie
-        const swap = selfie(b.id) && !selfie(a.id) ? -1 : 1
+        const gap = kissing ? 0.56 * (k + kb0) / 2 + reach(a.pose.kissDip, k) + reach(b.pose.kissDip, kb0) : handGap(l)
+        const swap = handSwap(l)
         b.pos.set(a.pos.x + cos * gap * swap, a.pos.y, a.pos.z - sin * gap * swap)
         a.pose.link = swap > 0 ? 'handL' : 'handR'
         b.pose.link = swap > 0 ? 'handR' : 'handL'
-        // The hands meet between them, nearer the smaller one, at a height both arms can reach
+        // The hands meet between them, nearer the smaller one, at a height both arms can reach, sitting or standing
         const kb = sizeOf(tallOf(players[b.id]?.look))
         const share = k / (k + kb)
         let g = grips.get(b.id)
         if (!g) grips.set(b.id, (g = new THREE.Vector3()))
         a.pose.grip = g
-        g.set(a.pos.x + cos * gap * swap * share + sin * 0.1, a.pos.y + 0.72 * Math.min(k, kb) + 0.08 * Math.abs(k - kb), a.pos.z - sin * gap * swap * share + cos * 0.1)
+        g.set(a.pos.x + cos * gap * swap * share + sin * 0.1, a.pos.y + (a.anim === Anim.sit ? 0.2 : 0.72) * Math.min(k, kb) + 0.08 * Math.abs(k - kb), a.pos.z - sin * gap * swap * share + cos * 0.1)
         b.pose.grip = g
         // The follower copies the leader's moves, except a kiss: either one starting it is enough
         if (b.anim === Anim.kiss || a.anim === Anim.kiss) a.anim = b.anim = Anim.kiss
-        else b.anim = a.anim
+        else if (!posing) b.anim = a.anim
       }
       b.ry = a.ry
     }
