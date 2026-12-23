@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, metresOn, plotFull, rideTo, routeMetres, solidAt, wayTo } from '../src/index.ts'
+import { BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, plotFull, ratingText, rideTo, routeMetres, solidAt, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
@@ -38,4 +38,9 @@ test('every place a ride goes to can be reached, and the way never runs through 
 })
 test('the way round the end of Ramhlun North is the short one', () => {
   assert.ok(routeMetres({ x: RN.x0 + 5, z: -36 }, { x: RN.x1 - 5, z: -36 }) < 60)
+})
+test('stars go from one to five, and a tip is one of the amounts on offer', () => {
+  assert.deepEqual([0, 1, 5, 6, 2.5, '5'].map(isStars), [false, true, true, false, false, false])
+  assert.deepEqual([0, 10, 7, -5, 1000, undefined].map(isTip), [true, true, false, false, false, false])
+  assert.deepEqual([ratingText({ avg: 0, n: 0 }), ratingText({ avg: 5, n: 1 })], ['New', '5.0'])
 })

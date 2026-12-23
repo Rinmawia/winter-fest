@@ -1,7 +1,7 @@
 import { crewNews } from './crew.ts'
 import { Anim, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
-import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRider } from './jobs.ts'
+import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
@@ -145,7 +145,7 @@ function handle(m: ServerMsg) {
       if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
       // An older server knows nothing of riders
       gotRider(m.rider ?? NO_CARD)
-      set({ riders: m.riders ?? 0, jobs: m.jobs ?? [], jobAsks: [] })
+      set({ riders: m.riders ?? 0, jobs: m.jobs ?? [], jobAsks: [], rate: m.rate ?? null })
       gotJob(m.job ?? null)
       gotBiz(m.biz)
       saveLocal('known', m.account?.id ?? '')
@@ -495,6 +495,7 @@ function handle(m: ServerMsg) {
     case 'job': return gotJob(m.job)
     case 'jobAt': return gotJobAt(m)
     case 'jobNews': return gotJobNews(m)
+    case 'jobRated': return gotRated(m.id)
     case 'jobDone': return gotJobDone(m)
     case 'biz':
       return gotBiz(m)

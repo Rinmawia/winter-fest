@@ -1,4 +1,4 @@
-import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, wayTo } from '@winter-fest/shared'
+import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, wayTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { bearing, guide, hasPassenger, working } from '../lib/jobs.ts'
@@ -32,12 +32,16 @@ const TABS = [['food', 'Food'], ['ride', 'Ride']] as const
 export function TaxiApp({ Bar }: { Bar: Bar }) {
   const job = useStore((s) => s.job)
   const riders = useStore((s) => s.riders)
+  const rate = useStore((s) => s.rate)
+  // While the card at the end of the trip is up, it asks
+  const card = useStore((s) => s.jobDone?.role === 'customer')
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('food')
   return (
     <>
       <Bar title="Taxi & food" />
       <div className="jobs-app">
         {job?.role === 'customer' ? <Status job={job} /> : job ? <p className="note">You are on a job yourself. Finish it first, then order or ride.</p> : <>
+          {rate && !card && <div className="job-card"><b>Your last {rate.kind === 'food' ? 'delivery' : 'ride'}</b><Rate key={rate.id} trip={rate} /></div>}
           <div className="seg" role="tablist">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
           <p className="duty-line"><i className={riders ? 'on' : ''} />{riders ? `${plural(riders, 'rider')} on duty` : `No riders on duty yet. Ask anyway: your coins come back if nobody takes it in ${JOBS.openMs / 60_000} minutes.`}</p>
           {tab === 'food' ? <Order /> : <Ride />}
@@ -124,6 +128,31 @@ function Ride() {
   )
 }
 const STAGES: MyJob['stage'][] = ['open', 'pickup', 'drop']
+const WORDS = ['', 'Bad', 'Not great', 'Okay', 'Good', 'Great!']
+/** Stars for the rider, and a tip if they earned one. */
+function Rate({ trip, later }: { trip: ToRate; later?: () => void }) {
+  const coins = useStore((s) => s.coins)
+  const [stars, setStars] = useState(0)
+  const [tip, setTip] = useState(0)
+  return (
+    <section className="rate" aria-label={`Rate ${trip.name}`}>
+      <p>How was {trip.name}? <span aria-live="polite">{WORDS[stars]}</span></p>
+      <div className="stars" role="radiogroup" aria-label="Stars">{[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} role="radio" aria-checked={stars === n} aria-label={plural(n, 'star')} className={n <= stars ? 'on' : undefined} onClick={() => { setStars(n); blip('tap') }}><Icon n="star" size={34} /></button>
+      ))}</div>
+      {stars > 0 && <>
+        <p>Add a tip? All of it goes to {trip.name}.</p>
+        <div className="tips" role="radiogroup" aria-label="Tip">{[0, ...JOBS.tips].map((n) => (
+          <button key={n} role="radio" aria-checked={tip === n} disabled={n > coins} onClick={() => { setTip(n); blip('tap') }}>{n ? <Coins n={n} /> : 'None'}</button>
+        ))}</div>
+      </>}
+      <div className="rate-acts">
+        {later && <button className="btn" onClick={later}>Later</button>}
+        <button className="btn primary" disabled={!stars} onClick={() => send({ t: 'jobRate', id: trip.id, stars, tip })}>{tip ? <>Send with <Coins n={tip} /></> : 'Send'}</button>
+      </div>
+    </section>
+  )
+}
 /** How your order or ride is doing, step by step. */
 function Status({ job }: { job: MyJob }) {
   const food = job.kind === 'food'
@@ -142,6 +171,7 @@ function Status({ job }: { job: MyJob }) {
           {i === at && <small>{i === 0 ? 'First rider to accept gets it' : `${food ? 'With you' : i === 1 ? 'With you' : 'There'} ${etaText(left)} · ${metres(left)}`}</small>}
         </li>)}</ol>
       </div>
+      {job.rating && <p className="their-stars"><Icon n="star" size={18} /><b>{ratingText(job.rating)}</b><span>{job.rating.n ? `${who} has ${plural(job.rating.n, 'rating')}` : `${who} has no ratings yet`}</span></p>}
       {job.stage !== 'open' && <p className="hint">Look for the arrow over {food ? 'your rider' : 'your driver'}. The map shows them too.</p>}
       <Actions job={job} off={job.stage === 'open' || job.stage === 'pickup' ? 'Cancel, coins back' : food ? null : 'Get off here'} />
     </>
@@ -163,7 +193,10 @@ function Actions({ job, off }: { job: MyJob; off: string | null }) {
 
 function Stats() {
   const r = useStore((s) => s.rider)
-  return <dl className="rider-stats">{([['Today', r.today], ['Earned', r.earned], ['Trips', r.done], ['Hearts', r.hearts]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}</dl>
+  return <dl className="rider-stats">
+    {([['Today', r.today], ['Earned', r.earned], ['Trips', r.done], ['Rating', r.rating.n ? `${ratingText(r.rating)} ★` : 'New']] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v.toLocaleString('en-IN')}</dd></div>)}
+    {r.rating.n > 0 && <p>{plural(r.rating.n, 'rating')}{r.tips > 0 && <>, <Coins n={r.tips} /> earned in tips</>}</p>}
+  </dl>
 }
 function Duty() {
   const duty = useStore((s) => s.rider.duty)
@@ -233,7 +266,7 @@ export function Hnaruak() {
       <ul className="perks">
         <li><ItemIcon item="bike" size={44} /><span><b>A scooter and a yellow helmet</b><small>They go in your bag. The helmet goes on by itself when you ride.</small></span></li>
         <li><Icon n="helmet" size={30} /><span><b>The Hnaruak app</b><small>Food orders and ride requests ring on your phone. The first rider to accept gets the job, and arrows show the way.</small></span></li>
-        <li><Icon n="coin" size={30} /><span><b>Paid by distance</b><small>{JOBS.base} coins a trip, and 1 more for every {JOBS.per} m. A {metres(150)} trip pays {fareFor(150)} coins.</small></span></li>
+        <li><Icon n="coin" size={30} /><span><b>Paid by distance</b><small>{JOBS.base} coins a trip, and 1 more for every {JOBS.per} m. A {metres(150)} trip pays {fareFor(150)} coins. Good rides get stars and tips, and tips are all yours.</small></span></li>
       </ul>
       <button className="btn primary" onClick={() => send({ t: 'jobSign', on: true })}>Sign up as a rider</button>
     </div>
@@ -264,7 +297,6 @@ export function JobCards() {
     return () => clearInterval(t)
   }, [asks.length, done])
   const skip = (id: number) => set((s) => ({ jobAsks: s.jobAsks.filter((a) => a.id !== id) }))
-  const thank = () => { if (done) send({ t: 'jobThanks', id: done.id }); set({ jobDone: null }); blip('good') }
   return (
     <>
       {done && (
@@ -273,8 +305,8 @@ export function JobCards() {
             <p><b>{done.kind === 'food' ? `Delivered to ${done.name}.` : `${done.name} is there.`}</b> You earned <Coins n={done.fare} /></p>
             <div className="one"><button className="btn primary" onClick={() => set({ jobDone: null })}>Nice</button></div>
           </> : <>
-            <p>{done.kind === 'food' ? <><b>Your food is here!</b> It is in your bag. Thank {done.name} for bringing it?</> : <><b>You are there!</b> Thank {done.name} for the ride?</>}</p>
-            <div><button className="btn" onClick={() => set({ jobDone: null })}>Close</button><button className="btn primary" onClick={thank}><Icon n="heart" size={18} />Send a heart</button></div>
+            <p>{done.kind === 'food' ? <><b>Your food is here!</b> It is in your bag.</> : <b>You are there!</b>}</p>
+            <Rate key={done.id} trip={done} later={() => set({ jobDone: null })} />
           </>}
         </div>
       )}

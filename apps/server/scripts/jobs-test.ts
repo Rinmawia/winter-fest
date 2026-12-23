@@ -68,11 +68,21 @@ assert.equal((await c.wait('stock', (m) => m.item === 'chaw')).n, 2)
 assert.equal((await r1.wait('coins', (m) => m.why === 'fare')).added ?? fare, fare)
 const card = (await r1.wait('rider', (m) => m.card.done === 1)).card
 assert.deepEqual([card.earned, card.today], [fare, fare])
-c.send({ t: 'jobThanks', id: done.id })
-c.send({ t: 'jobThanks', id: done.id })
-assert.equal((await r1.wait('rider', (m) => m.card.hearts > 0)).card.hearts, 1)
+ok(`the food lands in the bag and the rider earns ${fare}`)
+
+// Stars and a tip
+c.send({ t: 'jobRate', id: done.id, stars: 6, tip: 0 })
+c.send({ t: 'jobRate', id: done.id, stars: 5, tip: 7 })
+r2.send({ t: 'jobRate', id: done.id, stars: 1, tip: 0 })
 await none(r1, 'rider')
-ok(`the food lands in the bag, the rider earns ${fare}, and one heart can be sent`)
+c.send({ t: 'jobRate', id: done.id, stars: 5, tip: 10 })
+c.send({ t: 'jobRate', id: done.id, stars: 1, tip: 50 })
+assert.equal((await c.wait('coins', (m) => m.why === 'tip')).coins, (coins -= 10))
+assert.equal((await r1.wait('coins', (m) => m.why === 'tipPay')).added, 10)
+await r1.wait('jobNews', (m) => m.text === 'Cust gave you 5 stars and a 10 coin tip!')
+assert.deepEqual((({ tips, earned, rating }) => ({ tips, earned, rating }))((await r1.wait('rider')).card), { tips: 10, earned: fare + 10, rating: { avg: 5, n: 1 } })
+await none(r1, 'rider')
+ok('a trip is rated once, by its customer only, and a tip goes from them to the rider')
 
 // Ride
 c.send({ t: 'jobAsk', kind: 'ride', to: 'place:arcade' })
@@ -96,6 +106,9 @@ r1.move([PLACES.arcade.x, 0, PLACES.arcade.z - 2, 0, 0])
 await c.wait('unlink', (m) => m.follower === c.id, 6000)
 await c.wait('jobDone', (m) => m.kind === 'ride')
 await r1.wait('jobDone', (m) => m.kind === 'ride' && m.fare === ride.fare)
+c.send({ t: 'jobRate', id: ride.id, stars: 2, tip: 0 })
+await r1.wait('jobNews', (m) => m.text === 'You got 2 stars.')
+assert.deepEqual((await r1.wait('rider', (m) => m.card.rating.n === 2)).card.rating, { avg: 3.5, n: 2 })
 ok('a ride picks up, carries and lets off by itself')
 
 // Calling it off
@@ -103,22 +116,43 @@ c.move([20, 0, 50, 0, 0])
 c.send({ t: 'jobAsk', kind: 'ride', to: 'plot:3' })
 const off = (await c.wait('job', (m) => m.job?.kind === 'ride' && m.job.stage === 'open' && m.job.id !== ride.id)).job!
 r1.send({ t: 'jobTake', id: off.id })
-await c.wait('job', (m) => m.job?.id === off.id && m.job.stage === 'pickup')
+assert.equal((await c.wait('job', (m) => m.job?.id === off.id && m.job.stage === 'pickup')).job!.rating?.avg, 3.5)
 c.send({ t: 'jobOff' })
 assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
 await r1.wait('job', (m) => m.job === null)
 ok('calling it off before the pick up gives every coin back')
 
+// As many trips as they like, for the same customer too, each paid the moment it ends
+c.move([40, 0, 49, 0, 0])
+await wait(300)
+for (let i = 0; i < 6; i++) {
+  // Asking again and again is slowed down, riding is not
+  await wait(3200)
+  c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'chaw', n: 1 }] })
+  const j = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + i)).job!
+  coins -= j.paid
+  r1.send({ t: 'jobTake', id: j.id })
+  await r1.wait('job', (m) => m.job?.id === j.id)
+  r1.move([48, 0, 45.2, 0, 0])
+  await r1.wait('job', (m) => m.job?.id === j.id && m.job.stage === 'drop', 6000)
+  r1.move([40, 0, 48, 0, 0])
+  await r1.wait('jobDone', (m) => m.id === j.id, 6000)
+  assert.equal((await r1.wait('coins', (m) => m.why === 'fare', 200)).added, j.fare)
+}
+ok('six more trips for the same customer all pay at once')
+c.move([20, 0, 50, 0, 0])
+await wait(300)
+
 // Losing the connection
 c.send({ t: 'jobAsk', kind: 'ride', to: 'place:stage' })
-const lost = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id)).job!
+const lost = (await c.wait('job', (m) => (m.job?.id ?? 0) > off.id + 6)).job!
 r1.send({ t: 'jobTake', id: lost.id })
 await c.wait('job', (m) => m.job?.id === lost.id && m.job.stage === 'pickup')
 r1.ws.close()
 await c.wait('leave')
 const back = new TestPlayer('Rider1', [45, 0, 45, 0, 0], tokens.r1)
 await back.ready
-assert.deepEqual([back.welcome.job?.id, back.welcome.job?.role, back.welcome.rider?.done], [lost.id, 'rider', 2])
+assert.deepEqual([back.welcome.job?.id, back.welcome.job?.role, back.welcome.rider?.done], [lost.id, 'rider', 8])
 assert.equal((await c.wait('job', (m) => m.job?.other?.id === back.id)).job!.stage, 'pickup')
 ok('a rider who drops out for a moment still has the job')
 

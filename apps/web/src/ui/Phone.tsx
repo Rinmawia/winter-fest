@@ -96,6 +96,7 @@ function Home() {
   const waiting = useAdminWaiting()
   const job = useStore((s) => s.job)
   const signed = useStore((s) => s.rider.signed)
+  const toRate = useStore((s) => s.rate !== null)
   const offers = useStore((s) => s.jobs.length)
   const now = useClock()
   return (
@@ -111,7 +112,7 @@ function Home() {
         <App n="sky" label="Super chat" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
         <App n="coin" label="Coins" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
         <App n="pencil" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
-        <App n="taxi" label="Taxi & food" badge={job?.role === 'customer' ? 1 : 0} onClick={() => go('taxi')} />
+        <App n="taxi" label="Taxi & food" badge={job?.role === 'customer' || toRate ? 1 : 0} onClick={() => go('taxi')} />
         {signed && <App n="helmet" label="Hnaruak" badge={job?.role === 'rider' ? 1 : offers} onClick={() => go('work')} />}
         <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
         <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />

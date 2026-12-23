@@ -5,7 +5,8 @@ import { collect, dropItem, get, nextKey, set, toast } from './store.ts'
 
 /** How long a new request stays on a rider's screen. It waits in the app after that. */
 export const OFFER_MS = 25_000
-const DONE_MS = 25_000
+/** The card at the end of a trip. The customer picks stars on it, so theirs stays longer, and in the app after that. */
+const DONE_MS = { rider: 20_000, customer: 60_000 }
 
 /** You are the rider of a job right now. */
 export const working = (s = get()) => s.job?.role === 'rider'
@@ -66,7 +67,15 @@ export function gotJobNews(m: Extract<ServerMsg, { t: 'jobNews' }>) {
 }
 export function gotJobDone(m: Extract<ServerMsg, { t: 'jobDone' }>) {
   blip('tada')
-  set({ jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, until: Date.now() + DONE_MS, key: nextKey() } })
+  if (m.role === 'customer') set({ rate: { id: m.id, kind: m.kind, name: m.name } })
+  // What was said on the way is over, and would cover the card
+  set({ toasts: [], jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, until: Date.now() + DONE_MS[m.role], key: nextKey() } })
+}
+
+export function gotRated(id: number) {
+  const s = get()
+  set({ rate: s.rate?.id === id ? null : s.rate, jobDone: s.jobDone?.role === 'customer' && s.jobDone.id === id ? null : s.jobDone })
+  if (s.rate?.id === id) { blip('good'); toast('Thank you! Your rating was sent.') }
 }
 
 // ---- The way there ----

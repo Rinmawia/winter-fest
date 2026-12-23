@@ -12,7 +12,7 @@ import type { CarnivalGame } from './park.ts'
 import type { PetId } from './pets.ts'
 import type { BoothFrame, BoothPod, BoothPrint } from './booth.ts'
 import type { MusicState } from './music.ts'
-import type { Dish, JobKind, JobOffer, MyJob, RiderCard, RideTo } from './jobs.ts'
+import type { Dish, JobKind, JobOffer, MyJob, RiderCard, RideTo, ToRate } from './jobs.ts'
 import type { InvCrew, InvShip } from './invaders.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -109,13 +109,13 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Goes up when older pages can no longer talk to the server. They are asked to reload. */
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
-export const PROTOCOL = 9
+export const PROTOCOL = 10
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'tip' | 'tipPay'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -244,8 +244,8 @@ export type ClientMsg =
   | { t: 'jobTake'; id: number }
   /** Call off the job you are in, as either side. */
   | { t: 'jobOff' }
-  /** A heart for the rider after a trip. */
-  | { t: 'jobThanks'; id: number }
+  /** Stars for the rider after a trip, once, with a tip from JOBS.tips or 0. */
+  | { t: 'jobRate'; id: number; stars: number; tip: number }
   | BizClientMsg
   | { t: 'buy'; pack: PackId }
   | { t: 'paid'; order: string; payment: string; sig: string }
@@ -253,7 +253,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[] }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** The pinned chat message changed, or null when an admin took it down. */
@@ -383,6 +383,8 @@ export type ServerMsg =
   | { t: 'jobAt'; x: number; z: number; left: number }
   /** Something worth hearing about your job: a rider was found, the food was picked up, they are close by. */
   | { t: 'jobNews'; text: string; good?: boolean }
+  /** Your rating of a trip arrived, or it can no longer be rated. */
+  | { t: 'jobRated'; id: number }
   /** A trip is over. For the rider with the pay, for the customer with whom to thank. */
   | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number }
   | BizMsg

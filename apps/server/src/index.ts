@@ -861,7 +861,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'jobAsk': return this.jobs.ask(me, m)
       case 'jobTake': return this.jobs.take(me, m.id)
       case 'jobOff': return this.jobs.off(me)
-      case 'jobThanks': return this.jobs.thanks(me, m.id)
+      case 'jobRate': return this.jobs.rate(me, m)
       case 'wish': {
         const text = cleanAndCensor(m.text, WISH_MAX)
         if (!text || this.hushed(me)) return
@@ -1480,7 +1480,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
-      rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [],
+      rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.jobs.came(uid)

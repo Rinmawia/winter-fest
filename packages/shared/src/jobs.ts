@@ -20,14 +20,20 @@ export interface MyJob extends JobOffer {
   stage: JobStage
   /** The other person, once there is one. Their id is missing for a moment while they reconnect. */
   other?: { id: string; name: string }
+  /** For the customer, how the rider is rated. */
+  rating?: Rating
   /** For the customer, where the rider is; for the rider, where to go next. */
   at?: { x: number; z: number }
   /** How far the rider still has to go: to the end for food, to the next stop for a ride. */
   left?: number
 }
-/** Your papers as a rider. */
-export interface RiderCard { signed: boolean; duty: boolean; done: number; earned: number; hearts: number; today: number }
-export const NO_CARD: RiderCard = { signed: false, duty: false, done: 0, earned: 0, hearts: 0, today: 0 }
+/** What customers think of a rider: their stars on average, and how many gave any. */
+export interface Rating { avg: number; n: number }
+/** A trip the customer has not rated yet. */
+export interface ToRate { id: number; kind: JobKind; name: string }
+/** Your papers as a rider. `earned` and `today` count tips too, `tips` is how much of `earned` they are. */
+export interface RiderCard { signed: boolean; duty: boolean; done: number; earned: number; tips: number; rating: Rating; today: number }
+export const NO_CARD: RiderCard = { signed: false, duty: false, done: 0, earned: 0, tips: 0, rating: { avg: 0, n: 0 }, today: 0 }
 
 export const JOBS = {
   /** A fare is this much, and a coin more for every `per` metres of the way there. */
@@ -48,13 +54,19 @@ export const JOBS = {
   pace: 9,
   /** Different dishes and portions in one order. */
   dishes: 6, portions: 10,
-  /** Paid trips one rider can do for the same person in a day, so a friend is not a coin machine. */
-  pairADay: 5,
+  /** Tips to choose from, and the most anybody can give in a day: a thank you, not a way to hand coins around. */
+  tips: [5, 10, 20, 50], tipsADay: 200,
+  /** How long a trip can still be rated. */
+  rateMs: 24 * 3_600_000,
   /** Shortest ride worth asking for. */
   shortest: 15,
 } as const
 
 export const fareFor = (metres: number) => JOBS.base + Math.ceil(metres / JOBS.per)
+/** "4.8", or "New" for a rider nobody has rated. */
+export const ratingText = (r: Rating) => (r.n ? r.avg.toFixed(1) : 'New')
+export const isStars = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 5
+export const isTip = (x: unknown): x is number => x === 0 || (JOBS.tips as readonly unknown[]).includes(x)
 export const dishesCost = (d: Dish[]) => d.reduce((n, x) => n + STOCK[x.item].price * x.n, 0)
 /** Only what the cafe sells, in amounts one can carry. Null when nothing is left of it. */
 export function cleanDishes(x: unknown): Dish[] | null {
