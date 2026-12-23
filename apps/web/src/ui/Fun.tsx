@@ -9,6 +9,7 @@ import { ents, me, serverNow } from '../lib/runtime.ts'
 import { teleportToPlayer } from '../lib/actions.ts'
 import { unlock } from '../lib/shop.ts'
 import { get, hueOf, set, toast, useStore } from '../lib/store.ts'
+import { SponsorLine } from './Sponsor.tsx'
 import { BOOTHS, BOOTH_HOW, CH, CW, type Touch } from './carnival.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
@@ -402,6 +403,7 @@ export function CarnivalPlay({ game }: { game: CarnivalGame }) {
           </div>
         )}
       </div>
+      <SponsorLine />
       {state === 'play' && <p className="note" role="status">{status}</p>}
       {prize?.pet && state === 'won' && <button className="btn" onClick={() => togglePet(prize.pet!)}>Bring {PETS[prize.pet].name} along</button>}
       <p className="hint">Free to play, as often as you like. Win and a prize goes in your bag. Sometimes it is a pet.</p>
