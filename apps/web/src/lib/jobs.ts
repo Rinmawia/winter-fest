@@ -1,4 +1,4 @@
-import { type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
+import { JOBS, type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { ents, me, ride } from './runtime.ts'
 import { saveLocal } from './cookies.ts'
@@ -50,6 +50,8 @@ export function gotJob(job: MyJob | null) {
   // You are on: remember both ends, to go there again or back
   if (job?.kind === 'ride' && job.role === 'customer' && job.stage === 'drop' && (was?.id !== job.id || was.stage !== 'drop')) keepRecent(job.to, job.from)
   set({ job, ...(job && { jobAsks: [], jobDone: null }) })
+  // Riders are led by their job, and passengers do not steer
+  if (job && (job.role === 'rider' || (job.kind === 'ride' && job.stage === 'drop'))) set({ goal: null })
   if (!job) { guide.way = null; guide.pts = []; return }
   // A rider is on the scooter at once, helmet on
   if (job.role === 'rider' && was?.id !== job.id) {
@@ -99,31 +101,51 @@ function keepRecent(...ends: Place[]) {
   saveLocal('recentPlaces', recent)
 }
 
-/** Both ends of the job on the phone's map, drawn by MapApp. */
-export function jobPins(s: { job: MyJob | null }): { x: number; z: number; c: string; t: string }[] {
+/** Both ends of the job and where your directions lead, on the phone's map. */
+export function jobPins(s: { job: MyJob | null; goal: Place | null }): { x: number; z: number; c: string; t: string }[] {
   const { job } = s
-  if (!job) return []
+  if (!job) return s.goal ? [{ x: s.goal.x, z: s.goal.z, c: '#ffc400', t: s.goal.name }] : []
   const other = job.other && ents.get(job.other.id)
   const rider = job.role === 'customer' && job.stage !== 'open' ? other?.pos ?? job.at : undefined
   const goal = job.role === 'rider' ? job.at : job.kind === 'ride' ? job.to : undefined
-  return [...(goal ? [{ x: goal.x, z: goal.z, c: '#ffc400', t: job.role === 'rider' ? 'Next stop' : job.to.name }] : []), ...(rider ? [{ x: rider.x, z: rider.z, c: '#5ff0b0', t: job.kind === 'food' ? 'Your rider' : 'Your driver' }] : [])]
+  return [...(s.goal ? [{ x: s.goal.x, z: s.goal.z, c: '#ffc400', t: s.goal.name }] : []), ...(goal ? [{ x: goal.x, z: goal.z, c: '#ffc400', t: job.role === 'rider' ? 'Next stop' : job.to.name }] : []), ...(rider ? [{ x: rider.x, z: rider.z, c: '#5ff0b0', t: job.kind === 'food' ? 'Your rider' : 'Your driver' }] : [])]
 }
 
 // ---- The way there ----
 
 const REPLAN_M = 2
 const REPLAN_MS = 900
-/** The rider's way to the next stop: points from here on, a street's lap unwrapped, and the metres left. */
+/** The way to the rider's next stop, or to the spot you asked directions to: points from here on, a street's lap unwrapped, and the metres left. */
 export const guide: { way: Way | null; pts: { x: number; z: number }[]; left: number; at: number; planned: number } = { way: null, pts: [], left: 0, at: 0, planned: 0 }
+/** Arrows and a line on the map to a spot, for anybody on foot or on wheels of their own. */
+export function startWay(goal: Place) {
+  guide.way = null
+  guide.at = 0
+  set({ goal, phone: null })
+  blip('tap')
+}
+export function stopWay() {
+  guide.way = null
+  guide.pts = []
+  set({ goal: null })
+}
 /** A few times a second is plenty: finding where to turn is quick, finding the way itself is not. */
 export function stepGuide(now: number) {
   if (now - guide.at < 220) return
   guide.at = now
-  const { job } = get()
-  if (job?.role !== 'rider' || !job.at) { guide.way = null; guide.pts = []; return }
+  const { job, goal } = get()
+  const to = job?.role === 'rider' ? job.at : goal
+  // Nothing leads out of the arena on foot
+  if (!to || inArena(me.pos.z)) { guide.way = null; guide.pts = []; return }
+  if (to === goal && Math.hypot(goal.x - me.pos.x, goal.z - me.pos.z) < JOBS.reach && Math.abs(me.pos.y - floorAt(me.pos.x, me.pos.z)) < 2) {
+    stopWay()
+    blip('good')
+    toast(`You are there: ${goal.name}`)
+    return
+  }
   const w = guide.way
-  if (!w || (Math.hypot(w.x - job.at.x, w.z - job.at.z) > REPLAN_M && now - guide.planned > REPLAN_MS)) {
-    guide.way = wayTo(job.at.x, job.at.z)
+  if (!w || (Math.hypot(w.x - to.x, w.z - to.z) > REPLAN_M && now - guide.planned > REPLAN_MS)) {
+    guide.way = wayTo(to.x, to.z)
     guide.planned = now
   }
   guide.left = metresOn(guide.way!, me.pos.x, me.pos.z)
@@ -149,12 +171,12 @@ const near = (p: { x: number; z: number }) => (p.z < RN.z1 && me.pos.z < RN.z1 &
 
 /** What the big marker in the world stands over, and what it says. */
 export function marker(): { text: string; x: number; y: number; z: number; tone: 'you' | 'work' } | null {
-  const { job } = get()
-  if (!job || job.stage === 'open') return null
+  const { job, goal } = get()
   const over = (p: { x: number; z: number } | undefined, up: number) => (p ? { x: near(p), y: floorAt(near(p), p.z) + up, z: p.z } : null)
-  const other = job.other && ents.get(job.other.id)
+  const other = job?.other && ents.get(job.other.id)
   const head = (p?: { x: number; z: number }) => (other && !inArena(other.pos.z) ? { x: other.pos.x, y: other.pos.y + 2.75, z: other.pos.z } : over(p, 2.75))
   const put = (text: string, tone: 'you' | 'work', p: { x: number; y: number; z: number } | null) => p && { text, tone, ...p }
+  if (!job || job.stage === 'open') return goal && !inArena(me.pos.z) ? put(goal.name, 'work', over(goal, 3)) : null
   if (job.role === 'customer') {
     // On the back seat, the marker shows where you are going instead
     if (job.kind === 'ride' && job.stage === 'drop') return put(job.to.name, 'you', over(job.to, 3))
@@ -164,11 +186,11 @@ export function marker(): { text: string; x: number; y: number; z: number; tone:
   if (job.kind === 'ride' && job.stage === 'drop') return put('Drop off here', 'work', over(job.to, 3))
   return put(job.kind === 'food' ? 'Deliver here' : 'Your passenger', 'work', head(job.at))
 }
-/** Where the next stop is as seen on screen: 0 is straight ahead, clockwise in radians. Null when there is nothing to point at. */
-export function bearing(yaw: number): number | null {
-  const m = marker()
-  // Riders are led round corners, customers just look
-  const p = guide.pts.length ? ahead(6) : m
+/** Where the next stop is as seen on screen: 0 is straight ahead, clockwise in radians. Null when there is nothing to point at. With `own` it is for the directions you asked for, not for a job. */
+export function bearing(yaw: number, own = false): number | null {
+  const m = own ? null : marker()
+  // Riders and your own directions are led round corners, customers just look
+  const p = guide.pts.length && (own || working()) ? ahead(6) : m
   if (!p) return null
   const dx = p.x - me.pos.x
   const dz = p.z - me.pos.z

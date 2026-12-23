@@ -1,26 +1,9 @@
-import { ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_ARCHES, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, hill, inArena, inWorld, solidAt } from '@winter-fest/shared'
+import { ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { get, hueOf, isContact, toast } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
-
-/** Places the map can teleport you to, with the tappable area around each. */
-const AREA_SPOTS = [
-  { name: 'Entrance', x: 0, z: 54.5, rect: { x0: -10, x1: 10, z0: 50, z1: 61 } },
-  { name: 'Wishing tree', x: -39, z: 66, rect: { x0: -58, x1: -28, z0: 57, z1: 81 } },
-  { name: 'Photobooth', x: -13.6, z: 71.5, rect: { x0: -30.3, x1: 3.1, z0: 57, z1: 78 } },
-  { name: 'Arcade', x: 21, z: 72, rect: { x0: 5.2, x1: 36.7, z0: 66, z1: 78 } },
-  { name: 'Fan pit', x: 0, z: 24, rect: { x0: -33.5, x1: 33.5, z0: -2.3, z1: 43.3 } },
-  { name: 'Store', x: 46, z: 60, rect: { x0: 36.7, x1: 58, z0: 52.3, z1: 70 } },
-  { name: 'Zip line', x: ZIP.x + ZIP.half + 1.6, z: ZIP.z, rect: { x0: -70, x1: -58, z0: 64, z1: 76 } },
-  { name: 'Restrooms', x: RESTROOMS.x1 + 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, rect: { x0: -58, x1: -44, z0: -19, z1: -8.5 } },
-  { name: 'Ramhlun North', x: RN_ARCHES[0].x, z: RN_ARCHES[0].z + 3.4, rect: { x0: RN.x0, x1: RN.x1, z0: RN.z0, z1: BACKYARD.z0 } },
-  { name: 'Cosmos garden', x: 0, z: -12, rect: { x0: -44, x1: 58, z0: -19, z1: -8.5 } },
-  { name: 'Zip line', x: -74, z: 76, rect: { x0: -104, x1: -58, z0: 57, z1: 81 } },
-  { name: 'Carnival', x: -130, z: 4, rect: { x0: -156, x1: -104, z0: -8.5, z1: 20 } },
-  { name: 'Ferris wheel', x: FERRIS.x - 3.5, z: FERRIS.z + 5, rect: { x0: -156, x1: -126, z0: 20, z1: 45 } },
-] as const
 
 /** What the map covers: the whole ground, the back yard behind the stage and Ramhlun North behind that. */
 const MAP = { ...GROUND, z0: RN.z0 }
@@ -33,29 +16,7 @@ const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[]
   { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
   { t: 'Cosmos garden', x: -19, z: -14 }, { t: 'Ramhlun North', x: -2, z: RN_ROAD.z, big: true }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
 ]
-/** A name for any spot: the area it is in, else the nearest label. */
-function placeName(x: number, z: number): string {
-  const a = AREA_SPOTS.find((s) => x > s.rect.x0 && x < s.rect.x1 && z > s.rect.z0 && z < s.rect.z1)
-  if (a) return a.name
-  let best = LABELS[0]
-  for (const l of LABELS) if (Math.hypot(l.x - x, l.z - z) < Math.hypot(best.x - x, best.z - z)) best = l
-  return `Near ${best.t}`
-}
 export interface Spot { name: string; x: number; z: number }
-/** The closest spot you can stand on: inside the fest, not inside a building, never the arena. */
-export function standAt(x: number, z: number): Spot | null {
-  // Ramhlun North is walked into from the back yard: a tap on it from elsewhere takes you to its gate of light
-  if (z < RN.z1 && me.pos.z > RN.z1) return { name: 'Ramhlun North', x: RN_ARCHES[0].x, z: RN_ARCHES[0].z + 3.4 }
-  const ok = (a: number, b: number) => inWorld(a, b) && !inArena(b) && !solidAt(a, hill(a) + 0.6, b)
-  if (ok(x, z)) return { name: placeName(x, z), x, z }
-  for (let r = 1; r <= 8; r++) for (let i = 0; i < 16; i++) {
-    const a = x + Math.cos((i / 16) * Math.PI * 2) * r
-    const b = z + Math.sin((i / 16) * Math.PI * 2) * r
-    if (ok(a, b)) return { name: placeName(a, b), x: a, z: b }
-  }
-  return null
-}
-
 /**
  * The whole fest on the phone's full screen. Drag to look around, pinch, scroll or use the buttons to
  * zoom (it glides to the new zoom), and tap a spot to pick it. `find` turns a tap into a spot, or null where

@@ -17,7 +17,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
-import { JobCards, JobPill } from './Jobs.tsx'
+import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
 
@@ -324,6 +324,7 @@ function Bottom({ touch }: { touch: boolean }) {
       {link?.kind === 'dance' && <DanceMoves />}
       {link?.kind === 'hands' && <button className="status kiss" onClick={askKiss}><Icon n="heart" size={18} />Kiss</button>}
       <JobPill />
+      <WayPill />
       {link && link.kind !== 'ride' && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
       {!touch && !match && !armed && (

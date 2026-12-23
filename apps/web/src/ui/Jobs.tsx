@@ -1,7 +1,7 @@
 import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, inArena, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { MAX_PLACES, bearing, guide, hasPassenger, same, savePlaces, working } from '../lib/jobs.ts'
+import { MAX_PLACES, bearing, guide, hasPassenger, isPassenger, same, savePlaces, startWay, stopWay, working } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { inMatch } from '../lib/actions.ts'
 import { cam, me } from '../lib/runtime.ts'
@@ -36,8 +36,10 @@ export function TaxiApp({ Bar }: { Bar: Bar }) {
   const rate = useStore((s) => s.rate)
   // While the card at the end of the trip is up, it asks
   const card = useStore((s) => s.jobDone?.role === 'customer')
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('food')
-  const [to, setTo] = useState<Spot | null>(null)
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>(() => (get().dropOff ? 'ride' : 'food'))
+  // Picked on the map with "Get a ride"
+  const [to, setTo] = useState<Spot | null>(() => get().dropOff)
+  useEffect(() => set({ dropOff: null }), [])
   const [map, setMap] = useState(false)
   if (map && !job) return <><Bar title="Drop-off" back={() => setMap(false)} /><PickOnMap done={(p) => { setTo(p); setMap(false); blip('tap') }} /></>
   return (
@@ -174,6 +176,43 @@ function PickOnMap({ done }: { done: (p: Spot) => void }) {
         </div>
       )
     }}</FestMap>
+  )
+}
+/** The whole fest on the phone's full screen: tap a spot to be shown the way, or to be taken there. */
+export function MapApp({ Bar }: { Bar: Bar }) {
+  const here = useHere()
+  const goal = useStore((s) => s.goal)
+  const arena = inArena(here.z)
+  const way = useMemo(() => (arena ? null : wayTo(here.x, here.z)), [here, arena])
+  const go = (p: Spot) => {
+    if (isPassenger()) return toast('You are on the scooter. Your rider knows the way.')
+    if (working()) return toast('You are on a job. Follow the arrow to the next stop first.')
+    if (inMatch() || arena) return toast('You are in a match. Finish it first.')
+    startWay(p)
+  }
+  const ride = (p: Spot) => {
+    if (working()) return toast('You are on a job yourself. Finish it first.')
+    if (inMatch() || arena) return toast('Riders do not come into the arena.')
+    set({ dropOff: p, phone: 'taxi' })
+    blip('tap')
+  }
+  return (
+    <>
+      <Bar title="Map" />
+      <FestMap label="Map of the fest. Tap a spot for directions or a ride." hint="Tap a place for directions or a ride. Pinch or scroll to zoom." find={spotAt}>{(p, clear) => {
+        const m = way ? Math.round(metresOn(way, p.x, p.z)) : 0
+        const close = way !== null && m < JOBS.shortest
+        return (
+          <div className="map-go two" role="dialog" aria-label={p.name}>
+            <span>{p.name}{way && <small>{metres(m)}{close && ', close enough to walk'}</small>}</span>
+            <button className="btn icon" aria-label="Cancel" onClick={clear}><Icon n="close" /></button>
+            {goal && same(goal, p) ? <button className="btn" onClick={stopWay}>Stop directions</button>
+              : <button className="btn primary" onClick={() => go(p)}>Get directions</button>}
+            <button className="btn" disabled={close} onClick={() => ride(p)}>Get a ride{way && !close && <Coins n={fareFor(m)} />}</button>
+          </div>
+        )
+      }}</FestMap>
+    </>
   )
 }
 const STAGES: MyJob['stage'][] = ['open', 'pickup', 'drop']
@@ -378,17 +417,17 @@ export function JobPill() {
   const needle = useRef<HTMLElement>(null)
   const dist = useRef<HTMLElement>(null)
   const on = job !== null && job.stage !== 'open'
+  const mine = job?.role === 'customer'
   useEffect(() => {
     if (!on) return
     const t = setInterval(() => {
       const b = bearing(cam.yaw)
       if (needle.current) { needle.current.style.rotate = `${b ?? 0}rad`; needle.current.style.visibility = b === null ? 'hidden' : '' }
-      if (dist.current && guide.way) dist.current.textContent = metres(guide.left)
+      if (!mine && dist.current && guide.way) dist.current.textContent = metres(guide.left)
     }, 90)
     return () => clearInterval(t)
-  }, [on])
+  }, [on, mine])
   if (!job) return null
-  const mine = job.role === 'customer'
   const who = job.other?.name ?? 'Your rider'
   const what = !mine ? nextStop(job) : job.stage === 'open' ? (job.kind === 'food' ? 'Looking for a rider' : 'Looking for a driver')
     : job.kind === 'food' ? (job.stage === 'pickup' ? `${who} is getting your food` : `${who} has your food`) : job.stage === 'pickup' ? `${who} is coming for you` : `Riding to ${job.to.name}`
@@ -399,5 +438,32 @@ export function JobPill() {
       <span><em>{what}</em><small>{on ? <><span ref={dist}>{metres(left)}</span>{mine ? ` · ${short(left)}` : full ? ' · Passenger on board' : ''}</> : 'Tap to see or cancel'}</small></span>
       {!mine && <Coins n={job.fare} />}
     </button>
+  )
+}
+/** The same for directions you asked for on the map. A tap opens the map, the cross ends them. */
+export function WayPill() {
+  const goal = useStore((s) => s.goal)
+  const match = useStore(inMatch)
+  const needle = useRef<HTMLElement>(null)
+  const dist = useRef<HTMLElement>(null)
+  const on = goal !== null && !match
+  useEffect(() => {
+    if (!on) return
+    const t = setInterval(() => {
+      const b = bearing(cam.yaw, true)
+      if (needle.current) { needle.current.style.rotate = `${b ?? 0}rad`; needle.current.style.visibility = b === null ? 'hidden' : '' }
+      if (dist.current && guide.way) dist.current.textContent = metres(guide.left)
+    }, 90)
+    return () => clearInterval(t)
+  }, [on])
+  if (!goal || match) return null
+  return (
+    <div className="way-pill">
+      <button className="status job-pill work" aria-label={`Directions to ${goal.name}. Open the map`} onClick={() => set({ phone: 'map', bag: false })}>
+        <span className="needle"><i ref={needle}><Icon n="needle" size={22} /></i></span>
+        <span><em>To {goal.name}</em><small ref={dist} /></span>
+      </button>
+      <button className="btn icon" aria-label="Stop directions" onClick={stopWay}><Icon n="close" size={18} /></button>
+    </div>
   )
 }

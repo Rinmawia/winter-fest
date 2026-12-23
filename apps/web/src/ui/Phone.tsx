@@ -1,14 +1,13 @@
-import { STATUS_MAX, ZONE_NAMES, hill, teamOf } from '@winter-fest/shared'
+import { STATUS_MAX, ZONE_NAMES } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { myEmotes, follow, hopOff, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
+import { myEmotes, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { setMaster, setStageVolume } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
-import { me } from '../lib/runtime.ts'
 import { usePeople } from './people.tsx'
 import { autoLevel } from '../lib/crash.ts'
 import { GFX, LEVELS, type Level } from '../lib/gfx.ts'
-import { type PhoneApp, UI_SIZES, type UiSize, get, set, setPopups, toast, useStore } from '../lib/store.ts'
+import { type PhoneApp, UI_SIZES, type UiSize, get, set, setPopups, useStore } from '../lib/store.ts'
 import { ChatBox, ChatLineView } from './Chat.tsx'
 import { Face } from './Face.tsx'
 import { InventoryApp } from './Inventory.tsx'
@@ -19,9 +18,7 @@ import { ArmsApp } from './Arms.tsx'
 import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
-import { FestMap, type Spot, standAt } from './FestMap.tsx'
-import { TaxiApp, WorkApp } from './Jobs.tsx'
-import { mustRide } from '../lib/jobs.ts'
+import { MapApp, TaxiApp, WorkApp } from './Jobs.tsx'
 import { MusicApp } from './Music.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { startTour } from './Tour.tsx'
@@ -43,7 +40,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -202,32 +199,6 @@ function Poses() {
         <button className="btn" onClick={() => go('camera')}>Take a selfie</button>
         <p className="hint">Picking a pose puts the phone away. Walk to stop it.</p>
       </div>
-    </>
-  )
-}
-
-/** The whole fest on the phone's full screen: tap anywhere you can stand to teleport there. */
-function MapApp() {
-  const go = (pick: Spot) => {
-    const s = get()
-    if (teamOf(s.war, s.myId) >= 0) return toast('You are in a match. Finish it first.')
-    if (mustRide()) return
-    hopOff()
-    follow(null)
-    me.pos.set(pick.x, hill(pick.x), pick.z)
-    set({ phone: null })
-    toast(`Teleported to ${pick.name}`)
-  }
-  return (
-    <>
-      <Bar title="Map" />
-      <FestMap label="Map of the fest. Tap a spot to teleport." hint="Tap anywhere to teleport. Pinch or scroll to zoom." find={standAt}>{(pick, clear) => (
-        <div className="map-go" role="dialog" aria-label="Teleport">
-          <span>{pick.name}</span>
-          <button className="btn primary" onClick={() => { go(pick); clear() }}>Teleport</button>
-          <button className="btn icon" aria-label="Cancel" onClick={clear}><Icon n="close" /></button>
-        </div>
-      )}</FestMap>
     </>
   )
 }

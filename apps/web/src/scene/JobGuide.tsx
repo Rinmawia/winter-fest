@@ -73,7 +73,7 @@ const CHEVRON = new THREE.ShapeGeometry(flat([[0, 0.42], [0.5, -0.08], [0.5, -0.
 /** The arrow over the rider's head, its tip towards +z. */
 const ARROW = new THREE.ExtrudeGeometry(flat([[0, 0.62], [0.42, 0.08], [0.17, 0.08], [0.17, -0.5], [-0.17, -0.5], [-0.17, 0.08], [-0.42, 0.08]]), { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }).translate(0, 0, -0.07).rotateX(Math.PI / 2)
 
-/** For the rider: chevrons on the ground along the way, an arrow overhead, and a ring where to stop. */
+/** For riders and for your own directions: chevrons on the ground along the way, an arrow overhead, and a ring where to stop. */
 function Lead() {
   const trail = useRef<THREE.InstancedMesh>(null!)
   const dial = useRef<THREE.Group>(null!)
@@ -140,8 +140,9 @@ function Lead() {
 }
 const WHITE = new THREE.Color('#ffffff')
 
-/** Everything in the world that leads two people to each other during a job. */
+/** Everything in the world that leads two people to each other during a job, or you to the spot you asked directions to. */
 export function JobGuide() {
   const role = useStore((s) => s.job?.role)
-  return role ? <><Marker />{role === 'rider' && <Lead />}</> : null
+  const goal = useStore((s) => s.goal !== null)
+  return role || goal ? <><Marker />{(role === 'rider' || goal) && <Lead />}</> : null
 }

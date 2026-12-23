@@ -1539,3 +1539,6 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 .save-place { min-height: 38px; padding: 4px 12px; font-size: 14px; } .save-as { display: flex; gap: 8px; width: 100%; } .save-as input { flex: 1; min-width: 0; } .save-as .btn { flex: none; }
 .spots li:has(.icon) b { flex-basis: 70px; }
 .map-go small { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; color: var(--dim); }
+.map-go.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px; } .map-go.two > span { grid-column: 1 / -1; padding: 2px 42px 0 6px; } .map-go.two > .btn.icon { position: absolute; top: 8px; right: 8px; }
+.map-go.two > .btn:not(.icon) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; min-height: 44px; padding: 4px 8px; font-size: 14px; }
+.way-pill { display: flex; align-items: center; gap: 6px; max-width: 100%; pointer-events: auto; } .way-pill .job-pill { min-width: 0; } .way-pill .btn.icon { flex: none; display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; background: #0f372ed9; }
