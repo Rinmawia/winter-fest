@@ -248,6 +248,9 @@ function speak(v: { id: number; text: string }) {
   if (u.volume > 0) speechSynthesis.speak(u)
 }
 
+/** The slowest one is within a centimetre of its place by then. */
+const SETTLE_S = 6
+
 export function Drones() {
   const quality = useStore((s) => s.quality)
   const n = FLEET[quality]
@@ -274,12 +277,14 @@ export function Drones() {
     return p
   }, [n])
   const group = useRef<THREE.Group>(null!)
+  const moved = useRef(0)
   useFrame(({ clock, camera, gl, size }, dt) => {
     const now = serverNow()
     const cur = currentFrame(now)
     if (cur.key !== key.current) {
       key.current = cur.key
       goal.current = formation(cur.frame, n)
+      moved.current = 0
       if (cur.voice) speak(cur.voice)
     }
     const a = pts.geometry.attributes.position as THREE.BufferAttribute
@@ -289,7 +294,8 @@ export function Drones() {
     const tone = pts.geometry.attributes.col as THREE.BufferAttribute
     const c = tone.array as Float32Array
     const on = pts.geometry.attributes.on as THREE.BufferAttribute
-    for (let i = 0; i < n; i++) {
+    // Once they are all in place they stay there until the next picture
+    if (moved.current < SETTLE_S) for (let i = 0; i < n; i++) {
       const k = 1 - Math.exp(-dt * (1.6 + seed[i] * 2.2))
       for (let j = 0; j < 3; j++) {
         arr[i * 3 + j] += (g[i * 3 + j] - arr[i * 3 + j]) * k
@@ -297,7 +303,8 @@ export function Drones() {
       }
       on.array[i] += ((i < lit ? 1 : 0) - on.array[i]) * k
     }
-    a.needsUpdate = on.needsUpdate = tone.needsUpdate = true
+    if (moved.current < SETTLE_S) a.needsUpdate = on.needsUpdate = tone.needsUpdate = true
+    moved.current += dt
     const u = (pts.material as THREE.ShaderMaterial).uniforms
     u.t.value = clock.elapsedTime
     u.px.value = gl.getPixelRatio() * Math.max(0.4, Math.min(1.3, size.height / 800))

@@ -214,7 +214,11 @@ export class Clay {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
+    // Four sixteen-bit numbers, like everything else the baked materials draw, see cast in prims.tsx
+    const n = this.col.length / 3
+    const col = new Uint16Array(n * 4).fill(65535)
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.round(Math.min(1, Math.max(0, this.col[i * 3 + k])) * 65535)
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4, true))
     g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glow, 1))
     g.setIndex(this.idx)
     return g

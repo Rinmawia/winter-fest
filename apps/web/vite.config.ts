@@ -14,5 +14,9 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/parties': { target: api, ws: true }, '/api': api },
   },
-  build: { chunkSizeWarningLimit: 1500 },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    // The libraries rarely change, so on their own a new version of the fest does not download them again
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }, { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|zustand|@react-three|use-sync-external-store|its-fine|react-use-measure|suspend-react)[\\/]/ }] } } },
+  },
 })

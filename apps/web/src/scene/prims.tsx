@@ -40,8 +40,12 @@ function shapeFor(geo: THREE.BufferGeometry, lite: boolean, width: number, long 
   return geo === GEO.ball ? LITE.ball : geo === GEO.cyl ? LITE.cyl : geo === GEO.cone ? LITE.cone : geo
 }
 const mats = new Map<string, THREE.Material>()
-export function mat(color: string, glow = 0): THREE.Material {
-  const k = `${color}|${glow}`
+/**
+ * `use` keeps single things, many copies and many tinted copies apart: each needs its own program, and one
+ * material going back and forth between them has it looked up again for every draw.
+ */
+export function mat(color: string, glow = 0, use: 'one' | 'many' | 'tinted' = 'one'): THREE.Material {
+  const k = `${color}|${glow}|${use}`
   let m = mats.get(k)
   if (!m) {
     m = glow >= 1 ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow })
@@ -60,7 +64,7 @@ export interface PrimProps extends Omit<ThreeElements['mesh'], 'scale' | 'args'>
   glow?: number
 }
 /** True inside a <Bake> whose primitives are already part of its merged mesh. */
-const Baked = createContext(false)
+export const Baked = createContext(false)
 /** A primitive of any shape, which a <Bake> folds into its mesh like the built-in ones. */
 export const primOf = (geometry: THREE.BufferGeometry) =>
   function Prim({ s, at, c, glow, ...rest }: PrimProps) {
@@ -73,20 +77,53 @@ export const Cyl = prim('cyl')
 export const Cone = prim('cone')
 export const Ball = prim('ball')
 
-/** One material for everything baked: color and glow travel with the vertices. */
-export const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
-bakedMat.onBeforeCompile = (s) => {
+/** Color and glow travel with the vertices. */
+const bakedLook = (s: { vertexShader: string; fragmentShader: string }) => {
   s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float glow;\nvarying float vGlow;\nvoid main() {\nvGlow = glow;')
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;\nif (vGlow > .99) diffuseColor.rgb = vec3(0.);')
     // A soft edge of light, so round shapes read as round
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef LITE\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;\n#endif')
 }
-/** Leaves the soft edge out of the baked material, which covers most of the screen. */
+/** One material for everything baked. */
+export const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+bakedMat.onBeforeCompile = bakedLook
+/** The same for figures whose parts move, see jointed.tsx. Every corner hangs on one joint, where three.js would mix four. */
+export const jointMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+jointMat.onBeforeCompile = (s) => {
+  bakedLook(s)
+  s.vertexShader = s.vertexShader
+    .replace('#include <skinbase_vertex>', 'mat4 joint = bindMatrixInverse * getBoneMatrix(skinIndex.x) * bindMatrix;')
+    // Divided by the squared scale, so light falls right on a limb that is stretched one way
+    .replace('#include <skinnormal_vertex>', 'mat3 turn = mat3(joint);\nobjectNormal = turn * (objectNormal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2])));')
+    .replace('#include <skinning_vertex>', 'transformed = (joint * vec4(transformed, 1.)).xyz;')
+}
+/** Leaves the soft edge out of the baked materials, which cover most of the screen. */
 export function setLite(on: boolean) {
-  if (!!bakedMat.defines?.LITE === on) return
-  bakedMat.defines = on ? { LITE: 1 } : {}
-  bakedMat.needsUpdate = true
+  for (const m of [bakedMat, jointMat]) {
+    if (!!m.defines?.LITE === on) continue
+    m.defines = on ? { LITE: 1 } : {}
+    m.needsUpdate = true
+  }
+}
+
+/** One primitive as a shape of its own, moved by `to`, with its color and glow in the corners. */
+export function cast(o: THREE.Mesh, to: THREE.Matrix4, lite: boolean): THREE.BufferGeometry {
+  const e = to.elements
+  const width = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10]))
+  const g = shapeFor(o.geometry as THREE.BufferGeometry, lite, width, Math.hypot(e[4], e[5], e[6]) > width * 2).clone().applyMatrix4(to)
+  const n = g.attributes.position.count
+  const c = new THREE.Color(o.userData.c as string)
+  // Four sixteen-bit numbers, as in clay.ts and wardrobe.ts: the baked materials have another program for three
+  const col = new Uint16Array(n * 4)
+  const rgb = [c.r, c.g, c.b, 1].map((v) => Math.round(v * 65535))
+  for (let i = 0; i < n; i++) col.set(rgb, i * 4)
+  g.deleteAttribute('uv')
+  // Merging needs all of them to be of one kind
+  if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4, true))
+  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(o.userData.glow as number), 1))
+  return g
 }
 
 /**
@@ -108,19 +145,7 @@ export function Bake({ k: name = '', children }: { k?: string; children: React.R
     const visit = (o: THREE.Object3D) => {
       if (o !== root.current && o.userData.live) return
       if (o instanceof THREE.Mesh && 'c' in o.userData) {
-        const to = o.matrixWorld.clone().premultiply(inv)
-        const e = to.elements
-        const width = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10]))
-        const g = shapeFor(o.geometry as THREE.BufferGeometry, lite, width, Math.hypot(e[4], e[5], e[6]) > width * 2).clone().applyMatrix4(to)
-        const n = g.attributes.position.count
-        const c = new THREE.Color(o.userData.c as string)
-        const col = new Float32Array(n * 3)
-        for (let i = 0; i < n; i++) c.toArray(col, i * 3)
-        g.deleteAttribute('uv')
-        // Merging needs all of them to be of one kind
-        if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i))
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-        g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n).fill(o.userData.glow as number), 1))
+        const g = cast(o, o.matrixWorld.clone().premultiply(inv), lite)
         parts.push(g)
       }
       o.children.forEach(visit)
@@ -151,7 +176,7 @@ export function Many({ kind, items: all, c, glow = 0, thin = 1, few = false }: {
     const items = lite && thin > 1 ? all.filter((_, i) => i % thin === 0) : all
     const width = items.reduce((w, i) => Math.max(w, i.s[0], i.s[2], kind === 'ball' ? i.s[1] : 0), 0)
     const tinted = items.some((i) => i.c)
-    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite || few, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2)), tinted ? mat('#ffffff', glow) : mat(c, glow), items.length)
+    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite || few, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2)), tinted ? mat('#ffffff', glow, 'tinted') : mat(c, glow, 'many'), items.length)
     const o = new THREE.Object3D()
     const col = new THREE.Color()
     items.forEach((it, i) => {
@@ -173,7 +198,7 @@ export function Many({ kind, items: all, c, glow = 0, thin = 1, few = false }: {
 export type Bar = [V3, V3, number]
 export function Bars({ items, c }: { items: Bar[]; c: string }) {
   const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(GEO.box, mat(c), items.length)
+    const m = new THREE.InstancedMesh(GEO.box, mat(c, 0, 'many'), items.length)
     const o = new THREE.Object3D()
     const to = new THREE.Vector3()
     items.forEach(([a, b, t], i) => {
@@ -213,7 +238,7 @@ export function Picture({ url, w, h, at, ry = 0, halo }: { url: string; w: numbe
   return (
     <group position={at} rotation-y={ry}>
       {halo && <sprite scale={[w * 1.7, h * 1.6, 1]} position-z={-0.4} raycast={() => null}><spriteMaterial map={glowDot} color={halo} transparent opacity={0.5} depthWrite={false} fog={false} /></sprite>}
-      {tex && <mesh geometry={GEO.plane} scale={[w, h, 1]}><meshBasicMaterial map={tex} transparent depthWrite={false} side={halo ? THREE.DoubleSide : THREE.FrontSide} /></mesh>}
+      {tex && <mesh geometry={GEO.plane} scale={[w, h, 1]}><meshBasicMaterial map={tex} transparent depthWrite={false} side={halo ? THREE.DoubleSide : THREE.FrontSide} forceSinglePass /></mesh>}
     </group>
   )
 }

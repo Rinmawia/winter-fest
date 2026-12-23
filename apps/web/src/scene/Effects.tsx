@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { STAGE } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { spare } from './spareLamp.ts'
 import { burstAt } from '../lib/audio.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
@@ -143,11 +144,36 @@ export function FireLamp() {
   const lamps = useStore((s) => GFX[s.quality].lamps)
   const light = useRef<THREE.PointLight>(null)
   const was = useRef(0)
-  useFrame(() => {
+  const fire = useRef(0)
+  useFrame(({ camera }) => {
     const on = blast(serverNow())
     if (on && !was.current) burstAt(0, 3, STAGE.front, 1.5, 420, 0.7)
     was.current = on
-    if (light.current) light.current.intensity += (on * (260 + Math.random() * 80) - light.current.intensity) * 0.3
+    fire.current += (on * (260 + Math.random() * 80) - fire.current) * 0.3
+    const l = light.current
+    if (l) {
+      const near = camera.position.z < 95 && fire.current > 2
+      if (spare.flash > 0) {
+        l.color.copy(spare.flashColor)
+        l.position.copy(spare.flashAt)
+        l.intensity = spare.flash
+        l.distance = 70
+        l.decay = 1.4
+      } else if (near || spare.petFar > 30) {
+        l.color.set('#ff7a2a')
+        l.position.set(0, 4, 6)
+        l.intensity = fire.current
+        l.distance = 34
+        l.decay = 2
+      } else {
+        l.color.copy(spare.petColor)
+        l.position.copy(spare.petAt)
+        l.intensity = spare.pet
+        l.distance = 4
+        l.decay = 2
+      }
+    }
+    spare.petFar = Infinity
   })
   return lamps > 0 ? <pointLight ref={light} position={[0, 4, 6]} color="#ff7a2a" intensity={0} distance={34} /> : null
 }

@@ -963,7 +963,7 @@ function Blower() {
 /** A soft light round every shooting star, seen from along the road. */
 const halo = (): [THREE.BufferGeometry, THREE.Material] => [
   new THREE.PlaneGeometry(4.2, 4.2).rotateY(Math.PI / 2),
-  new THREE.MeshBasicMaterial({ map: glowDot, color: '#9fb8ff', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  new THREE.MeshBasicMaterial({ map: glowDot, color: '#9fb8ff', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }),
 ]
 const Halos = ({ at }: { at: Spot[] }) => <primitive object={useCopies(halo, at)} />
 
@@ -1015,7 +1015,7 @@ export function Ramhlun() {
   const front = useMemo(() => fronts(booked), [booked])
   const { signs, mat } = useSigns(booked)
   const mats = useMemo(() => ({
-    led: new THREE.MeshBasicMaterial({ map: paintLeds(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    led: new THREE.MeshBasicMaterial({ map: paintLeds(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }),
     art: new THREE.MeshBasicMaterial({ map: paintSheet(), vertexColors: true, alphaTest: 0.5 }),
     wall: ((map) => new THREE.MeshLambertMaterial({ map, emissive: '#ffb060', emissiveMap: map, emissiveIntensity: 0.12 }))(paintStone()),
   }), [])

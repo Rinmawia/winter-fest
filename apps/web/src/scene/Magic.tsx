@@ -176,7 +176,7 @@ function ribbon(e: Ent, now: number) {
   b.at = now
   if (b.pts.length > LINKS) b.pts.length = LINKS
 }
-const bandMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false })
+const bandMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, toneMapped: false })
 const HUES = MAGIC.map((c) => new THREE.Color(c))
 const hue = new THREE.Color()
 function Ribbons() {

@@ -2,12 +2,12 @@ import { useFrame } from '@react-three/fiber'
 import { STOCK, type StockItem, solidAt } from '@winter-fest/shared'
 import { useEffect, useMemo, useReducer, useRef } from 'react'
 import * as THREE from 'three'
+import { spare } from './spareLamp.ts'
 import { bangAt, boomAt } from '../lib/audio.ts'
 import { type Plant, type Rocket, onPlants, plants, rockets } from '../lib/fireworks.ts'
 import { send } from '../lib/net.ts'
 import { cam, ents, me } from '../lib/runtime.ts'
-import { GFX } from '../lib/gfx.ts'
-import { get, useStore } from '../lib/store.ts'
+import { useStore } from '../lib/store.ts'
 
 const MAX = 5000
 /** A short camera shake after a bomb goes off nearby. */
@@ -51,7 +51,6 @@ export function Fireworks() {
     points.frustumCulled = false
     return { points, pos, col }
   }, [])
-  const light = useRef<THREE.PointLight>(null!)
   const flash = useRef(0)
 
   const add = (p: THREE.Vector3, v: THREE.Vector3, c: THREE.Color, life: number, o: Partial<Pick<Spark, 'drag' | 'fall' | 'tw' | 'trail'>> = {}) => {
@@ -88,8 +87,8 @@ export function Fireworks() {
     }
     boomAt(at.x, at.y, at.z, r.style !== 1)
     flash.current = 1
-    light.current.color.copy(main)
-    light.current.position.copy(at)
+    spare.flashColor.copy(main)
+    spare.flashAt.copy(at)
   }
 
   const picked = useRef(new Map<number, number>())
@@ -130,7 +129,7 @@ export function Fireworks() {
           const c = Math.random() < 0.08 ? new THREE.Color('#fff6dc') : hsl(hue + (Math.random() - 0.5) * 50, 1, 0.5)
           add(at, new THREE.Vector3(Math.cos(a) * r, (11 + Math.random() * 4) * tall, Math.sin(a) * r), c, 1.3 + Math.random() * 0.6, { drag: 0.5, fall: 11, tw: Math.random() < 0.3, trail: Math.random() < 0.15 ? 0.3 : 0 })
         }
-        if (Math.random() < dt * 4) { flash.current = Math.max(flash.current, 0.12); light.current.color.copy(hsl(hue)); light.current.position.set(pl.p.x, top + 2, pl.p.z) }
+        if (Math.random() < dt * 4) { flash.current = Math.max(flash.current, 0.12); spare.flashColor.copy(hsl(hue)); spare.flashAt.set(pl.p.x, top + 2, pl.p.z) }
         continue
       }
       if (pl.item === 'bomb' && !pl.went) {
@@ -148,8 +147,8 @@ export function Fireworks() {
         for (let j = 0; j < 60; j++) add(at, onSphere(v).multiplyScalar(1 + Math.random() * 1.5).clone().setY(1 + Math.random() * 1.6), new THREE.Color(0.25, 0.27, 0.3), 2.5 + Math.random(), { drag: 1, fall: -0.4 })
         bangAt(at.x, at.y, at.z)
         flash.current = 1.4
-        light.current.color.setHSL(0.08, 1, 0.65)
-        light.current.position.copy(at).setY(at.y + 1.5)
+        spare.flashColor.setHSL(0.08, 1, 0.65)
+        spare.flashAt.copy(at).setY(at.y + 1.5)
         // Everyone close jumps; the closer, the harder the camera shakes for you
         for (const e of [...ents.values(), me]) if (e.pos.distanceTo(pl.p) < 6) e.pose.hit = now
         const d = me.pos.distanceTo(pl.p)
@@ -187,11 +186,10 @@ export function Fireworks() {
     }
     const geo = points.geometry
     geo.setDrawRange(0, n)
-    geo.attributes.position.needsUpdate = true
-    geo.attributes.color.needsUpdate = true
+    points.visible = n > 0
+    if (n) geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true
     flash.current = Math.max(0, flash.current - dt * 2.2)
-    light.current.intensity = flash.current * 60
-    light.current.visible = flash.current > 0 && GFX[get().quality].lamps > 0
+    spare.flash = flash.current * 60
   })
 
   // Walk over a firework lying around to pick it up
@@ -207,7 +205,6 @@ export function Fireworks() {
   return (
     <>
       <primitive object={points} />
-      <pointLight ref={light} distance={70} decay={1.4} intensity={0} visible={false} />
       {spots.map((s) => <Lying key={s.id} x={s.x} z={s.z} seed={s.id} item={s.item ?? 'firework'} />)}
       <Planted />
     </>
@@ -294,7 +291,7 @@ function OnePlant({ pl }: { pl: Plant }) {
     <group position={pl.p}>
       <group ref={model}><Thing item={pl.item} lit /></group>
       <mesh rotation-x={-Math.PI / 2} position-y={0.03}><circleGeometry args={[pl.item === 'bomb' ? 1.6 : 0.6, 24]} /><meshBasicMaterial ref={scorch} color="#1a1410" transparent opacity={0} depthWrite={false} /></mesh>
-      {pl.item === 'bomb' && <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.25} visible={false}><ringGeometry args={[0.85, 1, 40]} /><meshBasicMaterial ref={ringMat} color={hsl(pl.hue, 1, 0.8)} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} /></mesh>}
+      {pl.item === 'bomb' && <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.25} visible={false}><ringGeometry args={[0.85, 1, 40]} /><meshBasicMaterial ref={ringMat} color={hsl(pl.hue, 1, 0.8)} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} forceSinglePass /></mesh>}
     </group>
   )
 }

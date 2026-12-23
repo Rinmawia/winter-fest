@@ -38,7 +38,8 @@ export function Cull({ fog }: { fog: number }) {
         const away = m.layers.mask !== 1
         let hide = whole
         if (hide === undefined) {
-          const own = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh) : m.geometry
+          // Copies and jointed figures are not where their shape is, and know themselves how far they reach
+          const own = (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh ? (m as THREE.InstancedMesh) : m.geometry
           if (!own.boundingSphere) own.computeBoundingSphere()
           const ball = own.boundingSphere!
           const r = ball.radius * m.matrixWorld.getMaxScaleOnAxis()

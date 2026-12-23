@@ -1,6 +1,7 @@
 import { type AvatarLook, type Slot, packLook, worn } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { OPEN, faceOf } from '../scene/face.ts'
+import { jointed, setJoints } from '../scene/jointed.tsx'
 import { bakedMat } from '../scene/prims.tsx'
 import { JOINT, LIMBS, type Limb, alone, dressed } from '../scene/wardrobe.ts'
 
@@ -32,10 +33,19 @@ const AT: Record<Limb, [number, number, number]> = {
 /** Where the camera looks on a head: middle and half height. */
 const VIEW: Partial<Record<Slot, [number, number]>> = { face: [1.49, 0.2], brows: [1.56, 0.11], eyes: [1.5, 0.12], lips: [1.425, 0.1], beard: [1.4, 0.17] }
 
-function shoot(geo: Record<Limb, THREE.BufferGeometry | null>, face: AvatarLook | null, view: [number, number] | null, yaw: number) {
+/** The limbs one by one, or a whole figure as dressed() makes it. */
+function shoot(geo: Record<Limb, THREE.BufferGeometry | null> | THREE.BufferGeometry, face: AvatarLook | null, view: [number, number] | null, yaw: number) {
   const { r, scene, cam, body } = kit()
   body.clear()
-  for (const l of LIMBS) {
+  const figure = geo instanceof THREE.BufferGeometry ? jointed(geo, { middle: [0, 1, 0], reach: 3 }) : null
+  const skeleton = figure && setJoints(figure, LIMBS.map((l) => {
+    const joint = new THREE.Object3D()
+    joint.position.set(...AT[l])
+    body.add(joint)
+    return joint
+  }))
+  if (figure) body.add(figure)
+  if (!(geo instanceof THREE.BufferGeometry)) for (const l of LIMBS) {
     const g = geo[l]
     if (!g) continue
     const m = new THREE.Mesh(g, bakedMat)
@@ -52,7 +62,7 @@ function shoot(geo: Record<Limb, THREE.BufferGeometry | null>, face: AvatarLook 
   let mid = new THREE.Vector3(0, view?.[0] ?? 1.5, 0)
   let half = view?.[1] ?? 0.3
   if (!view) {
-    const box = new THREE.Box3().setFromObject(body, true)
+    const box = figure ? around(figure) : new THREE.Box3().setFromObject(body, true)
     if (!box.isEmpty()) {
       mid = box.getCenter(new THREE.Vector3())
       const s = box.getSize(new THREE.Vector3())
@@ -63,6 +73,16 @@ function shoot(geo: Record<Limb, THREE.BufferGeometry | null>, face: AvatarLook 
   cam.position.set(mid.x, mid.y, 8)
   cam.updateProjectionMatrix()
   r.render(scene, cam)
+  skeleton?.dispose()
+}
+/** The box round a figure as it stands. */
+function around({ geometry, skeleton }: THREE.SkinnedMesh) {
+  const box = new THREE.Box3()
+  const p = geometry.attributes.position
+  const on = geometry.attributes.skinIndex
+  const v = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(skeleton.bones[on.getX(i)].matrixWorld))
+  return box
 }
 
 function pump() {

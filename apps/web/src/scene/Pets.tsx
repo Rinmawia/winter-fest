@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, DANCES, groundAt, inArena, PETS, RN, RN_LAP, RN_RISE, lapsTo, type PetId, type PetKind } from '@winter-fest/shared'
 import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { spare } from './spareLamp.ts'
 import { seat } from '../lib/fun.ts'
 import type { Quality } from '../lib/gfx.ts'
 import { outOfShot } from '../lib/pod.ts'
@@ -100,6 +101,7 @@ function Dust() {
     dustMat.uniforms.scale.value = size.height / (2 * Math.tan((fov * Math.PI) / 360))
     const t = clock.elapsedTime
     let live = 0
+    const was = geo.drawRange.count
     for (let i = 0; i < N; i++) {
       if (dLife[i] <= 0) { dAlpha[i] = 0; continue }
       live++
@@ -116,7 +118,8 @@ function Dust() {
       // Fades in fast, out slowly, and twinkles a little
       dAlpha[i] = Math.max(0, Math.min(1, (1 - u) * 8) * u * (0.75 + 0.25 * Math.sin(t * 13 + i * 7)))
     }
-    for (const k of ['position', 'tint', 'size', 'alpha']) (geo.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true
+    // Nobody near has a paid pet: nothing to draw, nothing to send
+    if (live || was) for (const k of ['position', 'tint', 'size', 'alpha']) (geo.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true
     geo.setDrawRange(0, live ? N : 0)
   })
   return <points geometry={geo} material={dustMat} frustumCulled={false} renderOrder={6} />
@@ -182,7 +185,6 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
   const aura = useRef<THREE.Sprite>(null)
   const nose = useRef<THREE.Sprite>(null)
   const shade = useRef<THREE.Mesh>(null)
-  const light = useRef<THREE.PointLight>(null)
   const parts = useRef<Parts>({})
   const kind = PETS[pet] as PetKind
   const fx = FX[pet]
@@ -361,7 +363,15 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       const on = 0.6 + 0.4 * Math.abs(Math.sin(S.tt * 3))
       nose.current.material.opacity = on
       nose.current.scale.setScalar(0.34 * on + 0.1)
-      if (light.current) light.current.intensity = 2.5 * on
+    }
+    if (kind.special) {
+      const far = Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
+      if (far < spare.petFar) {
+        spare.petFar = far
+        spare.pet = nose.current ? 2.5 * (0.6 + 0.4 * Math.abs(Math.sin(S.tt * 3))) : 2.5
+        spare.petAt.set(p.x + fwdX * 0.3, p.y + 0.6, p.z + fwdZ * 0.3)
+        spare.petColor.set(kind.c[1])
+      }
     }
     if (m) {
       S.acc += (S.v > 0.5 ? fx.run : fx.rate) * (party ? 2 : 1) * m * dt
@@ -381,7 +391,6 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
         {pet === 'reindeer' && <sprite ref={nose} position={[0, 0.62, 0.47]}><spriteMaterial map={glowDot} color="#ff3b3b" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
       </group>
       {fx?.aura && quality !== 'low' && <sprite ref={aura} scale={fx.aura[1]} raycast={() => null}><spriteMaterial map={glowDot} color={fx.aura[0]} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
-      {kind.special && quality !== 'low' && <pointLight ref={light} color={kind.c[1]} intensity={2.5} distance={4} position={[0, 0.6, 0.3]} />}
     </group>
   )
 })
@@ -477,7 +486,7 @@ const wingGeo = (() => {
   g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3))
   return g
 })()
-const wingMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+const wingMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })
 /** What Lalruanga's magic lends a pet that can't really fly. The owl and the dragon have their own. */
 function LightWings({ pet, reg }: { pet: PetId; reg: Parts }) {
   if (pet === 'owl' || pet === 'dragon') return null

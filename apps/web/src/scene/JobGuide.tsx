@@ -126,7 +126,7 @@ function Lead() {
   return (
     <>
       <instancedMesh ref={trail} args={[CHEVRON, undefined, TRAIL.n]} frustumCulled={false} renderOrder={3} raycast={() => null}>
-        <meshBasicMaterial transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial transparent opacity={0.85} side={THREE.DoubleSide} forceSinglePass depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <group ref={dial}>
         <mesh ref={arrow} geometry={ARROW} scale={0.85}><meshLambertMaterial color="#ffc400" emissive="#ffb000" emissiveIntensity={0.55} /></mesh>

@@ -26,6 +26,8 @@ export function pages(): Plugin {
     generateBundle() {
       for (const slug of Object.keys(PAGES)) this.emitFile({ type: 'asset', fileName: `${slug}.html`, source: renderPage(slug) })
       this.emitFile({ type: 'asset', fileName: '_redirects', source: Object.entries(LINKS).map(([from, to]) => `/${from} ${to} 302\n`).join('') })
+      // These files have a new name whenever they change, so a browser never has to ask for one again
+      this.emitFile({ type: 'asset', fileName: '_headers', source: '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n' })
       this.emitFile({ type: 'asset', fileName: 'fonts/inter.woff2', source: font() })
       const left = missingBusiness()
       if (left.length) this.warn(`Policy pages still show placeholders for: ${left.join(', ')}. Fill them in packages/shared/src/business.ts before applying to Razorpay.`)

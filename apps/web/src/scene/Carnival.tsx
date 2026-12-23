@@ -8,9 +8,10 @@ import * as THREE from 'three'
 import { boardCoaster, boardFerris, inQueue, joinQueue, leaveQueue, queue, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast } from '../lib/store.ts'
-import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Sign, glowDot, makeCanvas, useLite } from './prims.tsx'
+import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Live, Sign, glowDot, makeCanvas, useLite } from './prims.tsx'
 import type { Offer, V3 } from './Park.tsx'
 import { useFestFrame } from './Areas.tsx'
+import { Jointed } from './jointed.tsx'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
 
@@ -66,6 +67,18 @@ function AutoBoard() {
   return null
 }
 
+/** The little name boards by each thing to play on, each on two posts. */
+const POSTS: React.ComponentProps<typeof Sign>[] = [
+  { text: 'Ferris wheel', sub: 'Stand on a heart pad to board', w: 4, h: 1.1, bg: '#8a3b6b', fg: '#ffffff', at: [FERRIS.board.x + 1.2, 2.4, FERRIS.board.z + 3], ry: Math.PI / 2 },
+  { text: 'Kids play area', w: 4.4, h: 1, bg: '#2f8f5f', fg: '#ffffff', at: [KIDS.x0 - 0.6, 2.2, (KIDS.z0 + KIDS.z1) / 2], ry: -Math.PI / 2 },
+  { text: 'Swings', w: 1.6, h: 0.45, bg: '#c83313', fg: '#ffffff', at: [SWINGS.x - 1.6, 1.5, SWINGS.seats[0] - 1.6], ry: -Math.PI / 2 },
+  { text: 'Slide', w: 1.4, h: 0.45, bg: '#2c6fa8', fg: '#ffffff', at: [SLIDE.bottom.x + 1.2, 1.5, SLIDE.top.z - 1.2], ry: -Math.PI / 2 },
+  { text: 'Monkey bars', w: 2, h: 0.45, bg: '#2f8f5f', fg: '#ffffff', at: [MONKEY.x0 - 1.3, 1.5, MONKEY.z - 1], ry: -Math.PI / 2 },
+  { text: 'Bouncy castle', w: 2.4, h: 0.5, bg: '#c8417a', fg: '#ffffff', at: [BOUNCE[0].x - BOUNCE[0].r - 0.8, 1.5, BOUNCE[0].z], ry: -Math.PI / 2 },
+  { text: 'Trampolines', w: 2.2, h: 0.45, bg: '#2c6fa8', fg: '#ffffff', at: [BOUNCE[2].x - 1.9, 1.5, (BOUNCE[1].z + BOUNCE[2].z) / 2], ry: -Math.PI / 2 },
+  { text: 'Super bounce!', w: 2.4, h: 0.5, bg: '#ffd166', fg: '#3a1b4a', at: [BOUNCE[1].x, 1.7, BOUNCE[1].z + BOUNCE[1].r + 0.7] },
+]
+
 export function Carnival() {
   const lite = useLite()
   return (
@@ -89,22 +102,17 @@ export function Carnival() {
         <NeonSign />
       </Bake>
       {GAME_BOOTHS.map((b, i) => <Sign key={i} text={CARNIVAL_GAMES[i].name} sub="Win prizes and pets" w={5} h={1.25} bg={CARNIVAL_GAMES[i].color} fg="#1b1c20" at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} />)}
-      {GAME_BOOTHS.map((b, i) => <SignPosts key={`p${i}`} at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} w={5} />)}
       {SHOP_COUNTERS.map((c) => <Sign key={c.id} text={c.name} sub={c.id === 'pets' ? 'Friends that follow you' : 'Matching things for two'} w={4.6} h={1.2} bg={c.id === 'pets' ? '#2f8f5f' : '#c8417a'} fg="#ffffff" at={[SHOPS.x0 - 0.06, 4.3, c.z]} ry={-Math.PI / 2} />)}
-      {SHOP_COUNTERS.map((c) => <SignPosts key={`s${c.id}`} at={[SHOPS.x0 - 0.06, 4.3, c.z]} ry={-Math.PI / 2} w={4.6} />)}
       {[0, Math.PI].map((r) => <Sign key={r} text="Carousel" sub="Walk up and hop on a horse" w={3.6} h={0.95} bg="#c8417a" fg="#ffffff" at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} />)}
-      {[0, Math.PI].map((r) => <SignPosts key={`c${r}`} at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} w={3.6} />)}
       <Sign text="Roller coaster" sub="Couples ride side by side" w={5} h={1.2} bg="#2c6fa8" fg="#ffffff" at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} ry={0} />
-      <SignPosts at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} w={5} />
-      <Post text="Ferris wheel" sub="Stand on a heart pad to board" w={4} h={1.1} bg="#8a3b6b" fg="#ffffff" at={[FERRIS.board.x + 1.2, 2.4, FERRIS.board.z + 3]} ry={Math.PI / 2} />
-      <Post text="Kids play area" w={4.4} h={1} bg="#2f8f5f" fg="#ffffff" at={[KIDS.x0 - 0.6, 2.2, (KIDS.z0 + KIDS.z1) / 2]} ry={-Math.PI / 2} />
-      {/* Little name boards by each thing to play on */}
-      <Post text="Swings" w={1.6} h={0.45} bg="#c83313" fg="#ffffff" at={[SWINGS.x - 1.6, 1.5, SWINGS.seats[0] - 1.6]} ry={-Math.PI / 2} />
-      <Post text="Slide" w={1.4} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[SLIDE.bottom.x + 1.2, 1.5, SLIDE.top.z - 1.2]} ry={-Math.PI / 2} />
-      <Post text="Monkey bars" w={2} h={0.45} bg="#2f8f5f" fg="#ffffff" at={[MONKEY.x0 - 1.3, 1.5, MONKEY.z - 1]} ry={-Math.PI / 2} />
-      <Post text="Bouncy castle" w={2.4} h={0.5} bg="#c8417a" fg="#ffffff" at={[BOUNCE[0].x - BOUNCE[0].r - 0.8, 1.5, BOUNCE[0].z]} ry={-Math.PI / 2} />
-      <Post text="Trampolines" w={2.2} h={0.45} bg="#2c6fa8" fg="#ffffff" at={[BOUNCE[2].x - 1.9, 1.5, (BOUNCE[1].z + BOUNCE[2].z) / 2]} ry={-Math.PI / 2} />
-      <Post text="Super bounce!" w={2.4} h={0.5} bg="#ffd166" fg="#3a1b4a" at={[BOUNCE[1].x, 1.7, BOUNCE[1].z + BOUNCE[1].r + 0.7]} />
+      {POSTS.map((p) => <Sign key={p.text} {...p} />)}
+      <Bake k="carnivalPosts">
+        {POSTS.map((p) => <Post key={p.text} {...p} />)}
+        {GAME_BOOTHS.map((b, i) => <SignPosts key={`p${i}`} at={[b.x, 4.6, b.z + BOOTH_HALF.z + 0.15]} w={5} />)}
+        {SHOP_COUNTERS.map((c) => <SignPosts key={`s${c.id}`} at={[SHOPS.x0 - 0.06, 4.3, c.z]} ry={-Math.PI / 2} w={4.6} />)}
+        {[0, Math.PI].map((r) => <SignPosts key={`c${r}`} at={[CAROUSEL.x + Math.sin(r) * (CAROUSEL.r + 0.56), 6.25, CAROUSEL.z + Math.cos(r) * (CAROUSEL.r + 0.56)]} ry={r} w={3.6} />)}
+        <SignPosts at={[COASTER.station.x, 4.4, COASTER.station.z + 3.4]} w={5} />
+      </Bake>
       <Ferris />
       <Coaster />
     </group>
@@ -117,27 +125,22 @@ function SignPosts({ at, ry = 0, w }: { at: V3; ry?: number; w: number }) {
   const leg = Math.max(0.3, y - 0.35)
   return (
     <group position={at} rotation-y={ry}>
-      <Bake k="signPosts">
-        <Cyl s={[0.09, leg, 0.09]} at={[-w / 2 + 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
-        <Cyl s={[0.09, leg, 0.09]} at={[w / 2 - 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
-      </Bake>
+      <Cyl s={[0.09, leg, 0.09]} at={[-w / 2 + 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
+      <Cyl s={[0.09, leg, 0.09]} at={[w / 2 - 0.35, -(y + 0.35) / 2, -0.06]} c="#2b2f36" />
     </group>
   )
 }
 
-/** A sign on two posts down to the ground, with a back so it does not vanish from behind. */
-function Post({ at, w, h, ry = 0, ...sign }: React.ComponentProps<typeof Sign>) {
+/** Two posts down to the ground for a sign, and a back so it does not vanish from behind. */
+function Post({ at, w, h, ry = 0 }: React.ComponentProps<typeof Sign>) {
   const cos = Math.cos(ry)
   const sin = Math.sin(ry)
   const low = at[1] - h / 2
   return (
     <>
-      <Sign at={at} w={w} h={h} ry={ry} {...sign} />
-      <Bake k="post">
-        <Box s={[w + 0.12, h + 0.12, 0.06]} at={[at[0] - sin * 0.04, at[1], at[2] - cos * 0.04]} rotation-y={ry} c="#2b2f36" />
-        {[-1, 1].map((k) => <Cyl key={k} s={[0.09, at[1] + h / 2, 0.09]} at={[at[0] + cos * k * (w / 2 - 0.12) - sin * 0.09, (at[1] + h / 2) / 2, at[2] - sin * k * (w / 2 - 0.12) - cos * 0.09]} c="#2b2f36" />)}
-        <Box s={[w * 0.3, 0.05, 0.05]} at={[at[0] - sin * 0.09, low - 0.3, at[2] - cos * 0.09]} rotation-y={ry} c="#2b2f36" />
-      </Bake>
+      <Box s={[w + 0.12, h + 0.12, 0.06]} at={[at[0] - sin * 0.04, at[1], at[2] - cos * 0.04]} rotation-y={ry} c="#2b2f36" />
+      {[-1, 1].map((k) => <Cyl key={k} s={[0.09, at[1] + h / 2, 0.09]} at={[at[0] + cos * k * (w / 2 - 0.12) - sin * 0.09, (at[1] + h / 2) / 2, at[2] - sin * k * (w / 2 - 0.12) - cos * 0.09]} c="#2b2f36" />)}
+      <Box s={[w * 0.3, 0.05, 0.05]} at={[at[0] - sin * 0.09, low - 0.3, at[2] - cos * 0.09]} rotation-y={ry} c="#2b2f36" />
     </>
   )
 }
@@ -350,8 +353,8 @@ function Carousel() {
         {Array.from({ length: 40 }, (_, k) => { const a = (k / 40) * Math.PI * 2; return <Ball key={k} s={[0.16, 0.16, 0.16]} at={[Math.cos(a) * (R + 0.55), 5.6, Math.sin(a) * (R + 0.55)]} c={BULBS[k % BULBS.length]} glow={1} /> })}
         {Array.from({ length: 16 }, (_, k) => { const a = (k / 16) * Math.PI * 2; return <Cone key={`s${k}`} s={[1.7, 0.6, 0.2]} at={[Math.cos(a) * (R + 0.4), 5.1, Math.sin(a) * (R + 0.4)]} rotation-y={-a + Math.PI / 2} rotation-z={Math.PI} c={k % 2 ? '#ffffff' : '#c8417a'} /> })}
       </Bake>
-      <group ref={spin}>
-        <Cyl s={[R * 2, 0.12, R * 2]} at={[0, 0.36, 0]} c="#8a3b6b" />
+      <group ref={spin}><Jointed k="horses" middle={[0, 2.5, 0]} reach={R + 3}>
+        <Live><Cyl s={[R * 2, 0.12, R * 2]} at={[0, 0.36, 0]} c="#8a3b6b" /></Live>
         {Array.from({ length: N }, (_, i) => {
           const a = (i / N) * Math.PI * 2
           const r = i % 2 ? R * 0.62 : R * 0.86
@@ -359,12 +362,12 @@ function Carousel() {
             <group key={i} position={[Math.cos(a) * r, 0, Math.sin(a) * r]} rotation-y={Math.PI - a}>
               <Cyl s={[0.06, 5.2, 0.06]} at={[0, 3, 0]} c="#ffe9a8" glow={0.3} />
               <group ref={(g) => { horses.current[i] = g }}>
-                <Bake k={`horse${i % 3}`}><Horse c={['#f6f4ee', '#2a2a30', '#d9b98a'][i % 3]} mane={['#ff8fb0', '#ffd166', '#8fd6ff'][i % 3]} /></Bake>
+                <Horse c={['#f6f4ee', '#2a2a30', '#d9b98a'][i % 3]} mane={['#ff8fb0', '#ffd166', '#8fd6ff'][i % 3]} />
               </group>
             </group>
           )
         })}
-      </group>
+      </Jointed></group>
     </group>
   )
 }
@@ -662,11 +665,9 @@ function Ferris() {
           {spokes.map((a, i) => <Cyl key={`x${i}`} s={[0.12, W * 2 + 0.2, 0.12]} at={[0, Math.sin(a) * FERRIS.r, Math.cos(a) * FERRIS.r]} rotation-z={Math.PI / 2} c="#9aa6b2" />)}
         </Bake>
       </group>
-      {spokes.map((_, i) => (
-        <group key={i} ref={(g) => { cabins.current[i] = g }}>
-          <Bake k={`cabin${i % 4}`}><Cabin c={COL[i % 4]} /></Bake>
-        </group>
-      ))}
+      <Jointed k="cabins" middle={[FERRIS.x, FERRIS.y, FERRIS.z]} reach={FERRIS.r + 5}>
+        {spokes.map((_, i) => <group key={i} ref={(g) => { cabins.current[i] = g }}><Cabin c={COL[i % 4]} /></group>)}
+      </Jointed>
     </group>
   )
 }
@@ -715,16 +716,14 @@ function Swings() {
     })
   }, true)
   return (
-    <>
+    <Jointed k="swings" middle={[SWINGS.x, SWINGS.y / 2, (SWINGS.seats[0] + SWINGS.seats[SWINGS.seats.length - 1]) / 2]} reach={SWINGS.len + 3}>
       {SWINGS.seats.map((z, i) => (
         <group key={z} ref={(g) => { arms.current[i] = g }} position={[SWINGS.x, SWINGS.y, z]}>
-          <Bake k="swingSeat">
-            {[-0.24, 0.24].map((dz) => <Cyl key={dz} s={[0.025, SWINGS.len, 0.025]} at={[0, -SWINGS.len / 2, dz]} c="#9aa6b2" />)}
-            <Box s={[0.42, 0.05, 0.56]} at={[0, -SWINGS.len, 0]} c="#2c6fa8" />
-          </Bake>
+          {[-0.24, 0.24].map((dz) => <Cyl key={dz} s={[0.025, SWINGS.len, 0.025]} at={[0, -SWINGS.len / 2, dz]} c="#9aa6b2" />)}
+          <Box s={[0.42, 0.05, 0.56]} at={[0, -SWINGS.len, 0]} c="#2c6fa8" />
         </group>
       ))}
-    </>
+    </Jointed>
   )
 }
 
@@ -737,7 +736,7 @@ const CAR_COLORS = ['#c8417a', '#3d4fb0', '#f2a33a']
 function CoasterCar({ front, c }: { front: boolean; c: string }) {
   const seat = COASTER.seat
   return (
-    <Bake k={`car${front ? 'Front' : ''}${c}`}>
+    <>
       {/* Chassis and bogies, one on each rail */}
       <Box s={[1.1, 0.14, 2.1]} at={[0, 0.02, 0]} c="#2b2f36" />
       {[-0.5, 0.5].flatMap((x) => [-0.75, 0.75].map((z) => <Cyl key={`${x}${z}`} s={[0.22, 0.12, 0.22]} at={[x, -0.06, z]} rotation-z={Math.PI / 2} c="#1b1c20" />))}
@@ -763,10 +762,15 @@ function CoasterCar({ front, c }: { front: boolean; c: string }) {
       {front && <Cone s={[1.16, 0.7, 0.62]} at={[0, 0.36, 1.48]} rotation-x={Math.PI / 2} c={c} />}
       {front && <Box s={[1.1, 0.05, 0.4]} at={[0, 0.62, 1.2]} c="#ffd166" />}
       {front && [-0.38, 0.38].map((x) => <Ball key={`h${x}`} s={[0.16, 0.16, 0.08]} at={[x, 0.45, 1.36]} c="#fff6bd" glow={1} />)}
-    </Bake>
+    </>
   )
 }
 /** Rails, supports and the train, which goes round on server time. */
+/** A ball round the whole track. */
+const ROOM = (() => {
+  const { center, radius } = new THREE.Box3().setFromPoints(TRACK.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]))).getBoundingSphere(new THREE.Sphere())
+  return { middle: center.toArray(), reach: radius + 3 }
+})()
 function Coaster() {
   const lite = useLite()
   const { rails, supports } = useMemo(() => {
@@ -809,13 +813,15 @@ function Coaster() {
       <Bake k="coasterLegs">
         {supports.map((s, i) => <Cyl key={i} s={[0.22, s.y, 0.22]} at={[s.x, s.y / 2, s.z]} c="#c83313" />)}
       </Bake>
-      {Array.from({ length: COASTER.cars }, (_, n) => (
-        <group key={n} ref={(g) => { cars.current[n] = g }}>
-          <group>
-            <CoasterCar front={n === 0} c={CAR_COLORS[n % CAR_COLORS.length]} />
+      <Jointed k="train" {...ROOM}>
+        {Array.from({ length: COASTER.cars }, (_, n) => (
+          <group key={n} ref={(g) => { cars.current[n] = g }}>
+            <group>
+              <CoasterCar front={n === 0} c={CAR_COLORS[n % CAR_COLORS.length]} />
+            </group>
           </group>
-        </group>
-      ))}
+        ))}
+      </Jointed>
     </group>
   )
 }

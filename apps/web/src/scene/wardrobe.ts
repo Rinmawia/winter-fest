@@ -1318,35 +1318,76 @@ const fit = (look: AvatarLook): Fit => {
 }
 const meshes = (p: Parts) => Object.fromEntries(LIMBS.map((l) => [l, p[l].build()])) as Record<Limb, THREE.BufferGeometry | null>
 
-/** Everybody dressed the same shares one set of shapes. The last few stay around for whoever comes back. */
-const made = new Map<string, { geo: Record<Limb, THREE.BufferGeometry | null>; used: number }>()
+/** All limbs as one shape, each corner hanging on its limb by its place in LIMBS, see jointed.tsx. */
+function whole(p: Parts): THREE.BufferGeometry {
+  const all = LIMBS.map((l) => p[l])
+  const count = all.reduce((n, c) => n + c.pos.length / 3, 0)
+  const pos = new Float32Array(count * 3)
+  // Sixteen bits for a color and for a direction are more than anybody can see, and take less memory
+  const nor = new Int16Array(count * 4)
+  const col = new Uint16Array(count * 4)
+  const glow = new Float32Array(count)
+  const at = new Uint8Array(count * 4)
+  const idx = new (count > 65535 ? Uint32Array : Uint16Array)(all.reduce((n, c) => n + c.idx.length, 0))
+  let from = 0
+  let i = 0
+  all.forEach((c, limb) => {
+    const n = c.pos.length / 3
+    pos.set(c.pos, from * 3)
+    glow.set(c.glow, from)
+    for (let v = 0; v < n; v++) {
+      for (let k = 0; k < 3; k++) {
+        nor[(from + v) * 4 + k] = Math.round(c.nor[v * 3 + k] * 32767)
+        col[(from + v) * 4 + k] = Math.round(Math.min(1, Math.max(0, c.col[v * 3 + k])) * 65535)
+      }
+      col[(from + v) * 4 + 3] = 65535
+      at[(from + v) * 4] = limb
+    }
+    for (const x of c.idx) idx[i++] = from + x
+    from += n
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true))
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4, true))
+  g.setAttribute('glow', new THREE.BufferAttribute(glow, 1))
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(at, 4))
+  g.setIndex(new THREE.BufferAttribute(idx, 1))
+  return g
+}
+
+/** Everybody dressed the same shares one shape. The last few stay around for whoever comes back. */
+const made = new Map<string, { geo: THREE.BufferGeometry; used: number }>()
 const SPARE = 24
 /** Yellow, as Rin asked (2026-12-23). */
 export const HELMET = '#ffc400'
+/** Body, head and everything worn, limb by limb. */
+function sew(look: AvatarLook): Parts {
+  const f = fit(look)
+  figure(f)
+  headOf(f)
+  for (const [slot, set] of Object.entries(PIECES)) {
+    f.under = slot === 'top' && look.outer !== 'none' && look.outer !== 'vest'
+    // Sleeves of their own making are hidden by the jacket too
+    const bareArms = f.under ? [f.p.armL, f.p.armR] : []
+    if (f.under) { f.p.armL = new Clay(); f.p.armR = new Clay() }
+    pressed = slot === 'hair' && !BARE.has(look.hat)
+    set[look[slot as Slot]]?.(f, look.colors[slot as Slot] ?? '#ffffff')
+    if (f.under) [f.p.armL, f.p.armR] = bareArms
+  }
+  if (look.legend) { pressed = false; LEGEND_WEAR[look.legend](f) }
+  bigFeet(f.p, feetOf(look.feet))
+  return f.p
+}
+/** The limbs as shapes of their own, for a figure put together by hand. Whoever asks throws them out again. */
+export const limbsOf = (own: AvatarLook) => meshes(sew(worn(own)))
 /** Dressed for work: the rider's helmet in place of whatever is on the head. */
 export function dressed(own: AvatarLook, helmet = false) {
   const was = worn(own)
   const look: AvatarLook = helmet ? { ...was, hat: 'helmet' as AvatarLook['hat'], ears: 'none', colors: { ...was.colors, hat: HELMET } } : was
   const key = `${fine.q}|${helmet ? 'helmet|' : ''}${packLook(was)}`
   let m = made.get(key)
-  if (!m) {
-    const f = fit(look)
-    figure(f)
-    headOf(f)
-    for (const [slot, set] of Object.entries(PIECES)) {
-      f.under = slot === 'top' && look.outer !== 'none' && look.outer !== 'vest'
-      // Sleeves of their own making are hidden by the jacket too
-      const bareArms = f.under ? [f.p.armL, f.p.armR] : []
-      if (f.under) { f.p.armL = new Clay(); f.p.armR = new Clay() }
-      pressed = slot === 'hair' && !BARE.has(look.hat)
-      set[look[slot as Slot]]?.(f, look.colors[slot as Slot] ?? '#ffffff')
-      if (f.under) [f.p.armL, f.p.armR] = bareArms
-    }
-    if (look.legend) { pressed = false; LEGEND_WEAR[look.legend](f) }
-    bigFeet(f.p, feetOf(look.feet))
-    m = { geo: meshes(f.p), used: 0 }
-    made.set(key, m)
-  }
+  if (!m) made.set(key, (m = { geo: whole(sew(look)), used: 0 }))
   return { geo: m.geo, hold() { m.used++; return () => { m.used--; tidy() } } }
 }
 function tidy() {
@@ -1354,7 +1395,7 @@ function tidy() {
   for (const [k, m] of made) {
     if (spare <= SPARE) return
     if (m.used) continue
-    for (const g of Object.values(m.geo)) g?.dispose()
+    m.geo.dispose()
     made.delete(k)
     spare--
   }

@@ -9,7 +9,8 @@ import { cats } from '../lib/track.ts'
 import { get, set } from '../lib/store.ts'
 import type { Offer } from './Park.tsx'
 import { Label } from './Players.tsx'
-import { Bake, Ball, Box, Cyl, primOf } from './prims.tsx'
+import { Ball, Box, Cyl, primOf } from './prims.tsx'
+import { Jointed } from './jointed.tsx'
 
 /** Where each cat is drawn now, for prompts. It eases after its route, so a cat put down walks back to it. */
 export const catNow = CATS.map(() => ({ x: 0, z: 0, ry: 0, state: 'sit' as CatState, ready: false }))
@@ -455,10 +456,11 @@ function Cat({ i }: { i: number }) {
   return (
     <>
       <group ref={bind('root')} scale={kind.size} userData={{ whole: 0.5 }}>
+        <Jointed k={`cat${i}`} middle={[0, 0.25, 0]} reach={0.9}>
         <group ref={bind('hips')}>
           {/* Everything on the body is placed from the hips */}
           <group position={[-HIP[0], -HIP[1], -HIP[2]]}>
-            <Bake k={`cat${i}body`}>
+            <group>
               {/* Chest, waist and haunches, so it narrows behind the ribs */}
               <SoftBall s={[0.2 * f, 0.22 * f, 0.27]} at={[0, 0.27, 0.08]} c={coat.body} />
               <SoftBall s={[0.18 * f, 0.19 * f, 0.44]} at={[0, 0.265, -0.03]} c={coat.body} />
@@ -470,7 +472,7 @@ function Cat({ i }: { i: number }) {
               {/* Neck, and a ruff for the fluffy one */}
               <SoftBall s={[0.12 * f, 0.14 * f, 0.15]} at={[0, 0.34, 0.2]} c={coat.body} />
               {coat.patches.filter((p) => !p.head).map((p, j) => <SoftBall key={j} s={[p.s[0] * f, p.s[1] * f, p.s[2]]} at={[p.at[0] * f, p.at[1], p.at[2]]} c={p.c} />)}
-            </Bake>
+            </group>
             {/* Front legs: shoulder and elbow, with a soft paw */}
             {[-1, 1].map((k, j) => (
               <group key={`f${k}`} position={[k * SHOULDER[0] * f, HIP[1] + SHOULDER[1], HIP[2] + SHOULDER[2]]} ref={(o) => { if (o) r.current.front[j] = { ...r.current.front[j], top: o } }}>
@@ -502,7 +504,7 @@ function Cat({ i }: { i: number }) {
             {/* The head on its neck */}
             <group position={[0, HIP[1] + NECK[1], HIP[2] + NECK[2]]} ref={bind('neck')}>
               <group ref={bind('head')}>
-                <Bake k={`cat${i}head`}>
+                <group>
                   <SoftBall s={[0.155 * f, 0.13 * f, 0.135 * f]} at={[0, 0.04, 0.03]} c={coat.head ?? coat.body} />
                   {/* Round cheeks, and a muzzle of two whisker pads with a little chin */}
                   {[-1, 1].map((k) => <SoftBall key={`ch${k}`} s={[0.075 * f, 0.07 * f, 0.08 * f]} at={[k * 0.04 * f, 0.005, 0.055]} c={coat.head ?? coat.body} />)}
@@ -515,7 +517,7 @@ function Cat({ i }: { i: number }) {
                     <Box key={`w${k}${a}`} s={[0.1, 0.0018, 0.0018]} at={[k * 0.075, 0.003 + a * 0.05, 0.075 + 0.03 * face]} rotation={[0, k * 0.25, k * a]} c={coat.whiskers} glow={0.3} />
                   )))}
                   {coat.patches.filter((p) => p.head).map((p, j) => <SoftBall key={`h${j}`} s={[p.s[0] * f, p.s[1] * f, p.s[2]]} at={p.at} c={p.c} />)}
-                </Bake>
+                </group>
                 {/* Ears, each on its own so it can flick */}
                 {[-1, 1].map((k, j) => (
                   <group key={`e${k}`} position={[k * 0.052 * f, 0.09 * f, 0.02]} rotation={[-0.15, k * -0.25, k * -0.28]} ref={(o) => { if (o) r.current.ears[j] = o }}>
@@ -537,6 +539,7 @@ function Cat({ i }: { i: number }) {
             </group>
           </group>
         </group>
+        </Jointed>
         <group ref={bowl} position={[0, 0, 0.27]} visible={false}>
           <Cyl s={[0.2, 0.06, 0.2]} at={[0, 0.03, 0]} c="#3d8fd0" />
           <Ball s={[0.15, 0.03, 0.15]} at={[0, 0.06, 0]} c="#c8763a" />

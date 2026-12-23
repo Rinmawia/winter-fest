@@ -8,7 +8,7 @@ import { BODY } from './body.ts'
 import { OPEN, SHUT, faceOf } from './face.ts'
 import { Label } from './Players.tsx'
 import { Bake, Ball, Box, Cone, Cyl, Sign, bakedMat, primOf } from './prims.tsx'
-import { JOINT, dressed } from './wardrobe.ts'
+import { JOINT, limbsOf } from './wardrobe.ts'
 
 /**
  * Api by the gate, from the photo and video Rin sent: rose bucket hat with a pale cord, checked red shirt, mustard skirt
@@ -183,8 +183,8 @@ function Still() {
 
 export function Api() {
   const q = useStore((s) => s.quality)
-  const { geo, hold } = useMemo(() => dressed(LOOK), [q])
-  useEffect(() => hold(), [hold])
+  const geo = useMemo(() => limbsOf(LOOK), [q])
+  useEffect(() => () => Object.values(geo).forEach((g) => g?.dispose()), [geo])
   const upper = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
   const face = useRef<THREE.Mesh>(null!)

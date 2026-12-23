@@ -128,7 +128,7 @@ function Towers() {
 
 /** A glass cab inside each tower, from the ground to just under the deck. */
 const CAB = { w: 1.5, h: 2, hang: 2.05, speed: 5 }
-const glass = new THREE.MeshLambertMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })
+const glass = new THREE.MeshLambertMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })
 /**
  * The zip line elevators. A cab carries whoever is in its tower's shaft, you or anyone else, so it
  * matches what every player sees. Empty, the park cab waits at the bottom and the landing cabs wait

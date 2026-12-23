@@ -127,7 +127,7 @@ export function Park() {
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cyl" items={birches} c="#ece8df" />
       <Many kind="cyl" items={rings} c="#3a3530" />
-      <Many kind="cyl" items={branches} c="#3d2a1e" />
+      <Many kind="cyl" items={branches} c="#3d2a1e" few />
       <Many kind="ball" items={snow} c="#eef4f8" thin={2} />
       <Many kind="ball" items={fairy} c="#ffd9a0" glow={1} thin={3} />
       <Many kind="ball" items={strings} c="#ffe2a6" glow={1} thin={2} />

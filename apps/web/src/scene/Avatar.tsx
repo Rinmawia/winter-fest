@@ -7,8 +7,9 @@ import { otbPose } from './otbDance.ts'
 import { useStore } from '../lib/store.ts'
 import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
-import { Bake, Ball, Box, Cone, Cyl, Live, bakedMat, makeCanvas } from './prims.tsx'
-import { HELMET, JOINT, dressed } from './wardrobe.ts'
+import { Bake, Ball, Box, Cone, Cyl, Live, makeCanvas } from './prims.tsx'
+import { HELMET, JOINT, LIMBS, dressed } from './wardrobe.ts'
+import { useJointed } from './jointed.tsx'
 import { BODY, MOUTH, RAISE, kissBend, sizeOf } from './body.ts'
 
 /** Extra animation codes that only the band uses. Past 63, the last one a position can carry, so they never clash with a player's. */
@@ -16,6 +17,8 @@ export const Band = { guitar: 64, drums: 65, sing: 66, keys: 67 } as const
 
 /** See Cull.tsx: no arms or heads go missing on their own. */
 const WHOLE = { whole: 1.2 }
+/** A ball round everything the limbs and what they wear can reach, whatever the dance. */
+const ROOM = { middle: [0, 1.1, 0] as [number, number, number], reach: 2.6 }
 const DANCE_SET = new Set(DANCES)
 const POSE_SET = new Set(POSES.map((x) => x.code))
 
@@ -421,7 +424,9 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     fheart.current.visible = a === Anim.fingerHeart
   })
 
-  const limb = (l: keyof typeof geo) => geo[l] && <mesh geometry={geo[l]} material={bakedMat} />
+  const torso = useRef<THREE.Group>(null)
+  const limbs = { torso, head, armL, armR, legL, legR }
+  const figure = useJointed(geo, () => LIMBS.map((l) => limbs[l].current), ROOM)
   // Past what the clothes are cut for, the whole figure is stretched wider or thinner
   const bulk = bulkOf(look.wide)
   const limbBulk = bulk ** 0.75
@@ -430,20 +435,20 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
   const skate = (i: number) => (g: THREE.Group | null) => { skates.current[i] = g }
   return (
     <group scale={sizeOf(look.tall)} userData={WHOLE}>
+      <primitive object={figure!} dispose={null} />
       {hold && RIDES[hold] && hold !== 'skates' && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
       <group ref={puffs} visible={false}>{puffMat.map((m, i) => <sprite key={i} material={m} visible={false} />)}</group>
       <group ref={body}>
-        <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legL')}<group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
-        <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}>{limb('legR')}<group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
         <group ref={waist} position-y={JOINT.hip}>
         <group position-y={-JOINT.hip}>
-        <group scale={[bulk, 1, bulk ** 1.15]}>{limb('torso')}</group>
+        <group ref={torso} scale={[bulk, 1, bulk ** 1.15]} />
         {hold === 'guitar' && <group ref={strap} position={[-0.06, 0.92 - RAISE, 0.12 + 0.15 * bulk]} rotation-z={-1.15}><Bake k="guitar"><Guitar c="#e5383b" /></Bake></group>}
         <group ref={bar} visible={false}><Bake k="barbell"><Cyl s={[0.035, 1.5, 0.035]} rotation-z={Math.PI / 2} c="#9aa6b2" />{[1, -1].map((k) => <Cyl key={k} s={[0.34, 0.07, 0.34]} at={[k * 0.62, 0, 0]} rotation-z={Math.PI / 2} c="#1b1c20" />)}</Bake></group>
         {look.back === 'lantern' && <Lantern />}
         {look.back === 'aurora' && <AuroraWings />}
         <group ref={armL} position={[x, JOINT.shoulder, 0]} scale={[BODY.limb * limbBulk, BODY.arm, BODY.limb * limbBulk]}>
-          {limb('armL')}
           <group ref={mag} visible={false} position={[0, JOINT.hand - 0.06, 0.04]} scale={[1.1, 0.95, 1.1]}>
             <Bake k="mag"><Box s={[0.07, 0.16, 0.1]} at={[0, 0, 0]} c="#2a303b" /><Box s={[0.074, 0.03, 0.104]} at={[0, 0.07, 0]} c="#5fe9ff" glow={0.6} /></Bake>
           </group>
@@ -457,11 +462,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
         {hold && isMelee(hold) && (
           // The swoosh a blade leaves in the air, from over the shoulder down in front
           <group position={[-x, JOINT.shoulder, 0]} rotation={[0, -Math.PI / 2, 0.35]}>
-            <mesh renderOrder={4}><ringGeometry args={[0.55, 1.05 + (hold === 'knife' ? -0.3 : 0), 28, 1, -0.9, 2.9]} /><meshBasicMaterial ref={trailMat} color="#e6f7ff" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} toneMapped={false} /></mesh>
+            <mesh renderOrder={4}><ringGeometry args={[0.55, 1.05 + (hold === 'knife' ? -0.3 : 0), 28, 1, -0.9, 2.9]} /><meshBasicMaterial ref={trailMat} color="#e6f7ff" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} forceSinglePass blending={THREE.AdditiveBlending} toneMapped={false} /></mesh>
           </group>
         )}
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
-          {limb('armR')}
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
             {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} beam={beam} /></group>}
             {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
@@ -470,7 +474,6 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
           </group>
         </group>
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
-          {limb('head')}
           <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
           {mole && <mesh geometry={MOLE} material={moleMat} position={cheek(look.head)} />}
           <group ref={dizzy} visible={false}>

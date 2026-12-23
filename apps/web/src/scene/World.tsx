@@ -75,7 +75,14 @@ function Moon() {
 /** Tells the loading screen how far the first picture is. Runs after RenderLoop has drawn. */
 function Arrival() {
   useEffect(() => { arrival.built = true }, [])
-  useFrame(() => drewFrame(performance.now()), 2)
+  const warm = useRef(false)
+  useFrame(({ gl, scene, camera }) => {
+    drewFrame(performance.now())
+    if (warm.current) return
+    // What is out of view would be prepared when you first turn to it, and the picture would stop for that
+    warm.current = true
+    gl.compile(scene, camera)
+  }, 2)
   return null
 }
 
@@ -162,6 +169,8 @@ export function World() {
           flat
           dpr={dpr}
           gl={{ alpha: true, antialias: smooth, powerPreference: 'high-performance' }}
+          // Asking after every program whether it came out well makes the page wait for the graphics card
+          onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}
           onPointerMissed={(e) => {
             // A plain click on the world uses whatever is in your hand
             if (e.type === 'click' && !uiBusy() && !get().phone && (e as PointerEvent).pointerType !== 'touch') useHeld()
