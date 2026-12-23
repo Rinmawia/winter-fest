@@ -284,13 +284,33 @@ function Logo({ url }: { url: string }) {
  * their head. A mannequin stands in until they have one. */
 export function Keeper({ n }: { n: number }) {
   const owner = useStore((s) => s.stallOwners[n])
+  const g = useRef<THREE.Group>(null!)
+  // Walk up close and the keeper calls out to you; they call again once you have wandered off and come back
+  const [calling, setCalling] = useState(false)
+  const armed = useRef(true)
+  const until = useRef(0)
+  useFrame(() => {
+    g.current.getWorldPosition(at)
+    const d = Math.hypot(at.x - me.pos.x, at.z - me.pos.z)
+    const now = performance.now()
+    if (armed.current && d < CALL_NEAR) { armed.current = false; until.current = now + CALL_MS; setCalling(true) }
+    else if (d > CALL_FAR) armed.current = true
+    if (calling && now > until.current) setCalling(false)
+  })
+  const top = 2.05 * sizeOf(tallOf(owner?.look ?? SHOW[n % SHOW.length])) + 0.14
   return (
-    <group position={[0, 0.12, STALL_HALF - 1.35]}>
+    <group ref={g} position={[0, 0.12, STALL_HALF - 1.35]}>
       <Avatar look={owner?.look ?? SHOW[n % SHOW.length]} pose={standing} hold={null} />
-      {owner && <Label text={owner.name} star subtitle={isStore(n) ? 'Store owner' : 'Stall owner'} y={2.05 * sizeOf(tallOf(owner.look)) + 0.14} />}
+      {owner && <Label text={owner.name} star subtitle={isStore(n) ? 'Store owner' : 'Stall owner'} y={top} />}
+      {calling && <Label text="Min lo dawr ve rawh" bubble y={top + (owner ? 0.62 : 0.1)} />}
     </group>
   )
 }
+const at = new THREE.Vector3()
+/** How close you come before a keeper calls out (m), how long the bubble stays (ms), and how far to walk off before they call again. */
+const CALL_NEAR = 5.5
+const CALL_MS = 4000
+const CALL_FAR = 10
 
 export function Stalls() {
   const booked = useStore((s) => s.stalls)
