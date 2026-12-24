@@ -1,0 +1,25 @@
+import { recordMax, startDrone } from '../lib/drone.ts'
+import { useStore } from '../lib/store.ts'
+import { Icon } from './Icon.tsx'
+
+/** Everybody's own drone: what it does, and two ways to take off. */
+export function DroneApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNode }) {
+  const touch = useStore((s) => s.touch)
+  const minutes = recordMax() / 60_000
+  return (
+    <>
+      <Bar title="Drone" />
+      <div className="drone-app">
+        <div className="drone-hero"><Icon n="drone" size={64} /><p>Fly a camera over the fest and make your own videos.</p></div>
+        <button className="btn primary" onClick={() => startDrone('me')}><Icon n="user" size={18} />Film me</button>
+        <button className="btn" onClick={() => startDrone()}><Icon n="drone" size={18} />Fly freely</button>
+        <ul>
+          <li><b>Track</b> {touch ? 'Tap' : 'Click'} a player, a cat or a place. The drone aims at it, follows it or circles it.</li>
+          <li><b>Zoom</b> {touch ? 'Pinch' : 'Scroll'}, or use − and +.</li>
+          <li><b>Record</b> The video is saved on your device, without the buttons and the chat. It has no sound{Number.isFinite(minutes) && `, and can be up to ${minutes} minutes long`}.</li>
+        </ul>
+        <p className="hint">Your avatar stays where it is. Only you see the drone.</p>
+      </div>
+    </>
+  )
+}

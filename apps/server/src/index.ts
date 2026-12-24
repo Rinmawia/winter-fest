@@ -736,6 +736,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         me.look = wearable(sanitizeLook(m.look), this.owned(me.uid))
         this.remember(me)
         return this.all({ t: 'look', id: me.id, name: me.name, look: packLook(me.look) })
+      // Hearing from them at all is what counts
+      case 'here':
+        return
       case 'status':
         if (me.muted) return
         me.status = cleanAndCensor(m.text, STATUS_MAX)

@@ -1,13 +1,14 @@
-import { hill, solidAt } from '@winter-fest/shared'
+import { hill, solidAt, teamOf } from '@winter-fest/shared'
 import * as THREE from 'three'
+import { loadLocal } from './cookies.ts'
 import { capture, cam, me } from './runtime.ts'
 import { saveFile } from './save.ts'
-import { set, toast } from './store.ts'
-import { type Target, where } from './track.ts'
+import { get, set, toast } from './store.ts'
+import { type Target, player, where } from './track.ts'
 
 /**
- * The admin's free-roam drone: a camera that flies anywhere over the fest while the avatar waits where
- * it was. Nobody else sees it, and nothing is sent to the server. Snapshots save a still of the view;
+ * The drone, an app on everybody's phone: a camera that flies anywhere over the fest while the avatar stays
+ * where it was, still dancing or riding. Nobody else sees it. Snapshots save a still of the view;
  * recording saves the canvas as a video.
  */
 export const drone = {
@@ -75,7 +76,11 @@ let clock = 0
 const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 
 let saved = { yaw: 0, pitch: 0, dist: 0 }
-export function startDrone() {
+/** `film` starts with a slow circle round your own avatar. */
+export function startDrone(film?: 'me') {
+  const { war, myId } = get()
+  // It would see round every corner
+  if (war.phase === 'play' && teamOf(war, myId) >= 0) return toast('No drone during a Gel Blaster War match.')
   saved = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }
   // Lifts off from a little behind and above the avatar, looking the same way
   drone.pos.set(me.pos.x + Math.sin(cam.yaw) * 4, me.pos.y + 3.5, me.pos.z + Math.cos(cam.yaw) * 4)
@@ -90,6 +95,10 @@ export function startDrone() {
   Object.assign(drone, { target: null, mode: 'aim', zoom: 1, lens: 1 })
   drone.on = true
   set({ drone: true, modal: null, phone: null, bag: false, emotes: false, typing: false, droneTrack: null, droneList: false })
+  if (film) {
+    drone.mode = 'orbit'
+    track(player(me.id))
+  }
 }
 export function stopDrone() {
   if (rec) stopRecording()
@@ -289,6 +298,9 @@ export async function droneSnapshot() {
   await saveFile(new File([blob], `winter-fest-drone-${stamp()}.jpg`, { type: 'image/jpeg' }))
 }
 
+/** Everything recorded waits in memory until it is saved, and phones have little, so players' videos stop by themselves. */
+export const recordMax = () => (loadLocal('admin', false) ? Infinity : 120_000)
+
 let rec: { r: MediaRecorder; parts: Blob[]; type: string; at: number } | null = null
 export const recordingSince = () => rec?.at ?? 0
 /** The first video type this browser can record: MP4 where it can (Safari, newer Chrome), WebM otherwise. */
@@ -301,6 +313,7 @@ export function startRecording() {
   const parts: Blob[] = []
   r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
   r.onstop = () => {
+    r.stream.getTracks().forEach((t) => t.stop())
     const kind = r.mimeType || type || 'video/webm'
     // Without the codecs part, which the share menu does not know
     const plain = kind.split(';')[0]

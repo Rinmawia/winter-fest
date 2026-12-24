@@ -62,7 +62,8 @@ function stepMe(dt: number) {
   if (force.hold && (performance.now() > force.hold.until || spell || inMatch(s))) force.hold = null
   const held_ = force.hold
   const waiting = inMatch(s) && (s.war.stage !== 'fight' || s.war.out.includes(me.id))
-  const busy = uiBusy() || performance.now() < s.outUntil || waiting || rooted || !!held_
+  // Whatever happens to the avatar, the drone still flies
+  const busy = uiBusy() || (!drone.on && (performance.now() < s.outUntil || waiting || rooted || !!held_))
   let x = 0
   let z = 0
   if (!busy) {
@@ -70,20 +71,19 @@ function stepMe(dt: number) {
     x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + input.stick.x
     z = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) + input.stick.y
   }
-  const tapped = !busy && input.jump
-  const held = !busy && (input.keys.has('Space') || input.jumpHeld)
+  const tapped = !busy && !drone.on && input.jump
+  const held = !busy && !drone.on && (input.keys.has('Space') || input.jumpHeld)
   input.jump = false
   const now = performance.now()
   if (tapped) pressAt = now
 
   if (drone.on) {
-    // The avatar waits where it was; the keys fly the camera instead
+    // The keys fly the camera; the avatar is left to itself, so it lands from a jump, goes on dancing or stays on its ride
     const k = input.keys
     const y = (k.has('Space') || k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') || k.has('KeyC') ? 1 : 0) + input.droneY
     const boost = k.has('ShiftLeft') || k.has('ShiftRight') || input.sprint
     flyDrone(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, z)), Math.max(-1, Math.min(1, y)), dt, boost)
-    vy = 0
-    return
+    x = z = 0
   }
   const led = s.links.find((l) => l.follower === me.id)
   // Someone took your hand on a bench: from now on you sit where they do
@@ -253,7 +253,7 @@ function stepMe(dt: number) {
   if (soar) {
     vy -= (vy > 0 ? SOAR.up : SOAR.down) * dt
     vy = Math.max(vy, -SOAR.fall)
-    cam.pitch += (SOAR.pitch - cam.pitch) * (1 - Math.exp(-2 * dt))
+    if (!drone.on) cam.pitch += (SOAR.pitch - cam.pitch) * (1 - Math.exp(-2 * dt))
   } else {
     vy -= (vy > 0 ? (held ? JUMP.up : JUMP.cut) : JUMP.down) * dt
     vy = Math.max(vy, -JUMP.fall)

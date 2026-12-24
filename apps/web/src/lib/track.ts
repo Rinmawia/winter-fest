@@ -4,7 +4,7 @@ import { CATS } from './cats.ts'
 import { ents, me } from './runtime.ts'
 import { get } from './store.ts'
 
-/** Something the admin's drone keeps in the picture. `r` is roughly how big it is, in metres. */
+/** Something the drone keeps in the picture. `r` is roughly how big it is, in metres. */
 export type Target = { name: string; r: number } & (
   | { kind: 'player'; id: string }
   | { kind: 'cat'; i: number }

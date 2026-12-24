@@ -1178,7 +1178,7 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 /* Under the phone: catches a tap outside it */
 .phone-scrim { position: absolute; inset: 0; z-index: 24; pointer-events: auto; background: transparent; }
 
-/* The admin's drone: a slim bar on top, the chat at the left, help at the bottom, and on touch a stick and up and down buttons */
+/* The drone: a slim bar on top, the chat at the left, help at the bottom, and on touch a stick and up and down buttons */
 .drone-hud { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 .drone-hud > * { pointer-events: auto; }
 .drone-hud > .drone-top { position: absolute; inset: max(12px, env(safe-area-inset-top)) 12px auto; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 2; }
@@ -1194,6 +1194,17 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .drone-zoom { display: flex; gap: 2px; } .drone-zoom .btn { min-width: 40px; font-variant-numeric: tabular-nums; }
 .drone-tracking > b { max-width: 180px; } .drone-tracking .btn .word { margin-left: -4px; }
 .drone-tracking .seg { flex-wrap: nowrap; } .drone-tracking .seg button { padding: 4px 12px; }
+/* At the side, or one row to swipe on touch, so your avatar stays in view */
+.drone-moves { position: absolute; right: 0; top: 64px; display: grid; gap: 4px; padding: 8px; max-height: calc(100dvh - 160px); overflow-y: auto; }
+.drone-moves .btn { flex: none; min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.drone-moves.touch { position: static; display: flex; max-width: 100%; overflow: auto hidden; scrollbar-width: none; }
+.drone-rec small { font-size: 12px; opacity: .8; }
+/* The Drone app on the phone */
+.drone-app { display: grid; gap: 10px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 4px 14px 14px; }
+.drone-hero { display: grid; justify-items: center; gap: 10px; padding: 18px 14px; border-radius: 22px; background: linear-gradient(160deg, #8fe3ff3d, #2f5bd85c); text-align: center; }
+.drone-hero p { font-weight: 600; line-height: 1.35; }
+.drone-app ul { display: grid; gap: 10px; padding: 6px 4px; }
+.drone-app li { font-size: 14px; line-height: 1.4; color: var(--dim); } .drone-app li b { display: block; color: var(--snow); }
 .drone-list { width: min(300px, calc(100vw - 24px)); max-height: min(420px, 55dvh); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #0f372ef2; }
 .drone-list input { flex: none; min-height: 42px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--edge); background: #0c211c99; }
 .drone-list > div { overflow-y: auto; min-height: 0; }

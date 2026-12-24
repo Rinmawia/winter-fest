@@ -150,6 +150,8 @@ export type ClientMsg =
   | { t: 'look'; name: string; look: AvatarLook }
   /** A short status line shown under the name tag. */
   | { t: 'status'; text: string }
+  /** Still here, though the avatar stands still: flying the drone. */
+  | { t: 'here' }
   | { t: 'hold'; item: ItemId | null; phone: number }
   | { t: 'give'; to: string; item: ItemId }
   /** Hand over something owned for good: a bought or won toy, piece or pet, by its key in `owned`. */

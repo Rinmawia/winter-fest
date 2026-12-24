@@ -473,7 +473,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
   )
 }
 
-function Asks() {
+export function Asks() {
   const asks = useStore((s) => s.asks)
   const offers = useStore((s) => s.offers)
   const gifts = useStore((s) => s.gifts.length)
@@ -520,7 +520,7 @@ function Asks() {
   )
 }
 
-function Connection() {
+export function Connection() {
   const conn = useStore((s) => s.conn)
   if (conn === 'online') return null
   if (conn === 'away')

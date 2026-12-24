@@ -54,7 +54,7 @@ export type Modal =
   /** One of the fest's cats: pat it, feed it, or take a selfie holding it. */
   | { k: 'cat'; i: number }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'emotes' | 'pets' | 'skins'
-export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work'
+export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work' | 'drone'
 export const UI_SIZES = { xsmall: 0.74, small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
@@ -68,7 +68,7 @@ interface State {
   loading: boolean
   /** The avatar editor is open, over the homepage or over the fest. */
   editing: boolean
-  /** An admin is flying the free-roam drone (lib/drone.ts). */
+  /** Flying the drone (lib/drone.ts). */
   drone: boolean
   droneRec: boolean
   /** What the drone tracks and how, for its buttons. */

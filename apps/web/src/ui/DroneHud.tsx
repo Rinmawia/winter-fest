@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { DRONE, type TrackMode, drone, droneSnapshot, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
+import { DRONE, type TrackMode, recordMax, stopRecording, drone, droneSnapshot, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
+import { inMatch, myEmotes, playEmote } from '../lib/actions.ts'
 import { CATS } from '../lib/cats.ts'
-import { ents, input } from '../lib/runtime.ts'
+import { ents, input, me } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
 import { LANDMARKS, type Target, cat, landmark, player } from '../lib/track.ts'
 import { Chat, TouchChat } from './Chat.tsx'
+import { Asks, Connection } from './Hud.tsx'
+import { send } from '../lib/net.ts'
 import { Icon } from './Icon.tsx'
 import { MoveStick } from './Joysticks.tsx'
 
@@ -18,8 +21,12 @@ function Hold({ dir, label }: { dir: 1 | -1; label: string }) {
 function Clock() {
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [])
-  const s = Math.floor((Date.now() - recordingSince()) / 1000)
-  return <b className="drone-rec">● {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</b>
+  const gone = Date.now() - recordingSince()
+  const most = recordMax()
+  const full = gone >= most
+  useEffect(() => { if (full) stopRecording() }, [full])
+  const time = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
+  return <b className="drone-rec">● {time(Math.min(gone, most))}{Number.isFinite(most) && <small> / {time(most)}</small>}</b>
 }
 
 const MODES: [TrackMode, string, string][] = [['aim', 'Aim', 'Keep it in the picture while you fly'], ['follow', 'Follow', 'Fly along with it'], ['orbit', 'Orbit', 'Circle round it. Choose again to turn the other way']]
@@ -64,7 +71,8 @@ function TrackList() {
   const myId = useStore((s) => s.myId)
   const [find, setFind] = useState('')
   const q = find.trim().toLowerCase()
-  const people = Object.keys(players).filter((id) => id === myId || ents.has(id)).map(player).sort((a, b) => a.name.localeCompare(b.name))
+  const blocked = useStore((s) => s.blocked)
+  const people = Object.keys(players).filter((id) => id === myId || (ents.has(id) && !blocked.includes(id))).map(player).sort((a, b) => a.name.localeCompare(b.name))
   const groups: [string, Target[]][] = [['Players', people], ['Places', LANDMARKS.map(landmark)], ['Cats', CATS.map((_, i) => cat(i))]]
   const shown = groups.map(([title, all]) => [title, all.filter((t) => t.name.toLowerCase().includes(q))] as const).filter(([, all]) => all.length)
   return (
@@ -84,7 +92,7 @@ function TrackList() {
 }
 
 /**
- * What the admin sees while flying the drone: a slim bar, the fest chat with its box, and, on touch
+ * What you see while flying the drone: a slim bar, the fest chat with its box, and, on touch
  * screens, a stick and up and down buttons. None of it is in the snapshots and videos.
  */
 export function DroneHud() {
@@ -94,6 +102,22 @@ export function DroneHud() {
   const typing = useStore((s) => s.typing)
   const on = useStore((s) => s.droneTrack)
   const list = useStore((s) => s.droneList)
+  const war = useStore(inMatch)
+  const owned = useStore((s) => s.owned)
+  const legend = useStore((s) => s.me?.look.legend)
+  const [moves, setMoves] = useState(false)
+  const self = !!on && drone.target?.kind === 'player' && drone.target.id === me.id
+  // Called into a match: down it comes
+  useEffect(() => { if (war) stopDrone() }, [war])
+  // The avatar stands still all this time, so the server is told that somebody is here
+  useEffect(() => {
+    let last = Date.now()
+    const here = () => { last = Date.now() }
+    const kinds = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const
+    for (const k of kinds) addEventListener(k, here, { passive: true })
+    const t = setInterval(() => { if (Date.now() - last < 60_000) send({ t: 'here' }) }, 60_000)
+    return () => { clearInterval(t); for (const k of kinds) removeEventListener(k, here) }
+  }, [])
   const [fast, setFast] = useState(drone.fast)
   const speed = () => { drone.fast = !drone.fast; setFast(drone.fast) }
   return (
@@ -101,8 +125,7 @@ export function DroneHud() {
       {on && <Marker name={on.name} />}
       <div className="drone-top">
       <div className="drone-bar panel" role="toolbar" aria-label="Drone" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
-        <b>Drone</b>
-        {recording && <Clock />}
+        {recording ? <Clock /> : <b>Drone</b>}
         <button className="btn" aria-label="Snapshot" onClick={() => void droneSnapshot()}><Icon n="camera" size={18} /><span className="word">Snapshot</span>{!touch && <kbd>F</kbd>}</button>
         <button aria-label={recording ? 'Stop recording' : 'Record video'} className={recording ? 'btn danger' : 'btn'} aria-pressed={recording} onClick={toggleRecording}>{recording ? 'Stop' : 'Record'}{!touch && <kbd>R</kbd>}</button>
         <button className="btn" title={`${fast ? DRONE.fast : DRONE.slow} m/s`} aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={speed}>{fast ? 'Fast' : 'Slow'}</button>
@@ -115,9 +138,11 @@ export function DroneHud() {
         <div className="drone-bar drone-tracking panel" role="toolbar" aria-label={`Tracking ${on.name}`} onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
           <b className="cut">{on.name}</b>
           <div className="seg">{MODES.map(([m, label, title], i) => <button key={m} title={title} aria-pressed={on.mode === m} onClick={() => setTrackMode(m)}>{label}{m === 'orbit' && on.mode === m && (on.dir > 0 ? ' ↺' : ' ↻')}{!touch && <kbd>{i + 1}</kbd>}</button>)}</div>
+          {self && <button className="btn" aria-label="Emotes" aria-expanded={moves} onClick={() => setMoves(!moves)}><Icon n="smile" size={18} /><span className="word">Emotes</span></button>}
           <button className="btn" aria-label="Stop tracking" onClick={untrack}>Stop<span className="word"> tracking</span>{!touch && <kbd>X</kbd>}</button>
         </div>
       )}
+      {self && moves && !list && <div className={touch ? 'drone-moves panel touch' : 'drone-moves panel'}>{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={(e) => { playEmote(code, ms); if (e.detail) e.currentTarget.blur() }}>{label}</button>)}</div>}
       {list && <TrackList />}
       </div>
       {chat && !(touch && typing) && <div className={touch ? 'drone-chat touch' : 'drone-chat'}><Chat open /></div>}
@@ -129,6 +154,8 @@ export function DroneHud() {
           <TouchChat />
         </>
       )}
+      <Asks />
+      <Connection />
     </div>
   )
 }
