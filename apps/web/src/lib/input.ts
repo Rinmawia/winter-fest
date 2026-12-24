@@ -5,6 +5,7 @@ import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } fro
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, zoomDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
+import { portrait } from './portrait.ts'
 import { LENS_RANGE, cam, input } from './runtime.ts'
 import { get, set, toggleMouseLook, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
@@ -259,6 +260,8 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         track(drone.pick?.(e.clientX, e.clientY) ?? null)
         set({ droneList: false })
       }
+      // Portrait mode: a tap says what should be sharp
+      if (portrait.on && cam.photo && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 10) portrait.tapped?.(e.clientX, e.clientY)
       // With a spell in hand, a tap or a click picks who it is for. A drag still only looks around
       if (get().wand && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 10) castAtSpot(e.clientX, e.clientY, e.pointerType === 'touch' ? 44 : 22)
       if (e.pointerId !== trigger) return

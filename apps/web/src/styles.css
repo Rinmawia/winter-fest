@@ -722,6 +722,12 @@ input.cap::placeholder { color: #fffb; }
 .cam-btn em, .round em { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--holly); color: #fff; font: 700 12px/20px 'Inter Variable', sans-serif; }
 .cam-btn.tl { position: absolute; top: 14px; left: 14px; }
 .cam-mode { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font-weight: 700; text-shadow: 0 1px 5px #000; }
+/* Portrait mode: says once that a tap sets the focus, and where the focus went */
+.cam-hint { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; background: #07141080; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; animation: cam-hint 3.5s ease both; }
+@keyframes cam-hint { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } }
+@media (max-height: 420px) { .cam-hint { display: none; } }
+.cam-focus { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; border: 2px solid var(--lamp); border-radius: 10px; pointer-events: none; filter: drop-shadow(0 0 2px #0008); animation: cam-focus 1.5s ease-out both; }
+@keyframes cam-focus { 0% { opacity: 0; transform: scale(1.4); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .cam-tools { position: absolute; top: 14px; right: 14px; display: grid; gap: 10px; }
 .cam-zoom { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 26px; background: #07141055; }
 .cam-zoom .cam-btn { width: 36px; height: 36px; font: 700 20px/1 'Inter Variable', sans-serif; }

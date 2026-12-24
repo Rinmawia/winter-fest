@@ -7,6 +7,7 @@ import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
+import { autoFocus, portrait } from '../lib/portrait.ts'
 import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
 import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, newSnap, set, toast, useStore } from '../lib/store.ts'
@@ -378,6 +379,8 @@ export function Camera() {
     cam.selfie = !selfie
     set({ selfie: !selfie })
     if (pose !== null) { strikePose(null); setPose(null) }
+    autoFocus()
+    setRing(null)
   }
   const [lens, setLens] = useState(1)
   const zoomTo = (k: number) => { cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], Math.round(k * 10) / 10)); setLens(cam.lens) }
@@ -389,6 +392,45 @@ export function Camera() {
     el?.addEventListener('wheel', wheel, { passive: false })
     return () => { clearInterval(t); el?.removeEventListener('wheel', wheel) }
   }, [])
+  const [soft, setSoft] = useState(false)
+  /** Where the focus square shows, in percent of the picture. A new `n` plays it again. */
+  const [ring, setRing] = useState<{ x: number; y: number; n: number } | null>(null)
+  const softNow = soft && !shot
+  useEffect(() => {
+    if (!softNow) return
+    const box = () => glass.current?.getBoundingClientRect()
+    /** The whole picture of the world, which the camera's window shows a part of. */
+    const page = () => document.querySelector('.gl-layer')!.getBoundingClientRect()
+    const measure = () => {
+      const r = box()
+      const p = page()
+      if (r) portrait.frame = { x0: (r.left - p.left) / p.width, x1: (r.right - p.left) / p.width, y0: 1 - (r.bottom - p.top) / p.height, y1: 1 - (r.top - p.top) / p.height }
+    }
+    const show = (x: number, y: number) => {
+      const f = portrait.frame
+      setRing((v) => ({ x: ((x - f.x0) / (f.x1 - f.x0)) * 100, y: ((f.y1 - y) / (f.y1 - f.y0)) * 100, n: (v?.n ?? 0) + 1 }))
+    }
+    measure()
+    autoFocus()
+    portrait.on = true
+    portrait.tapped = (x, y) => {
+      const r = box()
+      if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) return
+      const p = page()
+      portrait.tap = { x: (x - p.left) / p.width, y: 1 - (y - p.top) / p.height }
+      show(portrait.tap.x, portrait.tap.y)
+    }
+    const t = setInterval(measure, 300)
+    // Shows once what it chose by itself
+    const first = setTimeout(() => { const s = portrait.spot; if (s) show(s.x, s.y) }, 500)
+    return () => {
+      clearInterval(t)
+      clearTimeout(first)
+      portrait.on = false
+      portrait.tapped = null
+      setRing(null)
+    }
+  }, [softNow])
   /** One photo per press: a second tap while this one develops does nothing. */
   const busy = useRef(false)
   const snap = async () => {
@@ -419,10 +461,13 @@ export function Camera() {
         <div className="glass" ref={glass}>
           {blink && <div className="blink" />}
           <button className="cam-btn tl" aria-label={chat ? 'Back to the chat' : 'Close camera'} onClick={() => (chat ? fromCamera() : set({ phone: null }))}><Icon n="close" /></button>
-          <span className="cam-mode">{chat ? 'Photo for the chat' : selfie ? 'Selfie' : 'Camera'}</span>
+          <span className="cam-mode">{chat ? 'Photo for the chat' : soft ? 'Portrait' : selfie ? 'Selfie' : 'Camera'}</span>
+          {soft && <span className="cam-hint">Tap to focus</span>}
+          {ring && <i key={ring.n} className="cam-focus" style={{ left: `${ring.x}%`, top: `${ring.y}%` }} />}
           <div className="cam-tools">
             <button className="cam-btn" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={flip}><Icon n="flip" /></button>
             <button className="cam-btn" aria-label={light ? 'Flash off' : 'Flash on'} aria-pressed={light} onClick={toggleLight}><Icon n="bolt" /></button>
+            <button className="cam-btn" aria-label={soft ? 'Portrait mode off' : 'Portrait mode on'} title="Portrait mode" aria-pressed={soft} onClick={() => setSoft(!soft)}><Icon n="portrait" /></button>
           </div>
           {selfie && (
             <div className="cam-poses" role="group" aria-label="Poses">

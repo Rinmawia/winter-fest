@@ -38,6 +38,8 @@ const P = {
   back: <path d="M15 4.5L7.5 12l7.5 7.5" />,
   camera: <><path d="M4 7.5h3.5L9 5h6l1.5 2.5H20A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z" /><circle cx="12" cy="13" r="3.6" /></>,
   flip: <path d="M4 10a8 8 0 0 1 14-4l2 2M20 3v5h-5M20 14a8 8 0 0 1-14 4l-2-2M4 21v-5h5" />,
+  // Somebody inside the corners of a viewfinder
+  portrait: <><path d="M3.5 8V5.5a2 2 0 0 1 2-2H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16" /><circle cx="12" cy="9.6" r="2.5" /><path d="M7.4 17a4.6 4.6 0 0 1 9.2 0" /></>,
   bolt: <path d="M13 2.5L5 13.5h6l-1 8 9-12h-6z" />,
   torch: <><path d="M7 3h10v3.5l-2.5 4V21h-5V10.5L7 6.5z" /><path d="M7 6.5h10M12 13v2.5" /></>,
   save: <path d="M12 3.5v12M7 10.5l5 5 5-5M4.5 20.5h15" />,

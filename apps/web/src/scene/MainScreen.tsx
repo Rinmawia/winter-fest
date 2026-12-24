@@ -15,6 +15,8 @@ import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
 import { drawView } from './Real.tsx'
+import { portraitOn, softness } from './portraitLens.ts'
+import { portrait } from '../lib/portrait.ts'
 
 /**
  * The YouTube iframe is a real DOM element drawn by CSS3DRenderer *behind* the WebGL canvas.
@@ -599,6 +601,20 @@ function withStill(fn: () => void) {
   hole.material = m
 }
 
+let softBy = 0
+const ahead = new THREE.Vector3()
+/** Portrait mode: the video lies behind the canvas, so the page itself has to make it soft. */
+function softenVideo(camera: THREE.Camera, height: number) {
+  const f = portrait.frame
+  // About as soft as a disc of this size looks, in half pixels so it is not set anew all the time
+  const d = camera.position.z - MAIN_SCREEN.z
+  // Not while looking away from it, or from behind
+  const by = facing || d < 0 || camera.getWorldDirection(ahead).z > 0.6 ? 0 : Math.round(softness(Math.max(1, d), (f.y1 - f.y0) * height) * 1.1) / 2
+  if (by === softBy || !css) return
+  softBy = by
+  css.domElement.style.filter = by ? `blur(${by}px)` : ''
+}
+
 /** Output size of a photo, before it is shrunk for sending. */
 const SHOT_W = 1080
 
@@ -618,7 +634,7 @@ export function RenderLoop() {
       if (bump) gl.setPixelRatio(want)
       // Photos show the far things too, which Low leaves out of the live view
       camera.layers.enable(FAR_LAYER)
-      withStill(() => drawView(gl, scene, camera))
+      withStill(() => drawView(gl, scene, camera, true))
       camera.layers.disable(FAR_LAYER)
       const src = gl.domElement
       const k = src.width / size.width
@@ -665,6 +681,7 @@ export function RenderLoop() {
     }
     lookOwn(scene, camera.position)
     drawView(gl, scene, camera)
+    softenVideo(camera, size.height)
     if (!facing) css?.render(cssScene, camera)
   }, 1)
   return null
@@ -700,6 +717,8 @@ export function AutoResolution({ max, setDpr }: { max: number; setDpr: (dpr: num
       s.before = 0
       if (s.useless >= 2) {
         s.off = true
+        // Portrait mode is the likely cause, and it ends when the camera is put away
+        if (portraitOn()) return void (s.off = false, s.useless = 0)
         // The processor is what is busy, and full avatars are most of its work
         detail.share = 0.5
         const { level, quality } = get()
@@ -718,7 +737,7 @@ export function AutoResolution({ max, setDpr }: { max: number; setDpr: (dpr: num
       } else if (s.bad >= 4) {
         // Already as blurry as it goes and still slow: a lower level does more than fewer pixels
         const { level, quality } = get()
-        if (level === 'auto' && quality !== 'low') set({ quality: lower(quality) })
+        if (level === 'auto' && quality !== 'low' && !portraitOn()) set({ quality: lower(quality) })
       }
     } else s.bad = Math.min(s.bad, 0)
     if (fps > 57 && s.step > 0 && ++s.good > 12 && s.step - 1 > s.floor) {

@@ -5,6 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { GFX } from '../lib/gfx.ts'
 import { get } from '../lib/store.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
+import { closeLens, openLens, portraitOn, throughLens } from './portraitLens.ts'
 import { jointDepth, jointMat } from './prims.tsx'
 
 /**
@@ -116,9 +117,17 @@ function fitTo(k: NonNullable<typeof kit>, w: number, h: number) {
   k.lastMat.uniforms.px.value.set(1 / w, 1 / h)
 }
 
-/** Draws your own view onto the canvas, finished if the level asks for it. */
-export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
-  if (!real()) return gl.render(scene, camera)
+/** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo. */
+export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false) {
+  const soft = portraitOn()
+  if (!soft) closeLens()
+  if (!real()) {
+    if (!soft) return gl.render(scene, camera)
+    const to = openLens(gl, true)
+    gl.setRenderTarget(to)
+    gl.render(scene, camera)
+    return throughLens(gl, camera as THREE.PerspectiveCamera, to.texture, to.depthTexture!, shot)
+  }
   const k = (kit ??= build())
   gl.getDrawingBufferSize(size)
   fitTo(k, size.x, size.y)
@@ -150,7 +159,9 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   gl.autoClear = false
   for (let i = GLOWS - 1; i > 0; i--) { from(k.glows[i]); pass(k.upMat, k.glows[i - 1]) }
   gl.autoClear = wipe
-  pass(k.lastMat, null)
+  const to = soft ? openLens(gl, false) : null
+  pass(k.lastMat, to)
+  if (to) throughLens(gl, c, to.texture, k.world.depthTexture!, shot)
 }
 
 const MARK_MS = 700
