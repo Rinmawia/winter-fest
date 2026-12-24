@@ -1,4 +1,4 @@
-/** The secondhand pile: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. */
+/** The secondhand pile, and paying again for a store item that was given away: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. */
 import assert from 'node:assert/strict'
 import { PILE, legendOf, priceOf } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
@@ -70,5 +70,26 @@ a.send({ t: 'pileBuy', item: find.key })
 await a.wait('notice', (m) => /already bought/.test(m.text))
 assert.ok(!a.log.some((m) => m.t === 'coins'))
 ok('each find is sold once, also after it was given away')
+
+// From the store: bought, given away, bought again
+const price = priceOf('skates')!
+const buy = async () => {
+  a.send({ t: 'unlock', item: 'skates' })
+  assert.ok((await a.wait('owned', (m) => m.items.includes('skates'))).items)
+  return (await a.wait('coins', (m) => m.why === 'item')).coins
+}
+const first = await buy()
+a.log = a.log.filter((m) => m.t !== 'owned')
+a.send({ t: 'gift', to: b.id, key: 'skates' })
+await b.wait('gift')
+b.send({ t: 'takeGift', from: a.id, ok: true })
+await a.wait('gifted')
+a.log = a.log.filter((m) => m.t !== 'owned')
+assert.equal(await buy(), first - price)
+await wait(1000)
+a.send({ t: 'unlock', item: 'skates' })
+await wait(1000)
+assert.ok(!a.log.some((m) => m.t === 'coins'))
+ok('a store item given away and bought again is paid for again, and never twice while you have it')
 await admin({ action: 'noVehicles', on: false })
 process.exit(0)

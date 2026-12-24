@@ -1154,13 +1154,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (key === THLENG) {
           if (thlengPhase(this.festiveNow()) !== 'place') return this.sendTo(me.id, { t: 'notice', text: 'The Thleng is only sold on 24 December.' })
           if (this.myThleng(me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'Your plate is already on the table.' })
-          // Given away: a second one would not be charged, as each thing is only booked once
+          // Its ref in the ledger is the same every time, so nobody buys a second one after giving theirs away
           if (this.sql`SELECT 1 AS x FROM ledger WHERE kind = 'item' AND ref = ${`${me.uid}:${key}`}`.length) return this.sendTo(me.id, { t: 'notice', text: 'One Thleng for each player, and you had yours.' })
         }
         if (this.coins(me.uid) < price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
-        // No await from the balance check on, so the same coins cannot be spent twice
+        // No await from the balance check on, so the same coins cannot be spent twice. Every purchase has a ref of
+        // its own: something given away and bought again is paid for again
+        if (!this.book(me.uid, -price, 'item', `${me.uid}:${key}${key === THLENG ? '' : `:${crypto.randomUUID()}`}`)) return
         this.sql`INSERT INTO owned (uid, item, ts) VALUES (${me.uid}, ${key}, ${Date.now()})`
-        this.book(me.uid, -price, 'item', `${me.uid}:${key}`)
         for (const p of this.players.values()) if (p.uid === me.uid) this.sendTo(p.id, { t: 'owned', items: this.owned(me.uid) })
         return
       }
