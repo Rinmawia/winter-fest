@@ -1,17 +1,20 @@
 import { useFrame } from '@react-three/fiber'
-import { KAWNCHEI_GATES, type Product, RN, RN_LANES, STALL_HALF, type StallInfo, inArena, rupees } from '@winter-fest/shared'
+import { Anim, KAWNCHEI_GATES, OTB_SKINS, type Product, RN, RN_LANES, RN_LAP, RN_RISE, hill, lapsTo, STALL_HALF, type StallInfo, inArena, rupees } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { GFX } from '../lib/gfx.ts'
-import { detail, newPose, serverNow } from '../lib/runtime.ts'
+import { otbStreet, streetOtb } from '../lib/otb.ts'
+import { detail, me, newPose, serverNow } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
-import { GAIT, gather, stroll, strollers } from '../lib/strollers.ts'
+import { GAIT, OTB_SPACE, gather, stroll, strollers } from '../lib/strollers.ts'
 import { Avatar } from './Avatar.tsx'
 import { loadLogo, shade } from './BizScene.tsx'
 import { Field } from './Crowd.tsx'
+import { Label } from './Players.tsx'
+import { OTB_SPOTS } from './otbSpots.ts'
 import { Bake, Ball, Box, Cyl, fitText, makeCanvas } from './prims.tsx'
 
-/** Ramhlun North as a No Vehicle Zone: the crowd on foot, the signs at both entrances, and the goods on the footpath. The Admin turns it on. */
+/** Ramhlun North as a No Vehicle Zone: the crowd on foot, OTB dancing in the street, the signs at both entrances, and the goods on the footpath. The Admin turns it on. */
 
 // ---- The crowd ----
 
@@ -86,6 +89,68 @@ export function Strollers() {
       <primitive object={field.shadow} dispose={null} />
       {close.filter((i) => i < most).map((i) => <Close key={i} i={i} at={at} />)}
     </>
+  )
+}
+
+// ---- OTB in the street ----
+
+/** From further off nobody can tell who dances there. */
+const OTB_FAR = 70
+export function StreetOtb() {
+  const root = useRef<THREE.Group>(null!)
+  const poses = useMemo(() => OTB_SKINS.map(() => newPose(Anim.otb)), [])
+  const sign = useMemo(() => {
+    const c = makeCanvas(512, 128)
+    c.g.fillStyle = '#14101f'
+    c.g.fillRect(0, 0, 512, 128)
+    c.g.fillStyle = '#ffd166'
+    fitText(c.g, 'OTB in the kawnchei', 256, 66, 480, 90, 70)
+    c.tex.needsUpdate = true
+    return c.tex
+  }, [])
+  useEffect(() => () => { sign.dispose(); streetOtb.since = 0 }, [sign])
+  useFrame(({ camera }) => {
+    const { x, z } = OTB_SPACE
+    const eye = camera.position
+    const put = (o: THREE.Vector3, to: number) => { const laps = lapsTo(x, to); o.set(x + laps * RN_LAP, hill(x) - laps * RN_RISE, z) }
+    const g = root.current
+    put(g.position, eye.x)
+    g.visible = !inArena(eye.z) && Math.hypot(g.position.x - eye.x, z - eye.z) < OTB_FAR
+    const now = serverNow()
+    const { start, live } = otbStreet(now)
+    poses.forEach((p, i) => {
+      p.danceAt = start
+      // Between the dances they catch their breath, and one after the other waves
+      p.anim = live ? Anim.otb : Math.floor((now - start) / 2200) % poses.length === i ? Anim.wave : Anim.idle
+    })
+    put(streetOtb.pos, me.pos.x)
+    streetOtb.since = live && !inArena(me.pos.z) ? start : 0
+  }, -4)
+  const { w, d } = OTB_SPACE
+  return (
+    <group ref={root}>
+      <Bake>
+        <Box s={[w, 0.04, d]} at={[0, 0.03, 0]} c="#7a1626" />
+        {[-1, 1].map((k) => <Box key={k} s={[w, 0.05, 0.08]} at={[0, 0.045, (k * d) / 2]} c="#ffcf6b" glow={1} />)}
+        {[-1, 1].map((k) => <Box key={`s${k}`} s={[0.08, 0.05, d]} at={[(k * w) / 2, 0.045, 0]} c="#ffcf6b" glow={1} />)}
+        {/* Two small speakers at the back, and a low rope round the sides and the back */}
+        {[-1, 1].map((k) => <group key={`b${k}`}><Box s={[0.6, 1.1, 0.5]} at={[k * (w / 2 - 0.5), 0.55, d / 2 - 0.4]} c="#10161f" /><Cyl s={[0.4, 0.04, 0.4]} at={[k * (w / 2 - 0.5), 0.38, d / 2 - 0.66]} rotation-x={Math.PI / 2} c="#3a4252" /><Cyl s={[0.24, 0.04, 0.24]} at={[k * (w / 2 - 0.5), 0.82, d / 2 - 0.66]} rotation-x={Math.PI / 2} c="#3a4252" /></group>)}
+        {[-1, 1].flatMap((k) => [-1, 1].map((f) => <group key={`${k}${f}`}><Cyl s={[0.07, 0.95, 0.07]} at={[(k * w) / 2, 0.48, (f * d) / 2]} c="#e0b24a" /><Ball s={[0.13, 0.13, 0.13]} at={[(k * w) / 2, 0.98, (f * d) / 2]} c="#ffd98a" /></group>))}
+        {[-1, 1].map((k) => <Box key={`r${k}`} s={[0.05, 0.05, d]} at={[(k * w) / 2, 0.82, 0]} c="#a3202b" />)}
+        <Box s={[w, 0.05, 0.05]} at={[0, 0.82, d / 2]} c="#a3202b" />
+        <Box s={[2.7, 0.76, 0.06]} at={[0, 1.02, d / 2 + 0.02]} c="#c9d0d6" />
+      </Bake>
+      <mesh position={[0, 1.02, d / 2 - 0.02]} rotation-y={Math.PI}><planeGeometry args={[2.56, 0.64]} /><meshBasicMaterial map={sign} /></mesh>
+      {/* They face the other side of the street */}
+      <group rotation-y={Math.PI}>
+        {OTB_SKINS.map((m, i) => (
+          <group key={m.name} position={[OTB_SPOTS[i].x, 0.05, OTB_SPOTS[i].z - 2.7]}>
+            <Avatar look={m.look} pose={poses[i]} hold={null} />
+            <Label text={m.name} y={2.35} />
+          </group>
+        ))}
+      </group>
+    </group>
   )
 }
 

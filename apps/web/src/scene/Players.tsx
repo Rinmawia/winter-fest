@@ -12,6 +12,7 @@ import { handGap, handSwap } from '../lib/bench.ts'
 import { heldInPod, outOfShot } from '../lib/pod.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
+import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
@@ -420,6 +421,7 @@ function Simulation() {
       if (e === me) feed.meShown = !gone.includes(me.id)
       e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
     }
+    if (streetOtb.since) dancers.set('otb', { pos: streetOtb.pos, since: streetOtb.since, loud: STREET_LOUD })
     stepLegends(dt)
     hideLabels()
     if (myId) sendMove(performance.now())

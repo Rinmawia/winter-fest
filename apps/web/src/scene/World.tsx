@@ -30,7 +30,7 @@ import { setLite } from './prims.tsx'
 import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
 import { Fest } from './Areas.tsx'
-import { Strollers, ZoneSigns } from './Kawnchei.tsx'
+import { StreetOtb, Strollers, ZoneSigns } from './Kawnchei.tsx'
 import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
 import { JobGuide } from './JobGuide.tsx'
@@ -140,7 +140,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Ramhlun />
-      {zone && <><Strollers /><ZoneSigns /></>}
+      {zone && <><Strollers /><StreetOtb /><ZoneSigns /></>}
       <Arena />
       {gfx.lamps > 0 && <NearLamp />}
       <Snowballs />

@@ -313,7 +313,7 @@ let otbReady: AudioBuffer | null = null
 const loadOtb = () => (otbBuf ??= fetch(otbUrl).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).then((b) => (otbReady = b)).catch(() => null))
 const OTB_HEAR = 38
 const otbPlaying = new Map<string, { src: AudioBufferSourceNode; pan: PannerNode; at: number }>()
-export interface Dancer { pos: THREE.Vector3; since: number }
+export interface Dancer { pos: THREE.Vector3; since: number; /** 0.8 when left out. */ loud?: number }
 /** Called every frame with everyone doing the OTB dance now. `now` is the server clock, like `since`. */
 export function otbMusic(dancers: Map<string, Dancer>, listener: THREE.Vector3, now: number) {
   if (!ctx || ctx.state !== 'running') return
@@ -336,7 +336,7 @@ export function otbMusic(dancers: Map<string, Dancer>, listener: THREE.Vector3, 
       src.buffer = otbReady
       src.loop = true
       const g = ctx.createGain()
-      g.gain.value = 0.8
+      g.gain.value = d.loud ?? 0.8
       src.connect(g).connect(pan)
       src.start(0, Math.max(0, (now - d.since) / 1000) % otbReady!.duration)
       p = { src, pan, at: d.since }

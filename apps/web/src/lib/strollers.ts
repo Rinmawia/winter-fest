@@ -8,8 +8,16 @@ import { Anim, type AvatarLook, type ItemId, PhoneBit, RN, RN_LAP, RN_ROAD, RN_S
  */
 const NORTH = RN_ROAD.z - RN_ROAD.half - RN_ROAD.walk
 const SOUTH = RN_ROAD.z + RN_ROAD.half + RN_ROAD.walk
-/** The middle of the road, which nothing stands on. */
-const OPEN = 2.1
+/**
+ * OTB's own space on the south half of the road, between the wall of flowers and the lit shepherds, where
+ * there are no stores. They face north. Nobody of the crowd walks through it, and many stop before it.
+ */
+export const OTB_SPACE = { x: -19.7, z: -36.3, w: 10.4, d: 4.2 }
+/** Where the crowd stands to watch them: this far to either side, and between these. */
+const WATCH = { side: 6, z0: -43.4, z1: -39.6 }
+/** The strip of road that is free from one end to the other: past the parked cars and past OTB. */
+const MID = -40
+const OPEN = 1.05
 /** How far out of a store the owner's stands reach. */
 const STANDS = 1.3
 /** People walk the street at about this pace, in metres a second, and move their legs this much slower than somebody running about. */
@@ -51,7 +59,8 @@ function clear(x: number, z: number): boolean {
       const p = { x: px, y: hill(px), z: pz }
       collide(p, 0.45)
       const stand = RN_STORES.some((s) => Math.abs(px - s.x) < s.w / 2 && Math.abs(pz - s.z) < STALL_HALF + STANDS + 0.3)
-      free[r * COLS + c] = !stand && Math.hypot(p.x - px, p.z - pz) < 0.01 && groundAt(px, pz, p.y) - p.y < 0.05 && pz > NORTH + 0.7 && pz < SOUTH - 0.7 ? 1 : 0
+      const band = Math.abs(px - OTB_SPACE.x) < OTB_SPACE.w / 2 + 0.3 && Math.abs(pz - OTB_SPACE.z) < OTB_SPACE.d / 2 + 0.3
+      free[r * COLS + c] = !stand && !band && Math.hypot(p.x - px, p.z - pz) < 0.01 && groundAt(px, pz, p.y) - p.y < 0.05 && pz > NORTH + 0.7 && pz < SOUTH - 0.7 ? 1 : 0
     }
   }
   const r = Math.floor((z - NORTH) / CELL)
@@ -71,7 +80,7 @@ function lineClear(ax: number, az: number, bx: number, bz: number, wide: number)
 function plan(r: () => number, wide: number): Group {
   const dir = r() < 0.5 ? -1 : 1
   const speed = PACE[0] + r() * (PACE[1] - PACE[0])
-  const start = { x: RN.x0 + r() * RN_LAP, z: RN_ROAD.z + (r() * 2 - 1) * (OPEN - wide) }
+  const start = { x: RN.x0 + r() * RN_LAP, z: MID + (r() * 2 - 1) * (OPEN - wide) }
   const end = { x: start.x + dir * RN_LAP, z: start.z }
   const legs: Leg[] = []
   let { x, z } = start
@@ -80,7 +89,21 @@ function plan(r: () => number, wide: number): Group {
     x = tx
     z = tz
   }
+  let watched = r() < 0.35
   while ((end.x - x) * dir > 26) {
+    const off = lapped(x) - OTB_SPACE.x
+    if (!watched && Math.abs(off) < 17) {
+      // Most people stop for OTB
+      const tx = x - off + (r() * 2 - 1) * WATCH.side
+      const tz = WATCH.z0 + r() * (WATCH.z1 - WATCH.z0)
+      if (lineClear(x, z, tx, tz, wide)) {
+        watched = true
+        walk(tx, tz)
+        const k = r()
+        legs.push({ ms: 14_000 + r() * 26_000, x0: x, z0: z, x1: x, z1: z, ry: Math.atan2(OTB_SPACE.x - lapped(x), OTB_SPACE.z - z), act: k < 0.3 ? Anim.cheer : k < 0.55 ? Anim.dance : k < 0.65 ? Anim.wave : Anim.idle })
+        continue
+      }
+    }
     // Now and then a few steps back to something they walked past
     let to: { x: number; z: number } | null = null
     for (let i = 0; i < 14 && !to; i++) {
@@ -92,8 +115,8 @@ function plan(r: () => number, wide: number): Group {
     }
     if (!to) {
       // Off the pavement by the shortest way, then on along the road
-      const tz = RN_ROAD.z + (r() * 2 - 1) * (OPEN - wide)
-      const away = Math.abs(z - RN_ROAD.z) > OPEN
+      const tz = MID + (r() * 2 - 1) * (OPEN - wide)
+      const away = Math.abs(z - MID) > OPEN
       const tx = (away ? [1.5, 0, 3, -1.5, 5, -3] : [8, 5, 3]).map((d) => x + d * dir).find((tx) => lineClear(x, z, tx, tz, wide))
       to = { x: tx ?? x + dir * 4, z: tz }
     }
@@ -106,7 +129,7 @@ function plan(r: () => number, wide: number): Group {
       legs.push({ ms: 3000 + r() * 11_000, x0: x, z0: z, x1: x, z1: z, ry: (z < RN_ROAD.z ? Math.PI : 0) + (r() - 0.5) * 0.9, act })
     }
   }
-  const mid = RN_ROAD.z + (r() * 2 - 1) * (OPEN - wide)
+  const mid = MID + (r() * 2 - 1) * (OPEN - wide)
   const across = [0, 2, -2, 4, -4, 6].map((d) => x + d * dir).find((tx) => lineClear(x, z, tx, mid, wide))
   walk(across ?? x, mid)
   walk(end.x, end.z)

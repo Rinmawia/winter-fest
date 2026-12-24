@@ -177,7 +177,7 @@ function Tools({ o, act }: { o: Overview; act: Act }) {
       <Shows shows={o.shows} act={act} />
       <section className="card">
         <h2>Ramhlun North kawnchei</h2>
-        <p className="small">The No Vehicle Zone fills the street with a crowd on foot. Riders and scooters stay out, deliveries and rides meet at the entrances, signs go up there, and store owners stand outside with their products on the footpath. The crowd is only for show: it is not in the online count and does not chat.</p>
+        <p className="small">The No Vehicle Zone fills the street with a crowd on foot. Riders and scooters stay out, deliveries and rides meet at the entrances, signs go up there, and store owners stand outside with their products on the footpath. OTB dances in the middle of the street, with soft music. The crowd is only for show: it is not in the online count and does not chat.</p>
         <div className="row"><p>No Vehicle Zone is {o.noVehicles ? 'on' : 'off'}.</p><button className="btn" onClick={() => act({ action: 'noVehicles', on: !o.noVehicles }, o.noVehicles ? 'Vehicles may come in again.' : 'Ramhlun North is a No Vehicle Zone now.')}>{o.noVehicles ? 'Turn off' : 'Turn on'}</button></div>
       </section>
       <section className="card">

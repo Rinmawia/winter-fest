@@ -91,7 +91,7 @@ export function gotZone(on: boolean) {
   if (get().noVehicles === on) return
   set({ noVehicles: on })
   blip('ping')
-  toast(on ? 'Ramhlun North is a No Vehicle Zone now. Come for a walk in the kawnchei!' : 'Vehicles may ride into Ramhlun North again.')
+  toast(on ? 'Ramhlun North is a No Vehicle Zone now. Come for a walk, OTB is dancing in the street!' : 'Vehicles may ride into Ramhlun North again.')
   // Whoever has somebody on the back seat is set down at the entrance, for the passenger cannot walk
   const gate = hasPassenger() && gateFor({ x: me.pos.x, z: me.pos.z }, on)
   if (gate) { me.pos.set(gate.x, groundAt(gate.x, gate.z, 1), gate.z); ride.v = 0 }
