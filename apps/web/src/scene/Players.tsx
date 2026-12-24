@@ -518,6 +518,36 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
   )
 }
 
+/** The dots of someone typing, going up and down one after the other: a few small pictures that everyone shares, made the first time. */
+const DOTS = { w: 92, h: 52, frames: 14, ms: 1100, k: 0.0058 }
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+let dots: THREE.SpriteMaterial[] | null = null
+const dotFrames = () => (dots ??= Array.from({ length: DOTS.frames }, (_, f) => {
+  const { w, h } = DOTS
+  const { g, tex } = makeCanvas(w, h, false, true)
+  g.fillStyle = '#f6f5f5'
+  g.beginPath()
+  g.roundRect(1, 1, w - 2, h - 2, 18)
+  g.fill()
+  g.fillStyle = '#0c211c'
+  for (let i = 0; i < 3; i++) {
+    const at = (f / DOTS.frames - i * 0.14 + 1) % 1
+    const up = at < 0.5 ? Math.sin(at * 2 * Math.PI) : 0
+    g.globalAlpha = 0.45 + 0.55 * up
+    g.beginPath()
+    g.arc(w / 2 + (i - 1) * 21, h / 2 + 3 - up * 8, 6.5, 0, Math.PI * 2)
+    g.fill()
+  }
+  return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
+}))
+function TypingDots({ y }: { y: number }) {
+  const { w, h, k } = DOTS
+  const ref = useRef<THREE.Sprite>(null)
+  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
+  useFrame(() => { if (ref.current && !calm.matches) ref.current.material = dotFrames()[Math.floor(performance.now() / DOTS.ms * DOTS.frames) % DOTS.frames] })
+  return <sprite ref={ref} material={dotFrames()[3]} position={[0, y + (h * k) / 2, 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null} />
+}
+
 /** The sorry emote's pleas, small over the kneeling head, taking turns while they beg. */
 const PLEAS = ['Ka tih palh', 'Min ngaidam rawh']
 function Pleas({ ent, y }: { ent: Ent; y: number }) {
@@ -534,6 +564,7 @@ const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const info = useStore((s) => s.players[id])
   const bubble = useStore((s) => s.bubbles[id])
+  const typing = useStore((s) => s.typers[id] === true)
   const mine = useStore((s) => s.myId === id)
   const team = useStore((s) => teamOf(s.war, id))
   // In a match, the other team wears an ENEMY tag
@@ -588,7 +619,9 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
       )}
       {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
-      {bubble && <Label text={bubble.text} y={top + 0.45} bubble />}
+      {bubble && <Label text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
+      {/* Under what they said last, like the next line of a chat */}
+      {typing && <TypingDots y={top + 0.45} />}
       <Pleas ent={ent} y={1.5 * sizeOf(tallOf(info.look))} />
     </group>
   )

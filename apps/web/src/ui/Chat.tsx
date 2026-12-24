@@ -2,7 +2,7 @@ import { CHAT_MAX } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { inMatch } from '../lib/actions.ts'
 import { useAdminWaiting } from '../lib/biz.ts'
-import { send } from '../lib/net.ts'
+import { chatSent, noteChatTyping, send } from '../lib/net.ts'
 import { type ChatLine, set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
 
@@ -35,6 +35,12 @@ function PinBar({ peek }: { peek?: boolean }) {
 export function ChatBox({ onSent, id, autoFocus }: { onSent?: () => void; id?: string; autoFocus?: boolean }) {
   const [text, setText] = useState('')
   const label = 'Say something'
+  useEffect(() => () => noteChatTyping(false), [])
+  const write = (t: string) => {
+    setText(t)
+    // An admin's /pin is not something they are about to say
+    noteChatTyping(!!t.trim() && !(useAdminWaiting.getState() && t.startsWith('/')))
+  }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const t = text.trim()
@@ -42,14 +48,17 @@ export function ChatBox({ onSent, id, autoFocus }: { onSent?: () => void; id?: s
     // Admins: "/pin message" pins it for everyone, "/unpin" takes it down
     const cmd = useAdminWaiting.getState() && t.match(/^\/(pin|unpin)\b\s*([\s\S]*)$/i)
     if (cmd) send({ t: 'pin', text: cmd[1].toLowerCase() === 'unpin' ? null : cmd[2].trim() || null })
-    else send({ t: 'chat', text: t })
+    else {
+      send({ t: 'chat', text: t })
+      chatSent()
+    }
     setText('')
     onSent?.()
   }
   return (
     <form className="chat-box" onSubmit={submit}>
       <input id={id} autoFocus={autoFocus} value={text} maxLength={CHAT_MAX} autoComplete="off" enterKeyHint="send" aria-label={label}
-        placeholder={label} onChange={(e) => setText(e.target.value)} />
+        placeholder={label} onChange={(e) => write(e.target.value)} onBlur={() => noteChatTyping(false)} />
       <button aria-label="Send"><Icon n="send" size={18} /></button>
     </form>
   )

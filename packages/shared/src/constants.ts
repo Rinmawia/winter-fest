@@ -8,6 +8,8 @@ export const TICK_MS = 100
 export const MOVE_MS = 200
 /** How far you can hear someone who talks to people nearby, in metres. */
 export const NEAR_M = 20
+/** How far off speech bubbles, and the dots of someone typing, can be seen, in metres. */
+export const BUBBLE_M = 45
 /** With this many people or fewer, talking to people nearby reaches the whole ground. */
 export const SMALL_CROWD = 40
 

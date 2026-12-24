@@ -17,6 +17,7 @@
     "test:floor": "node --experimental-strip-types --no-warnings scripts/floor-test.ts",
     "test:jobs": "node --experimental-strip-types --no-warnings scripts/jobs-test.ts",
     "test:dm": "node --experimental-strip-types --no-warnings scripts/dm-test.ts",
+    "test:typing": "node --experimental-strip-types --no-warnings scripts/typing-test.ts",
     "test:visits": "node --experimental-strip-types --no-warnings scripts/visits-test.ts",
     "test:festive": "node --experimental-strip-types --no-warnings scripts/festive-test.ts",
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",

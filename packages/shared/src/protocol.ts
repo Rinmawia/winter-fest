@@ -173,6 +173,8 @@ export type ClientMsg =
   | { t: 'take'; from: string; ok: boolean; has?: boolean }
   /** To the global chat. With a big crowd it may only reach people nearby. Private chats are in dm.ts. */
   | { t: 'chat'; text: string }
+  /** Writing something for the global chat, said again now and then while they do. Off when they stop without sending. */
+  | { t: 'typing'; on: boolean }
   | DmClientMsg
   | { t: 'contact'; tag: string; on: boolean }
   | { t: 'outfit'; slot: number; name: string; look: AvatarLook }
@@ -298,6 +300,8 @@ export type ServerMsg =
   /** Your gift went through. */
   | { t: 'gifted'; to: string; key: string }
   | { t: 'chat'; id: string; name: string; text: string; near?: boolean }
+  /** Only to people close enough to see the dots over their head. */
+  | { t: 'typing'; id: string; on: boolean }
   | DmServerMsg
   | { t: 'contacts'; contacts: Contact[] }
   | { t: 'outfits'; outfits: Outfit[] }

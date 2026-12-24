@@ -1,5 +1,5 @@
 import { crewNews } from './crew.ts'
-import { Anim, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { Anim, BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
@@ -122,12 +122,31 @@ function thrown({ n, p, v, gel }: Shot) {
 let people: Record<string, PlayerInfo> | null = null
 const edit = () => (people ??= { ...get().players })
 /** Speech bubbles are only drawn close by, so others are not kept. */
-const BUBBLE_M = 45
 function bubble(id: string, text: string) {
   const e = id === me.id ? me : ents.get(id)
   if (!e || Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) > BUBBLE_M) return
   const now = Date.now()
   set((s) => ({ bubbles: { ...Object.fromEntries(Object.entries(s.bubbles).filter(([, b]) => b.until > now)), [id]: { text, until: now + 6500 } } }))
+}
+
+let typedAt = 0
+/** Tells people nearby that you are writing in the global chat, now and then while you do, and once when you stop. */
+export function noteChatTyping(on: boolean) {
+  const now = Date.now()
+  if (on ? now - typedAt < 2500 : !typedAt) return
+  typedAt = on ? now : 0
+  send({ t: 'typing', on })
+}
+/** The line itself takes the dots away. */
+export const chatSent = () => { typedAt = 0 }
+const quiet = new Map<string, ReturnType<typeof setTimeout>>()
+/** The dots over somebody's head. They go by themselves when nothing more is heard. */
+function typer(id: string, on: boolean) {
+  clearTimeout(quiet.get(id))
+  if (on) quiet.set(id, setTimeout(() => typer(id, false), 4500))
+  else quiet.delete(id)
+  const { [id]: had, ...rest } = get().typers
+  if (on !== !!had) set({ typers: on ? { ...rest, [id]: true } : rest })
 }
 
 function handle(m: ServerMsg) {
@@ -345,9 +364,13 @@ function handle(m: ServerMsg) {
       if (s.blocked.includes(m.id)) return
       const { t: _t, ...line } = m
       addLine(line)
+      typer(m.id, false)
       bubble(m.id, m.text)
       return
     }
+    case 'typing':
+      if (!s.blocked.includes(m.id)) typer(m.id, m.on)
+      return
     case 'dm':
     case 'dmNo':
     case 'dmPage':
