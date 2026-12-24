@@ -14,6 +14,8 @@ function readCap(): Quality | null {
   try {
     const died = sessionStorage.getItem(NOTE) as Quality | null
     sessionStorage.removeItem(NOTE)
+    // Picked by hand, but it would be killed again and again
+    if (died === 'ultra') localStorage.removeItem('wf_level')
     if (died) localStorage.setItem(CAP, JSON.stringify({ q: lower(died), at: Date.now() }))
     const cap = JSON.parse(localStorage.getItem(CAP) ?? 'null') as { q: Quality; at: number } | null
     return cap && Date.now() - cap.at < CAP_MS ? cap.q : null

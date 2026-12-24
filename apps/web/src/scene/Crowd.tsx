@@ -131,13 +131,19 @@ facing.xz = turn(-heading) * facing.xz;
 body = body * act.w + who.xyz;
 `
 const now = { value: 0 }
-const bodyMat = new THREE.MeshLambertMaterial()
+export const bodyMat = new THREE.MeshLambertMaterial()
 bodyMat.onBeforeCompile = (s) => {
   s.uniforms.now = now
   s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}void main() {\n${MOVE}`)
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = facing;').replace('#include <begin_vertex>', 'vec3 transformed = body;')
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec3 paint;\nvarying float shine;\nvoid main() {')
     .replace('#include <color_fragment>', 'diffuseColor.rgb = paint * (1. - shine);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += paint * shine;')
+}
+/** Their shadow at the Realistic level. */
+export const bodyDepth = new THREE.MeshDepthMaterial()
+bodyDepth.onBeforeCompile = (s) => {
+  s.uniforms.now = now
+  s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}void main() {\n${MOVE}`).replace('#include <begin_vertex>', 'vec3 transformed = body;')
 }
 const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
 shadowMat.onBeforeCompile = (s) => {

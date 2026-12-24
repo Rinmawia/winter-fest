@@ -77,13 +77,31 @@ export const Cyl = prim('cyl')
 export const Cone = prim('cone')
 export const Ball = prim('ball')
 
+/** For Realistic: moon and lamps leave a highlight on everything. */
+const SHEEN = `
+#ifdef REAL
+{
+  vec3 eye = normalize(vViewPosition), shine = vec3(0.);
+  #if NUM_DIR_LIGHTS > 0
+    shine += directionalLights[0].color * pow(max(dot(normal, normalize(directionalLights[0].direction + eye)), 0.), 40.) * .14;
+  #endif
+  #if NUM_POINT_LIGHTS > 0
+    for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+      vec3 to = pointLights[i].position + vViewPosition;
+      float far = length(to);
+      shine += pointLights[i].color * getDistanceAttenuation(far, pointLights[i].distance, pointLights[i].decay) * pow(max(dot(normal, normalize(to / far + eye)), 0.), 40.) * .14;
+    }
+  #endif
+  reflectedLight.directDiffuse += min(shine, vec3(.3)) * (.25 + .75 * vColor.rgb) * (1. - vGlow);
+}
+#endif`
 /** Color and glow travel with the vertices. */
 const bakedLook = (s: { vertexShader: string; fragmentShader: string }) => {
   s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float glow;\nvarying float vGlow;\nvoid main() {\nvGlow = glow;')
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;\nif (vGlow > .99) diffuseColor.rgb = vec3(0.);')
     // A soft edge of light, so round shapes read as round
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef LITE\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;\n#endif')
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef LITE\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;\n#endif' + SHEEN)
 }
 /** One material for everything baked. */
 export const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
@@ -98,11 +116,18 @@ jointMat.onBeforeCompile = (s) => {
     .replace('#include <skinnormal_vertex>', 'mat3 turn = mat3(joint);\nobjectNormal = turn * (objectNormal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2])));')
     .replace('#include <skinning_vertex>', 'transformed = (joint * vec4(transformed, 1.)).xyz;')
 }
-/** Leaves the soft edge out of the baked materials, which cover most of the screen. */
-export function setLite(on: boolean) {
+/** The shadow of a jointed figure, whose corners hang on one joint each. */
+export const jointDepth = new THREE.MeshDepthMaterial()
+jointDepth.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader
+    .replace('#include <skinbase_vertex>', 'mat4 joint = bindMatrixInverse * getBoneMatrix(skinIndex.x) * bindMatrix;')
+    .replace('#include <skinning_vertex>', 'transformed = (joint * vec4(transformed, 1.)).xyz;')
+}
+/** Leaves the soft edge out of the baked materials, which cover most of the screen, or adds highlights to them. */
+export function setLook(lite: boolean, real: boolean) {
   for (const m of [bakedMat, jointMat]) {
-    if (!!m.defines?.LITE === on) continue
-    m.defines = on ? { LITE: 1 } : {}
+    if (!!m.defines?.LITE === lite && !!m.defines?.REAL === real) continue
+    m.defines = { ...(lite && { LITE: 1 }), ...(real && { REAL: 1 }) }
     m.needsUpdate = true
   }
 }

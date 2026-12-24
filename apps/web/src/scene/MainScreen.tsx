@@ -14,6 +14,7 @@ import { FAR_LAYER } from './Cull.tsx'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
+import { drawView } from './Real.tsx'
 
 /**
  * The YouTube iframe is a real DOM element drawn by CSS3DRenderer *behind* the WebGL canvas.
@@ -616,7 +617,7 @@ export function RenderLoop() {
       if (bump) gl.setPixelRatio(want)
       // Photos show the far things too, which Low leaves out of the live view
       camera.layers.enable(FAR_LAYER)
-      withStill(() => gl.render(scene, camera))
+      withStill(() => drawView(gl, scene, camera))
       camera.layers.disable(FAR_LAYER)
       const src = gl.domElement
       const k = src.width / size.width
@@ -626,7 +627,7 @@ export function RenderLoop() {
       out.getContext('2d')!.drawImage(src, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, SHOT_W, outH)
       if (bump) {
         gl.setPixelRatio(was)
-        gl.render(scene, camera)
+        drawView(gl, scene, camera)
       }
       return out
     }
@@ -662,7 +663,7 @@ export function RenderLoop() {
       })
     }
     lookOwn(scene, camera.position)
-    gl.render(scene, camera)
+    drawView(gl, scene, camera)
     if (!facing) css?.render(cssScene, camera)
   }, 1)
   return null

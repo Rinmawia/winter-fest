@@ -1,12 +1,12 @@
 import { Canvas, useFrame } from '@react-three/fiber'
 import { memo, useEffect, useRef, useState } from 'react'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
 import { cam } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { arrival, drewFrame } from '../lib/loading.ts'
-import { get, uiBusy, useStore } from '../lib/store.ts'
+import { get, toast, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
 import { Cull } from './Cull.tsx'
 import { FirstPersonGun } from './FirstPerson.tsx'
@@ -26,7 +26,8 @@ import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { Skyline } from './Skyline.tsx'
 import { PromptPin, StallTunes } from './PromptPin.tsx'
-import { setLite } from './prims.tsx'
+import { setLook } from './prims.tsx'
+import { RealShadows, aimMoon, useTooSlow } from './Real.tsx'
 import { shrinkTextures } from './texSize.ts'
 import { Backyard } from './Backyard.tsx'
 import { Fest } from './Areas.tsx'
@@ -48,24 +49,39 @@ const NIGHT = '#081a1c'
  */
 function Sky() {
   // Without lamps the sky has to light the ground by itself
-  const base = useStore((s) => GFX[s.quality].lamps) ? 1.45 : 2
+  const real = useStore((s) => GFX[s.quality].real)
+  // Shadows need the moon to be stronger than the sky
+  const base = useStore((s) => GFX[s.quality].lamps) ? (real ? 0.95 : 1.45) : 2
   const sky = useRef<THREE.HemisphereLight>(null!)
   const moon = useRef<THREE.DirectionalLight>(null!)
   useFrame(({ camera }) => {
     const flash = cam.photo && get().light
     const fill = cam.photo && (cam.selfie || flash)
     sky.current.intensity = flash ? base + 0.1 : base
-    moon.current.intensity = flash ? 1.9 : fill ? 1.6 : 0.9
+    moon.current.intensity = flash ? 1.9 : fill ? 1.6 : real ? 1.6 : 0.9
     moon.current.color.set(fill ? '#fff1de' : '#bcd2ff')
-    if (fill) camera.getWorldDirection(moon.current.position).multiplyScalar(-50)
-    else moon.current.position.set(-30, 50, 20)
+    if (fill) camera.getWorldDirection(from).negate()
+    else from.set(-30, 50, 20).normalize()
+    // A flash right behind the camera would only throw shadows nobody sees
+    if (real) aimMoon(moon.current, camera, from, !fill)
+    else {
+      moon.current.position.copy(from).multiplyScalar(50)
+      moon.current.target.position.set(0, 0, 0)
+      moon.current.target.updateMatrixWorld()
+    }
   }, -1)
   return (
     <>
       <hemisphereLight ref={sky} args={['#c3d3f2', '#34435c', 1.45]} />
-      <directionalLight ref={moon} />
+      <directionalLight ref={moon} castShadow={real} />
     </>
   )
+}
+
+const from = new THREE.Vector3()
+function TooSlow() {
+  useTooSlow(() => toast('Realistic graphics is a lot for this device. Pick Super or High in Settings for a smoother picture.'))
+  return null
 }
 
 /** So far off that it keeps its place in the sky, wherever you walk. */
@@ -95,7 +111,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
   const zone = useStore((s) => s.noVehicles)
   const gfx = GFX[quality]
   fine.q = gfx.fine
-  setLite(gfx.lite)
+  setLook(gfx.lite, gfx.real)
   useEffect(shrinkTextures, [gfx.tex])
   return (
     <>
@@ -153,6 +169,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <PromptPin />
       <StallTunes />
       {gfx.lite && <Cull fog={gfx.fog[1]} />}
+      {gfx.real && <><RealShadows /><TooSlow /></>}
       <AutoResolution max={gfx.dpr} setDpr={setDpr} />
       <RenderLoop />
       <Arrival />

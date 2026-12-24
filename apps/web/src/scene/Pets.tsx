@@ -167,7 +167,7 @@ const FX: Partial<Record<PetId, Fx>> = {
 }
 const TRICK_S: Record<Trick, number> = { roll: 0.9, spin: 0.9, stretch: 1.6, pounce: 0.8, twirl: 1.1, prance: 1, loop: 1.2, breath: 1.4, rear: 1.4 }
 /** Dots per second on each graphics setting. */
-const DUST: Record<Quality, number> = { low: 0, mid: 0.5, high: 1, super: 1.4 }
+const DUST: Record<Quality, number> = { low: 0, mid: 0.5, high: 1, super: 1.4, ultra: 1.4 }
 const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2)
 
 /** The parts that move on their own: wings, tails, the light wings magic lends them, and front and back legs. */
