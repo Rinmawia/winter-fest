@@ -348,6 +348,11 @@ const LOOKS: Record<GoodsKit, Look> = {
   },
 }
 
+/** One of the two little sets on its own, for a table on the footpath, or null without a category. Goes inside a `<Bake>`. */
+export function littleGoods(category: string | undefined, c: string, i: number): ReactNode {
+  const cat = categoryOf(category)
+  return cat && LOOKS[cat.kit].top(c, i)
+}
 /** Counter spots either side of the owner, and the two back corners of the floor. */
 const TOPS = [-0.95, 0.95]
 const FLOORS = [-(H - 0.95), H - 0.95]

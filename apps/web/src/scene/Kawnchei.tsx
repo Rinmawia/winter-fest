@@ -1,3 +1,4 @@
+import { littleGoods } from './goods.tsx'
 import { useFrame } from '@react-three/fiber'
 import { Anim, KAWNCHEI_GATES, OTB_SKINS, type Product, RN, RN_LANES, RN_LAP, RN_RISE, hill, lapsTo, STALL_HALF, type StallInfo, inArena, rupees } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -282,15 +283,16 @@ export function Footpath({ s }: { s: StallInfo }) {
   const taken = new Set(spots)
   return (
     <>
-      <Bake k={`${s.color}:${spots.join()}`}>
+      <Bake k={`${s.color}:${s.category}:${spots.join()}`}>
         {TABLES.map((x, t) => (
           <group key={x} position={[x, 0, DEEP]}>
             <Box s={[2.5, TOP, 0.86]} at={[0, TOP / 2, 0]} c={shade(s.color, 0.8)} />
             <Box s={[2.6, 0.05, 0.94]} at={[0, TOP, 0]} c="#fff6e4" />
             <Box s={[2.52, 0.1, 0.88]} at={[0, 0.16, 0]} c="#f2c14e" />
             {[0, 1].map((i) => taken.has(t * 4 + i) && <Box key={i} s={[0.8, 0.3, 0.24]} at={[cardAt(t * 4 + i).x - x, TOP + 0.15, -0.26]} c="#7d5c45" />)}
-            {/* Wrapped presents wherever no product stands */}
-            {[0, 1].map((i) => !taken.has(t * 4 + i) && <group key={`g${i}`} position={[i ? 0.6 : -0.6, TOP + 0.03, -0.16]}><Box s={[0.46, 0.36, 0.4]} at={[0, 0.18, 0]} c={i ? '#c83313' : '#2f8f5f'} /><Box s={[0.1, 0.38, 0.42]} at={[0, 0.18, 0]} c="#ffe9a8" /><Ball s={[0.16, 0.1, 0.16]} at={[0, 0.4, 0]} c="#ffe9a8" /></group>)}
+            {/* The goods of their category, behind or before the products, and wrapped presents without a category */}
+            {[0, 1].map((i) => { const back = !taken.has(t * 4 + i); const goods = (back || !taken.has(t * 4 + i + 2)) && littleGoods(s.category, s.color, i); return goods && <group key={`c${i}`} position={[i ? 0.6 : -0.6, TOP + 0.03, back ? -0.1 : 0.22]} scale={back ? 1.25 : 0.8}>{goods}</group> })}
+            {[0, 1].map((i) => !s.category && !taken.has(t * 4 + i) && <group key={`g${i}`} position={[i ? 0.6 : -0.6, TOP + 0.03, -0.16]}><Box s={[0.46, 0.36, 0.4]} at={[0, 0.18, 0]} c={i ? '#c83313' : '#2f8f5f'} /><Box s={[0.1, 0.38, 0.42]} at={[0, 0.18, 0]} c="#ffe9a8" /><Ball s={[0.16, 0.1, 0.16]} at={[0, 0.4, 0]} c="#ffe9a8" /></group>)}
             <Ball s={[0.13, 0.17, 0.13]} at={[1.12, TOP + 0.12, 0.28]} c="#ffcf6b" glow={1} />
             <Ball s={[0.13, 0.17, 0.13]} at={[-1.12, TOP + 0.12, 0.28]} c="#ffcf6b" glow={1} />
           </group>
