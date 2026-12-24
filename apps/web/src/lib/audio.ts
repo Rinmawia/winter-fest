@@ -348,6 +348,58 @@ export function otbMusic(dancers: Map<string, Dancer>, listener: THREE.Vector3, 
   }
 }
 
+/** Eight seconds of disco at 120 beats a minute, made once: drums, a walking bass and a few plucked notes. */
+function floorLoop(): AudioBuffer {
+  const rate = 22050
+  const beat = rate / 2
+  const buf = ctx!.createBuffer(1, beat * 16, rate)
+  const d = buf.getChannelData(0)
+  const add = (at: number, len: number, f: (t: number) => number) => { for (let i = 0, k = Math.round(at * beat); i < len * rate; i++) d[(k + i) % d.length] += f(i / rate) }
+  const tone = (hz: number, t: number) => Math.sin(2 * Math.PI * hz * t)
+  // A minor, F, C, G
+  const roots = [55, 43.65, 65.41, 49]
+  for (let b = 0; b < 16; b++) {
+    const root = roots[b >> 2]
+    add(b, 0.22, (t) => Math.sin(2 * Math.PI * (48 * t + 5.5 * (1 - Math.exp(-t * 32)))) * Math.exp(-t * 15) * 0.85)
+    add(b + 0.5, 0.06, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 70) * 0.2)
+    if (b % 2) add(b, 0.13, (t) => (Math.random() * 2 - 1) * Math.exp(-t * 32) * 0.34)
+    ;[1, 2, 1, 1.5].forEach((m, i) => add(b + i / 4, 0.12, (t) => (tone(root * m, t) + 0.4 * tone(root * m * 2, t)) * Math.exp(-t * 14) * 0.34))
+    const third = b >> 2 === 0 ? 1.2 : 1.25
+    if (b % 4 !== 3) add(b + 0.5, 0.3, (t) => [4, 4 * third, 6].reduce((a, m) => a + tone(root * m, t) + 0.3 * tone(root * m * 2, t), 0) * Math.exp(-t * 11) * 0.07)
+  }
+  return buf
+}
+let floorPlaying: { src: AudioBufferSourceNode; pan: PannerNode; buf: AudioBuffer } | null = null
+let floorBuf: AudioBuffer | null = null
+const FLOOR_HEAR = 26
+/** The dance floor in Ramhlun North, called every frame. Soft enough to talk over, and the same beat for everybody. */
+export function floorMusic(on: boolean, pos: THREE.Vector3, listener: THREE.Vector3, now: number) {
+  if (!ctx || ctx.state !== 'running') return
+  const far = pos.distanceTo(listener)
+  if (floorPlaying && (!on || far > FLOOR_HEAR + 4)) {
+    floorPlaying.src.stop()
+    floorPlaying.pan.disconnect()
+    floorPlaying = null
+  }
+  if (!on || (!floorPlaying && far > FLOOR_HEAR)) return
+  if (!floorPlaying) {
+    const buf = (floorBuf ??= floorLoop())
+    const pan = panner(pos.x, pos.y + 1.4, pos.z, 3)
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+    const g = ctx.createGain()
+    g.gain.value = 0.3
+    src.connect(g).connect(pan)
+    src.start(0, (now / 1000) % buf.duration)
+    floorPlaying = { src, pan, buf }
+  }
+  const p = floorPlaying.pan
+  p.positionX.value = pos.x
+  p.positionY.value = pos.y + 1.4
+  p.positionZ.value = pos.z
+}
+
 /** A firework going up from somewhere: a rising whistle. */
 export function whistleAt(x: number, y: number, z: number, len: number) {
   if (ctx?.state !== 'running') return

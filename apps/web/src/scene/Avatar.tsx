@@ -3,6 +3,7 @@ import { WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type Item
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
+import { floorPose } from './floorDance.ts'
 import { otbPose } from './otbDance.ts'
 import { useStore } from '../lib/store.ts'
 import { type P3, shade, shape, skull } from './clay.ts'
@@ -198,6 +199,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
       const b = s(t * 3.4)
       p = [-0.6 + b * 0.35, -0.6 - b * 0.35, 1.05 + s(t * 2.1) * 0.15, -1.05 + s(t * 2.1) * 0.15, b * 0.42, -b * 0.42, 0, s(t * 0.9) * 0.4, 0.12, s(t * 1.7) * 0.3, s(t * 1.3) * 0.14, 0.09, s(t * 1.1) * 0.14]
     }
+    else if (a >= Anim.cheraw && a <= Anim.dab) p = floorPose(a, t, p)
     // Long robes take short steps, or the legs would swing out through the cloth
     if ((look.legend === 'khuavang' || look.legend === 'lalruanga' || look.legend === 'lal') && (a === Anim.walk || a === Anim.run || a === Anim.lifted)) { p[4] *= 0.45; p[5] *= 0.45 }
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
@@ -350,7 +352,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     legR.current.rotation.x = ease(legR.current.rotation.x, p[5])
     body.current.position.y = ease(body.current.position.y, p[6] + RAISE)
     // A twirl winds the body round and round, so it is unwound to one turn before easing back
-    if (a !== Anim.twirl) body.current.rotation.y = Math.atan2(Math.sin(body.current.rotation.y), Math.cos(body.current.rotation.y))
+    if (a !== Anim.twirl && a !== Anim.headspin) body.current.rotation.y = Math.atan2(Math.sin(body.current.rotation.y), Math.cos(body.current.rotation.y))
     // The OTB dance spins whole turns: always ease the short way round to where it is now
     if (a === Anim.otb) p[7] = body.current.rotation.y + Math.atan2(Math.sin(p[7] - body.current.rotation.y), Math.cos(p[7] - body.current.rotation.y))
     body.current.rotation.y = ease(body.current.rotation.y, p[7])

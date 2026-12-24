@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -48,7 +48,7 @@ export const PAGES: Record<string, Page> = {
 <h2>Market stalls</h2>
 <p>Businesses can <a href="/business">register</a> in the My stall app on the phone in the game, and show their products at a stall. You deal with them directly. Winter Fest does not take orders or payments for them.</p>
 <h2>What coins are not</h2>
-<p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, apart from a small tip for a rider who brought you food or gave you a ride (up to ${Math.max(...JOBS.tips)} for each trip), and they buy nothing outside Winter Fest. There is no betting here: nothing that costs coins or money can win coins. A few free activities give a small number of free coins: a new arcade high score, playing a Gel Blaster War match, working as a rider, and the prize wheel. All of them cost nothing to take part in.</p>
+<p>Coins are not a currency or an investment. They cannot be withdrawn, sold or sent to another player, apart from a small tip for a rider who brought you food or gave you a ride (up to ${Math.max(...JOBS.tips)} for each trip) and a few coins for somebody on the dance floor (up to ${FLOOR.giftMost} for each dance), and they buy nothing outside Winter Fest. There is no betting here: nothing that costs coins or money can win coins. A few free activities give a small number of free coins: a new arcade high score, playing a Gel Blaster War match, working as a rider, and the prize wheel. All of them cost nothing to take part in.</p>
 <h2>Who runs it</h2>
 <p>Winter Fest is run by ${who} in India. <a href="/contact">Contact us</a>.</p>`,
   },
@@ -97,7 +97,7 @@ ${supers}
 <ul>
 <li>One coin costs ${coin}. Current packs are on the <a href="/pricing">pricing page</a>.</li>
 <li>Coins are a limited right to use paid features inside Winter Fest. They are not money, a deposit, a prepaid payment instrument or a virtual currency you can trade.</li>
-<li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. The one exception is a tip for a rider after a delivery or ride, at most ${Math.max(...JOBS.tips)} coins for each trip. Tips are final. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
+<li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. There are two exceptions: a tip for a rider after a delivery or ride, at most ${Math.max(...JOBS.tips)} coins for each trip, and coins for a dancer on the dance floor, at most ${FLOOR.giftMost} from one player for each dance. Both are gifts and final. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
 <li>Free coins for signing up, daily visits, high scores, Gel Blaster War matches, rider jobs and the prize wheel are a gift. They work like other coins, have no cash value and are never refunded in money. Do not use several accounts or cheat to collect them; we may take such coins back.</li>
 <li>Gel Blaster War, the carnival games and the prize wheel are free. Nothing paid is needed to take part, and what they give has no cash value.</li>
 <li>You need an ID with a confirmed email to buy coins. Coins and items are tied to that ID. As a guest they are tied to your browser, and are lost if you clear its cookies.</li>

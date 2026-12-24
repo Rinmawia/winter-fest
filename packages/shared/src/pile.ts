@@ -21,7 +21,7 @@ export const PILE = {
   /** The chance that a legend skin is in a pile, and percent off it. */
   skin: 0.08, skinOff: 50,
   /** Everybody gets a fresh pile this long after they opened their last one. */
-  everyMs: 15 * 60_000,
+  everyMs: 10 * 60_000,
 } as const
 
 /** One thing in the pile, by its key. Only finds have a price; the rest is old clothes to swipe away. */

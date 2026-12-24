@@ -16,6 +16,7 @@ import type { Dish, JobKind, JobOffer, JobPoint, MyJob, RiderCard, RideTo, ToRat
 import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 import type { PileThing } from './pile.ts'
+import type { FloorTurn } from './floor.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -36,17 +37,20 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** Lalruanga's, see legends.ts: flying, his three emotes (floating cross-legged, conjuring, blowing the horn) and casting a spell. */
   fly: 37, float: 38, conjure: 39, horn: 40, cast: 41,
   /** The other legends' powers: bowing to a chief, cowering from a roar, the roar, the chief's or the pasaltha's call, and hanging in the air under Lalruanga's spell. */
-  bow: 42, cower: 43, roar: 44, call: 45, lifted: 46 } as const
+  bow: 42, cower: 43, roar: 44, call: 45, lifted: 46,
+  /** The dance floor's own moves, see floor.ts. */
+  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.lifted
+export const ANIM_MAX = Anim.dab
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
   { code: Anim.heart, name: 'Heart' }, { code: Anim.fingerHeart, name: 'Finger heart' }, { code: Anim.kpeace, name: 'Korean V' }, { code: Anim.hairTouch, name: 'Hair touch' },
 ]
-export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb, Anim.floss, Anim.pony, Anim.airGuitar]
+export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb, Anim.floss, Anim.pony, Anim.airGuitar,
+  Anim.cheraw, Anim.running, Anim.moonwalk, Anim.twist, Anim.armWave, Anim.vogue, Anim.bodyRoll, Anim.kicks, Anim.headspin, Anim.dab]
 
 /** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */
 export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as const
@@ -113,13 +117,13 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 16
+export const PROTOCOL = 17
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'tip' | 'tipPay'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'tip' | 'tipPay' | 'cheer' | 'cheerPay'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface PayTo { id: string; payee: string; phone: string }
@@ -146,6 +150,9 @@ export type ClientMsg =
   /** Digging in the secondhand pile, and buying something found in it for the price the server set. See pile.ts. */
   | { t: 'pile' }
   | { t: 'pileBuy'; item: string }
+  /** Stepping onto the dance floor and off it, and giving coins to somebody who dances there. See floor.ts. */
+  | { t: 'floor'; on: boolean }
+  | { t: 'floorGive'; to: string; coins: number }
   | { t: 'topup'; pack: PackId }
   | { t: 'look'; name: string; look: AvatarLook }
   /** A short status line shown under the name tag. */
@@ -261,7 +268,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[] }
   /** v is set when the real reason is a page and server from different updates. */
@@ -341,6 +348,11 @@ export type ServerMsg =
   | { t: 'noVehicles'; on: boolean }
   /** What is in your secondhand pile, the top one first, when it was made, and when there is a fresh one. */
   | { t: 'pile'; things: PileThing[]; at: number; next: number }
+  /** Everybody whose turn it is on the dance floor. */
+  | { t: 'floor'; on: FloorTurn[] }
+  /** Your turn is over, or cannot begin yet. `got` coins were given in it, and from `again` on you can go back. */
+  | { t: 'floorOver'; got: number; again: number; text: string }
+  | { t: 'floorGift'; to: string; from: string; name: string; coins: number; got: number }
   /** The music requests: what plays now and what waits. */
   | ({ t: 'music' } & MusicState)
   | { t: 'stage'; stage: Stage }

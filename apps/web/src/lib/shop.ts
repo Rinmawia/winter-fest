@@ -76,7 +76,7 @@ export async function openCheckout(o: Extract<ServerMsg, { t: 'order' }>) {
 export function gotCoins(m: Extract<ServerMsg, { t: 'coins' }>) {
   set({ coins: m.coins })
   // What a trip paid is on the card that says it is over, and a tip comes with its own news
-  if (!m.added || m.why === 'fare' || m.why === 'tipPay') return
+  if (!m.added || m.why === 'fare' || m.why === 'tipPay' || m.why === 'cheerPay') return
   const said = m.why === 'join' ? 'Welcome to Winter Fest' : m.why === 'daily' ? 'Daily coins claimed' : m.why === 'signup' ? 'Welcome! Your sign-up bonus is here' : m.why === 'record' ? 'New high score' : m.why === 'blast' ? 'You won the Block Blast hourly challenge' : m.why === 'refund' ? 'Your ticket came back' : m.why === 'admin' ? 'A gift from the organisers' : m.why === 'jobBack' ? 'Your coins are back' : ''
   if (said) {
     blip('good')

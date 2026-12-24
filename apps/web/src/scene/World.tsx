@@ -32,6 +32,7 @@ import { Backyard } from './Backyard.tsx'
 import { Fest } from './Areas.tsx'
 import { StreetOtb, Strollers, ZoneSigns } from './Kawnchei.tsx'
 import { SecondhandPile } from './Pile.tsx'
+import { DanceFloor } from './DanceFloor.tsx'
 import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
 import { JobGuide } from './JobGuide.tsx'
@@ -141,7 +142,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Ramhlun />
-      {zone && <><Strollers /><StreetOtb /><SecondhandPile /><ZoneSigns /></>}
+      {zone && <><Strollers /><StreetOtb /><SecondhandPile /><DanceFloor /><ZoneSigns /></>}
       <Arena />
       {gfx.lamps > 0 && <NearLamp />}
       <Snowballs />

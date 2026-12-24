@@ -13,6 +13,7 @@ import { Chat, TouchChat } from './Chat.tsx'
 import { GiftAsks } from './Inventory.tsx'
 import { Face } from './Face.tsx'
 import { MagicDock, Spelled } from './Spells.tsx'
+import { FloorBar } from './Floor.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
@@ -137,6 +138,7 @@ export function Hud() {
       )}
       <PromptTag touch={touch} />
       <RideSeat />
+      {!photo && <FloorBar />}
       <MagicDock />
       <Spelled />
       <Announce />

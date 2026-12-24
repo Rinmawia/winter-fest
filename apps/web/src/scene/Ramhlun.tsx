@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BENCHES, PLOTS, RN, RN_ARCHES, RN_ENDS, RN_LAP, RN_RISE, RN_LANES, RN_POLES, RN_RAILS, RN_ROAD, RN_SCOOTERS, RN_SPOTS, RN_STEP, RN_STORES, RN_TAXIS, STALL_HALF, type StallInfo,
-  before, hill, inArena, isStore, lapsTo, paiseFor, plotName, rupees, stallFee, PILE,
+  before, hill, inArena, isStore, lapsTo, paiseFor, plotName, rupees, stallFee, PILE, FLOOR, floorFar,
 } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -1099,6 +1099,7 @@ export function ramhlunOffers(offer: Offer, x: number, z: number, names: Map<num
     const f = before(s, STALL_HALF)
     offer(f.x, f.z, 3.6, `stall${n}`, names.get(n) ?? `Rent ${plotName(n).toLowerCase()}`, () => set({ modal: { k: 'stall', n } }), hill(s.x) + 3.2)
   })
+  { const s = get(); if (s.noVehicles && s.floor.some((t) => t.id !== s.myId) && !s.floor.some((t) => t.id === s.myId) && floorFar(x, z) < 6) offer(FLOOR.x, FLOOR.z, FLOOR.w / 2 + 6, 'floor', 'Give coins to a dancer', () => set({ modal: { k: 'floor' } }), hill(FLOOR.x) + 2.4) }
   if (get().noVehicles) offer(PILE.x, PILE.z, PILE.reach, 'pile', 'Dig through the clothes', openPile, PILE_Y + 1.7)
   BENCHES.forEach((b, i) => { if (b.rn) offer(b.x, b.z, 2, `bench${i}`, b.x === S.moon.moon ? 'Sit on the moon' : 'Sit down', () => sitBench(i)) })
 }

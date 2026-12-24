@@ -1,4 +1,4 @@
-import { Anim, type AvatarLook, type ItemId, PILE, PhoneBit, RN, RN_LAP, RN_ROAD, RN_SPOTS, RN_STORES, STALL_HALF, collide, groundAt, hill, randomLook } from '@winter-fest/shared'
+import { Anim, FLOOR, type AvatarLook, type ItemId, PILE, PhoneBit, RN, RN_LAP, RN_ROAD, RN_SPOTS, RN_STORES, STALL_HALF, collide, groundAt, hill, randomLook } from '@winter-fest/shared'
 
 /**
  * The people who fill Ramhlun North while it is a No Vehicle Zone. They are not players: nobody hears of
@@ -16,10 +16,11 @@ export const OTB_SPACE = { x: -19.7, z: -36.3, w: 10.4, d: 4.2 }
 /** What some of the crowd stops for, and where they stand: this far to either side, and between these. Only players can dig in the pile. */
 const SIGHTS = [
   { ...OTB_SPACE, side: 6, z0: -43.4, z1: -39.6, skip: 0.35, ms: [14_000, 26_000], acts: [[0.3, Anim.cheer], [0.55, Anim.dance], [0.65, Anim.wave]] },
+  { ...FLOOR, side: 5, z0: -42.6, z1: -39.8, skip: 0.45, ms: [9000, 16_000], acts: [[0.25, Anim.cheer], [0.5, Anim.dance], [0.6, Anim.bounce]] },
   { ...PILE, side: 4, z0: -42.6, z1: -40.6, skip: 0.7, ms: [5000, 9000], acts: [[0.08, Anim.cheer]] },
 ] as const
 /** Nobody of the crowd comes in here. */
-const SPACES = [OTB_SPACE, PILE]
+const SPACES = [OTB_SPACE, PILE, FLOOR]
 /** The strip of road that is free from one end to the other: past the parked cars, OTB and the pile. */
 const MID = -40
 const OPEN = 1.05

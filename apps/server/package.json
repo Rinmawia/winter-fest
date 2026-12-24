@@ -14,6 +14,7 @@
     "test:topups": "node --experimental-strip-types --no-warnings scripts/topup-test.ts",
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",
     "test:pile": "node --experimental-strip-types --no-warnings scripts/pile-test.ts",
+    "test:floor": "node --experimental-strip-types --no-warnings scripts/floor-test.ts",
     "test:jobs": "node --experimental-strip-types --no-warnings scripts/jobs-test.ts",
     "test:dm": "node --experimental-strip-types --no-warnings scripts/dm-test.ts",
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",

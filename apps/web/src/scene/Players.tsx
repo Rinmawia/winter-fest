@@ -14,6 +14,7 @@ import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundPile } from '../lib/pile.ts'
+import { stepFloor } from '../lib/floor.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
@@ -247,6 +248,7 @@ function stepMe(dt: number) {
   const wantZ = me.pos.z
   collide(me.pos, PLAYER_R, true)
   roundPile(me.pos)
+  stepFloor(moving)
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
   // Rising slower while jump is held, so a tap is a hop and a press is a jump; falling is quick

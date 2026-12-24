@@ -25,6 +25,7 @@ import { ApiStand } from './Api.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { PileGame } from './Pile.tsx'
+import { FloorGiftFor, FloorGifts } from './Floor.tsx'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 
 const close = () => set({ modal: null })
@@ -62,6 +63,7 @@ export function Modals() {
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'jobs': return <Sheet title="Hnaruak"><Hnaruak /></Sheet>
+    case 'floor': return <Sheet title="Dance floor"><FloorGifts /></Sheet>
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>
     case 'cafe': return <Sheet title="Thingpui Dawr"><CafeMenu /></Sheet>
     case 'api': return <Sheet title="Api Sipisial Ice Cream"><ApiStand /></Sheet>
@@ -125,6 +127,7 @@ function PlayerMenu({ id }: { id: string }) {
   }
   return (
     <Sheet title={p.name}>
+      <FloorGiftFor id={id} name={p.name} />
       <div className="menu">
         <button className="btn" onClick={() => follow(id)}>Follow</button>
         <button className="btn" onClick={() => set({ modal: { k: 'outfit', id } })}>View outfit</button>
