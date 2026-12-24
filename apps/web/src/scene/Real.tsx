@@ -19,7 +19,7 @@ export const real = () => GFX[get().quality].real
 const WET: [Rect, number][] = [
   ...STREETS.map((r): [Rect, number] => [r, 1]),
   [{ x0: -1e4, x1: 1e4, z0: RN_ROAD.z - RN_ROAD.half - RN_ROAD.walk, z1: RN_ROAD.z + RN_ROAD.half + RN_ROAD.walk }, 1],
-  [PIT, 0.55],
+  [PIT, 0.25],
 ]
 const VERT = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 const quadMat = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) =>
@@ -95,12 +95,12 @@ function build() {
       }
       if (shine > 0.) {
         // Puddles between rougher ground
-        float pool = smoothstep(.32, .68, noise(w.xz * .55) * .7 + noise(w.xz * 2.3) * .3);
+        float pool = smoothstep(.45, .8, noise(w.xz * .55) * .7 + noise(w.xz * 2.3) * .3);
         vec3 tilt = vec3(noise(w.xz * 9.) - .5, 0., noise(w.xz * 9. + 40.) - .5) * mix(.034, .005, pool);
         vec3 up = normalize((vec4(normalize(vec3(0., 1., 0.) + tilt), 0.) * toWorld).xyz);
         vec3 eye = normalize(p), dir = reflect(eye, up);
         float edge = pow(1. - max(0., dot(-eye, up)), 4.);
-        float k = shine * mix(.35, 1., pool) * (.13 + .72 * edge) * (1. - smoothstep(45., 85., gone));
+        float k = shine * mix(.15, 1., pool) * (.05 + .42 * edge) * (1. - smoothstep(45., 85., gone));
         vec3 col = sky;
         float t = .12 + gone * .006, step = .1 + gone * .012, last = t;
         t += step * dice;
@@ -127,14 +127,14 @@ function build() {
           last = t; t += step; step *= 1.13;
         }
         gl_FragColor.rgb = min(col, vec3(4.)) * k;
-        open *= 1. - .3 * shine * pool;
+        open *= 1. - .22 * shine * pool;
       }
       gl_FragColor.a = open;
     }`)
 
   const brightMat = quadMat({ tWorld: seen.tWorld }, `${LINEAR}
     uniform sampler2D tWorld;
-    void main() { vec4 s = texture2D(tWorld, at); vec3 c = min(linear(s.rgb), vec3(3.)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.55, 1.1, l), 1.); }`)
+    void main() { vec4 s = texture2D(tWorld, at); vec3 c = min(linear(s.rgb), vec3(3.)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.7, 1.15, l), 1.); }`)
   const tap = { tex: { value: null as THREE.Texture | null }, px: { value: new THREE.Vector2() } }
   const downMat = quadMat(tap, `uniform sampler2D tex; uniform vec2 px;
     void main() { gl_FragColor = (texture2D(tex, at) * 4. + texture2D(tex, at + px) + texture2D(tex, at - px) + texture2D(tex, at + vec2(px.x, -px.y)) + texture2D(tex, at + vec2(-px.x, px.y))) / 8.; }`)
@@ -159,7 +159,7 @@ function build() {
       l /= sum;
       // What shines by itself stays bright in a corner
       c = c * mix(l.a, 1., smoothstep(.45, .95, max(c.r, max(c.g, c.b)))) + l.rgb;
-      c += texture2D(tGlow, at).rgb * .035;
+      c += texture2D(tGlow, at).rgb * .014;
       vec3 f = c * 1.02;
       f = clamp(f * (2.51 * f + .03) / (f * (2.43 * f + .59) + .14), 0., 1.);
       c = mix(min(c, 1.), f, .7);
