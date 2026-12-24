@@ -353,19 +353,33 @@ export function littleGoods(category: string | undefined, c: string, i: number):
   const cat = categoryOf(category)
   return cat && LOOKS[cat.kit].top(c, i)
 }
-/** Counter spots either side of the owner, and the two back corners of the floor. */
-const TOPS = [-0.95, 0.95]
+/**
+ * Where goods go: two sets either side of the owner, more along the counter where no product photo stands, two big
+ * pieces on plinths in the front corners inside, two more along the side walls where no photo hangs, and a low table
+ * each side out in front. `counter` and `wall` are how many photos ProductDisplay put there, filled in its order.
+ */
+const TOPS = [-0.8, 0.8]
+const COUNTER_SPOTS = [-2.9, -1.75, 1.75, 2.9]
 const FLOORS = [-(H - 0.95), H - 0.95]
 const PLINTH = 0.6
-export function Goods({ category, c }: { category?: string; c: string }) {
+const Plinth = ({ x, z, ry, h = PLINTH, k = 1, children }: { x: number; z: number; ry: number; h?: number; k?: number; children: ReactNode }) => (
+  <group position={[x, 0.12, z]} rotation-y={ry}><Box s={[1.4 * k, h, 1.0 * k]} at={[0, h / 2, 0]} c="#5a4636" /><group position={[0, h, 0]} scale={k}>{children}</group></group>
+)
+export function Goods({ category, c, counter = 0, wall = 0, front = true }: { category?: string; c: string; counter?: number; wall?: number; /** Off while the footpath tables of the No Vehicle Zone stand there. */ front?: boolean }) {
   const cat = categoryOf(category)
   if (!cat) return null
   const look = LOOKS[cat.kit]
+  const tops = [...TOPS, ...COUNTER_SPOTS.slice(counter)]
+  // Wall photos go left back, left front, right back, right front
+  const sides = [wall < 1 && -1, wall < 3 && 1].filter((v): v is number => v !== false)
   return (
-    <Bake k={`goods-${cat.kit}-${c}`}>
-      {TOPS.map((x, i) => <group key={`t${i}`} position={[x, 1.19, H - 0.55]}>{look.top(c, i)}</group>)}
+    <Bake k={`goods-${cat.kit}-${c}-${counter}-${wall}-${front}`}>
+      {tops.map((x, i) => <group key={`t${i}`} position={[x, 1.19, H - 0.55]} rotation-y={(i % 3 - 1) * 0.2}>{look.top(c, i % 2)}</group>)}
       {/* On plinths, so they show over the counter */}
-      {FLOORS.map((x, i) => <group key={`f${i}`} position={[x, 0.12, 0.5]} rotation-y={i ? -0.35 : 0.35}><Box s={[1.4, PLINTH, 1.0]} at={[0, PLINTH / 2, 0]} c="#5a4636" /><group position={[0, PLINTH, 0]}>{look.floor(c, i)}</group></group>)}
+      {FLOORS.map((x, i) => <Plinth key={`f${i}`} x={x} z={0.5} ry={i ? -0.35 : 0.35}>{look.floor(c, i)}</Plinth>)}
+      {sides.map((sx) => <Plinth key={`s${sx}`} x={sx * (H - 0.8)} z={-2.0} ry={-sx * 1.1} h={0.45} k={0.85}>{look.floor(c, sx > 0 ? 0 : 1)}</Plinth>)}
+      {/* Out in front, to draw people in */}
+      {front && [-1, 1].map((sx) => <group key={`o${sx}`} position={[sx * 2.5, 0.12, H + 0.55]}><Table w={0.9} d={0.5} h={0.62} c="#5a4636" /><group position={[0, 0.62, 0]} scale={1.15}>{look.top(c, sx > 0 ? 1 : 0)}</group></group>)}
     </Bake>
   )
 }

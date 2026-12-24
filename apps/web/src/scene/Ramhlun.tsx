@@ -994,7 +994,7 @@ function Shops({ booked: all, part }: { booked: StallInfo[]; part: number }) {
         const mine = b.test ? [] : decor[b.n] ?? []
         return (
           <group key={b.n} position={[s.x, hill(s.x), s.z]} rotation-y={s.ry}>
-            <ProductDisplay s={b} />
+            <ProductDisplay s={b} front={!out} />
             {out && <Footpath s={b} />}
             <Keeper n={b.n} at={out ? OUTSIDE : undefined} />
             {mine.length > 0 && <Decor items={mine} c={b.color} store out={out} />}

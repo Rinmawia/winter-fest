@@ -448,15 +448,15 @@ function CounterFrame({ url, x }: { url: string; x: number }) {
  * A stall's own product photos: framed on the side walls and standing on the counter. The first
  * four go on the walls; the counter shows the next ones, or the same ones again when there are few.
  */
-export function ProductDisplay({ s }: { s: StallInfo }) {
+export function ProductDisplay({ s, front = true }: { s: StallInfo; front?: boolean }) {
   const pics = s.products.map((p) => p.img).filter((u): u is string => !!u)
   if (s.test) return null
-  if (!pics.length) return <Goods category={s.category} c={s.color} />
+  if (!pics.length) return <Goods category={s.category} c={s.color} front={front} />
   const wall = pics.slice(0, WALL_SPOTS.length)
   const rest = pics.length > WALL_SPOTS.length ? pics.slice(WALL_SPOTS.length) : pics
   return (
     <group>
-      <Goods category={s.category} c={s.color} />
+      <Goods category={s.category} c={s.color} counter={Math.min(rest.length, COUNTER_SPOTS.length)} wall={wall.length} front={front} />
       {wall.map((u, i) => <WallFrame key={`w${i}`} url={u} at={WALL_SPOTS[i]} color={s.color} />)}
       {COUNTER_SPOTS.slice(0, rest.length).map((x, i) => <CounterFrame key={`c${i}`} url={rest[i]} x={x} />)}
     </group>
