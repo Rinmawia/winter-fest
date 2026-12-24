@@ -1401,10 +1401,11 @@ function tidy() {
   }
 }
 /** One piece by itself, or on a bare head, for the tiles in the editor and the shop. */
-export function alone(slot: Slot, id: string, look: AvatarLook): Record<Limb, THREE.BufferGeometry | null> {
+/** `flat` leaves out the head under a hat or glasses. */
+export function alone(slot: Slot, id: string, look: AvatarLook, flat = false): Record<Limb, THREE.BufferGeometry | null> {
   const f = fit({ ...look, hat: slot === 'hat' ? (id as never) : 'none', outer: 'none' })
-  if (['face', 'brows', 'eyes', 'lips', 'hair', 'beard', 'hat', 'glasses', 'ears'].includes(slot)) headOf(f)
-  if (slot !== 'hair' && ['hat', 'glasses', 'ears', 'beard'].includes(slot)) HAIR.buzz(f, look.colors.hair!)
+  if (!flat && ['face', 'brows', 'eyes', 'lips', 'hair', 'beard', 'hat', 'glasses', 'ears'].includes(slot)) headOf(f)
+  if (!flat && slot !== 'hair' && ['hat', 'glasses', 'ears', 'beard'].includes(slot)) HAIR.buzz(f, look.colors.hair!)
   pressed = false
   PIECES[slot]?.[id]?.(f, look.colors[slot] ?? '#ffffff')
   return meshes(f.p)

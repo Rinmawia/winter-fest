@@ -1,4 +1,4 @@
-import { Anim, type AvatarLook, type ItemId, PhoneBit, RN, RN_LAP, RN_ROAD, RN_SPOTS, RN_STORES, STALL_HALF, collide, groundAt, hill, randomLook } from '@winter-fest/shared'
+import { Anim, type AvatarLook, type ItemId, PILE, PhoneBit, RN, RN_LAP, RN_ROAD, RN_SPOTS, RN_STORES, STALL_HALF, collide, groundAt, hill, randomLook } from '@winter-fest/shared'
 
 /**
  * The people who fill Ramhlun North while it is a No Vehicle Zone. They are not players: nobody hears of
@@ -13,9 +13,14 @@ const SOUTH = RN_ROAD.z + RN_ROAD.half + RN_ROAD.walk
  * there are no stores. They face north. Nobody of the crowd walks through it, and many stop before it.
  */
 export const OTB_SPACE = { x: -19.7, z: -36.3, w: 10.4, d: 4.2 }
-/** Where the crowd stands to watch them: this far to either side, and between these. */
-const WATCH = { side: 6, z0: -43.4, z1: -39.6 }
-/** The strip of road that is free from one end to the other: past the parked cars and past OTB. */
+/** What some of the crowd stops for, and where they stand: this far to either side, and between these. Only players can dig in the pile. */
+const SIGHTS = [
+  { ...OTB_SPACE, side: 6, z0: -43.4, z1: -39.6, skip: 0.35, ms: [14_000, 26_000], acts: [[0.3, Anim.cheer], [0.55, Anim.dance], [0.65, Anim.wave]] },
+  { ...PILE, side: 4, z0: -42.6, z1: -40.6, skip: 0.7, ms: [5000, 9000], acts: [[0.08, Anim.cheer]] },
+] as const
+/** Nobody of the crowd comes in here. */
+const SPACES = [OTB_SPACE, PILE]
+/** The strip of road that is free from one end to the other: past the parked cars, OTB and the pile. */
 const MID = -40
 const OPEN = 1.05
 /** How far out of a store the owner's stands reach. */
@@ -59,8 +64,8 @@ function clear(x: number, z: number): boolean {
       const p = { x: px, y: hill(px), z: pz }
       collide(p, 0.45)
       const stand = RN_STORES.some((s) => Math.abs(px - s.x) < s.w / 2 && Math.abs(pz - s.z) < STALL_HALF + STANDS + 0.3)
-      const band = Math.abs(px - OTB_SPACE.x) < OTB_SPACE.w / 2 + 0.3 && Math.abs(pz - OTB_SPACE.z) < OTB_SPACE.d / 2 + 0.3
-      free[r * COLS + c] = !stand && !band && Math.hypot(p.x - px, p.z - pz) < 0.01 && groundAt(px, pz, p.y) - p.y < 0.05 && pz > NORTH + 0.7 && pz < SOUTH - 0.7 ? 1 : 0
+      const kept = SPACES.some((s) => Math.abs(px - s.x) < s.w / 2 + 0.3 && Math.abs(pz - s.z) < s.d / 2 + 0.3)
+      free[r * COLS + c] = !stand && !kept && Math.hypot(p.x - px, p.z - pz) < 0.01 && groundAt(px, pz, p.y) - p.y < 0.05 && pz > NORTH + 0.7 && pz < SOUTH - 0.7 ? 1 : 0
     }
   }
   const r = Math.floor((z - NORTH) / CELL)
@@ -89,18 +94,18 @@ function plan(r: () => number, wide: number): Group {
     x = tx
     z = tz
   }
-  let watched = r() < 0.35
+  const seen = SIGHTS.map((s) => r() < s.skip)
   while ((end.x - x) * dir > 26) {
-    const off = lapped(x) - OTB_SPACE.x
-    if (!watched && Math.abs(off) < 17) {
-      // Most people stop for OTB
-      const tx = x - off + (r() * 2 - 1) * WATCH.side
-      const tz = WATCH.z0 + r() * (WATCH.z1 - WATCH.z0)
+    const i = SIGHTS.findIndex((s, k) => !seen[k] && Math.abs(lapped(x) - s.x) < 17)
+    if (i >= 0) {
+      const s = SIGHTS[i]
+      const tx = x - lapped(x) + s.x + (r() * 2 - 1) * s.side
+      const tz = s.z0 + r() * (s.z1 - s.z0)
       if (lineClear(x, z, tx, tz, wide)) {
-        watched = true
+        seen[i] = true
         walk(tx, tz)
         const k = r()
-        legs.push({ ms: 14_000 + r() * 26_000, x0: x, z0: z, x1: x, z1: z, ry: Math.atan2(OTB_SPACE.x - lapped(x), OTB_SPACE.z - z), act: k < 0.3 ? Anim.cheer : k < 0.55 ? Anim.dance : k < 0.65 ? Anim.wave : Anim.idle })
+        legs.push({ ms: s.ms[0] + r() * s.ms[1], x0: x, z0: z, x1: x, z1: z, ry: Math.atan2(s.x - lapped(x), s.z - z), act: s.acts.find(([p]) => k < p)?.[1] ?? Anim.idle })
         continue
       }
     }

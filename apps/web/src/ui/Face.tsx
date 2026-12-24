@@ -20,8 +20,8 @@ export function Figure({ look }: { look: AvatarLook }) {
   return <canvas ref={ref} className="figure" aria-hidden="true" />
 }
 /** A piece from the wardrobe, as a picture. */
-export function Piece({ slot, id, look }: { slot: Slot; id: string; look: AvatarLook }) {
+export function Piece({ slot, id, look, flat }: { slot: Slot; id: string; look: AvatarLook; flat?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => { drawPiece(ref.current!, slot, id, look) }, [slot, id, look])
+  useEffect(() => { drawPiece(ref.current!, slot, id, look, flat) }, [slot, id, look, flat])
   return <canvas ref={ref} className="piece" aria-hidden="true" />
 }

@@ -119,11 +119,12 @@ function ask(key: string, to: HTMLCanvasElement, make: () => void) {
 
 const ON_HEAD: Slot[] = ['face', 'brows', 'eyes', 'lips', 'hair', 'beard', 'hat', 'glasses', 'ears']
 /** One piece in its color, on a bare head where it needs one. */
-export function drawPiece(to: HTMLCanvasElement, slot: Slot, id: string, look: AvatarLook) {
-  const head = ON_HEAD.includes(slot)
+/** `flat` leaves out the head that hats and glasses are shown on. */
+export function drawPiece(to: HTMLCanvasElement, slot: Slot, id: string, look: AvatarLook, flat = false) {
+  const head = !flat && ON_HEAD.includes(slot)
   const key = [slot, id, look.colors[slot], look.wide, look.head, ...(head ? [look.skin, look.eyes, look.brows, look.lips, look.colors.eyes, look.colors.lips, look.colors.hair] : [])].join()
   ask(key, to, () => {
-    const geo = alone(slot, id, look)
+    const geo = alone(slot, id, look, flat)
     // One hand, up close: a pair would be two specks far apart
     if (slot === 'hands') { geo.armR?.dispose(); geo.armR = null }
     shoot(geo, head ? { ...look, [slot]: id } : null, VIEW[slot] ?? null, slot === 'ears' ? 0.9 : slot === 'back' || slot === 'bag' ? Math.PI - 0.4 : slot === 'hands' ? 0.9 : VIEW[slot] ? 0 : 0.35)

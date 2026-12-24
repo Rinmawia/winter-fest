@@ -15,6 +15,7 @@ import type { MusicState } from './music.ts'
 import type { Dish, JobKind, JobOffer, JobPoint, MyJob, RiderCard, RideTo, ToRate } from './jobs.ts'
 import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
+import type { PileThing } from './pile.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -112,7 +113,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 15
+export const PROTOCOL = 16
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -142,6 +143,9 @@ export type ClientMsg =
   | { t: 'daily' }
   /** A toy, or a piece to wear as slot.piece. */
   | { t: 'unlock'; item: string }
+  /** Digging in the secondhand pile, and buying something found in it for the price the server set. See pile.ts. */
+  | { t: 'pile' }
+  | { t: 'pileBuy'; item: string }
   | { t: 'topup'; pack: PackId }
   | { t: 'look'; name: string; look: AvatarLook }
   /** A short status line shown under the name tag. */
@@ -333,6 +337,8 @@ export type ServerMsg =
   | { t: 'otb'; paused: boolean }
   /** The No Vehicle Zone in Ramhlun North was turned on or off. */
   | { t: 'noVehicles'; on: boolean }
+  /** What is in your secondhand pile, the top one first, when it was made, and when there is a fresh one. */
+  | { t: 'pile'; things: PileThing[]; at: number; next: number }
   /** The music requests: what plays now and what waits. */
   | ({ t: 'music' } & MusicState)
   | { t: 'stage'; stage: Stage }

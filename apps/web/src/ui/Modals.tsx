@@ -24,6 +24,7 @@ import { OutfitView } from './Outfit.tsx'
 import { ApiStand } from './Api.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { CafeMenu } from './Cafe.tsx'
+import { PileGame } from './Pile.tsx'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 
 const close = () => set({ modal: null })
@@ -61,6 +62,7 @@ export function Modals() {
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'jobs': return <Sheet title="Hnaruak"><Hnaruak /></Sheet>
+    case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>
     case 'cafe': return <Sheet title="Thingpui Dawr"><CafeMenu /></Sheet>
     case 'api': return <Sheet title="Api Sipisial Ice Cream"><ApiStand /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>

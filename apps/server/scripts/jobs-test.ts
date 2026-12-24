@@ -252,6 +252,9 @@ await c.wait('link', undefined, 9000)
 r2.move([PLACES.stage.x, 0, PLACES.stage.z, 0, 0])
 c.move([PLACES.stage.x, 0, PLACES.stage.z, 0, 0])
 await c.wait('jobDone', undefined, 9000)
+// Too far away to pick them up before it is called off
+r2.move([-40, 0, 0, 0, 0])
+await wait(700)
 const into = await zoneJob({ t: 'jobAsk', kind: 'ride', to: `plot:${plot}` })
 assert.deepEqual(into.to, gateFor(shop, true))
 // Switched off and on again in the middle of a trip, it still ends at the entrance

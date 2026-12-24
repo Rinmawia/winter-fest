@@ -27,13 +27,20 @@ export function buy(pack: PackId) {
 }
 /** A toy, or a piece to wear as slot.piece. */
 export function unlock(key: string) {
+  if (canPay(priceOf(key) ?? 0)) send({ t: 'unlock', item: key })
+}
+/** Something found in the secondhand pile. The server knows its price. */
+export function buyFind(key: string, price: number) {
+  if (canPay(price)) send({ t: 'pileBuy', item: key })
+}
+/** Says how many coins are missing, and opens where to get them. */
+function canPay(price: number): boolean {
   const { conn, account, coins, shop } = get()
-  if (conn !== 'online') return toast('Go into the fest first, then buy it.')
-  if (coins < (priceOf(key) ?? 0)) {
-    toast(`You need ${(priceOf(key)! - coins).toLocaleString('en-IN')} more coins for that.`)
-    return set({ modal: account || shop === 'demo' ? { k: 'coins' } : { k: 'account', why: 'Sign up and 100 coins are yours right away.' } })
-  }
-  send({ t: 'unlock', item: key })
+  if (conn !== 'online') { toast('Go into the fest first, then buy it.'); return false }
+  if (coins >= price) return true
+  toast(`You need ${(price - coins).toLocaleString('en-IN')} more coins for that.`)
+  set({ modal: account || shop === 'demo' ? { k: 'coins' } : { k: 'account', why: 'Sign up and 100 coins are yours right away.' } })
+  return false
 }
 /** Several at once. The server takes a few purchases together, then one every two seconds. */
 export function unlockAll(keys: string[]) {

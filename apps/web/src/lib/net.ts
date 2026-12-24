@@ -503,6 +503,9 @@ function handle(m: ServerMsg) {
     case 'noVehicles':
       gotZone(m.on)
       return
+    case 'pile':
+      set({ pile: { things: m.things, at: m.at, next: m.next } })
+      return
     case 'shows':
       set({ shows: m.shows })
       return

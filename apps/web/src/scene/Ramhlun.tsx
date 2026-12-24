@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BENCHES, PLOTS, RN, RN_ARCHES, RN_ENDS, RN_LAP, RN_RISE, RN_LANES, RN_POLES, RN_RAILS, RN_ROAD, RN_SCOOTERS, RN_SPOTS, RN_STEP, RN_STORES, RN_TAXIS, STALL_HALF, type StallInfo,
-  before, hill, inArena, isStore, lapsTo, paiseFor, plotName, rupees, stallFee,
+  before, hill, inArena, isStore, lapsTo, paiseFor, plotName, rupees, stallFee, PILE,
 } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useBiz } from '../lib/biz.ts'
 import { seat, sitBench } from '../lib/fun.ts'
-import { set, useStore } from '../lib/store.ts'
+import { PILE_Y, openPile } from '../lib/pile.ts'
+import { get, set, useStore } from '../lib/store.ts'
 import { STREET_END, lapped, show, useLook } from './Areas.tsx'
 import { Decor, ProductDisplay, drawLogo, loadLogo, shade } from './BizScene.tsx'
 import { Footpath, OUTSIDE } from './Kawnchei.tsx'
@@ -1098,5 +1099,6 @@ export function ramhlunOffers(offer: Offer, x: number, z: number, names: Map<num
     const f = before(s, STALL_HALF)
     offer(f.x, f.z, 3.6, `stall${n}`, names.get(n) ?? `Rent ${plotName(n).toLowerCase()}`, () => set({ modal: { k: 'stall', n } }), hill(s.x) + 3.2)
   })
+  if (get().noVehicles) offer(PILE.x, PILE.z, PILE.reach, 'pile', 'Dig through the clothes', openPile, PILE_Y + 1.7)
   BENCHES.forEach((b, i) => { if (b.rn) offer(b.x, b.z, 2, `bench${i}`, b.x === S.moon.moon ? 'Sit on the moon' : 'Sit down', () => sitBench(i)) })
 }

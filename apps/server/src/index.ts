@@ -2,7 +2,7 @@ import { type Connection, Server, type WSMessage, getServerByName, routePartykit
 import {
   Anim, CAFE, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, type Wish,
-  type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable,
+  type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
@@ -90,7 +90,7 @@ export interface Player extends PlayerInfo {
 const LIMITS = {
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -239,6 +239,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE INDEX IF NOT EXISTS topups_uid ON topups (uid)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS contacts (uid TEXT NOT NULL, tag TEXT NOT NULL, name TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, tag))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS outfits (uid TEXT NOT NULL, slot INTEGER NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, slot))`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS piles (uid TEXT PRIMARY KEY, things TEXT NOT NULL, at INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
     Biz.tables(sql)
     Jobs.tables(sql)
@@ -1000,6 +1001,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         for (const p of this.players.values()) if (p.uid === me.uid) this.sendTo(p.id, { t: 'owned', items: this.owned(me.uid) })
         return
       }
+      case 'pile':
+        return this.pile(me)
+      case 'pileBuy':
+        return this.pileBuy(me, String(m.item))
       case 'contact': {
         const tag = String(m.tag)
         if (!/^[0-9a-f]{12}$/.test(tag) || tag === me.tag) return
@@ -2151,6 +2156,31 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   wall = (): WallPhoto[] => this.sql<WallPhoto & Record<string, number | string>>`SELECT id, name, ts FROM wall WHERE ts > ${Date.now() - WALL_TTL_MS} ORDER BY id DESC LIMIT ${WALL_MAX}`.map((w) => ({ id: w.id, name: w.name, ts: w.ts }))
   spinAt = (uid: string) => (this.sql<{ at: number }>`SELECT at FROM spins WHERE uid = ${uid}`[0]?.at ?? 0) + SPIN_MS
   /** The free wheel. The prize is picked here, never in the browser. */
+  pileOf(uid: string) {
+    const row = this.sql<{ things: string; at: number }>`SELECT things, at FROM piles WHERE uid = ${uid}`[0]
+    return row && Date.now() < row.at + PILE.everyMs ? { things: JSON.parse(row.things) as PileThing[], at: row.at } : null
+  }
+  /** Digging in the secondhand pile. The same pile until its time is up, so coming back does not bring other finds. */
+  pile(me: Player) {
+    if (!this.jobs.zone) return this.sendTo(me.id, { t: 'notice', text: 'The secondhand sale is over for now.' })
+    if (pileFar(me.p[0], me.p[2]) > PILE.reach + 4) return this.sendTo(me.id, { t: 'notice', text: 'Walk up to the secondhand pile first.' })
+    let mine = this.pileOf(me.uid)
+    if (!mine) {
+      mine = { things: dealPile(this.owned(me.uid)), at: Date.now() }
+      this.sql`INSERT INTO piles (uid, things, at) VALUES (${me.uid}, ${JSON.stringify(mine.things)}, ${mine.at}) ON CONFLICT (uid) DO UPDATE SET things = excluded.things, at = excluded.at`
+    }
+    return this.sendTo(me.id, { t: 'pile', ...mine, next: mine.at + PILE.everyMs })
+  }
+  pileBuy(me: Player, key: string) {
+    const mine = this.pileOf(me.uid)
+    const price = mine?.things.find((x) => x.key === key)?.price
+    if (!mine || !price) return this.sendTo(me.id, { t: 'notice', text: 'That one is gone. Dig through the fresh pile.' })
+    if (this.owned(me.uid).includes(key)) return
+    if (this.coins(me.uid) < price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
+    // Paid first: each find is sold once, also when it was given away since
+    if (!this.book(me.uid, -price, 'item', `${me.uid}:${key}:pile${mine.at}`)) return this.sendTo(me.id, { t: 'notice', text: 'You already bought that one.' })
+    this.give(me.uid, key)
+  }
   spin(me: Player) {
     if (!me.account) return this.sendTo(me.id, { t: 'notice', text: 'Sign in to spin the wheel.' })
     const now = Date.now()
