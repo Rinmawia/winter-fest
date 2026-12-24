@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { floorMusic } from '../lib/audio.ts'
 import { bursts, floorSound } from '../lib/floor.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
-import { get, useStore } from '../lib/store.ts'
+import { get } from '../lib/store.ts'
 import { Bake, Ball, Box, Cyl, fitText, makeCanvas } from './prims.tsx'
 
 /** The lit dance floor in Ramhlun North. Its tiles change on the beat, by the server's clock, so everybody sees the same. */
@@ -22,10 +22,8 @@ const EACH = 12
 const FLY_MS = 1500
 
 export function DanceFloor() {
-  const quality = useStore((s) => s.quality)
   const root = useRef<THREE.Group>(null!)
   const ball = useRef<THREE.Mesh>(null!)
-  const beams = useRef<THREE.InstancedMesh>(null!)
   const bits = useRef<THREE.InstancedMesh>(null!)
   const beat = useRef(-1)
   const tiles = useMemo(() => {
@@ -60,9 +58,7 @@ export function DanceFloor() {
     c.tex.needsUpdate = true
     return c.tex
   }, [])
-  // Narrow at the top, open at both ends, with its tip at the lamp
-  const cone = useMemo(() => new THREE.CylinderGeometry(0.12, 0.75, 3.3, 14, 1, true).translate(0, 1.65, 0), [])
-  useEffect(() => () => { tiles.dispose(); mirrors.dispose(); sign.dispose(); cone.dispose(); floorSound.on = false; floorMusic(false, floorSound.pos, me.pos, 0) }, [tiles, mirrors, sign, cone])
+  useEffect(() => () => { tiles.dispose(); mirrors.dispose(); sign.dispose(); floorSound.on = false; floorMusic(false, floorSound.pos, me.pos, 0) }, [tiles, mirrors, sign])
   const tmp = useMemo(() => ({ o: new THREE.Object3D(), c: new THREE.Color() }), [])
 
   useFrame(({ camera }, dt) => {
@@ -95,21 +91,6 @@ export function DanceFloor() {
       tiles.needsUpdate = true
     }
     const { o, c } = tmp
-    let n = 0
-    for (const t of floor) {
-      const p = (t.id === myId ? me : ents.get(t.id))?.pos
-      if (!p || n >= FLOOR.most) continue
-      o.position.set(p.x - g.position.x, 0.05, p.z - g.position.z)
-      o.rotation.set(0, 0, 0)
-      o.scale.setScalar(1)
-      o.updateMatrix()
-      beams.current.setMatrixAt(n, o.matrix)
-      beams.current.setColorAt(n++, HUES[(n + b) % HUES.length])
-    }
-    beams.current.count = n
-    beams.current.instanceMatrix.needsUpdate = true
-    if (beams.current.instanceColor) beams.current.instanceColor.needsUpdate = true
-
     let k = 0
     const clock = performance.now()
     for (const u of bursts) {
@@ -159,9 +140,6 @@ export function DanceFloor() {
       </Bake>
       <mesh position={[0, 4.12, d / 2 + 0.02]} rotation-y={Math.PI}><planeGeometry args={[3.76, 0.76]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
       <mesh ref={ball} position={[0, 3.0, 0]}><sphereGeometry args={[0.36, 18, 12]} /><meshBasicMaterial map={mirrors} /></mesh>
-      <instancedMesh ref={beams} args={[cone, undefined, FLOOR.most]} frustumCulled={false} raycast={() => null}>
-        <meshBasicMaterial transparent opacity={quality === 'low' ? 0.12 : 0.17} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} forceSinglePass />
-      </instancedMesh>
       <instancedMesh ref={bits} args={[undefined, undefined, BITS]} frustumCulled={false} raycast={() => null}>
         <cylinderGeometry args={[0.06, 0.06, 0.02, 10]} /><meshBasicMaterial />
       </instancedMesh>

@@ -7,7 +7,7 @@ import { RN_LAP } from './ramhlun.ts'
  * around it can give them coins. The server keeps the turns and moves the coins.
  */
 export const FLOOR = {
-  x: -61, z: -36.2, w: 7.6, d: 4,
+  x: -58, z: -36.2, w: 7.6, d: 4,
   turnMs: 30_000,
   /** The break before the same player can go on again. */
   restMs: 10_000,
