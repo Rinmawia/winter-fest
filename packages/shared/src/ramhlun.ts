@@ -159,3 +159,9 @@ export const RN_DISCS: Disc[] = [
   { x: S.tree.x, z: S.tree.z, r: 0.9, top: 7 }, { x: S.cone.x, z: S.cone.z, r: 0.7, top: 5 }, { x: S.xmas.x, z: S.xmas.z, r: 1.7, top: 7 },
   ...RN_SCOOTERS.map((s) => ({ x: s.x, z: s.z, r: 0.4, top: 1.1 })),
 ]
+
+/**
+ * Thingpui Dawr's grill (Rin, 2026-12-24): a hawker's cart on the north pavement, where two stores meet right
+ * across from the main lane, facing the road. It sells the whole Thingpui Dawr menu, like the cafe's counter.
+ */
+export const RN_GRILL = { x: -44.2, z: -44.6, ry: 0 }

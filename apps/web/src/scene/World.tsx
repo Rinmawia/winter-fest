@@ -1,3 +1,5 @@
+import { Grill } from './Grill.tsx'
+import { Bonfires } from './Bonfire.tsx'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { memo, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -150,6 +152,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       </Fest>
       <Fest off>
         <Park />
+        <Bonfires />
         <Carnival />
         <Christmas />
         <Booths />
@@ -158,6 +161,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Ramhlun />
+      <Grill />
       {zone && <><Strollers /><StreetOtb /><SecondhandPile /><DanceFloor /><ZoneSigns /></>}
       <Arena />
       {gfx.lamps > 0 && <NearLamp />}

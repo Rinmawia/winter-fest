@@ -56,6 +56,12 @@ export const ITEMS = {
   rawt: { name: 'Rawt', use: 'Eat', hint: 'A pounded side dish with a kick.' },
   bawl: { name: 'Bawl', use: 'Eat', hint: 'A mixed side dish, made the Mizo way.' },
   chaw: { name: 'Chaw', use: 'Eat', hint: 'A bowl of steamed rice.' },
+  // Chicken and barbecue (Rin, 2026-12-24), also from the Thingpui Dawr grill in Ramhlun North
+  arsaKan: { name: 'Arsa kan', use: 'Eat', hint: 'Crispy fried chicken.' },
+  arPumHem: { name: 'Ar pum hem', use: 'Eat', hint: 'A whole chicken roasted golden. Share it round.' },
+  arKeBbq: { name: 'Ar ke BBQ', use: 'Eat', hint: 'A chicken leg grilled over charcoal.' },
+  arsaBbq: { name: 'Arsa BBQ', use: 'Eat', hint: 'Chicken on a stick, smoky off the grill.' },
+  tandoori: { name: 'Tandoori chicken', use: 'Eat', hint: 'Red-spiced chicken from the clay oven.' },
   // Sold by Api at the entrance only, see API in biz.ts
   apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
 } as const
@@ -200,6 +206,11 @@ export const STOCK = {
   rawt: { price: 5, fuse: 0, burn: 0, odds: 0 },
   bawl: { price: 5, fuse: 0, burn: 0, odds: 0 },
   chaw: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  arsaKan: { price: 25, fuse: 0, burn: 0, odds: 0 },
+  arPumHem: { price: 60, fuse: 0, burn: 0, odds: 0 },
+  arKeBbq: { price: 25, fuse: 0, burn: 0, odds: 0 },
+  arsaBbq: { price: 20, fuse: 0, burn: 0, odds: 0 },
+  tandoori: { price: 35, fuse: 0, burn: 0, odds: 0 },
   apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
 } as const
 export type StockItem = keyof typeof STOCK
@@ -213,7 +224,7 @@ export const PLANTED: StockItem[] = ['fountain', 'bomb']
  * drinking one uses it up, and one can be handed to a friend. `kind` is the dish it comes in, `c` the food
  * and `d` the dish, for the hand model and the icon.
  */
-export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone'
+export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone' | 'roast' | 'leg' | 'skewer'
 export const FOODS = {
   chhangban: { kind: 'leaf', c: '#f4efe0', d: '#4f8f3a' },
   thingpui: { kind: 'cup', c: '#b5703a', d: '#f4f2ec' },
@@ -233,6 +244,11 @@ export const FOODS = {
   rawt: { kind: 'bowl', c: '#c8321e', d: '#f4f2ec' },
   bawl: { kind: 'bowl', c: '#a5c45a', d: '#e8e0cc' },
   chaw: { kind: 'bowl', c: '#fbfaf5', d: '#2c6fa8' },
+  arsaKan: { kind: 'plate', c: '#c8862f', d: '#f4f2ec' },
+  arPumHem: { kind: 'roast', c: '#c9822e', d: '#f4f2ec' },
+  arKeBbq: { kind: 'leg', c: '#8a3f1a', d: '#f4efe0' },
+  arsaBbq: { kind: 'skewer', c: '#9c4a1f', d: '#d9b77a' },
+  tandoori: { kind: 'leg', c: '#c8401e', d: '#f4efe0' },
   apiIce: { kind: 'cone', c: '#fff3f6', d: '#8ed12f' },
 } as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
 export type FoodItem = keyof typeof FOODS

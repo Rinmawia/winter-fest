@@ -31,6 +31,12 @@ export const CLEARINGS = [
   { x: -74, z: 69.5, r: 11 },
   { x: -68.5, z: 7, r: 4 },
 ] as const
+/** Bonfires in the park (Rin, 2026-12-24): in the bench clearing, the small one near the hedge, and beside the zip tower. */
+export const BONFIRES = [
+  { x: -90, z: 10 },
+  { x: -68.5, z: 7.4 },
+  { x: -78, z: 65.5 },
+] as const
 /** Walking paths, as lines through these points. */
 export const PATHS: XZ[][] = [
   [[-58, 56], [-64, 55], [-72, 50], [-78, 45]],

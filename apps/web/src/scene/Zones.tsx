@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  RN, RN_ROAD, isStore, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
+  RN, RN_GRILL, RN_ROAD, groundAt, isStore, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
   BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
@@ -1003,6 +1003,7 @@ export function Proximity() {
         const names = new Map(s.stalls.map((x) => [x.n, `Visit ${x.name}`]))
         STALLS.forEach((p, n) => { const f = before(p, STALL_HALF); offer(f.x, f.z, 4, `stall${n}`, names.get(n) ?? `Rent stall ${n + 1}`, open({ k: 'stall', n }), 3.2) })
         { const f = before(CAFE, BOOTH_TENT); offer(f.x, f.z, 4, 'cafe', 'Thingpui Dawr: Mizo food', open({ k: 'cafe' }), 3.2) }
+        offer(RN_GRILL.x + Math.sin(RN_GRILL.ry) * 1.4, RN_GRILL.z + Math.cos(RN_GRILL.ry) * 1.4, 3.5, 'grill', 'Thingpui Dawr grill: BBQ and more', open({ k: 'cafe' }), groundAt(RN_GRILL.x, RN_GRILL.z, 5) + 2.6)
         BOOTHS.forEach((p) => { const f = before(p, BOOTH_TENT); offer(f.x, f.z, 4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : p.id === 'jobs' ? 'Hnaruak: work as a rider' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : p.id === 'jobs' ? { k: 'jobs' } : { k: 'spin' }), 3.2) })
         parkOffers(offer, x, z)
         bizOffers(offer, x, z)

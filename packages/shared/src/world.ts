@@ -5,8 +5,8 @@
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
-import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
-import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
+import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_GRILL, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
+import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, BONFIRES, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 /** The festival itself. */
@@ -90,6 +90,8 @@ export const STALLS = [
 ]
 /** Thingpui Dawr, the Mizo cafe, where stall 30 was. As small as the tents it shares a row with since 2026-12-23 (Rin). */
 export const CAFE = at(52.6, 45.2, WEST)
+/** Near enough to buy at Thingpui Dawr: its tent at the fest, or its grill in Ramhlun North. */
+export const atCafe = (x: number, z: number, reach = 14) => Math.hypot(x - CAFE.x, z - CAFE.z) <= reach || Math.hypot(x - RN_GRILL.x, z - RN_GRILL.z) <= reach / 2
 /**
  * Everywhere a business can rent, by number: the market tents, a gap where stall 30 was before it became
  * the cafe, and the stores in Ramhlun North. A stall's `n` is its index here, and the numbers that are
@@ -275,6 +277,7 @@ export const DISCS: Disc[] = [
   // Legs of the ferris wheel
   ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * (FERRIS.w + 0.9), z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
   ...RN_DISCS,
+  ...BONFIRES.map((b) => ({ x: b.x, z: b.z, r: 0.95, top: 0.5 })),
 ]
 
 // Everything west of the festival stands on the hill, so its heights are measured from there

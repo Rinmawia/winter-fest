@@ -93,6 +93,9 @@ const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string }): Rea
     case 'smoke': return <><rect x="3" y="13" width="15" height="3.2" rx="1.2" fill={c} /><rect x="17" y="13" width="3.5" height="3.2" rx="1" fill={d} /><path d="M19 11c0-2 2-2 2-4.5M16.5 10.5c0-1.5 1.5-1.5 1.5-3.5" stroke="#cfd8e0" strokeWidth="1.2" fill="none" /></>
     case 'chew': return <><path d="M4 14c2-6 14-6 16 0-3 5-13 5-16 0z" fill={d} /><path d="M12 9v9" stroke="#2a5e1f" strokeWidth="1" /><circle cx="12" cy="12.5" r="2.6" fill={c} /></>
     case 'cone': return <><path d="M7 11h10l-5 11z" fill={d} /><path d="M8.6 14.5h6.8M10.2 18h3.6" stroke="#5f9a1c" strokeWidth="1.1" /><circle cx="12" cy="9" r="4.6" fill={c} /><circle cx="12.3" cy="5" r="3.5" fill="#ffb3c9" /></>
+    case 'roast': return <><ellipse cx="12" cy="17" rx="10" ry="3.5" fill={d} /><ellipse cx="11" cy="12" rx="6.5" ry="4.8" fill={c} /><ellipse cx="17" cy="11" rx="2.6" ry="2" fill={c} /><circle cx="19.5" cy="10" r="1.2" fill="#f4efe0" /><path d="M7 11c2-2 6-2 8 0" stroke="#e8b45a" strokeWidth="1" fill="none" /></>
+    case 'leg': return <><ellipse cx="9.5" cy="10" rx="6" ry="5.5" fill={c} /><path d="M13 14l6 6" stroke={d} strokeWidth="2.6" strokeLinecap="round" /><circle cx="19.5" cy="20.5" r="1.8" fill={d} /><circle cx="20.8" cy="19" r="1.5" fill={d} /></>
+    case 'skewer': return <><path d="M4 21L20 3" stroke={d} strokeWidth="1.4" strokeLinecap="round" />{[0, 1, 2, 3].map((k) => <rect key={k} x={6.2 + k * 3.4} y={14.2 - k * 3.8} width="4" height="4" rx="1" fill={k % 2 ? c : '#b5602a'} transform={`rotate(-48 ${8.2 + k * 3.4} ${16.2 - k * 3.8})`} />)}</>
     case 'leaf': return <><path d="M3 14l9-7 9 7-9 6z" fill={d} /><path d="M7 11.5h10" stroke="#c9a46a" strokeWidth="1.6" /><path d="M12 7v13" stroke="#3a6b2a" strokeWidth="1" /></>
   }
 }
