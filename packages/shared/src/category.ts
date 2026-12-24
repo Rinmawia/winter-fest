@@ -5,7 +5,7 @@
  */
 export type GoodsKit =
   | 'food' | 'bakery' | 'drinks' | 'sweets' | 'jars' | 'produce' | 'clothes' | 'puan' | 'shoes' | 'bags' | 'jewels' | 'beauty' | 'tech'
-  | 'home' | 'tools' | 'plants' | 'books' | 'toys' | 'music' | 'art' | 'crafts' | 'sports' | 'gifts' | 'health' | 'pets' | 'services'
+  | 'home' | 'tools' | 'plants' | 'books' | 'toys' | 'music' | 'art' | 'crafts' | 'sports' | 'gifts' | 'health' | 'pets' | 'services' | 'studio'
 export interface Category { id: string; name: string; group: string; kit: GoodsKit; /** Other words people may search for. */ also?: string }
 
 const G = (group: string, list: [id: string, name: string, kit: GoodsKit, also?: string][]): Category[] => list.map(([id, name, kit, also]) => ({ id, name, group, kit, also }))
@@ -46,6 +46,13 @@ export const CATEGORIES: Category[] = [
     ['art', 'Art and paintings', 'art', 'prints'], ['photo', 'Photography', 'art', 'camera studio'], ['tattoo', 'Tattoo and piercing', 'art', 'ink'],
     ['crafts', 'Arts and crafts', 'crafts', 'diy handmade'], ['bamboo', 'Bamboo and cane', 'crafts', 'baskets'], ['pottery', 'Pottery', 'crafts', 'ceramics'],
     ['sports', 'Sports', 'sports', 'football'], ['fitness', 'Fitness and gym', 'sports', 'workout'], ['outdoor', 'Outdoor and camping', 'sports', 'hiking trekking'], ['bikes', 'Bikes', 'sports', 'cycle'],
+  ]),
+  ...G('Agency and digital', [
+    ['agency', 'Agency', 'studio', 'advertising marketing pr branding'], ['creative', 'Creative studio', 'studio', 'design branding content'], ['graphicdesign', 'Graphic design', 'art', 'logo illustration poster'],
+    ['uxdesign', 'UI and UX design', 'studio', 'product design figma app'], ['digital', 'Digital marketing', 'studio', 'seo ads online'], ['socialmedia', 'Social media management', 'studio', 'instagram facebook content creator influencer'],
+    ['software', 'Software and apps', 'studio', 'developer it app programming saas'], ['webdesign', 'Websites and web design', 'studio', 'web hosting domain wordpress'], ['itservices', 'IT services', 'studio', 'networking support cctv computer'],
+    ['ai', 'AI and automation', 'studio', 'chatbot machine learning data'], ['gamestudio', 'Game studio', 'tech', 'game development esports'], ['video', 'Video and animation', 'art', 'film editing motion youtube'],
+    ['consulting', 'Consulting', 'studio', 'business strategy startup'], ['cowork', 'Coworking space', 'studio', 'office desk'],
   ]),
   ...G('Gifts and events', [
     ['gifts', 'Gifts', 'gifts', 'presents'], ['christmas', 'Christmas shop', 'gifts', 'krismas decorations'], ['party', 'Party supplies', 'gifts', 'balloons'],

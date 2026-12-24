@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './portal.css'
 import { arrived, sb } from './sb.ts'
 
@@ -95,4 +95,36 @@ export function NewPassword({ done }: { done: () => void }) {
       <button className="btn primary" disabled={busy}>Save password</button>
     </form>
   )
+}
+
+/**
+ * Saves by itself (Rin, 2026-12-24: My stall edits live, no Save button). `kick` asks for a save a moment after the
+ * last change; saves never overlap, and one asked for during another runs right after it. `flush` saves now if
+ * anything is waiting, and a change still waiting when the form closes is saved then too.
+ */
+export function useAutosave(work: () => Promise<void>, wait = 900) {
+  const [state, setState] = useState<'idle' | 'wait' | 'saving' | 'saved' | 'error'>('idle')
+  const [error, setError] = useState('')
+  const job = useRef(work)
+  job.current = work
+  const timer = useRef<number | null>(null)
+  const running = useRef<Promise<void> | null>(null)
+  const again = useRef(false)
+  const go = useCallback(async (): Promise<void> => {
+    timer.current = null
+    if (running.current) { again.current = true; return running.current }
+    setState('saving')
+    running.current = (async () => {
+      try { await job.current(); setState('saved'); setError('') } catch (e) { setState('error'); setError(e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e)) }
+    })()
+    await running.current
+    running.current = null
+    if (again.current) { again.current = false; await go() }
+  }, [])
+  const kick = useCallback(() => { if (timer.current !== null) clearTimeout(timer.current); setState('wait'); timer.current = window.setTimeout(() => void go(), wait) }, [go, wait])
+  const flush = useCallback(async () => { if (timer.current !== null) { clearTimeout(timer.current); await go() } else if (running.current) await running.current }, [go])
+  useEffect(() => () => { if (timer.current !== null) { clearTimeout(timer.current); void go() } }, [go])
+  const note = state === 'error' ? <p className="note bad" role="alert">{error}</p>
+    : <p className="small autosave" role="status">{state === 'wait' || state === 'saving' ? 'Saving…' : state === 'saved' ? '✓ All changes saved' : 'Changes save by themselves as you type.'}</p>
+  return { kick, flush, note, busy: state === 'wait' || state === 'saving' }
 }

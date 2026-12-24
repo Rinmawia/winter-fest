@@ -1,9 +1,9 @@
 import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, PLOTS, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MAX, STALL_FEE_MIN, CTA_LABEL, categoryOf, findCategories, type CtaKind, ctaOf, isStore, plotFull, plotName, slotText, stallFee, rupees, paiseFor } from '@winter-fest/shared'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { set, useStore } from '../lib/store.ts'
-import { Field, NewPassword, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
+import { Field, NewPassword, SignIn, Sure, Tabs, check, useAutosave, useTask } from './bits.tsx'
 import { type Business, type ProductRow, copyImage, dropImage, imageUrl, sb, uploadImage, useSession } from './sb.ts'
 
 /** `slot` is a free stall the owner walked up to, counting from 1. */
@@ -159,11 +159,25 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
   const [fit, setFit] = useState<'crop' | 'fit'>('fit')
   const odd = useSquare(logo)
   const { busy, run, note } = useTask()
+  const form = useRef<HTMLFormElement>(null)
+  // A registered business saves each change by itself; a new one is registered with the button
+  const live = useAutosave(async () => {
+    const el = form.current
+    if (!b || !el) return
+    if (!el.checkValidity()) throw new Error('Not saved yet: fix the field that is marked.')
+    await save(new FormData(el))
+  })
+  const first = useRef(true)
+  useEffect(() => { if (first.current) { first.current = false; return } if (b) live.kick() }, [color, cat, fit]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (logo && b) live.kick() }, [logo]) // eslint-disable-line react-hooks/exhaustive-deps
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const f = new FormData(e.currentTarget)
+    if (b) { void live.flush(); return }
+    void run(() => save(new FormData(e.currentTarget)))
+  }
+  async function save(f: FormData): Promise<string> {
     const v = (k: string) => String(f.get(k) ?? '').trim()
-    void run(async () => {
+    {
       const site = v('website')
       const row = {
         name: v('name'), ...(cat && { category: cat }), tagline: v('tagline'), about: v('about').replace(/\r\n/g, '\n'), color, phone: v('phone'), email: v('email'), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
@@ -194,10 +208,10 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
       }
       saved(made)
       return b ? 'Saved.' : `Registered. We will review it soon.${copied}`
-    })
+    }
   }
   return (
-    <form className="card" onSubmit={submit}>
+    <form ref={form} className="card" onSubmit={submit} onInput={() => b && live.kick()}>
       <div className="two">
         <Field label="Business name" name="name" defaultValue={d?.name} minLength={2} maxLength={40} required />
         <Field label="Short line under your name" name="tagline" defaultValue={d?.tagline} maxLength={60} placeholder="Hot brews for cold nights" />
@@ -232,8 +246,7 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
         <Field label="Address" name="address" defaultValue={d?.address} maxLength={200} autoComplete="street-address" />
       </div>
       <p className="small">We also use your sign-in email, {email}, to reach you.</p>
-      {note}
-      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : b ? 'Save profile' : 'Register business'}</button>
+      {b ? live.note : <>{note}<button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Register business'}</button></>}
     </form>
   )
 }
@@ -272,34 +285,42 @@ function Products({ biz, uid, phone }: { biz: string; uid: string; phone?: strin
 function ProductForm({ biz, uid, p, close, saved, phone }: { biz: string; uid: string; p: ProductRow | null; close: () => void; saved: () => Promise<void>; phone?: string }) {
   const [pic, setPic] = useState<File | null>(null)
   const [kind, setKind] = useState<CtaKind | ''>(p?.cta_kind ?? '')
-  const { busy, run, note } = useTask()
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
+  const form = useRef<HTMLFormElement>(null)
+  // The product saves itself as it is typed; a new one is added once it has a name
+  const id = useRef(p?.id ?? null)
+  const shown = useRef(p?.image_path ?? null)
+  const live = useAutosave(async () => {
+    const el = form.current
+    if (!el) return
+    if (!el.checkValidity()) throw new Error(id.current ? 'Not saved yet: fix the field that is marked.' : 'Give it a name and it is added.')
+    const f = new FormData(el)
     const price = String(f.get('price') ?? '').trim()
-    void run(async () => {
+    {
       const to = String(f.get('cta_url') ?? '').trim()
       if (kind && !ctaOf(kind, '', to)) throw new Error(kind === 'link' ? 'The button link has to start with https://' : 'Put a phone number with 6 to 15 digits for the button.')
       const cta = kind ? { cta_kind: kind, cta_label: String(f.get('cta_label') ?? '').trim().slice(0, 24), cta_url: to } : { cta_kind: null, cta_label: '', cta_url: '' }
       const row = { name: String(f.get('name')).trim(), about: String(f.get('about')).trim(), price_paise: price ? Math.round(Number(price) * 100) : null, ...cta, ...(pic && { image_path: await uploadImage(uid, pic, 800) }) }
-      const r = p ? await sb!.from('products').update(row).eq('id', p.id) : await sb!.from('products').insert({ ...row, business: biz })
+      const r = id.current ? await sb!.from('products').update(row).eq('id', id.current).select('id').single() : await sb!.from('products').insert({ ...row, business: biz }).select('id').single()
       if (r.error) {
         dropImage(row.image_path ?? null)
         throw r.error
       }
-      if (pic && p) dropImage(p.image_path)
-      await saved()
-      close()
-    })
-  }
+      id.current = (r.data as { id: string }).id
+      if (pic) { dropImage(shown.current); shown.current = row.image_path ?? null; setPic(null) }
+    }
+  })
+  useEffect(() => { if (pic) live.kick() }, [pic]) // eslint-disable-line react-hooks/exhaustive-deps
+  const kinds = useRef(true)
+  useEffect(() => { if (kinds.current) { kinds.current = false; return } live.kick() }, [kind]) // eslint-disable-line react-hooks/exhaustive-deps
+  const done = async () => { await live.flush(); await saved(); close() }
   return (
-    <form className="inner" onSubmit={submit}>
+    <form ref={form} className="inner" onSubmit={(e) => { e.preventDefault(); void done() }} onInput={() => live.kick()}>
       <div className="two">
         <Field label="Name" name="name" defaultValue={p?.name} maxLength={60} required autoFocus />
         <Field label="Price in rupees" name="price" type="number" inputMode="decimal" min={0} max={1000000} step={0.01} defaultValue={p?.price_paise == null ? '' : p.price_paise / 100} />
       </div>
       <label className="field"><span>Description<i> optional</i></span><textarea name="about" rows={2} maxLength={240} defaultValue={p?.about} /></label>
-      <Picture label="Photo" path={p?.image_path ?? null} file={pic} onPick={setPic} />
+      <Picture label="Photo" path={shown.current} file={pic} onPick={setPic} />
       <label className="field"><span>Button<i> optional</i></span>
         <select value={kind} onChange={(e) => setKind(e.target.value as CtaKind | '')}>
           <option value="">No button</option>
@@ -312,8 +333,8 @@ function ProductForm({ biz, uid, p, close, saved, phone }: { biz: string; uid: s
         <Field key={`l${kind}`} label="Button text" name="cta_label" maxLength={24} placeholder={CTA_LABEL[kind]} defaultValue={p?.cta_kind === kind ? p.cta_label : ''} />
         <Field key={`u${kind}`} label={kind === 'link' ? 'Link' : 'Phone number'} name="cta_url" type={kind === 'link' ? 'url' : 'tel'} maxLength={300} required placeholder={kind === 'link' ? 'https://' : '+91 98765 43210'} defaultValue={p?.cta_kind === kind ? p.cta_url : kind === 'link' ? '' : phone ?? ''} />
       </div>}
-      {note}
-      <div className="acts"><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button><button type="button" className="btn" onClick={close}>Cancel</button></div>
+      {live.note}
+      <div className="acts"><button className="btn primary">Done</button></div>
     </form>
   )
 }
