@@ -145,6 +145,9 @@ const STAGE_WATCH_MS = 10 * 60_000
 const STAGE_GRACE_MS = 45_000
 /** How long a live stream stays up when YouTube stops telling us about it. */
 const STAGE_KEEP_MS = 5 * 60_000
+/** How often YouTube is asked whether a live show an admin put on is still going, and how soon it is asked again before that is believed. */
+const LIVE_CHECK_MS = 60_000
+const LIVE_SURE_MS = 15_000
 /** How long after checkout opened we still look for a payment we were not told about. */
 const ORDER_CHECK_MS = 3 * 24 * 60 * 60 * 1000
 
@@ -580,10 +583,49 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (now - this.showsAt < 1000) return
     this.showsAt = now
     if (this.shows.some((s) => s.until <= now)) this.setShows(this.shows.filter((s) => s.until > now))
+    void this.checkLive(now)
     const on = showNow(this.shows, now)
     if (!on || this.kv('showTold') === String(on.id)) return
     this.put('showTold', String(on.id))
     this.all({ t: 'announce', kind: 'fest', text: `Now on the big screen: ${on.title || 'a special video'}. Song requests are back when it ends.` })
+  }
+  liveAskedAt = 0
+  /** Set once YouTube said the live show is over, until it is asked a second time. */
+  liveOver = 0
+  /** A live show without a set end goes on until YouTube says twice in a row that it is over. No answer keeps it on. */
+  async checkLive(now: number) {
+    const show = this.shows.find((s) => s.open)
+    if (!show || now - this.liveAskedAt < (this.liveOver === show.id ? LIVE_SURE_MS : LIVE_CHECK_MS)) return
+    this.liveAskedAt = now
+    const info = await videoInfo(this.env, show.vid)
+    if (!info || !this.shows.includes(show)) return
+    if (info !== 'missing' && info.state !== 'none') {
+      // Without the API there is no way to tell, so an admin has to stop it
+      if (info.state) this.liveOver = 0
+      return
+    }
+    if (this.liveOver !== show.id) { this.liveOver = show.id; return }
+    this.setShows(this.shows.filter((s) => s !== show))
+    this.all({ t: 'announce', kind: 'fest', text: 'The live show is over. Song requests are open again.' })
+  }
+  /** An admin puts any public live stream on now, until it ends. Returns why not, or null once it is on. */
+  async addLive(url: string): Promise<string | null> {
+    const vid = youtubeId(url)
+    if (!vid) return 'That does not look like a YouTube link. Open the live video itself and copy the link from its Share button.'
+    const info = await videoInfo(this.env, vid)
+    if (info === 'missing') return 'YouTube has no public video at that link.'
+    if (!info) return 'Could not check that video with YouTube just now. Try again in a minute.'
+    if (!info.embeddable) return 'The owner of that video does not let it play outside YouTube.'
+    if (info.adult) return 'YouTube does not play age-restricted videos on other sites.'
+    if (info.state === 'upcoming') return 'That live has not started yet. Put it on once it is live, or give it a time under Schedule.'
+    if (info.state === 'none') return 'That video is not live right now. For a recorded video, use Schedule or Play another YouTube link.'
+    const now = Date.now()
+    const id = (Number(this.kv('showId')) || 0) + 1
+    this.put('showId', String(id))
+    this.liveAskedAt = now
+    // It takes the place of whatever scheduled or live video is on
+    this.setShows([...this.shows.filter((s) => !s.open && s.at - SHOWS.leadMs > now), { id, vid, title: cleanAndCensor(info.title, 80), at: now + SHOWS.leadMs, until: now + SHOWS.openMs, live: true, open: true, ...(info.began && { began: info.began }) }])
+    return null
   }
   /** An admin gives a video a time. Returns why not, or null once it is in. */
   async addShow(url: string, at: number, mins: number): Promise<string | null> {
@@ -608,7 +650,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (clash) return `That overlaps with "${clash.title || clash.vid}". Pick another time, or a shorter length.`
     const id = (Number(this.kv('showId')) || 0) + 1
     this.put('showId', String(id))
-    this.setShows([...this.shows, { id, vid, title: cleanAndCensor(info.title, 80), at: from, until, live: info.live }])
+    this.setShows([...this.shows, { id, vid, title: cleanAndCensor(info.title, 80), at: from, until, live: info.live, ...(info.began && info.live && { began: info.began }) }])
     return null
   }
 
@@ -657,7 +699,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (this.stage?.live) return tell('Requests are closed while the stage is live. Try again after the show.')
     // Rin's call: none while a scheduled video plays either
     const closed = () => showNow(this.shows, Date.now()) !== null
-    const shut = 'Song requests are off while a scheduled video is playing. Try again when it ends.'
+    const shut = showNow(this.shows, Date.now())?.live ? 'Song requests are off while a live show is on. Try again when it ends.' : 'Song requests are off while a scheduled video is playing. Try again when it ends.'
     if (closed()) return tell(shut)
     if (!vid) return tell('That does not look like a YouTube link. Copy it from the Share button on YouTube and paste it here.')
     if (this.coins(me.uid) < MUSIC.price) return tell(`A request is ${MUSIC.price.toLocaleString('en-IN')} coins. Top up first.`)
@@ -2607,9 +2649,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const raw = String(body.id ?? '').trim()
         const v = raw ? (youtubeId(raw) ?? '') : ''
         if (raw && !v) return Response.json({ ok: false, error: 'use a YouTube link or an 11 character video id' }, { status: 400 })
-        // Picking something to play now ends the scheduled video that is on
-        const on = showNow(this.shows, Date.now(), SHOWS.leadMs)
-        if (v && on) this.setShows(this.shows.filter((s) => s !== on))
+        // Picking something to play now ends the scheduled or live video that is on
+        const soon = Date.now() + SHOWS.leadMs
+        if (v && this.shows.some((s) => s.at <= soon)) this.setShows(this.shows.filter((s) => s.at > soon))
         this.put('stream', v)
         this.all({ t: 'stream', id: v || null })
         return done
@@ -2632,6 +2674,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'showAdd': {
         // id is a YouTube link, amount the start in ms, mins how long (needed for live streams)
         const why = await this.addShow(String(body.id ?? '').slice(0, 300), Number(body.amount), Number(body.mins) || 0)
+        return why ? no(why) : done
+      }
+      case 'liveAdd': {
+        // id is the link of any public live stream
+        const why = await this.addLive(String(body.id ?? '').slice(0, 300))
         return why ? no(why) : done
       }
       case 'showRemove':

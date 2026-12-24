@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { TestPlayer } from './client.ts'
 
-const fake: Record<string, { title: string; secs?: number; live?: boolean; adult?: boolean; closed?: boolean }> = {
+const fake: Record<string, { title: string; secs?: number; live?: boolean; soon?: boolean; adult?: boolean; closed?: boolean }> = {
   SHOWshort01: { title: 'A short film', secs: 14 },
   SHOWlong001: { title: 'A long film', secs: 3600 },
   SHOWlive001: { title: 'Someone live', live: true },
+  SHOWsoon001: { title: 'Starts later', soon: true },
   SHOWadult01: { title: 'Not for the fest', adult: true },
   SHOWclosed1: { title: 'Only on YouTube', closed: true },
   SONGsong001: { title: 'Artist - Winter Song (Official Video)' },
@@ -18,11 +19,11 @@ createServer((req, res) => {
   const id = new URL(req.url!, 'http://x').searchParams.get('id') ?? ''
   const v = fake[id]
   res.setHeader('content-type', 'application/json')
-  res.end(JSON.stringify({ items: v ? [{ id, snippet: { title: v.title, channelTitle: 'Someone', categoryId: '10', liveBroadcastContent: v.live ? 'live' : 'none' }, contentDetails: { duration: v.live ? 'P0D' : `PT${v.secs ?? 200}S`, contentRating: v.adult ? { ytRating: 'ytAgeRestricted' } : {} }, status: { embeddable: !v.closed } }] : [] }))
+  res.end(JSON.stringify({ items: v ? [{ id, snippet: { title: v.title, channelTitle: 'Someone', categoryId: '10', liveBroadcastContent: v.live ? 'live' : v.soon ? 'upcoming' : 'none' }, ...(v.live && { liveStreamingDetails: { actualStartTime: '2026-12-24T10:00:00Z' } }), contentDetails: { duration: v.live ? 'P0D' : `PT${v.secs ?? 200}S`, contentRating: v.adult ? { ytRating: 'ytAgeRestricted' } : {} }, status: { embeddable: !v.closed } }] : [] }))
 }).listen(9998)
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
-type Shown = { id: number; vid: string; at: number; until: number; live: boolean; title: string }
+type Shown = { id: number; vid: string; at: number; until: number; live: boolean; open?: boolean; began?: number; title: string }
 const admin = async (body?: object) => (await fetch(`http://${HOST}/parties/festival/main`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer dev' }, body: body && JSON.stringify(body) })).json() as Promise<{ ok?: boolean; error?: string; shows: Shown[] }>
 const add = (id: string, at: number, mins?: number) => admin({ action: 'showAdd', id, amount: at, mins })
 let n = 0
@@ -96,6 +97,41 @@ assert.equal((await admin({ action: 'stream', id: 'SONGsong001' })).ok, true)
 assert.equal((await admin()).shows.length, 0)
 await admin({ action: 'stream' })
 ok('an admin who plays something else now ends the scheduled video')
+
+const live = (id: string) => admin({ action: 'liveAdd', id })
+assert.match((await live('https://www.youtube.com/@SomeChannel')).error!, /does not look like a YouTube link/)
+assert.match((await live('SHOWlong001')).error!, /not live right now/)
+assert.match((await live('SHOWsoon001')).error!, /not started yet/)
+ok('only a video that is live right now can go on as a live show')
+
+await wait(10500) // requests are rate limited
+a.log.length = 0
+a.send({ t: 'music', url: 'SONGsong001' })
+await a.wait('music', (m) => m.now?.vid === 'SONGsong001', 15000)
+a.log.length = 0
+assert.equal((await live('https://www.youtube.com/live/SHOWlive001?si=a')).ok, true)
+const [on] = (await admin()).shows
+assert.deepEqual([on.vid, on.open, on.live, on.began], ['SHOWlive001', true, true, Date.parse('2026-12-24T10:00:00Z')])
+await a.wait('music', (m) => m.now === null && m.queue[0]?.vid === 'SONGsong001', 15000)
+a.send({ t: 'music', url: 'SONGsong001' })
+assert.match((await a.wait('notice', undefined, 15000)).text, /off while a live show/)
+assert.equal((await add('SHOWlong001', Date.now() + HOUR)).ok, true)
+await admin({ action: 'showRemove', id: (await admin()).shows.find((s) => !s.open)!.id })
+ok('a live show goes on at once, cuts off the song, closes requests, and leaves room for the schedule')
+
+fake.SHOWlive001.live = false
+a.log.length = 0
+await a.wait('announce', (m) => /live show is over/.test(m.text), 90000)
+await a.wait('music', (m) => m.now?.vid === 'SONGsong001', 15000)
+assert.equal((await admin()).shows.length, 0)
+ok('when the live ends on YouTube the screen goes back by itself and the song plays again')
+
+fake.SHOWlive001.live = true
+await live('SHOWlive001')
+await admin({ action: 'showRemove', id: (await admin()).shows[0].id })
+assert.equal((await admin()).shows.length, 0)
+await admin({ action: 'musicSkip' })
+ok('an admin can stop it')
 a.ws.close()
 console.log('all good')
 process.exit(0)

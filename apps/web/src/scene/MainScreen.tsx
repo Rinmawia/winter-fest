@@ -333,7 +333,7 @@ const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => 
 async function refreshStill() {
   const id = player?.getVideoUrl?.()?.match(/[?&]v=([\w-]{11})/)?.[1]
   if (!id) return
-  const live = get().stage?.live?.id === id
+  const live = get().stage?.live?.id === id || get().shows.some((s) => s.live && s.vid === id)
   const part = Math.min(3, Math.max(1, Math.round(((player!.getCurrentTime() || 0) / (player!.getDuration() || 1)) * 4)))
   const s = get()
   const every = s.phone === 'camera' || s.phone === 'booth' ? LIVE_STILL_CAMERA_MS : LIVE_STILL_REFRESH_MS
@@ -415,7 +415,8 @@ export function MainScreen() {
   useEffect(() => {
     set({ streamState: 'loading', needsTap: false })
     // A live stream starts near the live edge, so people who join late do not watch from the start
-    const at = from !== undefined ? Math.max(0, Math.floor((serverNow() - from) / 1000)) || null : live ? (get().stage?.live?.id === id ? liveAt(get().stage, serverNow()) : null) : stageNow(get().stage, serverNow(), broken)?.at
+    const began = get().shows.find((s) => s.live && s.vid === id)?.began
+    const at = from !== undefined ? Math.max(0, Math.floor((serverNow() - from) / 1000)) || null : live ? (get().stage?.live?.id === id ? liveAt(get().stage, serverNow()) : began ? Math.max(0, Math.floor((serverNow() - began) / 1000)) : null) : stageNow(get().stage, serverNow(), broken)?.at
     let gone = false
     const fail = (why: unknown) => { if (gone) return; console.warn("Stream unavailable", id, why); set({ streamState: 'error' }) }
     /** 5 is a hiccup in YouTube's player, so try again, then rest the video for a minute. Other codes mean it cannot be shown here. */
@@ -467,7 +468,7 @@ export function MainScreen() {
         const dur = player.getDuration()
         const growing = edgeAt > 0 && dur > edgeAt
         edgeAt = dur
-        if (growing && live && get().stage?.live?.id === id && get().streamState === 'playing') {
+        if (growing && live && (get().stage?.live?.id === id || get().shows.some((s) => s.live && s.vid === id)) && get().streamState === 'playing') {
           const behind = dur - player.getCurrentTime()
           if (behind > LIVE_BEHIND_S) player.seekTo(dur, true)
         }

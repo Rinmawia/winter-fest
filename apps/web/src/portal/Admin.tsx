@@ -1,9 +1,9 @@
-import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
+import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, showNow, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
 import { MainSponsor } from './MainSponsor.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
 import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
-import { Shows } from './Shows.tsx'
+import { Live, Shows } from './Shows.tsx'
 import { Riders } from './Riders.tsx'
 import { Visits } from './Visits.tsx'
 import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.ts'
@@ -184,11 +184,13 @@ function Messages({ o, act }: { o: Overview; act: Act }) {
   )
 }
 function Stage({ o, act }: { o: Overview; act: Act }) {
+  const show = showNow(o.shows ?? [], Date.now())
   return (
     <div className="cols">
+      <Live key={o.shows?.find((s) => s.open)?.id ?? 0} shows={o.shows} act={act} />
       <section className="card">
         <h2>Main screen</h2>
-        <p>{o.stream ? `Playing a video you picked (${o.stream}).` : o.live ? 'Showing the Mark Events live stream.' : 'Mark Events is not live, so its latest videos are playing.'}</p>
+        <p>{show ? `Showing ${show.title || 'a video you picked'}.` : o.stream ? `Playing a video you picked (${o.stream}).` : o.live ? 'Showing the Mark Events live stream.' : 'Mark Events is not live, so its latest videos are playing.'}</p>
         {o.stream && <button className="btn" onClick={() => act({ action: 'stream' }, 'The stage follows the channel again.')}>Back to the channel</button>}
         {o.music?.now && <p className="small">A player's music request is on: {o.music.now.title || o.music.now.vid}, from {o.music.now.name}. <button className="btn" onClick={() => act({ action: 'musicSkip' }, 'Request skipped.')}>Skip it</button></p>}
         <form className="field" onSubmit={(e) => { const id = line(e); act({ action: 'stream', id }, 'The stage changed for everyone.') }}><span>Play another YouTube link or video ID</span><div className="line"><input name="v" aria-label="YouTube link or video ID" placeholder="https://youtube.com/watch?v=…" required /><button className="btn primary">Play</button></div></form>

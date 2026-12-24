@@ -339,6 +339,10 @@ test('scheduled videos take their own time and never share it', async () => {
   assert.equal(showClash(list, 2000, 5000), null)
   assert.equal(showClash(list, 1999, 3000)?.id, 1)
   assert.equal(showClash(list, 500, 9000)?.id, 2)
+  // A live show without a set end makes room for one with a time, and comes back after it
+  const open = [{ ...show(3, 100, 1e12), live: true, open: true }, ...list]
+  assert.deepEqual([500, 1500, 2500].map((t) => showNow(open, t)?.id), [3, 1, 3])
+  assert.equal(showClash(open, 2000, 5000), null)
 })
 test('messages of only emoji are counted, everything else is text', () => {
   for (const [s, n] of [['❤️', 1], ['👍🏽', 1], ['👩‍❤️‍👨', 1], ['🇮🇳', 1], ['1️⃣', 1], ['😂 😂', 2], ['🎄🎅🏻⛄', 3], ['hi 😂', 0], ['12', 0], ['', 0], [' ', 0], ['*', 0]] as const) assert.equal(emojiCount(s), n, s)

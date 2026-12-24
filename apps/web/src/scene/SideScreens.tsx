@@ -43,7 +43,10 @@ function showCard(now: number, cam: boolean): Show | null {
   const shows = get().shows
   if (!shows.length || (cam ? now % 60_000 < 30_000 || now % 60_000 >= 42_000 : Math.floor(now / CHARITY_MS) % 3 !== 2)) return null
   const next = showsNext(shows, now).filter((s) => s.at - now < SHOW_AHEAD_MS).slice(0, SHOW_CARDS)
-  return showNow(shows, now) ?? next[Math.floor(now / (cam ? 60_000 : CHARITY_MS * 3)) % (next.length || 1)] ?? null
+  const on = showNow(shows, now)
+  // A live show can be on for hours, so it takes turns with what is coming up
+  const cards = on ? (on.open ? [on, ...next] : [on]) : next
+  return cards[Math.floor(now / (cam ? 60_000 : CHARITY_MS * 3)) % (cards.length || 1)] ?? null
 }
 /** The start in the player's own time, like "Today, 8:00 PM". */
 function startsAt(at: number, now: number) {
