@@ -1710,3 +1710,5 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .floor-gifts { display: grid; gap: 8px; } .floor-gifts li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; border-radius: 18px; background: var(--raise); } .floor-gifts li > div { flex: 1; min-width: 90px; display: grid; } .floor-gifts small { color: var(--dim); font-size: 13px; }
 .gift-row { display: flex; gap: 6px; } .gift-row .btn { min-height: 38px; padding: 4px 10px; font-size: 14px; border-radius: 12px; gap: 4px; }
 .floor-tip { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: #1a0f2b; border: 1px solid #ff6fb080; } .floor-tip .gift-row .btn { flex: 1; }
+.night { display: flex; gap: 8px; align-items: center; font-size: 13.5px; line-height: 1.4; color: var(--dim); } .night svg, .late svg { flex: none; } .night.on { padding: 10px 14px; border-radius: 14px; background: #7a8cff2e; border: 1px solid #a9b5ff66; color: var(--snow); }
+.late { display: flex; gap: 6px; align-items: center; color: #c3ccff !important; font-size: 13.5px; }

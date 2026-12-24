@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isStars, isTip, metresOn, paved, plotFull, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
+import { KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isLate, isStars, isTip, metresOn, paved, plotFull, nightBonus, nightHours, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
   assert.equal(fareFor(1), JOBS.base + 1)
   assert.equal(fareFor(150), 28)
+})
+test('the late night bonus runs from evening to early morning in India, and is half the fare', () => {
+  const at = (h: number, m = 0) => Date.UTC(2026, 11, 24, h, m) - 5.5 * 3_600_000
+  assert.deepEqual([at(21, 59), at(22), at(23, 30), at(24), at(28, 59), at(29), at(12)].map(isLate), [false, true, true, true, true, false, false])
+  assert.deepEqual([nightBonus(28), nightBonus(11)], [14, 6])
+  assert.equal(nightHours(), '10 PM to 5 AM')
 })
 test('orders only hold what the cafe sells, in amounts one can carry', () => {
   assert.deepEqual(cleanDishes([{ item: 'thingpui', n: 1 }, { item: 'thingpui', n: 2 }, { item: 'gelComet', n: 1 }]), [{ item: 'thingpui', n: 3 }])

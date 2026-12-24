@@ -109,7 +109,7 @@ interface State {
   /** The last trip you have not rated, for its card in the app. */
   rate: ToRate | null
   /** The trip that just ended, for its card. */
-  jobDone: { id: number; kind: JobKind; role: MyJob['role']; name: string; fare: number; until: number; key: number } | null
+  jobDone: { id: number; kind: JobKind; role: MyJob['role']; name: string; fare: number; bonus?: number; until: number; key: number } | null
   lines: ChatLine[]
   bubbles: Record<string, { text: string; until: number }>
   /** Players nearby who are writing in the global chat, for the dots over their heads. */

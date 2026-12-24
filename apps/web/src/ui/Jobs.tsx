@@ -1,11 +1,11 @@
-import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KAWNCHEI_GATES, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, gateFor, inArena, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
+import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KAWNCHEI_GATES, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, gateFor, inArena, isLate, nightBonus, nightHours, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { MAX_PLACES, bearing, guide, hasPassenger, isPassenger, same, savePlaces, startWay, stopWay, working } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { openDmWith } from '../lib/dm.ts'
 import { inMatch } from '../lib/actions.ts'
-import { cam, me } from '../lib/runtime.ts'
+import { cam, me, serverNow } from '../lib/runtime.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { FestMap, type Spot } from './FestMap.tsx'
 import { Icon, type IconName, ItemIcon } from './Icon.tsx'
@@ -33,6 +33,9 @@ function useMeet() {
 }
 /** Why the trip starts or ends at the entrance. */
 const ZoneNote = ({ text }: { text: string }) => <p className="note">Ramhlun North is a No Vehicle Zone right now. {text}</p>
+/** What a trip pays the rider, the late night bonus included. */
+const pays = (j: { fare: number; bonus?: number }) => j.fare + (j.bonus ?? 0)
+const Late = ({ n }: { n?: number }) => (n ? <small className="late"><Icon n="moon" size={15} />{n} of it is your late night bonus</small> : null)
 const Coins = ({ n }: { n: number }) => <span className="fare"><Icon n="coin" size={16} />{n.toLocaleString('en-IN')}</span>
 
 // ---- Taxi & food: for everybody ----
@@ -323,6 +326,7 @@ export function WorkApp({ Bar }: { Bar: Bar }) {
       <Bar title="Hnaruak" />
       <div className="jobs-app">
         <Stats />
+        <Night />
         {job?.role === 'rider' ? <Task job={job} /> : <>
           <Duty />
           {job ? <p className="note">You have an order or ride of your own running. New requests wait until it is done.</p> : card.duty && <>
@@ -335,13 +339,24 @@ export function WorkApp({ Bar }: { Bar: Bar }) {
     </>
   )
 }
+/** When riders earn more, by the clock in India wherever they are. */
+function Night() {
+  const [on, setOn] = useState(() => isLate(serverNow()))
+  useEffect(() => {
+    const t = setInterval(() => setOn(isLate(serverNow())), 10_000)
+    return () => clearInterval(t)
+  }, [])
+  const extra = Math.round(JOBS.night.extra * 100)
+  return <p className={on ? 'night on' : 'night'}><Icon n="moon" size={18} />{on ? <span><b>Late night bonus is on.</b> {extra}% more on every trip you take until {nightHours().split(' to ')[1]}.</span> : <span>Late night bonus: {extra}% more from {nightHours()}, India time.</span>}</p>
+}
 /** What a request is about: what, from where to where, how far, and what it pays. */
 function Offer({ job }: { job: JobOffer }) {
   // How far it is to the pick up, as the crow flies
   const to = Math.hypot(job.from.x - me.pos.x, job.from.z - me.pos.z)
   return (
     <div className="offer-info">
-      <p><Icon n={job.kind === 'food' ? 'food' : 'taxi'} size={22} /><b>{job.kind === 'food' ? `Food for ${job.name}` : `Ride for ${job.name}`}</b><Coins n={job.fare} /></p>
+      <p><Icon n={job.kind === 'food' ? 'food' : 'taxi'} size={22} /><b>{job.kind === 'food' ? `Food for ${job.name}` : `Ride for ${job.name}`}</b><Coins n={pays(job)} /></p>
+      <Late n={job.bonus} />
       {job.kind === 'food' && <small>{menu(job.dishes)}</small>}
       <small>{job.from.name} to {job.to.name} · {metres(job.metres)}</small>
       <small>Pick up is about {metres(to)} from you</small>
@@ -354,7 +369,8 @@ function Task({ job }: { job: MyJob }) {
       <div className="job-card">
         <b>{nextStop(job)}</b>
         {job.at && atGate(job.at) && <small>No Vehicle Zone: meet at the entrance and wait there.</small>}
-        <p><span>{metres(job.left ?? 0)} to go</span><Coins n={job.fare} /></p>
+        <p><span>{metres(job.left ?? 0)} to go</span><Coins n={pays(job)} /></p>
+        <Late n={job.bonus} />
         {job.kind === 'food' && <small>{menu(job.dishes)}</small>}
         <small>{job.stage === 'pickup' ? 'Just ride into the yellow ring. It is picked up by itself.' : 'Ride into the yellow ring and it is done.'}</small>
       </div>
@@ -380,6 +396,7 @@ export function Hnaruak() {
         <li><ItemIcon item="bike" size={44} /><span><b>A scooter and a yellow helmet</b><small>They go in your bag. The helmet goes on by itself when you ride.</small></span></li>
         <li><Icon n="helmet" size={30} /><span><b>The Hnaruak app</b><small>Food orders and ride requests ring on your phone. The first rider to accept gets the job, and arrows show the way.</small></span></li>
         <li><Icon n="coin" size={30} /><span><b>Paid by distance</b><small>{JOBS.base} coins a trip, and {JOBS.per100} more for every 100 m. A {metres(150)} trip pays {fareFor(150)} coins. Good rides get stars and tips, and tips are all yours.</small></span></li>
+        <li><Icon n="moon" size={30} /><span><b>Late night bonus</b><small>{Math.round(JOBS.night.extra * 100)}% more on every trip from {nightHours()}. That {metres(150)} trip pays {fareFor(150) + nightBonus(fareFor(150))} coins then.</small></span></li>
       </ul>
       <button className="btn primary" onClick={() => send({ t: 'jobSign', on: true })}>Sign up as a rider</button>
     </div>
@@ -388,6 +405,7 @@ export function Hnaruak() {
     <div className="hnaruak">
       <p>You are a rider. Stay on duty and requests ring wherever you are in the fest.</p>
       <Stats />
+      <Night />
       <Duty />
       <button className="btn primary" onClick={() => set({ modal: null, phone: 'work' })}>Open the Hnaruak app</button>
       {!job && <button className={quit ? 'btn danger' : 'btn'} onClick={() => { if (!quit) return setQuit(true); send({ t: 'jobSign', on: false }); setQuit(false) }}>{quit ? 'Tap again to quit' : 'Quit the job'}</button>}
@@ -415,7 +433,8 @@ export function JobCards() {
       {done && (
         <div key={done.key} className="panel job-done" role="status">
           {done.role === 'rider' ? <>
-            <p><b>{done.kind === 'food' ? `Delivered to ${done.name}.` : `${done.name} is there.`}</b> You earned <Coins n={done.fare} /></p>
+            <p><b>{done.kind === 'food' ? `Delivered to ${done.name}.` : `${done.name} is there.`}</b> You earned <Coins n={pays(done)} /></p>
+            <Late n={done.bonus} />
             <div className="one"><button className="btn primary" onClick={() => set({ jobDone: null })}>Nice</button></div>
           </> : <>
             <p>{done.kind === 'food' ? <><b>Your food is here!</b> It is in your bag.</> : <b>You are there!</b>}</p>
@@ -462,7 +481,7 @@ export function JobPill() {
     <button className={`status job-pill${mine ? '' : ' work'}`} aria-label={`${what}. Open the app`} onClick={() => set({ phone: mine ? 'taxi' : 'work', bag: false })}>
       <span className="needle">{on ? <i ref={needle}><Icon n="needle" size={22} /></i> : <Icon n={job.kind === 'food' ? 'food' : 'taxi'} size={22} />}</span>
       <span><em>{what}</em><small>{on ? <><span ref={dist}>{metres(left)}</span>{mine ? ` · ${short(left)}` : full ? ' · Passenger on board' : ''}</> : 'Tap to see or cancel'}</small></span>
-      {!mine && <Coins n={job.fare} />}
+      {!mine && <Coins n={pays(job)} />}
     </button>
   )
 }

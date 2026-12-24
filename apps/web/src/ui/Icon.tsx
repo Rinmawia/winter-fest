@@ -7,6 +7,7 @@ const P = {
   // A rucksack: top loop, rounded body, flap and a front pocket
   bag: <><path d="M10 4.5V3.8a2 2 0 0 1 4 0v.7" /><path d="M6 20V10a5.5 5.5 0 0 1 12 0v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" /><path d="M6.3 10.5c3.6 1.4 7.8 1.4 11.4 0" /><path d="M8.5 21v-4.5a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5V21" /><path d="M12 12.2v1.6" /></>,
   smile: <><circle cx="12" cy="12" r="9" /><path d="M8 14.2c1.6 2.4 6.4 2.4 8 0" />{dot(9, 10)}{dot(15, 10)}</>,
+  moon: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />,
   sky: <path d="M12 3l2.5 5.7 6.2.6-4.7 4.1 1.4 6.1L12 16.3l-5.4 3.2L8 13.4 3.3 9.3l6.2-.6z" />,
   coin: <><circle cx="12" cy="12" r="9.2" fill="#f2bf2f" stroke="none" /><circle cx="12" cy="12" r="6.8" fill="none" stroke="#b97a12" strokeWidth="1.3" /><path d="M12 7.8v8.4M8.4 9.9l7.2 4.2M15.6 9.9l-7.2 4.2" stroke="#fffbe8" strokeWidth="1.7" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" />,

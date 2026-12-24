@@ -74,7 +74,7 @@ export function gotJobDone(m: Extract<ServerMsg, { t: 'jobDone' }>) {
   blip('tada')
   if (m.role === 'customer') set({ rate: { id: m.id, kind: m.kind, name: m.name } })
   // What was said on the way is over, and would cover the card
-  set({ toasts: [], jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, until: Date.now() + DONE_MS[m.role], key: nextKey() } })
+  set({ toasts: [], jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, bonus: m.bonus, until: Date.now() + DONE_MS[m.role], key: nextKey() } })
 }
 
 export function gotRated(id: number) {

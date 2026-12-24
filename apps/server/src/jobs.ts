@@ -1,6 +1,6 @@
 import {
   Anim, type AdminTrip, RIDER_SORTS, type RiderSort, type RiderTrip, type RidersReport, type CoinKind, type Dish, FIREWORK, ITEMS, JOBS, KITCHEN, type JobKind, type JobOffer, type JobPoint, type JobStage, type Link, type MyJob, NO_CARD, type Pos, type Rating, type RiderCard, type ToRate,
-  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isStars, isTip, ratingText, reachable, rideTo, routeMetres, zoneAt,
+  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isLate, isStars, isTip, nightBonus, ratingText, reachable, rideTo, routeMetres, zoneAt,
 } from '@winter-fest/shared'
 import { WALLET_LEN, walletId } from './biz.ts'
 
@@ -34,6 +34,8 @@ interface Trip {
   /** What the food cost, on top of the fare. */
   food: number
   fare: number
+  /** On top for the rider at night. Once a request shows it, it stays, however long the trip takes. */
+  bonus: number
   metres: number
   from: JobPoint
   to: JobPoint
@@ -75,7 +77,7 @@ export class Jobs {
     const add = (table: string, col: string) => { if (!sql.exec(`PRAGMA table_info(${table})`).toArray().some((c) => c.name === col)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`) }
     for (const col of ['tips', 'stars', 'rated', 'barred', 'quits']) add('riders', col)
     // `wait` is how long it took to find a rider, `nobody` that there was none
-    for (const col of ['stars', 'tip', 'wait', 'nobody']) add('jobs', col)
+    for (const col of ['stars', 'tip', 'wait', 'nobody', 'bonus']) add('jobs', col)
     sql.exec(`UPDATE jobs SET status = 'rated' WHERE status = 'thanked'`)
     sql.exec(`CREATE INDEX IF NOT EXISTS jobs_rider ON jobs (rider, day)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS jobs_day ON jobs (day)`)
@@ -95,7 +97,7 @@ export class Jobs {
   card(uid: string): RiderCard {
     const r = this.h.sql<{ signed: number; duty: number; done: number; earned: number; tips: number }>`SELECT signed * (1 - barred) AS signed, duty, done, earned, tips FROM riders WHERE uid = ${uid}`[0]
     if (!r) return NO_CARD
-    const today = this.h.sql<{ n: number }>`SELECT COALESCE(SUM(fare + tip), 0) AS n FROM jobs WHERE rider = ${uid} AND day = ${indiaDay(Date.now())} AND status IN ('done', 'rated')`[0].n
+    const today = this.h.sql<{ n: number }>`SELECT COALESCE(SUM(fare + bonus + tip), 0) AS n FROM jobs WHERE rider = ${uid} AND day = ${indiaDay(Date.now())} AND status IN ('done', 'rated')`[0].n
     return { signed: r.signed > 0, duty: r.duty > 0, done: r.done, earned: r.earned, tips: r.tips, rating: this.rating(uid), today }
   }
   private rating(uid: string): Rating {
@@ -132,7 +134,7 @@ export class Jobs {
   of(uid: string): Trip | undefined {
     for (const t of this.trips.values()) if (t.customer.uid === uid || t.rider?.uid === uid) return t
   }
-  private offer = (t: Trip): JobOffer => ({ id: t.id, kind: t.kind, name: t.customer.name, dishes: t.dishes, from: t.from, to: t.to, fare: t.fare, metres: t.metres, until: t.until })
+  private offer = (t: Trip): JobOffer => ({ id: t.id, kind: t.kind, name: t.customer.name, dishes: t.dishes, from: t.from, to: t.to, fare: t.fare, bonus: t.bonus, metres: t.metres, until: t.until })
   /** Requests this rider could take. */
   open(who: Who): JobOffer[] {
     if (this.of(who.uid)) return []
@@ -230,7 +232,7 @@ export class Jobs {
     if (this.h.coins(me.uid) < paid) return no(`You need ${paid} coins for that.`)
     const { id } = this.h.sql<{ id: number }>`INSERT INTO jobs (kind, uid, what, paid, fare, metres, status, day, ts) VALUES (${m.kind}, ${me.uid}, ${trip.dishes ? listOf(trip.dishes) : trip.to.name}, ${paid}, ${fare}, ${metres}, 'open', ${indiaDay(Date.now())}, ${Date.now()}) RETURNING id`[0]
     this.h.book(me.uid, -paid, 'job', `job:${id}`)
-    const t: Trip = { id, kind: m.kind, stage: 'open', customer: this.side(me), rider: null, ...trip, fare, metres, until: Date.now() + JOBS.openMs, soonest: 0, bend: 1.3, next: metres / Math.max(1, dist(trip.from, trip.to)), ts: Date.now(), told: {}, no: new Set() }
+    const t: Trip = { id, kind: m.kind, stage: 'open', customer: this.side(me), rider: null, ...trip, fare, bonus: isLate(Date.now()) ? nightBonus(fare) : 0, metres, until: Date.now() + JOBS.openMs, soonest: 0, bend: 1.3, next: metres / Math.max(1, dist(trip.from, trip.to)), ts: Date.now(), told: {}, no: new Set() }
     this.trips.set(id, t)
     this.news(t)
     this.tell()
@@ -247,6 +249,7 @@ export class Jobs {
     if (me.device && this.h.players.get(t.customer.id)?.device === me.device) return no('That request is your own.')
     t.rider = this.side(me)
     t.stage = 'pickup'
+    if (isLate(Date.now())) t.bonus = nightBonus(t.fare)
     this.h.sql`UPDATE jobs SET wait = ${Date.now() - t.ts} WHERE id = ${t.id} AND wait = 0`
     this.leg(t)
     const r = this.rating(me.uid)
@@ -336,13 +339,14 @@ export class Jobs {
     const r = t.rider!
     this.close(t)
     for (const d of t.dishes ?? []) this.h.addStock(t.customer.uid, d.item, Math.min(d.n, Math.max(0, FIREWORK.most - this.h.stockOf(t.customer.uid, d.item))))
-    this.h.sql`UPDATE jobs SET status = 'done', rider = ${r.uid}, day = ${indiaDay(Date.now())} WHERE id = ${t.id}`
-    this.h.sql`UPDATE riders SET done = done + 1, earned = earned + ${t.fare}, name = ${r.name} WHERE uid = ${r.uid}`
+    this.h.sql`UPDATE jobs SET status = 'done', rider = ${r.uid}, bonus = ${t.bonus}, day = ${indiaDay(Date.now())} WHERE id = ${t.id}`
+    this.h.sql`UPDATE riders SET done = done + 1, earned = earned + ${t.fare + t.bonus}, name = ${r.name} WHERE uid = ${r.uid}`
     // What the customer paid went to the fest. The rider's pay comes from the fest, right away, and
-    // there is no limit on trips: a trip never pays more than its customer paid, so friends make no coins out of nothing
+    // there is no limit on trips. The late night bonus is the one part no customer paid: those are new coins
     this.h.book(r.uid, t.fare, 'fare', `job:${t.id}`)
+    if (t.bonus) this.h.book(r.uid, t.bonus, 'late', `job:${t.id}`)
     this.h.sendAll(r.uid, { t: 'rider', card: this.card(r.uid) })
-    this.h.sendAll(r.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'rider', name: t.customer.name, fare: t.fare })
+    this.h.sendAll(r.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'rider', name: t.customer.name, fare: t.fare, bonus: t.bonus })
     this.h.sendAll(t.customer.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'customer', name: r.name, fare: t.fare })
     this.tell()
   }
@@ -352,13 +356,13 @@ export class Jobs {
   report(q: string, days: number, by: RiderSort): RidersReport {
     const today = indiaDay(Date.now())
     const from = today - days + 1
-    const s = this.h.sql<{ asked: number; food: number; ride: number; nobody: number; off: number; fares: number; tips: number; metres: number; wait: number; workers: number; stars: number; rated: number }>`
+    const s = this.h.sql<{ asked: number; food: number; ride: number; nobody: number; off: number; fares: number; bonus: number; tips: number; metres: number; wait: number; workers: number; stars: number; rated: number }>`
       SELECT COUNT(*) AS asked, COALESCE(SUM(ok AND kind = 'food'), 0) AS food, COALESCE(SUM(ok AND kind = 'ride'), 0) AS ride, COALESCE(SUM(nobody), 0) AS nobody, COALESCE(SUM(status = 'back' AND nobody = 0), 0) AS off,
-        COALESCE(SUM(ok * fare), 0) AS fares, COALESCE(SUM(tip), 0) AS tips, COALESCE(SUM(ok * metres), 0) AS metres, COALESCE(AVG(NULLIF(wait, 0)), 0) AS wait, COUNT(DISTINCT CASE WHEN ok THEN rider END) AS workers,
+        COALESCE(SUM(ok * fare), 0) AS fares, COALESCE(SUM(bonus), 0) AS bonus, COALESCE(SUM(tip), 0) AS tips, COALESCE(SUM(ok * metres), 0) AS metres, COALESCE(AVG(NULLIF(wait, 0)), 0) AS wait, COUNT(DISTINCT CASE WHEN ok THEN rider END) AS workers,
         COALESCE(SUM(stars), 0) AS stars, COALESCE(SUM(stars > 0), 0) AS rated
       FROM (SELECT *, status IN ('done', 'rated') AS ok FROM jobs WHERE day >= ${from})`[0]
     const { stars, rated, ...sum } = s
-    const by_day = new Map(this.h.sql<{ day: number; food: number; ride: number; coins: number }>`SELECT day, SUM(kind = 'food') AS food, SUM(kind = 'ride') AS ride, SUM(fare + tip) AS coins FROM jobs WHERE day >= ${from} AND status IN ('done', 'rated') GROUP BY day`.map((d) => [d.day, d]))
+    const by_day = new Map(this.h.sql<{ day: number; food: number; ride: number; coins: number }>`SELECT day, SUM(kind = 'food') AS food, SUM(kind = 'ride') AS ride, SUM(fare + bonus + tip) AS coins FROM jobs WHERE day >= ${from} AND status IN ('done', 'rated') GROUP BY day`.map((d) => [d.day, d]))
     const hours = Array<number>(24).fill(0)
     for (const h of this.h.sql<{ h: number; n: number }>`SELECT ((ts + 19800000) / 3600000) % 24 AS h, COUNT(*) AS n FROM jobs WHERE day >= ${from} GROUP BY h`) hours[h.h] = h.n
     const like = `%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`
@@ -366,7 +370,7 @@ export class Jobs {
     const found = this.h.sql<{ n: number }>`SELECT COUNT(*) AS n FROM riders r LEFT JOIN accounts a ON a.uid = r.uid WHERE lower(r.name) LIKE ${like} ESCAPE '\\' OR a.email LIKE ${like} ESCAPE '\\'`[0].n
     const riders = this.h.sql<{ uid: string; name: string; email: string | null; signed: number; duty: number; barred: number; ts: number; last: number | null; done: number; earned: number; tips: number; stars: number; rated: number; quits: number; trips: number; pay: number }>`
       SELECT r.*, a.email, j.last, COALESCE(j.trips, 0) AS trips, COALESCE(j.pay, 0) AS pay FROM riders r LEFT JOIN accounts a ON a.uid = r.uid
-        LEFT JOIN (SELECT rider, MAX(ts) AS last, SUM(day >= ${from}) AS trips, SUM(CASE WHEN day >= ${from} THEN fare + tip ELSE 0 END) AS pay FROM jobs WHERE status IN ('done', 'rated') GROUP BY rider) j ON j.rider = r.uid
+        LEFT JOIN (SELECT rider, MAX(ts) AS last, SUM(day >= ${from}) AS trips, SUM(CASE WHEN day >= ${from} THEN fare + bonus + tip ELSE 0 END) AS pay FROM jobs WHERE status IN ('done', 'rated') GROUP BY rider) j ON j.rider = r.uid
       WHERE lower(r.name) LIKE ${like} ESCAPE '\\' OR a.email LIKE ${like} ESCAPE '\\'
       ORDER BY CASE ${by in RIDER_SORTS ? by : 'trips'} WHEN 'earned' THEN COALESCE(j.pay, 0) WHEN 'low' THEN CASE WHEN r.rated > 0 THEN -1.0 * r.stars / r.rated ELSE -9 END WHEN 'quits' THEN r.quits WHEN 'new' THEN r.ts ELSE COALESCE(j.trips, 0) END DESC, r.done DESC, r.ts DESC LIMIT 100`
     return {
@@ -379,7 +383,7 @@ export class Jobs {
       daily: Array.from({ length: days }, (_, i) => by_day.get(from + i) ?? { day: from + i, food: 0, ride: 0, coins: 0 }),
       hours, found,
       riders: riders.map((r) => ({ wallet: walletId(r.uid), name: r.name, email: r.email, here: here.has(r.uid), duty: r.duty > 0, signed: r.signed > 0, barred: r.barred > 0, since: r.ts, last: r.last, done: r.done, earned: r.earned, tips: r.tips, rating: average(r.stars, r.rated), quits: r.quits, trips: r.trips, pay: r.pay })),
-      pairs: this.h.sql<{ rider: string; customer: string; n: number; coins: number }>`SELECT r.name AS rider, COALESCE(p.name, 'Unknown') AS customer, COUNT(*) AS n, SUM(j.fare + j.tip) AS coins FROM jobs j JOIN riders r ON r.uid = j.rider LEFT JOIN people p ON p.uid = j.uid WHERE j.day >= ${from} AND j.status IN ('done', 'rated') GROUP BY j.rider, j.uid HAVING COUNT(*) >= 5 ORDER BY n DESC LIMIT 10`,
+      pairs: this.h.sql<{ rider: string; customer: string; n: number; coins: number }>`SELECT r.name AS rider, COALESCE(p.name, 'Unknown') AS customer, COUNT(*) AS n, SUM(j.fare + j.bonus + j.tip) AS coins FROM jobs j JOIN riders r ON r.uid = j.rider LEFT JOIN people p ON p.uid = j.uid WHERE j.day >= ${from} AND j.status IN ('done', 'rated') GROUP BY j.rider, j.uid HAVING COUNT(*) >= 5 ORDER BY n DESC LIMIT 10`,
     }
   }
   /** A rider by the wallet the Admin shows. */
@@ -388,7 +392,7 @@ export class Jobs {
     return this.h.sql<{ uid: string }>`SELECT uid FROM riders WHERE substr(uid, 1, ${WALLET_LEN}) = ${hex}`[0]?.uid
   }
   tripsOf(uid: string): RiderTrip[] {
-    return this.h.sql<{ [K in keyof RiderTrip]: RiderTrip[K] }>`SELECT j.id, j.kind, j.what, COALESCE(p.name, 'Unknown') AS customer, j.fare, j.tip, j.stars, j.metres, j.ts FROM jobs j LEFT JOIN people p ON p.uid = j.uid WHERE j.rider = ${uid} AND j.status IN ('done', 'rated') ORDER BY j.ts DESC LIMIT 30`
+    return this.h.sql<{ [K in keyof RiderTrip]: RiderTrip[K] }>`SELECT j.id, j.kind, j.what, COALESCE(p.name, 'Unknown') AS customer, j.fare, j.bonus, j.tip, j.stars, j.metres, j.ts FROM jobs j LEFT JOIN people p ON p.uid = j.uid WHERE j.rider = ${uid} AND j.status IN ('done', 'rated') ORDER BY j.ts DESC LIMIT 30`
   }
   /** Sends a rider home until they are let back. A trip they are on goes to somebody else. */
   bar(uid: string, on: boolean): boolean {

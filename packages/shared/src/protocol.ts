@@ -124,7 +124,7 @@ export const PROTOCOL = 17
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'tip' | 'tipPay' | 'cheer' | 'cheerPay' | 'festive'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'late' | 'tip' | 'tipPay' | 'cheer' | 'cheerPay' | 'festive'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface FestiveCard { id: FestiveId; year: number }
@@ -423,5 +423,5 @@ export type ServerMsg =
   /** Your rating of a trip arrived, or it can no longer be rated. */
   | { t: 'jobRated'; id: number }
   /** A trip is over. For the rider with the pay, for the customer with whom to thank. */
-  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number }
+  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number; /** The rider's late night bonus, on top of the fare. */ bonus?: number }
   | BizMsg

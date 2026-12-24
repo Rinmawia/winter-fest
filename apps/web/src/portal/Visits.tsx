@@ -9,7 +9,7 @@ const DEVICE_NAMES: Record<string, string> = { phone: 'Phone', tablet: 'Tablet',
 const COINS: Record<CoinKind, string> = {
   buy: 'Top-ups', super: 'Super chats', superBack: 'Super chats given back', refund: 'Refunds', admin: 'Given or taken by an admin', join: 'First visit gift', signup: 'Making an ID', daily: 'Daily coins', record: 'High scores', blast: 'Block Blast hourly prize',
   item: 'Items, outfits and pets', war: 'Gel Blaster War', spin: 'Prize wheel', stall: 'Stall fees', stallBack: 'Stall fees given back', ad: 'Ads', adBack: 'Ads given back', decor: 'Stall decorations', social: 'Discord, sharing and Instagram', charity: 'Thanks for donating', music: 'Song requests',
-  api: 'Api’s ice cream', job: 'Food orders and rides', jobBack: 'Orders and rides given back', fare: 'Rider pay', tip: 'Tips given', tipPay: 'Tips received', cheer: 'Coins given to dancers', cheerPay: 'Coins dancers got', festive: 'Christmas and New Year gift',
+  api: 'Api’s ice cream', job: 'Food orders and rides', jobBack: 'Orders and rides given back', fare: 'Rider pay', late: 'Late night bonus', tip: 'Tips given', tipPay: 'Tips received', cheer: 'Coins given to dancers', cheerPay: 'Coins dancers got', festive: 'Christmas and New Year gift',
 }
 let regions: Intl.DisplayNames | null = null
 const countryName = (code: string) => { try { return (regions ??= new Intl.DisplayNames('en', { type: 'region' })).of(code) ?? code } catch { return code } }

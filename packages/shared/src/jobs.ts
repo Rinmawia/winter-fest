@@ -14,7 +14,7 @@ export type JobStage = 'open' | 'pickup' | 'drop'
 export interface Dish { item: FoodItem; n: number }
 export interface JobPoint { x: number; z: number; name: string }
 /** What riders see of a job nobody has taken yet. `until` is when it gives up, on the server's clock. */
-export interface JobOffer { id: number; kind: JobKind; name: string; dishes?: Dish[]; from: JobPoint; to: JobPoint; fare: number; metres: number; until: number }
+export interface JobOffer { id: number; kind: JobKind; name: string; dishes?: Dish[]; from: JobPoint; to: JobPoint; fare: number; /** What the fest adds for the rider at night, on top of the fare. */ bonus?: number; metres: number; until: number }
 /** The job you are in, on either side of it. */
 export interface MyJob extends JobOffer {
   role: 'customer' | 'rider'
@@ -54,7 +54,7 @@ export interface RidersReport {
   days: number
   now: { duty: number; signed: number; trips: AdminTrip[] }
   /** `nobody` found no rider in time, `off` were called off or cut short. `wait` is the average time to find a rider in ms, 0 when unknown. */
-  sum: { asked: number; food: number; ride: number; nobody: number; off: number; fares: number; tips: number; metres: number; wait: number; workers: number; rating: Rating }
+  sum: { asked: number; food: number; ride: number; nobody: number; off: number; fares: number; /** Late night bonuses, which are new coins from the fest. */ bonus: number; tips: number; metres: number; wait: number; workers: number; rating: Rating }
   /** One entry for each day, oldest first, days without trips included. */
   daily: { day: number; food: number; ride: number; coins: number }[]
   /** Requests by hour of the day in India. */
@@ -65,11 +65,13 @@ export interface RidersReport {
   pairs: { rider: string; customer: string; n: number; coins: number }[]
 }
 /** One rider's newest trips: GET ?rider=<wallet>. */
-export interface RiderTrip { id: number; kind: JobKind; what: string; customer: string; fare: number; tip: number; stars: number; metres: number; ts: number }
+export interface RiderTrip { id: number; kind: JobKind; what: string; customer: string; fare: number; bonus: number; tip: number; stars: number; metres: number; ts: number }
 
 export const JOBS = {
   /** A fare is this much, and `per100` more for every 100 metres of the way there. 40% up from 5 and 10 (Rin, 2026-12-24). */
   base: 7, per100: 14,
+  /** Late at night the fest adds this share of the fare for the rider. Hours on the clock in India (Rin, 2026-12-24). */
+  night: { from: 22, to: 5, extra: 0.5 },
   /** How long a request looks for a rider before the coins go back. */
   openMs: 3 * 60_000,
   /** How long a rider may take for one leg of a job. */
@@ -97,6 +99,16 @@ export const JOBS = {
 } as const
 
 export const fareFor = (metres: number) => JOBS.base + Math.ceil((metres * JOBS.per100) / 100)
+/** Whether the late night bonus is on. The hours may go past midnight. */
+export function isLate(now: number): boolean {
+  const { from, to } = JOBS.night
+  const h = new Date(now + 5.5 * 3_600_000).getUTCHours()
+  return from < to ? h >= from && h < to : h >= from || h < to
+}
+/** The bonus for a fare, in whole coins, rounded up. */
+export const nightBonus = (fare: number) => Math.ceil(fare * JOBS.night.extra)
+/** "10 PM to 5 AM". */
+export const nightHours = () => [JOBS.night.from, JOBS.night.to].map((h) => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`).join(' to ')
 /** "4.8", or "New" for a rider nobody has rated. */
 export const ratingText = (r: Rating) => (r.n ? r.avg.toFixed(1) : 'New')
 export const isStars = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 5

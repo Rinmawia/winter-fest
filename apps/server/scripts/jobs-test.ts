@@ -1,6 +1,6 @@
 /** Rider jobs: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. SLOW=1 also waits for the timeouts. */
 import assert from 'node:assert/strict'
-import { KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
+import { isLate, nightBonus, KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -31,6 +31,8 @@ ok('signing up gives the scooter, and nobody else can have it')
 // Food
 const dishes = [{ item: 'chaw' as const, n: 2 }, { item: 'thingpui' as const, n: 1 }]
 const fare = fareFor(routeMetres(KITCHEN, { x: 30, z: 50 }))
+// Half as much again from the fest at night, set when it is asked for
+const extra = isLate(Date.now()) ? nightBonus : () => 0
 const cost = fare + 2 * STOCK.chaw.price + STOCK.thingpui.price
 c.send({ t: 'jobAsk', kind: 'food', dishes })
 const job = (await c.wait('job')).job!
@@ -67,7 +69,7 @@ const done = await c.wait('jobDone', undefined, 6000)
 assert.equal((await c.wait('stock', (m) => m.item === 'chaw')).n, 2)
 assert.equal((await r1.wait('coins', (m) => m.why === 'fare')).added ?? fare, fare)
 const card = (await r1.wait('rider', (m) => m.card.done === 1)).card
-assert.deepEqual([card.earned, card.today], [fare, fare])
+assert.deepEqual([card.earned, card.today], [fare + extra(fare), fare + extra(fare)])
 ok(`the food lands in the bag and the rider earns ${fare}`)
 
 // Stars and a tip
@@ -80,7 +82,7 @@ c.send({ t: 'jobRate', id: done.id, stars: 1, tip: 50 })
 assert.equal((await c.wait('coins', (m) => m.why === 'tip')).coins, (coins -= 10))
 assert.equal((await r1.wait('coins', (m) => m.why === 'tipPay')).added, 10)
 await r1.wait('jobNews', (m) => m.text === 'Cust gave you 5 stars and a 10 coin tip!')
-assert.deepEqual((({ tips, earned, rating }) => ({ tips, earned, rating }))((await r1.wait('rider')).card), { tips: 10, earned: fare + 10, rating: { avg: 5, n: 1 } })
+assert.deepEqual((({ tips, earned, rating }) => ({ tips, earned, rating }))((await r1.wait('rider')).card), { tips: 10, earned: fare + extra(fare) + 10, rating: { avg: 5, n: 1 } })
 await none(r1, 'rider')
 ok('a trip is rated once, by its customer only, and a tip goes from them to the rider')
 
@@ -105,7 +107,7 @@ await wait(300)
 r1.move([PLACES.arcade.x, 0, PLACES.arcade.z - 2, 0, 0])
 await c.wait('unlink', (m) => m.follower === c.id, 6000)
 await c.wait('jobDone', (m) => m.kind === 'ride')
-await r1.wait('jobDone', (m) => m.kind === 'ride' && m.fare === ride.fare)
+await r1.wait('jobDone', (m) => m.kind === 'ride' && m.fare === ride.fare && m.bonus === extra(ride.fare))
 c.send({ t: 'jobRate', id: ride.id, stars: 2, tip: 0 })
 await r1.wait('jobNews', (m) => m.text === 'You got 2 stars.')
 assert.deepEqual((await r1.wait('rider', (m) => m.card.rating.n === 2)).card.rating, { avg: 3.5, n: 2 })
@@ -151,6 +153,7 @@ for (let i = 0; i < 6; i++) {
   r1.move([40, 0, 48, 0, 0])
   await r1.wait('jobDone', (m) => m.id === j.id, 6000)
   assert.equal((await r1.wait('coins', (m) => m.why === 'fare', 200)).added, j.fare)
+  if (extra(j.fare)) assert.equal((await r1.wait('coins', (m) => m.why === 'late', 200)).added, extra(j.fare))
   if (i < 5) { c.send({ t: 'jobRate', id: j.id, stars: 5, tip: 50 }); assert.equal((await r1.wait('coins', (m) => m.why === 'tipPay' && m.added === 50, 2000)).added, 50); r1.log = r1.log.filter((m) => !(m.t === 'coins' && m.why === 'tipPay')) }
 }
 coins = c.log.filter((m) => m.t === 'coins').at(-1)!.coins

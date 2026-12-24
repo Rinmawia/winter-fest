@@ -46,11 +46,11 @@ export function Riders({ sub, call, action }: { sub: 'Numbers' | 'On the road' |
         <section className="card">
           <h2>How it is going</h2>
           <dl className="stats">{([
-            ['Trips done', num(trips)], ['Coins to riders', num(sum.fares + sum.tips)], ['From tips', num(sum.tips)],
+            ['Trips done', num(trips)], ['Coins to riders', num(sum.fares + (sum.bonus ?? 0) + sum.tips)], ['From tips', num(sum.tips)], ['Late night bonus', num(sum.bonus ?? 0)],
             ['Average rating', sum.rating.n ? `${ratingText(sum.rating)} ★` : '–'], ['Finished', over ? `${Math.round((trips / over) * 100)}%` : '–'], ['Time to find a rider', sum.wait ? lasted(sum.wait) : '–'],
             ['No rider found', num(sum.nobody)], ['Called off', num(sum.off)], ['Riders who worked', num(sum.workers)],
           ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          <p className="small">{many(now.duty, 'rider')} on duty now, {num(now.signed)} signed up. Fares are paid by customers, so they are not new coins.</p>
+          <p className="small">{many(now.duty, 'rider')} on duty now, {num(now.signed)} signed up. Fares and tips are paid by customers. The late night bonus is new coins from the fest.</p>
         </section>
         <div className="cols">
           {days > 1 && <section className="card"><h2>Trips each day</h2><Daily list={r.daily} /></section>}
@@ -117,7 +117,7 @@ function Trips({ x, call, act }: { x: AdminRider; call: Call; act: Do }) {
   if (!list.length) return <p className="small">No trips in the last 60 days.</p>
   return (
     <ul className="list trips">{list.map((t) => (
-      <li key={t.id}><div><b>{t.kind === 'food' ? t.what : `Ride to ${t.what}`}</b><small>For {t.customer}, {num(t.metres)} m · {when(t.ts)}</small><small>{num(t.fare)} coins{t.tip > 0 && ` and a ${t.tip} coin tip`} · {t.stars ? `${t.stars} ★` : 'not rated'}</small></div>
+      <li key={t.id}><div><b>{t.kind === 'food' ? t.what : `Ride to ${t.what}`}</b><small>For {t.customer}, {num(t.metres)} m · {when(t.ts)}</small><small>{num(t.fare)} coins{t.bonus > 0 && `, ${num(t.bonus)} late night bonus`}{t.tip > 0 && ` and a ${t.tip} coin tip`} · {t.stars ? `${t.stars} ★` : 'not rated'}</small></div>
         {t.stars > 0 && <Sure label="Remove stars" ask="Tap to remove" onClick={() => act({ action: 'unrate', id: t.id }, 'Those stars no longer count.')} />}</li>
     ))}</ul>
   )
