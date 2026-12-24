@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { portraitOn } from './portraitLens.ts'
 import { aiming, fire, follow, inMatch, letGo } from '../lib/actions.ts'
 import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
@@ -440,8 +441,23 @@ function Simulation() {
 /** Every name tag and floating label, so the photobooth's live view can leave them all out at once. */
 const labels = new Set<THREE.Sprite>()
 let labelsHidden = false
+let labelsSolid = false
+/** Portrait mode softens by distance, and a label has none of its own: it would go soft with whatever is behind it. So there it counts as standing over its player's head. */
+function solidLabels() {
+  const on = portraitOn()
+  if (!on && !labelsSolid) return
+  labelsSolid = on
+  const fix = (m: THREE.SpriteMaterial) => {
+    m.depthWrite = on
+    // Only the letters and bubbles, not the clear corners of the picture they are on
+    m.alphaTest = on ? 0.15 : 0
+  }
+  labels.forEach((l) => fix(l.material))
+  dots?.forEach(fix)
+}
 /** Called each frame: labels go while the booth camera is looking. */
 function hideLabels() {
+  solidLabels()
   if (labelsHidden === cam.booth) return
   labelsHidden = cam.booth
   labels.forEach((l) => { l.visible = !labelsHidden })

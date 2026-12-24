@@ -725,7 +725,8 @@ input.cap::placeholder { color: #fffb; }
 /* Portrait mode: says once that a tap sets the focus, and where the focus went */
 .cam-hint { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; background: #07141080; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; animation: cam-hint 3.5s ease both; }
 @keyframes cam-hint { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } }
-@media (max-height: 420px) { .cam-hint { display: none; } }
+/* No room for both on a phone on its side: a pinch still zooms */
+@media (max-height: 500px) { .cam-hint, .cam.soft .cam-zoom { display: none; } .cam .cam-depth { bottom: 96px; } }
 .cam-focus { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; border: 2px solid var(--lamp); border-radius: 10px; pointer-events: none; filter: drop-shadow(0 0 2px #0008); animation: cam-focus 1.5s ease-out both; }
 @keyframes cam-focus { 0% { opacity: 0; transform: scale(1.4); } 18%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .cam-tools { position: absolute; top: 14px; right: 14px; display: grid; gap: 10px; }
@@ -733,13 +734,16 @@ input.cap::placeholder { color: #fffb; }
 .cam-zoom .cam-btn { width: 36px; height: 36px; font: 700 20px/1 'Inter Variable', sans-serif; }
 .cam-zoom .cam-btn:disabled { opacity: 0.4; }
 .cam-zoom span { min-width: 38px; text-align: center; font-weight: 700; font-size: 13px; text-shadow: 0 1px 4px #000; }
+.cam-depth { position: absolute; left: 50%; bottom: 148px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(230px, 100% - 28px); height: 38px; padding: 0 14px; border-radius: 26px; background: #07141055; font-weight: 700; font-size: 13px; text-shadow: 0 1px 4px #000; pointer-events: auto; touch-action: none; }
+.cam-depth input { flex: 1; min-width: 0; width: 0; }
+.cam-depth span:last-child { min-width: 24px; text-align: right; }
 .cam-row { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; align-items: center; justify-content: center; gap: 26px; }
 .cam.edit { pointer-events: auto !important; z-index: 30; background: #071410; }
 .cam.edit .cam-row { justify-content: space-between; gap: 8px; }
 .shutter { width: 80px; height: 80px; border-radius: 50%; border: 6px solid #fff; background: #fff3; box-shadow: 0 1px 10px #0006; transition: transform .1s; }
 .shutter:active { transform: scale(.88); background: #fff; }
 .hud.touch .cam:not(.edit) .cam-row { bottom: max(22px, calc(166px + var(--b) - (100dvh - var(--h)) / 2)); }
-@media (orientation: portrait) { .hud.touch .cam:not(.edit) .cam-zoom { bottom: calc(max(22px, 166px + var(--b) - (100dvh - var(--h)) / 2) + 92px); } }
+@media (orientation: portrait) { .hud.touch .cam:not(.edit) .cam-zoom { bottom: calc(max(22px, 166px + var(--b) - (100dvh - var(--h)) / 2) + 92px); } .hud.touch .cam:not(.edit) .cam-depth { bottom: calc(max(22px, 166px + var(--b) - (100dvh - var(--h)) / 2) + 144px); } }
 .send-to { position: absolute; inset: 22% 0 0; padding: 10px 14px 18px; border-radius: 26px 26px 0 0; background: #0f332b; color: #fff; display: flex; flex-direction: column; gap: 6px; animation: rise .18s ease-out; pointer-events: auto; }
 .send-to header { display: flex; align-items: center; }
 .send-to header button { width: 42px; height: 42px; display: grid; place-items: center; }

@@ -393,6 +393,7 @@ export function Camera() {
     return () => { clearInterval(t); el?.removeEventListener('wheel', wheel) }
   }, [])
   const [soft, setSoft] = useState(false)
+  const [depth, setDepth] = useState(portrait.depth)
   /** Where the focus square shows, in percent of the picture. A new `n` plays it again. */
   const [ring, setRing] = useState<{ x: number; y: number; n: number } | null>(null)
   const softNow = soft && !shot
@@ -456,7 +457,7 @@ export function Camera() {
   }
   if (shot) return <Edit {...shot} onBack={() => { setShot(null); set({ phone: 'camera' }) }} />
   return (
-    <div className="cam">
+    <div className={soft ? 'cam soft' : 'cam'}>
       <div className="cam-body">
         <div className="glass" ref={glass}>
           {blink && <div className="blink" />}
@@ -474,6 +475,13 @@ export function Camera() {
               {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}
               {partner && <button className="cam-pose kiss" onClick={askKiss}>Kiss</button>}
             </div>
+          )}
+          {soft && (
+            <label className="cam-depth">
+              <span>Depth</span>
+              <input type="range" min={0} max={100} value={depth} aria-label="Background blur" onChange={(e) => { const v = Number(e.target.value); setDepth(v); portrait.depth = v; saveLocal('depth', v) }} />
+              <span>{depth}</span>
+            </label>
           )}
           <div className="cam-zoom" role="group" aria-label="Zoom">
             <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS_RANGE[0]} onClick={() => zoomTo(lens - 0.2)}>−</button>

@@ -12,7 +12,7 @@ import { get } from '../lib/store.ts'
  * camera's window, and holds no memory while portrait mode is off.
  */
 
-/** Size of the disc for something endlessly far away, as a share of the picture's height, and the most it can get. */
+/** Size of the disc for something endlessly far away, as a share of the picture's height, and the most it can get, with the depth slider half way. */
 const OPEN = 0.014
 const MOST = 0.022
 /** Further off than this (metres) the background softens less, as with a real lens. */
@@ -315,7 +315,9 @@ function refocus(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamer
   aim.far = 1 / (1 / aim.far + (1 / to - 1 / aim.far) * e)
   aim.slack += (slack - aim.slack) * e
 }
-const opening = () => Math.min(MOST, OPEN * Math.sqrt(cam.lens) * Math.min(1, Math.sqrt(CLOSE / aim.far)))
+const depth = () => portrait.depth / 50
+const most = () => Math.max(1e-4, MOST * depth())
+const opening = () => Math.min(most(), OPEN * depth() * Math.sqrt(cam.lens) * Math.min(1, Math.sqrt(CLOSE / aim.far)))
 
 /** From the sharp picture and its distances to the canvas. */
 export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, color: THREE.Texture, depth: THREE.Texture, shot: boolean) {
@@ -329,6 +331,7 @@ export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCa
   s.focus.value = aim.far
   s.slack.value = aim.slack
   s.open.value = opening()
+  s.most.value = most()
   const f = portrait.frame
   s.frame.value.set(f.x0, f.y0, f.x1, f.y1)
   const taps = shot ? TAPS.shot : TAPS.live
@@ -337,7 +340,7 @@ export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCa
   k.fillMat.uniforms.gap.value = 1.1 / Math.sqrt(taps)
   k.lastMat.uniforms.height.value = tall
   k.from.px.value.set(1 / k.half[0].width, 1 / k.half[0].height)
-  k.from.reach.value = Math.max(1, (MOST * tall) / 2)
+  k.from.reach.value = Math.max(1, (most() * tall) / 2)
   const pass = (m: THREE.Material, src: THREE.WebGLRenderTarget | null, to: THREE.WebGLRenderTarget | null) => {
     if (src) [k.from.tColor.value, k.from.tInfo.value] = src.textures
     k.quad.material = m
@@ -353,5 +356,5 @@ export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCa
 /** How soft something this far away is, in pixels of a picture this tall. For the stage video, which lies behind the canvas. */
 export function softness(d: number, tall: number) {
   if (!kit || !portraitOn()) return 0
-  return Math.min(MOST, (opening() * Math.max(0, Math.abs(d - aim.far) - aim.slack)) / d * (d < aim.far ? 0.6 : 1)) * tall
+  return Math.min(most(), (opening() * Math.max(0, Math.abs(d - aim.far) - aim.slack)) / d * (d < aim.far ? 0.6 : 1)) * tall
 }

@@ -1,6 +1,10 @@
+import { loadLocal } from './cookies.ts'
+
 /** Portrait mode of the phone camera: what is not in focus goes soft. The picture itself is made in scene/portraitLens.ts. */
 export const portrait = {
   on: false,
+  /** How soft the rest gets, 0 to 100. Half way is the usual, all the way twice that. */
+  depth: loadLocal('depth', 50),
   /** The camera's window on screen, as shares of the page, from the bottom left. Nothing outside it is worked on. */
   frame: { x0: 0, y0: 0, x1: 1, y1: 1 },
   /** A tap that waits for the next picture, to find out what is there. Same measure as the frame. */
