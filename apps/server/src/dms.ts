@@ -114,7 +114,7 @@ export class Dms {
         if (!it || it.r.gone || (m.emoji !== null && !isReaction(m.emoji))) return
         if (it.r.uid === me.uid) this.sql`UPDATE dm_msgs SET ra = ${m.emoji} WHERE id = ${it.r.id}`
         else this.sql`UPDATE dm_msgs SET rb = ${m.emoji} WHERE id = ${it.r.id}`
-        return this.changed(me, it.r.id, it.other, it.tag)
+        return this.changed(me, it.r.id, it.other, it.tag, it.r.uid === it.other && m.emoji !== null && m.emoji !== it.r.rb)
       }
       case 'dmUnsend': {
         const it = this.mine(me.uid, m.id)
@@ -215,15 +215,15 @@ export class Dms {
   count(uid: string, other: string) {
     this.sql`UPDATE dm_chats SET unread = (SELECT COUNT(*) FROM dm_msgs m WHERE m.pair = ${pairOf(uid, other)} AND m.id > MAX(dm_chats.seen, dm_chats.cleared) AND m.uid = ${other} AND m.gone = 0 AND m.only_uid IS NULL) WHERE uid = ${uid} AND other = ${other}`
   }
-  /** Tells both sides about a message that changed. */
-  changed(me: Who, id: number, other: string, tag: string) {
+  /** Tells both sides about a message that changed. `reacted`: `me` just reacted to what the other one wrote. */
+  changed(me: Who, id: number, other: string, tag: string, reacted = false) {
     const r = this.row(id)
     if (!r) return
     this.h.sendAll(me.uid, { t: 'dmMsg', tag, msg: seen(r, me.uid) })
     if (r.only_uid) return
     const theirs = this.sql<{ cleared: number; blocked: number }>`SELECT cleared, blocked FROM dm_chats WHERE uid = ${other} AND other = ${me.uid}`[0]
     if (!theirs || theirs.cleared >= id) return
-    this.h.sendAll(other, { t: 'dmMsg', tag: tagOf(me), msg: seen(r, other) })
+    this.h.sendAll(other, { t: 'dmMsg', tag: tagOf(me), msg: seen(r, other), ...(reacted && !theirs.blocked && { reacted }) })
     if (!r.gone) return
     // One taken back before it was read no longer counts
     this.count(other, me.uid)

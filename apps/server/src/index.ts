@@ -905,7 +905,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.hushed(me) ? undefined : this.snap(me, m)
       case 'snapGet': {
         const row = this.sql<{ img: string; aud: string; uid: string }>`SELECT img, aud, uid FROM snaps WHERE id = ${Number(m.id) || 0} AND ts > ${Date.now() - SNAP_TTL_MS}`[0]
-        const ok = row && canSee(row, me.uid)
+        // A snap sent to people directly opens once for each of them. Its sender can always look
+        const spent = row && row.aud !== 'all' && row.uid !== me.uid && this.sql`SELECT 1 AS x FROM snap_views WHERE snap = ${Number(m.id)} AND uid = ${me.uid}`.length > 0
+        const ok = row && !spent && canSee(row, me.uid)
         this.sendTo(me.id, { t: 'snapImg', id: Number(m.id) || 0, img: ok ? row.img : null })
         if (ok && row.uid !== me.uid) this.viewed(Number(m.id), row.uid, me)
         return
@@ -1482,8 +1484,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
       stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), fireworkSpots: this.fwSpots,
-      snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
-        .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
+      snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number; opened: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id AND uid = ${uid}) AS opened FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
+        .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone,

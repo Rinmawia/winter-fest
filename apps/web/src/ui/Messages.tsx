@@ -1,6 +1,6 @@
 import { type DmChat, type DmMsg, type DmQuote, DM_MAX, type PlayerInfo, REACTIONS, emojiCount } from '@winter-fest/shared'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type Sending, block, forget, lookOf, markRead, noteTyping, older, react, say, sayAgain, tagOf, useDm, wantPhoto } from '../lib/dm.ts'
+import { type Sending, block, forget, lookOf, markRead, noteTyping, older, react, say, sayAgain, tagOf, takeTrip, toCamera, useDm, wantPhoto } from '../lib/dm.ts'
 import { toggleContact } from '../lib/fun.ts'
 import { useShots } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
@@ -171,7 +171,9 @@ function Thread({ tag }: { tag: string }) {
   const contact = useStore((s) => s.contacts.find((c) => c.tag === tag))
   const [menu, setMenu] = useState(false)
   const [picked, setPicked] = useState<DmMsg | null>(null)
-  const [reply, setReply] = useState<DmQuote | null>(null)
+  // Back from the camera, with what was being answered before
+  const [back] = useState(() => takeTrip(tag))
+  const [reply, setReply] = useState<DmQuote | null>(back?.reply ?? null)
   const [view, setView] = useState<string | null>(null)
   const [below, setBelow] = useState(false)
   const list = useRef<HTMLUListElement>(null)
@@ -248,7 +250,7 @@ function Thread({ tag }: { tag: string }) {
       </div>
       {chat?.blocked
         ? <div className="dm-blocked"><span>You blocked {name}.</span><button className="btn" onClick={() => block(tag, false, name)}>Unblock</button></div>
-        : <Composer tag={tag} name={name} box={box} reply={reply} onReply={setReply} />}
+        : <Composer tag={tag} name={name} box={box} shot={back?.photo} reply={reply} onReply={setReply} />}
       {menu && <ChatMenu p={person} onClose={() => setMenu(false)} onGone={close} />}
       {picked && <MsgMenu tag={tag} m={picked} onReply={() => answer(picked)} onClose={() => setPicked(null)} />}
       {view && <div className="dm-view"><button className="icon-btn" aria-label="Close photo" onClick={() => setView(null)}><Icon n="close" /></button><img src={view} alt="Photo from the chat" />
@@ -374,9 +376,9 @@ function MsgMenu({ tag, m, onReply, onClose }: { tag: string; m: DmMsg; onReply:
 
 /** What you were writing to each person, for when you come back to it. */
 const drafts = new Map<string, string>()
-function Composer({ tag, name, box, reply, onReply }: { tag: string; name: string; box: React.RefObject<HTMLTextAreaElement | null>; reply: DmQuote | null; onReply: (q: DmQuote | null) => void }) {
+function Composer({ tag, name, box, shot, reply, onReply }: { tag: string; name: string; shot?: { img: string; ratio: number }; box: React.RefObject<HTMLTextAreaElement | null>; reply: DmQuote | null; onReply: (q: DmQuote | null) => void }) {
   const [text, setText] = useState(drafts.get(tag) ?? '')
-  const [photo, setPhoto] = useState<{ img: string; ratio: number } | null>(null)
+  const [photo, setPhoto] = useState<{ img: string; ratio: number } | null>(shot ?? null)
   const [tray, setTray] = useState<'photos' | 'emoji' | null>(null)
   const touch = useStore((s) => s.touch)
   useEffect(() => { if (!touch) box.current?.focus() }, [])
@@ -406,20 +408,20 @@ function Composer({ tag, name, box, reply, onReply }: { tag: string; name: strin
       {photo && <div className="dm-attached"><img src={photo.img} alt="Photo to send" /><button type="button" aria-label="Take the photo out" onClick={() => setPhoto(null)}><Icon n="close" size={16} /></button></div>}
       {tray === 'emoji' && <EmojiGrid pick={addEmoji} />}
       <div className="line">
-        <button type="button" aria-label="Send a photo from your gallery" title="Photo from your gallery" onClick={() => setTray('photos')}><Icon n="gallery" size={22} /></button>
+        <button type="button" aria-label="Send a photo" title="Send a photo" onClick={() => setTray('photos')}><Icon n="gallery" size={22} /></button>
         <textarea ref={box} rows={1} value={text} maxLength={DM_MAX} enterKeyHint="send" autoComplete="off" aria-label={`Message ${name}`} placeholder={photo ? 'Add a caption' : 'Message'}
           onChange={(e) => write(e.target.value.replace(/\n/g, ' '))} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
         {!touch && <button type="button" aria-label="Emoji" title="Emoji" aria-pressed={tray === 'emoji'} onPointerDown={(e) => e.preventDefault()} onClick={() => setTray(tray === 'emoji' ? null : 'emoji')}><Icon n="smile" size={22} /></button>}
         {/* Keeps the keyboard up for the next message */}
         <button className="go" aria-label="Send" disabled={!text.trim() && !photo} onPointerDown={(e) => e.preventDefault()}><Icon n="send" size={19} /></button>
       </div>
-      {tray === 'photos' && <PhotoPicker onClose={() => setTray(null)} onPick={(p) => { setPhoto(p); setTray(null); if (!touch) box.current?.focus() }} />}
+      {tray === 'photos' && <PhotoPicker onCamera={() => toCamera(tag, reply)} onClose={() => setTray(null)} onPick={(p) => { setPhoto(p); setTray(null); if (!touch) box.current?.focus() }} />}
     </form>
   )
 }
 
-/** Photos from the Gallery app, made small enough to send. */
-function PhotoPicker({ onPick, onClose }: { onPick: (p: { img: string; ratio: number }) => void; onClose: () => void }) {
+/** The camera, then photos from the Gallery app, made small enough to send. */
+function PhotoPicker({ onPick, onCamera, onClose }: { onPick: (p: { img: string; ratio: number }) => void; onCamera: () => void; onClose: () => void }) {
   const shots = useShots()
   const busy = useRef(false)
   const pick = async (src: string) => {
@@ -440,8 +442,11 @@ function PhotoPicker({ onPick, onClose }: { onPick: (p: { img: string; ratio: nu
   return (
     <div className="dm-picker" role="dialog" aria-label="Your photos">
       <header className="phone-bar"><button type="button" aria-label="Back to the chat" onClick={onClose}><Icon n="back" /></button><h2>Send a photo</h2></header>
-      {shots && !shots.length && <div className="empty-note"><p>No photos yet. Snaps and photobooth prints you take are kept in your gallery.</p><button type="button" className="btn primary" onClick={() => set({ phone: 'camera', chatTo: null })}><Icon n="camera" size={18} />Open the camera</button></div>}
-      <ul className="gallery-grid">{(shots ?? []).map((s) => <li key={s.id}><button type="button" aria-label={`Photo from ${dayName(s.ts)}, ${clock(s.ts)}`} onClick={() => void pick(s.img)}><img src={s.img} alt="" loading="lazy" />{s.kind === 'booth' && <em>Booth</em>}</button></li>)}</ul>
+      <ul className="gallery-grid">
+        <li><button type="button" className="dm-cam" onClick={onCamera}><Icon n="camera" size={28} />Camera</button></li>
+        {(shots ?? []).map((s) => <li key={s.id}><button type="button" aria-label={`Photo from ${dayName(s.ts)}, ${clock(s.ts)}`} onClick={() => void pick(s.img)}><img src={s.img} alt="" loading="lazy" />{s.kind === 'booth' && <em>Booth</em>}</button></li>)}
+      </ul>
+      {shots && !shots.length && <p className="dm-none">Snaps and photobooth prints you take are kept here too.</p>}
     </div>
   )
 }

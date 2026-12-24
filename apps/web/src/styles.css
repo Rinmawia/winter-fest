@@ -733,6 +733,7 @@ input.cap::placeholder { color: #fffb; }
 .shutter { width: 80px; height: 80px; border-radius: 50%; border: 6px solid #fff; background: #fff3; box-shadow: 0 1px 10px #0006; transition: transform .1s; }
 .shutter:active { transform: scale(.88); background: #fff; }
 .hud.touch .cam:not(.edit) .cam-row { bottom: max(22px, calc(166px + var(--b) - (100dvh - var(--h)) / 2)); }
+@media (orientation: portrait) { .hud.touch .cam:not(.edit) .cam-zoom { bottom: calc(max(22px, 166px + var(--b) - (100dvh - var(--h)) / 2) + 92px); } }
 .send-to { position: absolute; inset: 22% 0 0; padding: 10px 14px 18px; border-radius: 26px 26px 0 0; background: #0f332b; color: #fff; display: flex; flex-direction: column; gap: 6px; animation: rise .18s ease-out; pointer-events: auto; }
 .send-to header { display: flex; align-items: center; }
 .send-to header button { width: 42px; height: 42px; display: grid; place-items: center; }
@@ -1597,3 +1598,6 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 .dm-picker, .dm-view { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: #0f332b; padding: 38px 8px 26px; } .dm-picker .empty-note { display: grid; justify-items: center; gap: 14px; }
 .dm-view { background: #050d0af5; align-items: center; gap: 10px; } .dm-view > .icon-btn { align-self: flex-end; } .dm-view img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; border-radius: 12px; } .dm-view .row { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .dm-dotty i, .dm-tray, .dm-msg.flash > .bub { animation: none; } .dm-msg { transition: none; } }
+.gallery-grid .dm-cam { display: grid; place-content: center; justify-items: center; gap: 6px; background: #ffffff1f; color: #fff; font: 600 13px/18px 'Inter Variable', sans-serif; }
+.dm-none { margin: 10px 8px 0; flex: 1 0 auto; text-align: center; font-size: 13px; opacity: .8; } .gallery-grid:has(+ .dm-none) { flex: none; }
+.story-once { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 3px 12px; border-radius: 14px; background: #0f372ed9; color: #fff; text-align: center; font-size: 12px; line-height: 18px; pointer-events: none; }

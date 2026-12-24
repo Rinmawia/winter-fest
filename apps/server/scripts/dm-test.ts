@@ -31,8 +31,16 @@ assert.equal((await a.wait('dmType')).tag, b.tag)
 b.send({ t: 'dmRead', tag: a.tag, id })
 assert.equal((await a.wait('dmRead', (m) => !m.mine)).id, id)
 b.send({ t: 'dmReact', id, emoji: '❤️' })
-assert.equal((await a.wait('dmMsg')).msg.their, '❤️')
-assert.equal((await b.wait('dmMsg')).msg.my, '❤️')
+const heart = await a.wait('dmMsg')
+assert.deepEqual([heart.msg.their, heart.reacted], ['❤️', true])
+const own = await b.wait('dmMsg')
+assert.deepEqual([own.msg.my, own.reacted], ['❤️', undefined])
+// The same one again, one taken back, and one on your own message are no news
+for (const [who, emoji] of [[b, '❤️'], [b, null], [a, '👍']] as const) {
+  who.send({ t: 'dmReact', id, emoji })
+  assert.equal((await a.wait('dmMsg')).reacted, undefined)
+  assert.equal((await b.wait('dmMsg')).reacted, undefined)
+}
 b.send({ t: 'dmReact', id, emoji: 'no' })
 b.send({ t: 'dm', to: a.tag, text: 'yes', k: '2', re: id })
 assert.deepEqual((await a.wait('dm')).chat.last!.re, { id, mine: true, text: 'hi ****' })

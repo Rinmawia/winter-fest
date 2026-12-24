@@ -60,8 +60,8 @@ export type DmServerMsg =
   /** It was not taken. A notice says why. */
   | { t: 'dmNo'; k: string }
   | { t: 'dmPage'; tag: string; before?: number; msgs: DmMsg[]; more: boolean }
-  /** A message changed: a reaction, or it was taken back. */
-  | { t: 'dmMsg'; tag: string; msg: DmMsg }
+  /** A message changed: a reaction, or it was taken back. `reacted` is set when they just reacted to yours. */
+  | { t: 'dmMsg'; tag: string; msg: DmMsg; reacted?: boolean }
   | { t: 'dmImg'; id: number; img: string | null }
   /** They read up to here, or with `mine` you did, in another tab. */
   | { t: 'dmRead'; tag: string; id: number; mine?: boolean }

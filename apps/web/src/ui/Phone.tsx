@@ -7,7 +7,7 @@ import { block, tagOf } from '../lib/dm.ts'
 import { send } from '../lib/net.ts'
 import { autoLevel } from '../lib/crash.ts'
 import { GFX, LEVELS, type Level } from '../lib/gfx.ts'
-import { type PhoneApp, UI_SIZES, type UiSize, get, set, setPopups, useStore } from '../lib/store.ts'
+import { newSnap, type PhoneApp, UI_SIZES, type UiSize, get, set, setPopups, useStore } from '../lib/store.ts'
 import { Messages } from './Messages.tsx'
 import { InventoryApp } from './Inventory.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -86,7 +86,7 @@ function App({ n, label, badge, onClick, on, k }: { n: IconName; label: string; 
 
 function Home() {
   const unread = useStore((s) => s.unreadDm)
-  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
+  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
   const light = useStore((s) => s.light)
   const online = useStore((s) => s.online)
   const zone = useStore((s) => s.zone)

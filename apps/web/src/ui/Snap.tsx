@@ -6,10 +6,10 @@ import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
-import { openDmWith } from '../lib/dm.ts'
+import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
 import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
 import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
-import { get, isContact, named, set, toast, useStore } from '../lib/store.ts'
+import { get, isContact, named, newSnap, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { usePeople } from './people.tsx'
@@ -22,6 +22,8 @@ const left = (ts: number) => {
   const h = Math.max(0, (ts + SNAP_TTL_MS - Date.now()) / 3_600_000)
   return h >= 1 ? `${Math.floor(h)}h left` : `${Math.ceil(h * 60)}m left`
 }
+/** Sent to you directly: it opens once, then it is gone for you. */
+const once = (s: SnapMeta) => !s.everyone && !s.mine
 /** Your own snap goes for everyone. */
 function deleteSnap(s: SnapMeta) {
   if (!s.mine) return
@@ -74,8 +76,10 @@ function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: numb
     setP(to)
     setI(0)
   }
+  // One that had its only look cannot be gone back to
+  const back = (to: number) => { if (list[to] && !once(list[to])) setI(to) }
   const nextPerson = () => toPerson(p + 1)
-  const prevPerson = () => (p > 0 ? toPerson(p - 1) : setI(0))
+  const prevPerson = () => (p > 0 ? toPerson(p - 1) : back(0))
   // A person whose snaps all expired or got deleted is skipped
   useEffect(() => { if (!list.length) nextPerson() }, [list.length, p])
   const snap = list[Math.min(i, list.length - 1)] ?? all[0] ?? runs.flat()[0]
@@ -93,16 +97,24 @@ function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: numb
   useEffect(() => {
     const { snapImgs, seenSnaps: seen } = get()
     if (!(snap.id in snapImgs)) send({ t: 'snapGet', id: snap.id })
-    // Fetch the next picture early so the run doesn't stall between snaps or people
+    // Fetch the next picture early so the run doesn't stall between snaps or people. Not one that opens once: asking is the look
     const after = list[i + 1] ?? runs[p + 1]?.[0]
-    if (after && !(after.id in snapImgs)) send({ t: 'snapGet', id: after.id })
+    if (after && !once(after) && !(after.id in snapImgs)) send({ t: 'snapGet', id: after.id })
     if (seen.includes(snap.id)) return
     const seenSnaps = [...seen, snap.id].slice(-200)
     set({ seenSnaps })
     saveLocal('seen', seenSnaps)
   }, [snap.id])
+  // Its only look ends when you move on. One that never arrived stays closed
+  useEffect(() => () => {
+    if (!once(snap) || get().snapImgs[snap.id] === undefined) return
+    set((s) => {
+      const { [snap.id]: _, ...snapImgs } = s.snapImgs
+      return { snapImgs, snaps: s.snaps.map((x) => (x.id === snap.id ? { ...x, opened: true } : x)) }
+    })
+  }, [snap.id])
   const next = () => (i + 1 < list.length ? setI(i + 1) : nextPerson())
-  const prev = () => (i > 0 ? setI(i - 1) : prevPerson())
+  const prev = () => (i > 0 ? back(i - 1) : prevPerson())
   // Keys on desktop: arrows skip, Escape closes
   const keys = useRef({ next, prev, onClose })
   keys.current = { next, prev, onClose }
@@ -157,15 +169,16 @@ function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: numb
   return (
     <div className={`story${paused ? ' paused' : ''}${hold ? ' holding' : ''}`} style={drag ? { transform: `translateY(${drag}px) scale(${Math.max(0.86, 1 - drag / 1400)})`, borderRadius: 18 } : undefined}>
       <div className={`story-pic in-${dir}`} key={p}>
-        {img ? <img key={snap.id} src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img === null ? 'This snap is gone.' : 'Opening…'}</p>}
+        {img ? <img key={snap.id} src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img !== null ? 'Opening…' : once(snap) ? 'You have already opened this snap.' : 'This snap is gone.'}</p>}
         {snap.caption && <p className="cap">{snap.caption}</p>}
       </div>
       <button className="tap prev" aria-label="Previous snap" {...zone(prev)} />
       <button className="tap next" aria-label="Next snap" {...zone(next)} />
       <div className="story-bars" key={`bars${p}`}>
-        {list.map((s, n) => <i key={s.id} className={n < i ? 'done' : n === i && img ? 'now' : ''}><b onAnimationEnd={n === i ? next : undefined} /></i>)}
+        {list.map((s, n) => <i key={s.id} className={n < i || (n === i && once(s)) ? 'done' : n === i && img ? 'now' : ''}><b onAnimationEnd={n === i ? next : undefined} /></i>)}
       </div>
       <header><Face name={snap.from} size={36} /><p><b>{snap.mine ? 'Your snap' : snap.from}</b><small>{ago(snap.ts)}, {left(snap.ts)}</small></p>{runs.length > 1 && <span className="story-count" aria-label={`Story ${p + 1} of ${runs.length}`}>{p + 1}/{runs.length}</span>}<button aria-label="Close snap" onClick={onClose}><Icon n="close" /></button></header>
+      {once(snap) && img && !hold && <p className="story-once">You can view this once. Tap to close it.</p>}
       <footer>
         {live.mine ? (
           <>
@@ -189,8 +202,8 @@ function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: numb
         {!typing && !text && !live.mine && img && <button className={live.liked ? 'pill tool liked' : 'pill tool'} aria-label={live.liked ? 'Take back your heart' : 'Heart this snap'} aria-pressed={!!live.liked} title={live.liked ? 'Hearted' : 'Heart'} onClick={() => { send({ t: 'snapLike', id: snap.id, on: !live.liked }); set((s) => ({ snaps: s.snaps.map((x) => (x.id === snap.id ? { ...x, liked: !live.liked, likes: Math.max(0, (x.likes ?? 0) + (live.liked ? -1 : 1)) } : x)) })); if (!live.liked) blip('ping') }}><Icon n="heart" size={20} /></button>}
         {!typing && !text && sender && <button className="pill tool" aria-label="Snap back" title="Snap back" onClick={() => set({ chatTo: sender.id, phone: 'camera' })}><Icon n="camera" size={20} /></button>}
         {!typing && !text && snap.mine && <button className="pill tool" aria-label="Delete snap for everyone" title="Delete for everyone" onClick={() => deleteSnap(snap)}><Icon n="trash" size={20} /></button>}
-        {!typing && !text && img && <button className="pill tool" aria-label="Share snap photo" title="Share photo" onClick={() => void sharePhoto(img, snap.caption || `Snap from ${snap.from}`)}><Icon n="share" size={20} /></button>}
-        {!typing && !text && img && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
+        {!typing && !text && img && !once(snap) && <button className="pill tool" aria-label="Share snap photo" title="Share photo" onClick={() => void sharePhoto(img, snap.caption || `Snap from ${snap.from}`)}><Icon n="share" size={20} /></button>}
+        {!typing && !text && img && !once(snap) && <button className="pill tool" aria-label="Save photo" title="Save photo" onClick={() => void savePhoto(img, snap.caption)}><Icon n="save" size={20} /></button>}
       </footer>
       {reading && live.mine && <Replies list={live.mine.replies} onClose={() => setReading(false)} />}
       {who && live.mine && <Who id={snap.id} onClose={() => setWho(false)} />}
@@ -249,7 +262,7 @@ export function Snaps() {
   const [open, setOpen] = useState<{ runs: SnapMeta[][]; start: number } | null>(null)
   if (open) return <Viewer runs={open.runs} start={open.start} onClose={() => setOpen(null)} />
   const live = snaps.filter((s) => Date.now() - s.ts < SNAP_TTL_MS)
-  const isNew = (s: SnapMeta) => !s.mine && !seen.includes(s.id)
+  const isNew = (s: SnapMeta) => newSnap(s, seen)
   // Public snaps become one story per person
   const by = new Map<string, SnapMeta[]>()
   for (const s of live) if (s.everyone && !s.mine) by.set(s.from, [...(by.get(s.from) ?? []), s])
@@ -270,6 +283,13 @@ export function Snaps() {
   const order = (l: SnapMeta[]) => [...l.filter(isNew), ...l.filter((s) => !isNew(s))]
   const lineup = [...friends, ...others]
   const story = (l: SnapMeta[]) => <li key={l[0].from}><button onClick={() => setOpen({ runs: lineup.map(order), start: lineup.indexOf(l) })}><span className={l.some(isNew) ? 'ring' : 'ring seen'}><Face name={l[0].from} size={54} /></span>{l[0].from}</button></li>
+  // New ones from them first, else what you sent
+  const openDirect = (l: SnapMeta[]) => {
+    const fresh = l.filter(isNew)
+    const run = fresh.length ? fresh : l.filter((s) => s.mine)
+    if (run.length) setOpen({ runs: [run], start: 0 })
+    else toast('You have already opened this. Direct snaps can be viewed once.')
+  }
   const answered = own.some((s) => freshReplies.includes(s.id))
   const views = live.reduce((n, s) => n + (s.mine?.views ?? 0), 0)
   return (
@@ -293,16 +313,16 @@ export function Snaps() {
         </ul>
         <h3>Direct snaps</h3>
         <ul className="directs">
-          {!direct.length && <li className="empty">Snaps sent only to you show up here. Everything disappears after 24 hours.</li>}
+          {!direct.length && <li className="empty">Snaps sent only to you show up here. You can view each one once, within 24 hours.</li>}
           {direct.map(([who, l]) => {
             const last = l[l.length - 1]
             const unseen = l.some(isNew)
             const replied = l.some((x) => freshReplies.includes(x.id))
             return (
               <li key={who}>
-                <button onClick={() => setOpen({ runs: [l], start: 0 })}>
+                <button onClick={() => openDirect(l)}>
                   <Face name={who} size={44} />
-                  <span><b>{who}</b><small className={unseen || replied ? 'new' : ''}><i className={last.mine ? 'sent' : ''} />{unseen ? (l.filter(isNew).length > 1 ? `${l.filter(isNew).length} new snaps` : 'New snap') : last.mine ? (replied ? 'New reply' : last.mine.views ? 'Opened' : 'Delivered') : 'Viewed'}, {ago(last.ts)}{l.length > 1 ? ` · ${l.length} snaps` : ''}</small></span>
+                  <span><b>{who}</b><small className={unseen || replied ? 'new' : ''}><i className={last.mine ? 'sent' : ''} />{unseen ? (l.filter(isNew).length > 1 ? `${l.filter(isNew).length} new snaps` : 'New snap') : last.mine ? (replied ? 'New reply' : last.mine.views ? 'Opened' : 'Delivered') : 'You opened it'}, {ago(last.ts)}{l.length > 1 ? ` · ${l.length} snaps` : ''}</small></span>
                 </button>
               </li>
             )
@@ -319,8 +339,10 @@ export function Camera() {
   const [blink, setBlink] = useState(false)
   const selfie = useStore((s) => s.selfie)
   const light = useStore((s) => s.light)
-  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
+  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
   const glass = useRef<HTMLDivElement>(null)
+  /** Opened from a private chat: the photo goes there. */
+  const chat = useRef(forChat()).current
   useEffect(() => {
     const pitch = cam.pitch
     cam.photo = true
@@ -338,6 +360,7 @@ export function Camera() {
       cam.pitch = pitch
       set({ selfie: false })
       strikePose(null)
+      cameraClosed()
     }
   }, [])
   useEffect(() => {
@@ -377,6 +400,11 @@ export function Camera() {
     setBlink(true)
     setTimeout(() => setBlink(false), 140)
     await watermark(full)
+    if (chat) {
+      const img = shrinkAny(full)
+      void addShot(img, 'snap')
+      return fromCamera({ img, ratio: Math.round((full.width / full.height) * 1000) / 1000 })
+    }
     const img = shrink(full)
     setShot({ full, img })
     set({ phone: 'edit' })
@@ -390,8 +418,8 @@ export function Camera() {
       <div className="cam-body">
         <div className="glass" ref={glass}>
           {blink && <div className="blink" />}
-          <button className="cam-btn tl" aria-label="Close camera" onClick={() => set({ phone: null })}><Icon n="close" /></button>
-          <span className="cam-mode">{selfie ? 'Selfie' : 'Camera'}</span>
+          <button className="cam-btn tl" aria-label={chat ? 'Back to the chat' : 'Close camera'} onClick={() => (chat ? fromCamera() : set({ phone: null }))}><Icon n="close" /></button>
+          <span className="cam-mode">{chat ? 'Photo for the chat' : selfie ? 'Selfie' : 'Camera'}</span>
           <div className="cam-tools">
             <button className="cam-btn" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={flip}><Icon n="flip" /></button>
             <button className="cam-btn" aria-label={light ? 'Flash off' : 'Flash on'} aria-pressed={light} onClick={toggleLight}><Icon n="bolt" /></button>
@@ -408,9 +436,9 @@ export function Camera() {
             <button className="cam-btn" aria-label="Zoom in" disabled={lens >= LENS_RANGE[1]} onClick={() => zoomTo(lens + 0.2)}>+</button>
           </div>
           <div className="cam-row">
-            <button className="cam-btn" aria-label="Open snaps" onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>
+            <button className="cam-btn" aria-label="Open snaps" style={chat ? { visibility: 'hidden' } : undefined} onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>
             <button className="shutter" aria-label="Take snap" onClick={() => void snap()} />
-            <button className="cam-btn" aria-label="Phone home screen" onClick={() => set({ phone: 'home' })}><Icon n="phone" /></button>
+            <button className="cam-btn" aria-label="Phone home screen" style={chat ? { visibility: 'hidden' } : undefined} onClick={() => set({ phone: 'home' })}><Icon n="phone" /></button>
           </div>
         </div>
       </div>
@@ -481,7 +509,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
               {search}
               <ul>
                 <li><button aria-pressed={story} onClick={() => setStory(!story)}><span className="ring"><Icon n="snaps" /></span><span><b>Your story</b><small>Everyone at the fest</small></span><i /></button></li>
-                {others.map((p) => <li key={p.id}><button aria-pressed={to.includes(p.id)} onClick={() => setTo((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}><Face name={p.name} look={p.look} size={40} /><span><b>{p.name}</b><small>Only they can open it</small></span><i /></button></li>)}
+                {others.map((p) => <li key={p.id}><button aria-pressed={to.includes(p.id)} onClick={() => setTo((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}><Face name={p.name} look={p.look} size={40} /><span><b>{p.name}</b><small>Only they can open it, once</small></span><i /></button></li>)}
               </ul>
               <button className="pill go wide" disabled={!story && !chosen.length} onClick={go}>Send<Icon n="send" size={18} /></button>
             </section>

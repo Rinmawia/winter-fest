@@ -120,9 +120,13 @@ const snap = (await b.wait('snap')).snap
 c.send({ t: 'snapGet', id: snap.id })
 assert.equal((await c.wait('snapImg')).img, null)
 assert.deepEqual((await a.wait('snap')).snap.mine, { views: 0, to: '**** Bo', replies: [] })
-for (let i = 0; i < 2; i++) {
+for (const want of [img, null]) {
   b.send({ t: 'snapGet', id: snap.id })
-  assert.equal((await b.wait('snapImg')).img, img)
+  assert.equal((await b.wait('snapImg')).img, want)
+}
+for (let i = 0; i < 2; i++) {
+  a.send({ t: 'snapGet', id: snap.id })
+  assert.equal((await a.wait('snapImg')).img, img)
 }
 assert.equal((await a.wait('snapViews')).views, 1)
 await wait(100)
@@ -131,7 +135,16 @@ assert.ok(!c.log.some((m) => m.t === 'snap'))
 a.send({ t: 'snap', img: 'data:text/html;base64,AAAA', caption: '', to: 'all' })
 await wait(150)
 assert.ok(!c.log.some((m) => m.t === 'snap'))
-ok('private snaps only open for their recipients, and views count each person once')
+a.send({ t: 'snap', img, caption: 'for all', to: 'all' })
+const open = (await b.wait('snap')).snap
+await a.wait('snap')
+for (let i = 0; i < 2; i++) {
+  b.send({ t: 'snapGet', id: open.id })
+  assert.equal((await b.wait('snapImg')).img, img)
+}
+await a.wait('snapViews')
+await c.wait('snap')
+ok('private snaps open once, only for their recipients, and public ones as often as you like')
 
 b.send({ t: 'snapReply', id: snap.id, text: 'love this shit' })
 const answer = await a.wait('snapReply')
@@ -200,8 +213,8 @@ b.close()
 await a.wait('leave', (m) => m.id === b.id)
 const b2 = new TestPlayer('Bo', [0, 0, 40, 0, 0], tokenB)
 await b2.ready
-assert.ok(b2.welcome.snaps.some((x) => x.id === snap.id))
-ok('a returning player still has their private snaps')
+assert.deepEqual([snap.id, open.id].map((id) => b2.welcome.snaps.find((x) => x.id === id)!.opened), [true, undefined])
+ok('a returning player still has their private snaps, marked as opened')
 const a2 = new TestPlayer('Ada', [0, 0, 40, 0, 0], tokenA)
 await a2.ready
 assert.deepEqual(a2.welcome.snaps.find((x) => x.id === snap.id)!.mine!.replies.map((r) => [r.text, r.pid]), [['love this ****', b2.id]])

@@ -321,6 +321,8 @@ export function toast(text: string, quiet = false) {
   setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.key !== k) })), quiet ? 2400 : 4200)
 }
 /** A toast about something someone else did, skipped while pop-ups are off. */
+/** Not looked at yet. A direct snap opens once, and the server remembers that on every device. */
+export const newSnap = (x: SnapMeta, seen: number[]) => !x.mine && (x.everyone ? !seen.includes(x.id) : !x.opened)
 export function notify(text: string) {
   if (get().popups) toast(text)
 }

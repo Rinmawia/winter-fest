@@ -95,6 +95,8 @@ export interface SnapMeta { id: number; from: string; caption: string; everyone:
   /** Hearts on it, and whether one is yours. Missing from older servers. */
   likes?: number
   liked?: boolean
+  /** Sent to you directly, and you have had your one look at it. */
+  opened?: boolean
   /** Only on your own snaps: how many people opened it, and who it went to. */
   mine?: { views: number; to: string; replies: SnapReply[] }
 }
@@ -110,7 +112,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 14
+export const PROTOCOL = 15
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'

@@ -23,6 +23,29 @@ export const useDm = create<State>(() => ({ chats: [], threads: {}, typing: {}, 
 const dm = useDm.getState
 const put = useDm.setState
 
+/** Gone to the camera from a chat: what was being answered there, and the photo once it is taken. */
+interface Trip { tag: string; reply: DmQuote | null; photo?: { img: string; ratio: number }; back?: boolean }
+let trip: Trip | null = null
+export function toCamera(tag: string, reply: DmQuote | null) {
+  trip = { tag, reply }
+  set({ phone: 'camera', chatTo: null })
+}
+/** Whether the camera was opened from a chat. */
+export const forChat = () => !!trip && !trip.back
+/** Back to that chat, with a photo or without. */
+export function fromCamera(photo?: Trip['photo']) {
+  if (!trip) return
+  Object.assign(trip, { photo, back: true })
+  openDm(trip.tag)
+}
+/** The camera was put away some other way. */
+export const cameraClosed = () => { if (!trip?.back) trip = null }
+export function takeTrip(tag: string): Trip | null {
+  const t = trip?.back && trip.tag === tag ? trip : null
+  if (trip?.back) trip = null
+  return t
+}
+
 /** Bots have no tag, and go by their id. */
 export const tagOf = (p: Pick<PlayerInfo, 'id' | 'tag'>) => p.tag || p.id
 /** Opens the private chat with somebody, by their tag. */
@@ -157,12 +180,25 @@ export function block(tag: string, on: boolean, name: string) {
   toast(on ? `${name} is blocked. Undo it in Messages or in phone settings.` : `${name} can reach you again.`)
 }
 
+const told = new Map<number, number>()
+/** What a new message is, for the pop-up. */
+const news = (name: string, m: DmMsg) => (m.re?.mine ? `${name} replied to your message${m.img ? ' with a photo' : ''}` : m.img ? `${name} sent you a photo` : `New message from ${name}`)
+
 export function gotDm(m: DmServerMsg) {
   switch (m.t) {
     case 'dmChats': return gotChats(m.chats)
     case 'dmType': return blockedTag(m.tag) ? undefined : typing(m.tag, true)
     case 'dmNo': return fail(m.k)
-    case 'dmMsg': return change(m.tag, m.msg)
+    case 'dmMsg': {
+      change(m.tag, m.msg)
+      if (!m.reacted || looking(m.tag) || blockedTag(m.tag)) return
+      // Someone trying out one emoji after another is told once
+      const now = Date.now()
+      if (now - (told.get(m.msg.id) ?? 0) < 60_000) return
+      told.set(m.msg.id, now)
+      blip('ping')
+      return notify(`${dm().chats.find((c) => c.tag === m.tag)?.name ?? 'Someone'} reacted ${m.msg.their} to your message`)
+    }
     case 'dmRead': {
       const c = dm().chats.find((x) => x.tag === m.tag)
       if (!m.mine) return edit(m.tag, { read: m.id })
@@ -196,7 +232,8 @@ export function gotDm(m: DmServerMsg) {
       typing(chat.tag, false)
       if (looking(chat.tag)) return markRead(chat.tag)
       blip('ping')
-      if (get().phone !== 'messages') notify(`New message from ${chat.name}`)
+      // The list of chats shows it by itself
+      if (get().phone !== 'messages' || dm().open) notify(news(chat.name, last))
     }
   }
 }

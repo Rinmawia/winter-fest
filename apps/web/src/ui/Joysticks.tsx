@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { aiming, gunNow, inMatch, toggleScope, useHeld } from '../lib/actions.ts'
 import { turn } from '../lib/input.ts'
 import { input } from '../lib/runtime.ts'
-import { get, set, useStore } from '../lib/store.ts'
+import { newSnap, get, set, useStore } from '../lib/store.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { ArmButton, ReloadButton, SwapButton } from './Arms.tsx'
 
@@ -84,7 +84,7 @@ export function ScopeButton() {
 /** Bottom right on every screen. */
 export function PhoneButton() {
   const phone = useStore((s) => s.phone)
-  const unread = useStore((s) => s.unreadDm + s.snaps.filter((x) => !x.mine && !s.seenSnaps.includes(x.id)).length)
+  const unread = useStore((s) => s.unreadDm + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
   const touch = useStore((s) => s.touch)
   return <button className="round" data-tour="phone" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}{!touch && <kbd>P</kbd>}</button>
 }
