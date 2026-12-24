@@ -312,7 +312,13 @@ function ProductForm({ biz, uid, p, close, saved, phone }: { biz: string; uid: s
   useEffect(() => { if (pic) live.kick() }, [pic]) // eslint-disable-line react-hooks/exhaustive-deps
   const kinds = useRef(true)
   useEffect(() => { if (kinds.current) { kinds.current = false; return } live.kick() }, [kind]) // eslint-disable-line react-hooks/exhaustive-deps
-  const done = async () => { await live.flush(); await saved(); close() }
+  const done = async () => {
+    // A failed save keeps the form open with its error, unless nothing was typed in a new product yet
+    const fine = await live.flush()
+    if (!fine && (id.current || String(new FormData(form.current!).get('name') ?? '').trim())) return
+    await saved()
+    close()
+  }
   return (
     <form ref={form} className="inner" onSubmit={(e) => { e.preventDefault(); void done() }} onInput={() => live.kick()}>
       <div className="two">

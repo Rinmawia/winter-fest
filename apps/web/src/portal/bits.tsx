@@ -110,19 +110,21 @@ export function useAutosave(work: () => Promise<void>, wait = 900) {
   const timer = useRef<number | null>(null)
   const running = useRef<Promise<void> | null>(null)
   const again = useRef(false)
+  const ok = useRef(true)
   const go = useCallback(async (): Promise<void> => {
     timer.current = null
     if (running.current) { again.current = true; return running.current }
     setState('saving')
     running.current = (async () => {
-      try { await job.current(); setState('saved'); setError('') } catch (e) { setState('error'); setError(e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e)) }
+      try { await job.current(); ok.current = true; setState('saved'); setError('') } catch (e) { ok.current = false; setState('error'); setError(e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e)) }
     })()
     await running.current
     running.current = null
     if (again.current) { again.current = false; await go() }
   }, [])
   const kick = useCallback(() => { if (timer.current !== null) clearTimeout(timer.current); setState('wait'); timer.current = window.setTimeout(() => void go(), wait) }, [go, wait])
-  const flush = useCallback(async () => { if (timer.current !== null) { clearTimeout(timer.current); await go() } else if (running.current) await running.current }, [go])
+  /** Saves what is waiting; true if the last save went through. */
+  const flush = useCallback(async () => { if (timer.current !== null) { clearTimeout(timer.current); await go() } else if (running.current) await running.current; return ok.current }, [go])
   useEffect(() => () => { if (timer.current !== null) { clearTimeout(timer.current); void go() } }, [go])
   const note = state === 'error' ? <p className="note bad" role="alert">{error}</p>
     : <p className="small autosave" role="status">{state === 'wait' || state === 'saving' ? 'Saving…' : state === 'saved' ? '✓ All changes saved' : 'Changes save by themselves as you type.'}</p>
