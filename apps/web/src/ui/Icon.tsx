@@ -107,6 +107,7 @@ const I: Record<ItemId, React.ReactNode> = {
   sparkler: <><path d="M6 21L14 10" stroke="#9aa6b2" strokeWidth="2" /><path d="M15 2v12M9 8h12M11 4l8 8M19 4l-8 8" stroke="#ffe9a8" strokeWidth="1.8" /></>,
   foamHand: <><rect x="6" y="10" width="12" height="11" rx="2" fill="#ffb84d" /><rect x="12" y="2" width="4" height="11" rx="2" fill="#ffb84d" /></>,
   candyCane: <path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#e5383b" strokeWidth="4" strokeDasharray="4 2.5" />,
+  thleng: <><ellipse cx="12" cy="13" rx="10.5" ry="6" fill="#c9973f" /><ellipse cx="12" cy="12.2" rx="9" ry="4.8" fill="#e9c877" /><ellipse cx="12" cy="12.6" rx="6.2" ry="3" fill="#d9b05a" /></>,
   gift: <><rect x="4" y="8" width="16" height="13" rx="1.5" fill="#2fb58a" /><path d="M12 8v13M4 13h16M12 8C8 8 7 3 10 3s2 5 2 5 0-5 3-5 1 5-3 5" stroke="#ffd166" strokeWidth="2.4" fill="none" /></>,
   guitar: <><circle cx="9" cy="16" r="5.5" fill="#e5383b" /><path d="M11 14L20 4" stroke="#b97a4e" strokeWidth="3" /><circle cx="9" cy="16" r="1.6" fill="#0f1d2b" /></>,
   gelBlaster: <><path d="M3 9h13v5h-5l-1 6H6l1-6H3z" fill="#2f6fed" /><rect x="15" y="10" width="7" height="2.6" fill="#ffb84d" /><circle cx="9" cy="6.5" r="3.2" fill="#5ff0b0" /></>,

@@ -75,8 +75,8 @@ export async function openCheckout(o: Extract<ServerMsg, { t: 'order' }>) {
 }
 export function gotCoins(m: Extract<ServerMsg, { t: 'coins' }>) {
   set({ coins: m.coins })
-  // What a trip paid is on the card that says it is over, and a tip comes with its own news
-  if (!m.added || m.why === 'fare' || m.why === 'late' || m.why === 'tipPay' || m.why === 'cheerPay') return
+  // What a trip paid is on the card that says it is over, and a tip or a gift on a plate comes with its own news
+  if (!m.added || m.why === 'fare' || m.why === 'late' || m.why === 'tipPay' || m.why === 'thleng' || m.why === 'cheerPay') return
   if (m.why === 'festive') {
     set({ festive: null })
     return reveal({ kind: 'gift', coins: m.added, title: `${m.added} coins`, sub: 'From the tlangmi.co team', rare: true })

@@ -9,6 +9,7 @@ import {
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
+  THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -97,7 +98,7 @@ const festiveRef = (uid: string, card: FestiveCard) => `${uid}:${card.id}:${card
 const LIMITS = {
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], festive: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], festive: [3, 5], thleng: [4, 2], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -255,6 +256,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS outfits (uid TEXT NOT NULL, slot INTEGER NOT NULL, name TEXT NOT NULL, look TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (uid, slot))`)
     sql.exec(`CREATE TABLE IF NOT EXISTS piles (uid TEXT PRIMARY KEY, things TEXT NOT NULL, at INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS spins (uid TEXT PRIMARY KEY, at INTEGER NOT NULL)`)
+    // Plates put down for Dawhthlak Zan. `gift` is empty until its owner opens it
+    sql.exec(`CREATE TABLE IF NOT EXISTS plates (uid TEXT NOT NULL, year INTEGER NOT NULL, side INTEGER NOT NULL, ts INTEGER NOT NULL, gift TEXT, PRIMARY KEY (uid, year))`)
+    this.readThleng()
     Biz.tables(sql)
     Jobs.tables(sql)
     Dms.tables(sql)
@@ -549,6 +553,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepFireworks()
     this.stepFestPromo()
     this.stepFestive()
+    this.stepThleng()
     this.stepShows()
     this.stepMusic()
     this.crews.tick()
@@ -745,6 +750,59 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.festiveDay = day
     if (woke || !festiveOn(this.festiveNow())) return
     for (const p of this.players.values()) if (!p.bot) this.sendTo(p.id, { t: 'festive', card: this.festiveFor(p.uid) })
+  }
+
+  thleng: ThlengState = { phase: null, left: [0, 0] }
+  /** The tables changed, and when everyone last heard. A busy evening is told in steps. */
+  thlengNews = false
+  thlengAt = 0
+  readThleng() {
+    const now = this.festiveNow()
+    const phase = thlengPhase(now)
+    const rows = phase ? this.sql<{ side: number; n: number }>`SELECT side, COUNT(*) AS n FROM plates WHERE year = ${thlengYear(now)} AND gift IS NULL GROUP BY side` : []
+    const on = (side: number) => rows.find((r) => r.side === side)?.n ?? 0
+    this.thleng = { phase, left: [on(0), on(1)] }
+    setThlengTables(phase !== null)
+  }
+  myThleng(uid: string): MyThleng {
+    const now = this.festiveNow()
+    const row = thlengPhase(now) && this.sql<{ side: number; gift: string | null }>`SELECT side, gift FROM plates WHERE uid = ${uid} AND year = ${thlengYear(now)}`[0]
+    return row ? { side: row.side === 1 ? 1 : 0, ...(row.gift && { gift: JSON.parse(row.gift) }) } : null
+  }
+  stepThleng() {
+    const turned = thlengPhase(this.festiveNow()) !== this.thleng.phase
+    if (!turned && !(this.thlengNews && Date.now() - this.thlengAt > 2000)) return
+    this.thlengNews = false
+    this.thlengAt = Date.now()
+    this.readThleng()
+    this.all({ t: 'thleng', state: this.thleng })
+  }
+  placeThleng(me: Player) {
+    const say = (text: string) => this.sendTo(me.id, { t: 'notice', text })
+    const now = this.festiveNow()
+    if (thlengPhase(now) !== 'place') return say('Plates can only be put down on 24 December.')
+    if (this.myThleng(me.uid)) return say('Your plate is already on the table.')
+    if (!this.owned(me.uid).includes(THLENG)) return say('Get a Thleng from the Store first.')
+    this.sql`DELETE FROM owned WHERE uid = ${me.uid} AND item = ${THLENG}`
+    this.sql`INSERT INTO plates (uid, year, side, ts) VALUES (${me.uid}, ${thlengYear(now)}, ${me.p[0] < 0 ? 0 : 1}, ${Date.now()})`
+    this.thlengNews = true
+    this.sendAll(me.uid, { t: 'owned', items: this.owned(me.uid) })
+    this.sendAll(me.uid, { t: 'myThleng', mine: this.myThleng(me.uid) })
+  }
+  /** The plate comes back to its owner, with what was on it. */
+  openThleng(me: Player) {
+    const now = this.festiveNow()
+    const mine = this.myThleng(me.uid)
+    if (thlengPhase(now) !== 'open' || !mine || mine.gift) return this.sendTo(me.id, { t: 'myThleng', mine })
+    const gift = thlengGift(this.owned(me.uid))
+    // No await in here, so two tabs cannot open the same plate
+    this.sql`UPDATE plates SET gift = ${JSON.stringify(gift)} WHERE uid = ${me.uid} AND year = ${thlengYear(now)}`
+    this.thlengNews = true
+    if (gift.coins) this.book(me.uid, gift.coins, 'thleng', `${me.uid}:${thlengYear(now)}`)
+    if (gift.key) this.give(me.uid, gift.key)
+    this.give(me.uid, THLENG)
+    this.sendAll(me.uid, { t: 'myThleng', mine: { ...mine, gift } })
+    this.sendTo(me.id, { t: 'myThleng', mine: { ...mine, gift }, gift })
   }
 
   stepFestPromo() {
@@ -1087,10 +1145,18 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!card || !this.book(me.uid, FESTIVE_COINS, 'festive', festiveRef(me.uid, card))) this.sendTo(me.id, { t: 'festive', card: null })
         return
       }
+      case 'thleng':
+        return m.do === 'place' ? this.placeThleng(me) : this.openThleng(me)
       case 'unlock': {
         const key = String(m.item)
         const price = priceOf(key)
         if (!price || this.owned(me.uid).includes(key)) return
+        if (key === THLENG) {
+          if (thlengPhase(this.festiveNow()) !== 'place') return this.sendTo(me.id, { t: 'notice', text: 'The Thleng is only sold on 24 December.' })
+          if (this.myThleng(me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'Your plate is already on the table.' })
+          // Given away: a second one would not be charged, as each thing is only booked once
+          if (this.sql`SELECT 1 AS x FROM ledger WHERE kind = 'item' AND ref = ${`${me.uid}:${key}`}`.length) return this.sendTo(me.id, { t: 'notice', text: 'One Thleng for each player, and you had yours.' })
+        }
         if (this.coins(me.uid) < price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         // No await from the balance check on, so the same coins cannot be spent twice
         this.sql`INSERT INTO owned (uid, item, ts) VALUES (${me.uid}, ${key}, ${Date.now()})`
@@ -1599,7 +1665,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(),
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
-      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), topups: this.topups(uid), payTo: this.payTo, war: this.war,
+      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
       rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),

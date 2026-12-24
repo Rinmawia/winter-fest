@@ -63,7 +63,7 @@ export const CATWALK = { x: 3.3, z0: 4, z1: 13.4 }
 export const RAMP = { x: 2, z0: 13.4, z1: 19 }
 /** Three screens: one big one for the stream, and a small one on either side of the stage for cam, ads and super chats. */
 export const MAIN_SCREEN = { w: 21.4, h: 12.04, y: 8.2, z: -5.4 }
-export const SIDE_SCREEN = { w: 12.4, h: 6.97, x: 27.6, y: 7.2, z: 1.6, tilt: 0.16 }
+export const SIDE_SCREEN = { w: 12.4, h: 6.97, x: 27.6, y: 10.1, z: 1.6, tilt: 0.16 }
 
 export const PIT: Rect = { x0: -33.5, x1: 33.5, z0: -2.3, z1: 43.3 }
 export const TREE = { x: -45.6, z: 68.6, r: 3.2, ring: 12 }

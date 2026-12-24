@@ -5,6 +5,7 @@ import type { FestiveId, PackId, ShopMode, TopUp } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
 import type { LegendId, SpellId } from './legends.ts'
 import type { ItemId, StockItem } from './items.ts'
+import type { MyThleng, ThlengGift, ThlengState } from './thleng.ts'
 import type { StallInfo } from './stalls.ts'
 import type { Show, Stage } from './stage.ts'
 import type { War } from './war.ts'
@@ -124,7 +125,7 @@ export const PROTOCOL = 17
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
 /** Places the stage cam cuts to while an announcement about them is up. */
 export type CamSpot = 'zip' | 'coaster' | 'ferris' | 'carnival' | 'carousel' | 'charity' | 'photobooth'
-export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'late' | 'tip' | 'tipPay' | 'cheer' | 'cheerPay' | 'festive'
+export type CoinKind = 'buy' | 'super' | 'superBack' | 'refund' | 'admin' | 'join' | 'signup' | 'daily' | 'record' | 'blast' | 'item' | 'war' | 'spin' | 'stall' | 'stallBack' | 'ad' | 'adBack' | 'decor' | 'social' | 'charity' | 'music' | 'api' | 'job' | 'jobBack' | 'fare' | 'late' | 'tip' | 'tipPay' | 'cheer' | 'cheerPay' | 'festive' | 'thleng'
 /** `claim` in the welcome is this wallet's private name. A sign-up carries it, so the email can be opened on another device. */
 export interface Account { id: string; email: string }
 export interface FestiveCard { id: FestiveId; year: number }
@@ -149,6 +150,8 @@ export type ClientMsg =
   | { t: 'daily' }
   /** The coins that came with today's card, see festiveOn. */
   | { t: 'festive' }
+  /** Dawhthlak Zan: puts your plate on the table, or takes it back with the gift on it. */
+  | { t: 'thleng'; do: 'place' | 'open' }
   /** A toy, or a piece to wear as slot.piece. */
   | { t: 'unlock'; item: string }
   /** Digging in the secondhand pile, and buying something found in it for the price the server set. See pile.ts. */
@@ -275,7 +278,7 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; coins: number; wallet: string; shop: ShopMode
-      account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; topups: TopUp[]; payTo: PayTo | null; war: War
+      account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[] }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
@@ -348,6 +351,9 @@ export type ServerMsg =
   | { t: 'owned'; items: string[] }
   /** A card with coins is waiting, for players who are here when the day begins. Null when there is none, or it was opened already. */
   | { t: 'festive'; card: FestiveCard | null }
+  /** The tables of Dawhthlak Zan changed, or your own plate did. `gift` is set once, as you open it. */
+  | { t: 'thleng'; state: ThlengState }
+  | { t: 'myThleng'; mine: MyThleng; gift?: ThlengGift }
   | { t: 'topups'; topups: TopUp[]; daily: boolean }
   | { t: 'order'; order: string; key: string; paise: number; coins: number }
   | { t: 'buyFailed' }

@@ -20,6 +20,7 @@ import { Beams, Fire, FireLamp, Lasers, Smoke, Snow, StageLights } from './Effec
 import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SponsorBanners } from './Sponsor.tsx'
+import { Thleng } from './Thleng.tsx'
 import { SideScreens } from './SideScreens.tsx'
 import { Snowballs } from './Snowballs.tsx'
 import { Fireworks } from './Fireworks.tsx'
@@ -134,6 +135,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Stage />
         <MainScreen />
         <SideScreens />
+        <Thleng />
         <StallDressing />
         <FestInfo />
         <SponsorBanners />

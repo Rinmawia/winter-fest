@@ -20,6 +20,7 @@
     "test:typing": "node --experimental-strip-types --no-warnings scripts/typing-test.ts",
     "test:visits": "node --experimental-strip-types --no-warnings scripts/visits-test.ts",
     "test:festive": "node --experimental-strip-types --no-warnings scripts/festive-test.ts",
+    "test:thleng": "node --experimental-strip-types --no-warnings scripts/thleng-test.ts",
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
   },

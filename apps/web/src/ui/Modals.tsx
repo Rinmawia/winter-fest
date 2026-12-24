@@ -22,6 +22,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
 import { OutfitView } from './Outfit.tsx'
 import { ApiStand } from './Api.tsx'
+import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { PileGame } from './Pile.tsx'
@@ -67,6 +68,7 @@ export function Modals() {
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>
     case 'cafe': return <Sheet title="Thingpui Dawr"><CafeMenu /></Sheet>
     case 'api': return <Sheet title="Api Sipisial Ice Cream"><ApiStand /></Sheet>
+    case 'thleng': return <Sheet title="Dawhthlak Zan"><ThlengTable /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
     case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>
   }

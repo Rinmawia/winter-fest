@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction, festiveOn } from '../src/index.ts'
+import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction, festiveOn, isFood, SIDE_SCREEN, THLENG_SPARE, setThlengTables, thlengGift, thlengPhase } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -358,4 +358,34 @@ test('festive cards go by the date in India', () => {
   assert.equal(at('2026-12-31T23:59:59+05:30'), null)
   assert.deepEqual(at('2027-01-01T00:00:00+05:30'), { id: 'newYear', year: 2027 })
   assert.equal(at('2027-01-02T00:00:00+05:30'), null)
+})
+
+test('Dawhthlak Zan: plates on the 24th, gifts on the 25th, in India', () => {
+  const at = (s: string) => thlengPhase(Date.parse(s))
+  assert.equal(at('2026-12-23T23:59:59+05:30'), null)
+  assert.equal(at('2026-12-24T00:00:00+05:30'), 'place')
+  assert.equal(at('2026-12-24T23:59:59+05:30'), 'place')
+  assert.equal(at('2026-12-25T00:00:00+05:30'), 'open')
+  assert.equal(at('2026-12-25T23:59:59+05:30'), 'open')
+  assert.equal(at('2026-12-26T00:00:00+05:30'), null)
+  assert.equal(at('2026-11-24T12:00:00+05:30'), null)
+})
+test('a plate holds coins or something new from the store', () => {
+  let things = 0
+  for (let i = 0; i < 4000; i++) {
+    const g = thlengGift(['pet.fox'])
+    if (g.coins) { assert.ok(g.coins >= 100 && g.coins <= 1000 && !g.key); continue }
+    things++
+    assert.ok(priceOf(g.key!)! <= 1200 && g.key !== 'thleng' && g.key !== 'pet.fox' && !isFood(g.key), g.key)
+  }
+  assert.ok(things > 1300 && things < 1900, `${things}`)
+  const all = new Set<string>()
+  for (let i = 0; i < 60000 && all.size < 1000; i++) { const g = thlengGift([...all], Math.random); if (g.key) all.add(g.key) }
+  assert.deepEqual(thlengGift([...all], () => 0.999), { coins: THLENG_SPARE })
+})
+test('the plate tables are only solid while they stand there', () => {
+  const p = { x: SIDE_SCREEN.x, y: 0, z: 3.8 }
+  setThlengTables(false); collide(p); assert.equal(p.z, 3.8)
+  setThlengTables(true); collide(p); assert.ok(p.z > 4)
+  setThlengTables(false)
 })

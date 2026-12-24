@@ -17,6 +17,7 @@ import { cameFrom, wentIn } from './visit.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
+import { gotThleng, setThleng } from './thleng.ts'
 import { leaveSeat, rideWith, spun, won } from './fun.ts'
 import { gotMole, gotPower, gotSpell } from './magic.ts'
 import { adminHello, gotAdminAlert, gotBiz, useBiz } from './biz.ts'
@@ -171,9 +172,10 @@ function handle(m: ServerMsg) {
       set({
         floor: m.floor, conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, shows: m.shows ?? [], stage: m.stage, otbPaused: m.otbPaused ?? false, noVehicles: m.noVehicles ?? false, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
-        account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
+        account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
         contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
+      setThleng(m.thleng ?? { phase: null, left: [0, 0] })
       for (const i of STOCK_ITEMS) haveStock(i, get().stock[i])
       if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
       // An older server knows nothing of riders
@@ -492,6 +494,10 @@ function handle(m: ServerMsg) {
       return gotCoins(m)
     case 'festive':
       return set({ festive: m.card })
+    case 'thleng':
+      return setThleng(m.state)
+    case 'myThleng':
+      return gotThleng(m)
     case 'owned': {
       const fresh = m.items.filter((k) => !s.owned.includes(k))
       // A bought toy that was given away leaves the bag, and the hand

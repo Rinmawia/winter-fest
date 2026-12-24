@@ -791,6 +791,7 @@ function Thing({ item }: { item: ItemId }) {
     case 'candyCane': return <>{[0, 1, 2, 3, 4].map((i) => <Cyl key={i} s={[0.07, 0.11, 0.07]} at={[0, i * 0.11, 0]} c={i % 2 ? '#f2f5f7' : '#e5383b'} glow={0.2} />)}<Box s={[0.2, 0.07, 0.07]} at={[0.07, 0.52, 0]} c="#e5383b" glow={0.2} /></>
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
+    case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
     case 'gelBlaster': return <Blaster c="#2f6fed" trim="#ffb84d" tank="#5ff0b0" />
     case 'gelPistol': return <group scale={0.68} position-z={-0.06}><Blaster c="#c8742a" trim="#ffd166" tank="#ff9f43" /></group>
     case 'gelViper': return <group scale={0.72} position-z={-0.05}><Blaster c="#1d2330" trim="#ff5d5d" tank="#ffb3b3"><Box s={[0.07, 0.06, 0.1]} at={[0, 0.27, 0.12]} c="#2a2f3a" /><Box s={[0.05, 0.03, 0.02]} at={[0, 0.27, 0.18]} c="#ff3b3b" glow={1} /></Blaster></group>

@@ -1,4 +1,4 @@
-import { LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
@@ -41,7 +41,7 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Jackets', slots: ['outer'] }, { name: 'Tops and bottoms', slots: ['top', 'bottom'] }, { name: 'Shoes and socks', slots: ['shoes', 'legs'] }, { name: 'Hats and hair', slots: ['hat', 'hair'] },
   { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears', 'hands'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
-const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i))
+const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
 const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
@@ -51,6 +51,8 @@ export function Store({ first }: { first: StoreTab }) {
   const coins = useStore((s) => s.coins)
   const owned = useStore((s) => s.owned)
   const look = useStore((s) => s.draft.look)
+  const plates = useStore((s) => s.thleng.phase === 'place')
+  const placed = useStore((s) => s.myThleng !== null)
   const [sure, setSure] = useState<string | null>(null)
   const [skin, setSkin] = useState<LegendId>(LEGENDS_BY_PRICE[0])
   useEffect(() => {
@@ -60,6 +62,10 @@ export function Store({ first }: { first: StoreTab }) {
   }, [sure])
   const Buy = ({ k }: { k: string }) => owned.includes(k) ? <span className="have"><Icon n="check" size={16} />Yours</span>
     : <button className={sure === k ? 'btn primary' : 'btn'} aria-label={`Buy ${nameOf(k)} for ${priceOf(k)} coins`} onClick={() => { if (sure !== k) return setSure(k); setSure(null); unlock(k) }}><Icon n="coin" size={16} />{sure === k ? `Buy for ${priceOf(k)}?` : priceOf(k)}</button>
+  /** Only on the evening of Dawhthlak Zan */
+  const plate = plates && (
+    <li><ItemIcon item={THLENG} size={60} /><div><b>{ITEMS[THLENG].name}</b><small>{ITEMS[THLENG].hint}</small></div>{placed ? <span className="have"><Icon n="check" size={16} />On the table</span> : <Buy k={THLENG} />}</li>
+  )
   return (
     <>
       <div className="shop-top">
@@ -68,7 +74,7 @@ export function Store({ first }: { first: StoreTab }) {
       </div>
       {tab === 'free' ? (
         <>
-          <ul className="guns">{FREE_ITEMS.map((i) => (
+          <ul className="guns">{plate}{FREE_ITEMS.map((i) => (
             <li key={i}><ItemIcon item={i} size={60} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small></div>{items.includes(i) ? <span className="have"><Icon n="check" size={16} />In your bag</span> : <button className="btn primary" onClick={() => takeFree(i)}>Take</button>}</li>
           ))}</ul>
           <p className="hint">Free for everyone, as many times as you like. Prizes like balloons and plushies are won at the carnival.</p>
@@ -95,6 +101,7 @@ export function Store({ first }: { first: StoreTab }) {
       : tab === 'fun' ? (
         <>
           <ul className="guns">
+            {plate}
             <StockShop item="firework" />
             <StockShop item="fountain" />
             <StockShop item="bomb" />

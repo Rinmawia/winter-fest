@@ -9,6 +9,7 @@ import { Editor } from './ui/Editor.tsx'
 import { Home } from './ui/Home.tsx'
 import { DroneHud } from './ui/DroneHud.tsx'
 import { Festive } from './ui/Festive.tsx'
+import { ThlengNews } from './ui/Thleng.tsx'
 import { Hud, Toasts } from './ui/Hud.tsx'
 import { Loading } from './ui/Loading.tsx'
 import { Modals } from './ui/Modals.tsx'
@@ -41,6 +42,7 @@ export function App() {
       <Modals />
       {phase === 'play' && !editing && !drone && <Tour />}
       <Festive />
+      <ThlengNews />
       <Reveals />
       <SaveSheet />
       <Toasts />

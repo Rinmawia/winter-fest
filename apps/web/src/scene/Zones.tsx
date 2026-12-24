@@ -5,6 +5,7 @@ import {
   BEER,
   tallOf,
   RN_LAP, RN_RISE, lapsTo, PATH_W, STREETS, TREE_WALK,
+  SIDE_SCREEN, THLENG_TABLE,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -1005,6 +1006,11 @@ export function Proximity() {
         { const f = before(CAFE, BOOTH_TENT); offer(f.x, f.z, 4, 'cafe', 'Thingpui Dawr: Mizo food', open({ k: 'cafe' }), 3.2) }
         offer(RN_GRILL.x + Math.sin(RN_GRILL.ry) * 1.4, RN_GRILL.z + Math.cos(RN_GRILL.ry) * 1.4, 3.5, 'grill', 'Thingpui Dawr grill: BBQ and more', open({ k: 'cafe' }), groundAt(RN_GRILL.x, RN_GRILL.z, 5) + 2.6)
         BOOTHS.forEach((p) => { const f = before(p, BOOTH_TENT); offer(f.x, f.z, 4, p.id, p.id === 'store' ? 'Open the store' : p.id === 'recharge' ? 'Recharge and daily bonus' : p.id === 'jobs' ? 'Hnaruak: work as a rider' : 'Spin the wheel', open(p.id === 'store' ? { k: 'store', tab: 'free' } : p.id === 'recharge' ? { k: 'coins' } : p.id === 'jobs' ? { k: 'jobs' } : { k: 'spin' }), 3.2) })
+        if (s.thleng.phase) for (const k of [-1, 1]) {
+          const half = THLENG_TABLE.w / 2
+          const px = Math.max(k * SIDE_SCREEN.x - half, Math.min(k * SIDE_SCREEN.x + half, x))
+          offer(px, THLENG_TABLE.z1 + 0.6, 3.5, 'thleng', s.thleng.phase === 'open' && s.myThleng && !s.myThleng.gift ? 'Dawhthlak Zan: open your gift' : 'Dawhthlak Zan', open({ k: 'thleng' }), 2.2)
+        }
         parkOffers(offer, x, z)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)
