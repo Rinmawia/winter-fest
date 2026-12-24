@@ -41,8 +41,13 @@ assert.deepEqual([mine?.sold, mine?.coins], [2, 2 * price])
 assert.ok(!now.buyers.some((x) => x.wallet === b.welcome.wallet))
 ok('admins see what was sold, for how much, and to whom; a refused purchase is not counted')
 
-a.send({ t: 'buyStock', item: 'chaw' })
-await a.wait('stock', (m) => m.item === 'chaw')
+const cook = new TestPlayer('Cook', [48, 0, 45, 0, 0])
+await cook.ready
+await admin({ action: 'coins', id: cook.welcome.wallet, amount: 100 })
+await cook.wait('coins', (m) => m.coins >= 100)
+cook.send({ t: 'buyStock', item: 'chaw' })
+await cook.wait('stock', (m) => m.item === 'chaw')
+cook.ws.close()
 assert.equal((await sales()).sold, now.sold)
 ok('other food is not counted as hers')
 

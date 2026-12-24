@@ -13,7 +13,6 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { MapCards } from './WarLobby.tsx'
 import { Armory, StockShop } from './Arms.tsx'
 import { leavePod } from '../lib/pods.ts'
-import { CafeMenu } from './Cafe.tsx'
 
 const signUp = (why: string) => set({ modal: { k: 'account', why } })
 
@@ -44,7 +43,7 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
 ]
 const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i))
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
-const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets', cafe: 'Thingpui Dawr' }
+const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
@@ -73,6 +72,7 @@ export function Store({ first }: { first: StoreTab }) {
             <li key={i}><ItemIcon item={i} size={60} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small></div>{items.includes(i) ? <span className="have"><Icon n="check" size={16} />In your bag</span> : <button className="btn primary" onClick={() => takeFree(i)}>Take</button>}</li>
           ))}</ul>
           <p className="hint">Free for everyone, as many times as you like. Prizes like balloons and plushies are won at the carnival.</p>
+          <button className="btn to-order" onClick={() => set({ modal: null, phone: 'taxi' })}><Icon n="food" size={20} />Hungry? Order in Taxi & food</button>
         </>
       ) : tab === 'emotes' ? (
         <>
@@ -92,7 +92,6 @@ export function Store({ first }: { first: StoreTab }) {
         </section>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to five pets can follow you at once. Bought pets glow, sparkle and do little tricks. More pets are won at the carnival games.</p></>
       : tab === 'weapons' ? <Armory />
-      : tab === 'cafe' ? <CafeMenu />
       : tab === 'fun' ? (
         <>
           <ul className="guns">
