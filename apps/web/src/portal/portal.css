@@ -75,3 +75,21 @@
 .work .bars .at span { background: #f6f5f51f; border-radius: 4px 4px 0 0; }
 .work .bars small { display: block; height: 20px; border-top: 1px solid #f6f5f52e; font-size: 12px; line-height: 20px; white-space: nowrap; direction: ltr; } .work .bars button:last-child small { direction: rtl; }
 .work table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; } .work th { color: var(--dim); font-weight: 500; } .work th, .work td { padding: 5px 0; text-align: right; } .work th:first-child, .work td:first-child { text-align: left; }
+/* Admin: a row of smaller tabs inside each tab, and a number on the ones with something waiting */
+.work .tabs { position: relative; } .work .tabs em { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 5px; border-radius: 10px; background: #c83313; color: #fff; font-style: normal; font-size: 12px; font-weight: 700; }
+.work .tabs.sub { gap: 8px; border: 0; margin-top: -4px; } .work .tabs.sub button { flex: none; margin: 0; padding: 0 14px; min-height: 40px; border: 1.5px solid transparent; border-radius: 20px; background: var(--raise); font-size: 14px; }
+.work .tabs.sub [aria-selected='true'] { background: #fff6bd26; border-color: var(--lamp); }
+/* Visits */
+.work .seg.four { grid-template-columns: repeat(4, 1fr); } .work .stats small { display: block; font-size: 12px; line-height: 1.3; margin-top: 2px; }
+.work h3 { font-size: 15px; margin: 4px 0 0; }
+.work .ranks { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; } .work .ranks li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; }
+.work .ranks span { overflow-wrap: anywhere; min-width: 0; } .work .ranks b { font-variant-numeric: tabular-nums; font-size: 14px; text-align: right; }
+.work .ranks li > i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #3987e52e; overflow: hidden; } .work .ranks li > i i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #3987e5; }
+.work .ranks small { grid-column: 1 / -1; font-size: 12.5px; }
+.work .week, .work .heat { margin: 0; display: grid; gap: 8px; min-width: 0; } .work .week figcaption, .work .heat figcaption { font-size: 14px; min-height: 40px; }
+.work .week > div { display: grid; gap: 2px; touch-action: pan-y; } .work .week > div > div { display: grid; grid-template-columns: 32px repeat(24, 1fr); gap: 2px; align-items: center; }
+.work .week small { font-size: 12px; } .work .week .tick { grid-column: span 6; } .work .week i { height: 20px; border-radius: 3px; background: #f6f5f50f; } .work .week i.at { outline: 2px solid #fff; }
+.work .heat svg { display: block; width: 100%; max-width: 900px; margin: 0 auto; border-radius: 12px; touch-action: pan-y; } .work .heat .land { fill: #f6f5f512; } .work .heat .cell { fill: #6aabf1; } .work .heat .cell.at { stroke: #fff; stroke-width: 1; }
+.work .heat text { fill: #fff; font-size: 7px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #0c211ccc; stroke-width: 1.6px; pointer-events: none; }
+.work .wide-table { overflow-x: auto; margin-top: 8px; } .work .wide-table th, .work .wide-table td { padding: 5px 0 5px 14px; white-space: nowrap; } .work .wide-table th:first-child { padding-left: 0; } .work .wide-table td:first-child { padding-left: 0; }
+.work li > .visit { flex: none; width: 100%; display: grid; gap: 10px; padding: 4px 0 4px 14px; border-left: 2px solid #f6f5f52e; } .work .visit > .btn { justify-self: start; }

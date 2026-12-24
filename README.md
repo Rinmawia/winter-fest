@@ -74,11 +74,11 @@ Scenery and avatars are merged into few meshes by `<Bake>` in `apps/web/src/scen
 | Blocked words | `BLOCKED` in `packages/shared/src/censor.ts` |
 | Stage, stalls and zone positions | `packages/shared/src/world.ts` |
 
-The stage plays the channel's live stream. While it is offline the five latest videos take turns, in step for everyone. The server looks once a minute while people are here, by reading the channel's public pages, so there is no API key. An admin can play any other video and go back to the channel. In Admin, Tools, Scheduled videos an admin can also give any public video a time: it takes the big screen then, song requests are off while it plays, and the side screens announce it. Videos must allow embedding; if nothing can play, the stage shows a Winter Fest card.
+The stage plays the channel's live stream. While it is offline the five latest videos take turns, in step for everyone. The server looks once a minute while people are here, by reading the channel's public pages, so there is no API key. An admin can play any other video and go back to the channel. In Admin, Stage, Schedule an admin can also give any public video a time: it takes the big screen then, song requests are off while it plays, and the side screens announce it. Videos must allow embedding; if nothing can play, the stage shows a Winter Fest card.
 
 ## Coins and payment
 
-One coin is ₹0.10. Packs contain 100, 300, 500, 1,000, 2,000, 5,000 or 10,000 coins, priced from ₹10 to ₹1,000. Until Razorpay keys are set, coins are sold by UPI: the player picks a pack, pays to the UPI ID in `packages/shared/src/coins.ts`, and sends the screenshot with a top-up code on WhatsApp. Approve it in the Admin app, Coins, once the money is in your bank app. Buying needs an account with a confirmed email. While developing, give yourself coins in the Admin app. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
+One coin is ₹0.10. Packs contain 100, 300, 500, 1,000, 2,000, 5,000 or 10,000 coins, priced from ₹10 to ₹1,000. Until Razorpay keys are set, coins are sold by UPI: the player picks a pack, pays to the UPI ID in `packages/shared/src/coins.ts`, and sends the screenshot with a top-up code on WhatsApp. Approve it in the Admin app, Money, Top-ups, once the money is in your bank app. Buying needs an account with a confirmed email. While developing, give yourself coins in the Admin app. [docs/razorpay.md](docs/razorpay.md) covers the application, keys and webhook.
 
 Coins must stay inside the game: no cash-out and no transfers. Razorpay's terms depend on it. Free coins come from signing up, a daily visit and arcade high scores (`REWARDS` in `coins.ts`); they are gifts, never a prize for a paid game.
 
@@ -90,7 +90,7 @@ Guests can play at once; their wallet hangs on a cookie. Create ID signs up with
 
 ## Businesses and stalls
 
-Businesses register in My stall (the phone, or walk up to a free stall and pick Rent). It opens in a big window, not on the phone. They fill in a profile with a square logo, manage their products, and ask for a stall by paying `STALL_FEE` (1000 coins). Walking up to a free stall picks that stall. Approving in the Admin window, Shops, uses the fee up; rejecting gives it back.
+Businesses register in My stall (the phone, or walk up to a free stall and pick Rent). It opens in a big window, not on the phone. They fill in a profile with a square logo, manage their products, and ask for a stall by paying `STALL_FEE` (1000 coins). Walking up to a free stall picks that stall. Approving in the Admin window, Shops, Businesses, uses the fee up; rejecting gives it back.
 
 Once live, the tent gets a banner with the logo and name on top, and the owner can buy decorations (`DECOR`) and daily ads (`AD_TIERS`): basic for 500 coins runs on the two small screens beside the stage, pro for 1000 coins also flies in the drone show. Ads take turns between the camera and super chats for 24 hours. Prices and placements are in `packages/shared/src/biz.ts`; the server side is `apps/server/src/biz.ts`.
 
@@ -102,7 +102,9 @@ Check it with `node --experimental-strip-types --no-warnings scripts/biz-test.ts
 
 ## Admin
 
-Open the phone in the game, then Settings, Admin sign in. Admin opens in a big window. Use an admin account from Supabase, or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser.
+Open the phone in the game, then Settings, Admin sign in. Admin opens in a big window. Use an admin account from Supabase, or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser. Each tab has smaller tabs inside it.
+
+**Visits** shows who comes, when, for how long, from where, which places they spend time in and what they do, down to single visits. The game server counts them (`apps/server/src/visits.ts`): one row a visit, page opens without anything about who, people inside every five minutes, and a map of 6 m squares. Admins and bots are left out, coming back within 10 minutes carries the same visit on, and records go after 180 days, which the privacy policy also says. Add `?utm_source=name` to a link to see how many it brought. Test with `npm run test:visits -w @winter-fest/server`.
 
 `/business` and `/admin` are short links: they open the game, and the phone opens that app once you are in. Sign-up and password emails use `/business`.
 

@@ -332,7 +332,7 @@ export class Biz {
       const anon = m.anon === true
       this.h.sql`INSERT INTO donations (id, uid, name, rupees, ref, status, ts, anon) VALUES (${id}, ${me.uid}, ${name}, ${rupees}, ${ref}, 'waiting', ${Date.now()}, ${anon ? 1 : 0})`
       tell(`Thank you! We will check your ₹${rupees.toLocaleString('en-IN')} gift and add ${donationCoins(rupees).toLocaleString('en-IN')} coins.`)
-      this.h.notify(`Donation ${id}: ${name}${anon ? ' (wants to stay anonymous)' : ''} says they gave ₹${rupees} (UPI ref ${ref}). Check the bank app, then approve it in Admin → Coins.`, { kind: 'charity', id })
+      this.h.notify(`Donation ${id}: ${name}${anon ? ' (wants to stay anonymous)' : ''} says they gave ₹${rupees} (UPI ref ${ref}). Check the bank app, then approve it in Admin → Money → Donations.`, { kind: 'charity', id })
       return this.h.sendAll(me.uid, { t: 'biz', donations: this.donations(me.uid) })
     }
     if (!sub) return tell('Sign in with your business ID first.')

@@ -12,8 +12,15 @@ export function Sure({ label, ask, onClick }: { label: string; ask: string; onCl
   }, [armed])
   return <button type="button" className="btn danger" onClick={() => { if (armed) onClick(); setArmed(!armed) }}>{armed ? ask : label}</button>
 }
-export function Tabs<T extends string>({ all, tab, pick }: { all: readonly T[]; tab: T; pick: (t: T) => void }) {
-  return <div className="tabs" role="tablist">{all.map((t) => <button key={t} role="tab" aria-selected={t === tab} onClick={() => pick(t)}>{t}</button>)}</div>
+/** `waiting` puts a number on tabs with something to look at. `sub` is the row of smaller ones inside a tab. */
+export function Tabs<T extends string>({ all, tab, pick, waiting, sub }: { all: readonly T[]; tab: T; pick: (t: T) => void; waiting?: Partial<Record<T, number>>; sub?: boolean }) {
+  const row = useRef<HTMLDivElement>(null)
+  // The row scrolls sideways on a phone, so bring the open tab into sight
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('[aria-selected=true]')
+    if (on) row.current!.scrollLeft = on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2
+  }, [tab])
+  return <div ref={row} className={sub ? 'tabs sub' : 'tabs'} role="tablist">{all.map((t) => <button key={t} role="tab" aria-selected={t === tab} onClick={() => pick(t)}>{t}{waiting?.[t] ? <em aria-label={`${waiting[t]} waiting`}>{waiting[t]}</em> : null}</button>)}</div>
 }
 export function Field({ label, hint, ...p }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label className="field"><span>{label}{!p.required && p.type !== 'password' && <i> optional</i>}</span><input {...p} />{hint && <small>{hint}</small>}</label>

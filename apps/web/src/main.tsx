@@ -4,6 +4,7 @@ import { App } from './App.tsx'
 import { wake } from './lib/account.ts'
 import { watchCrash } from './lib/crash.ts'
 import { useStore } from './lib/store.ts'
+import { pageOpened } from './lib/visit.ts'
 import { watchViewport } from './lib/viewport.ts'
 import './styles.css'
 
@@ -11,7 +12,10 @@ import './styles.css'
 if (location.hostname === 'www.tlangmi.co') location.replace(location.href.replace('//www.', '//'))
 
 // Whoever is signed in, or comes from a sign-up or password email
-else void wake()
+else {
+  void wake()
+  pageOpened()
+}
 
 // The on-screen keyboard covers the bottom of the page on iOS, and on Android browsers that ignore
 // interactive-widget. --kb is how much it covers, so a chat box can sit right above it.

@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { FESTIVE_COINS, FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { FESTIVE_COINS, FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, VISIT_KEEP_DAYS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -135,11 +135,12 @@ ${supers}
 <li><b>Purchases.</b> We store the top-up code, amount, time and your coin history. When you send us a payment screenshot on WhatsApp, we see your phone number and what the screenshot shows, such as your name and the UPI reference. We never see your UPI PIN or bank password.</li>
 <li><b>Business accounts.</b> If you register a business we store your sign-in email, a scrambled version of your password, the business profile, your products and pictures, and the contact person and address you give us.</li>
 <li><b>Moderation.</b> If someone is muted or banned, we keep the scrambled ID of their browser, the name they used and the date.</li>
+<li><b>Visits.</b> We count how often the page is opened. When you go inside, we store when you came and for how long, which parts of the fest you spent time in, what you did there (such as playing a game or opening a stall, but not what you wrote), the kind of device and browser, the site that brought you, and the country, region and town your connection seems to come from. We do not store your IP address with it.</li>
 <li><b>Technical data.</b> Our hosting provider, Cloudflare, processes your IP address and request details to deliver and protect the site.</li>
 </ul>
 <p>In-game photos are pictures of the 3D world. Winter Fest does not use your camera, microphone or location.</p>
 <h2>What we use it for</h2>
-<p>To run the game, remember your avatar, deliver coins, review businesses and show their stalls, answer support requests, prevent abuse and fraud, and keep the records the law asks for. We do not use it for advertising.</p>
+<p>To run the game, see how the fest is used and improve it, remember your avatar, deliver coins, review businesses and show their stalls, answer support requests, prevent abuse and fraud, and keep the records the law asks for. We do not use it for advertising.</p>
 <h2>Who else receives it</h2>
 <ul>
 <li><b>Other players</b> see your name, avatar, movement, public messages, wishes, scores, super chats, how you do in a match, the photos and private messages you send them and your replies to theirs. They can save those photos to their own device.</li>
@@ -151,7 +152,7 @@ ${supers}
 </ul>
 <p>These companies may process data outside India.</p>
 <h2>How long we keep it</h2>
-<p>Private chats are kept until both of you delete the chat, or you delete a message for everyone. Each chat keeps its latest ${DM_KEEP.toLocaleString('en-IN')} messages, and the oldest photos go first when space runs out. Snaps and the replies to them stop being available after ${SNAP_TTL_MS / 3_600_000} hours and are then deleted. A snap sent to you directly can be opened once. Wishes, scores and super chats stay until the event is over or you ask us to remove them. Player IDs and business accounts stay until you ask us to delete them. Mutes and bans stay until we lift them. Payment records are kept for as long as tax and accounting law requires. Cookies last up to a year, and you can clear them in your browser at any time, but without an ID this also removes access to your coins and items.</p>
+<p>Private chats are kept until both of you delete the chat, or you delete a message for everyone. Each chat keeps its latest ${DM_KEEP.toLocaleString('en-IN')} messages, and the oldest photos go first when space runs out. Snaps and the replies to them stop being available after ${SNAP_TTL_MS / 3_600_000} hours and are then deleted. A snap sent to you directly can be opened once. Records of visits are deleted after ${VISIT_KEEP_DAYS} days. Wishes, scores and super chats stay until the event is over or you ask us to remove them. Player IDs and business accounts stay until you ask us to delete them. Mutes and bans stay until we lift them. Payment records are kept for as long as tax and accounting law requires. Cookies last up to a year, and you can clear them in your browser at any time, but without an ID this also removes access to your coins and items.</p>
 <h2>Children</h2>
 <p>If you are under 18, ask a parent or guardian before using Winter Fest. If a child has shared personal data without permission, tell us and we will delete it.</p>
 <h2>Your rights</h2>

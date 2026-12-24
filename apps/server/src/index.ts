@@ -8,7 +8,7 @@ import {
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
-  FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
+  VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -20,6 +20,7 @@ import { Jobs } from './jobs.ts'
 import { Floor } from './floor.ts'
 import { Crews } from './crews.ts'
 import { Dms } from './dms.ts'
+import { Visits } from './visits.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
@@ -209,6 +210,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   floor = new Floor(this)
   /** Private chats: dms.ts. */
   dms = new Dms(this)
+  /** Who came, for how long and what they did, for the admin page: visits.ts. */
+  visits = new Visits(this)
 
   onStart() {
     const sql = this.ctx.storage.sql
@@ -252,6 +255,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     Biz.tables(sql)
     Jobs.tables(sql)
     Dms.tables(sql)
+    Visits.tables(sql)
+    this.visits.start()
     this.ctx.waitUntil(this.tagPeople())
     this.jobs.zone = this.kv('noVehicles') === 'true'
     this.jobs.start()
@@ -279,6 +284,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     for (const c of this.shards.values()) c.send(s)
   }
 
+  /** Called by the worker for /api/open: a browser tab opened the page. */
+  pageOpened(from: unknown) { this.visits.opened(from) }
   /** Called by the worker for /api/sponsor. */
   sponsorLogo(v: number): string | null { return this.biz.sponsorLogo(v) }
 
@@ -515,7 +522,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       other.gifts.delete(id)
     }
     this.unlink(id)
-    if (!p.bot) this.jobs.leave(p)
+    if (!p.bot) { this.jobs.leave(p); this.visits.left(p) }
     this.floor.leave(id)
     this.all({ t: 'leave', id })
     this.quitWar(id)
@@ -545,6 +552,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.biz.tick()
     this.jobs.tick()
     this.floor.tick()
+    this.visits.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
     if (Date.now() - this.rich.at > RICH_MS) this.sendRich()
@@ -743,7 +751,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       return
     }
     if (!m || typeof m !== 'object') return
-    if (kind === 'h') return m.t === 'hello' ? this.hello(c, id, m) : undefined
+    if (kind === 'h') {
+      const [who, geo = ''] = id.split(',')
+      return m.t === 'hello' ? this.hello(c, who, m, geo) : undefined
+    }
     const me = this.players.get(id)
     if (!me || me.at !== c) return
     // Stall visits, likes and product views come with ordinary browsing, so they have their own allowance and are dropped quietly
@@ -759,6 +770,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     else if (m.t !== 'dm' && !this.allow(me, m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
     me.active = Date.now()
     me.afkWarned = false
+    this.visits.did(me, m)
     switch (m.t) {
       case 'look':
         if (!me.muted) me.name = cleanAndCensor(m.name, NAME_MAX) || me.name
@@ -1009,6 +1021,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (m.do === 'admin') {
           if (typeof m.token !== 'string' || m.token.length > 4000 || !(await this.adminToken(m.token))) return
           me.admin = true
+          this.visits.isAdmin(me.uid)
           return this.sendTo(me.id, { t: 'adminAlert', ...this.waiting() })
         }
         if (m.do === 'tune') return this.checkTune(me, m)
@@ -1481,7 +1494,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.all({ t: 'stage', stage })
   }
 
-  async hello(c: Connection, id: string, m: Extract<ClientMsg, { t: 'hello' }>) {
+  async hello(c: Connection, id: string, m: Extract<ClientMsg, { t: 'hello' }>, geo = '') {
     if (this.here.has(id)) return
     this.here.add(id)
     const i = this.held.findIndex((h) => h.shard === shardOf(c))
@@ -1518,6 +1531,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.jobs.enter(me)
     this.remember(me, items)
     if (firstJoin) this.book(uid, REWARDS.join, 'join', uid)
+    this.visits.came(me, firstJoin, m.from, geo)
     this.timer ??= setInterval(() => this.tick(), TICK_MS)
     const now = Date.now()
     this.sql`DELETE FROM snaps WHERE ts < ${now - SNAP_TTL_MS}`
@@ -2512,6 +2526,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       if (people) return Response.json({ people: this.search(people) })
       const riders = url.searchParams.get('riders')
       if (riders !== null) return Response.json(this.jobs.report(riders.trim(), Math.max(1, Math.min(60, Math.floor(Number(url.searchParams.get('days'))) || 7)), (url.searchParams.get('sort') ?? 'trips') as RiderSort))
+      const visits = url.searchParams.get('visits')
+      if (visits === 'log') return Response.json(this.visits.log(url.searchParams.get('q')?.trim() ?? '', Number(url.searchParams.get('before')) || 0))
+      if (visits !== null) return Response.json(this.visits.report(VISIT_RANGES.find((d) => d === Number(visits)) ?? 7))
       const rider = url.searchParams.get('rider')
       if (rider !== null) return Response.json({ trips: this.jobs.tripsOf(this.jobs.find(rider) ?? '') })
       // Private snaps stay private, from admins too
@@ -2731,6 +2748,21 @@ async function still(url: URL): Promise<Response> {
   return new Response('No picture', { status: 404 })
 }
 
+/** Country, region and town from the visitor's address, which Cloudflare works out. The address itself is not kept. */
+const placeOf = ({ cf }: Request) => [cf?.country, cf?.region, cf?.city].map((x) => encodeURIComponent(typeof x === 'string' ? x : '').replace(/,/g, '%2C')).join('/')
+
+/** A browser tab opened the page. Says nothing about who. */
+async function pageOpened(request: Request, env: Env): Promise<Response> {
+  const text = request.method === 'POST' && request.headers.get('origin') === new URL(request.url).origin ? await request.text() : ''
+  if (text && text.length < 500 && !/bot|crawl|spider|preview/i.test(request.headers.get('user-agent') ?? '')) {
+    const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
+    let from: unknown = null
+    try { from = JSON.parse(text) } catch { /* counted as nothing */ }
+    if (from) await hub.pageOpened(from)
+  }
+  return new Response(null, { status: 204 })
+}
+
 /** The main sponsor's logo. Its address changes with every new logo, so browsers may keep it for good. */
 async function sponsorLogo(url: URL, env: Env): Promise<Response> {
   const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
@@ -2753,6 +2785,7 @@ async function join(request: Request, env: Env): Promise<Response> {
   const stub = env.Shard.get(env.Shard.idFromName(`shard-${shard}`), { locationHint: env.SHARD_REGION || undefined })
   const headers = new Headers(request.headers)
   headers.set('x-shard', String(shard))
+  headers.set('x-geo', placeOf(request))
   return stub.fetch(new Request(request, { headers }))
 }
 
@@ -2764,6 +2797,7 @@ export default {
       const room = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub
       return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))
     }
+    if (pathname === '/api/open') return pageOpened(request, env)
     if (pathname === '/api/still') return still(new URL(request.url))
     if (pathname === '/api/sponsor') return sponsorLogo(new URL(request.url), env)
     if (pathname === '/api/keep') {

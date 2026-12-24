@@ -9,7 +9,7 @@ import type { Env } from './index.ts'
  * How a shard and the hub talk. Both ways, binary messages are frames (see crowd.ts) and text is one
  * letter, an address, a line break and JSON, so neither side parses what it only passes on.
  *
- * To the hub: h<id> hello, c<id> any other message, b<id> gone.
+ * To the hub: h<id>,<place> hello, c<id> any other message, b<id> gone.
  * To a shard: r everyone here, w<id> welcome, p<id> for one player, a<id> for all but that one,
  * n<id>,<x>,<z>,<metres> for those close by and the sender, x<id> close that connection.
  */
@@ -22,6 +22,8 @@ export const open = (s: string): [kind: string, to: string, json: string] => {
 interface Client {
   id: string
   ws: WebSocket
+  /** Country, region and town by their address, see placeOf. Kept only for the visit numbers. */
+  geo: string
   /** The player's number, or -1 until the hub has let them in. */
   n: number
   x: number
@@ -89,7 +91,7 @@ export class Shard extends DurableObject<Env> {
     const { 0: theirs, 1: ws } = new WebSocketPair()
     const now = Date.now()
     const full = (k: Kind) => ({ n: LIMITS[k][0] as number, at: now })
-    const c: Client = { id: crypto.randomUUID().slice(0, 13).replace('-', ''), ws, n: -1, x: 0, z: 0, skip: 0, seen: now, budget: { move: full('move'), ball: full('ball'), gel: full('gel'), text: full('text') } }
+    const c: Client = { id: crypto.randomUUID().slice(0, 13).replace('-', ''), ws, geo: req.headers.get('x-geo') ?? '', n: -1, x: 0, z: 0, skip: 0, seen: now, budget: { move: full('move'), ball: full('ball'), gel: full('gel'), text: full('text') } }
     ws.accept()
     ws.binaryType = 'arraybuffer'
     this.clients.set(c.id, c)
@@ -176,7 +178,7 @@ export class Shard extends DurableObject<Env> {
       // A page from another update speaks another language. Older pages only know "full", which has a reload button,
       // and newer ones read v to say what is really going on.
       if (!data.startsWith(`{"t":"hello","v":${PROTOCOL},`)) return this.send(c, JSON.stringify({ t: 'full', v: PROTOCOL } satisfies ServerMsg))
-      return this.hub.send(note('h', c.id, data))
+      return this.hub.send(note('h', `${c.id},${c.geo}`, data))
     }
     if (c.n < 0) return
     if (data.byteLength === POS_BYTES) {

@@ -1,23 +1,18 @@
 import { type AdminRider, RIDER_SORTS, type RiderSort, type RiderTrip, type RidersReport, ratingText } from '@winter-fest/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { Sure, useTask } from './bits.tsx'
+import { Bars, dayName, hourName, many, num, when } from './charts.tsx'
 
 const POLL_MS = 10_000
 const DAYS = [[1, 'Today'], [7, '7 days'], [30, '30 days']] as const
 const STAGES = { open: 'Looking for a rider', pickup: 'On the way to pick up', drop: 'On the way there' }
-const num = (n: number) => n.toLocaleString('en-IN')
-const many = (n: number, one: string, more = `${one}s`) => `${num(n)} ${n === 1 ? one : more}`
-const when = (ts: number) => new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-/** The server counts days in India from 1970. */
-const dayName = (day: number) => new Date(day * 86_400_000).toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`
 const lasted = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60_000)} min`)
 
 type Call = (path: string, init?: RequestInit) => Promise<Response>
 type Do = (body: object, done: string) => void
 
 /** Hnaruak's delivery and taxi riders: how the work is going, who does it, and the tools to step in. */
-export function Riders({ call, action }: { call: Call; action: (body: object) => Promise<void> }) {
+export function Riders({ sub, call, action }: { sub: 'Numbers' | 'On the road' | 'All riders'; call: Call; action: (body: object) => Promise<void> }) {
   const [r, setR] = useState<RidersReport | null>(null)
   const [days, setDays] = useState<number>(7)
   const [sort, setSort] = useState<RiderSort>('trips')
@@ -46,30 +41,38 @@ export function Riders({ call, action }: { call: Call; action: (body: object) =>
   return (
     <>
       {note}
-      <div className="seg three" role="group" aria-label="Which days">{DAYS.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}</div>
-      <section className="card">
-        <h2>How it is going</h2>
-        <dl className="stats">{([
-          ['Trips done', num(trips)], ['Coins to riders', num(sum.fares + sum.tips)], ['From tips', num(sum.tips)],
-          ['Average rating', sum.rating.n ? `${ratingText(sum.rating)} ★` : '–'], ['Finished', over ? `${Math.round((trips / over) * 100)}%` : '–'], ['Time to find a rider', sum.wait ? lasted(sum.wait) : '–'],
-          ['No rider found', num(sum.nobody)], ['Called off', num(sum.off)], ['Riders who worked', num(sum.workers)],
-        ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        <p className="small">{many(now.duty, 'rider')} on duty now, {num(now.signed)} signed up. Fares are paid by customers, so they are not new coins.</p>
-      </section>
-      <div className="cols">
-        {days > 1 && <section className="card"><h2>Trips each day</h2><Daily list={r.daily} /></section>}
-        <section className="card"><h2>Busy hours</h2><p className="small">When people ask for food or a ride, India time.</p>
-          <Bars label="Requests by hour" bars={r.hours.map((n, h) => ({ key: h, name: hourName(h), parts: [n], tip: `${hourName(h)}: ${many(n, 'request')}`, tick: h % 6 === 0 }))} /></section>
-      </div>
-      <section className="card">
+      {sub !== 'On the road' && <div className="seg three" role="group" aria-label="Which days">{DAYS.map(([n, label]) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{label}</button>)}</div>}
+      {sub === 'Numbers' && <>
+        <section className="card">
+          <h2>How it is going</h2>
+          <dl className="stats">{([
+            ['Trips done', num(trips)], ['Coins to riders', num(sum.fares + sum.tips)], ['From tips', num(sum.tips)],
+            ['Average rating', sum.rating.n ? `${ratingText(sum.rating)} ★` : '–'], ['Finished', over ? `${Math.round((trips / over) * 100)}%` : '–'], ['Time to find a rider', sum.wait ? lasted(sum.wait) : '–'],
+            ['No rider found', num(sum.nobody)], ['Called off', num(sum.off)], ['Riders who worked', num(sum.workers)],
+          ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <p className="small">{many(now.duty, 'rider')} on duty now, {num(now.signed)} signed up. Fares are paid by customers, so they are not new coins.</p>
+        </section>
+        <div className="cols">
+          {days > 1 && <section className="card"><h2>Trips each day</h2><Daily list={r.daily} /></section>}
+          <section className="card"><h2>Busy hours</h2><p className="small">When people ask for food or a ride, India time.</p>
+            <Bars label="Requests by hour" bars={r.hours.map((n, h) => ({ key: h, name: hourName(h), parts: [n], tip: `${hourName(h)}: ${many(n, 'request')}`, tick: h % 6 === 0 }))} /></section>
+        </div>
+        <section className="card">
+          <h2>Same two people often</h2>
+          <p className="small">Riders with 5 or more trips for the same customer. It is allowed, but it can also be friends passing coins to each other.</p>
+          {!r.pairs.length && <p className="small">None in these days.</p>}
+          <ul className="list">{r.pairs.map((p) => <li key={p.rider + p.customer + p.n + p.coins}><div><b>{p.rider} for {p.customer}</b><small>{many(p.n, 'trip')}, {num(p.coins)} coins</small></div></li>)}</ul>
+        </section>
+      </>}
+      {sub === 'On the road' && <section className="card">
         <h2>On the road now</h2>
         {!now.trips.length && <p className="small">No trips right now.</p>}
         <ul className="list">{now.trips.map((t) => (
           <li key={t.id}><div><b>{t.kind === 'food' ? t.what : `Ride to ${t.what}`}</b><small>For {t.customer}{t.rider ? `, with ${t.rider}` : ''} · {num(t.fare)} coins</small><small>{STAGES[t.stage]} · asked {lasted(Date.now() - t.ts)} ago</small></div>
             <div className="acts"><Sure label="Call off" ask="Tap to call off and refund" onClick={() => act({ action: 'jobCancel', id: t.id }, 'Trip called off. The customer has their coins back.')} /></div></li>
         ))}</ul>
-      </section>
-      <section className="card">
+      </section>}
+      {sub === 'All riders' && <section className="card">
         <h2>Riders</h2>
         <div className="two">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or email" aria-label="Search riders" />
@@ -80,13 +83,7 @@ export function Riders({ call, action }: { call: Call; action: (body: object) =>
         <fieldset disabled={busy} className="bare"><ul className="list">{r.riders.map((x) => (
           <Rider key={x.wallet} x={x} days={days} act={act} open={open === x.wallet} toggle={() => setOpen(open === x.wallet ? null : x.wallet)} call={call} />
         ))}</ul></fieldset>
-      </section>
-      <section className="card">
-        <h2>Same two people often</h2>
-        <p className="small">Riders with 5 or more trips for the same customer. It is allowed, but it can also be friends passing coins to each other.</p>
-        {!r.pairs.length && <p className="small">None in these days.</p>}
-        <ul className="list">{r.pairs.map((p) => <li key={p.rider + p.customer + p.n + p.coins}><div><b>{p.rider} for {p.customer}</b><small>{many(p.n, 'trip')}, {num(p.coins)} coins</small></div></li>)}</ul>
-      </section>
+      </section>}
     </>
   )
 }
@@ -134,26 +131,5 @@ function Daily({ list }: { list: RidersReport['daily'] }) {
       <Bars label="Trips each day" bars={list.map((d, i) => ({ key: d.day, name: dayName(d.day), parts: [d.food, d.ride], tip: `${dayName(d.day)}: ${num(d.food)} food, ${many(d.ride, 'ride')}, ${num(d.coins)} coins`, tick: (list.length - 1 - i) % every === 0 }))} />
       <details><summary>As a table</summary><table><thead><tr><th>Day</th><th>Food</th><th>Rides</th><th>Coins</th></tr></thead><tbody>{[...list].reverse().map((d) => <tr key={d.day}><td>{dayName(d.day)}</td><td>{num(d.food)}</td><td>{num(d.ride)}</td><td>{num(d.coins)}</td></tr>)}</tbody></table></details>
     </>
-  )
-}
-
-interface Bar { key: number; name: string; parts: number[]; tip: string; tick: boolean }
-/** Stacked bars. Hovering, tapping or tabbing to one says what it is on the line above. */
-function Bars({ bars, label }: { bars: Bar[]; label: string }) {
-  const [at, setAt] = useState<number | null>(null)
-  const total = (b: Bar) => b.parts.reduce((a, n) => a + n, 0)
-  const top = Math.max(1, ...bars.map(total))
-  const best = bars.reduce((a, b) => (total(b) > total(a) ? b : a), bars[0])
-  const said = bars.find((b) => b.key === at)
-  return (
-    <figure className="bars" onPointerLeave={() => setAt(null)}>
-      <figcaption>{said?.tip ?? (total(best) ? `Most: ${best.tip}` : 'Nothing in these days.')}</figcaption>
-      <div role="group" aria-label={label}>{bars.map((b) => (
-        <button type="button" key={b.key} aria-label={b.tip} className={b.key === at ? 'at' : undefined} onPointerEnter={() => setAt(b.key)} onFocus={() => setAt(b.key)} onBlur={() => setAt(null)} onClick={() => setAt(b.key)}>
-          <span>{b.parts.map((n, i) => n > 0 && <i key={i} className={`s${i}`} style={{ height: `${(n / top) * 100}%` }} />)}</span>
-          <small>{b.tick && b.name}</small>
-        </button>
-      ))}</div>
-    </figure>
   )
 }
