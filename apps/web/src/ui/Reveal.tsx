@@ -36,7 +36,7 @@ function RevealCard({ r }: { r: Reveal }) {
   useEffect(() => {
     if (stage !== 'open') return
     blip(r.rare ? 'jackpot' : 'tada')
-    const stop = confetti(fx.current!, r.rare ? 260 : 150)
+    const stop = confetti(fx.current!, r.rare ? 260 : 150, !!r.coins && !!r.rare)
     let raf = 0
     if (r.coins) {
       const t0 = performance.now()
@@ -114,8 +114,8 @@ function RevealCard({ r }: { r: Reveal }) {
   )
 }
 
-/** A burst of paper from the middle, falling with a little flutter. Returns a stop function. */
-function confetti(c: HTMLCanvasElement, n: number) {
+/** A burst of paper from the middle, with `coins` among it for a big win, falling with a little flutter. Returns a stop function. */
+function confetti(c: HTMLCanvasElement, n: number, coins = false) {
   const dpr = Math.min(2, devicePixelRatio || 1)
   const w = (c.width = c.clientWidth * dpr)
   const h = (c.height = c.clientHeight * dpr)
@@ -123,7 +123,7 @@ function confetti(c: HTMLCanvasElement, n: number) {
   const bits = Array.from({ length: n }, () => {
     const a = Math.random() * Math.PI * 2
     const v = (6 + Math.random() * 14) * dpr
-    return { x: w / 2, y: h * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7 * dpr, s: (4 + Math.random() * 6) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.5, c: COLORS[(Math.random() * COLORS.length) | 0], round: Math.random() < 0.3 }
+    return { x: w / 2, y: h * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 7 * dpr, s: (4 + Math.random() * 6) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.5, c: COLORS[(Math.random() * COLORS.length) | 0], round: Math.random() < 0.3, coin: coins && Math.random() < 0.35 }
   })
   let raf = 0
   let last = performance.now()
@@ -144,7 +144,13 @@ function confetti(c: HTMLCanvasElement, n: number) {
       g.translate(b.x, b.y)
       g.rotate(b.r)
       g.fillStyle = b.c
-      if (b.round) { g.beginPath(); g.arc(0, 0, b.s / 2, 0, Math.PI * 2); g.fill() }
+      if (b.coin) {
+        g.scale(Math.max(0.15, Math.abs(Math.cos(b.r * 1.5))), 1)
+        g.fillStyle = '#e09a1a'
+        g.beginPath(); g.arc(0, 0, b.s * 1.5, 0, Math.PI * 2); g.fill()
+        g.fillStyle = '#ffd84d'
+        g.beginPath(); g.arc(0, 0, b.s * 1.1, 0, Math.PI * 2); g.fill()
+      } else if (b.round) { g.beginPath(); g.arc(0, 0, b.s / 2, 0, Math.PI * 2); g.fill() }
       else g.fillRect(-b.s / 2, -b.s / 4, b.s, (b.s / 2) * Math.abs(Math.cos(b.r * 2)) + 1)
       g.restore()
     }

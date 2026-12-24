@@ -55,6 +55,19 @@ export const SPIN_PRIZES = [
 export type SpinPrize = (typeof SPIN_PRIZES)[number]
 export const indiaDay = (now: number) => Math.floor((now + 5.5 * 3_600_000) / 86_400_000)
 
+/** A card and coins from the tlangmi.co team, once for each player who comes by on the day (Rin, 2026-12-24). */
+export type FestiveId = 'christmas' | 'newYear'
+export const FESTIVE_COINS = 500
+/** A card that came up late in the evening can still be opened this long after midnight. */
+export const FESTIVE_LATE_MS = 6 * 3_600_000
+/** Which card a moment calls for, by the date in India. `year` is the year the card is for. */
+export function festiveOn(now: number): { id: FestiveId; year: number } | null {
+  const d = new Date(now + 5.5 * 3_600_000)
+  const day = `${d.getUTCMonth() + 1}-${d.getUTCDate()}`
+  const id = day === '12-25' ? 'christmas' : day === '1-1' ? 'newYear' : null
+  return id && { id, year: d.getUTCFullYear() }
+}
+
 /**
  * Where players send money until Razorpay is on: pay by UPI, then send the screenshot. An admin
  * checks it and the coins arrive. Top-ups open once `id` is filled in. Anyone who tops up sees these.

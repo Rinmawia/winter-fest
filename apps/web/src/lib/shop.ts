@@ -1,7 +1,7 @@
 import { type PackId, type ServerMsg, priceOf } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { send } from './net.ts'
-import { get, set, toast } from './store.ts'
+import { get, reveal, set, toast } from './store.ts'
 
 interface Checkout { open(): void }
 type Result = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
@@ -77,6 +77,10 @@ export function gotCoins(m: Extract<ServerMsg, { t: 'coins' }>) {
   set({ coins: m.coins })
   // What a trip paid is on the card that says it is over, and a tip comes with its own news
   if (!m.added || m.why === 'fare' || m.why === 'tipPay' || m.why === 'cheerPay') return
+  if (m.why === 'festive') {
+    set({ festive: null })
+    return reveal({ kind: 'gift', coins: m.added, title: `${m.added} coins`, sub: 'From the tlangmi.co team', rare: true })
+  }
   const said = m.why === 'join' ? 'Welcome to Winter Fest' : m.why === 'daily' ? 'Daily coins claimed' : m.why === 'signup' ? 'Welcome! Your sign-up bonus is here' : m.why === 'record' ? 'New high score' : m.why === 'blast' ? 'You won the Block Blast hourly challenge' : m.why === 'refund' ? 'Your ticket came back' : m.why === 'admin' ? 'A gift from the organisers' : m.why === 'jobBack' ? 'Your coins are back' : ''
   if (said) {
     blip('good')

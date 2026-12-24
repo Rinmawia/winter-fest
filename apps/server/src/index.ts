@@ -8,6 +8,7 @@ import {
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
+  FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, whoIs } from './accounts.ts'
@@ -33,6 +34,8 @@ export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, TelegramEnv {
   ADMIN_TOKEN?: string
   /** Overrides UPI.id, for tests. */
   UPI_ID?: string
+  /** The moment the festive cards go by, such as 2026-12-25T10:00+05:30. Only tests set it. */
+  FESTIVE_AT?: string
   /** "true" gives out free coins while there are no Razorpay keys. Only `npm run dev` sets it. */
   COINS_DEMO?: string
 }
@@ -87,11 +90,13 @@ export interface Player extends PlayerInfo {
   bot?: Bot
 }
 
+const festiveRef = (uid: string, card: FestiveCard) => `${uid}:${card.id}:${card.year}`
+
 /** [burst, refill seconds per action] */
 const LIMITS = {
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], festive: [3, 5], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -533,6 +538,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepBlast()
     this.stepFireworks()
     this.stepFestPromo()
+    this.stepFestive()
     this.stepShows()
     this.stepMusic()
     this.crews.tick()
@@ -671,6 +677,24 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     tell(ahead ? `Requested! ${ahead} ${ahead === 1 ? 'song is' : 'songs are'} ahead of yours.` : 'Requested! It is up next on the big screen.')
     this.all({ t: 'announce', kind: 'music', text: `${me.name} requested song ${title || 'a song'}` })
     this.stepMusic(true)
+  }
+
+  festiveNow = () => (this.env.FESTIVE_AT ? Date.parse(this.env.FESTIVE_AT) : Date.now())
+  /** Today's card, if this wallet has not had its coins yet. */
+  festiveFor(uid: string): FestiveCard | null {
+    const card = festiveOn(this.festiveNow())
+    return card && !this.sql`SELECT 1 AS x FROM ledger WHERE kind = 'festive' AND ref = ${festiveRef(uid, card)}`.length ? card : null
+  }
+  /** Undefined until the first tick, as everyone who joins hears about the card in the welcome. */
+  festiveDay?: number
+  /** People who are here when the day begins get their card too. */
+  stepFestive() {
+    const day = indiaDay(this.festiveNow())
+    if (day === this.festiveDay) return
+    const woke = this.festiveDay === undefined
+    this.festiveDay = day
+    if (woke || !festiveOn(this.festiveNow())) return
+    for (const p of this.players.values()) if (!p.bot) this.sendTo(p.id, { t: 'festive', card: this.festiveFor(p.uid) })
   }
 
   stepFestPromo() {
@@ -998,6 +1022,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!me.account) return this.sendTo(me.id, { t: 'notice', text: 'Sign up to get free coins every day.' })
         if (!this.book(me.uid, REWARDS.daily, 'daily', `${me.uid}:${indiaDay(Date.now())}`)) this.sendTo(me.id, { t: 'notice', text: 'You already have today\'s coins. Come back tomorrow.' })
         return this.sendTopups(me.uid)
+      case 'festive': {
+        const now = this.festiveNow()
+        const card = festiveOn(now) ?? festiveOn(now - FESTIVE_LATE_MS)
+        if (!card || !this.book(me.uid, FESTIVE_COINS, 'festive', festiveRef(me.uid, card))) this.sendTo(me.id, { t: 'festive', card: null })
+        return
+      }
       case 'unlock': {
         const key = String(m.item)
         const price = priceOf(key)
@@ -1509,7 +1539,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(),
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
-      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), topups: this.topups(uid), payTo: this.payTo, war: this.war,
+      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
       rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),

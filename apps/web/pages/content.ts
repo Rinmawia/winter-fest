@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { FESTIVE_COINS, FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -68,7 +68,7 @@ ${items}
 ${supers}
 <p>A super chat is a message of up to 48 characters, written by the drone show and shown on the ad screen beside the stage while it flies. If others are waiting, yours flies after theirs.</p>
 <h2>Free coins</h2>
-<p>With an ID and a confirmed email you get ${REWARDS.signup} coins once, ${REWARDS.daily} coins a day for coming by, ${REWARDS.record} coins for a new high score in an arcade game, once a day for each game, ${WAR.lose} to ${WAR.win + WAR.best} coins for playing a Gel Blaster War match, up to ${WAR.perDay} matches a day, and one free spin of the prize wheel every ${SPIN_MS / 3_600_000} hours. Players who sign up as riders at the Hnaruak stall earn ${JOBS.base} coins and ${JOBS.per100} more for every 100 metres for each delivery or ride. We may change or end these offers.</p>
+<p>With an ID and a confirmed email you get ${REWARDS.signup} coins once, ${REWARDS.daily} coins a day for coming by, ${REWARDS.record} coins for a new high score in an arcade game, once a day for each game, ${WAR.lose} to ${WAR.win + WAR.best} coins for playing a Gel Blaster War match, up to ${WAR.perDay} matches a day, and one free spin of the prize wheel every ${SPIN_MS / 3_600_000} hours. Everyone who comes by on Christmas Day or New Year's Day gets a card with ${FESTIVE_COINS} coins, once each day by the date in India. Players who sign up as riders at the Hnaruak stall earn ${JOBS.base} coins and ${JOBS.per100} more for every 100 metres for each delivery or ride. We may change or end these offers.</p>
 <h2>How to buy</h2>
 <ol><li><a href="/">Enter the fest</a>, create an ID and confirm your email.</li><li>Tap the coin button, pick a pack, and pay the amount by UPI to <code>${esc(UPI.id)}</code> (${esc(UPI.payee)}).</li><li>Send the payment screenshot and your top-up code to ${esc(UPI.phone)} on WhatsApp.</li><li>We check the payment and add the coins. See <a href="/delivery">delivery</a>.</li></ol>`,
   },
@@ -98,7 +98,7 @@ ${supers}
 <li>One coin costs ${coin}. Current packs are on the <a href="/pricing">pricing page</a>.</li>
 <li>Coins are a limited right to use paid features inside Winter Fest. They are not money, a deposit, a prepaid payment instrument or a virtual currency you can trade.</li>
 <li>Coins cannot be exchanged for cash, sold, given to another player or used anywhere else. There are two exceptions: a tip for a rider after a delivery or ride, at most ${Math.max(...JOBS.tips)} coins for each trip, and coins for a dancer on the dance floor, at most ${FLOOR.giftMost} from one player for each dance. Both are gifts and final. The <a href="/refunds">refund policy</a> says when we return the money you paid.</li>
-<li>Free coins for signing up, daily visits, high scores, Gel Blaster War matches, rider jobs and the prize wheel are a gift. They work like other coins, have no cash value and are never refunded in money. Do not use several accounts or cheat to collect them; we may take such coins back.</li>
+<li>Free coins for signing up, daily visits, holiday cards, high scores, Gel Blaster War matches, rider jobs and the prize wheel are a gift. They work like other coins, have no cash value and are never refunded in money. Do not use several accounts or cheat to collect them; we may take such coins back.</li>
 <li>Gel Blaster War, the carnival games and the prize wheel are free. Nothing paid is needed to take part, and what they give has no cash value.</li>
 <li>You need an ID with a confirmed email to buy coins. Coins and items are tied to that ID. As a guest they are tied to your browser, and are lost if you clear its cookies.</li>
 </ul>
