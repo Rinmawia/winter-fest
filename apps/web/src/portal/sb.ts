@@ -14,7 +14,7 @@ export const arrived = { recovering: hash.get('type') === 'recovery', error: has
 export const sb = url && key ? createClient(url, key) : null
 
 export interface Business {
-  id: string; owner: string; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string
+  id: string; owner: string; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string; category?: string
   contact_name: string; address: string; status: 'pending' | 'approved' | 'rejected' | 'suspended'; stall: number | null; note: string; created_at: string
 }
 export interface ProductRow { id: string; business: string; name: string; about: string; price_paise: number | null; image_path: string | null; available: boolean; created_at: string; cta_kind?: CtaKind | null; cta_label?: string; cta_url?: string }

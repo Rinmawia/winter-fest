@@ -1,7 +1,7 @@
 /** A stand-in for Supabase on 127.0.0.1:9999, for trying stall ads and charity gifts locally: run it, then `wrangler dev --var SUPABASE_URL:http://127.0.0.1:9999 --var SUPABASE_KEY:x`. The token tok-owner signs in as the owner of two businesses, at stalls 5 and 9; tok-new as a business without a stall. */
 import http from 'node:http'
 const user = { id: 'u-owner', aud: 'authenticated', role: 'authenticated', email: 'owner@example.com', email_confirmed_at: '2026-01-01T00:00:00Z', user_metadata: {}, app_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
-const biz = { id: '00000000-0000-4000-8000-0000000000b1', owner: 'u-owner', stall: 5, status: 'approved', name: 'Momo Hut', tagline: 'Hot', about: '', color: '#e5383b', logo_path: null, phone: '', email: '', website: '', instagram: '', contact_name: '', address: '', note: '', created_at: '2026-01-01' }
+const biz = { id: '00000000-0000-4000-8000-0000000000b1', owner: 'u-owner', stall: 5, status: 'approved', name: 'Momo Hut', category: 'momo', tagline: 'Hot', about: '', color: '#e5383b', logo_path: null, phone: '', email: '', website: '', instagram: '', contact_name: '', address: '', note: '', created_at: '2026-01-01' }
 const biz2 = { ...biz, id: '00000000-0000-4000-8000-0000000000b2', stall: 9, name: 'Puan Corner', color: '#38a3ff', created_at: '2026-01-02' }
 http.createServer((q, r) => {
   r.setHeader('access-control-allow-origin', '*'); r.setHeader('access-control-allow-headers', '*'); r.setHeader('access-control-allow-methods', '*'); r.setHeader('access-control-expose-headers', '*')

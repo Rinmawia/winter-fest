@@ -1,4 +1,4 @@
-import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, PLOTS, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MAX, STALL_FEE_MIN, CTA_LABEL, type CtaKind, ctaOf, isStore, plotFull, plotName, slotText, stallFee, rupees, paiseFor } from '@winter-fest/shared'
+import { AD_MS, AD_TEXT_MAX, AD_TIERS, type AdTier, CLOTH_COLORS, DECOR, DECOR_IDS, PLOTS, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MAX, STALL_FEE_MIN, CTA_LABEL, categoryOf, findCategories, type CtaKind, ctaOf, isStore, plotFull, plotName, slotText, stallFee, rupees, paiseFor } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -127,10 +127,34 @@ function useSquare(file: File | null) {
   return Math.abs(ratio - 1) > 0.04
 }
 
+/** A searchable list of what a business can sell. The goods at the stall follow the pick. */
+function CategoryPick({ value, set }: { value: string; set: (id: string) => void }) {
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const cur = categoryOf(value)
+  const list = findCategories(q)
+  const pick = (id: string) => { set(id); setOpen(false); (document.activeElement as HTMLElement | null)?.blur() }
+  return (
+    <div className="field cat-pick">
+      <span>Category<i> sets the goods shown at your stall</i></span>
+      <input type="search" role="combobox" aria-expanded={open} aria-controls="cat-list" autoComplete="off" value={open ? q : cur?.name ?? ''} placeholder="Search, like bakery, puan or phones"
+        onFocus={() => { setQ(''); setOpen(true) }} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (list[0]) pick(list[0].id) } else if (e.key === 'Escape') setOpen(false) }} />
+      {open && (
+        <ul className="cat-list" id="cat-list" role="listbox">
+          {list.map((c) => <li key={c.id}><button type="button" role="option" aria-selected={c.id === value} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c.id)}><b>{c.name}</b><small>{c.group}</small></button></li>)}
+          {!list.length && <li className="small">Nothing found. Try another word, or pick Something else.</li>}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Business; uid: string; email: string; saved: (b: Business) => void }) {
   // A copy fills the form from another business; it is still saved as a new one
   const d = b ?? from ?? null
   const [color, setColor] = useState(d?.color ?? CLOTH_COLORS[0])
+  const [cat, setCat] = useState(d?.category ?? '')
   const [logo, setLogo] = useState<File | null>(null)
   const [fit, setFit] = useState<'crop' | 'fit'>('fit')
   const odd = useSquare(logo)
@@ -142,7 +166,7 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
     void run(async () => {
       const site = v('website')
       const row = {
-        name: v('name'), tagline: v('tagline'), about: v('about').replace(/\r\n/g, '\n'), color, phone: v('phone'), email: v('email'), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
+        name: v('name'), ...(cat && { category: cat }), tagline: v('tagline'), about: v('about').replace(/\r\n/g, '\n'), color, phone: v('phone'), email: v('email'), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
         instagram: v('instagram').replace(/^.*instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''), contact_name: v('contact_name'), address: v('address'),
         ...(logo ? { logo_path: await uploadImage(uid, logo, 512, fit) } : !b && from?.logo_path ? { logo_path: await copyImage(uid, from.logo_path) } : {}),
       }
@@ -178,6 +202,7 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
         <Field label="Business name" name="name" defaultValue={d?.name} minLength={2} maxLength={40} required />
         <Field label="Short line under your name" name="tagline" defaultValue={d?.tagline} maxLength={60} placeholder="Hot brews for cold nights" />
       </div>
+      <CategoryPick value={cat} set={setCat} />
       <label className="field"><span>About<i> optional</i></span><textarea name="about" rows={4} maxLength={600} defaultValue={d?.about} /></label>
       <div className="two">
         <div className="field">

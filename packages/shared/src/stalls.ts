@@ -36,6 +36,8 @@ export interface StallInfo {
   website: string
   instagram: string
   products: Product[]
+  /** An id from CATEGORIES, which sets the goods on show. */
+  category?: string
   /** Put there from the admin page to try things out. */
   test?: boolean
 }

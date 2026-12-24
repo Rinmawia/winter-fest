@@ -1,3 +1,4 @@
+import { Goods } from './goods.tsx'
 import { useFrame } from '@react-three/fiber'
 import { type DecorId, DONATION_BOOTH, type Donation, type FestStats, SOCIAL_REWARD, type SocialKind, SOCIAL_SPOTS, STALLS, STALL_HALF, STATS_BOARD, STATS_KIOSK, TREE_STATS, type StallInfo, TENT_LIFT, donateLink, stallFee } from '@winter-fest/shared'
 import qrcode from 'qrcode-generator'
@@ -449,11 +450,13 @@ function CounterFrame({ url, x }: { url: string; x: number }) {
  */
 export function ProductDisplay({ s }: { s: StallInfo }) {
   const pics = s.products.map((p) => p.img).filter((u): u is string => !!u)
-  if (!pics.length || s.test) return null
+  if (s.test) return null
+  if (!pics.length) return <Goods category={s.category} c={s.color} />
   const wall = pics.slice(0, WALL_SPOTS.length)
   const rest = pics.length > WALL_SPOTS.length ? pics.slice(WALL_SPOTS.length) : pics
   return (
     <group>
+      <Goods category={s.category} c={s.color} />
       {wall.map((u, i) => <WallFrame key={`w${i}`} url={u} at={WALL_SPOTS[i]} color={s.color} />)}
       {COUNTER_SPOTS.slice(0, rest.length).map((x, i) => <CounterFrame key={`c${i}`} url={rest[i]} x={x} />)}
     </group>
