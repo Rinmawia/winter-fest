@@ -1692,7 +1692,7 @@ canvas.figure { width: 100%; aspect-ratio: 1; display: block; }
 @media (prefers-reduced-motion: reduce) { .pile-found, .pile-card { animation: none; } }
 
 /* Business category picker (portal Shop.tsx) */
-.cat-pick { position: relative; }
+.cat-pick { position: relative; } .cat-pick input { scroll-margin-top: 12px; }
 .cat-list { list-style: none; margin: 4px 0 0; padding: 4px; max-height: 260px; overflow-y: auto; border-radius: 14px; background: #0f1f1b; border: 1px solid #ffffff22; }
 .cat-list button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
 .cat-list button:hover, .cat-list button:focus-visible, .cat-list button[aria-selected='true'] { background: #ffffff14; }

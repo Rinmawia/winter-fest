@@ -134,14 +134,33 @@ function CategoryPick({ value, set }: { value: string; set: (id: string) => void
   const cur = categoryOf(value)
   const list = findCategories(q)
   const pick = (id: string) => { set(id); setOpen(false); (document.activeElement as HTMLElement | null)?.blur() }
+  // On a phone the keyboard covers the lower half: bring the box to the top of what is still visible and fit the
+  // list in the space between it and the keyboard (Rin, 2026-12-24)
+  const box = useRef<HTMLInputElement>(null)
+  const [room, setRoom] = useState(260)
+  useEffect(() => {
+    if (!open) return
+    const vv = window.visualViewport
+    const fit = () => {
+      const el = box.current
+      if (!el) return
+      const view = vv ? vv.height : window.innerHeight
+      if (el.getBoundingClientRect().bottom > view * 0.45) el.scrollIntoView({ block: 'start' })
+      const below = view + (vv?.offsetTop ?? 0) - el.getBoundingClientRect().bottom - 12
+      setRoom(Math.max(140, Math.min(260, Math.floor(below))))
+    }
+    const t = [setTimeout(fit, 60), setTimeout(fit, 350)]
+    vv?.addEventListener('resize', fit)
+    return () => { t.forEach(clearTimeout); vv?.removeEventListener('resize', fit) }
+  }, [open])
   return (
     <div className="field cat-pick">
       <span>Category<i> sets the goods shown at your stall</i></span>
-      <input type="search" role="combobox" aria-expanded={open} aria-controls="cat-list" autoComplete="off" value={open ? q : cur?.name ?? ''} placeholder="Search, like bakery, puan or phones"
+      <input ref={box} type="search" role="combobox" aria-expanded={open} aria-controls="cat-list" autoComplete="off" value={open ? q : cur?.name ?? ''} placeholder="Search, like bakery, puan or phones"
         onFocus={() => { setQ(''); setOpen(true) }} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (list[0]) pick(list[0].id) } else if (e.key === 'Escape') setOpen(false) }} />
       {open && (
-        <ul className="cat-list" id="cat-list" role="listbox">
+        <ul className="cat-list" id="cat-list" role="listbox" style={{ maxHeight: room }}>
           {list.map((c) => <li key={c.id}><button type="button" role="option" aria-selected={c.id === value} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c.id)}><b>{c.name}</b><small>{c.group}</small></button></li>)}
           {!list.length && <li className="small">Nothing found. Try another word, or pick Something else.</li>}
         </ul>
