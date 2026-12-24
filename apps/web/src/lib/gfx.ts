@@ -4,7 +4,7 @@
  * everything that is only there to look nice: simpler shapes, fewer flowers and fairy lights, no haze, no
  * lamps, and small things far away are left out. `walkers` is how many people stroll through Ramhlun North
  * while it is a No Vehicle Zone, and how many of them get a full body. `tex` is the size of signs, screens and faces, see texSize.ts.
- * `real` is Realistic: shadows, mirroring streets and glow, see Real.tsx. Auto never picks it.
+ * `real` is Realistic: shadows, darker corners and glow, see Real.tsx. Auto never picks it.
  */
 export const GFX = {
   low: { name: 'Low', lite: true, dpr: 0.8, aa: false, avatars: 5, full: 20, lamps: 0, flakes: 160, fx: 0.2, fine: 0.4, beams: 2, lasers: false, walkers: [90, 3], feedMs: 700, fog: [40, 150], tex: 0.5, real: false },

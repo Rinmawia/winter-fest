@@ -1,5 +1,4 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { HILL, PIT, RN, RN_LAP, RN_RISE, RN_ROAD, STREETS, type Rect } from '@winter-fest/shared'
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -10,17 +9,10 @@ import { jointDepth, jointMat } from './prims.tsx'
 
 /**
  * The Realistic level. The world is drawn as always, but into a picture of its own, and then finished on the
- * graphics card: corners get darker, wet streets mirror what stands on them, lights glow, and the colors
- * follow a film curve. Only your own view and photos go through this, the stage cam and OTB's screen do not.
+ * graphics card: corners get darker, lights glow, and the colors follow a film curve. Only your own view and photos go through this, the stage cam and OTB's screen do not.
  */
 export const real = () => GFX[get().quality].real
 
-/** What is wet, with how much it mirrors. */
-const WET: [Rect, number][] = [
-  ...STREETS.map((r): [Rect, number] => [r, 1]),
-  [{ x0: -1e4, x1: 1e4, z0: RN_ROAD.z - RN_ROAD.half - RN_ROAD.walk, z1: RN_ROAD.z + RN_ROAD.half + RN_ROAD.walk }, 1],
-  [PIT, 0.25],
-]
 const VERT = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 const quadMat = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: `varying vec2 at;\n${fragmentShader}`, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, ...more })
@@ -39,32 +31,19 @@ function build() {
   const glows = Array.from({ length: GLOWS }, () => half())
   const seen = { tWorld: { value: world.texture }, tDepth: { value: world.depthTexture }, near: { value: 0.1 }, far: { value: 1000 } }
 
-  /** Half size. Color: what a wet street mirrors. Alpha: how much light gets into the corner. */
+  /** Half size: how much light gets into the corners. */
   const lightMat = quadMat({
     ...seen,
-    proj: { value: new THREE.Matrix4() }, unproj: { value: new THREE.Matrix4() }, toWorld: { value: new THREE.Matrix4() },
-    px: { value: new THREE.Vector2() }, sky: { value: new THREE.Color() },
-    wet: { value: WET.map(([r]) => new THREE.Vector4(r.x0, r.z0, r.x1, r.z1)) }, gloss: { value: WET.map(([, g]) => g) },
-  }, `${LINEAR}
-    uniform sampler2D tWorld, tDepth; uniform mat4 proj, unproj, toWorld; uniform vec2 px; uniform vec3 sky; uniform float near, far;
-    uniform vec4 wet[${WET.length}]; uniform float gloss[${WET.length}];
-    ${DISTANCE}
+    proj: { value: new THREE.Matrix4() }, unproj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() },
+  }, `
+    uniform sampler2D tDepth; uniform mat4 proj, unproj; uniform vec2 px;
     vec3 place(vec2 uv, float d) { vec4 p = unproj * vec4(vec3(uv, d) * 2. - 1., 1.); return p.xyz / p.w; }
     // The middle of a full size pixel. This picture's own lie on the corners of four, and which one is read there is down to luck
     vec2 mid(vec2 uv) { return (floor(uv / px + .25) + .5) * px; }
     vec3 place(vec2 uv) { uv = mid(uv); return place(uv, texture2D(tDepth, uv).r); }
-    vec2 onScreen(vec3 p) { vec4 c = proj * vec4(p, 1.); return c.xy / c.w * .5 + .5; }
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
-      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
-    // As hill() in park.ts, with the street going on past its ends
-    float ground(vec2 p) {
-      float lap = p.y < ${RN.z1.toFixed(2)} ? floor((p.x - ${RN.x0.toFixed(1)}) / ${RN_LAP.toFixed(1)}) : 0.;
-      return ${HILL.toFixed(1)} * smoothstep(-62., -100., p.x - lap * ${RN_LAP.toFixed(1)}) - lap * ${RN_RISE.toFixed(1)};
-    }
     void main() {
       float d = texture2D(tDepth, mid(at)).r;
-      gl_FragColor = vec4(0., 0., 0., 1.);
+      gl_FragColor = vec4(1.);
       if (d >= 1.) return;
       vec3 p = place(mid(at), d);
       float gone = -p.z;
@@ -75,7 +54,7 @@ function build() {
       vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
       float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
 
-      // Corners: how much of the space just above the surface is filled
+      // How much of the space just above the surface is filled
       float full = 0., reach = .7;
       float size = clamp(reach * proj[1][1] * .5 / gone, px.y * 3., .16);
       for (int i = 0; i < 12; i++) {
@@ -85,51 +64,7 @@ function build() {
         full += max(0., dot(v / len, n) - .12 - .002 * gone / len) * (1. - smoothstep(reach * .5, reach * 1.6, len));
       }
       float open = clamp(1. - full / 12. * 2.6, 0., 1.);
-      open = mix(open, 1., smoothstep(35., 80., gone));
-
-      vec3 w = (toWorld * vec4(p, 1.)).xyz, wn = mat3(toWorld) * n;
-      float shine = 0.;
-      if (wn.y > .9 && abs(w.y - ground(w.xz)) < .3) for (int i = 0; i < ${WET.length}; i++) {
-        vec2 in2 = min(w.xz - wet[i].xy, wet[i].zw - w.xz);
-        shine = max(shine, gloss[i] * smoothstep(0., .5, min(in2.x, in2.y)));
-      }
-      if (shine > 0.) {
-        // Puddles between rougher ground
-        float pool = smoothstep(.45, .8, noise(w.xz * .55) * .7 + noise(w.xz * 2.3) * .3);
-        vec3 tilt = vec3(noise(w.xz * 9.) - .5, 0., noise(w.xz * 9. + 40.) - .5) * mix(.034, .005, pool);
-        vec3 up = normalize((vec4(normalize(vec3(0., 1., 0.) + tilt), 0.) * toWorld).xyz);
-        vec3 eye = normalize(p), dir = reflect(eye, up);
-        float edge = pow(1. - max(0., dot(-eye, up)), 4.);
-        float k = shine * mix(.15, 1., pool) * (.05 + .42 * edge) * (1. - smoothstep(45., 85., gone));
-        vec3 col = sky;
-        float t = .12 + gone * .006, step = .1 + gone * .012, last = t;
-        t += step * dice;
-        for (int i = 0; i < 36; i++) {
-          vec3 q = p + dir * t;
-          if (q.z > -near) break;
-          vec2 s = onScreen(q);
-          if (s.x < 0. || s.x > 1. || s.y < 0. || s.y > 1.) break;
-          float behind = -q.z - away(texture2D(tDepth, s).r);
-          if (behind > 0. && behind < step * 1.6 + .25) {
-            float a = last, c = t;
-            for (int j = 0; j < 5; j++) {
-              float m = (a + c) * .5; vec3 h = p + dir * m;
-              if (-h.z > away(texture2D(tDepth, onScreen(h)).r)) c = m; else a = m;
-            }
-            s = onScreen(p + dir * c);
-            vec4 hit = texture2D(tWorld, s);
-            // The stage video is not in this picture, so its screen counts as a pale light
-            vec3 there = mix(vec3(.16, .3, .36), linear(hit.rgb), clamp(hit.a, 0., 1.));
-            vec2 rim = smoothstep(vec2(0.), vec2(.08), s) * smoothstep(vec2(0.), vec2(.08), 1. - s);
-            col = mix(sky, there, rim.x * rim.y);
-            break;
-          }
-          last = t; t += step; step *= 1.13;
-        }
-        gl_FragColor.rgb = min(col, vec3(4.)) * k;
-        open *= 1. - .22 * shine * pool;
-      }
-      gl_FragColor.a = open;
+      gl_FragColor = vec4(mix(open, 1., smoothstep(35., 80., gone)));
     }`)
 
   const brightMat = quadMat({ tWorld: seen.tWorld }, `${LINEAR}
@@ -149,16 +84,15 @@ function build() {
       vec4 s = texture2D(tWorld, at);
       vec3 c = linear(s.rgb);
       // The half size picture is grainy: averaged here, over what lies at the same distance
-      float d = away(texture2D(tDepth, at).r), sum = 0.;
-      vec4 l = vec4(0.);
+      float d = away(texture2D(tDepth, at).r), sum = 0., l = 0.;
       for (int i = 0; i < 16; i++) {
         vec2 uv = at + (vec2(float(i % 4), float(i / 4)) - 1.5) * px;
         float k = 1e-3 + max(0., 1. - abs(away(texture2D(tDepth, uv).r) - d) / (.03 * d + .05));
-        l += texture2D(tLight, uv) * k; sum += k;
+        l += texture2D(tLight, uv).r * k; sum += k;
       }
       l /= sum;
       // What shines by itself stays bright in a corner
-      c = c * mix(l.a, 1., smoothstep(.45, .95, max(c.r, max(c.g, c.b)))) + l.rgb;
+      c = c * mix(l, 1., smoothstep(.45, .95, max(c.r, max(c.g, c.b))));
       c += texture2D(tGlow, at).rgb * .014;
       vec3 f = c * 1.02;
       f = clamp(f * (2.51 * f + .03) / (f * (2.43 * f + .59) + .14), 0., 1.);
@@ -203,8 +137,6 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   const u = k.lightMat.uniforms
   u.proj.value.copy(c.projectionMatrix)
   u.unproj.value.copy(c.projectionMatrixInverse)
-  u.toWorld.value.copy(c.matrixWorld)
-  if (scene.background instanceof THREE.Color) u.sky.value.copy(scene.background)
   pass(k.lightMat, k.light)
 
   pass(k.brightMat, k.glows[0])
