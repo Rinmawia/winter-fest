@@ -560,6 +560,9 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
   return <>{PLEAS.map((t, i) => <group key={t} ref={refs[i]} visible={false} scale={0.7}><Label text={t} y={y / 0.7} color="#ffd6e4" /></group>)}</>
 }
 
+/** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
+const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4 }
+
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const info = useStore((s) => s.players[id])
@@ -579,6 +582,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const friend = useStore((s) => s.colorContacts && isContact(s, s.players[id]?.tag))
   const ref = useRef<THREE.Group>(null)
   const shadow = useRef<THREE.Mesh>(null)
+  const over = useRef<THREE.Group>(null)
+  const low = useRef<number | null>(null)
   const ent = mine ? me : ents.get(id)
   useEffect(() => {
     if (!ent) return
@@ -594,6 +599,13 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     }), bubble.until - Date.now())
     return () => clearTimeout(t)
   }, [bubble, id])
+  useFrame((_, dt) => {
+    if (!over.current || !ent || !info) return
+    const to = creature ? 0 : -(SEATED[ent.anim] ?? 0) * sizeOf(tallOf(info.look))
+    // As quickly as the body itself
+    low.current = low.current === null ? to : low.current + (to - low.current) * (1 - Math.exp(-16 * dt))
+    over.current.position.y = low.current
+  })
   if (!info || !ent) return null
   const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))
   return (
@@ -617,11 +629,13 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
           <boxGeometry args={[1.1, 2.2, 1.1]} />
         </mesh>
       )}
-      {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
-      {bubble && <Label text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
-      {/* Under what they said last, like the next line of a chat */}
-      {typing && <TypingDots y={top + 0.45} />}
+      <group ref={over}>
+        {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+        {bubble && <Label text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
+        {/* Under what they said last, like the next line of a chat */}
+        {typing && <TypingDots y={top + 0.45} />}
+      </group>
       <Pleas ent={ent} y={1.5 * sizeOf(tallOf(info.look))} />
     </group>
   )
