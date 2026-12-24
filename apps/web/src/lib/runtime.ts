@@ -135,4 +135,8 @@ export const balls: Ball[] = []
 export const marks = { hit: 0 }
 
 /** Filled in by the renderer; draws what is inside this part of the window at photo size. */
-export const capture: { take: ((r: DOMRect) => HTMLCanvasElement) | null } = { take: null }
+export const capture: {
+  take: ((r: DOMRect) => HTMLCanvasElement) | null
+  /** Set while a video is filmed: called right after the view is drawn, while the canvas can still be read. */
+  frame: (() => void) | null
+} = { take: null, frame: null }

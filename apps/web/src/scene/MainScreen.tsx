@@ -681,6 +681,7 @@ export function RenderLoop() {
     }
     lookOwn(scene, camera.position)
     drawView(gl, scene, camera)
+    capture.frame?.()
     softenVideo(camera, size.height)
     if (!facing) css?.render(cssScene, camera)
   }, 1)

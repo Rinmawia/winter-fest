@@ -5,6 +5,7 @@ import { capture, cam, me } from './runtime.ts'
 import { saveFile } from './save.ts'
 import { get, set, toast } from './store.ts'
 import { type Target, player, where } from './track.ts'
+import { type Film, film, loadMuxer } from './video.ts'
 
 /**
  * The drone, an app on everybody's phone: a camera that flies anywhere over the fest while the avatar stays
@@ -94,6 +95,7 @@ export function startDrone(film?: 'me') {
   pitchTo.start(cam.pitch, 0)
   Object.assign(drone, { target: null, mode: 'aim', zoom: 1, lens: 1 })
   drone.on = true
+  loadMuxer().catch(() => {})
   set({ drone: true, modal: null, phone: null, bag: false, emotes: false, typing: false, droneTrack: null, droneList: false })
   if (film) {
     drone.mode = 'orbit'
@@ -301,33 +303,36 @@ export async function droneSnapshot() {
 /** Everything recorded waits in memory until it is saved, and phones have little, so players' videos stop by themselves. */
 export const recordMax = () => (loadLocal('admin', false) ? Infinity : 120_000)
 
-let rec: { r: MediaRecorder; parts: Blob[]; type: string; at: number } | null = null
+let rec: Film | null = null
+/** Getting ready to film, or finishing the last video. */
+let busy = false
 export const recordingSince = () => rec?.at ?? 0
-/** The first video type this browser can record: MP4 where it can (Safari, newer Chrome), WebM otherwise. */
-const videoType = () => ['video/mp4;codecs=avc3', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
-export function startRecording() {
+export async function startRecording() {
   const canvas = document.querySelector('canvas')
-  if (!canvas || typeof MediaRecorder === 'undefined' || !canvas.captureStream) return toast('This browser cannot record video.')
-  const type = videoType()
-  const r = new MediaRecorder(canvas.captureStream(30), { ...(type && { mimeType: type }), videoBitsPerSecond: 8_000_000 })
-  const parts: Blob[] = []
-  r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
-  r.onstop = () => {
-    r.stream.getTracks().forEach((t) => t.stop())
-    const kind = r.mimeType || type || 'video/webm'
-    // Without the codecs part, which the share menu does not know
-    const plain = kind.split(';')[0]
-    if (parts.length) void saveFile(new File(parts, `winter-fest-drone-${stamp()}.${plain.includes('mp4') ? 'mp4' : 'webm'}`, { type: plain }))
-    else toast('Nothing was recorded.')
-  }
-  r.start(1000)
-  rec = { r, parts, type, at: Date.now() }
+  if (rec || busy) return
+  if (!canvas) return toast('The view is not ready yet.')
+  busy = true
+  const made = await film(canvas, () => {
+    toast('Your device stopped the recording. Try again if the video is too short.')
+    stopRecording()
+  }).catch((e) => { console.warn('no recording', e); return null })
+  busy = false
+  if (!made) return toast('This browser cannot record video.')
+  rec = made
   set({ droneRec: true })
+  // Landed meanwhile
+  if (!drone.on) stopRecording()
 }
 export function stopRecording() {
   if (!rec) return
-  if (rec.r.state !== 'inactive') rec.r.stop()
+  const done = rec
   rec = null
+  busy = true
   set({ droneRec: false })
+  void done.stop().then((video) => {
+    if (!video) return toast('Nothing was recorded.')
+    if (!video.type.includes('mp4')) toast('This browser can only save WebM video. For MP4, record in Chrome or Safari.')
+    return saveFile(new File([video], `winter-fest-drone-${stamp()}.${video.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: video.type }))
+  }).finally(() => { busy = false })
 }
-export const toggleRecording = () => (rec ? stopRecording() : startRecording())
+export const toggleRecording = () => (rec ? stopRecording() : void startRecording())
