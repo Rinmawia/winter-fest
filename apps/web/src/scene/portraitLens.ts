@@ -14,7 +14,7 @@ import { get } from '../lib/store.ts'
 
 /** Size of the disc for something endlessly far away, as a share of the picture's height, and the most it can get, with the depth slider half way. */
 const OPEN = 0.014
-const MOST = 0.022
+const MOST = 0.028
 /** Further off than this (metres) the background softens less, as with a real lens. */
 const CLOSE = 5
 /** How many points of the disc are looked up for each pixel, on screen and in a photo. */
@@ -317,7 +317,7 @@ function refocus(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamer
 }
 const depth = () => portrait.depth / 50
 const most = () => Math.max(1e-4, MOST * depth())
-const opening = () => Math.min(most(), OPEN * depth() * Math.sqrt(cam.lens) * Math.min(1, Math.sqrt(CLOSE / aim.far)))
+const opening = () => Math.min(most(), OPEN * depth() * cam.lens * Math.min(1, Math.sqrt(CLOSE / aim.far)))
 
 /** From the sharp picture and its distances to the canvas. */
 export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, color: THREE.Texture, depth: THREE.Texture, shot: boolean) {

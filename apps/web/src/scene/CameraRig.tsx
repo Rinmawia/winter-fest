@@ -20,8 +20,20 @@ const HAND = { out: 1.75, side: 0.5, up: 1.82 }
 const SELFIE_FOV = 98
 /** A follower faces where their partner leads, so the selfie can only swing this far round them. */
 const FOLLOW_SWING = 0.6
-/** The phone camera's zoom, as a field of view. */
-const zoomed = (fov: number) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / cam.lens) * 180) / Math.PI
+/** The view through a lens this many times as long. */
+const zoomed = (fov: number, focal: number) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / focal) * 180) / Math.PI
+/** From here on the phone is out of the hand's reach, so the arm comes down. */
+const REACH = 1.08
+/** How many times as far from the face the phone can go without ending up in a wall or the ground. */
+function room(face: THREE.Vector3, eye: THREE.Vector3, want: number) {
+  let ok = 1
+  for (let k = 1.1; ok < want; k += 0.1) {
+    const t = Math.min(k, want) + 0.1
+    if (solidAt(face.x + (eye.x - face.x) * t, face.y + (eye.y - face.y) * t, face.z + (eye.z - face.z) * t)) break
+    ok = Math.min(k, want)
+  }
+  return ok
+}
 /** How much the photobooth window takes in, top to bottom. */
 const BOOTH_FOV = 36
 /** How far the phone can turn in the hand before the body turns with it. */
@@ -52,6 +64,28 @@ export function CameraRig() {
   const dist = useRef(cam.dist)
   const aim = useRef(0)
   const scope = useRef(0)
+  const lens = useRef(1)
+  /**
+   * Zooming into a selfie does what a portrait photographer does: a longer lens, from further back. You get
+   * as much bigger as the zoom says, the fest behind you far more, and the face loses its wide-angle bulge.
+   * `at` is the face, which keeps its height in the picture and comes towards the middle as it gets bigger.
+   */
+  const stepBack = (at: THREE.Vector3, free: boolean) => {
+    const back = free ? room(at, camera.position, Math.max(1, lens.current)) : 1
+    cam.focal = lens.current * back
+    camera.updateMatrixWorld()
+    const seen = eye.copy(at).applyMatrix4(camera.matrixWorldInverse)
+    const x = seen.x / -seen.z
+    const y = seen.y / -seen.z
+    if (cam.focal > 1) {
+      camera.rotateY(Math.atan(x / lens.current / cam.focal) - Math.atan(x))
+      camera.rotateX(Math.atan(y) - Math.atan(y / cam.focal))
+    }
+    camera.position.sub(at).multiplyScalar(back).add(at)
+    const fov = zoomed(SELFIE_FOV, cam.focal)
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
+    return back
+  }
   // Before the players move, so bodies and camera use the same direction in a frame
   useFrame((_, dt) => glideLook(dt), -4)
   useFrame((_, dt) => {
@@ -80,7 +114,11 @@ export function CameraRig() {
       return
     }
     if (camera.view?.enabled) camera.clearViewOffset()
-    const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : base) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
+    // Glides to the zoom that was picked
+    lens.current = cam.photo ? lens.current + (cam.lens - lens.current) * (1 - Math.exp(-14 * dt)) : 1
+    if (Math.abs(lens.current - cam.lens) < 0.002) lens.current = cam.lens
+    if (!cam.photo || !cam.selfie) cam.focal = lens.current
+    const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     if (camera.fov !== fov || camera.near !== 0.1) {
       camera.fov = fov
       camera.near = 0.1
@@ -126,6 +164,7 @@ export function CameraRig() {
           const r = 2.5
           camera.position.set(mx - Math.sin(cam.yaw) * r, me.pos.y + 1.7 + cam.pitch * 0.8, mz - Math.cos(cam.yaw) * r)
           camera.lookAt(mx, me.pos.y + 1.3, mz)
+          stepBack(at.set(mx, me.pos.y + 1.4, mz), true)
           return
         }
         selfieHold.reach = true
@@ -153,6 +192,10 @@ export function CameraRig() {
         const pitch = cam.pitch + 0.14
         at.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(camera.position)
         camera.lookAt(at)
+        // Both of you, if you are linked. On a ride the cabin is in the way, so there only the lens gets longer
+        at.set(me.pos.x, me.pos.y + (sat ? 1 : 1.5 * body), me.pos.z)
+        if (partner) { at.x = (at.x + partner.pos.x) / 2; at.z = (at.z + partner.pos.z) / 2 }
+        if (stepBack(at, !sat && !seat.on) > REACH) selfieHold.reach = false
       } else {
         camera.position.copy(eye)
         camera.lookAt(eye.sub(dir))

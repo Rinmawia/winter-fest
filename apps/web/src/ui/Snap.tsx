@@ -335,6 +335,9 @@ export function Snaps() {
   )
 }
 
+/** What a phone's main camera is called at 1x. */
+const WIDE_MM = 26
+
 export function Camera() {
   const [shot, setShot] = useState<{ full: HTMLCanvasElement; img: string } | null>(null)
   const [blink, setBlink] = useState(false)
@@ -383,10 +386,11 @@ export function Camera() {
     setRing(null)
   }
   const [lens, setLens] = useState(1)
+  const [mm, setMm] = useState(WIDE_MM)
   const zoomTo = (k: number) => { cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], Math.round(k * 10) / 10)); setLens(cam.lens) }
   // The wheel and a pinch zoom the world's camera too; keep the label in step with them
   useEffect(() => {
-    const t = setInterval(() => setLens((v) => (v === cam.lens ? v : cam.lens)), 200)
+    const t = setInterval(() => { setLens(cam.lens); setMm(Math.round(WIDE_MM * cam.focal)) }, 200)
     const el = glass.current
     const wheel = (e: WheelEvent) => { e.preventDefault(); zoomTo(cam.lens * Math.exp(-e.deltaY * 0.001)) }
     el?.addEventListener('wheel', wheel, { passive: false })
@@ -485,7 +489,7 @@ export function Camera() {
           )}
           <div className="cam-zoom" role="group" aria-label="Zoom">
             <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS_RANGE[0]} onClick={() => zoomTo(lens - 0.2)}>−</button>
-            <span>{lens.toFixed(1)}x</span>
+            <span>{lens.toFixed(1)}x<small>{mm} mm</small></span>
             <button className="cam-btn" aria-label="Zoom in" disabled={lens >= LENS_RANGE[1]} onClick={() => zoomTo(lens + 0.2)}>+</button>
           </div>
           <div className="cam-row">
