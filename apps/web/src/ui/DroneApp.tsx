@@ -16,7 +16,7 @@ export function DroneApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNo
         <ul>
           <li><b>Track</b> {touch ? 'Tap' : 'Click'} a player, a cat or a place. The drone aims at it, follows it or circles it.</li>
           <li><b>Zoom</b> {touch ? 'Pinch' : 'Scroll'}, or use − and +.</li>
-          <li><b>Record</b> The video is saved on your device, without the buttons and the chat. It has no sound{Number.isFinite(minutes) && `, and can be up to ${minutes} minutes long`}.</li>
+          <li><b>Record</b> The video is saved on your device, without the buttons and the chat. It has the sounds of the fest as loud as you hear them, but not the music that comes from YouTube{Number.isFinite(minutes) && `. It can be up to ${minutes} minutes long`}.</li>
         </ul>
         <p className="hint">Your avatar stays where it is. Only you see the drone.</p>
       </div>

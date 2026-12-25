@@ -1,4 +1,5 @@
 import { capture } from './runtime.ts'
+import { soundTrack } from './sound.ts'
 
 /**
  * Films the world's canvas as an H.264 MP4, which phones, computers and social apps all open. The browser's
@@ -60,12 +61,15 @@ export async function film(canvas: HTMLCanvasElement, onFail: () => void): Promi
 }
 
 /** avc1 before avc3: QuickTime and several apps do not open avc3. */
-const RECORDER_TYPES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+const RECORDER_TYPES = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
 function record(world: HTMLCanvasElement, width: number, height: number): Film | null {
   if (typeof MediaRecorder === 'undefined' || !world.captureStream) return null
   const { page, draw } = pageOf(world, width, height)
   const type = RECORDER_TYPES.find((t) => MediaRecorder.isTypeSupported(t))
-  const r = new MediaRecorder(page.captureStream(FPS), { ...(type && { mimeType: type }), videoBitsPerSecond: BITRATE })
+  const stream = page.captureStream(FPS)
+  const sound = soundTrack()
+  if (sound) stream.addTrack(sound.track)
+  const r = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: BITRATE })
   const parts: Blob[] = []
   r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
   const done = new Promise<void>((ok) => { r.onstop = () => ok() })
@@ -77,6 +81,7 @@ function record(world: HTMLCanvasElement, width: number, height: number): Film |
       capture.frame = null
       if (r.state !== 'inactive') r.stop()
       await done
+      sound?.stop()
       r.stream.getTracks().forEach((t) => t.stop())
       // Without the codecs part, which the share menu does not know
       return parts.length ? new Blob(parts, { type: (r.mimeType || type || 'video/webm').split(';')[0] }) : null

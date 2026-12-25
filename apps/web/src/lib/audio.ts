@@ -47,6 +47,9 @@ export function startAudio() {
   CABINETS.forEach((c, i) => loopAt(c.x, 1.5, c.z, (out, t) => arcadeJingle(out, t, i), 5200 + i * 900))
 }
 
+/** Where all of it comes together, for the drone's videos. Null before the first tap. */
+export const soundOut = () => ctx && { ctx, master }
+
 /** How much of everything gets through, 1 most of the time: Khuavang's silence turns it down. The stream reads it too. */
 export const ears = { k: 1 }
 export function setMaster(v: number) {
