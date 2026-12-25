@@ -11,6 +11,10 @@ export const REEL = {
   short: 5, clip: 7, whole: 30,
   /** Just after midnight in India, minutes into the day: the day that ended has all its moments. */
   at: 10,
+  /** How many clips a day the server may film by itself, besides those for the nightly reel, and what it starts with. */
+  auto: [0, 24, 60, 200], usual: 24,
+  /** Its browser time a month that comes with Workers Paid, in hours, and what an hour costs after that, in dollars. */
+  free: 10, price: 0.09,
   /** Clips and photos stay this many days, reels longer. */
   keepClips: 14, keepReels: 60,
   /** How much is kept in all, in bytes. The oldest clips go first. */
@@ -52,6 +56,15 @@ export const nextReel = (now: number) => {
   return today > now ? today : today + DAY
 }
 
+/** The server looks for something new to film this often: every hour, at the same minute as the reel. */
+export const nextLook = (now: number) => {
+  const hour = 3_600_000
+  const off = REEL.at * 60_000 - IST
+  return (Math.floor((now - off) / hour) + 1) * hour + off
+}
+/** How many clips one look may take, so that a busy evening does not miss out to the morning. */
+export const lookTakes = (perDay: number, done: number) => Math.min(REEL.most, Math.ceil(perDay / 6), Math.max(0, perDay - done))
+
 /** What was filmed: a clip with its photo, or a reel. `video` and `still` are addresses. */
 export interface Filmed {
   id: number; kind: 'clip' | 'reel'; ts: number; secs: number; bytes: number; video: string; still: string
@@ -67,5 +80,7 @@ export interface ReelJob {
   state: 'running' | 'done' | 'failed'
   /** 0 to 1, and what it is doing. */
   part: number; note: string
+  /** The server chose the moments itself. */
+  auto?: boolean
 }
-export interface StudioState { on: boolean; night: boolean; last: number; moments: MomentInfo[]; filmed: Filmed[]; job: ReelJob | null; next: number }
+export interface StudioState { on: boolean; night: boolean; last: number; moments: MomentInfo[]; filmed: Filmed[]; job: ReelJob | null; next: number; /** Clips a day by itself, and hours of browser time this month. */ perDay: number; used: number }

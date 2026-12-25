@@ -57,7 +57,7 @@ export function FilmPage() {
       const share = reel ? 0.95 : 1
       let failed = ''
       if (todo.length) {
-        set({ quality: level, level, names: false, phase: 'play', loading: false, popups: false, touring: false })
+        set({ quality: level, level, names: true, phase: 'play', loading: false, popups: false, touring: false })
         setWorld(true)
         say(0, 'Building the fest')
         // The scene is built, its pictures and letters fetched

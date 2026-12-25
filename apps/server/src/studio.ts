@@ -1,5 +1,5 @@
 import puppeteer, { type BrowserWorker } from '@cloudflare/puppeteer'
-import { type Filmed, PIECE, REEL, ROOM, type ReelJob, type StudioState, bestOf, dayOf, nextReel } from '@winter-fest/shared'
+import { type Filmed, PIECE, REEL, ROOM, type ReelJob, type StudioState, bestOf, dayOf, lookTakes, nextLook, nextReel } from '@winter-fest/shared'
 import { DurableObject } from 'cloudflare:workers'
 import { getServerByName } from 'partyserver'
 import type { Env, Festival } from './index.ts'
@@ -15,6 +15,8 @@ const KEEP_MS = 10 * MIN
 /** Nothing heard from the page for this long: something broke, so it starts again and goes on where it stopped. */
 const SILENT_MS = 8 * MIN
 const TRIES = 3
+/** What the hourly look chooses from. More than an hour, for when one was missed. */
+const FRESH_MS = 130 * MIN
 /** Browser time costs money past what the plan has, so no job goes on longer than this. */
 const LONGEST_MS = 75 * MIN
 const FILE = /^[0-9a-f-]{36}$/
@@ -50,8 +52,16 @@ export class Studio extends DurableObject<Env> {
   private browsers() { const b = this.env.BROWSER!; return { fetch: b.fetch.bind(b) } as BrowserWorker }
   private hub() { return getServerByName<Env, Festival>(this.env.Festival as never, ROOM) }
 
-  /** The hub calls this as it starts, so that the first night has an alarm. */
-  async wake() { if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(nextReel(Date.now())) }
+  /** The hub calls this as it starts, so that there is an alarm from the first time on. */
+  async wake() { if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(nextLook(Date.now())) }
+  private get perDay() { const n = this.kv('perDay'); return n === null ? REEL.usual : Number(n) }
+  /** A number that starts again with each day or month. */
+  private tally(k: string, when: string, add = 0): number {
+    const was = JSON.parse(this.kv(k) ?? 'null') as { when: string; n: number } | null
+    const n = (was?.when === when ? was.n : 0) + add
+    if (add) this.put(k, JSON.stringify({ when, n }))
+    return n
+  }
   /** A key for whoever the hub knows as an admin, or for the browser below. */
   mint(): string {
     const { sql } = this.ctx.storage
@@ -109,6 +119,10 @@ export class Studio extends DurableObject<Env> {
         this.put('nightOff', body.on === true ? null : 'true')
         await this.wake()
         return Response.json({ ok: true })
+      case 'auto':
+        if (!(REEL.auto as readonly unknown[]).includes(body.n)) return no('unknown number')
+        this.put('perDay', String(body.n))
+        return Response.json({ ok: true })
       case 'stop':
         if (job?.state === 'running') await this.end(job, 'Stopped.')
         return Response.json({ ok: true })
@@ -135,9 +149,9 @@ export class Studio extends DurableObject<Env> {
     const { on, last, moments } = await (await this.hub()).momentList()
     const job = this.job
     return {
-      on, last, moments: moments as StudioState['moments'], night: this.kv('nightOff') === null, next: nextReel(Date.now()),
+      on, last, moments: moments as StudioState['moments'], night: this.kv('nightOff') === null, next: nextReel(Date.now()), perDay: this.perDay, used: this.tally('used', dayOf(Date.now()).slice(0, 7)) / (60 * MIN),
       filmed: this.ctx.storage.sql.exec<Row>(`SELECT id, info, video, still FROM filmed ORDER BY ts DESC`).toArray().map((r) => ({ ...(JSON.parse(r.info) as Filmed), id: r.id, video: `/api/studio/file/${r.video}.mp4`, still: `/api/studio/file/${r.still}.jpg` })),
-      job: job && { id: job.id, ids: job.ids, reel: job.reel, day: job.day, startedAt: job.startedAt, state: job.state, part: job.part, note: job.note },
+      job: job && { id: job.id, ids: job.ids, reel: job.reel, day: job.day, startedAt: job.startedAt, state: job.state, part: job.part, note: job.note, auto: job.auto },
     }
   }
 
@@ -163,6 +177,17 @@ export class Studio extends DurableObject<Env> {
     const { sql } = this.ctx.storage
     sql.exec(`DELETE FROM pieces WHERE f IN (SELECT video FROM filmed WHERE id = ?1 UNION SELECT still FROM filmed WHERE id = ?1)`, id)
     sql.exec(`DELETE FROM filmed WHERE id = ?`, id)
+  }
+  /** Somebody in these moments does not want to be filmed any more: their clips go, and one being made starts again without them. */
+  async forget(moments: number[]) {
+    const { sql } = this.ctx.storage
+    for (const { id } of sql.exec<{ id: number }>(`SELECT id FROM filmed WHERE kind = 'clip' AND moment IN (SELECT value FROM json_each(?))`, JSON.stringify(moments)).toArray()) this.drop(id)
+    const job = this.job
+    if (job?.state !== 'running' || !job.ids.some((id) => moments.includes(id))) return
+    // The page that has them loaded can send nothing more
+    sql.exec(`DELETE FROM keys WHERE k = ?`, job.key)
+    this.job = { ...job, key: this.mint(), beat: 0, tries: Math.max(0, job.tries - 1) }
+    await this.ctx.storage.setAlarm(Date.now())
   }
   private tidy() {
     const { sql } = this.ctx.storage
@@ -208,14 +233,16 @@ export class Studio extends DurableObject<Env> {
     return new Response(req.method === 'HEAD' ? null : body, { status: part ? 206 : 200, headers })
   }
 
-  private async begin(ids: number[], reel: boolean, day?: string) {
+  private async begin(ids: number[], reel: boolean, day?: string, auto?: boolean) {
     const now = Date.now()
-    this.job = { id: now, ids, reel, day, startedAt: now, state: 'running', part: 0, note: 'Starting', key: this.mint(), beat: now, tries: 0, triedAt: 0 }
+    this.job = { id: now, ids, reel, day, auto, startedAt: now, state: 'running', part: 0, note: 'Starting', key: this.mint(), beat: now, tries: 0, triedAt: 0 }
     await this.ctx.storage.setAlarm(now)
   }
   private async end(job: Job, error: string) {
     this.job = { ...job, state: error ? 'failed' : 'done', part: error ? job.part : 1, note: error, session: undefined }
     this.ctx.storage.sql.exec(`DELETE FROM keys WHERE k = ?`, job.key)
+    // What a browser was open for, as that is what is paid for
+    if (job.tries) this.tally('used', dayOf(Date.now()).slice(0, 7), Date.now() - job.startedAt)
     // Looks whether the nightly one came due meanwhile, and sets the clock for the next
     await this.ctx.storage.setAlarm(Date.now() + 5000)
     if (error) console.error('reel', error)
@@ -236,11 +263,24 @@ export class Studio extends DurableObject<Env> {
       this.put('night', day)
       const { moments } = await (await this.hub()).momentList()
       const ids = bestOf(moments.filter((m) => dayOf(m.ts) === day) as StudioState['moments']).map((m) => m.id)
-      if (ids.length >= REEL.least && this.env.BROWSER) return this.begin(ids, true, day)
-      this.job = { id: now, ids, reel: true, day, startedAt: now, state: 'failed', part: 0, note: `The day had ${ids.length} moments, and a reel needs ${REEL.least}.`, key: '', beat: now, tries: 0, triedAt: 0 }
+      if (ids.length >= REEL.least && this.env.BROWSER) return this.begin(ids, true, day, true)
+      this.job = { id: now, ids, reel: true, day, auto: true, startedAt: now, state: 'failed', part: 0, note: `The day had ${ids.length} moments, and a reel needs ${REEL.least}.`, key: '', beat: now, tries: 0, triedAt: 0 }
     }
     this.tidy()
-    await this.ctx.storage.setAlarm(nextReel(now))
+    await this.ctx.storage.setAlarm(nextLook(now))
+    // The best new ones, once an hour. Somebody who only stands there can wait for an admin to ask
+    const hour = String(nextLook(now))
+    if (this.kv('looked') === hour || !this.env.BROWSER) return
+    this.put('looked', hour)
+    const today = dayOf(now)
+    const take = lookTakes(this.perDay, this.tally('auto', today))
+    if (!take) return
+    const have = new Set(this.ctx.storage.sql.exec<{ moment: number }>(`SELECT moment FROM filmed WHERE moment IS NOT NULL`).toArray().map((r) => r.moment))
+    const { moments } = await (await this.hub()).momentList()
+    const ids = bestOf(moments.filter((m) => m.ts > now - FRESH_MS && m.kind !== 'calm' && !have.has(m.id)) as StudioState['moments'], take).map((m) => m.id)
+    if (!ids.length) return
+    this.tally('auto', today, ids.length)
+    await this.begin(ids, false, undefined, true)
   }
 
   /** Starts the browser, or tells it that somebody still wants it. */

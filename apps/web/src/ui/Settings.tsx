@@ -14,14 +14,14 @@ import { startTour } from './Tour.tsx'
 
 type BarOf = (p: { title: string; back?: () => void }) => ReactNode
 
-const TITLES: Record<SettingsPage, string> = { you: 'You', sound: 'Sound', graphics: 'Graphics', scene: 'Scene', controls: 'Display and controls', alerts: 'Names and alerts' }
+const TITLES: Record<SettingsPage, string> = { you: 'You', sound: 'Sound', graphics: 'Graphics', scene: 'Scene', controls: 'Display and controls', alerts: 'Names and alerts', privacy: 'Privacy' }
 const open = (settings: SettingsPage | null) => set({ settings })
 const sizeName = (v: UiSize) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))
 
 /** A short list first, so a setting is found by what it is about. Each line opens a page of its own. */
 export function SettingsApp({ Bar }: { Bar: BarOf }) {
   const page = useStore((s) => s.settings)
-  const Page = page && { you: You, sound: Sound, graphics: Graphics, scene: SceneLooks, controls: Controls, alerts: Alerts }[page]
+  const Page = page && { you: You, sound: Sound, graphics: Graphics, scene: SceneLooks, controls: Controls, alerts: Alerts, privacy: Privacy }[page]
   if (!Page) return <><Bar title="Settings" /><List /></>
   return <><Bar title={TITLES[page]} back={() => open(null)} /><div className="settings" key={page}><Page /></div></>
 }
@@ -40,6 +40,7 @@ function List() {
   const popups = useStore((s) => s.popups)
   const touch = useStore((s) => s.touch)
   const login = useStore((s) => s.login)
+  const moments = useStore((s) => s.moments)
   const changed = (Object.keys(SCENE) as (keyof SceneLook)[]).some((k) => scene[k] !== SCENE[k])
   return (
     <div className="settings lines">
@@ -52,6 +53,7 @@ function List() {
       <div>
         <Line n={touch ? 'text' : 'mouse'} name={TITLES.controls} now={`${sizeName(ui)} buttons and text`} onClick={() => open('controls')} />
         <Line n="bell" name={TITLES.alerts} now={popups ? 'Pop-ups on' : 'Pop-ups off'} onClick={() => open('alerts')} />
+        <Line n="shield" name={TITLES.privacy} now={moments ? 'In daily moments' : 'Not in daily moments'} onClick={() => open('privacy')} />
       </div>
       <div>
         <Line n="lock" name={login ? 'Your account' : 'Create ID or sign in'} onClick={() => set({ modal: { k: 'account' }, phone: null })} />
@@ -178,13 +180,23 @@ function Alerts() {
   const names = useStore((s) => s.names)
   const colorContacts = useStore((s) => s.colorContacts)
   const popups = useStore((s) => s.popups)
-  const blocked = useStore((s) => s.blocked)
-  const players = useStore((s) => s.players)
   return (
     <>
       <Switch name="Show names over heads" about="Names stay on in Gel Blaster War, in team colors." on={names} to={(on) => { set({ names: on }); saveLocal('names', on) }} />
       <Switch name="Color names for contacts" about="People you saved get a colorful name. Everyone else stays white." on={colorContacts} to={(on) => { set({ colorContacts: on }); saveLocal('colorContacts', on) }} />
       <Switch name="Pop-up notifications" about="Announcement banners and alerts like new snaps, hearts and messages. Off, announcements still show in chat." on={popups} to={setPopups} />
+    </>
+  )
+}
+
+function Privacy() {
+  const moments = useStore((s) => s.moments)
+  const blocked = useStore((s) => s.blocked)
+  const players = useStore((s) => s.players)
+  return (
+    <>
+      <Switch name="Show me in daily moments" about="The fest films short clips of what goes on and shares the best ones online, with names over heads." on={moments} to={(on) => send({ t: 'moments', on })} />
+      <p className="hint">{moments ? 'Turn this off and you are left out of new clips, and taken out of the ones we still have. Reels that are already finished stay as they are.' : 'You are left out of all new clips. Friends next to you can still be in them, without you.'}</p>
       {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => { const p = players[id]; if (p) block(tagOf(p), false, p.name); else set({ blocked: blocked.filter((b) => b !== id) }) }}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
     </>
   )

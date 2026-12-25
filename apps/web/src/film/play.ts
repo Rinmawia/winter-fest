@@ -8,6 +8,7 @@ import { replayFrame, replayNews } from '../lib/net.ts'
 import { portrait } from '../lib/portrait.ts'
 import { setRuai } from '../lib/ruai.ts'
 import { get, set } from '../lib/store.ts'
+import { jumpSky } from '../lib/sky.ts'
 import { setThleng } from '../lib/thleng.ts'
 import { FPS, film, type Still } from './encode.ts'
 import { breathe, setDate, step } from './clock.ts'
@@ -28,10 +29,10 @@ function restore(m: MomentFilm) {
     players[info.id] = info
     addEnt(info.id, info.n, p)
   }
-  const { thleng, ruai, ...world } = m.world
+  const { thleng, ruai, weather, ...world } = m.world
   useBiz.setState(m.fest.biz)
   set({
-    ...world, music: world.music ?? { now: null, queue: [] }, shows: world.shows ?? [], stream: world.stream ?? null, otbPaused: world.otbPaused ?? false, noVehicles: world.noVehicles ?? false,
+    ...world, weather: weather ? { made: m.info.ts, now: weather, hours: [], days: [], towns: [] } : null, music: world.music ?? { now: null, queue: [] }, shows: world.shows ?? [], stream: world.stream ?? null, otbPaused: world.otbPaused ?? false, noVehicles: world.noVehicles ?? false,
     players, online: m.players.length, links: m.links, near: [], stalls: m.fest.stalls, stallOwners: m.fest.stallOwners,
     bubbles: {}, typers: {}, drunk: {}, passedOut: {}, spelled: {}, toasts: [], announce: null, lines: [], splats: [], modal: null, phone: null, conn: 'online', loading: false, phase: 'play',
   })
@@ -91,6 +92,7 @@ export async function make(m: MomentFilm, name: string, want: Style | undefined,
   }
   setDate(m.info.ts - WARM.steps * WARM.ms)
   syncClock(Date.now())
+  jumpSky()
   for (let i = 0; i < WARM.steps; i++) {
     await next(WARM.ms)
     if (stop()) return null

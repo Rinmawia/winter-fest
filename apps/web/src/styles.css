@@ -629,7 +629,7 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .map-hint { position: absolute; left: 8px; right: 54px; bottom: 8px; margin: 0; padding: 6px 10px; border-radius: 12px; background: #0b211bcc; color: var(--dim); font-size: 12px; pointer-events: none; }
 .map + .hint { text-align: center; padding-bottom: 10px; }
 .settings { padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-y: auto; overflow-x: hidden; }
-.settings { align-content: start; flex: 1; min-height: 0; }
+.settings { align-content: start; grid-auto-rows: max-content; flex: 1; min-height: 0; }
 .settings h3 { margin-top: 8px; font-size: 16px; }
 .settings .slide > span { display: flex; justify-content: space-between; gap: 10px; color: var(--snow); }
 .settings .slide b { font-weight: 500; color: var(--dim); }

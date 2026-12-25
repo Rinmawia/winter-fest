@@ -1,4 +1,4 @@
-import { type Weather, type WeatherDay, type WeatherHour, type WeatherKind, HOUR, TOWNS, istDay } from '@winter-fest/shared'
+import { type Weather, type WeatherDay, type WeatherHour, type WeatherKind, type WeatherNow, HOUR, TOWNS, istDay } from '@winter-fest/shared'
 
 /**
  * The real weather in Mizoram, from MET Norway (api.met.no): free, also for a site that earns money, as long as we
@@ -104,6 +104,12 @@ export class WeatherDesk {
     }
     // A bit later than allowed, and not every town at once the next time
     mine.until = Math.max(Date.parse(r.headers.get('expires') ?? '') || 0, now + LEAST_MS) + Math.random() * 5 * 60_000
+  }
+
+  /** Right now, as far as it is known without waiting. Asks again when it is time, for the next one who wants it. */
+  now(): WeatherNow | undefined {
+    void this.get()
+    return read(this.kept[0].f, Date.now())?.now
   }
 
   async get(): Promise<Weather | null> {

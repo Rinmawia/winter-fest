@@ -1,7 +1,7 @@
 /** Filmed clips and reels: how they are kept and given out. Run against `npm run dev`. */
 import assert from 'node:assert/strict'
-import { PIECE, type StudioState } from '@winter-fest/shared'
-import { HOST } from './client.ts'
+import { Anim, MOMENTS, PIECE, type StudioState } from '@winter-fest/shared'
+import { HOST, TestPlayer } from './client.ts'
 
 const API = `http://${HOST}/api/studio`
 const hub = `http://${HOST}/parties/festival/main`
@@ -59,4 +59,27 @@ assert.equal((await state()).night, false)
 await post('night', { on: true })
 assert.equal((await state()).night, true)
 ok('too few clips make no reel, deleting is for good, and the nightly one can be turned off')
+// Somebody is filmed, and then wants out
+const who = new TestPlayer('Dancer', [0, 0, 20, 0, Anim.dance])
+await who.ready
+await new Promise((r) => setTimeout(r, 500))
+await fetch(hub, { method: 'POST', headers: { authorization: 'Bearer dev' }, body: JSON.stringify({ action: 'momentNow' }) })
+await new Promise((r) => setTimeout(r, MOMENTS.ms + 1000))
+const [moment] = (await state()).moments
+const upload = async (more: object) => {
+  const [v, s] = [crypto.randomUUID(), crypto.randomUUID()]
+  await piece(v, 0, still)
+  await piece(s, 0, still)
+  assert.equal((await post('filmed', { secs: 7, video: v, still: s, bytes: 2 * still.length, ...more })).status, 200)
+  return v
+}
+const clip = await upload({ kind: 'clip', style: 'orbit', moment })
+const other = await upload({ kind: 'clip', style: 'orbit', moment: { ...moment, id: 999_999 } })
+who.send({ t: 'moments', on: false })
+await who.wait('moments')
+await new Promise((r) => setTimeout(r, 500))
+const left = (await state()).filmed.map((f) => f.video).join()
+assert.ok(!left.includes(clip) && left.includes(other))
+await post('drop', { id: (await state()).filmed.find((f) => f.video.includes(other))!.id })
+ok('clips of somebody who wants out are deleted, and others stay')
 process.exit(0)

@@ -466,8 +466,8 @@ function hideLabels() {
 }
 /** The longest ordinary message takes about seven lines. */
 const BUBBLE_LINES = 8
-/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. */
-export function Label({ text, y, bubble, color, star, subtitle, badge }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string }) {
+/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. `filmed` ones are also in the videos of the film page. */
+export function Label({ text, y, bubble, color, star, subtitle, badge, filmed }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string; filmed?: boolean }) {
   const { tex, w, h, badgeH } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
@@ -529,8 +529,8 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
   const k = 0.0058
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
-  // Films have nobody's name in them
-  if (filming.on) return null
+  // Films have the players' names, and none of the other floating words
+  if (filming.on && !filmed) return null
   return (
     <sprite ref={ref} position={[0, y + (bubble ? (h * k) / 2 : (badgeH * k) / 2), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
@@ -650,7 +650,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
       )}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       <group ref={over}>
-        {!mine && (names || team >= 0) && <Label text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+        {!mine && (names || team >= 0) && <Label filmed text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
         {bubble && <Label text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
         {/* Under what they said last, like the next line of a chat */}
         {typing && <TypingDots y={top + 0.45} />}

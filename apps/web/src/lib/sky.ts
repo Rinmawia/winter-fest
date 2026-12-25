@@ -96,6 +96,8 @@ const EVERY_MS = 200
 const LIGHT_MS = 10_000
 let last = -Infinity
 let lit = -Infinity
+/** For the film page, which goes from one day to another: what comes next is there at once, not over half a minute. */
+export function jumpSky() { last = lit = -Infinity }
 const grey = new THREE.Vector3()
 const white = new THREE.Vector3()
 export function stepSky() {

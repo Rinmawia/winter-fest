@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type MomentInfo, REEL, bestOf, dayOf, nextReel, reelSecs } from '../src/index.ts'
+import { type MomentInfo, REEL, bestOf, dayOf, lookTakes, nextLook, nextReel, reelSecs } from '../src/index.ts'
 
 const m = (id: number, score: number, more: Partial<MomentInfo> = {}): MomentInfo => ({ id, ts: Date.UTC(2026, 11, 25, 6) + id * 3_600_000, ms: 10_000, area: 'pit', kind: 'dance', who: `p${id}`, with: [], people: 1, score, ...more })
 
@@ -24,4 +24,19 @@ test('nights go by India', () => {
   assert.equal(dayOf(late), '2026-12-25')
   assert.equal(nextReel(late), Date.parse('2026-12-26T00:10:00+05:30'))
   assert.equal(nextReel(nextReel(late)), Date.parse('2026-12-27T00:10:00+05:30'))
+})
+test('the server looks every hour, and the reel is one of those looks', () => {
+  const at = Date.parse('2026-12-25T20:15:00+05:30')
+  assert.equal(nextLook(at), Date.parse('2026-12-25T21:10:00+05:30'))
+  assert.equal(nextLook(nextLook(at)), Date.parse('2026-12-25T22:10:00+05:30'))
+  assert.equal(nextLook(Date.parse('2026-12-25T23:50:00+05:30')), nextReel(at))
+})
+test('no look and no day takes more than it may', () => {
+  for (const day of REEL.auto) {
+    let done = 0
+    for (let h = 0; h < 24; h++) { const n = lookTakes(day, done); assert.ok(n >= 0 && n <= REEL.most); done += n }
+    assert.ok(done <= day)
+  }
+  assert.equal(lookTakes(24, 0), 4)
+  assert.equal(lookTakes(24, 30), 0)
 })

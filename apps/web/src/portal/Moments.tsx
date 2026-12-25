@@ -10,7 +10,7 @@ const at = (ts: number) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Ko
 const dayName = (day: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${day}T00:00Z`))
 const titleOf = (f: Filmed) => (f.kind === 'reel' ? `Reel${f.day ? ` of ${dayName(f.day)}` : ''}` : f.moment ? MOMENT_NAMES[f.moment.kind] : 'Clip')
 const underOf = (f: Filmed) => (f.kind === 'reel' ? `${f.secs} s, ${f.clips} clips` : f.moment ? `${AREAS[f.moment.area]}, ${at(f.ts)}` : at(f.ts))
-/** A computer films faster than the server's browser does. A phone gets hot, or runs out of memory. */
+/** Whether this device could film if the server's browser fails. A phone gets hot, or runs out of memory. */
 const strong = () => matchMedia('(pointer: fine)').matches && innerWidth > 800
 /** How many tiles there are at first, and more with each press. */
 const MORE = 48
@@ -52,9 +52,11 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
   const clipOf = new Map(s.filmed.flatMap((f) => (f.kind === 'clip' && f.moment ? [[f.moment.id, f] as const] : [])))
   const raw = s.moments.filter((m) => !clipOf.has(m.id))
   const working = s.job?.state === 'running' ? s.job : null
-  const film = (ids: number[], reel: boolean) => void run(async () => {
+  /** What the last job was about and is still there. */
+  const again = (s.job?.ids ?? []).filter((id) => clipOf.has(id) || s.moments.some((m) => m.id === id))
+  const film = (ids: number[], reel: boolean, inHere = false) => void run(async () => {
     const missing = ids.some((id) => !clipOf.has(id))
-    if (missing && !strong()) {
+    if (missing && !inHere) {
       await tell('job', { ids, reel }, call)
       await load()
       setPicks(null)
@@ -122,7 +124,12 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
         {stage}
         {note}
         {error && <p className="note bad" role="alert">{error}</p>}
-        {!working && s.job?.state === 'failed' && <p className="note warn">{s.job.day ? `Reel of ${dayName(s.job.day)}` : 'The last film'}: {s.job.note}</p>}
+        {!working && !here && s.job?.state === 'failed' && (
+          <div className="note warn">
+            <p>{s.job.day ? `Reel of ${dayName(s.job.day)}` : 'The last film'}: {s.job.note}</p>
+            {strong() && again.length > 0 && <button className="btn" disabled={busy} onClick={() => film(again, s.job!.reel && again.length >= REEL.least, true)}>Do it on this computer</button>}
+          </div>
+        )}
         {picks ? (
           <>
             <div className="row"><p>Pick {REEL.least} to {REEL.most} clips, in the order you want them.{picks.length >= REEL.least && ` The reel will be ${Math.round(picks.length * reelSecs(picks.length))} seconds long.`}</p><button className="btn" onClick={() => setPicks(null)}>Cancel</button></div>
@@ -133,7 +140,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
           </>
         ) : (
           <div className="acts">
-            <button className="btn primary" disabled={!!here || !!working || s.moments.length + clipOf.size < REEL.least} onClick={() => setPicks([])}>Make a reel</button>
+            <button className="btn primary" disabled={!!here || raw.length + clipOf.size < REEL.least} onClick={() => setPicks([])}>Make a reel</button>
             <button className="btn" disabled={!!here || !!working || busy || today.length < REEL.least} onClick={() => post('job', {}, 'The server is on it. You can close this and come back.')}>Best of today, on the server</button>
           </div>
         )}
@@ -146,7 +153,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
               <span><b>{titleOf(t.f)}</b><small>{underOf(t.f)}</small></span>
             </button>
           ))}</div>
-        ) : <p className="small">{show === 'Reels' ? 'No reels yet.' : 'Nothing filmed yet.'} The first ones come tonight, or film some of the moments below.</p>}
+        ) : <p className="small">{show === 'Reels' ? 'No reels yet.' : 'Nothing filmed yet.'} The server films new moments every hour.</p>}
         {tiles.length > most && <button className="btn" onClick={() => setMost(most + MORE)}>Show more</button>}
       </section>
       {raw.length > 0 && (
@@ -158,7 +165,11 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
       )}
       <section className="card">
         <h2>How it works</h2>
-        <p className="small">While people play, the server keeps ten seconds of whatever is most worth seeing, every 5 to 10 minutes, for {MOMENTS.keepDays} days. Every night just after 12 it films the best {REEL.night} of the day and joins them into a reel of 30 to 60 seconds. Clips stay {REEL.keepClips} days, reels {REEL.keepReels}. There are no names, chat or sound in them.</p>
+        <p className="small">While people play, the server keeps ten seconds of whatever is most worth seeing, every 5 to 10 minutes, for {MOMENTS.keepDays} days. A browser at Cloudflare films the best new ones every hour, and just after midnight it joins the best {REEL.night} of the day into a reel of 30 to 60 seconds. Clips stay {REEL.keepClips} days, reels {REEL.keepReels}. Players' names are over their heads. There is no chat or sound in them.</p>
+        <label className="field"><span>Clips a day, filmed by the server</span>
+          <select value={s.perDay} onChange={(e) => post('auto', { n: Number(e.target.value) })}>{REEL.auto.map((n) => <option key={n} value={n}>{n ? `Up to ${n}` : 'Only those for the nightly reel'}</option>)}</select>
+          <small>Browser time at Cloudflare this month: {s.used.toFixed(1)} hours. Workers Paid includes {REEL.free} a month, then an hour costs ${REEL.price}.{s.used > REEL.free && ` So far that is about $${((s.used - REEL.free) * REEL.price).toFixed(2)}.`}</small>
+        </label>
         <div className="row"><p>The nightly reel is {s.night ? 'on' : 'off'}.</p><button className="btn" onClick={() => post('night', { on: !s.night })}>{s.night ? 'Turn off' : 'Turn on'}</button></div>
         <div className="row"><p>Keeping moments is {s.on ? 'on' : 'off'}.</p><button className="btn" onClick={() => { act({ action: 'moments', on: !s.on }); setTimeout(() => void load(), 600) }}>{s.on ? 'Turn off' : 'Turn on'}</button></div>
         <button className="btn" onClick={() => act({ action: 'momentNow' }, 'Keeping the next ten seconds.')}>Keep one now</button>

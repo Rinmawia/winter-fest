@@ -170,6 +170,8 @@ export type ClientMsg =
   | { t: 'look'; name: string; look: AvatarLook }
   /** A short status line shown under the name tag. */
   | { t: 'status'; text: string }
+  /** Whether you may be in the daily moments that are filmed, see moments.ts. */
+  | { t: 'moments'; on: boolean }
   /** Still here, though the avatar stands still: flying the drone. */
   | { t: 'here' }
   | { t: 'hold'; item: ItemId | null; phone: number }
@@ -285,7 +287,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[] }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** The pinned chat message changed, or null when an admin took it down. */
@@ -316,6 +318,7 @@ export type ServerMsg =
   | { t: 'typing'; id: string; on: boolean }
   | DmServerMsg
   | { t: 'contacts'; contacts: Contact[] }
+  | { t: 'moments'; on: boolean }
   | { t: 'outfits'; outfits: Outfit[] }
   | { t: 'pets'; id: string; pets: PetId[] }
   /** Where the wheel stopped, and when it can be spun again. `item` or `pet` is set when that was the prize. */

@@ -1,7 +1,7 @@
-import { MOMENTS, MOMENT_NEWS, type MomentData, type MomentFilm, type MomentInfo, type MomentKind, type MomentWorld, type Link, type Pos, type ServerMsg, type Shot, type War, actOf, areaAt, momentBar, packFrame, teamOf, toEntry, type PlayerInfo } from '@winter-fest/shared'
+import { MOMENTS, MOMENT_NEWS, type MomentData, type MomentFilm, type MomentInfo, type MomentKind, type MomentWorld, type Link, type Pos, type ServerMsg, type Shot, type War, actOf, areaAt, fromEntry, momentBar, packFrame, readFrame, teamOf, toEntry, type PlayerInfo } from '@winter-fest/shared'
 import type { Host as BizHost } from './biz.ts'
 
-interface Who extends PlayerInfo { uid: string; p: Pos; active: number; bot?: unknown }
+interface Who extends PlayerInfo { uid: string; device?: string; p: Pos; active: number; bot?: unknown }
 interface Host extends Pick<BizHost, 'sql' | 'kv' | 'put'> {
   players: Map<string, Who>
   links: Link[]
@@ -9,8 +9,10 @@ interface Host extends Pick<BizHost, 'sql' | 'kv' | 'put'> {
   momentWorld(): MomentWorld
   momentFest(): MomentFilm['fest']
 }
-interface Take { at: number; until: number; data: MomentData; ns: Set<number>; ids: Set<string> }
+interface Take { at: number; until: number; data: MomentData; ns: Set<number>; ids: Set<string>; /** Whose they are: [uid, device] by id. Never leaves the server. */ whose: Record<string, string[]> }
 
+/** Stands where somebody's uid was, once they wanted to be out of it. */
+const OUT = 'out'
 /** How often it looks round for something good. */
 const LOOK_MS = 2000
 /** People this near belong to the same scene. */
@@ -26,6 +28,7 @@ const b64 = (b: ArrayBuffer | Uint8Array) => {
   for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192))
   return btoa(s)
 }
+const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer
 const squeeze = async (s: string) => b64(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())
 const unsqueeze = (s: string) => new Response(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
 
@@ -36,12 +39,42 @@ export class Moments {
   private last = Date.now()
   private hot = new Map<string, number>()
   private lately: { uid: string; area: string; kind: MomentKind }[] = []
+  /** Who does not want to be in any: their uid, and that of their device, as signing in may change it. */
+  private out = new Set<string>()
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS moments (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, info TEXT NOT NULL, data TEXT NOT NULL)`)
+    // Whom it is about, and everybody in it. Empty in the first ones
+    if (!sql.exec(`PRAGMA table_info(moments)`).toArray().some((c) => c.name === 'whose')) {
+      sql.exec(`ALTER TABLE moments ADD COLUMN star TEXT`)
+      sql.exec(`ALTER TABLE moments ADD COLUMN whose TEXT`)
+    }
+    sql.exec(`CREATE TABLE IF NOT EXISTS no_moments (uid TEXT PRIMARY KEY, ts INTEGER NOT NULL)`)
   }
-  start() { this.last = Number(this.h.kv('momentAt')) || Date.now() - MOMENTS.soon }
+  start() {
+    this.last = Number(this.h.kv('momentAt')) || Date.now() - MOMENTS.soon
+    for (const { uid } of this.h.sql<{ uid: string }>`SELECT uid FROM no_moments`) this.out.add(uid)
+  }
+  isOut(p: { uid: string; device?: string }) { return this.out.has(p.uid) || (!!p.device && this.out.has(p.device)) }
+  /**
+   * Somebody wants to be in them, or not any more. Then they are taken out of the ones there are, for good, and those
+   * about them are deleted. Gives back which ones changed, as clips of them show too much.
+   */
+  want(p: { uid: string; device?: string }, on: boolean): number[] {
+    const mine = [...new Set([p.uid, p.device ?? p.uid])]
+    for (const uid of mine) {
+      if (on) { this.out.delete(uid); this.h.sql`DELETE FROM no_moments WHERE uid = ${uid}` }
+      else { this.out.add(uid); this.h.sql`INSERT INTO no_moments (uid, ts) VALUES (${uid}, ${Date.now()}) ON CONFLICT DO NOTHING` }
+    }
+    if (on) return []
+    const ids = new Set<number>()
+    for (const uid of mine) {
+      for (const r of this.h.sql<{ id: number }>`DELETE FROM moments WHERE star = ${uid} RETURNING id`) ids.add(r.id)
+      for (const r of this.h.sql<{ id: number }>`UPDATE moments SET whose = replace(whose, ${uid}, ${OUT}) WHERE instr(whose, ${uid}) > 0 RETURNING id`) ids.add(r.id)
+    }
+    return [...ids]
+  }
   get on() { return this.h.kv('momentsOff') !== 'true' }
 
   /** Every message to everyone goes by here. */
@@ -52,6 +85,7 @@ export class Moments {
     if (!t || !MOMENT_NEWS.has(m.t)) return
     // Somebody who is not in it, or came later
     if ('id' in m && typeof m.id === 'string' && !t.ids.has(m.id)) return
+    if ('by' in m && typeof m.by === 'string' && !t.ids.has(m.by)) return
     if (m.t === 'link' && !(t.ids.has(m.link.leader) && t.ids.has(m.link.follower))) return
     t.data.news.push([Date.now() - t.at, m])
   }
@@ -84,10 +118,10 @@ export class Moments {
     return !!best
   }
 
-  /** Real players only; bots may walk through the picture. */
+  /** Real players only, who do not mind; bots may walk through the picture. */
   private best(now: number) {
     const linked = new Set(this.h.links.flatMap((l) => [l.leader, l.follower]))
-    const all = [...this.h.players.values()].map((p) => ({
+    const all = [...this.h.players.values()].filter((p) => !this.isOut(p)).map((p) => ({
       p, ...actOf({ anim: p.p[4], still: now - p.active, linked: linked.has(p.id), fighting: this.h.war.phase === 'play' && teamOf(this.h.war, p.id) >= 0, hot: this.hot.has(p.id) }),
     }))
     let best: { who: Who; with: string[]; kind: MomentKind; score: number; area: MomentInfo['area'] } | null = null
@@ -108,13 +142,14 @@ export class Moments {
   private begin(b: NonNullable<ReturnType<Moments['best']>>, now: number) {
     const [x, , z] = b.who.p
     const far = (p: Who) => Math.hypot(p.p[0] - x, p.p[2] - z)
-    const people = [...this.h.players.values()].filter((p) => far(p) < MOMENTS.reach).sort((a, c) => far(a) - far(c)).slice(0, MOMENTS.most)
+    const people = [...this.h.players.values()].filter((p) => far(p) < MOMENTS.reach && !this.isOut(p)).sort((a, c) => far(a) - far(c)).slice(0, MOMENTS.most)
     const ids = new Set(people.map((p) => p.id))
     this.last = now
     this.h.put('momentAt', String(now))
     this.lately = [{ uid: b.who.uid, area: b.area, kind: b.kind }, ...this.lately].slice(0, TURNS)
     this.take = {
       at: now, until: now + MOMENTS.ms, ids, ns: new Set(people.map((p) => p.n)),
+      whose: Object.fromEntries(people.flatMap((p) => (p.bot ? [] : [[p.id, [p.uid, p.device ?? p.uid]]]))),
       data: {
         info: { id: 0, ts: now, ms: MOMENTS.ms, area: b.area, kind: b.kind, who: b.who.id, with: b.with.filter((id) => ids.has(id)).slice(0, 12), people: people.length, score: Math.round(b.score * 10) / 10 },
         // Without what would find them again, and what they wrote about themselves
@@ -132,12 +167,15 @@ export class Moments {
     if (!t) return
     t.data.info.ms = Math.min(MOMENTS.ms, Date.now() - t.at)
     if (t.data.info.ms < MOMENTS.least) return
-    return this.keep(t.data).catch((e) => console.error('moment not kept', e))
+    return this.keep(t).catch((e) => console.error('moment not kept', e))
   }
-  private async keep(data: MomentData) {
+  private async keep({ data, whose }: Take) {
     const packed = await squeeze(JSON.stringify(data))
-    const { ts } = data.info
-    this.h.sql`INSERT INTO moments (ts, info, data) VALUES (${ts}, ${JSON.stringify(data.info)}, ${packed})`
+    const { ts, who } = data.info
+    // Somebody may have changed their mind while it was taken
+    if (whose[who].some((uid) => this.out.has(uid))) return
+    const left = Object.fromEntries(Object.entries(whose).map(([id, uids]) => [id, uids.some((uid) => this.out.has(uid)) ? [OUT] : uids]))
+    this.h.sql`INSERT INTO moments (ts, info, data, star, whose) VALUES (${ts}, ${JSON.stringify(data.info)}, ${packed}, ${whose[who][0]}, ${JSON.stringify(left)})`
     this.h.sql`DELETE FROM moments WHERE ts < ${ts - MOMENTS.keepDays * 86_400_000} OR id <= (SELECT MAX(id) FROM moments) - ${MOMENTS.keepMost}`
   }
 
@@ -148,9 +186,24 @@ export class Moments {
     }
   }
   async film(id: number): Promise<MomentFilm | null> {
-    const row = this.h.sql<{ data: string }>`SELECT data FROM moments WHERE id = ${id}`[0]
+    const row = this.h.sql<{ data: string; whose: string | null }>`SELECT data, whose FROM moments WHERE id = ${id}`[0]
     if (!row) return null
     const data = JSON.parse(await unsqueeze(row.data)) as MomentData
+    const gone = new Set(Object.entries(JSON.parse(row.whose ?? '{}') as Record<string, string[]>).flatMap(([who, uids]) => (uids.includes(OUT) ? [who] : [])))
+    if (gone.size) {
+      const stays = (...ids: unknown[]) => !ids.some((x) => gone.has(x as string))
+      const ns = new Set(data.players.filter((e) => gone.has(fromEntry(e).info.id)).map((e) => fromEntry(e).info.n))
+      data.players = data.players.filter((e) => stays(fromEntry(e).info.id))
+      data.links = data.links.filter((l) => stays(l.leader, l.follower))
+      data.info.with = data.info.with.filter((x) => stays(x))
+      data.news = data.news.filter(([, m]) => stays('id' in m && m.id, 'by' in m && m.by) && !(m.t === 'link' && !stays(m.link.leader, m.link.follower)))
+      data.frames = data.frames.map(([at, f]) => {
+        const shots: Shot[] = []
+        const moved: { n: number; v: DataView; at: number }[] = []
+        readFrame(bytes(f), (s) => void (ns.has(s.n) || shots.push(s)), (n, v, off) => void (ns.has(n) || moved.push({ n, v, at: off })))
+        return [at, b64(packFrame(shots, moved))]
+      })
+    }
     return { ...data, info: { ...data.info, id }, fest: this.h.momentFest() }
   }
   drop(id: number) { this.h.sql`DELETE FROM moments WHERE id = ${id}` }
