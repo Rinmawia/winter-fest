@@ -1,6 +1,6 @@
 import {
   Anim, BENCHES, CAROUSEL, COASTER, type CarnivalGame, FERRIS, GYM, ITEMS, type ItemId, MONKEY, OUTFIT_SLOTS, PETS, PET_MAX, type PetId, SLIDE, SPIN_PRIZES, SWINGS, petKey, pieceOf, type ServerMsg, type AvatarLook,
-  carouselHorse, ferrisNext, trainAt, HILL, hill, ZIP, zipAt, type RideWith,
+  ruaiSet, carouselHorse, ferrisNext, trainAt, HILL, hill, ZIP, zipAt, type RideWith,
 } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { benchHalves, benchRank, handGap, handSwap, held } from './bench.ts'
@@ -51,7 +51,7 @@ export function leaveSeat(force = false): boolean {
 const behind = (x: number, z: number, ry: number, d: number) => ({ x: x + Math.sin(ry) * d, z: z + Math.cos(ry) * d })
 export function sitBench(i: number) {
   const b = BENCHES[i]
-  if (!b) return
+  if (!b || (b.ruai && !ruaiSet())) return
   // Whoever leads or carries sits down for the two of them
   const mine = held()
   if (mine?.follower === get().myId) return send({ t: 'rideWith', to: mine.leader, ride: 'bench', pad: i, spot: 0, at: serverNow() })
@@ -62,8 +62,10 @@ export function sitBench(i: number) {
   let half: 0 | 1 = taken[0] ? 1 : taken[1] ? 0 : (me.pos.x - b.x) * Math.cos(b.ry) - (me.pos.z - b.z) * Math.sin(b.ry) > 0 ? 1 : 0
   let clash = 0
   take({
-    kind: 'bench', walkOff: true, exit: behind(b.x, b.z, b.ry, 1.1),
+    kind: 'bench', walkOff: true, exit: behind(b.x, b.z, b.ry, b.ruai ? -0.85 : 1.1),
     at: () => {
+      // The tables are taken away at midnight
+      if (b.ruai && !ruaiSet()) return null
       const l = held()
       const two = l?.kind === 'hands' && l.leader === get().myId
       const now = performance.now()

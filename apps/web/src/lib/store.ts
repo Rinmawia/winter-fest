@@ -2,7 +2,7 @@ import type { Saving } from './save.ts'
 import {
   Anim, type FloorTurn, type JobKind, type JobOffer, type MyJob, NO_CARD, type RiderCard, type ToRate,
   type AnnounceKind, type MusicState, type Show, type Pinned, type BoothPod, type InvCrew, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, type SpellId, STARTER_ITEMS, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot, type StockItem, STOCK_ITEMS,
-  type FestiveCard, type MyThleng, type ThlengState,
+  type FestiveCard, type MyThleng, type ThlengState, type RuaiPhase,
 } from '@winter-fest/shared'
 import { create } from 'zustand'
 import { type Character, loadCharacter, loadLocal, saveLocal } from './cookies.ts'
@@ -53,6 +53,8 @@ export type Modal =
   | { k: 'api' }
   /** The tables of Dawhthlak Zan. */
   | { k: 'thleng' }
+  /** A food and plate counter of Krismas Ruai. */
+  | { k: 'ruai' }
   /** Someone's outfit, with prices, and a button to copy it. */
   | { k: 'outfit'; id: string }
   /** Everyone's photos on the photobooth wall, big enough to look at. */
@@ -202,6 +204,7 @@ interface State {
   card: FestiveCard | null
   /** Dawhthlak Zan: the tables by the stage, and your own plate. */
   thleng: ThlengState
+  ruai: RuaiPhase
   myThleng: MyThleng
   /** The first-time tour is showing. */
   touring: boolean
@@ -313,7 +316,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 
 export const useStore = create<State>(() => ({
   phase: 'create', loading: false, editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], rider: NO_CARD, riders: 0, job: null, goal: null, dropOff: null, jobs: [], jobAsks: [], places: loadLocal('places', []), recent: loadLocal('recentPlaces', []), rate: null, jobDone: null, lines: [], bubbles: {}, typers: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
-  wishes: [], warTop: [], blastWinners: [], scores: { invaders: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, festive: null, card: null, thleng: { phase: null, left: [0, 0] }, myThleng: null, touring: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, shows: [], stage: null, otbPaused: false, noVehicles: false, streamState: 'loading', needsTap: false,
+  wishes: [], warTop: [], blastWinners: [], scores: { invaders: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, festive: null, card: null, thleng: { phase: null, left: [0, 0] }, myThleng: null, ruai: null, touring: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, shows: [], stage: null, otbPaused: false, noVehicles: false, streamState: 'loading', needsTap: false,
   pile: null, floor: [], floorMove: Anim.cheraw, modal: null, phone: null, saving: null, drone: false, droneRec: false, droneTrack: null, droneList: false, selfie: false, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), mouseLook: loadLocal('mouseLook', true), mouseSpeed: loadLocal('mouseSpeed', 100), level, quality: level === 'auto' ? autoLevel() : level, scene: savedScene(), settings: null, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), popups: loadLocal('popups', true), typing: false, pets: [], spun: null, won: null,

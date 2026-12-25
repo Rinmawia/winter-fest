@@ -312,7 +312,7 @@ test('Ramhlun North is entered from the back yard only, and every store there ca
   assert.deepEqual([stallOk(29), stallOk(30), stallOk(31), stallOk(PLOTS.length), stallOk(PLOTS.length + 1)], [true, false, true, true, false])
   assert.deepEqual([plotName(28), plotName(30), isStore(28), isStore(30)], ['Stall 29', 'Store 1', false, true])
   assert.equal(stallFee(31), RN_FEES[0])
-  assert.equal(BENCHES.length - RN_BENCHES.length, 9)
+  assert.equal(BENCHES.filter((b) => !b.rn && !b.ruai).length, 9)
 })
 test('loadouts only keep what the wallet owns', async () => {
   const { cleanLoadout, magOf, BLASTERS, DEFAULT_LOADOUT, kitOf } = await import('../src/index.ts')

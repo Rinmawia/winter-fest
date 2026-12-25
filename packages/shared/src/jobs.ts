@@ -184,6 +184,8 @@ const cz = (i: number) => Z0 + (Math.floor(i / W) + 0.5) * CELL
 const OFF = 100
 
 let grid: Uint8Array | null = null
+/** Something solid was put up or taken away, so the next way is found afresh. */
+export const resetWays = () => { grid = null }
 /** 1 on a path or road, 0 beside them. */
 let road: Uint8Array
 /** 0 where nobody can go, 1 next to something, 2 in the open. */

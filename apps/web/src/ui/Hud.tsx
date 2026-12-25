@@ -1,4 +1,4 @@
-import { WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -437,9 +437,9 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
   const touch = useStore((s) => s.touch)
   const [drag, setDrag] = useState<ItemId | null>(null)
   const [over, setOver] = useState<ItemId | null>(null)
-  const total = (Object.keys(ITEMS) as ItemId[]).filter((i) => !isWeapon(i) && i !== WORK_ITEM).length
+  const total = (Object.keys(ITEMS) as ItemId[]).filter((i) => !isWeapon(i) && i !== WORK_ITEM && i !== RUAI_PLATE).length
   // The work scooter comes with a job, so it is not one of the things to find
-  const found = items.filter((i) => i !== WORK_ITEM).length
+  const found = items.filter((i) => i !== WORK_ITEM && i !== RUAI_PLATE).length
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
     // A blaster is aimed and fired from the world, and a gift is shown off in the hand
@@ -466,7 +466,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
           <button aria-pressed={hold === id} title={`${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => use(id)}>
             {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
           </button>
-          {!ITEM_PRICE[id] && id !== WORK_ITEM && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
+          {!ITEM_PRICE[id] && id !== WORK_ITEM && id !== RUAI_PLATE && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
         </li>
       ))}</ul>
       {hold ? <footer><button className="btn grow" onClick={() => { equip(hold); onClose() }}>Put away the {ITEMS[hold].name.toLowerCase()}</button></footer>

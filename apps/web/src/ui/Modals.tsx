@@ -1,4 +1,4 @@
-import { BLAST, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees, ctaHref } from '@winter-fest/shared'
+import { BLAST, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees, ctaHref } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
@@ -22,6 +22,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
 import { OutfitView } from './Outfit.tsx'
 import { ApiStand } from './Api.tsx'
+import { RuaiCounter } from './Ruai.tsx'
 import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { CafeMenu } from './Cafe.tsx'
@@ -68,6 +69,7 @@ export function Modals() {
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>
     case 'cafe': return <Sheet title="Thingpui Dawr"><CafeMenu /></Sheet>
     case 'api': return <Sheet title="Api Sipisial Ice Cream"><ApiStand /></Sheet>
+    case 'ruai': return <Sheet title="Krismas Ruai"><RuaiCounter /></Sheet>
     case 'thleng': return <Sheet title="Dawhthlak Zan"><ThlengTable /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
     case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>
@@ -154,7 +156,7 @@ function Give({ to, item }: { to?: string; item?: ItemId }) {
   if (to) {
     return (
       <Sheet title={`Give ${players[to]?.name ?? 'a friend'} something`}>
-        <ul className="gifts">{items.filter((i) => !ITEM_PRICE[i]).map((i) => <li key={i}><button onClick={() => done(to, i)}><ItemIcon item={i} size={40} /><b>{ITEMS[i].name}</b><small>{keepsCopy(i) ? 'You keep one too' : 'Leaves your bag'}</small></button></li>)}</ul>
+        <ul className="gifts">{items.filter((i) => !ITEM_PRICE[i] && i !== RUAI_PLATE).map((i) => <li key={i}><button onClick={() => done(to, i)}><ItemIcon item={i} size={40} /><b>{ITEMS[i].name}</b><small>{keepsCopy(i) ? 'You keep one too' : 'Leaves your bag'}</small></button></li>)}</ul>
       </Sheet>
     )
   }

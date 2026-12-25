@@ -9,6 +9,7 @@ import {
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
+  RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -98,7 +99,7 @@ const festiveRef = (uid: string, card: FestiveCard) => `${uid}:${card.id}:${card
 const LIMITS = {
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], festive: [3, 5], thleng: [4, 2], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -259,6 +260,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     // Plates put down for Dawhthlak Zan. `gift` is empty until its owner opens it
     sql.exec(`CREATE TABLE IF NOT EXISTS plates (uid TEXT NOT NULL, year INTEGER NOT NULL, side INTEGER NOT NULL, ts INTEGER NOT NULL, gift TEXT, PRIMARY KEY (uid, year))`)
     this.readThleng()
+    this.ruai = ruaiPhase(this.festiveNow())
+    setRuaiTables(this.ruai !== null)
     Biz.tables(sql)
     Jobs.tables(sql)
     Dms.tables(sql)
@@ -554,6 +557,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepFestPromo()
     this.stepFestive()
     this.stepThleng()
+    this.stepRuai()
     this.stepShows()
     this.stepMusic()
     this.crews.tick()
@@ -805,6 +809,28 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sendTo(me.id, { t: 'myThleng', mine: { ...mine, gift }, gift })
   }
 
+  ruai: RuaiPhase = null
+  /** What is left on each wallet's plate. Only kept while the server runs: a new plate is free. */
+  ruaiPlates = new Map<string, number>()
+  stepRuai() {
+    const phase = ruaiPhase(this.festiveNow())
+    if (phase === this.ruai) return
+    this.ruai = phase
+    setRuaiTables(phase !== null)
+    this.all({ t: 'ruai', phase })
+  }
+  plateNow(me: Player, plate: number) {
+    if (plate) this.ruaiPlates.set(me.uid, plate)
+    else this.ruaiPlates.delete(me.uid)
+    for (const p of this.players.values()) if (p.uid === me.uid) { p.plate = plate; this.all({ t: 'plate', id: p.id, plate }) }
+  }
+  takePlate(me: Player, plate: unknown) {
+    const say = (text: string) => this.sendTo(me.id, { t: 'notice', text })
+    if (ruaiPhase(this.festiveNow()) !== 'open') return say('The Krismas Ruai counters are open on 26 December, from 4 PM until midnight.')
+    if (!atRuaiCounter(me.p[0], me.p[2], 6)) return say('Come to a Krismas Ruai counter first.')
+    if (isRuaiPlate(plate)) this.plateNow(me, plate)
+  }
+
   stepFestPromo() {
     const now = Date.now()
     if (now - this.promoAt < FEST_PROMO_MS) return
@@ -886,7 +912,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.remember(me)
         return this.all({ t: 'status', id: me.id, status: me.status })
       case 'hold':
-        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) ? m.item : null
+        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) ? m.item : null
         me.phone = Number.isInteger(m.phone) && m.phone >= 0 && m.phone <= 7 ? m.phone : 0
         return this.all({ t: 'hold', id: me.id, item: me.hold, phone: me.phone }, me.id)
       // Items are free toys that live in each player's browser, so the server only makes sure that
@@ -895,6 +921,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const to = this.players.get(String(m.to))
         if (!to || to.id === me.id || !isItem(m.item)) return
         if (m.item === WORK_ITEM) return
+        if (m.item === RUAI_PLATE) return this.sendTo(me.id, { t: 'notice', text: 'Everyone gets their own plate at the counter.' })
         if (ITEM_PRICE[m.item]) return this.sendTo(me.id, { t: 'notice', text: 'Bought items stay with you.' })
         // Food is a count on the server: you need one to hand over
         if (isFood(m.item) && this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
@@ -1147,6 +1174,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'thleng':
         return m.do === 'place' ? this.placeThleng(me) : this.openThleng(me)
+      case 'ruai': {
+        if (m.do === 'take') return this.takePlate(me, m.plate)
+        const bite = nextBite(me.plate ?? 0)
+        return bite < 0 ? undefined : this.plateNow(me, me.plate! & ~(1 << bite))
+      }
       case 'unlock': {
         const key = String(m.item)
         const price = priceOf(key)
@@ -1635,7 +1667,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const firstJoin = !this.sql`SELECT 1 AS x FROM people WHERE uid = ${uid}`.length
     const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
-      id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0,
+      id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0, plate: this.ruaiPlates.get(uid) ?? 0,
       hasId: who !== null, status: cleanAndCensor(saved?.status ?? '', STATUS_MAX),
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, active: Date.now(), budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
@@ -1666,7 +1698,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map(toSuper),
       stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(),
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
-      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), topups: this.topups(uid), payTo: this.payTo, war: this.war,
+      account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), ruai: this.ruai, topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
       rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),
@@ -2827,7 +2859,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 const CODE = 'ACDEFHJKMNPRTUVWXY3479'
 /** What can be carried around: found items only. Bought ones are in `owned`. */
 const bagOf = (items: unknown): ItemId[] => {
-  const list = Array.isArray(items) ? [...new Set(items.slice(0, 100))].filter((i): i is ItemId => isItem(i) && !ITEM_PRICE[i] && i !== WORK_ITEM) : []
+  const list = Array.isArray(items) ? [...new Set(items.slice(0, 100))].filter((i): i is ItemId => isItem(i) && !ITEM_PRICE[i] && i !== WORK_ITEM && i !== RUAI_PLATE) : []
   return list.length ? list : STARTER_ITEMS
 }
 const shardOf = (c: Connection) => parseInt(c.id, 10)

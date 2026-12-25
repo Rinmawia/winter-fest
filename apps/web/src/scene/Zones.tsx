@@ -19,6 +19,7 @@ import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
 import { enterPod } from '../lib/pod.ts'
 import { working } from '../lib/jobs.ts'
+import { ruaiOffers } from './Ruai.tsx'
 import { Avatar, Bike, HeldItem } from './Avatar.tsx'
 import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
@@ -944,7 +945,7 @@ export function NearLamp() {
 }
 
 const PICKUPS: { item: ItemId; at: V3 }[] = [
-  { item: 'sparkler', at: [-28, 0, 30] }, { item: 'foamHand', at: [28, 0, 30] }, { item: 'candyCane', at: [-38, 0, 66] }, { item: 'gift', at: [-47, 0, 60.5] }, { item: 'guitar', at: [24, 0, 72] },
+  { item: 'sparkler', at: [-28, 0, 27.5] }, { item: 'foamHand', at: [28, 0, 27.5] }, { item: 'candyCane', at: [-38, 0, 66] }, { item: 'gift', at: [-47, 0, 60.5] }, { item: 'guitar', at: [24, 0, 72] },
   { item: 'skateboard', at: [-10, 0, 56.5] }, { item: 'scooter', at: [7, 0, 56] }, { item: 'gelBlaster', at: [0, 0, 47] },
 ]
 export function Pickups() {
@@ -1011,6 +1012,7 @@ export function Proximity() {
           const px = Math.max(k * SIDE_SCREEN.x - half, Math.min(k * SIDE_SCREEN.x + half, x))
           offer(px, THLENG_TABLE.z1 + 0.6, 3.5, 'thleng', s.thleng.phase === 'open' && s.myThleng && !s.myThleng.gift ? 'Dawhthlak Zan: open your gift' : 'Dawhthlak Zan', open({ k: 'thleng' }), 2.2)
         }
+        if (s.ruai) ruaiOffers(offer, x, z)
         parkOffers(offer, x, z)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)

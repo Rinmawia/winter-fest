@@ -25,6 +25,8 @@ export interface Ent {
 }
 export interface Pose {
   anim: number
+  /** Sitting at a Krismas Ruai table: the plate stands on it. */
+  table?: boolean
   hold: ItemId | null
   link: 'carrier' | 'carried' | 'handL' | 'handR' | 'pillion' | null
   /** Holding a cat against the chest, for a selfie with it. */

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -8,6 +8,7 @@ import { otbPose } from './otbDance.ts'
 import { useStore } from '../lib/store.ts'
 import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
+import { RuaiPlate } from './ruaiPlate.tsx'
 import { Bake, Ball, Box, Cone, Cyl, Live, makeCanvas } from './prims.tsx'
 import { HELMET, JOINT, LIMBS, dressed } from './wardrobe.ts'
 import { useJointed } from './jointed.tsx'
@@ -25,11 +26,13 @@ const POSE_SET = new Set(POSES.map((x) => x.code))
 
 /** Where the selfie lens is, from the feet, is wherever CameraRig puts it: see selfieHold. */
 const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
+/** How high a bench is, see sitBench. */
+const SEAT_H = 0.42
 const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true, mole = false, pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; beam?: boolean }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, beam = true, mole = false, pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; /** What is on their Krismas Ruai plate. */ plate?: number; beam?: boolean }) {
   const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
@@ -41,6 +44,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
   const mag = useRef<THREE.Group>(null!)
   const trailMat = useRef<THREE.MeshBasicMaterial>(null)
   const item = useRef<THREE.Group>(null)
+  const dish = useRef<THREE.Group>(null)
   const pipe = useRef<THREE.Group>(null)
   const horn = useRef<THREE.Group>(null)
   const mobile = useRef<THREE.Group>(null)
@@ -263,6 +267,13 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
       else if (pose.hold === 'balloon') { p[1] = -2.2 + p[1] * 0.1; p[3] = -0.25 }
       else if (pose.hold === 'scooter' || pose.hold === WORK_ITEM) { p[1] = -0.42 + p[1] * 0.1; p[3] = -0.3 }
       else if (pose.hold === 'guitar' && free) { p[0] = -0.95; p[1] = -0.75; p[2] = -0.35; p[3] = 0.45 }
+      else if (pose.table) {
+        // At the table: down to the plate, up to the mouth, and a moment to chew
+        const u = (t * 0.4) % 1
+        const up = plate ? step(0.15, 0.4, u) * (1 - step(0.55, 0.8, u)) : 0
+        p[0] = -0.75; p[2] = -0.2; p[1] = -1.05 - up * 0.95; p[3] = 0.2 + up * 0.45
+        p[8] = plate ? 0.22 - up * 0.12 : 0; p[12] = 0.1
+      }
       else p[1] = -1.1 + p[1] * 0.2
     }
     let reachTo = BODY.arm
@@ -418,7 +429,12 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     if (horn.current) horn.current.visible = a === Anim.horn
-    if (item.current) item.current.visible = (!inHand || pro) && !riding && !busy && pose.hold !== 'guitar'
+    if (dish.current) {
+      dish.current.visible = !!pose.table
+      const k = sizeOf(look.tall)
+      dish.current.position.set(0, (RUAI_TABLE.h - SEAT_H) / k, (RUAI_TABLE.bench - RUAI_TABLE.w / 2 + 0.24) / k)
+    }
+    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
@@ -441,6 +457,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     <group scale={sizeOf(look.tall)} userData={WHOLE}>
       <primitive object={figure!} dispose={null} />
       {hold && RIDES[hold] && hold !== 'skates' && <group ref={wheels} visible={false}><Bake k={hold}><Vehicle item={hold} /></Bake></group>}
+      {hold === RUAI_PLATE && <group ref={dish} visible={false}><HeldItem item={hold} plate={plate} /></group>}
       <group ref={puffs} visible={false}>{puffMat.map((m, i) => <sprite key={i} material={m} visible={false} />)}</group>
       <group ref={body}>
         <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
@@ -471,7 +488,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
         )}
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
-            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} beam={beam} /></group>}
+            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} /></group>}
             {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
             {look.legend === 'lalruanga' && <group ref={horn} visible={false}><Bake k="horn"><Horn /></Bake></group>}
             {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
@@ -714,7 +731,7 @@ const SWING_MS = 420
 const SIDE = (x: number, scale = 1, back = 0): [number, number, number] => [x * scale, 0.115 * scale, 0.3 * scale + back]
 const LASER_AT: Partial<Record<ItemId, [number, number, number]>> = { gelPistol: SIDE(0.082, 0.68, -0.06), gelViper: SIDE(0.082, 0.72, -0.05), gelScatter: SIDE(0.112), gelComet: SIDE(0.152) }
 /** Origin is the grip, +y is up and +z is forward. `kit` adds a laser or a suppressor to a gun, see KIT. */
-export function HeldItem({ item, kit = 0, beam = true }: { item: ItemId; kit?: number; beam?: boolean }) {
+export function HeldItem({ item, kit = 0, plate = 0, beam = true }: { item: ItemId; kit?: number; plate?: number; beam?: boolean }) {
   const gun = isBlaster(item)
   const laser = gun && (kit & KIT.laser) !== 0
   const quiet = gun && (kit & KIT.suppressor) !== 0
@@ -722,8 +739,8 @@ export function HeldItem({ item, kit = 0, beam = true }: { item: ItemId; kit?: n
   const at = LASER_AT[item] ?? SIDE(0.082)
   return (
     <>
-      <Bake k={`${item}:${gun ? kit : 0}`}>
-        <Thing item={item} />
+      <Bake k={`${item}:${gun ? kit : item === RUAI_PLATE ? plate : 0}`}>
+        {item === RUAI_PLATE ? <RuaiPlate plate={plate} /> : <Thing item={item} />}
         {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
         {laser && <><Box s={[at[0] - 0.05, 0.035, 0.07]} at={[(at[0] + 0.05) / 2 - 0.025, at[1], at[2]]} c="#3a414d" /><Box s={[0.05, 0.05, 0.15]} at={at} c="#2b313b" /><Box s={[0.055, 0.012, 0.11]} at={[at[0], at[1] + 0.03, at[2]]} c="#59636f" /><Box s={[0.006, 0.014, 0.09]} at={[at[0] + 0.026, at[1] - 0.004, at[2]]} c="#ff3b3b" glow={1} /><Cyl s={[0.034, 0.02, 0.034]} at={[at[0], at[1], at[2] + 0.083]} rotation-x={Math.PI / 2} c="#ff2d2d" glow={1} /></>}
       </Bake>

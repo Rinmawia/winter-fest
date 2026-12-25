@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
@@ -407,6 +407,7 @@ function Simulation() {
       e.pose.anim = e.anim
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
+      e.pose.table = e.pose.hold === RUAI_PLATE && e.anim === Anim.sit && atRuaiTable(e.pos.x, e.pos.z)
       if (players[e.id]?.look.legend === 'lal') e.pose.noSmoke = zoneAt(e.pos.x, e.pos.z) === 'pit'
       if (e === me) e.pose.hidePhone = cam.photo && cam.selfie
       if (!e.obj) continue
@@ -626,7 +627,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))
   return (
     <group ref={ref}>
-      <group visible={!creature}><Avatar look={info.look} mole={mole} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine && !creature} /></group>
+      <group visible={!creature}><Avatar look={info.look} mole={mole} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} plate={info.plate} beam={!mine && !creature} /></group>
       {creature && <Creature as={creature} ent={ent} />}
       <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3 * (tiny(info.look) ? 0.6 : 1)} material={blobMat} raycast={() => null}>
         <planeGeometry />

@@ -18,6 +18,7 @@ import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { gotThleng, setThleng } from './thleng.ts'
+import { gotPlate, setRuai } from './ruai.ts'
 import { leaveSeat, rideWith, spun, won } from './fun.ts'
 import { gotMole, gotPower, gotSpell } from './magic.ts'
 import { adminHello, gotAdminAlert, gotBiz, useBiz } from './biz.ts'
@@ -176,6 +177,8 @@ function handle(m: ServerMsg) {
         contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
       setThleng(m.thleng ?? { phase: null, left: [0, 0] })
+      setRuai(m.ruai ?? null)
+      gotPlate(m.id, mine.plate ?? 0)
       for (const i of STOCK_ITEMS) haveStock(i, get().stock[i])
       if (kitOf(myLoadout()) || mine.kit) send({ t: 'kit', kit: kitOf(myLoadout()) })
       // An older server knows nothing of riders
@@ -494,6 +497,11 @@ function handle(m: ServerMsg) {
       return gotCoins(m)
     case 'festive':
       return set({ festive: m.card })
+    case 'ruai':
+      return setRuai(m.phase)
+    case 'plate':
+      if (edit()[m.id]) edit()[m.id] = { ...edit()[m.id], plate: m.plate }
+      return gotPlate(m.id, m.plate)
     case 'thleng':
       return setThleng(m.state)
     case 'myThleng':

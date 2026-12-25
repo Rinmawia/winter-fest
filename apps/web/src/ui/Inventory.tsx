@@ -1,4 +1,4 @@
-import { PRO_CAMERA, ITEMS, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
+import { PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -108,7 +108,7 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
           {!shown.length && <li className="empty">{want ? 'Nothing with that name.' : tab === 'clothes' ? 'Clothes you buy or win show up here.' : tab === 'pets' ? 'Pets from the pet shop and the carnival live here.' : 'Nothing here yet.'}</li>}
           {shown.map((t) => {
             const m = main(t)
-            const free = t.kind === 'toy' && !ITEM_PRICE[t.key as ItemId]
+            const free = t.kind === 'toy' && t.key !== RUAI_PLATE && !ITEM_PRICE[t.key as ItemId]
             return (
               <li key={t.key} className={m.on ? 'on' : undefined}>
                 <ThingIcon k={t.key} />

@@ -87,7 +87,7 @@ export function Icon({ n, size = 22 }: { n: IconName; size?: number }) {
 }
 
 /** Thingpui Dawr food: the dish from the side, with the food showing. */
-const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string }): React.ReactNode => {
+export const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string }): React.ReactNode => {
   switch (kind) {
     case 'cup': return <><path d="M5 9h11v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill={d} /><path d="M16 11h2.5a2 2 0 0 1 0 4H16" fill="none" stroke={d} strokeWidth="1.8" /><ellipse cx="10.5" cy="9.5" rx="5" ry="1.3" fill={c} /><path d="M8 6c0-1.5 1.5-1.5 1.5-3M12 6c0-1.5 1.5-1.5 1.5-3" stroke="#cfd8e0" strokeWidth="1.2" fill="none" /></>
     case 'glass': return <><path d="M7 4h10l-1 16H8z" fill={d} /><path d="M7.3 8h9.4M7.8 16h8.4" stroke="#6b4426" strokeWidth="1.4" /><ellipse cx="12" cy="4.6" rx="4.8" ry="1.2" fill={c} /></>
@@ -109,6 +109,7 @@ const I: Record<ItemId, React.ReactNode> = {
   sparkler: <><path d="M6 21L14 10" stroke="#9aa6b2" strokeWidth="2" /><path d="M15 2v12M9 8h12M11 4l8 8M19 4l-8 8" stroke="#ffe9a8" strokeWidth="1.8" /></>,
   foamHand: <><rect x="6" y="10" width="12" height="11" rx="2" fill="#ffb84d" /><rect x="12" y="2" width="4" height="11" rx="2" fill="#ffb84d" /></>,
   candyCane: <path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#e5383b" strokeWidth="4" strokeDasharray="4 2.5" />,
+  ruai: <><ellipse cx="12" cy="14" rx="10.5" ry="6" fill="#f4f2ec" /><ellipse cx="12" cy="12" rx="4.2" ry="3" fill="#fffdf6" stroke="#d8d2c4" strokeWidth=".6" /><circle cx="6.5" cy="14" r="2.2" fill="#7fae5a" /><circle cx="17.5" cy="14" r="2.2" fill="#c8862f" /><circle cx="9.5" cy="17" r="1.8" fill="#c8321e" /><circle cx="14.5" cy="17" r="1.8" fill="#6a3420" /></>,
   thleng: <><ellipse cx="12" cy="13" rx="10.5" ry="6" fill="#c9973f" /><ellipse cx="12" cy="12.2" rx="9" ry="4.8" fill="#e9c877" /><ellipse cx="12" cy="12.6" rx="6.2" ry="3" fill="#d9b05a" /></>,
   proCamera: <><path d="M2 8.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3-2h4.4L13 7h1v12H3.5A1.5 1.5 0 0 1 2 17.5z" fill="#3a4557" /><rect x="3.5" y="9" width="3" height="1.6" rx=".6" fill="#c83313" /><rect x="9" y="8.6" width="8.5" height="9" rx="1" fill="#eef2f5" /><path d="M14 8.6v9" stroke="#c83313" strokeWidth="1.2" /><rect x="17.5" y="7.4" width="4" height="11.4" rx="1" fill="#1d2330" /><rect x="21" y="8.6" width="1.4" height="9" rx=".7" fill="#6fb7ff" /></>,
   gift: <><rect x="4" y="8" width="16" height="13" rx="1.5" fill="#2fb58a" /><path d="M12 8v13M4 13h16M12 8C8 8 7 3 10 3s2 5 2 5 0-5 3-5 1 5-3 5" stroke="#ffd166" strokeWidth="2.4" fill="none" /></>,

@@ -1,4 +1,4 @@
-import { ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, SMOKES } from '@winter-fest/shared'
+import { RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, SMOKES } from '@winter-fest/shared'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
@@ -374,6 +374,7 @@ export function useHeld() {
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
   if (isPlanted(item)) return plant(item)
+  if (item === RUAI_PLATE) return eatRuai()
   // Thingpui Dawr food: one bite or sip uses it up, so not while the last one is still going down
   if (isFood(item)) {
     if (SMOKES.includes(item) && get().zone === 'pit') return toast('🚭 No smoking zone. Step out of the pit to smoke.')
@@ -397,6 +398,13 @@ export function useHeld() {
   if (item === PRO_CAMERA) return set({ phone: 'camera' })
   const USE: Partial<Record<ItemId, number>> = { cocoa: Anim.sip, popcorn: Anim.sip, cottonCandy: Anim.sip, pinwheel: Anim.sip, foamHand: Anim.cheer, plush: Anim.hug, gift: Anim.offer, thleng: Anim.offer }
   playEmote(USE[item] ?? Anim.wave, 2400)
+}
+/** One dish off your Krismas Ruai plate. Sitting at a table you eat anyway, see Avatar.tsx. */
+function eatRuai() {
+  if (performance.now() < lastBite + 1800) return
+  lastBite = performance.now()
+  if (me.anim !== Anim.sit) playEmote(Anim.sip, 1800)
+  send({ t: 'ruai', do: 'eat' })
 }
 export function follow(id: string | null) {
   set({ following: id, modal: null })

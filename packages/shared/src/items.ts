@@ -66,6 +66,8 @@ export const ITEMS = {
   apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
   // For Dawhthlak Zan, see thleng.ts
   thleng: { name: 'Thleng', use: 'Show', hint: 'Your plate for Dawhthlak Zan. Put it on the table by the stage.' },
+  // Taken at the counters of Krismas Ruai, see ruai.ts. What is on it is PlayerInfo.plate
+  ruai: { name: 'Ruai plate', use: 'Eat', hint: 'Your plate from Krismas Ruai. Go back for more as often as you like.' },
   proCamera: { name: 'Professional camera', use: 'Take photos', hint: 'A telephoto lens for your camera: zoom in up to 10x.' },
 } as const
 export type ItemId = keyof typeof ITEMS
@@ -96,6 +98,8 @@ export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLAST
 export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
+/** Everyone gets their own at the counter, so it is never given away or kept for another visit. */
+export const RUAI_PLATE = 'ruai' satisfies ItemId
 /** Whoever owns it zooms their phone camera much further, see lens.ts on the page. */
 export const PRO_CAMERA = 'proCamera' satisfies ItemId
 /** The store hands these out for nothing, once each. */

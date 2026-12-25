@@ -1,4 +1,4 @@
-import { ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, } from '@winter-fest/shared'
+import { RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
@@ -76,6 +76,10 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       for (const r of STREETS) box(r.x0, r.z0, r.x1, r.z1, '#5a606b', 0)
       for (const f of COSMOS) box(f.x0, f.z0, f.x1, f.z1, '#c86f9c')
       box(PIT.x0, PIT.z0, PIT.x1, PIT.z1, '#23604f', 2)
+      if (get().ruai) {
+        for (const t of RUAI_TABLES) box(t.x - 1.4, t.z - RUAI_TABLE.l / 2, t.x + 1.4, t.z + RUAI_TABLE.l / 2, '#f05a5a', 0.4)
+        for (const k of [-1, 1]) box(k * RUAI_COUNTER.x - 1.1, RUAI_COUNTER.z0, k * RUAI_COUNTER.x + 1.1, RUAI_COUNTER.z1, '#c65cf5', 0.4)
+      }
       box(-STAGE.x, STAGE.back, STAGE.x, STAGE.front, '#c83313')
       box(-CATWALK.x, STAGE.front, CATWALK.x, RAMP.z1, '#c83313', 0.6)
       box(PHOTO.x0, PHOTO.z0, PHOTO.x1, PHOTO.z1, '#2f7a66')
