@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction, festiveOn, isFood, SIDE_SCREEN, THLENG_SPARE, setThlengTables, thlengGift, thlengPhase } from '../src/index.ts'
+import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, nameOf, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction, festiveOn, isFood, SIDE_SCREEN, THLENG_SPARE, setThlengTables, thlengGift, thlengPhase } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -369,6 +369,10 @@ test('Dawhthlak Zan: plates on the 24th, gifts on the 25th, in India', () => {
   assert.equal(at('2026-12-25T23:59:59+05:30'), 'open')
   assert.equal(at('2026-12-26T00:00:00+05:30'), null)
   assert.equal(at('2026-11-24T12:00:00+05:30'), null)
+})
+test('the professional camera is 500 coins in the store', () => {
+  assert.equal(priceOf('proCamera'), 500)
+  assert.equal(nameOf('proCamera'), 'Professional camera')
 })
 test('a plate holds coins or something new from the store', () => {
   let things = 0

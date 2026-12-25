@@ -2,7 +2,7 @@
  * The public pages Razorpay reviews, as plain HTML so they read without JavaScript.
  * Prices and business details come from packages/shared, so they always match the game.
  */
-import { THLENG, nightHours, FESTIVE_COINS, FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, VISIT_KEEP_DAYS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
+import { THLENG, PRO_CAMERA, nightHours, FESTIVE_COINS, FLOOR, JOBS, AD_TIERS, DECOR, STALL_FEE_MAX, RN_FEE_MAX, RN_FEE_MIN, STALL_FEE_MIN, BLASTERS, BUSINESS as B, COIN_PACKS, COIN_PAISE, ITEMS, ITEM_PRICE, type ItemId, PETS, PET_IDS, type PetKind, REWARDS, SLOTS, SNAP_TTL_MS, VISIT_KEEP_DAYS, DM_KEEP, SPIN_MS, SUPER_TIERS, UPI, WAR, paiseFor, piecesOf, rupees } from '@winter-fest/shared'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 const mail = B.email.includes('@') ? `<a href="mailto:${esc(B.email)}">${esc(B.email)}</a>` : esc(B.email)
@@ -27,7 +27,7 @@ ${SUPER_TIERS.map((t) => `<tr><td>${t.label}: ${esc(t.blurb.toLowerCase())}</td>
 
 const row = (name: string, coins: number) => `<tr><td>${esc(name)}</td><td>${coins} coins</td><td>${rupees(paiseFor(coins))}</td></tr>`
 const items = `<table><thead><tr><th>Item</th><th>Cost</th><th>In rupees</th></tr></thead><tbody>
-${(Object.entries(ITEM_PRICE) as [ItemId, number][]).map(([i, c]) => row(`${ITEMS[i].name} (${BLASTERS[i] ? 'gel blaster' : i === THLENG ? 'plate' : 'ride'})`, c)).join('\n')}
+${(Object.entries(ITEM_PRICE) as [ItemId, number][]).map(([i, c]) => row(`${ITEMS[i].name} (${BLASTERS[i] ? 'gel blaster' : i === THLENG ? 'plate' : i === PRO_CAMERA ? 'telephoto lens for the camera' : 'ride'})`, c)).join('\n')}
 ${PET_IDS.filter((p) => (PETS[p] as PetKind).price).map((p) => row(`${PETS[p].name} (pet)`, (PETS[p] as PetKind).price!)).join('\n')}
 ${SLOTS.flatMap((s) => Object.values(piecesOf(s))).filter((p) => p.price).map((p) => row(p.name, p.price!)).join('\n')}
 ${row(`Market stall for a business, once (returned if not approved): ${STALL_FEE_MIN.toLocaleString('en-IN')} far from the entrance up to`, STALL_FEE_MAX)}

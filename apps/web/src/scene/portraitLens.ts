@@ -243,7 +243,7 @@ function ask(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamera, x
     for (const e of ents.values()) {
       face(e, v, 1.2).applyMatrix4(camera.matrixWorldInverse)
       const d = -v.z
-      if (d < 0.4 || d > 14) continue
+      if (d < 0.4 || d > 14 * Math.max(1, cam.lens)) continue
       v.applyMatrix4(camera.projectionMatrix)
       const px = (v.x + 1) / 2
       const py = (v.y + 1) / 2

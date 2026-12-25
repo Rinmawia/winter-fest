@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -232,6 +232,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     const light = (pose.phone & PhoneBit.light) !== 0
     // The flash alone never pushes out what is in your hand: it only shows when the hand is empty or waving
     const inHand = ph !== PhoneBit.away || (light && (!pose.hold || a === Anim.wave))
+    // The professional camera is what they take the picture with. The flash is still the phone's
+    const pro = pose.hold === PRO_CAMERA && ph === PhoneBit.shoot && !light
     const free = a === Anim.idle || a === Anim.walk || a === Anim.run || a === Anim.sit || a === Anim.jump || a === Anim.seat
     const busy = a === Anim.pullup || a === Anim.lift || a === Anim.pushup || a === Anim.swing || a === Anim.slide
     if (inHand && !busy) {
@@ -416,10 +418,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, beam = true,
     face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     if (horn.current) horn.current.visible = a === Anim.horn
-    if (item.current) item.current.visible = !inHand && !riding && !busy && pose.hold !== 'guitar'
+    if (item.current) item.current.visible = (!inHand || pro) && !riding && !busy && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
-    if (mobile.current) mobile.current.visible = inHand && !pose.hidePhone
+    if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
     if (wheels.current) wheels.current.visible = riding
     // The V shows on a plain selfie and the Korean V; the finger heart has its own little heart
     peace.current.visible = ph === PhoneBit.selfie ? !POSE_SET.has(a) || a === Anim.kpeace : a === Anim.kpeace
@@ -792,6 +794,12 @@ function Thing({ item }: { item: ItemId }) {
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
+    case 'proCamera': return <group position={[0.07, 0.05, 0.02]}>
+      <Box s={[0.21, 0.13, 0.08]} c="#1d2330" /><Box s={[0.08, 0.05, 0.08]} at={[0, 0.08, 0]} c="#1d2330" /><Box s={[0.05, 0.14, 0.05]} at={[-0.085, -0.005, 0.045]} c="#0f141c" />
+      <Cyl s={[0.02, 0.015, 0.02]} at={[-0.08, 0.072, 0.02]} c="#c83313" /><Box s={[0.13, 0.085, 0.01]} at={[0, -0.005, -0.042]} c="#2f5a7a" glow={0.3} />
+      {[[0.1, 0.06, 0.06, '#0f141c'], [0.105, 0.16, 0.17, '#eef2f5'], [0.115, 0.015, 0.25, '#c83313'], [0.12, 0.13, 0.32, '#eef2f5'], [0.135, 0.07, 0.41, '#0f141c']].map(([d, l, z, c]) => <Cyl key={z} s={[d as number, l as number, d as number]} at={[0.01, 0, z as number]} rotation-x={Math.PI / 2} c={c as string} />)}
+      <Cyl s={[0.115, 0.005, 0.115]} at={[0.01, 0, 0.446]} rotation-x={Math.PI / 2} c="#6fb7ff" glow={0.4} />
+    </group>
     case 'gelBlaster': return <Blaster c="#2f6fed" trim="#ffb84d" tank="#5ff0b0" />
     case 'gelPistol': return <group scale={0.68} position-z={-0.06}><Blaster c="#c8742a" trim="#ffd166" tank="#ff9f43" /></group>
     case 'gelViper': return <group scale={0.72} position-z={-0.05}><Blaster c="#1d2330" trim="#ff5d5d" tank="#ffb3b3"><Box s={[0.07, 0.06, 0.1]} at={[0, 0.27, 0.12]} c="#2a2f3a" /><Box s={[0.05, 0.03, 0.02]} at={[0, 0.27, 0.18]} c="#ff3b3b" glow={1} /></Blaster></group>

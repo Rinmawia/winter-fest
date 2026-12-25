@@ -42,7 +42,7 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears', 'hands'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
 const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
-const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round' }
+const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands' }
 const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
@@ -109,7 +109,7 @@ export function Store({ first }: { first: StoreTab }) {
               <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small></div><Buy k={i} /></li>
             ))}
           </ul>
-          <p className="hint">Rides stay yours for good. Fireworks, fountain crackers and bombs go once each, so buy as many as you like.</p>
+          <p className="hint">Rides and the camera stay yours for good. Fireworks, fountain crackers and bombs go once each, so buy as many as you like.</p>
         </>
       ) : GROUPS.map((g) => (
         <section key={g.name} className="rack"><h3>{g.name}</h3>

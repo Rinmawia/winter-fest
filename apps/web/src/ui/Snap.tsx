@@ -1,4 +1,4 @@
-import { CAPTION_MAX, POSES, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
+import { CAPTION_MAX, ITEM_PRICE, POSES, PRO_CAMERA, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { askKiss, strikePose, toggleLight } from '../lib/actions.ts'
@@ -9,7 +9,8 @@ import { send } from '../lib/net.ts'
 import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
 import { autoFocus, portrait } from '../lib/portrait.ts'
 import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
-import { LENS_RANGE, cam, capture, me } from '../lib/runtime.ts'
+import { LENS, longest, setLens } from '../lib/lens.ts'
+import { cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, newSnap, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
@@ -337,6 +338,9 @@ export function Snaps() {
 
 /** What a phone's main camera is called at 1x. */
 const WIDE_MM = 26
+/** One tap each, with the telephoto lens. */
+const STOPS = [1, 2, 5, LENS.tele]
+const stepAt = (k: number) => (k < 2 ? 0.2 : k < 5 ? 0.5 : 1)
 
 export function Camera() {
   const [shot, setShot] = useState<{ full: HTMLCanvasElement; img: string } | null>(null)
@@ -352,11 +356,12 @@ export function Camera() {
     cam.photo = true
     cam.lens = 1
     cam.pitch = 0
-    // Opens as a selfie with whatever you were looking at behind you
-    cam.yaw += Math.PI
+    // Opens as a selfie with whatever you were looking at behind you. A professional camera points ahead
+    const ahead = get().hold === PRO_CAMERA
+    if (!ahead) cam.yaw += Math.PI
     me.ry = cam.yaw + Math.PI
-    cam.selfie = true
-    set({ selfie: true })
+    cam.selfie = !ahead
+    set({ selfie: !ahead })
     return () => {
       if (cam.selfie) cam.yaw += Math.PI
       cam.photo = cam.selfie = false
@@ -385,12 +390,21 @@ export function Camera() {
     autoFocus()
     setRing(null)
   }
-  const [lens, setLens] = useState(1)
+  const [lens, setLabel] = useState(1)
+  const pro = useStore((s) => s.owned.includes(PRO_CAMERA))
+  const end = pro && !selfie ? LENS.tele : LENS.max
+  // Nothing stays zoomed further than it can go: back to a selfie, or the camera was given away
+  useEffect(() => { if (cam.lens > longest()) setLabel(setLens(1)) }, [end])
   const [mm, setMm] = useState(WIDE_MM)
-  const zoomTo = (k: number) => { cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], Math.round(k * 10) / 10)); setLens(cam.lens) }
+  const zoomTo = (k: number) => setLabel(setLens(Math.round(k * 10) / 10))
+  const further = () => {
+    if (lens < end) return zoomTo(lens + stepAt(lens))
+    toast(`The professional camera zooms to ${LENS.tele}x. It is in the Store for ${ITEM_PRICE[PRO_CAMERA]} coins.`)
+  }
+  const stop = STOPS.findLast((k) => lens >= k) ?? 1
   // The wheel and a pinch zoom the world's camera too; keep the label in step with them
   useEffect(() => {
-    const t = setInterval(() => { setLens(cam.lens); setMm(Math.round(WIDE_MM * cam.focal)) }, 200)
+    const t = setInterval(() => { setLabel(cam.lens); setMm(Math.round(WIDE_MM * cam.focal)) }, 200)
     const el = glass.current
     const wheel = (e: WheelEvent) => { e.preventDefault(); zoomTo(cam.lens * Math.exp(-e.deltaY * 0.001)) }
     el?.addEventListener('wheel', wheel, { passive: false })
@@ -488,9 +502,12 @@ export function Camera() {
             </label>
           )}
           <div className="cam-zoom" role="group" aria-label="Zoom">
-            <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS_RANGE[0]} onClick={() => zoomTo(lens - 0.2)}>−</button>
-            <span>{lens.toFixed(1)}x<small>{mm} mm</small></span>
-            <button className="cam-btn" aria-label="Zoom in" disabled={lens >= LENS_RANGE[1]} onClick={() => zoomTo(lens + 0.2)}>+</button>
+            <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS.min} onClick={() => zoomTo(lens - stepAt(lens - 0.05))}>−</button>
+            {end > LENS.max ? STOPS.map((k) => k === stop
+              ? <button key={k} className="stop on" aria-pressed="true" aria-label={`Zoom ${k}x`} onClick={() => zoomTo(k)}>{lens.toFixed(1)}x<small>{mm} mm</small></button>
+              : <button key={k} className="stop" aria-pressed="false" aria-label={`Zoom ${k}x`} onClick={() => zoomTo(k)}>{k}</button>)
+              : <span>{lens.toFixed(1)}x<small>{mm} mm</small></span>}
+            <button className="cam-btn" aria-label="Zoom in" disabled={lens >= end && (pro || selfie)} onClick={further}>+</button>
           </div>
           <div className="cam-row">
             <button className="cam-btn" aria-label="Open snaps" style={chat ? { visibility: 'hidden' } : undefined} onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>

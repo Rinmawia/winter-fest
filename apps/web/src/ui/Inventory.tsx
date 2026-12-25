@@ -1,4 +1,4 @@
-import { ITEMS, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
+import { PRO_CAMERA, ITEMS, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -79,6 +79,8 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
 
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
+    // Opens the camera in place of this screen
+    if (id === PRO_CAMERA) return useHeld()
     if (!isBlaster(id) && id !== 'gift') {
       if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()
     }

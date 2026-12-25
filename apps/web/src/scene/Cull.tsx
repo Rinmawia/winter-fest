@@ -1,10 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { cam } from '../lib/runtime.ts'
 
 /** Meshes too small or too far to matter wait on this layer. The stage cam and photos see it, your own view does not. */
 export const FAR_LAYER = 1
-/** Radius over distance under which a thing is only a few pixels on screen. */
+/** Radius over distance under which a thing is only a few pixels on screen, without zoom. */
 const TINY = 0.02
 /** Nothing closer than this ever goes. */
 const NEAR = 22
@@ -24,10 +25,11 @@ export function Cull({ fog }: { fog: number }) {
     const now = performance.now()
     if (now - last.current < EVERY_MS) return
     last.current = now
+    const tiny = TINY / (cam.photo ? Math.max(1, cam.focal) : 1)
     const far = (d: number, r: number, foggy: boolean, away: boolean) => {
       // Coming back takes getting a little closer than leaving did, so nothing flickers at the edge
       const slack = away ? 0.92 : 1
-      return d > NEAR * slack && (r < (d * TINY) / slack || (foggy && d > fog * slack))
+      return d > NEAR * slack && (r < (d * tiny) / slack || (foggy && d > fog * slack))
     }
     const visit = (o: THREE.Object3D, whole?: boolean) => {
       if (!o.visible) return

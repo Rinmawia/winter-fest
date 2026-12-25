@@ -666,7 +666,10 @@ function pickNear(camera: THREE.Camera) {
   const { avatars, full } = GFX[s.quality]
   const was = new Set(s.near)
   camera.getWorldDirection(view)
-  const zoomed = s.scope || (drone.on && drone.lens > 1.5)
+  const tele = cam.photo && !cam.selfie && cam.lens > 2
+  const zoomed = s.scope || tele || (drone.on && drone.lens > 1.5)
+  // With a long lens only the people in the picture count
+  const [cone, aside] = tele ? [0.97, 25] : zoomed ? [0.9, 5] : [0.3, 2]
   const must = new Set([...(cam.booth ? s.pod?.members ?? [] : []), s.following, drone.target?.kind === 'player' ? drone.target.id : null, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...Object.keys(s.spelled), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
   const list: [string, number][] = []
   for (const e of ents.values()) {
@@ -676,7 +679,7 @@ function pickNear(camera: THREE.Camera) {
     const d = Math.hypot(dx, dz)
     if (must.has(e.id)) list.push([e.id, -1])
     // Through the scope, far people fill the screen
-    else if (d < full || (zoomed && d < full * 2)) list.push([e.id, d * (dx * view.x + dz * view.z < d * (zoomed ? 0.9 : 0.3) && d > 4 ? (zoomed ? 5 : 2) : 1) * (was.has(e.id) ? 0.8 : 1)])
+    else if (d < full || (zoomed && d < full * 2)) list.push([e.id, d * (dx * view.x + dz * view.z < d * cone && d > 4 ? aside : 1) * (was.has(e.id) ? 0.8 : 1)])
   }
   list.sort((a, b) => a[1] - b[1])
   let fresh = 4

@@ -6,7 +6,8 @@ import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, se
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, zoomDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { portrait } from './portrait.ts'
-import { LENS_RANGE, cam, input } from './runtime.ts'
+import { setLens } from './lens.ts'
+import { cam, input } from './runtime.ts'
 import { get, set, toggleMouseLook, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
 
@@ -21,9 +22,9 @@ export const focusChat = () => {
 }
 
 export function turn(dx: number, dy: number) {
-  // The picture moves as fast under the finger through the scope as without it
+  // The picture moves as fast under the finger through the scope or a long lens as without it
   // The drone turns slowly, like a film camera
-  const k = drone.on ? Math.max(1, drone.lens) / FILM.turn : scoped() ? cam.zoom : 1
+  const k = drone.on ? Math.max(1, drone.lens) / FILM.turn : scoped() ? cam.zoom : cam.photo && !cam.selfie ? Math.max(1, cam.lens) : 1
   dx /= k
   dy /= k
   if (drone.on && drone.target) return steer(dx, dy)
@@ -47,8 +48,7 @@ export function glideLook(dt: number) {
 const swing = (dx: number, dy: number) => { pending.x += dx; pending.y += dy }
 export const zoom = (f: number) => {
   if (drone.on) return zoomDrone(f)
-  // The phone camera zooms a little, in and out
-  if (cam.photo) cam.lens = Math.max(LENS_RANGE[0], Math.min(LENS_RANGE[1], cam.lens / f))
+  if (cam.photo) setLens(cam.lens / f)
   else if (scoped()) cam.zoom = Math.max(1.5, Math.min(gunNow()?.scope ?? 2, cam.zoom / f))
   else cam.dist = Math.max(2, Math.min(16, cam.dist * f))
 }

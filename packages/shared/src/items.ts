@@ -66,6 +66,7 @@ export const ITEMS = {
   apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
   // For Dawhthlak Zan, see thleng.ts
   thleng: { name: 'Thleng', use: 'Show', hint: 'Your plate for Dawhthlak Zan. Put it on the table by the stage.' },
+  proCamera: { name: 'Professional camera', use: 'Take photos', hint: 'A telephoto lens for your camera: zoom in up to 10x.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -92,9 +93,11 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
+/** Whoever owns it zooms their phone camera much further, see lens.ts on the page. */
+export const PRO_CAMERA = 'proCamera' satisfies ItemId
 /** The store hands these out for nothing, once each. */
 export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'sparkler', 'foamHand']
 /** What the carnival games and the wheel can give, besides pets. */

@@ -110,6 +110,7 @@ const I: Record<ItemId, React.ReactNode> = {
   foamHand: <><rect x="6" y="10" width="12" height="11" rx="2" fill="#ffb84d" /><rect x="12" y="2" width="4" height="11" rx="2" fill="#ffb84d" /></>,
   candyCane: <path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#e5383b" strokeWidth="4" strokeDasharray="4 2.5" />,
   thleng: <><ellipse cx="12" cy="13" rx="10.5" ry="6" fill="#c9973f" /><ellipse cx="12" cy="12.2" rx="9" ry="4.8" fill="#e9c877" /><ellipse cx="12" cy="12.6" rx="6.2" ry="3" fill="#d9b05a" /></>,
+  proCamera: <><path d="M2 8.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3-2h4.4L13 7h1v12H3.5A1.5 1.5 0 0 1 2 17.5z" fill="#3a4557" /><rect x="3.5" y="9" width="3" height="1.6" rx=".6" fill="#c83313" /><rect x="9" y="8.6" width="8.5" height="9" rx="1" fill="#eef2f5" /><path d="M14 8.6v9" stroke="#c83313" strokeWidth="1.2" /><rect x="17.5" y="7.4" width="4" height="11.4" rx="1" fill="#1d2330" /><rect x="21" y="8.6" width="1.4" height="9" rx=".7" fill="#6fb7ff" /></>,
   gift: <><rect x="4" y="8" width="16" height="13" rx="1.5" fill="#2fb58a" /><path d="M12 8v13M4 13h16M12 8C8 8 7 3 10 3s2 5 2 5 0-5 3-5 1 5-3 5" stroke="#ffd166" strokeWidth="2.4" fill="none" /></>,
   guitar: <><circle cx="9" cy="16" r="5.5" fill="#e5383b" /><path d="M11 14L20 4" stroke="#b97a4e" strokeWidth="3" /><circle cx="9" cy="16" r="1.6" fill="#0f1d2b" /></>,
   gelBlaster: <><path d="M3 9h13v5h-5l-1 6H6l1-6H3z" fill="#2f6fed" /><rect x="15" y="10" width="7" height="2.6" fill="#ffb84d" /><circle cx="9" cy="6.5" r="3.2" fill="#5ff0b0" /></>,

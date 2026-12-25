@@ -107,8 +107,6 @@ export const detail = { share: 1 }
 /** Where the stage cam goes while an announcement about a place is up, and until when (server time). */
 export const camFocus: { spot: CamSpot | null; until: number } = { spot: null, until: 0 }
 export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4, booth: false, lens: 1, /** Focal length of the phone camera now, as a multiple of what it is at 1x. */ focal: 1 }
-/** How far the phone camera zooms, out and in. */
-export const LENS_RANGE = [0.8, 2] as const
 /**
  * Where your own phone is held in a selfie, from the feet: along the nose, towards the right hand,
  * and up. CameraRig moves it to fit whoever is in the picture with you; the arm reaches for it, unless
