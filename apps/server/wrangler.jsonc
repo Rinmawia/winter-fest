@@ -11,10 +11,13 @@
   // "immediate": the game server changes with the page. By default Cloudflare keeps a busy one on its old code for
   // another 5 minutes, and the new page cannot talk to it. Everybody playing reconnects once, either way.
   "durable_objects": {
-    "bindings": [{ "name": "Festival", "class_name": "Festival" }, { "name": "Shard", "class_name": "Shard" }],
+    "bindings": [{ "name": "Festival", "class_name": "Festival" }, { "name": "Shard", "class_name": "Shard" }, { "name": "Studio", "class_name": "Studio" }],
     "code_update_strategy": { "mode": "immediate" }
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Festival"] }, { "tag": "v2", "new_sqlite_classes": ["Shard"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Festival"] }, { "tag": "v2", "new_sqlite_classes": ["Shard"] }, { "tag": "v3", "new_sqlite_classes": ["Studio"] }],
+  // Films the day's best moments at night: studio.ts. 10 hours a month come with Workers Paid, 10 minutes a day with Free.
+  "browser": { "binding": "BROWSER" },
+  "compatibility_flags": ["nodejs_compat"],
   // Room for SHARD_COUNT x SHARD_SIZE players. Shards start up as people come in, so spare ones cost nothing.
   "vars": { "SHARD_COUNT": "10", "SHARD_SIZE": "100", "SHARD_REGION": "apac" },
   "observability": { "enabled": true }

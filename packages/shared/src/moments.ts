@@ -26,7 +26,7 @@ export type MomentKind = 'dance' | 'pair' | 'ride' | 'war' | 'magic' | 'pose' | 
 export const MOMENT_NAMES: Record<MomentKind, string> = {
   dance: 'Dancing', pair: 'Two together', ride: 'On a ride', war: 'Gel Blaster War', magic: 'Powers and fireworks', pose: 'Posing', group: 'A group together', walk: 'Walking around', calm: 'Taking it in',
 }
-export interface MomentInfo { id: number; ts: number; ms: number; area: keyof typeof AREAS; kind: MomentKind; /** Whom it is about, and who is with them (ids in this moment only). */ who: string; with: string[]; people: number }
+export interface MomentInfo { id: number; ts: number; ms: number; area: keyof typeof AREAS; kind: MomentKind; /** Whom it is about, and who is with them (ids in this moment only). */ who: string; with: string[]; people: number; /** How good it looked to the server. Missing from the first ones. */ score?: number }
 /** What the fest looked like then, as far as it changes by the hour. */
 export type MomentWorld = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'supers' | 'stream' | 'stage' | 'otbPaused' | 'noVehicles' | 'floor' | 'thleng' | 'ruai' | 'war' | 'music' | 'shows'>
 export interface MomentData {

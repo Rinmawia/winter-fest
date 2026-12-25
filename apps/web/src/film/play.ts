@@ -9,11 +9,10 @@ import { portrait } from '../lib/portrait.ts'
 import { setRuai } from '../lib/ruai.ts'
 import { get, set } from '../lib/store.ts'
 import { setThleng } from '../lib/thleng.ts'
-import { film, type Still } from './encode.ts'
+import { FPS, film, type Still } from './encode.ts'
 import { breathe, setDate, step } from './clock.ts'
 import { type Shot, type Style, planOf } from './shots.ts'
 
-const FPS = 30
 const FRAME = 1000 / FPS
 /** Before the first picture everybody has to be built and the lamps lit. Big steps, as nobody sees them. */
 const WARM = { steps: 26, ms: 250 }
@@ -57,7 +56,7 @@ function clearest(shots: Shot[], begin: number, len: number): Shot | undefined {
   return best
 }
 
-export interface Made { style: Style; video: File; still: File }
+export interface Made { style: Style; secs: number; soft: boolean; video: File; still: File }
 /** `tell` hears how far it is, 0 to 1. Throws when it cannot be filmed; null when `stop` said so. */
 export async function make(m: MomentFilm, name: string, want: Style | undefined, tell: (done: number) => void, stop: () => boolean): Promise<Made | null> {
   const plan = planOf(m, want)
@@ -112,7 +111,7 @@ export async function make(m: MomentFilm, name: string, want: Style | undefined,
   const go = async () => { hear(); await next(FRAME); t += FRAME / 1000 }
   while (t < plan.from) await go()
   const canvas = document.querySelector<HTMLCanvasElement>('.world canvas')
-  if (!canvas) throw new Error('The view is not there.')
+  if (!canvas) throw new Error('This browser cannot draw the fest: it has no WebGL.')
   const cut = await film(canvas, FPS)
   const total = Math.round(plan.secs * FPS)
   for (let i = 0; i < total; i++) {
@@ -141,5 +140,5 @@ export async function make(m: MomentFilm, name: string, want: Style | undefined,
   tell(1)
   portrait.on = cam.photo = false
   filming.camera = null
-  return { style: plan.style, video, still: await still!(`${name}_${plan.style}.jpg`) }
+  return { style: plan.style, secs: plan.secs, soft: cut.soft === true, video, still: await still!(`${name}_${plan.style}.jpg`) }
 }

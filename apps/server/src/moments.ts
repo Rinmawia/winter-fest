@@ -116,7 +116,7 @@ export class Moments {
     this.take = {
       at: now, until: now + MOMENTS.ms, ids, ns: new Set(people.map((p) => p.n)),
       data: {
-        info: { id: 0, ts: now, ms: MOMENTS.ms, area: b.area, kind: b.kind, who: b.who.id, with: b.with.filter((id) => ids.has(id)).slice(0, 12), people: people.length },
+        info: { id: 0, ts: now, ms: MOMENTS.ms, area: b.area, kind: b.kind, who: b.who.id, with: b.with.filter((id) => ids.has(id)).slice(0, 12), people: people.length, score: Math.round(b.score * 10) / 10 },
         // Without what would find them again, and what they wrote about themselves
         players: people.map((p) => toEntry({ ...p, tag: '', status: '' })),
         links: this.h.links.filter((l) => ids.has(l.leader) && ids.has(l.follower)),

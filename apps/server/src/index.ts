@@ -24,12 +24,18 @@ import { Crews } from './crews.ts'
 import { Dms } from './dms.ts'
 import { Visits } from './visits.ts'
 import { Moments } from './moments.ts'
+import { type Studio, studioOf } from './studio.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
 export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, TelegramEnv {
   Festival: DurableObjectNamespace<Festival>
   Shard: DurableObjectNamespace<Shard>
+  Studio: DurableObjectNamespace<Studio>
+  /** Cloudflare's own Chromium, for the nightly reel. */
+  BROWSER?: Fetcher
+  /** Where that browser finds the page. Only tests set it. */
+  SITE?: string
   /** How many shards there are and how many players each one takes. Set in wrangler.jsonc. */
   SHARD_COUNT?: string
   SHARD_SIZE?: string
@@ -272,6 +278,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     Moments.tables(sql)
     this.visits.start()
     this.moments.start()
+    // Sets its clock for the nightly reel, the first time
+    this.ctx.waitUntil(studioOf(this.env).wake().catch((e) => console.error('studio', e)))
     this.ctx.waitUntil(this.tagPeople())
     this.jobs.zone = this.kv('noVehicles') === 'true'
     this.jobs.start()
@@ -1734,6 +1742,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       thleng: this.thleng, ruai: this.ruai, war: this.war, music: this.musicState(), shows: this.shows,
     }
   }
+  /** For the studio, which asks for them itself. */
+  momentList() { return this.moments.list() }
+  async momentFilm(id: number) { return JSON.stringify(await this.moments.film(id)) }
+  momentDrop(id: number) { this.moments.drop(id) }
   momentFest() {
     return { stalls: this.stalls(), stallOwners: this.stallOwners(), biz: this.biz.welcome('', null) }
   }
@@ -2697,6 +2709,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const visits = url.searchParams.get('visits')
       if (visits === 'log') return Response.json(this.visits.log(url.searchParams.get('q')?.trim() ?? '', Number(url.searchParams.get('before')) || 0))
       if (visits !== null) return Response.json(this.visits.report(VISIT_RANGES.find((d) => d === Number(visits)) ?? 7))
+      if (url.searchParams.has('studioKey')) return Response.json({ key: await studioOf(this.env).mint() })
       if (url.searchParams.has('moments')) return Response.json(this.moments.list())
       const moment = url.searchParams.get('moment')
       if (moment !== null) {
@@ -2977,6 +2990,7 @@ async function join(request: Request, env: Env): Promise<Response> {
 }
 
 export { Shard } from './shard.ts'
+export { Studio } from './studio.ts'
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
@@ -2984,6 +2998,7 @@ export default {
       const room = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub
       return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))
     }
+    if (pathname.startsWith('/api/studio/')) return studioOf(env).fetch(request)
     if (pathname === '/api/open') return pageOpened(request, env)
     if (pathname === '/api/still') return still(new URL(request.url))
     if (pathname === '/api/sponsor') return sponsorLogo(new URL(request.url), env)

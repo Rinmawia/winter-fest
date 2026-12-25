@@ -1,0 +1,168 @@
+import { AREAS, type Filmed, MOMENTS, MOMENT_NAMES, type MomentInfo, REEL, type StudioState, bestOf, dayOf, reelSecs } from '@winter-fest/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FilmNews } from '../film/FilmPage.tsx'
+import { saveFile } from '../lib/save.ts'
+import { type Call, nameOf, studioState, tell, theKey } from '../lib/studio.ts'
+import { Sure, useTask } from './bits.tsx'
+
+const SHOW = ['All', 'Reels', 'Videos', 'Photos'] as const
+const at = (ts: number) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(ts)
+const dayName = (day: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${day}T00:00Z`))
+const titleOf = (f: Filmed) => (f.kind === 'reel' ? `Reel${f.day ? ` of ${dayName(f.day)}` : ''}` : f.moment ? MOMENT_NAMES[f.moment.kind] : 'Clip')
+const underOf = (f: Filmed) => (f.kind === 'reel' ? `${f.secs} s, ${f.clips} clips` : f.moment ? `${AREAS[f.moment.area]}, ${at(f.ts)}` : at(f.ts))
+/** A computer films faster than the server's browser does. A phone gets hot, or runs out of memory. */
+const strong = () => matchMedia('(pointer: fine)').matches && innerWidth > 800
+/** How many tiles there are at first, and more with each press. */
+const MORE = 48
+
+interface Tile { f: Filmed; photo: boolean }
+
+/** Videos and photos of the fest that make themselves, and reels out of them. */
+export function Moments({ call, act }: { call: Call; act: (body: object, done?: string) => void }) {
+  const [s, setS] = useState<StudioState | null>(null)
+  const [error, setError] = useState('')
+  const [show, setShow] = useState<(typeof SHOW)[number]>('All')
+  const [most, setMost] = useState(MORE)
+  const [open, setOpen] = useState<Tile | null>(null)
+  /** Moments picked for a reel, in its order. */
+  const [picks, setPicks] = useState<number[] | null>(null)
+  /** What is being filmed in this window. */
+  const [here, setHere] = useState<{ src: string; part: number; note: string } | null>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const { busy, run, note, setError: fail } = useTask()
+
+  const load = useCallback(async () => {
+    try { setS(await studioState(call)); setError('') } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+  }, [call])
+  useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load() }, 6000); return () => clearInterval(t) }, [load])
+  useEffect(() => {
+    const hear = (e: MessageEvent<FilmNews>) => {
+      if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || !e.data?.film) return
+      const { part, note, end, error } = e.data
+      if (!end) return setHere((h) => h && { ...h, part, note })
+      setHere(null)
+      if (error) fail(error)
+      void load()
+    }
+    addEventListener('message', hear)
+    return () => removeEventListener('message', hear)
+  }, [load, fail])
+  if (!s) return <p>{error || 'Loading…'}</p>
+
+  const clipOf = new Map(s.filmed.flatMap((f) => (f.kind === 'clip' && f.moment ? [[f.moment.id, f] as const] : [])))
+  const raw = s.moments.filter((m) => !clipOf.has(m.id))
+  const working = s.job?.state === 'running' ? s.job : null
+  const film = (ids: number[], reel: boolean) => void run(async () => {
+    const missing = ids.some((id) => !clipOf.has(id))
+    if (missing && !strong()) {
+      await tell('job', { ids, reel }, call)
+      await load()
+      setPicks(null)
+      return 'The server is on it. You can close this and come back.'
+    }
+    // Asks for a new key first if this one ran out
+    await studioState(call)
+    setHere({ src: `/?film=1#${new URLSearchParams({ k: theKey(), ids: ids.join(), level: 'ultra', dpr: '3', ...(reel && { reel: '1' }) })}`, part: 0, note: 'Starting' })
+    setPicks(null)
+  })
+  const save = (t: Tile) => void run(async () => {
+    const r = await fetch(t.photo ? t.f.still : t.f.video)
+    if (!r.ok) throw new Error('That file is gone.')
+    const name = t.f.kind === 'reel' ? `reel_${t.f.day ?? dayOf(t.f.ts)}_${t.f.id}` : t.f.moment ? `${nameOf(t.f.moment)}_${t.f.style}` : `clip_${t.f.id}`
+    await saveFile(new File([await r.blob()], `${name}.${t.photo ? 'jpg' : 'mp4'}`, { type: t.photo ? 'image/jpeg' : 'video/mp4' }))
+  })
+  const post = (what: string, body: object, done?: string) => void run(async () => { await tell(what, body, call); await load(); return done })
+  const pick = (id: number) => setPicks((p) => p && (p.includes(id) ? p.filter((x) => x !== id) : p.length < REEL.most ? [...p, id] : p))
+
+  const tiles: Tile[] = s.filmed.flatMap((f): Tile[] => {
+    const video = { f, photo: false }
+    const photo = { f, photo: true }
+    if (picks) return f.moment ? [video] : []
+    if (f.kind === 'reel') return show === 'All' || show === 'Reels' ? [video] : []
+    // The photo is also the video's cover, so All has it once
+    return show === 'All' || show === 'Videos' ? [video] : show === 'Photos' ? [photo] : []
+  })
+  const i = open ? tiles.findIndex((t) => t.f.id === open.f.id) : -1
+
+  const status = (here || working) && (
+    <div className="mo-job" role="status">
+      <p>{here ? `${here.note}. Keep this open.` : `${working!.note}. The server does this, so you can close this window.`}</p>
+      <progress max={1} value={here ? here.part : working!.part} />
+      <button className="btn" onClick={() => { if (here) setHere(null); else post('stop', {}) }}>Stop</button>
+    </div>
+  )
+  const stage = here && <div className="mo-frame"><iframe ref={frame} src={here.src} title="The film while it is made" tabIndex={-1} /></div>
+
+  if (open && !here) return (
+    <section className="card mo-open">
+      <div className="row"><button className="btn" onClick={() => setOpen(null)}>Back</button><p>{titleOf(open.f)}<small>{underOf(open.f)}</small></p></div>
+      {open.photo ? <img key={open.f.still} src={open.f.still} alt={titleOf(open.f)} data-hold /> : <video key={open.f.video} src={open.f.video} poster={open.f.still} controls autoPlay loop playsInline />}
+      {note}
+      <div className="acts">
+        <button className="btn" disabled={i < 1} onClick={() => setOpen(tiles[i - 1])}>Previous</button>
+        <button className="btn primary" disabled={busy} onClick={() => save(open)}>{busy ? 'Getting it…' : open.photo ? 'Save photo' : 'Save video'}</button>
+        <button className="btn" onClick={() => setOpen({ f: open.f, photo: !open.photo })}>{open.photo ? 'Show video' : 'Show photo'}</button>
+        <button className="btn" disabled={i < 0 || i === tiles.length - 1} onClick={() => setOpen(tiles[i + 1])}>Next</button>
+        <Sure label="Delete" ask={open.f.kind === 'clip' ? 'Delete the video and photo?' : 'Delete this reel?'} onClick={() => { post('drop', { id: open.f.id }); setOpen(null) }} />
+      </div>
+    </section>
+  )
+
+  const today = s.moments.filter((m) => dayOf(m.ts) === dayOf(Date.now()))
+  const number = (id: number) => { const n = picks!.indexOf(id); return <i className={n < 0 ? 'mo-n' : 'mo-n on'}>{n < 0 ? '' : n + 1}</i> }
+  const unfilmed = (m: MomentInfo) => (
+    <button key={m.id} className="mo-raw" aria-pressed={picks ? picks.includes(m.id) : undefined} disabled={!picks && !!(here || working)} onClick={() => (picks ? pick(m.id) : film([m.id], false))}>
+      {picks && number(m.id)}<b>{MOMENT_NAMES[m.kind]}</b><small>{AREAS[m.area]}<br />{at(m.ts)}</small>{!picks && <em>Film it</em>}
+    </button>
+  )
+  return (
+    <>
+      <section className="card">
+        {status}
+        {stage}
+        {note}
+        {error && <p className="note bad" role="alert">{error}</p>}
+        {!working && s.job?.state === 'failed' && <p className="note warn">{s.job.day ? `Reel of ${dayName(s.job.day)}` : 'The last film'}: {s.job.note}</p>}
+        {picks ? (
+          <>
+            <div className="row"><p>Pick {REEL.least} to {REEL.most} clips, in the order you want them.{picks.length >= REEL.least && ` The reel will be ${Math.round(picks.length * reelSecs(picks.length))} seconds long.`}</p><button className="btn" onClick={() => setPicks(null)}>Cancel</button></div>
+            <div className="acts">
+              <button className="btn" onClick={() => setPicks(bestOf(s.moments.filter((m) => m.ts > Date.now() - 86_400_000)).map((m) => m.id))}>Pick the best of the last 24 hours</button>
+              <button className="btn primary" disabled={busy || picks.length < REEL.least} onClick={() => film(picks, true)}>Make reel ({picks.length})</button>
+            </div>
+          </>
+        ) : (
+          <div className="acts">
+            <button className="btn primary" disabled={!!here || !!working || s.moments.length + clipOf.size < REEL.least} onClick={() => setPicks([])}>Make a reel</button>
+            <button className="btn" disabled={!!here || !!working || busy || today.length < REEL.least} onClick={() => post('job', {}, 'The server is on it. You can close this and come back.')}>Best of today, on the server</button>
+          </div>
+        )}
+        {!picks && <div className="chips" role="group" aria-label="Show">{SHOW.map((x) => <button key={x} aria-pressed={x === show} onClick={() => { setShow(x); setMost(MORE) }}>{x}</button>)}</div>}
+        {tiles.length ? (
+          <div className="mo-grid">{tiles.slice(0, most).map((t) => (
+            <button key={`${t.f.id}${t.photo}`} aria-label={`${t.photo ? 'Photo' : t.f.kind === 'reel' ? 'Reel' : 'Video'}: ${titleOf(t.f)}, ${underOf(t.f)}`} aria-pressed={picks ? picks.includes(t.f.moment!.id) : undefined} onClick={() => (picks ? pick(t.f.moment!.id) : setOpen(t))}>
+              <img src={t.f.still} alt="" loading="lazy" />
+              {picks ? number(t.f.moment!.id) : !t.photo && <i className="mo-play">{t.f.kind === 'reel' ? 'Reel' : 'Video'}</i>}
+              <span><b>{titleOf(t.f)}</b><small>{underOf(t.f)}</small></span>
+            </button>
+          ))}</div>
+        ) : <p className="small">{show === 'Reels' ? 'No reels yet.' : 'Nothing filmed yet.'} The first ones come tonight, or film some of the moments below.</p>}
+        {tiles.length > most && <button className="btn" onClick={() => setMost(most + MORE)}>Show more</button>}
+      </section>
+      {raw.length > 0 && (
+        <section className="card">
+          <div className="row"><h2>Not filmed yet ({raw.length})</h2>{!picks && raw.length > 1 && <button className="btn" disabled={!!here || !!working || busy} onClick={() => film(raw.slice(0, REEL.most).map((m) => m.id), false)}>Film the newest {Math.min(raw.length, REEL.most)}</button>}</div>
+          <div className="mo-grid">{raw.slice(0, most).map(unfilmed)}</div>
+          {raw.length > most && tiles.length <= most && <button className="btn" onClick={() => setMost(most + MORE)}>Show more</button>}
+        </section>
+      )}
+      <section className="card">
+        <h2>How it works</h2>
+        <p className="small">While people play, the server keeps ten seconds of whatever is most worth seeing, every 5 to 10 minutes, for {MOMENTS.keepDays} days. Every night just after 12 it films the best {REEL.night} of the day and joins them into a reel of 30 to 60 seconds. Clips stay {REEL.keepClips} days, reels {REEL.keepReels}. There are no names, chat or sound in them.</p>
+        <div className="row"><p>The nightly reel is {s.night ? 'on' : 'off'}.</p><button className="btn" onClick={() => post('night', { on: !s.night })}>{s.night ? 'Turn off' : 'Turn on'}</button></div>
+        <div className="row"><p>Keeping moments is {s.on ? 'on' : 'off'}.</p><button className="btn" onClick={() => { act({ action: 'moments', on: !s.on }); setTimeout(() => void load(), 600) }}>{s.on ? 'Turn off' : 'Turn on'}</button></div>
+        <button className="btn" onClick={() => act({ action: 'momentNow' }, 'Keeping the next ten seconds.')}>Keep one now</button>
+      </section>
+    </>
+  )
+}

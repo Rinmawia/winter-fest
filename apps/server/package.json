@@ -24,8 +24,17 @@
     "test:ruai": "node --experimental-strip-types --no-warnings scripts/ruai-test.ts",
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",
     "test:moments": "node --experimental-strip-types --no-warnings scripts/moments-test.ts",
+    "test:studio": "node --experimental-strip-types --no-warnings scripts/studio-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
   },
-  "dependencies": { "@winter-fest/shared": "*", "partyserver": "^0.5.10" },
-  "devDependencies": { "@cloudflare/workers-types": "^5.20261216.1", "@types/node": "^22.0.0", "wrangler": "^4.175.0" }
+  "dependencies": {
+    "@cloudflare/puppeteer": "^3.0.0",
+    "@winter-fest/shared": "*",
+    "partyserver": "^0.5.10"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@types/node": "^22.0.0",
+    "wrangler": "^4.175.0"
+  }
 }

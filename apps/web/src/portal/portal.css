@@ -93,3 +93,18 @@
 .work .heat text { fill: #fff; font-size: 7px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #0c211ccc; stroke-width: 1.6px; pointer-events: none; }
 .work .wide-table { overflow-x: auto; margin-top: 8px; } .work .wide-table th, .work .wide-table td { padding: 5px 0 5px 14px; white-space: nowrap; } .work .wide-table th:first-child { padding-left: 0; } .work .wide-table td:first-child { padding-left: 0; }
 .work li > .visit { flex: none; width: 100%; display: grid; gap: 10px; padding: 4px 0 4px 14px; border-left: 2px solid #f6f5f52e; } .work .visit > .btn { justify-self: start; }
+/* Admin, Fest, Moments: a wall of upright pictures */
+.work .mo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.work .mo-grid button { position: relative; display: block; min-width: 0; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: var(--raise); text-align: left; }
+.work .mo-grid img { width: 100%; height: 100%; object-fit: cover; }
+.work .mo-grid span { position: absolute; inset: auto 0 0; padding: 28px 10px 8px; background: linear-gradient(transparent, #05120ee0); font-size: 14px; line-height: 1.25; }
+.work .mo-grid small { display: block; font-size: 12px; color: #fffc; }
+.work .mo-grid [aria-pressed='true'] { outline: 3px solid var(--lamp); outline-offset: -3px; }
+.work .mo-play { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 8px; background: #05120ecc; font-style: normal; font-size: 12px; font-weight: 600; }
+.work .mo-n { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: #05120e99; font-style: normal; font-weight: 700; font-size: 14px; } .work .mo-n.on { background: var(--lamp); color: var(--night); border-color: var(--lamp); }
+.work .mo-grid .mo-raw { aspect-ratio: auto; min-height: 124px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.25; } .work .mo-raw em { margin-top: auto; font-style: normal; font-weight: 600; font-size: 13px; color: var(--lamp); } .work .mo-raw b { padding-right: 24px; }
+.work .mo-open img, .work .mo-open video { display: block; margin: 0 auto; width: auto; max-width: 100%; height: min(68vh, 720px); aspect-ratio: 9 / 16; object-fit: contain; border-radius: 16px; background: #000; } .work .mo-open .row { justify-content: flex-start; } .work .mo-open small { display: block; }
+.work .mo-job { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; } .work .mo-job p { grid-column: 1 / -1; } .work .mo-job progress { width: 100%; accent-color: var(--lamp); }
+/* The film page is always 360 by 640 inside; here it is shown at half that */
+.work .mo-frame { width: 180px; height: 320px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #000; } .work .mo-frame iframe { width: 360px; height: 640px; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; }
+@media (min-width: 900px) { .sheet.huge .work .mo-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
