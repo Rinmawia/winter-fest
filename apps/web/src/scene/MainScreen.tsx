@@ -8,6 +8,7 @@ import { ears, otbStageMusic } from '../lib/audio.ts'
 import { duck } from '../lib/stallMusic.ts'
 import { otbShow } from '../lib/otb.ts'
 import { OTB_SPOTS } from './otbSpots.ts'
+import { filming } from '../lib/filming.ts'
 import { GFX, lower } from '../lib/gfx.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { FAR_LAYER } from './Cull.tsx'
@@ -333,9 +334,12 @@ const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => 
  */
 async function refreshStill() {
   const id = player?.getVideoUrl?.()?.match(/[?&]v=([\w-]{11})/)?.[1]
-  if (!id) return
+  if (id) await stillOf(id, ((player!.getCurrentTime() || 0) / (player!.getDuration() || 1)))
+}
+/** `far` is how far into the video it is, 0 to 1. */
+async function stillOf(id: string, far: number) {
   const live = get().stage?.live?.id === id || get().shows.some((s) => s.live && s.vid === id)
-  const part = Math.min(3, Math.max(1, Math.round(((player!.getCurrentTime() || 0) / (player!.getDuration() || 1)) * 4)))
+  const part = Math.min(3, Math.max(1, Math.round(far * 4)))
   const s = get()
   const every = s.phone === 'camera' || s.phone === 'booth' ? LIVE_STILL_CAMERA_MS : LIVE_STILL_REFRESH_MS
   const bucket = Math.floor(Date.now() / every)
@@ -414,6 +418,12 @@ export function MainScreen() {
   }, [])
 
   useEffect(() => {
+    // A film has the picture instead of the player, whose video cannot be filmed
+    if (filming.on) {
+      set({ streamState: id ? 'playing' : 'error', needsTap: false })
+      if (id) void stillOf(id, 0.5)
+      return
+    }
     set({ streamState: 'loading', needsTap: false })
     // A live stream starts near the live edge, so people who join late do not watch from the start
     const began = get().shows.find((s) => s.live && s.vid === id)?.began
@@ -679,7 +689,8 @@ export function RenderLoop() {
       })
     }
     lookOwn(scene, camera.position)
-    drawView(gl, scene, camera)
+    if (filming.on) withStill(() => drawView(gl, scene, camera))
+    else drawView(gl, scene, camera)
     capture.frame?.()
     softenVideo(camera, size.height)
     if (!facing) css?.render(cssScene, camera)

@@ -1,4 +1,4 @@
-import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, showNow, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
+import { AREAS, MOMENTS, MOMENT_NAMES, type MomentInfo, type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, showNow, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
 import { MainSponsor } from './MainSponsor.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveLocal } from '../lib/cookies.ts'
@@ -79,7 +79,7 @@ const TABS = {
   Posts: ['Snaps', 'Photo wall', 'Super chats', 'Wishes'],
   Shops: ['Businesses', 'Stall fees', 'Ads', 'Test stalls'],
   Stage: ['On the screen', 'Schedule'],
-  Fest: ['Messages', 'Discord', 'Sponsor', 'Support booth', 'Ramhlun North', 'Drone', 'Server'],
+  Fest: ['Messages', 'Discord', 'Sponsor', 'Support booth', 'Ramhlun North', 'Drone', 'Moments', 'Server'],
 } as const
 type Tab = keyof typeof TABS
 type Sub<T extends Tab> = (typeof TABS)[T][number]
@@ -149,7 +149,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
                 : tab === 'Posts' ? <Posts sub={sub as Sub<'Posts'>} o={o} act={act} image={async (id) => (await (await call(`?snap=${id}`)).json() as { img: string | null }).img} hung={async (id) => (await (await call(`?wall=${id}`)).json() as { img: string | null }).img} />
                   : tab === 'Shops' ? <Shops sub={sub as Sub<'Shops'>} o={o} act={act} action={action} reviews={reviews} />
                     : tab === 'Stage' ? (sub === 'Schedule' ? <Shows shows={o.shows} act={act} /> : <Stage o={o} act={act} />)
-                      : <Fest sub={sub as Sub<'Fest'>} o={o} act={act} />}
+                      : <Fest sub={sub as Sub<'Fest'>} o={o} act={act} call={call} />}
       </fieldset>
       <button className="btn" onClick={out}>Sign out</button>
     </>
@@ -260,6 +260,31 @@ function Kawnchei({ o, act }: { o: Overview; act: Act }) {
     </section>
   )
 }
+/** Ten seconds of the fest, kept every 5 to 10 minutes. The film page makes videos and photos of them. */
+function Moments({ call, act }: { call: (path: string) => Promise<Response>; act: Act }) {
+  const [m, setM] = useState<{ on: boolean; last: number; moments: MomentInfo[] } | 'old' | null>(null)
+  const load = useCallback(async () => {
+    const r = await call('?moments').catch(() => null)
+    const v = r?.ok ? await r.json() as { on: boolean; last: number; moments?: MomentInfo[] } : null
+    if (v) setM(v.moments ? { ...v, moments: v.moments } : 'old')
+  }, [call])
+  useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load() }, 5000); return () => clearInterval(t) }, [load])
+  if (m === 'old') return <Older />
+  if (!m) return <p>Loading…</p>
+  const today = m.moments.filter((x) => new Date(x.ts).toDateString() === new Date().toDateString()).length
+  return (
+    <section className="card">
+      <h2>Moments</h2>
+      <p className="small">While people play, the server keeps ten seconds of whatever is most worth seeing, every 5 to 10 minutes, for {MOMENTS.keepDays} days. The film page turns them into upright videos and photos for posts. It works best in Chrome on a computer.</p>
+      <p>{m.moments.length} kept, {today} of them today.{m.moments[0] && ` The newest is from ${when(m.moments[0].ts)}: ${MOMENT_NAMES[m.moments[0].kind].toLowerCase()}, ${AREAS[m.moments[0].area]}.`}</p>
+      {/* Not noopener: the new tab needs the admin key this one has */}
+      <button className="btn primary" onClick={() => window.open('/?film')}>Open the film page</button>
+      <button className="btn" onClick={() => act({ action: 'momentNow' }, 'Keeping the next ten seconds.')}>Keep one now</button>
+      <button className="btn" onClick={() => { act({ action: 'moments', on: !m.on }, m.on ? 'No new moments are kept.' : 'Moments are kept again.'); setTimeout(() => void load(), 600) }}>{m.on ? 'Stop keeping moments' : 'Keep moments again'}</button>
+    </section>
+  )
+}
+
 function DroneCamera() {
   return (
     <section className="card">
@@ -488,11 +513,12 @@ function Shops({ sub, o, act, action, reviews }: { sub: Sub<'Shops'>; o: Overvie
 }
 
 /** What everyone at the fest sees: messages, banners, the support booth, and the tools for running it. */
-function Fest({ sub, o, act }: { sub: Sub<'Fest'>; o: Overview; act: Act }) {
+function Fest({ sub, o, act, call }: { sub: Sub<'Fest'>; o: Overview; act: Act; call: (path: string) => Promise<Response> }) {
   const b = o.biz
   if (sub === 'Messages') return <Messages o={o} act={act} />
   if (sub === 'Ramhlun North') return <Kawnchei o={o} act={act} />
   if (sub === 'Drone') return <DroneCamera />
+  if (sub === 'Moments') return <Moments call={call} act={act} />
   if (sub === 'Server') return <ServerLimit o={o} act={act} />
   if (!b) return <Older />
   if (sub === 'Sponsor') return b.sponsor === undefined ? <Older /> : <MainSponsor s={b.sponsor} act={act} />

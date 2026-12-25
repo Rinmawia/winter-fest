@@ -2,6 +2,7 @@ import '@fontsource-variable/inter'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { wake } from './lib/account.ts'
+import { filming } from './lib/filming.ts'
 import { watchCrash } from './lib/crash.ts'
 import { useStore } from './lib/store.ts'
 import { pageOpened } from './lib/visit.ts'
@@ -14,7 +15,8 @@ if (location.hostname === 'www.tlangmi.co') location.replace(location.href.repla
 // Whoever is signed in, or comes from a sign-up or password email
 else {
   void wake()
-  pageOpened()
+  // Filming is not a visit
+  if (!filming.on) pageOpened()
 }
 
 // The on-screen keyboard covers the bottom of the page on iOS, and on Android browsers that ignore
@@ -47,6 +49,10 @@ document.addEventListener('dragstart', (e) => { if (!(e.target instanceof Elemen
 for (const kind of ['gesturestart', 'gesturechange'] as const) document.addEventListener(kind, (e) => e.preventDefault())
 
 // Signs and name tags are drawn to canvases, which need the font up front
-void Promise.race([document.fonts.load('800 40px "Inter Variable"'), new Promise((r) => setTimeout(r, 2500))]).finally(() => {
-  createRoot(document.getElementById('root')!).render(<App />)
+void Promise.race([document.fonts.load('800 40px "Inter Variable"'), new Promise((r) => setTimeout(r, 2500))]).finally(async () => {
+  const root = createRoot(document.getElementById('root')!)
+  if (!filming.on) return root.render(<App />)
+  const [{ FilmPage }, { installClock }] = await Promise.all([import('./film/FilmPage.tsx'), import('./film/clock.ts')])
+  installClock()
+  root.render(<FilmPage />)
 })

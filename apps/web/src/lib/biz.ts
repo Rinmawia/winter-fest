@@ -17,7 +17,7 @@ export const sendBiz = (a: BizAction) => send({ t: 'biz', ...a })
 /** For admins: top-ups and stall requests still waiting, shown on the phone's Admin app. Null for everyone else. */
 export const useAdminWaiting = create<{ topups: number; stalls: number; charity: number } | null>(() => null)
 /** Same name the admin page keeps its key under. */
-const ADMIN_KEY = 'wf_admin_key'
+export const ADMIN_KEY = 'wf_admin_key'
 
 /** Tells the server this player is an admin, so new top-ups and stall requests reach their in-game phone. */
 export async function adminHello() {

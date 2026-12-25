@@ -13,6 +13,7 @@ import { handGap, handSwap } from '../lib/bench.ts'
 import { heldInPod, outOfShot } from '../lib/pod.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
+import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
@@ -528,6 +529,8 @@ export function Label({ text, y, bubble, color, star, subtitle, badge }: { text:
   const k = 0.0058
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
+  // Films have nobody's name in them
+  if (filming.on) return null
   return (
     <sprite ref={ref} position={[0, y + (bubble ? (h * k) / 2 : (badgeH * k) / 2), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />

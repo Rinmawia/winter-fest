@@ -40,10 +40,10 @@ let broken = false
 /** Fetched when the drone takes off, so that recording starts at once. */
 export const loadMuxer = () => import('./mp4.ts')
 
-async function profileFor(width: number, height: number) {
+export async function profileFor(width: number, height: number, bitrate = BITRATE) {
   if (broken || typeof VideoEncoder === 'undefined') return null
   for (const codec of PROFILES) {
-    const ok = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate: BITRATE, framerate: FPS }).catch(() => null)
+    const ok = await VideoEncoder.isConfigSupported({ codec, width, height, bitrate, framerate: FPS }).catch(() => null)
     if (ok?.supported) return codec
   }
   return null

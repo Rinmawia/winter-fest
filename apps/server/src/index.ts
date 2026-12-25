@@ -23,6 +23,7 @@ import { Floor } from './floor.ts'
 import { Crews } from './crews.ts'
 import { Dms } from './dms.ts'
 import { Visits } from './visits.ts'
+import { Moments } from './moments.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
@@ -217,6 +218,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   dms = new Dms(this)
   /** Who came, for how long and what they did, for the admin page: visits.ts. */
   visits = new Visits(this)
+  /** A few seconds of the fest every 5 to 10 minutes, to film later: moments.ts. */
+  moments = new Moments(this)
 
   onStart() {
     const sql = this.ctx.storage.sql
@@ -266,7 +269,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     Jobs.tables(sql)
     Dms.tables(sql)
     Visits.tables(sql)
+    Moments.tables(sql)
     this.visits.start()
+    this.moments.start()
     this.ctx.waitUntil(this.tagPeople())
     this.jobs.zone = this.kv('noVehicles') === 'true'
     this.jobs.start()
@@ -286,10 +291,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.players.get(id)?.at?.send(note('p', id, JSON.stringify(m)))
   }
   all(m: ServerMsg, without = '') {
+    this.moments.heard(m)
     const s = note('a', without, JSON.stringify(m))
     for (const c of this.shards.values()) c.send(s)
   }
   near(p: Player, m: ServerMsg, reach: number = NEAR_M) {
+    this.moments.heard(m)
     const s = note('n', `${p.id},${p.p[0]},${p.p[2]},${reach}`, JSON.stringify(m))
     for (const c of this.shards.values()) c.send(s)
   }
@@ -539,6 +546,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!this.humans && this.timer) {
       clearInterval(this.timer)
       this.timer = null
+      const kept = this.moments.finish()
+      if (kept) this.ctx.waitUntil(kept)
     }
   }
 
@@ -572,6 +581,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     // The API's free 10,000 units a day last all day at 2 units every 30 s
     const often = this.env.YOUTUBE_KEY ? STAGE_LIVE_MS * 2 : STAGE_LIVE_MS
     if (Date.now() - this.stageAt > (watching ? often : STAGE_MS)) void this.refreshStage()
+    this.moments.tick(this.moved, this.shots)
     // Sent even when nothing moved: shards talk to their players when it arrives
     const frame = packFrame(this.shots, [...this.moved].map(([n, b]) => ({ n, v: new DataView(b), at: 0 })))
     this.moved.clear()
@@ -1715,6 +1725,19 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       for (const o of this.sql<{ id: string }>`SELECT id FROM orders WHERE uid = ${uid} AND payment IS NULL AND ts > ${now - ORDER_CHECK_MS} ORDER BY ts DESC LIMIT 5`) await this.settle(o.id)
   }
 
+  /** How the fest looks now, for a moment to keep. Pictures sent to the sky are left out: they are big, and players' own. */
+  momentWorld() {
+    const now = Date.now()
+    return {
+      supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 5`.map(toSuper).filter((x) => now < x.startAt + x.seconds * 1000),
+      stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(),
+      thleng: this.thleng, ruai: this.ruai, war: this.war, music: this.musicState(), shows: this.shows,
+    }
+  }
+  momentFest() {
+    return { stalls: this.stalls(), stallOwners: this.stallOwners(), biz: this.biz.welcome('', null) }
+  }
+
   /** Coins of everyone here, in one query, for the player list. Sent only when something changed. */
   sendRich() {
     this.rich.at = Date.now()
@@ -2674,6 +2697,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       const visits = url.searchParams.get('visits')
       if (visits === 'log') return Response.json(this.visits.log(url.searchParams.get('q')?.trim() ?? '', Number(url.searchParams.get('before')) || 0))
       if (visits !== null) return Response.json(this.visits.report(VISIT_RANGES.find((d) => d === Number(visits)) ?? 7))
+      if (url.searchParams.has('moments')) return Response.json(this.moments.list())
+      const moment = url.searchParams.get('moment')
+      if (moment !== null) {
+        const film = await this.moments.film(Number(moment) || 0)
+        return film ? Response.json(film) : Response.json({ ok: false, error: 'that moment is gone' }, { status: 404 })
+      }
       const rider = url.searchParams.get('rider')
       if (rider !== null) return Response.json({ trips: this.jobs.tripsOf(this.jobs.find(rider) ?? '') })
       // Private snaps stay private, from admins too
@@ -2709,6 +2738,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.book(uid, n, 'admin', crypto.randomUUID())
         return Response.json({ ok: true, coins: this.coins(uid) })
       }
+      case 'momentNow':
+        return this.moments.now() ? done : no('nobody is at the fest right now')
+      case 'momentDrop':
+        this.moments.drop(id)
+        return done
+      case 'moments':
+        this.moments.turn(body.on === true)
+        return done
       case 'riderBar': {
         const uid = this.jobs.find(String(body.id ?? ''))
         return uid && this.jobs.bar(uid, body.on === true) ? done : no('that is not a rider')

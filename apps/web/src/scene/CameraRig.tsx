@@ -4,11 +4,12 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
 import { FILM, drone } from '../lib/drone.ts'
+import { filming } from '../lib/filming.ts'
 import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, quake, selfieHold } from '../lib/runtime.ts'
 import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
-import { pickAt, where } from '../lib/track.ts'
+import { pickAt, stage, where } from '../lib/track.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
@@ -55,11 +56,12 @@ export function CameraRig() {
   const scene = useThree((s) => s.scene)
   const gl = useThree((s) => s.gl)
   useEffect(() => {
+    stage.scene = scene
     drone.pick = (x, y) => {
       const r = gl.domElement.getBoundingClientRect()
       return pickAt(x - r.left, y - r.top, camera, scene, r.width, r.height)
     }
-    return () => { drone.pick = null }
+    return () => { drone.pick = null; stage.scene = null }
   }, [camera, scene, gl])
   const dist = useRef(cam.dist)
   const aim = useRef(0)
@@ -89,6 +91,7 @@ export function CameraRig() {
   // Before the players move, so bodies and camera use the same direction in a frame
   useFrame((_, dt) => glideLook(dt), -4)
   useFrame((_, dt) => {
+    if (filming.on) return filming.camera?.(camera)
     // Keep a useful horizontal view on tall phones
     const tall = size.width < size.height
     const base = drone.on ? (tall ? FILM.fovTall : FILM.fov) : tall ? 72 : 58

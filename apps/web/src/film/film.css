@@ -1,0 +1,18 @@
+.film { position: fixed; inset: 0; display: flex; gap: 32px; padding: 24px; background: var(--night); color: var(--snow, #fff); }
+.film-view { position: relative; flex: none; width: 360px; height: 640px; overflow: hidden; border-radius: 18px; background: #00000059; display: grid; place-items: center; text-align: center; }
+.film-view > p { padding: 24px; }
+/* Always 360 by 640, whatever the window: the picture is made at three times that */
+.film-view .world, .film-view .gl-layer { position: absolute; inset: 0; width: 360px; height: 640px; }
+.film main { flex: 1; min-width: 0; max-width: 720px; overflow-y: auto; display: grid; gap: 16px; align-content: start; line-height: 1.5; }
+.film h1, .film h2, .film p { margin: 0; } .film h1 { font-size: 28px; }
+.film h2 { font-size: 18px; display: flex; gap: 12px; align-items: center; } .film h2 .btn { min-height: 36px; padding: 4px 14px; font-size: 14px; }
+.film ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.film li label { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px; border-radius: 14px; background: #f6f5f512; cursor: pointer; }
+.film li small { display: block; font-size: 13px; opacity: .75; }
+.film input[type='checkbox'] { width: 20px; height: 20px; flex: none; accent-color: var(--lamp); }
+.film-set { display: flex; flex-wrap: wrap; gap: 12px 24px; } .film-set label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.film select { background: #f6f5f51f; border: 0; border-radius: 10px; padding: 8px 12px; min-height: 40px; } .film option { color: #000; }
+.film-job { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; } .film-job p { grid-column: 1 / -1; } .film-job progress { width: 100%; accent-color: var(--lamp); }
+.film-last { display: flex; gap: 12px; } .film-last > * { width: 140px; border-radius: 12px; -webkit-user-drag: auto; }
+.film-bad { color: #ffb4a8; }
+@media (max-width: 860px) { .film { flex-direction: column; align-items: center; overflow-y: auto; } .film main { overflow: visible; width: 100%; flex: none; } }

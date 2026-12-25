@@ -101,6 +101,14 @@ export function connect() {
   })
 }
 
+/** For the film page, which plays back what the server kept: the same as if it came in now. */
+export const replayFrame = (buf: ArrayBuffer) => moved(buf)
+export function replayNews(m: ServerMsg) {
+  handle(m)
+  if (people) set({ players: people })
+  people = null
+}
+
 function moved(buf: ArrayBuffer) {
   const now = performance.now()
   readFrame(buf, thrown, (n, v, at) => {

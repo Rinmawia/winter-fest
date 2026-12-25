@@ -2,6 +2,7 @@ import { sizeOf, tallOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { drone } from '../lib/drone.ts'
+import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { portrait } from '../lib/portrait.ts'
 import { type Ent, cam, ents, me } from '../lib/runtime.ts'
@@ -287,7 +288,9 @@ function refocus(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamer
   const fresh = !aim.last
   aim.last = now
   let size = 0
-  if (drone.on) {
+  const star = filming.focus ? ents.get(filming.focus) : undefined
+  if (star) aim.on = { who: star }
+  else if (drone.on) {
     // What it tracks is what is sharp. Otherwise whoever or whatever is in the middle
     const t = drone.target
     if (t) {

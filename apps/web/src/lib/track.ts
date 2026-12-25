@@ -68,6 +68,18 @@ function seen(o: THREE.Object3D) {
   return !!one && one.visible && !(one.transparent && (one.opacity < 0.6 || !one.depthWrite)) && one.side !== THREE.BackSide
 }
 
+/** The scene, for the film page. */
+export const stage: { scene: THREE.Object3D | null } = { scene: null }
+/** Whether nothing solid is between these two places. People do not count, as they move. */
+export function inSight(a: THREE.Vector3, b: THREE.Vector3, people: ReadonlySet<THREE.Object3D>): boolean {
+  if (!stage.scene) return true
+  ray.set(a, v.copy(b).sub(a).normalize())
+  ray.camera ??= new THREE.PerspectiveCamera() // floating signs ask for one, though they do not count here
+  ray.far = a.distanceTo(b) - 0.9
+  const person = (o: THREE.Object3D | null): boolean => !!o && (people.has(o) || person(o.parent))
+  return !ray.intersectObject(stage.scene, true).some((i) => (i.object as THREE.Mesh).isMesh && seen(i.object) && !person(i.object))
+}
+
 /** What is under this point of the window (CSS pixels): somebody or a cat close by, or else the first solid thing. */
 export function pickAt(x: number, y: number, camera: THREE.PerspectiveCamera, scene: THREE.Object3D, w: number, h: number): Target | null {
   camera.updateMatrixWorld()

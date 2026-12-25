@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { useHeld } from '../lib/actions.ts'
 import { useControls } from '../lib/input.ts'
 import { cam } from '../lib/runtime.ts'
+import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { arrival, drewFrame } from '../lib/loading.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
@@ -175,15 +176,13 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Arena />
       {gfx.lamps > 0 && <NearLamp />}
       <Snowballs />
-      <JobGuide />
       <Fireworks />
       <Snow />
-      <Proximity />
-      <PromptPin />
-      <StallTunes />
+      {/* What is there for a player, and not in a film */}
+      {!filming.on && <><JobGuide /><Proximity /><PromptPin /><StallTunes /></>}
       {gfx.lite && <Cull fog={gfx.fog[1]} />}
-      {gfx.real && <><RealShadows /><TooSlow /></>}
-      <AutoResolution max={gfx.dpr} setDpr={setDpr} />
+      {gfx.real && <><RealShadows />{!filming.on && <TooSlow />}</>}
+      {!filming.on && <AutoResolution max={gfx.dpr} setDpr={setDpr} />}
       <RenderLoop />
       <Arrival />
     </>
@@ -195,7 +194,7 @@ export function World() {
   // Smooth edges are fixed once the canvas exists. A new canvas would restart the stage video.
   const [smooth] = useState(() => GFX[get().quality].aa)
   // The canvas goes back to this whenever the window changes size, so AutoResolution sets it here and not inside
-  const [dpr, setDpr] = useState(() => Math.min(GFX[get().quality].dpr, devicePixelRatio))
+  const [dpr, setDpr] = useState(() => (filming.on ? filming.dpr : Math.min(GFX[get().quality].dpr, devicePixelRatio)))
   useControls(surface)
   return (
     <div className="world">
