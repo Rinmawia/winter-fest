@@ -120,7 +120,7 @@ export const boothView = { cy: 0, h: 0, zoom: 1, pan: { x: 0, y: 0 } }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */
 export const ride = { on: false, v: 0 }
 /** Movement and trigger input, written by keyboard, mouse, joystick and the item button. */
-export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false, droneY: 0 }
+export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false, droneY: 0, droneRoll: 0 }
 export const emote = { code: Anim.idle as number, until: 0 }
 
 /** serverNow() keeps the lights, drones and screens in step for everyone. */

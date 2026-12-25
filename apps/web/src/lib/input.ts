@@ -3,7 +3,7 @@ import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggl
 import { SPELL_IDS, isWeapon } from '@winter-fest/shared'
 import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } from './magic.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
-import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, zoomDrone } from './drone.ts'
+import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { portrait } from './portrait.ts'
 import { setLens } from './lens.ts'
@@ -27,6 +27,7 @@ export function turn(dx: number, dy: number) {
   const k = drone.on ? Math.max(1, drone.lens) / FILM.turn : scoped() ? cam.zoom : cam.photo && !cam.selfie ? Math.max(1, cam.lens) : 1
   dx /= k
   dy /= k
+  if (drone.on) [dx, dy] = upright(dx, dy)
   if (drone.on && drone.target) return steer(dx, dy)
   cam.yaw -= dx
   cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + dy))
@@ -91,8 +92,12 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         if (e.code === 'KeyR') return toggleRecording()
         if (e.code === 'KeyG') { e.preventDefault(); return set({ droneList: !get().droneList }) }
         if (e.code === 'KeyX') return untrack()
+        if (e.code === 'KeyB') return void (drone.soft = !drone.soft)
+        if (e.code === 'KeyL') return levelDrone()
+        if (e.code === 'KeyI') return dollyZoom(1)
+        if (e.code === 'KeyO') return dollyZoom(-1)
         if (drone.target && /^Digit[123]$/.test(e.code)) return setTrackMode((['aim', 'follow', 'orbit'] as const)[Number(e.code[5]) - 1])
-        if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }
+        if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC', 'KeyZ', 'KeyV'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }
         return
       }
       if (e.key === 'Escape') {

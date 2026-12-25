@@ -133,7 +133,7 @@ export function CameraRig() {
       // The drone is the camera: it looks the way the drag points, from wherever it has flown
       camera.position.copy(drone.eye)
       camera.lookAt(at.copy(drone.eye).sub(dir))
-      camera.rotateZ(-drone.roll)
+      camera.rotateZ(-drone.roll - drone.bank)
       const m = drone.mark
       m.on = !!drone.target && where(drone.target, at)
       if (m.on) {

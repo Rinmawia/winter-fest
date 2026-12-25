@@ -1,15 +1,17 @@
 import { sizeOf, tallOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { drone } from '../lib/drone.ts'
 import { GFX } from '../lib/gfx.ts'
 import { portrait } from '../lib/portrait.ts'
 import { type Ent, cam, ents, me } from '../lib/runtime.ts'
 import { get } from '../lib/store.ts'
+import { where } from '../lib/track.ts'
 
 /**
- * Portrait mode. The world is drawn into a picture that also knows how far away everything is, and whatever is
+ * Portrait mode, and the drone's depth of field. The world is drawn into a picture that also knows how far away everything is, and whatever is
  * off the focus distance is spread over a disc, as a real lens does. Works at half size, only inside the
- * camera's window, and holds no memory while portrait mode is off.
+ * camera's window, and holds no memory while both are off.
  */
 
 /** Size of the disc for something endlessly far away, as a share of the picture's height, and the most it can get, with the depth slider half way. */
@@ -175,7 +177,11 @@ function build(gl: THREE.WebGLRenderer, smooth: boolean) {
 type Kit = ReturnType<typeof build>
 let kit: Kit | null = null
 
-export const portraitOn = () => portrait.on && cam.photo && !cam.booth
+const flying = () => drone.on && drone.soft
+export const portraitOn = () => flying() || (portrait.on && cam.photo && !cam.booth)
+const WHOLE = { x0: 0, y0: 0, x1: 1, y1: 1 }
+/** The part of the page that is worked on: the drone's picture is all of it. */
+export const lensFrame = () => (flying() ? WHOLE : portrait.frame)
 
 const size = new THREE.Vector2()
 /** The picture to draw the world into: with its own distances, or without if there is one that knows them already. */
@@ -215,13 +221,13 @@ const aim = {
 const v = new THREE.Vector3()
 const bodySize = (e: Ent) => sizeOf(tallOf(get().players[e.id]?.look))
 const face = (e: Ent, out: THREE.Vector3, up = 1.5) => out.set(e.pos.x, e.pos.y + up * bodySize(e), e.pos.z)
-const inFrame = (x: number, y: number, by = 0) => { const f = portrait.frame; return x > f.x0 - by && x < f.x1 + by && y > f.y0 - by && y < f.y1 + by }
+const inFrame = (x: number, y: number, by = 0) => { const f = lensFrame(); return x > f.x0 - by && x < f.x1 + by && y > f.y0 - by && y < f.y1 + by }
 /** Whose body this point is on. */
 function whose(p: THREE.Vector3): Ent | null {
   let best: Ent | null = null
   let score = 0.8
   for (const e of [me, ...ents.values()]) {
-    if (e === me && !cam.selfie) continue
+    if (e === me && !cam.selfie && !drone.on) continue
     const s = bodySize(e)
     const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z) / s
     if (d < score && p.y > e.pos.y - 0.2 && p.y < e.pos.y + 2.4 * s) { best = e; score = d }
@@ -234,16 +240,16 @@ function ask(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamera, x
   const n = ++aim.n
   const pts = k.pickMat.uniforms.pts.value as THREE.Vector2[]
   // About a fingertip
-  const f = portrait.frame
+  const f = lensFrame()
   const r = (f.y1 - f.y0) * 0.008
   for (let i = 0; i < 9; i++) pts[i].set(x + ((i % 3) - 1) * (r * size.y) / size.x, y + (Math.floor(i / 3) - 1) * r)
   // Left to itself, the camera looks for people near the middle first
   const people: { e: Ent; d: number; off: number; x: number; y: number }[] = []
   if (!tap) {
-    for (const e of ents.values()) {
+    for (const e of drone.on ? [me, ...ents.values()] : ents.values()) {
       face(e, v, 1.2).applyMatrix4(camera.matrixWorldInverse)
       const d = -v.z
-      if (d < 0.4 || d > 14 * Math.max(1, cam.lens)) continue
+      if (d < 0.4 || d > (drone.on ? 25 * Math.max(1, drone.lens) : 14 * Math.max(1, cam.lens))) continue
       v.applyMatrix4(camera.projectionMatrix)
       const px = (v.x + 1) / 2
       const py = (v.y + 1) / 2
@@ -261,7 +267,7 @@ function ask(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamera, x
   const back = camera.projectionMatrixInverse.clone().premultiply(camera.matrixWorld)
   const eye = camera.matrixWorldInverse.clone()
   void gl.readRenderTargetPixelsAsync(k.picks, 0, 0, POINTS, 1, new Uint8Array(POINTS * 4)).then((b) => {
-    if (n !== aim.n || !portrait.on || (tap ? portrait.auto : !portrait.auto)) return
+    if (n !== aim.n || !portraitOn() || (!drone.on && (tap ? portrait.auto : !portrait.auto))) return
     const depth = (i: number) => (b[i * 4] + b[i * 4 + 1] / 255 + b[i * 4 + 2] / 65025) / 255
     const place = (px: number, py: number, d: number) => new THREE.Vector3(px * 2 - 1, py * 2 - 1, d * 2 - 1).applyMatrix4(back)
     const seen = people.find((p, i) => Math.abs(-place(p.x, p.y, depth(9 + i)).applyMatrix4(eye).z - p.d) < 0.9)
@@ -280,7 +286,22 @@ function refocus(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamer
   const dt = Math.min(0.1, (now - aim.last) / 1000)
   const fresh = !aim.last
   aim.last = now
-  if (!shot) {
+  let size = 0
+  if (drone.on) {
+    // What it tracks is what is sharp. Otherwise whoever or whatever is in the middle
+    const t = drone.target
+    if (t) {
+      aim.n++
+      if (t.kind === 'player') aim.on = { who: t.id === me.id ? me : (ents.get(t.id) ?? me) }
+      else {
+        if (where(t, v)) aim.on = { at: v.clone() }
+        size = t.r * 0.7
+      }
+    } else if (!shot && now - aim.asked > AGAIN_MS) {
+      aim.asked = now
+      ask(gl, k, camera, 0.5, 0.5, false)
+    }
+  } else if (!shot) {
     if (portrait.tap) {
       portrait.auto = false
       ask(gl, k, camera, portrait.tap.x, portrait.tap.y, true)
@@ -308,16 +329,18 @@ function refocus(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamer
   const y = (v.y + 1) / 2
   if (!behind && inFrame(x, y)) portrait.spot = { x, y }
   // Turned away from what was tapped: the camera chooses again
-  else if (!shot && !portrait.auto && (behind || !inFrame(x, y, 0.08))) return void (portrait.auto = true)
-  const slack = 'who' in on ? 0.42 : 0.12 + to * 0.05
+  else if (!drone.on && !shot && !portrait.auto && (behind || !inFrame(x, y, 0.08))) return void (portrait.auto = true)
+  const slack = 'who' in on ? 0.42 : Math.max(size, 0.12 + to * 0.05)
   // Eased the way a lens turns: slower close by
   const e = fresh ? 1 : shot ? 0 : 1 - Math.exp(-9 * dt)
   aim.far = 1 / (1 / aim.far + (1 / to - 1 / aim.far) * e)
   aim.slack += (slack - aim.slack) * e
 }
-const depth = () => portrait.depth / 50
+const depth = () => (drone.on ? drone.depth : portrait.depth) / 50
+/** How many times as long as the usual lens. The drone's starts out a little longer. */
+let focal = 1
 const most = () => Math.max(1e-4, MOST * depth())
-const opening = () => Math.min(most(), OPEN * depth() * cam.lens * Math.min(1, Math.sqrt(CLOSE / aim.far)))
+const opening = () => Math.min(most(), OPEN * depth() * focal * Math.min(1, Math.sqrt(CLOSE / aim.far)))
 
 /** From the sharp picture and its distances to the canvas. */
 export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, color: THREE.Texture, depth: THREE.Texture, shot: boolean) {
@@ -327,12 +350,13 @@ export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCa
   s.tDepth.value = depth
   s.near.value = camera.near
   s.far.value = camera.far
+  focal = drone.on ? Math.tan(Math.PI * 58 / 360) / Math.tan((camera.fov * Math.PI) / 360) : cam.lens
   refocus(gl, k, camera, shot)
   s.focus.value = aim.far
   s.slack.value = aim.slack
   s.open.value = opening()
   s.most.value = most()
-  const f = portrait.frame
+  const f = lensFrame()
   s.frame.value.set(f.x0, f.y0, f.x1, f.y1)
   const taps = shot ? TAPS.shot : TAPS.live
   const tall = (f.y1 - f.y0) * size.y

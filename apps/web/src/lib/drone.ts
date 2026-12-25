@@ -1,7 +1,7 @@
 import { hill, solidAt, teamOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { loadLocal } from './cookies.ts'
-import { capture, cam, me } from './runtime.ts'
+import { capture, cam, input, me } from './runtime.ts'
 import { saveFile } from './save.ts'
 import { get, set, toast } from './store.ts'
 import { type Target, player, where } from './track.ts'
@@ -22,6 +22,12 @@ export const drone = {
   frame: { yaw: 0, pitch: 0 },
   /** The zoom asked for, and the lens as it eases there. */
   zoom: 1, lens: 1,
+  /** Rolled over by hand (radians), on top of `roll`. All the way round is fine, so it can pass a full turn. */
+  bank: 0,
+  /** Depth of field: whether what is off the target goes soft, and how soft, 0 to 100. The picture is made in scene/portraitLens.ts. */
+  soft: false, depth: loadLocal('droneDepth', 50),
+  /** A dolly zoom under way: 1 flies in, -1 flies out. */
+  dolly: 0 as 1 | -1 | 0,
   /** Where the target is on screen (0 to 1), written by the camera for the marker. */
   mark: { x: 0, y: 0, on: false },
   /** Filled in by the camera: what is at this point of the window. */
@@ -35,6 +41,10 @@ export const DRONE = { slow: 2.5, fast: 9, up: 1.8, upFast: 5, top: 140, floor: 
  * `fov`: a longer lens than the game's, wide and upright screens. `zoom`: how far the lens goes, out and in.
  * `reach`: how far off its place round a target it still speeds up (metres). `swing`: how fast the target may turn the view (radians a second). */
 export const FILM = { ease: 2.6, look: 3.2, turn: 0.45, lean: 0.07, sway: 0.06, fov: 46, fovTall: 60, zoom: [0.7, 8], reach: 6, swing: 1.2 } as const
+/** Rolling by hand, radians a second. */
+const ROLL = { slow: 0.5, fast: 1.3 }
+/** A dolly zoom: how many times as near or far it goes, in how many seconds, and the widest and longest lens it may end on. */
+const DOLLY = { by: 2.6, slow: 6, fast: 3, lens: [0.4, 8] } as const
 
 /** The speed asked for, itself eased, and the speed flown: easing twice makes starts and stops soft at both ends. */
 const aim = new THREE.Vector3()
@@ -68,12 +78,17 @@ class Chase {
 }
 const yawTo = new Chase()
 const pitchTo = new Chase()
+const levelTo = new Chase()
 const posTo = [new Chase(), new Chase(), new Chase()]
 const goal = new THREE.Vector3()
 const rig = { yaw: 0, pitch: 0, dist: 8, spin: 0, near: 1, since: 0, shut: 0 }
 let yawV = 0
 let pitchV = 0
 let clock = 0
+let rollV = 0
+let leveling = false
+/** The dolly zoom's way: from this distance to that one, how far along (seconds), and lens per metre, which keeps the target its size. */
+const push = { from: 1, to: 1, t: 0, per: 1 }
 const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 
 let saved = { yaw: 0, pitch: 0, dist: 0 }
@@ -90,10 +105,11 @@ export function startDrone(film?: 'me') {
   Object.assign(drone, { yaw: cam.yaw, pitch: cam.pitch, roll: 0 })
   aim.set(0, 0, 0)
   vel.set(0, 5, 0)
-  yawV = pitchV = clock = 0
+  yawV = pitchV = clock = rollV = 0
+  leveling = false
   yawTo.start(cam.yaw, 0)
   pitchTo.start(cam.pitch, 0)
-  Object.assign(drone, { target: null, mode: 'aim', zoom: 1, lens: 1 })
+  Object.assign(drone, { target: null, mode: 'aim', zoom: 1, lens: 1, bank: 0, dolly: 0 })
   drone.on = true
   loadMuxer().catch(() => {})
   set({ drone: true, modal: null, phone: null, bag: false, emotes: false, typing: false, droneTrack: null, droneList: false })
@@ -113,6 +129,7 @@ export function stopDrone() {
 /** Lets the drone go of what it follows, wherever it is, and hands the view back to the controls without a jump. */
 export function untrack() {
   if (!drone.target) return
+  endDolly()
   drone.target = null
   cam.yaw = drone.yaw
   cam.pitch = drone.pitch
@@ -122,6 +139,7 @@ export function untrack() {
 /** Locks on to something. Coming from far off it flies nearer, unless it only aims. */
 export function track(t: Target | null) {
   if (!t || !where(t, goal)) return
+  endDolly()
   drone.target = t
   drone.frame.yaw = drone.frame.pitch = 0
   yawTo.start(aimYaw(), yawV)
@@ -135,6 +153,60 @@ export function setTrackMode(mode: TrackMode) {
   drone.mode = mode
   if (drone.target && where(drone.target, goal)) track(drone.target)
 }
+/**
+ * The dolly zoom of the films: the drone flies in (or out) while the lens gets wider (or longer) by just as
+ * much, so what it looks at keeps its size and everything behind it seems to move. Without a target it takes
+ * what is in the middle of the picture. Asked for again on the way, it stops.
+ */
+export function dollyZoom(dir: 1 | -1) {
+  if (drone.dolly) {
+    const same = drone.dolly === dir
+    endDolly()
+    if (same) return
+  }
+  if (!drone.target) {
+    const r = document.querySelector('canvas')?.getBoundingClientRect()
+    const t = r && drone.pick?.(r.left + r.width / 2, r.top + r.height / 2)
+    if (!t) return toast('Point the drone at something first.')
+    drone.mode = 'aim'
+    track(t)
+  }
+  const t = drone.target
+  if (!t || !where(t, goal)) return
+  // Straight in or out from right where it is. Circling would bring tents in between, so it only aims from here on
+  if (drone.mode !== 'aim') {
+    drone.mode = 'aim'
+    set((s) => ({ droneTrack: s.droneTrack && { ...s.droneTrack, mode: 'aim' } }))
+  }
+  const from = drone.pos.distanceTo(goal)
+  const d = drone.eye.distanceTo(goal)
+  const per = drone.lens / d
+  rig.yaw = Math.atan2(drone.pos.x - goal.x, drone.pos.z - goal.z)
+  rig.pitch = Math.asin(clamp((drone.pos.y - goal.y) / Math.max(from, 0.01), -1, 1))
+  rig.dist = clamp(from * (dir > 0 ? 1 / DOLLY.by : DOLLY.by), Math.max(1.8, t.r * 1.2, DOLLY.lens[0] / per), Math.min(120, DOLLY.lens[1] / per))
+  const to = dir > 0 ? rig.dist : rig.dist * clear()
+  if (dir > 0 ? to > from * 0.8 : to < from * 1.25) return toast(dir > 0 ? 'Too close to fly in. Move back or zoom in first.' : 'No room to fly out here. Try from another side, or zoom out first.')
+  rig.dist = from
+  rig.near = 1
+  rig.spin = rig.shut = 0
+  rig.since = 10
+  posTo.forEach((c, i) => c.start(drone.pos.getComponent(i), vel.getComponent(i)))
+  Object.assign(push, { from, to, t: 0, per })
+  drone.dolly = dir
+}
+/** Stays where it is, with the lens it has. */
+function endDolly() {
+  if (!drone.dolly) return
+  drone.dolly = 0
+  drone.zoom = drone.lens
+  aim.copy(vel)
+}
+/** Rolls back upright, the short way. */
+export function levelDrone() {
+  leveling = true
+  levelTo.start(Math.round(drone.bank / (2 * Math.PI)) * 2 * Math.PI, rollV)
+}
+
 /** The rig is where the drone sits round its target: angle, height angle and distance. */
 function startRig() {
   const t = drone.target!
@@ -193,9 +265,15 @@ function aimYaw() {
   const y = Math.atan2(drone.pos.x - goal.x, drone.pos.z - goal.z)
   return drone.yaw + Math.atan2(Math.sin(y - drone.yaw), Math.cos(y - drone.yaw))
 }
+/** A drag on the screen, as seen by the drone when it is not rolled over. */
+export function upright(dx: number, dy: number): [number, number] {
+  const s = Math.sin(drone.bank)
+  const c = Math.cos(drone.bank)
+  return [dx * c - dy * s, dx * s + dy * c]
+}
 /** A drag while something is tracked: round it, or, when only aiming, to put it off centre. */
 export function steer(dx: number, dy: number) {
-  if (drone.mode === 'aim') {
+  if (drone.mode === 'aim' && !drone.dolly) {
     const most = (FILM.fov * Math.PI) / 360 / drone.lens * 0.8
     drone.frame.yaw = clamp(drone.frame.yaw - dx, -most, most)
     drone.frame.pitch = clamp(drone.frame.pitch + dy, -most, most)
@@ -205,7 +283,11 @@ export function steer(dx: number, dy: number) {
     rig.pitch = clamp(rig.pitch + dy * drone.lens, -0.3, 1.35)
   }
 }
-export const zoomDrone = (f: number) => { drone.zoom = clamp(drone.zoom / f, FILM.zoom[0], FILM.zoom[1]) }
+export const zoomDrone = (f: number) => {
+  // The lens is busy: this takes it back
+  endDolly()
+  drone.zoom = clamp(drone.zoom / f, FILM.zoom[0], FILM.zoom[1])
+}
 
 /** Flying by hand. Forward is where the camera looks, along the ground; same turn as walking. Diagonals are no faster. */
 function free(x: number, z: number, y: number, dt: number, quick: boolean) {
@@ -221,14 +303,14 @@ function free(x: number, z: number, y: number, dt: number, quick: boolean) {
 
 /** One frame of flight: x and z are screen-relative like walking, y is up and down. It gathers speed, glides to a stop and leans into turns. */
 export function flyDrone(x: number, z: number, y: number, dt: number, boost = false) {
-  drone.lens *= Math.pow(drone.zoom / drone.lens, 1 - Math.exp(-3 * dt))
+  if (!drone.dolly) drone.lens *= Math.pow(drone.zoom / drone.lens, 1 - Math.exp(-3 * dt))
   const quick = drone.fast || boost
   if (drone.target && !where(drone.target, goal)) {
     toast(`Lost ${drone.target.name}.`)
     untrack()
   }
   const p = drone.pos
-  if (drone.target && drone.mode !== 'aim') {
+  if (drone.target && (drone.mode !== 'aim' || drone.dolly)) {
     const speed = quick ? DRONE.fast : DRONE.slow
     // Sideways goes round it (in an orbit it picks the direction), forward and back come closer or move away
     const round = Math.min(quick ? 0.6 : 0.25, speed / rig.dist)
@@ -238,10 +320,14 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
     }
     rig.spin += ((drone.mode === 'orbit' ? drone.dir : x) * round - rig.spin) * (1 - Math.exp(-1.6 * dt))
     rig.yaw += rig.spin * dt
-    rig.dist = clamp(rig.dist * Math.exp(z * Math.min(0.7, speed / rig.dist) * dt), Math.max(1.8, drone.target.r * 1.2), 120)
+    if (drone.dolly) {
+      push.t += dt / (quick ? DOLLY.fast : DOLLY.slow)
+      const k = Math.min(1, push.t)
+      rig.dist = push.from * Math.pow(push.to / push.from, k * k * (3 - 2 * k))
+    } else rig.dist = clamp(rig.dist * Math.exp(z * Math.min(0.7, speed / rig.dist) * dt), Math.max(1.8, drone.target.r * 1.2), 120)
     rig.pitch = clamp(rig.pitch + (y * Math.min(0.5, (quick ? DRONE.upFast : DRONE.up) / rig.dist)) * dt, -0.3, 1.35)
     // Quickly in from behind a tent, slowly out again
-    const free = Math.min(1, clear())
+    const free = drone.dolly ? 1 : Math.min(1, clear())
     rig.near += (free - rig.near) * (1 - Math.exp(-(free < rig.near ? 5 : 1) * dt))
     // They walked in somewhere tight and stay there: find a better side, flying over gently
     rig.shut = drone.mode === 'follow' && free * rig.dist < 2.4 ? rig.shut + dt : 0
@@ -277,7 +363,36 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
   const cos = Math.cos(drone.yaw)
 
   drone.eye.copy(p)
-  if (still?.matches) return void (drone.roll = 0)
+  rollOver(dt, quick)
+  if (still?.matches) drone.roll = 0
+  else float(dt, sin, cos)
+  if (drone.dolly) {
+    const was = drone.lens
+    drone.lens = clamp(drone.eye.distanceTo(goal) * push.per, DOLLY.lens[0], DOLLY.lens[1])
+    // Off centre, it stays where it is in the picture
+    drone.frame.yaw *= was / drone.lens
+    drone.frame.pitch *= was / drone.lens
+    // A moment longer than the way itself, until the drone has settled
+    if (push.t > 1.35) endDolly()
+  }
+}
+
+/** Rolling by hand: gathers speed, and comes to rest at the angle it has. */
+function rollOver(dt: number, quick: boolean) {
+  const way = clamp(input.droneRoll + (input.keys.has('KeyV') ? 1 : 0) - (input.keys.has('KeyZ') ? 1 : 0), -1, 1)
+  if (way) leveling = false
+  if (leveling) {
+    const to = Math.round(drone.bank / (2 * Math.PI)) * 2 * Math.PI
+    drone.bank = levelTo.step(drone.bank, to, FILM.look, dt)
+    rollV = levelTo.v
+    if (Math.abs(drone.bank - to) < 0.001 && Math.abs(rollV) < 0.001) { drone.bank = rollV = 0; leveling = false }
+    return
+  }
+  rollV += (way * (quick ? ROLL.fast : ROLL.slow) - rollV) * (1 - Math.exp(-3 * dt))
+  drone.bank += rollV * dt
+}
+
+function float(dt: number, sin: number, cos: number) {
   // Leans the way it slides or turns, and floats a little even when it holds its place
   const side = vel.x * cos - vel.z * sin
   const lean = FILM.lean * Math.tanh(side / 6 - yawV * 0.8)

@@ -15,8 +15,7 @@ import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
 import { drawView } from './Real.tsx'
-import { portraitOn, softness } from './portraitLens.ts'
-import { portrait } from '../lib/portrait.ts'
+import { lensFrame, portraitOn, softness } from './portraitLens.ts'
 
 /**
  * The YouTube iframe is a real DOM element drawn by CSS3DRenderer *behind* the WebGL canvas.
@@ -605,7 +604,7 @@ let softBy = 0
 const ahead = new THREE.Vector3()
 /** Portrait mode: the video lies behind the canvas, so the page itself has to make it soft. */
 function softenVideo(camera: THREE.Camera, height: number) {
-  const f = portrait.frame
+  const f = lensFrame()
   // About as soft as a disc of this size looks, in half pixels so it is not set anew all the time
   const d = camera.position.z - MAIN_SCREEN.z
   // Not while looking away from it, or from behind

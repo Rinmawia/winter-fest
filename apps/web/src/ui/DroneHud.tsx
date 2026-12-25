@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { DRONE, type TrackMode, recordMax, stopRecording, drone, droneSnapshot, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
+import { DRONE, type TrackMode, recordMax, stopRecording, dollyZoom, drone, droneSnapshot, levelDrone, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
+import { saveLocal } from '../lib/cookies.ts'
 import { inMatch, myEmotes, playEmote } from '../lib/actions.ts'
 import { CATS } from '../lib/cats.ts'
 import { ents, input, me } from '../lib/runtime.ts'
@@ -65,6 +66,42 @@ function Zoom() {
   )
 }
 
+/** Rolls the camera over while it is held. */
+function RollHold({ dir }: { dir: 1 | -1 }) {
+  const stop = () => { if (input.droneRoll === dir) input.droneRoll = 0 }
+  useEffect(() => stop, [])
+  return <button className="btn" title="Hold to roll" aria-label={dir > 0 ? 'Roll right, hold' : 'Roll left, hold'} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneRoll = dir }} onPointerUp={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}>{dir > 0 ? '↻' : '↺'}</button>
+}
+
+/** What the film camera can do: a soft background, rolling over, and the dolly zoom. */
+function Lens({ touch }: { touch: boolean }) {
+  const [, tick] = useState(0)
+  const again = () => tick((n) => n + 1)
+  useEffect(() => { const t = setInterval(again, 150); return () => clearInterval(t) }, [])
+  // Within half a turn either way
+  const turned = Math.round((Math.atan2(Math.sin(drone.bank), Math.cos(drone.bank)) * 180) / Math.PI)
+  const dolly = (dir: 1 | -1, label: string, title: string) => <button className="btn" title={title} aria-label={`Dolly zoom ${label.toLowerCase()}`} aria-pressed={drone.dolly === dir} onClick={() => { dollyZoom(dir); again() }}>{drone.dolly === dir ? 'Stop' : label}{!touch && <kbd>{dir > 0 ? 'I' : 'O'}</kbd>}</button>
+  return (
+    <div className="drone-bar drone-lens panel" role="toolbar" aria-label="Camera effects" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
+      <span role="group" aria-label="Depth of field">
+        <button className="btn" title="Depth of field: only what you track, or what is in the middle, stays sharp" aria-pressed={drone.soft} onClick={() => { drone.soft = !drone.soft; again() }}>Blur{!touch && <kbd>B</kbd>}</button>
+        {drone.soft && <input type="range" min={0} max={100} value={drone.depth} aria-label="How much blur" onChange={(e) => { drone.depth = Number(e.target.value); saveLocal('droneDepth', drone.depth); again() }} onPointerUp={(e) => e.currentTarget.blur()} />}
+      </span>
+      <span role="group" aria-label="Roll">
+        <i>Roll</i>
+        <RollHold dir={-1} />
+        <button className="btn" title="Level again" aria-label={`Rolled ${turned} degrees. Level again`} onClick={levelDrone}>{turned}°</button>
+        <RollHold dir={1} />
+      </span>
+      <span role="group" aria-label="Dolly zoom">
+        <i>Dolly zoom</i>
+        {dolly(1, 'In', 'Flies in while the lens widens, so the background moves away')}
+        {dolly(-1, 'Out', 'Flies out while the lens zooms in, so the background comes closer')}
+      </span>
+    </div>
+  )
+}
+
 /** Everyone and everything there is to track, by name. */
 function TrackList() {
   const players = useStore((s) => s.players)
@@ -106,6 +143,7 @@ export function DroneHud() {
   const owned = useStore((s) => s.owned)
   const legend = useStore((s) => s.me?.look.legend)
   const [moves, setMoves] = useState(false)
+  const [lens, setLens] = useState(false)
   const self = !!on && drone.target?.kind === 'player' && drone.target.id === me.id
   // Called into a match: down it comes
   useEffect(() => { if (war) stopDrone() }, [war])
@@ -131,9 +169,11 @@ export function DroneHud() {
         <button className="btn" title={`${fast ? DRONE.fast : DRONE.slow} m/s`} aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={speed}>{fast ? 'Fast' : 'Slow'}</button>
         <Zoom />
         <button className="btn" aria-expanded={list} onClick={() => set({ droneList: !list })}><Icon n="target" size={18} />Track{!touch && <kbd>G</kbd>}</button>
+        <button className="btn" title="Blur, roll and dolly zoom" aria-pressed={lens} aria-expanded={lens} onClick={() => setLens(!lens)}><Icon n="portrait" size={18} />Effects</button>
         <button className="btn" aria-label="Chat" aria-pressed={chat} onClick={() => set({ chatOverlay: !chat, typing: false })}><Icon n="chat" size={18} /><span className="word">{chat ? 'Hide chat' : 'Chat'}</span></button>
         <button className="btn primary" onClick={stopDrone}><Icon n="close" size={18} />Land{!touch && <kbd>Esc</kbd>}</button>
       </div>
+      {lens && <Lens touch={touch} />}
       {on && (
         <div className="drone-bar drone-tracking panel" role="toolbar" aria-label={`Tracking ${on.name}`} onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
           <b className="cut">{on.name}</b>

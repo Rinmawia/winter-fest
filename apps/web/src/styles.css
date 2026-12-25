@@ -1275,6 +1275,11 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .drone-help { position: absolute; bottom: 16px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 12px; border-radius: 14px; background: #0a1418b3; color: #fff; font-size: 13px; pointer-events: none !important; white-space: nowrap; }
 .drone-help { max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
 .drone-zoom { display: flex; gap: 2px; } .drone-zoom .btn { min-width: 40px; font-variant-numeric: tabular-nums; }
+.drone-lens > span { display: flex; align-items: center; gap: 3px; } .drone-lens > span + span { margin-left: 8px; }
+.drone-lens i { font-style: normal; font-size: 13px; color: var(--dim); padding: 0 4px; } .drone-lens .btn { touch-action: none; user-select: none; -webkit-user-select: none; min-width: 40px; font-variant-numeric: tabular-nums; }
+.drone-lens .btn[aria-pressed=true] { background: var(--lamp); color: #1b1405; }
+@media (max-width: 1240px) { .drone-bar:not(.drone-tracking) .word { display: none; } }
+.drone-lens input { width: 110px; accent-color: var(--lamp); }
 .drone-tracking > b { max-width: 180px; } .drone-tracking .btn .word { margin-left: -4px; }
 .drone-tracking .seg { flex-wrap: nowrap; } .drone-tracking .seg button { padding: 4px 12px; }
 /* At the side, or one row to swipe on touch, so your avatar stays in view */
