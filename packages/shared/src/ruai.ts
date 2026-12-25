@@ -27,7 +27,7 @@ export const RUAI_MENU: readonly { name: string; hint: string; kind: FoodKind; c
   { name: 'Arsa kan', hint: 'Fried chicken', kind: 'plate', c: '#c8862f', d: '#f4f2ec' },
   { name: 'Bai', hint: 'Vegetable stew', kind: 'bowl', c: '#7fae5a', d: '#d8d2c4' },
   { name: 'Hmarcha rawt', hint: 'Pounded chilli', kind: 'bowl', c: '#c8321e', d: '#f4f2ec' },
-  { name: 'Sachek', hint: 'A Mizo side dish', kind: 'bowl', c: '#a8623c', d: '#e8e0cc' },
+  { name: 'Sachek', hint: 'Beef innards', kind: 'bowl', c: '#a8623c', d: '#e8e0cc' },
   { name: 'Artui chhum', hint: 'Boiled egg', kind: 'plate', c: '#fff8e6', d: '#d8d2c4' },
   { name: 'Salad', hint: 'Fresh and crunchy', kind: 'bowl', c: '#8fd05a', d: '#f4f2ec' },
   { name: 'Nimbu tui', hint: 'Lime water', kind: 'glass', c: '#eef59a', d: '#cfe8d8' },
