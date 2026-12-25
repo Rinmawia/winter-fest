@@ -1,14 +1,16 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
+import { sky } from '../lib/sky.ts'
+import { FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
 
 /**
- * A night panorama of Aizawl all around the fest: ridge after ridge of houses stacked down steep
- * slopes, their lights running along the roads that zigzag down, churches on the crests, Christmas
- * stars hung outside homes, and mist in the valleys between. Painted once onto a band that travels
- * with the camera, so it always sits on the horizon and never gets closer.
+ * A panorama of Aizawl all around the fest: ridge after ridge of houses stacked down steep slopes,
+ * churches on the crests, and in the morning a sea of cloud in the valleys between, which people here call
+ * romei. Two pictures of the same hills are painted once: the hills by day, and only the lights: windows,
+ * the roads that zigzag down and the Christmas stars outside homes. The graphics card mixes them by the time
+ * of day, see lib/sky.ts. The band sits on the horizon and never gets closer.
  */
-const R = 240
 /** The band covers from a little below the horizon to about twenty degrees above it. */
 const BOTTOM = -0.1
 const TOP = 0.36
@@ -33,41 +35,48 @@ function ridge(base: number, amp: number, seed: number) {
   return (x: number) => base - waves.reduce((y, w) => y + Math.sin((x / W) * Math.PI * 2 * w.k + w.p) * w.a, 0) - amp * 0.3
 }
 
-function paint(): HTMLCanvasElement {
+/** The crests from far to near: the far hills, the city and the near hillside. */
+const far = ridge(HORIZON - 38, 26, 7)
+const city = ridge(HORIZON - 64, 46, 31)
+const near = ridge(HORIZON + 6, 34, 77)
+
+const canvas = () => {
   const c = document.createElement('canvas')
-  c.width = W * 2
+  c.width = W
   c.height = H
-  const g = c.getContext('2d')!
+  return [c, c.getContext('2d')!] as const
+}
+const fill = (g: CanvasRenderingContext2D, top: (x: number) => number, color: string) => {
+  g.fillStyle = color
+  g.beginPath()
+  g.moveTo(0, H)
+  for (let x = 0; x <= W; x += 4) g.lineTo(x, top(x))
+  g.lineTo(W, H)
+  g.fill()
+}
+/** Blocks and churches on the city's crest, the same in both pictures. */
+const crest = (() => {
   const r = rng(1987)
-  // Sky: clear at the top, warming towards the horizon where the city lights the haze
-  const sky = g.createLinearGradient(0, 0, 0, HORIZON)
-  sky.addColorStop(0, 'rgba(8,26,28,0)')
-  sky.addColorStop(0.45, 'rgba(14,26,48,.55)')
-  sky.addColorStop(0.85, 'rgba(58,44,78,.85)')
-  sky.addColorStop(1, 'rgba(96,64,72,.95)')
-  g.fillStyle = sky
-  g.fillRect(0, 0, W, HORIZON)
-  for (let i = 0; i < 260; i++) {
-    const y = r() * HORIZON * 0.6
-    g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.5 * (1 - y / HORIZON)})`
-    g.fillRect(r() * W, y, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1)
+  return {
+    blocks: Array.from({ length: 140 }, () => { const x = r() * W; const w = 6 + r() * 16; return { x, w, h: 6 + r() * 20, t: city(x + w / 2), c: r() } }),
+    churches: Array.from({ length: 9 }, (_, i) => { const x = (i + r() * 0.6) * (W / 9); return { x, t: city(x) } }),
   }
-  const fill = (top: (x: number) => number, color: string) => {
-    g.fillStyle = color
-    g.beginPath()
-    g.moveTo(0, H)
-    for (let x = 0; x <= W; x += 4) g.lineTo(x, top(x))
-    g.lineTo(W, H)
-    g.fill()
+})()
+function outline(g: CanvasRenderingContext2D, block: (c: number) => string, church: string) {
+  for (const b of crest.blocks) { g.fillStyle = block(b.c); g.fillRect(b.x, b.t - b.h + 4, b.w, b.h) }
+  for (const { x, t } of crest.churches) {
+    g.fillStyle = church
+    g.fillRect(x - 5, t - 14, 10, 18)
+    g.beginPath(); g.moveTo(x - 6, t - 14); g.lineTo(x, t - 30); g.lineTo(x + 6, t - 14); g.fill()
   }
-  const mist = (y: number, h: number, a: number) => {
-    const m = g.createLinearGradient(0, y - h, 0, y + h)
-    m.addColorStop(0, 'rgba(120,110,150,0)')
-    m.addColorStop(0.5, `rgba(150,130,160,${a})`)
-    m.addColorStop(1, 'rgba(120,110,150,0)')
-    g.fillStyle = m
-    g.fillRect(0, y - h, W, h * 2)
-  }
+}
+
+/** Only what shines, on black. */
+function paintLights(): HTMLCanvasElement {
+  const [c, g] = canvas()
+  const r = rng(1988)
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, W, H)
   const WARM = ['#ffd58a', '#ffe7b8', '#ffc46b', '#fff3da', '#ffb35c', '#f7f1ff']
   /** Houses down a slope: dots that crowd near the crest and along the roads. */
   const town = (top: (x: number) => number, depth: number, count: number, size: number, dim: number, roads: number) => {
@@ -120,36 +129,20 @@ function paint(): HTMLCanvasElement {
     g.restore()
   }
 
-  // Far ridges, faint, with only a scatter of lights
-  const far = ridge(HORIZON - 38, 26, 7)
-  fill(far, '#121a36')
   town(far, 60, 2200, 1, 0.45, 4)
-  mist(HORIZON - 10, 22, 0.28)
-  // The city ridge: the crest crowded with lights, buildings and churches along it
-  const city = ridge(HORIZON - 64, 46, 31)
-  fill(city, '#0b1124')
+  // Every nearer hill covers what is behind it
+  fill(g, city, '#000')
   g.save()
   g.globalCompositeOperation = 'lighter'
   for (let x = 0; x < W; x += 6) glow(x, city(x) + 22, 34, 'rgba(255,170,90,A)', 0.05)
   g.restore()
-  // Blocks on the crest, with windows
-  for (let i = 0; i < 140; i++) {
-    const x = r() * W
-    const w = 6 + r() * 16
-    const h = 6 + r() * 20
-    const t = city(x + w / 2)
-    g.fillStyle = '#0a0f1f'
-    g.fillRect(x, t - h + 4, w, h)
+  outline(g, () => '#000', '#000')
+  for (const { x, w, h, t } of crest.blocks) {
     for (let wy = t - h + 6; wy < t + 2; wy += 3) for (let wx = x + 1; wx < x + w - 1; wx += 3) if (r() < 0.45) { g.fillStyle = WARM[Math.floor(r() * WARM.length)]; g.globalAlpha = 0.5 + r() * 0.5; g.fillRect(wx, wy, 1.4, 1.4) }
     g.globalAlpha = 1
   }
-  // Churches: a steeple on the skyline with a lit cross
-  for (let i = 0; i < 9; i++) {
-    const x = (i + r() * 0.6) * (W / 9)
-    const t = city(x)
-    g.fillStyle = '#0a0f1f'
-    g.fillRect(x - 5, t - 14, 10, 18)
-    g.beginPath(); g.moveTo(x - 6, t - 14); g.lineTo(x, t - 30); g.lineTo(x + 6, t - 14); g.fill()
+  // A lit cross on every steeple
+  for (const { x, t } of crest.churches) {
     g.fillStyle = '#fff6d8'
     g.fillRect(x - 0.6, t - 38, 1.4, 8); g.fillRect(x - 2.6, t - 35.5, 5.4, 1.4)
     g.save(); g.globalCompositeOperation = 'lighter'; glow(x, t - 34, 10, 'rgba(255,240,200,A)', 0.35); g.restore()
@@ -166,37 +159,133 @@ function paint(): HTMLCanvasElement {
   g.fillStyle = '#ffb54d'
   for (let x = 0; x < W; x += 5 + r() * 4) { g.globalAlpha = 0.7; g.fillRect(x, city(x) + 2, 1.4, 1.4) }
   g.globalAlpha = 1
-  mist(HORIZON + 12, 26, 0.22)
-  // The near hillside, darker, its houses a little bigger
-  const near = ridge(HORIZON + 6, 34, 77)
-  fill(near, '#081120')
+  // The near hillside, its houses a little bigger
+  fill(g, near, '#000')
   town(near, 140, 4200, 2, 0.85, 8)
   for (let i = 0; i < 26; i++) { const x = r() * W; star(x, near(x) + 8 + r() * 60, 2.4 + r() * 2.4, ['rgba(255,255,255,A)', 'rgba(255,90,110,A)', 'rgba(255,215,120,A)'][Math.floor(r() * 3)]) }
-  // Into the fog at the very bottom, so the band meets the ground
-  const base = g.createLinearGradient(0, HORIZON + 30, 0, H)
-  base.addColorStop(0, 'rgba(8,26,28,0)')
-  base.addColorStop(1, 'rgba(8,26,28,1)')
-  g.fillStyle = base
-  g.fillRect(0, HORIZON + 30, W, H - HORIZON - 30)
-  // Two turns of the same panorama make the band
-  g.drawImage(c, 0, 0, W, H, W, 0, W, H)
+  return c
+}
+
+/** The hills in daylight, with nothing above them. */
+function paintDay(): HTMLCanvasElement {
+  const [c, g] = canvas()
+  const r = rng(2026)
+  const WALLS = ['#f1ece2', '#e4e6e6', '#f3dcc0', '#cfe0ea', '#f0c9bd', '#d8e6cf', '#f6efc9', '#c9d2dc']
+  const ROOFS = ['#a8503c', '#7f8c94', '#4f7f9c', '#5e8a6c', '#b9b2a6', '#8c4a40']
+  /** Trees in soft patches of green. */
+  const woods = (top: (x: number) => number, depth: number, count: number, size: number, greens: string[]) => {
+    for (let i = 0; i < count; i++) {
+      const x = r() * W
+      g.globalAlpha = 0.35 + r() * 0.4
+      g.fillStyle = greens[Math.floor(r() * greens.length)]
+      g.beginPath()
+      g.ellipse(x, top(x) + size * 0.6 + r() * depth, size * (0.7 + r()), size * (0.4 + r() * 0.4), 0, 0, Math.PI * 2)
+      g.fill()
+    }
+    g.globalAlpha = 1
+  }
+  /** Houses on their slope, each a bright wall under a roof. */
+  const houses = (top: (x: number) => number, depth: number, count: number, size: number) => {
+    const all = Array.from({ length: count }, () => { const x = r() * W; return { x, y: top(x) + 2 + Math.pow(r(), 1.5) * depth } }).sort((a, b) => a.y - b.y)
+    for (const { x, y } of all) {
+      const w = size * (0.8 + r() * 1.3), h = size * (0.7 + r() * 1.1)
+      g.fillStyle = '#2f4a3a'
+      g.fillRect(x - 0.5, y + h * 0.5, w + 1, h * 0.8)
+      g.fillStyle = WALLS[Math.floor(r() * WALLS.length)]
+      g.fillRect(x, y, w, h)
+      g.fillStyle = ROOFS[Math.floor(r() * ROOFS.length)]
+      g.fillRect(x - 0.4, y - size * 0.3, w + 0.8, size * 0.42)
+      if (size > 2.5) { g.fillStyle = '#5b6b76'; g.fillRect(x + w * 0.2, y + h * 0.35, w * 0.18, h * 0.3); g.fillRect(x + w * 0.6, y + h * 0.35, w * 0.18, h * 0.3) }
+    }
+  }
+  fill(g, far, '#4d7263')
+  woods(far, 90, 900, 7, ['#456a5b', '#567c69', '#3f6354'])
+  houses(far, 40, 500, 1.2)
+  fill(g, city, '#476b4d')
+  woods(city, 220, 2600, 8, ['#3a5e42', '#557a50', '#2f5239', '#658657'])
+  outline(g, (k) => WALLS[Math.floor(k * WALLS.length)], '#f4f1ea')
+  for (const { x, w, h, t } of crest.blocks) { g.fillStyle = '#6f7f8a'; for (let y = t - h + 6; y < t + 2; y += 3.2) g.fillRect(x + 1, y, w - 2, 1.1) }
+  for (const { x, t } of crest.churches) { g.fillStyle = '#8a3a34'; g.beginPath(); g.moveTo(x - 6, t - 14); g.lineTo(x, t - 30); g.lineTo(x + 6, t - 14); g.fill(); g.fillStyle = '#f4f1ea'; g.fillRect(x - 0.6, t - 38, 1.4, 8); g.fillRect(x - 2.6, t - 35.5, 5.4, 1.4) }
+  houses(city, 170, 5200, 2.6)
+  fill(g, near, '#3b5f3f')
+  woods(near, 160, 1800, 12, ['#2f5135', '#476e45', '#274830', '#587c4c'])
+  houses(near, 120, 900, 4.6)
   return c
 }
 
 export function Skyline() {
-  const band = useRef<THREE.Mesh>(null!)
-  const { geo, mat } = useMemo(() => {
-    const tex = new THREE.CanvasTexture(paint())
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.wrapS = THREE.RepeatWrapping
-    tex.anisotropy = 4
-    const h = (TOP - BOTTOM) * R
-    const geo = new THREE.CylinderGeometry(R, R, h, 96, 1, true)
-    geo.translate(0, (TOP + BOTTOM) * R / 2, 0)
-    // Dimmed and a little hazy, so the hills and city lights stay a backdrop and do not pull the eye from the fest
-    const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#6f7686', opacity: 0.72, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false })
-    return { geo, mat }
+  const mesh = useMemo(() => {
+    const tex = (c: HTMLCanvasElement) => {
+      const t = new THREE.CanvasTexture(c)
+      // Mixed as painted, like the sky behind it
+      t.colorSpace = THREE.NoColorSpace
+      t.wrapS = THREE.RepeatWrapping
+      t.anisotropy = 4
+      return t
+    }
+    // Where each crest runs, so that mist can lie in the valley behind it
+    const lines = new Float32Array(W * 4)
+    for (let x = 0; x < W; x++) lines.set([far(x), city(x), near(x), 0].map((y) => y / H), x * 4)
+    const half = Uint16Array.from(lines, THREE.DataUtils.toHalfFloat)
+    const crests = new THREE.DataTexture(half, W, 1, THREE.RGBAFormat, THREE.HalfFloatType)
+    crests.wrapS = THREE.RepeatWrapping
+    crests.minFilter = crests.magFilter = THREE.LinearFilter
+    crests.needsUpdate = true
+    const geo = new THREE.CylinderGeometry(1, 1, TOP - BOTTOM, 96, 1, true).translate(0, (TOP + BOTTOM) / 2, 0)
+    const c = sky.color
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false,
+      uniforms: {
+        tDay: { value: tex(paintDay()) }, tLights: { value: tex(paintLights()) }, tCrests: { value: crests }, tNoise: { value: noiseTex() },
+        low: { value: c.low }, mid: { value: c.mid }, glow: { value: c.glow }, fog: { value: c.fog }, lit: { value: c.cloudLit }, sun: { value: sky.sun },
+        day: { value: 0 }, dark: { value: 1 }, sunny: { value: 0 }, mist: { value: 0 }, valley: { value: 0 }, rain: { value: 0 }, alt: { value: 0 }, t: { value: 0 },
+      },
+      vertexShader: `varying vec2 at; varying vec3 way;\n${FAR_AWAY}void main() { at = uv; way = position; gl_Position = farAway(position); }`,
+      fragmentShader: `
+        varying vec2 at; varying vec3 way;
+        uniform sampler2D tDay, tLights, tCrests, tNoise; uniform vec3 low, mid, glow, fog, lit, sun; uniform float day, dark, sunny, mist, valley, rain, alt, t;
+        void main() {
+          // Two turns of the same panorama make the band
+          vec2 uv = vec2(at.x * 2., at.y);
+          vec4 hill = texture2D(tDay, uv);
+          if (hill.a < .01) discard;
+          float y = 1. - at.y;
+          vec3 crest = texture2D(tCrests, vec2(uv.x, .5)).rgb;
+          float isNear = step(crest.b, y);
+          // What stands on the city's crest reaches above it, but never above the far hills' haze
+          float isCity = (1. - isNear) * max(step(crest.g, y), 1. - step(crest.r, y));
+          float isFar = 1. - isNear - isCity;
+          float near = dot(normalize(way.xz), normalize(sun.xz + 1e-5)) * .5 + .5;
+          float dusk = smoothstep(-13., -3., alt) * (1. - smoothstep(6., 18., alt));
+
+          // By day in full light, at dusk dark shapes, at night only just there
+          vec3 c = hill.rgb / hill.a * mix(vec3(.10, .13, .2), mix(vec3(.62, .68, .76), vec3(1.02, 1., .94), sunny), day * day);
+          // Hills turn into the color of the air with distance
+          vec3 air = mix(mix(low, mid, .45), glow, near * near * near * dusk * .6);
+          float haze = (isFar * .66 + isCity * .3 + isNear * .1) * (.55 + .45 * day) + rain * .3;
+          c = mix(c, air, clamp(haze, 0., .92));
+
+          // A sea of cloud in the valleys
+          float n = texture2D(tNoise, vec2(uv.x * 3. + t * .0016, y * 2.2)).r * .6 + texture2D(tNoise, vec2(uv.x * 9. - t * .0011, y * 5.)).r * .4;
+          float depth = isFar * (y - crest.r - .012) + isCity * (y - crest.g - .058) + isNear * (y - crest.b - .07);
+          float sea = smoothstep(0., .045, depth + (n - .5) * .07 - (1. - valley) * .07) * smoothstep(0., .3, valley);
+          c = mix(c, mix(mix(fog, vec3(1.), .35 * day), lit, .45 * day) * (.84 + .16 * n), sea * .94);
+
+          c += texture2D(tLights, uv).rgb * .55 * dark * (1. - .8 * sea) * (1. - .6 * mist);
+          c = mix(c, fog, max(mist * (.55 + .35 * isFar), smoothstep(${((HORIZON + 20) / H).toFixed(4)}, 1., y)));
+          gl_FragColor = vec4(c, hill.a);
+          ${TO_SCREEN}
+        }`,
+    })
+    const o = new THREE.Mesh(geo, mat)
+    o.frustumCulled = false
+    o.renderOrder = -10
+    return o
   }, [])
-  useFrame(({ camera }) => band.current.position.set(camera.position.x, camera.position.y, camera.position.z), -1)
-  return <mesh ref={band} geometry={geo} material={mat} renderOrder={-10} frustumCulled={false} />
+  useFrame(({ clock }) => {
+    const u = mesh.material.uniforms
+    for (const k of ['day', 'dark', 'sunny', 'mist', 'valley', 'rain', 'alt'] as const) u[k].value = sky[k]
+    u.t.value = clock.elapsedTime
+  })
+  return <primitive object={mesh} />
 }

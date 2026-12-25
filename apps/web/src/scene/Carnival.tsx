@@ -6,6 +6,7 @@ import {
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { boardCoaster, boardFerris, inQueue, joinQueue, leaveQueue, queue, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
+import { sky } from '../lib/sky.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Live, Sign, glowDot, makeCanvas, useLite } from './prims.tsx'
@@ -472,7 +473,7 @@ function Haze() {
       m.visible = fade > 0.01
       m.rotation.y = ry
       const u = mats[i].uniforms
-      u.a.value = HAZE[i].a * fade
+      u.a.value = HAZE[i].a * fade * (0.06 + 0.94 * sky.dark)
       u.t.value = clock.elapsedTime
     })
   }, true)
@@ -493,9 +494,9 @@ function Beams() {
   const spots = [[-152, -6, '#ff8fd0'], [-108, 2, '#8fd6ff'], [-152, 79, '#ffd166']] as const
   const mat = useMemo(() => spots.map(([, , c]) => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    uniforms: { c: { value: new THREE.Color(c) } },
+    uniforms: { c: { value: new THREE.Color(c) }, k: { value: 1 } },
     vertexShader: 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform vec3 c; varying float v; void main(){ gl_FragColor = vec4(c, pow(1. - v, 1.6) * .22); }',
+    fragmentShader: 'uniform vec3 c; uniform float k; varying float v; void main(){ gl_FragColor = vec4(c, pow(1. - v, 1.6) * .22 * k); }',
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [])
   const cones = useRef<(THREE.Mesh | null)[]>([])
@@ -506,6 +507,10 @@ function Beams() {
   }, [mat])
   useFestFrame(() => {
     const t = serverNow() / 1000
+    // The sun outshines them
+    const k = 0.15 + 0.85 * sky.dark
+    mat.forEach((m) => { m.uniforms.k.value = k })
+    cones.current.forEach((c) => shafts.forEach((l) => { if (l.cone === c) l.k = 0.3 * k }))
     refs.current.forEach((g, i) => { if (g) { g.rotation.z = Math.sin(t * 0.21 + i * 2.1) * 0.55; g.rotation.x = Math.cos(t * 0.17 + i) * 0.35 } })
   }, true)
   return (

@@ -3,6 +3,7 @@ import { RN, RN_LANES, RN_LAP, RN_RISE, RN_ROAD, hill, inArena, lapsTo } from '@
 import { type ReactNode, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GFX } from '../lib/gfx.ts'
+import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
 
 /**
@@ -40,8 +41,10 @@ export function look(scene: THREE.Scene, eye: THREE.Vector3) {
   const [near, far] = GFX[get().quality].fog
   const fog = scene.fog as THREE.Fog | null
   if (fog) {
-    fog.near = lerp(near, STREET_FOG[0], street)
-    fog.far = lerp(far, STREET_FOG[1], street)
+    // Mist and rain close in too, but you can always see who is around you
+    const thick = Math.max(sky.mist, sky.rain * 0.35)
+    fog.near = lerp(lerp(near, STREET_FOG[0], street), 4, thick)
+    fog.far = lerp(lerp(far, STREET_FOG[1], street), 72, thick)
   }
   lookers.forEach((l) => l(eye, street))
 }

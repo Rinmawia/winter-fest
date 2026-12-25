@@ -17,6 +17,7 @@ import { type Login, whoIs } from './accounts.ts'
 import { type SupabaseEnv, isAdmin, loadStalls, owners, supabase, testStall } from './stalls.ts'
 import { Biz, WALLET_LEN, walletId } from './biz.ts'
 import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
+import { type WeatherEnv, WeatherDesk } from './weather.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
 import { Floor } from './floor.ts'
@@ -28,7 +29,7 @@ import { type Studio, studioOf } from './studio.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
-export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, TelegramEnv {
+export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, WeatherEnv, TelegramEnv {
   Festival: DurableObjectNamespace<Festival>
   Shard: DurableObjectNamespace<Shard>
   Studio: DurableObjectNamespace<Studio>
@@ -313,6 +314,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   pageOpened(from: unknown) { this.visits.opened(from) }
   /** Called by the worker for /api/sponsor. */
   sponsorLogo(v: number): string | null { return this.biz.sponsorLogo(v) }
+  private desk = new WeatherDesk(this.env)
+  /** Called by the worker for /api/weather. */
+  async weather(): Promise<string | null> { const w = await this.desk.get(); return w && JSON.stringify(w) }
 
   get shardCount() {
     return Math.max(1, Math.floor(Number(this.env.SHARD_COUNT)) || 10)
@@ -2972,6 +2976,13 @@ async function sponsorLogo(url: URL, env: Env): Promise<Response> {
   return new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } })
 }
 
+/** The weather in Mizoram, the same for everyone. */
+async function weather(env: Env): Promise<Response> {
+  const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
+  const w = await hub.weather()
+  return w ? new Response(w, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } }) : new Response('No weather now', { status: 503, headers: { 'cache-control': 'no-store' } })
+}
+
 async function join(request: Request, env: Env): Promise<Response> {
   const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
   const shard = await hub.place()
@@ -3002,6 +3013,7 @@ export default {
     if (pathname === '/api/open') return pageOpened(request, env)
     if (pathname === '/api/still') return still(new URL(request.url))
     if (pathname === '/api/sponsor') return sponsorLogo(new URL(request.url), env)
+    if (pathname === '/api/weather') return weather(env)
     if (pathname === '/api/keep') {
       // Safari drops cookies written by scripts after a week. Sent back by the server, the one holding the coins lasts a year.
       const token = request.headers.get('cookie')?.match(/(?:^|; )wf_token=([0-9a-f]{32})(?:;|$)/)?.[1]

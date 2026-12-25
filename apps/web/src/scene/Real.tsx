@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { GFX } from '../lib/gfx.ts'
+import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
 import { closeLens, openLens, portraitOn, throughLens } from './portraitLens.ts'
@@ -220,7 +221,7 @@ function lightAir(k: NonNullable<typeof kit>, c: THREE.PerspectiveCamera) {
   if (map) {
     u.toMoonMap.value.copy(s!.matrix)
     u.toMoon.value.copy(moonNow!.position).sub(moonNow!.target.position).normalize()
-    u.moonlight.value.copy(moonNow!.color).multiplyScalar(MOON_AIR)
+    u.moonlight.value.copy(moonNow!.color).multiplyScalar(MOON_AIR * (1 + 3 * sky.mist * sky.sunny))
   }
   u.unproj.value.copy(c.projectionMatrixInverse)
   u.world.value.copy(c.matrixWorld)
@@ -269,7 +270,8 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   const like = get().scene
   const last = k.lastMat.uniforms
   last.corners.value = like.corners / 100
-  last.glow.value = like.glow / 100
+  // By day everything white would shine
+  last.glow.value = (like.glow / 100) * (1 - 0.75 * sky.day)
   last.film.value = like.film / 100
   // What is turned off costs nothing
   if (like.corners) pass(k.lightMat, k.light)
@@ -340,7 +342,7 @@ const ahead = new THREE.Vector3()
 const side = new THREE.Vector3()
 const over = new THREE.Vector3()
 let moonNow: THREE.DirectionalLight | null = null
-/** Lets the moon's shadows follow the camera. `from` is the way to the moon, one metre long. */
+/** Lets the shadows of the moon, or by day the sun, follow the camera. `from` is the way to it, one metre long. */
 export function aimMoon(moon: THREE.DirectionalLight, camera: THREE.Camera, from: THREE.Vector3, on: boolean) {
   moonNow = moon
   const s = moon.shadow

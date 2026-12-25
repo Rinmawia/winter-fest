@@ -13,6 +13,7 @@ import tlangmi from '../assets/tlangmi.svg'
 import logo from '../assets/winterfest.svg'
 import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, ride, serverNow } from '../lib/runtime.ts'
+import { sky } from '../lib/sky.ts'
 import { keepers } from '../lib/stallMusic.ts'
 import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
@@ -939,7 +940,7 @@ export function NearLamp() {
     const [x, y, z] = SPOTS[best][0]
     const n = laps(SPOTS[best][0])
     l.position.set(x + n * RN_LAP, y - n * RN_RISE, z)
-    l.intensity += (SPOTS[best][2] - l.intensity) * k
+    l.intensity += (SPOTS[best][2] * (0.2 + 0.8 * sky.dark) - l.intensity) * k
   })
   return <pointLight ref={ref} distance={36} intensity={0} />
 }

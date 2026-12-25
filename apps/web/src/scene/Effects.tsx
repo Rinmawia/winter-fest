@@ -6,6 +6,7 @@ import { spare } from './spareLamp.ts'
 import { burstAt } from '../lib/audio.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
+import { sky } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
 import { type Shaft, shafts } from './shafts.ts'
@@ -14,6 +15,8 @@ import { useFestFrame } from './Areas.tsx'
 const PALETTE = ['#ff3d6e', '#38a3ff', '#5ff0b0', '#ffb84d', '#a46bff'].map((c) => new THREE.Color(c))
 /** A 2-second bar keeps every client's lights on the same beat. */
 const beat = () => (serverNow() % 3_600_000) / 2000
+/** What is left of the show lights by day, when the sun outshines them. */
+const shown = () => 0.25 + 0.75 * sky.dark
 
 const beamMat = () =>
   new THREE.ShaderMaterial({
@@ -57,7 +60,7 @@ export function Beams() {
       const tower = m.position.z > 10
       m.rotation.x = tower ? Math.sin(b * 1.1 + i) * 0.35 : -0.55 + Math.sin(b * 1.6 + i * 0.7) * 0.4
       m.rotation.z = tower ? Math.sign(m.position.x) * -0.75 + Math.sin(b * 0.9 + i) * 0.3 : Math.sin(b * 0.8 + i * 1.3) * 0.5
-      u.k.value = lamps[i].k = 0.2 + 0.16 * Math.max(0, 1 - (b % 0.25) * 6)
+      u.k.value = lamps[i].k = (0.2 + 0.16 * Math.max(0, 1 - (b % 0.25) * 6)) * shown()
     })
   })
   return <>{heads.map((m, i) => <primitive key={i} object={m} />)}</>
@@ -71,6 +74,7 @@ export function Lasers() {
   useFestFrame(() => {
     const b = beat()
     fans.current.visible = b % 8 < 4
+    material.opacity = 0.55 * shown()
     material.color.copy(PALETTE[(Math.floor(b / 4) * 2 + 1) % PALETTE.length])
     fans.current.children.forEach((f, n) => {
       f.rotation.x = -0.02 + Math.sin(b * 1.3 + n) * 0.16
@@ -199,7 +203,7 @@ export function StageLights() {
     refs.current.forEach((l, i) => {
       if (!l) return
       l.color.lerp(PALETTE[(Math.floor(b / 2) + i * 2) % PALETTE.length], 0.06)
-      l.intensity = 190 + 130 * Math.max(0, 1 - (b % 0.25) * 6)
+      l.intensity = (190 + 130 * Math.max(0, 1 - (b % 0.25) * 6)) * shown()
     })
   })
   if (!n) return null
@@ -236,7 +240,7 @@ export function Snow() {
   useFrame(({ clock, camera }) => {
     const u = (pts.material as THREE.ShaderMaterial).uniforms
     u.t.value = clock.elapsedTime
-    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow) / 100))
+    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow * (1 - Math.min(1, sky.rain * 5))) / 100))
     ;(u.eye.value as THREE.Vector3).copy(camera.position)
   })
   return <primitive object={pts} />
