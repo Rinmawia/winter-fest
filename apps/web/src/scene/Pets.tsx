@@ -8,7 +8,10 @@ import type { Quality } from '../lib/gfx.ts'
 import { outOfShot } from '../lib/pod.ts'
 import { type Ent, ents, me } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
-import { Bake, Ball, Box, Cone, Cyl, glowDot } from './prims.tsx'
+import { Bake, Ball, Box, Cone, Cyl, blobs, glowDot } from './prims.tsx'
+
+const shadeMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false })
+blobs.add(shadeMat)
 
 /** Everybody drawn in full brings their pets along. */
 export function Pets() {
@@ -382,7 +385,7 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
   const reg = parts.current
   return (
     <group ref={ref}>
-      {!kind.fly && <mesh ref={shade} rotation-x={-Math.PI / 2} position-y={0.02}><circleGeometry args={[0.28, 16]} /><meshBasicMaterial color="#000" transparent opacity={0.22} depthWrite={false} /></mesh>}
+      {!kind.fly && <mesh ref={shade} rotation-x={-Math.PI / 2} position-y={0.02} material={shadeMat}><circleGeometry args={[0.28, 16]} /></mesh>}
       <group ref={body}>
         <Bake k={`pet.${pet}`}><Model pet={pet} /></Bake>
         <Moving pet={pet} reg={reg} />

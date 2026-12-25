@@ -27,7 +27,7 @@ import { MOUTH, MOUTH_HIP, kissBend, sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
 import { Crowd } from './Crowd.tsx'
 import { feed, shotOf } from './feed.ts'
-import { FONT, makeCanvas, shadowTex, wrap } from './prims.tsx'
+import { FONT, blobMat, makeCanvas, wrap } from './prims.tsx'
 /** Who is doing the OTB dance this frame, for its music. */
 const dancers = new Map<string, Dancer>()
 
@@ -628,9 +628,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     <group ref={ref}>
       <group visible={!creature}><Avatar look={info.look} mole={mole} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} beam={!mine && !creature} /></group>
       {creature && <Creature as={creature} ent={ent} />}
-      <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3 * (tiny(info.look) ? 0.6 : 1)} raycast={() => null}>
+      <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3 * (tiny(info.look) ? 0.6 : 1)} material={blobMat} raycast={() => null}>
         <planeGeometry />
-        <meshBasicMaterial map={shadowTex} transparent depthWrite={false} />
       </mesh>
       {!mine && (
         <mesh

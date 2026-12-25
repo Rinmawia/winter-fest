@@ -7,7 +7,7 @@ import { type Ent, ents } from '../lib/runtime.ts'
 import { outOfShot } from '../lib/pod.ts'
 import { useStore } from '../lib/store.ts'
 import { HELMET } from './wardrobe.ts'
-import { shadowTex } from './prims.tsx'
+import { blobs, shadowTex } from './prims.tsx'
 
 /**
  * Everybody who is not close enough for a full <Avatar>, in two draw calls: one for the bodies, one
@@ -146,6 +146,7 @@ bodyDepth.onBeforeCompile = (s) => {
   s.vertexShader = s.vertexShader.replace('void main() {', `${HEAD}void main() {\n${MOVE}`).replace('#include <begin_vertex>', 'vec3 transformed = body;')
 }
 const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+blobs.add(shadowMat)
 shadowMat.onBeforeCompile = (s) => {
   s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec4 who;\nattribute vec4 act;\nvoid main() {')
     .replace('#include <begin_vertex>', `vec3 transformed = position * act.w * (abs(act.x - ${Anim.fly + 0.5}) < .9 ? 0. : 1.) + vec3(who.x, who.y + .03, who.z);`)

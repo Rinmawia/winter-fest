@@ -60,8 +60,10 @@ function Sky() {
   useFrame(({ camera }) => {
     const flash = cam.photo && get().light
     const fill = cam.photo && (cam.selfie || flash)
-    sky.current.intensity = flash ? base + 0.1 : base
-    moon.current.intensity = flash ? 1.9 : fill ? 1.6 : real ? 1.6 : 0.9
+    // As bright as this player likes it
+    const bright = get().scene.light / 100
+    sky.current.intensity = (flash ? base + 0.1 : base) * bright
+    moon.current.intensity = (flash ? 1.9 : fill ? 1.6 : real ? 1.6 : 0.9) * bright
     moon.current.color.set(fill ? '#fff1de' : '#bcd2ff')
     if (fill) camera.getWorldDirection(from).negate()
     else from.set(-30, 50, 20).normalize()
@@ -112,6 +114,9 @@ function Arrival() {
 const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void }) {
   const quality = useStore((s) => s.quality)
   const zone = useStore((s) => s.noVehicles)
+  const beams = useStore((s) => s.scene.beams)
+  const lasers = useStore((s) => s.scene.lasers)
+  const smoke = useStore((s) => s.scene.smoke)
   const gfx = GFX[quality]
   fine.q = gfx.fine
   setLook(gfx.lite, gfx.real)
@@ -139,10 +144,10 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <StallDressing />
         <FestInfo />
         <SponsorBanners />
-        <Beams />
-        {gfx.lasers && <Lasers />}
+        {beams && <Beams />}
+        {gfx.lasers && lasers && <Lasers />}
         <Fire />
-        {!gfx.lite && <Smoke />}
+        {!gfx.lite && smoke && <Smoke />}
         <Stalls />
         <Arcade />
         <Cafe />

@@ -3,15 +3,16 @@ import {
   BOOTH_HALF, BOUNCE, CARNIVAL, CARNIVAL_GAMES, CAROUSEL, COASTER, COASTER_PADS, FERRIS, FERRIS_DECK, FERRIS_PADS, GAME_BOOTHS, HILL, KIDS, MONKEY, PAD_SPOT, SHOPS, SHOP_COUNTERS, SLIDE, STATION_DECK, SWINGS, TRACK,
   Anim, ferrisCabin, ferrisNext, padAt, trackAt, trainAt,
 } from '@winter-fest/shared'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { boardCoaster, boardFerris, inQueue, joinQueue, leaveQueue, queue, monkeyBars, rideCarousel, seat, slideDown, swingOn } from '../lib/fun.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
-import { set, toast } from '../lib/store.ts'
+import { set, toast, useStore } from '../lib/store.ts'
 import { Bake, Ball, Bars, Box, Cone, Cyl, FONT, Live, Sign, glowDot, makeCanvas, useLite } from './prims.tsx'
 import type { Offer, V3 } from './Park.tsx'
 import { useFestFrame } from './Areas.tsx'
 import { Jointed } from './jointed.tsx'
+import { type Shaft, shafts } from './shafts.ts'
 
 const BULBS = ['#ffd166', '#ff6b5d', '#ffe9c2', '#7fe0b8', '#8fd6ff']
 
@@ -81,6 +82,7 @@ const POSTS: React.ComponentProps<typeof Sign>[] = [
 
 export function Carnival() {
   const lite = useLite()
+  const beams = useStore((s) => s.scene.beams)
   return (
     <group position-y={HILL}>
       <AutoBoard />
@@ -88,7 +90,7 @@ export function Carnival() {
       <Carousel />
       <Swings />
       <Wires />
-      {!lite && <><Glows /><Beams /><Haze /></>}
+      {!lite && <><Glows />{beams && <Beams />}<Haze /></>}
       <Departures />
       <mesh rotation-x={-Math.PI / 2} position={[(CARNIVAL.x0 + CARNIVAL.x1) / 2, 0.003, (CARNIVAL.z0 + CARNIVAL.z1) / 2]}><planeGeometry args={[CARNIVAL.x1 - CARNIVAL.x0, CARNIVAL.z1 - CARNIVAL.z0]} /><meshLambertMaterial color="#b9c3cf" /></mesh>
       {/* Kids area gets a soft floor */}
@@ -496,6 +498,12 @@ function Beams() {
     fragmentShader: 'uniform vec3 c; varying float v; void main(){ gl_FragColor = vec4(c, pow(1. - v, 1.6) * .22); }',
   // eslint-disable-next-line react-hooks/exhaustive-deps
   })), [])
+  const cones = useRef<(THREE.Mesh | null)[]>([])
+  useEffect(() => {
+    const mine = cones.current.flatMap((cone, i): Shaft[] => (cone ? [{ cone, tip: new THREE.Vector3(0, -30, 0), way: new THREE.Vector3(0, 1, 0), color: mat[i].uniforms.c.value, k: 0.3, r: 0.4, wide: 0.05, far: 110 }] : []))
+    mine.forEach((l) => shafts.add(l))
+    return () => mine.forEach((l) => shafts.delete(l))
+  }, [mat])
   useFestFrame(() => {
     const t = serverNow() / 1000
     refs.current.forEach((g, i) => { if (g) { g.rotation.z = Math.sin(t * 0.21 + i * 2.1) * 0.55; g.rotation.x = Math.cos(t * 0.17 + i) * 0.35 } })
@@ -506,7 +514,7 @@ function Beams() {
         <group key={i} position={[x, 0.6, z]}>
           <Cyl s={[0.9, 1.2, 0.9]} at={[0, 0, 0]} c="#2b2f36" />
           <group ref={(g) => { refs.current[i] = g }}>
-            <mesh position-y={30} material={mat[i]}><cylinderGeometry args={[3.2, 0.35, 60, 20, 1, true]} /></mesh>
+            <mesh ref={(m) => { cones.current[i] = m }} position-y={30} material={mat[i]}><cylinderGeometry args={[3.2, 0.35, 60, 20, 1, true]} /></mesh>
           </group>
         </group>
       ))}

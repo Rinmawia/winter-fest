@@ -125,6 +125,7 @@ jointDepth.onBeforeCompile = (s) => {
 }
 /** Leaves the soft edge out of the baked materials, which cover most of the screen, or adds highlights to them. */
 export function setLook(lite: boolean, real: boolean) {
+  for (const m of blobs) m.visible = !real
   for (const m of [bakedMat, jointMat]) {
     if (!!m.defines?.LITE === lite && !!m.defines?.REAL === real) continue
     m.defines = { ...(lite && { LITE: 1 }), ...(real && { REAL: 1 }) }
@@ -291,6 +292,10 @@ export const shadowTex = (() => {
   g.fillRect(0, 0, 64, 64)
   return tex
 })()
+/** Everything that draws such a spot. Realistic has real shadows instead. */
+export const blobs = new Set<THREE.Material>()
+export const blobMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+blobs.add(blobMat)
 export const glowDot = (() => {
   const { g, tex } = makeCanvas(64, 64)
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)

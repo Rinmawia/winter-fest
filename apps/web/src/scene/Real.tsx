@@ -7,10 +7,11 @@ import { get } from '../lib/store.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
 import { closeLens, openLens, portraitOn, throughLens } from './portraitLens.ts'
 import { jointDepth, jointMat } from './prims.tsx'
+import { SHAFTS, shafts } from './shafts.ts'
 
 /**
  * The Realistic level. The world is drawn as always, but into a picture of its own, and then finished on the
- * graphics card: corners get darker, lights glow, and the colors follow a film curve. Only your own view and photos go through this, the stage cam and OTB's screen do not.
+ * graphics card: corners get darker, light shows in the air, lamps glow, and the colors follow a film curve. Only your own view and photos go through this, the stage cam and OTB's screen do not.
  */
 export const real = () => GFX[get().quality].real
 
@@ -22,6 +23,8 @@ const DISTANCE = 'float away(float d) { return near * far / (far - d * (far - ne
 
 const half = (type: THREE.TextureDataType = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false })
 const GLOWS = 5
+/** How far the moon's light in the air is followed, in metres. Its shadows end a little further on. */
+const MOONLIT = 46
 
 function build() {
   const world = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) })
@@ -29,6 +32,7 @@ function build() {
   world.texture.colorSpace = THREE.SRGBColorSpace
   ;(world as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }).isXRRenderTarget = true
   const light = half()
+  const rays = half()
   const glows = Array.from({ length: GLOWS }, () => half())
   const seen = { tWorld: { value: world.texture }, tDepth: { value: world.depthTexture }, near: { value: 0.1 }, far: { value: 1000 } }
 
@@ -68,6 +72,78 @@ function build() {
       gl_FragColor = vec4(mix(open, 1., smoothstep(35., 80., gone)));
     }`)
 
+  /**
+   * Half size: the light in the air between you and what you see. For each lamp the piece of the line of sight that is
+   * inside its cone is cut out and sampled, so people and roofs cut into the light. The moon's is looked up in its shadows.
+   */
+  const list = () => ({ value: Array.from({ length: SHAFTS }, () => new THREE.Vector4()) })
+  const raysMat = quadMat({
+    ...seen, unproj: { value: new THREE.Matrix4() }, world: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, px: { value: new THREE.Vector2() }, t: { value: 0 },
+    // Where each lamp's light would meet in a point, the way it shines, and its color. In w: how much it widens, its reach, and how far the lamp is from that point
+    tipOf: list(), wayOf: list(), colorOf: list(), lamps: { value: 0 },
+    tMoon: { value: null as THREE.Texture | null }, toMoonMap: { value: new THREE.Matrix4() }, toMoon: { value: new THREE.Vector3() }, moonlight: { value: new THREE.Color() }, moonlit: { value: false },
+  }, `
+    #define LAMPS ${SHAFTS}
+    uniform sampler2D tDepth; uniform highp sampler2DShadow tMoon; uniform mat4 unproj, world, toMoonMap; uniform vec3 eye, toMoon, moonlight; uniform vec2 px; uniform float t; uniform bool moonlit;
+    uniform vec4 tipOf[LAMPS], wayOf[LAMPS], colorOf[LAMPS]; uniform int lamps;
+    // Thin haze that drifts by
+    float haze(vec3 p) {
+      p += .7 * sin(p.yzx * .8 + vec3(t * .3, t * .1, -t * .2));
+      vec3 a = sin(p * .55 + vec3(t * .22, 0., t * .13)), b = sin(p.zxy * 1.7 - t * .25);
+      return max(.15, .8 + .5 * a.x * a.y * a.z + .28 * a.y + .22 * b.x * b.y);
+    }
+    // Haze throws most light onwards, so a lamp that shines at you is brighter in the air
+    float onwards(float c) { const float g = .38; return (1. - g * g) / pow(1. + g * g - 2. * g * c, 1.5); }
+    void main() {
+      vec2 uv = (floor(at / px + .25) + .5) * px;
+      float d = texture2D(tDepth, uv).r;
+      vec4 v = unproj * vec4(vec3(uv, d) * 2. - 1., 1.);
+      vec3 to = (world * vec4(v.xyz / v.w, 1.)).xyz - eye;
+      float end = length(to);
+      vec3 ray = to / end;
+      if (d >= 1.) end = 400.;
+      float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+      vec3 sum = vec3(0.);
+      for (int i = 0; i < LAMPS; i++) {
+        if (i >= lamps) break;
+        vec3 way = wayOf[i].xyz, o = eye - tipOf[i].xyz;
+        float wide = tipOf[i].w, first = colorOf[i].w, reach = first + wayOf[i].w;
+        float dv = dot(ray, way), ov = dot(o, way), cc = 1. / (1. + wide * wide);
+        // Between the lamp and its reach
+        float s = abs(dv) < 1e-4 ? 1e-4 : dv, x = (first - ov) / s, y = (reach - ov) / s;
+        float a = max(0., min(x, y)), b = min(end, max(x, y));
+        // And inside the cone
+        float A = dv * dv - cc, B = dv * ov - cc * dot(ray, o), C = ov * ov - cc * dot(o, o), D = B * B - A * C;
+        if (D <= 0.) continue;
+        D = sqrt(D);
+        float r0 = (-B - D) / A, r1 = (-B + D) / A, lo = min(r0, r1), hi = max(r0, r1);
+        if (A < 0.) { a = max(a, lo); b = min(b, hi); }
+        else if (dv > 0.) a = max(a, hi);
+        else b = min(b, lo);
+        if (b <= a) continue;
+        float part = (b - a) / 7., got = 0.;
+        for (int j = 0; j < 7; j++) {
+          vec3 p = eye + ray * (a + (float(j) + dice) * part), q = p - tipOf[i].xyz;
+          float along = dot(q, way), r = along * wide;
+          vec3 off = q - way * along;
+          float in2 = max(0., 1. - dot(off, off) / (r * r)), left = 1. - (along - first) / wayOf[i].w;
+          got += in2 * in2 / (r * r + .5) * left * left * haze(p);
+        }
+        sum += colorOf[i].rgb * got * part * onwards(-dv);
+      }
+      if (moonlit) {
+        float far = min(end, ${MOONLIT}.), part = far / 18., got = 0.;
+        for (int j = 0; j < 18; j++) {
+          float k = (float(j) + dice) * part;
+          vec3 p = eye + ray * k, m = (toMoonMap * vec4(p, 1.)).xyz;
+          vec2 e = smoothstep(.5, .42, abs(m.xy - .5));
+          got += texture(tMoon, m) * e.x * e.y * exp(-max(0., p.y) * .13) * (1. - k / ${MOONLIT}.) * haze(p * .6);
+        }
+        sum += moonlight * got * part * onwards(dot(ray, toMoon));
+      }
+      gl_FragColor = vec4(sum, 1.);
+    }`)
+
   const brightMat = quadMat({ tWorld: seen.tWorld }, `${LINEAR}
     uniform sampler2D tWorld;
     void main() { vec4 s = texture2D(tWorld, at); vec3 c = min(linear(s.rgb), vec3(3.)); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.7, 1.15, l), 1.); }`)
@@ -78,32 +154,33 @@ function build() {
     void main() { vec2 h = px * .5; gl_FragColor = (texture2D(tex, at + vec2(px.x, 0.)) + texture2D(tex, at - vec2(px.x, 0.)) + texture2D(tex, at + vec2(0., px.y)) + texture2D(tex, at - vec2(0., px.y))
       + 2. * (texture2D(tex, at + h) + texture2D(tex, at - h) + texture2D(tex, at + vec2(h.x, -h.y)) + texture2D(tex, at + vec2(-h.x, h.y)))) / 12.; }`, { blending: THREE.AdditiveBlending, transparent: true })
 
-  const lastMat = quadMat({ ...seen, tLight: { value: light.texture }, tGlow: { value: glows[0].texture }, px: { value: new THREE.Vector2() } }, `${LINEAR}
-    uniform sampler2D tWorld, tDepth, tLight, tGlow; uniform vec2 px; uniform float near, far;
+  const lastMat = quadMat({ ...seen, tLight: { value: light.texture }, tRays: { value: rays.texture }, tGlow: { value: glows[0].texture }, px: { value: new THREE.Vector2() }, corners: { value: 1 }, air: { value: 1 }, glow: { value: 1 }, film: { value: 1 } }, `${LINEAR}
+    uniform sampler2D tWorld, tDepth, tLight, tRays, tGlow; uniform vec2 px; uniform float near, far, corners, air, glow, film;
     ${DISTANCE}
     void main() {
       vec4 s = texture2D(tWorld, at);
       vec3 c = linear(s.rgb);
-      // The half size picture is grainy: averaged here, over what lies at the same distance
+      // The half size pictures are grainy: averaged here, over what lies at the same distance
       float d = away(texture2D(tDepth, at).r), sum = 0., l = 0.;
+      vec3 rays = vec3(0.);
       for (int i = 0; i < 16; i++) {
         vec2 uv = at + (vec2(float(i % 4), float(i / 4)) - 1.5) * px;
         float k = 1e-3 + max(0., 1. - abs(away(texture2D(tDepth, uv).r) - d) / (.03 * d + .05));
-        l += texture2D(tLight, uv).r * k; sum += k;
+        l += texture2D(tLight, uv).r * k; rays += texture2D(tRays, uv).rgb * k; sum += k;
       }
-      l /= sum;
+      l = mix(1., l / sum, corners);
       // What shines by itself stays bright in a corner
       c = c * mix(l, 1., smoothstep(.45, .95, max(c.r, max(c.g, c.b))));
-      c += texture2D(tGlow, at).rgb * .014;
+      c += rays / sum * air + texture2D(tGlow, at).rgb * .014 * glow;
       vec3 f = c * 1.02;
       f = clamp(f * (2.51 * f + .03) / (f * (2.43 * f + .59) + .14), 0., 1.);
-      c = mix(min(c, 1.), f, .7);
+      c = mix(min(c, 1.), f, .7 * film);
       vec2 q = at - .5;
-      c *= 1. - .38 * smoothstep(.12, .62, dot(q, q));
+      c *= 1. - .38 * film * smoothstep(.12, .62, dot(q, q));
       c = pow(c, vec3(1. / 2.2)) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
       gl_FragColor = vec4(c, s.a);
     }`)
-  return { world, light, glows, seen, lightMat, brightMat, downMat, upMat, lastMat, tap, quad: new FullScreenQuad() }
+  return { world, light, rays, glows, seen, lightMat, raysMat, brightMat, downMat, upMat, lastMat, tap, quad: new FullScreenQuad() }
 }
 let kit: ReturnType<typeof build> | null = null
 
@@ -111,11 +188,50 @@ const size = new THREE.Vector2()
 function fitTo(k: NonNullable<typeof kit>, w: number, h: number) {
   if (k.world.width === w && k.world.height === h) return
   k.world.setSize(w, h)
-  k.light.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+  for (const t of [k.light, k.rays]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
   k.glows.forEach((g, i) => g.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))))
-  k.lightMat.uniforms.px.value.set(1 / w, 1 / h)
-  k.lastMat.uniforms.px.value.set(1 / w, 1 / h)
+  for (const m of [k.lightMat, k.raysMat, k.lastMat]) m.uniforms.px.value.set(1 / w, 1 / h)
 }
+
+const seenNow = (o: THREE.Object3D | null): boolean => !o || (o.visible && seenNow(o.parent))
+const tip = new THREE.Vector3()
+const way = new THREE.Vector3()
+/** Tells the pass about every lamp there is now. False: there is no light in the air to draw. */
+function lightAir(k: NonNullable<typeof kit>, c: THREE.PerspectiveCamera) {
+  const u = k.raysMat.uniforms
+  let n = 0
+  for (const s of shafts) {
+    if (n === SHAFTS || !seenNow(s.cone)) continue
+    tip.copy(s.tip).applyMatrix4(s.cone.matrixWorld)
+    way.copy(s.way).transformDirection(s.cone.matrixWorld)
+    const first = s.r / s.wide
+    tip.addScaledVector(way, -first)
+    u.tipOf.value[n].set(tip.x, tip.y, tip.z, s.wide)
+    u.wayOf.value[n].set(way.x, way.y, way.z, s.far)
+    // A wide lamp sends out more light than a small one
+    const p = s.k * LAMP_AIR * (s.r / 0.14)
+    u.colorOf.value[n++].set(s.color.r * p, s.color.g * p, s.color.b * p, first)
+  }
+  u.lamps.value = n
+  const s = moonNow?.shadow
+  const map = s?.map?.depthTexture ?? null
+  u.moonlit.value = !!map && s!.intensity > 0
+  u.tMoon.value = map
+  if (map) {
+    u.toMoonMap.value.copy(s!.matrix)
+    u.toMoon.value.copy(moonNow!.position).sub(moonNow!.target.position).normalize()
+    u.moonlight.value.copy(moonNow!.color).multiplyScalar(MOON_AIR)
+  }
+  u.unproj.value.copy(c.projectionMatrixInverse)
+  u.world.value.copy(c.matrixWorld)
+  u.eye.value.setFromMatrixPosition(c.matrixWorld)
+  // Starts over now and then, or the drift would go in steps after a few hours
+  u.t.value = (performance.now() / 1000) % 3600
+  return n > 0 || u.moonlit.value
+}
+/** How much light the haze catches: from the lamps, and from the moon. */
+const LAMP_AIR = 1
+const MOON_AIR = 0.0018
 
 /** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo. */
 export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false) {
@@ -138,7 +254,11 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   }
   gl.shadowMap.needsUpdate = true
   gl.setRenderTarget(k.world)
+  // The painted cones stay out of this picture only
+  const cones = [...shafts].filter((s) => s.cone.visible)
+  for (const s of cones) s.cone.visible = false
   gl.render(scene, camera)
+  for (const s of cones) s.cone.visible = true
 
   const c = camera as THREE.PerspectiveCamera
   k.seen.near.value = c.near
@@ -146,19 +266,29 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   const u = k.lightMat.uniforms
   u.proj.value.copy(c.projectionMatrix)
   u.unproj.value.copy(c.projectionMatrixInverse)
-  pass(k.lightMat, k.light)
+  const like = get().scene
+  const last = k.lastMat.uniforms
+  last.corners.value = like.corners / 100
+  last.glow.value = like.glow / 100
+  last.film.value = like.film / 100
+  // What is turned off costs nothing
+  if (like.corners) pass(k.lightMat, k.light)
+  last.air.value = like.rays && lightAir(k, c) ? like.rays / 100 : 0
+  if (last.air.value) pass(k.raysMat, k.rays)
 
-  pass(k.brightMat, k.glows[0])
-  const from = (t: THREE.WebGLRenderTarget) => {
-    k.tap.tex.value = t.texture
-    k.tap.px.value.set(1 / t.width, 1 / t.height)
+  if (like.glow) {
+    pass(k.brightMat, k.glows[0])
+    const from = (t: THREE.WebGLRenderTarget) => {
+      k.tap.tex.value = t.texture
+      k.tap.px.value.set(1 / t.width, 1 / t.height)
+    }
+    for (let i = 1; i < GLOWS; i++) { from(k.glows[i - 1]); pass(k.downMat, k.glows[i]) }
+    // The way back up adds each size to the next, so they must not be wiped first
+    const wipe = gl.autoClear
+    gl.autoClear = false
+    for (let i = GLOWS - 1; i > 0; i--) { from(k.glows[i]); pass(k.upMat, k.glows[i - 1]) }
+    gl.autoClear = wipe
   }
-  for (let i = 1; i < GLOWS; i++) { from(k.glows[i - 1]); pass(k.downMat, k.glows[i]) }
-  // The way back up adds each size to the next, so they must not be wiped first
-  const wipe = gl.autoClear
-  gl.autoClear = false
-  for (let i = GLOWS - 1; i > 0; i--) { from(k.glows[i]); pass(k.upMat, k.glows[i - 1]) }
-  gl.autoClear = wipe
   const to = soft ? openLens(gl, false) : null
   pass(k.lastMat, to)
   if (to) throughLens(gl, c, to.texture, k.world.depthTexture!, shot)
@@ -178,9 +308,9 @@ export function RealShadows() {
       gl.shadowMap.enabled = false
       if (!kit) return
       // Some hundred megabytes on a big screen
-      for (const t of [kit.world, kit.light, ...kit.glows]) t.dispose()
+      for (const t of [kit.world, kit.light, kit.rays, ...kit.glows]) t.dispose()
       kit.world.depthTexture?.dispose()
-      for (const m of [kit.lightMat, kit.brightMat, kit.downMat, kit.upMat, kit.lastMat]) m.dispose()
+      for (const m of [kit.lightMat, kit.raysMat, kit.brightMat, kit.downMat, kit.upMat, kit.lastMat]) m.dispose()
       kit.quad.dispose()
       kit = null
     }
@@ -209,8 +339,10 @@ const spot = new THREE.Vector3()
 const ahead = new THREE.Vector3()
 const side = new THREE.Vector3()
 const over = new THREE.Vector3()
+let moonNow: THREE.DirectionalLight | null = null
 /** Lets the moon's shadows follow the camera. `from` is the way to the moon, one metre long. */
 export function aimMoon(moon: THREE.DirectionalLight, camera: THREE.Camera, from: THREE.Vector3, on: boolean) {
+  moonNow = moon
   const s = moon.shadow
   if (s.mapSize.x !== MAP) {
     s.mapSize.set(MAP, MAP)
@@ -220,7 +352,7 @@ export function aimMoon(moon: THREE.DirectionalLight, camera: THREE.Camera, from
     s.normalBias = 0.03
     s.radius = 2.2
   }
-  s.intensity = on ? 1 : 0
+  s.intensity = on ? get().scene.shadows / 100 : 0
   camera.getWorldDirection(ahead).setY(0).normalize()
   spot.copy(camera.position).addScaledVector(ahead, AROUND * 0.6)
   // In whole steps of the map, or the edges of the shadows would crawl as you walk

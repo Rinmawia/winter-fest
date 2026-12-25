@@ -6,8 +6,9 @@ import { spare } from './spareLamp.ts'
 import { burstAt } from '../lib/audio.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
-import { useStore } from '../lib/store.ts'
+import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
+import { type Shaft, shafts } from './shafts.ts'
 import { useFestFrame } from './Areas.tsx'
 
 const PALETTE = ['#ff3d6e', '#38a3ff', '#5ff0b0', '#ffb84d', '#a46bff'].map((c) => new THREE.Color(c))
@@ -40,6 +41,13 @@ export function Beams() {
       return m
     })
   }, [n])
+  const lamps = useMemo(() => heads.map((cone): Shaft => ({
+    cone, tip: new THREE.Vector3(), way: new THREE.Vector3(0, -1, 0), color: (cone.material as THREE.ShaderMaterial).uniforms.c.value, k: 0, r: 0.14, wide: 0.075, far: 38,
+  })), [heads])
+  useEffect(() => {
+    lamps.forEach((l) => shafts.add(l))
+    return () => lamps.forEach((l) => shafts.delete(l))
+  }, [lamps])
   useFestFrame(() => {
     const b = beat()
     heads.forEach((m, i) => {
@@ -49,7 +57,7 @@ export function Beams() {
       const tower = m.position.z > 10
       m.rotation.x = tower ? Math.sin(b * 1.1 + i) * 0.35 : -0.55 + Math.sin(b * 1.6 + i * 0.7) * 0.4
       m.rotation.z = tower ? Math.sign(m.position.x) * -0.75 + Math.sin(b * 0.9 + i) * 0.3 : Math.sin(b * 0.8 + i * 1.3) * 0.5
-      u.k.value = 0.2 + 0.16 * Math.max(0, 1 - (b % 0.25) * 6)
+      u.k.value = lamps[i].k = 0.2 + 0.16 * Math.max(0, 1 - (b % 0.25) * 6)
     })
   })
   return <>{heads.map((m, i) => <primitive key={i} object={m} />)}</>
@@ -228,6 +236,7 @@ export function Snow() {
   useFrame(({ clock, camera }) => {
     const u = (pts.material as THREE.ShaderMaterial).uniforms
     u.t.value = clock.elapsedTime
+    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow) / 100))
     ;(u.eye.value as THREE.Vector3).copy(camera.position)
   })
   return <primitive object={pts} />

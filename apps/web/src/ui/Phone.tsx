@@ -1,13 +1,8 @@
-import { STATUS_MAX, ZONE_NAMES } from '@winter-fest/shared'
+import { ZONE_NAMES } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { myEmotes, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
-import { setMaster, setStageVolume } from '../lib/audio.ts'
-import { loadLocal, saveLocal } from '../lib/cookies.ts'
-import { block, tagOf } from '../lib/dm.ts'
-import { send } from '../lib/net.ts'
-import { autoLevel } from '../lib/crash.ts'
-import { GFX, LEVELS, canReal, type Level } from '../lib/gfx.ts'
-import { newSnap, type PhoneApp, UI_SIZES, type UiSize, get, set, setPopups, useStore } from '../lib/store.ts'
+import { loadLocal } from '../lib/cookies.ts'
+import { newSnap, type PhoneApp, get, set, useStore } from '../lib/store.ts'
 import { Messages } from './Messages.tsx'
 import { InventoryApp } from './Inventory.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -20,9 +15,8 @@ import { GalleryApp } from './Gallery.tsx'
 import { DroneApp } from './DroneApp.tsx'
 import { MapApp, TaxiApp, WorkApp } from './Jobs.tsx'
 import { MusicApp } from './Music.tsx'
+import { SettingsApp } from './Settings.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
-import { startTour } from './Tour.tsx'
-import { stageSound, turnOnStageSound } from '../scene/MainScreen.tsx'
 
 const go = (phone: PhoneApp | null) => set({ phone })
 export function Phone() {
@@ -40,7 +34,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'drone' ? <DroneApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages Bar={Bar} /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <Settings />}
+        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'drone' ? <DroneApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages Bar={Bar} /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : <SettingsApp Bar={Bar} />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -118,7 +112,7 @@ function Home() {
         <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="rifle" label="Weapons" onClick={() => go('arms')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />
-        <App n="gear" label="Settings" onClick={() => go('settings')} />
+        <App n="gear" label="Settings" onClick={() => set({ phone: 'settings', settings: null })} />
         <App n="bag" label="Inventory" k="B" onClick={() => go('bag')} />
         <App n="gallery" label="Gallery" onClick={() => go('gallery')} />
         <App n="drone" label="Drone" onClick={() => go('drone')} />
@@ -165,83 +159,6 @@ function Poses() {
         <button className="btn" onClick={strike(waveLight)}>Wave phone flash</button>
         <button className="btn" onClick={() => go('camera')}>Take a selfie</button>
         <p className="hint">Picking a pose puts the phone away. Walk to stop it.</p>
-      </div>
-    </>
-  )
-}
-
-function Pick<T extends string>({ label, all, now, pick, name, tour }: { label: string; all: readonly T[]; now: T; pick: (v: T) => void; name: (v: T) => string; tour?: string }) {
-  return <><span className="label">{label}</span><div className="seg" data-tour={tour}>{all.map((v) => <button key={v} aria-pressed={v === now} onClick={() => pick(v)}>{name(v)}</button>)}</div></>
-}
-/**
- * For players whose browser still holds the stage sound back. The tap itself turns the sound on, as
- * browsers only allow sound from a tap, and the line under it says how the sound is doing.
- */
-function StageSoundButton() {
-  const [state, setState] = useState(stageSound)
-  useEffect(() => {
-    const t = setInterval(() => setState(stageSound()), 1000)
-    return () => clearInterval(t)
-  }, [])
-  const turnOn = () => {
-    // A slider at 0 would make the button look broken, so bring it back up too
-    if (get().volume === 0) { set({ volume: 80 }); setMaster(80); saveLocal('volume', 80) }
-    if (get().stageVolume === 0) { set({ stageVolume: 80 }); setStageVolume(80); saveLocal('stageVolume', 80) }
-    turnOnStageSound()
-    setTimeout(() => setState(stageSound()), 600)
-  }
-  return (
-    <>
-      <button className={state === 'on' ? 'btn' : 'btn primary'} data-sound onClick={turnOn}><Icon n="music" size={18} />{state === 'on' ? 'Stage sound is on' : 'Turn on stage sound'}</button>
-      <p className="hint">{state === 'on' ? 'Walk up to the stage to hear it. Tap again if you still hear nothing.' : state === 'blocked' ? 'Your browser is holding the stage sound back. Tap the button to let it play.' : 'Nothing is playing on the stage screen right now. Tap to start it.'}</p>
-    </>
-  )
-}
-function Settings() {
-  const volume = useStore((s) => s.volume)
-  const stageVolume = useStore((s) => s.stageVolume)
-  const mouseSpeed = useStore((s) => s.mouseSpeed)
-  const touch = useStore((s) => s.touch)
-  const level = useStore((s) => s.level)
-  const quality = useStore((s) => s.quality)
-  const ui = useStore((s) => s.ui)
-  const login = useStore((s) => s.login)
-  const blocked = useStore((s) => s.blocked)
-  const players = useStore((s) => s.players)
-  const names = useStore((s) => s.names)
-  const colorContacts = useStore((s) => s.colorContacts)
-  const popups = useStore((s) => s.popups)
-  const myId = useStore((s) => s.myId)
-  const [status, setStatus] = useState(() => players[myId]?.status ?? '')
-  return (
-    <>
-      <Bar title="Settings" />
-      <div className="settings">
-        <label className="field"><span>Status line</span>
-          <input maxLength={STATUS_MAX} value={status} placeholder="Shown under your name tag" onChange={(e) => setStatus(e.target.value)} onBlur={() => { const v = status.trim(); if (v !== (players[myId]?.status ?? '')) send({ t: 'status', text: v }) }} />
-        </label>
-        <label className="toggle"><span><b>Show names over heads</b><small>Names stay on in Gel Blaster War, in team colors.</small></span><input type="checkbox" checked={names} onChange={(e) => { set({ names: e.target.checked }); saveLocal('names', e.target.checked) }} /></label>
-        <label className="toggle"><span><b>Color names for contacts</b><small>People you saved get a colorful name. Everyone else stays white.</small></span><input type="checkbox" checked={colorContacts} onChange={(e) => { set({ colorContacts: e.target.checked }); saveLocal('colorContacts', e.target.checked) }} /></label>
-        <label className="toggle"><span><b>Pop-up notifications</b><small>Announcement banners and alerts like new snaps, hearts and messages. Off, announcements still show in chat.</small></span><input type="checkbox" checked={popups} onChange={(e) => setPopups(e.target.checked)} /></label>
-        <label className="field"><span>Volume {volume}%</span>
-          <input type="range" min={0} max={100} value={volume} onChange={(e) => { const v = Number(e.target.value); set({ volume: v }); setMaster(v); saveLocal('volume', v) }} />
-        </label>
-        <label className="field"><span>Stage sound {stageVolume}%</span>
-          <input type="range" min={0} max={100} value={stageVolume} onChange={(e) => { const v = Number(e.target.value); set({ stageVolume: v }); setStageVolume(v); saveLocal('stageVolume', v) }} />
-        </label>
-        <StageSoundButton />
-        {!touch && <label className="field"><span>Mouse sensitivity {mouseSpeed}%</span>
-          <input type="range" min={20} max={300} step={10} value={mouseSpeed} onChange={(e) => { const v = Number(e.target.value); set({ mouseSpeed: v }); saveLocal('mouseSpeed', v) }} />
-        </label>}
-        <Pick label="Size of buttons and text" all={Object.keys(UI_SIZES) as UiSize[]} now={ui} pick={(v) => { set({ ui: v }); saveLocal('ui2', v) }} name={(v) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))} />
-        <Pick label="Graphics" tour="graphics" all={['auto', ...LEVELS.filter((q) => q !== 'ultra' || quality === 'ultra' || canReal())] as Level[]} now={level} pick={(v) => { set({ level: v, quality: v === 'auto' ? autoLevel() : v }); saveLocal('level', v) }} name={(v) => (v === 'auto' ? 'Auto' : GFX[v].name)} />
-        <p className="hint">{level === 'auto' ? `Picked for this device: ${GFX[quality].name}. It steps down by itself if the picture gets choppy.` : level === 'ultra' ? 'Moon shadows, darker corners, a soft glow and film colors. For very strong computers and phones: it uses more battery and makes the device warm.' : level === 'super' ? 'Everything on. For strong computers and phones.' : level === 'low' ? 'For older phones. Simple shapes and lighting, no haze, smaller pictures on signs, and fewer people in full detail.' : 'Auto picks this for you.'}</p>
-        <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
-        <button className="btn" onClick={() => { set({ phone: null }); startTour() }}><Icon n="eye" size={18} />Show the tour again</button>
-        <button className="btn" onClick={() => set({ modal: { k: 'account' }, phone: null })}><Icon n="user" size={18} />{login ? 'Your account' : 'Create ID or sign in'}</button>
-        {/* Only on a device that has signed in to Admin once (the /admin page sets this) */}
-        {loadLocal('admin', false) && <button className="btn" onClick={() => go('admin')}>Admin</button>}
-        {blocked.length > 0 && <><span className="label">Blocked players</span><div className="chips">{blocked.map((id) => <button key={id} onClick={() => { const p = players[id]; if (p) block(tagOf(p), false, p.name); else set({ blocked: blocked.filter((b) => b !== id) }) }}>Unblock {players[id]?.name ?? 'player'}</button>)}</div></>}
       </div>
     </>
   )
