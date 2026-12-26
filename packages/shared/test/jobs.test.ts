@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, TLANG_FOOT, TLANG_PEAK, TRAIL, onTlang, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isLate, isStars, isTip, metresOn, paved, plotFull, nightBonus, nightHours, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
+import { pickupOf, KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, TLANG_FOOT, TLANG_PEAK, TRAIL, onTlang, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isLate, isStars, isTip, metresOn, paved, plotFull, nightBonus, nightHours, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
@@ -13,8 +13,11 @@ test('the late night bonus runs from evening to early morning in India, and is h
   assert.deepEqual([nightBonus(28), nightBonus(11)], [14, 6])
   assert.equal(nightHours(), '10 PM to 5 AM')
 })
-test('orders only hold what the cafe sells, in amounts one can carry', () => {
-  assert.deepEqual(cleanDishes([{ item: 'thingpui', n: 1 }, { item: 'thingpui', n: 2 }, { item: 'gelComet', n: 1 }]), [{ item: 'thingpui', n: 3 }])
+test('orders only hold what the cafe and the Store sell, in amounts one can carry', () => {
+  assert.deepEqual(cleanDishes([{ item: 'thingpui', n: 1 }, { item: 'thingpui', n: 2 }, { item: 'sticks', n: 1 }, { item: 'thleng', n: 1 }, { item: 'bike', n: 1 }, { item: 'apiIce', n: 1 }, { item: 'toString', n: 1 }]), [{ item: 'thingpui', n: 3 }])
+  assert.deepEqual(cleanDishes([{ item: 'tent2', n: 2 }, { item: 'hoverboard', n: 3 }, { item: 'popcorn', n: 2 }]), [{ item: 'tent2', n: 2 }, { item: 'hoverboard', n: 1 }, { item: 'popcorn', n: 1 }])
+  assert.equal(dishesCost([{ item: 'tent', n: 2 }, { item: 'skates', n: 1 }, { item: 'cocoa', n: 1 }]), 675)
+  assert.deepEqual([pickupOf([{ item: 'tent', n: 1 }]).name, pickupOf([{ item: 'tent', n: 1 }, { item: 'chaw', n: 1 }]).name], ['Store', 'Thingpui Dawr'])
   assert.equal(dishesCost([{ item: 'thingpui', n: 3 }]), 15)
   for (const bad of [null, [], [{ item: 'thingpui', n: -1 }], [{ item: 'thingpui', n: 1.5 }], [{ item: 'chaw', n: JOBS.portions + 1 }, { item: 'thingpui', n: 1 }]]) assert.equal(cleanDishes(bad), null)
 })

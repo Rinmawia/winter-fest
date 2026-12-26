@@ -1,8 +1,8 @@
+import { type StoreTab, collect, dropItem, get, nextKey, set, toast } from './store.ts'
 import { JOBS, RIDES, gateFor, inKawnchei, type JobOffer, type MyJob, type ServerMsg, WORK_ITEM, type Way, follow, groundAt, hill, lapsTo, metresOn, wayTo, RN, RN_LAP, RN_RISE, inArena } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { ents, me, ride } from './runtime.ts'
 import { saveLocal } from './cookies.ts'
-import { collect, dropItem, get, nextKey, set, toast } from './store.ts'
 
 /** How long a new request stays on a rider's screen. It waits in the app after that. */
 export const OFFER_MS = 25_000
@@ -21,6 +21,21 @@ export function mustRide() {
   else if (working()) toast('No teleporting on a job. Follow the arrow, or give the job up in the Hnaruak app.')
   else return false
   return true
+}
+
+// ---- The Store and its deliveries ----
+
+/** Up on the hill the Store is closed, so everything from it comes as a delivery (Rin, 2026-12-26). */
+export const onHill = (s = get()) => s.zone === 'tlang'
+/** Opens Taxi & food on one of the Store's shelves, with these already in the order. */
+export function orderIn(aisle: StoreTab, keys: string[] = []) {
+  set((s) => ({ modal: null, bag: false, emotes: false, phone: 'taxi', taxiTab: 'store', aisle: aisle === 'items' ? 'weapons' : aisle, cart: { ...s.cart, ...Object.fromEntries(keys.map((k) => [k, 1])) } }))
+}
+/** The Store itself, or its shelves in Taxi & food where it is closed. */
+export function openStore(tab: StoreTab) {
+  if (!onHill()) return set({ phone: null, emotes: false, modal: { k: 'store', tab } })
+  toast('The Store is closed up here. Order what you need and it is brought to you.')
+  orderIn(tab)
 }
 
 // ---- What the server says ----
@@ -49,6 +64,8 @@ export function gotJob(job: MyJob | null) {
   const was = get().job
   // You are on: remember both ends, to go there again or back
   if (job?.kind === 'ride' && job.role === 'customer' && job.stage === 'drop' && (was?.id !== job.id || was.stage !== 'drop')) keepRecent(job.to, job.from)
+  // The order is on its way in, so the next one starts empty
+  if (job?.kind === 'food' && job.role === 'customer' && was?.id !== job.id) set({ cart: {} })
   set({ job, ...(job && { jobAsks: [], jobDone: null }) })
   // Riders are led by their job, and passengers do not steer
   if (job && (job.role === 'rider' || (job.kind === 'ride' && job.stage === 'drop'))) set({ goal: null })
@@ -72,9 +89,10 @@ export function gotJobNews(m: Extract<ServerMsg, { t: 'jobNews' }>) {
 }
 export function gotJobDone(m: Extract<ServerMsg, { t: 'jobDone' }>) {
   blip('tada')
-  if (m.role === 'customer') set({ rate: { id: m.id, kind: m.kind, name: m.name } })
+  for (const i of m.free ?? []) collect(i)
+  if (m.role === 'customer' && !m.helped) set({ rate: { id: m.id, kind: m.kind, name: m.name } })
   // What was said on the way is over, and would cover the card
-  set({ toasts: [], jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, bonus: m.bonus, until: Date.now() + DONE_MS[m.role], key: nextKey() } })
+  set({ toasts: [], jobDone: { id: m.id, kind: m.kind, role: m.role, name: m.name, fare: m.fare, bonus: m.bonus, helped: m.helped, until: Date.now() + DONE_MS[m.role], key: nextKey() } })
 }
 
 export function gotRated(id: number) {

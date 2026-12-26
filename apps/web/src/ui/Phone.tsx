@@ -1,3 +1,4 @@
+import { openStore } from '../lib/jobs.ts'
 import { ZONE_NAMES } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { myEmotes, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
@@ -74,10 +75,10 @@ const TINT: Partial<Record<IconName, [string, string]>> = {
   bag: ['#ffd36e', '#c7841a'], smile: ['#ffe27a', '#ff9f43'], bolt: ['#ffef7a', '#ff7a2f'], shield: ['#ff7a7a', '#a8233a'], camera: ['#7d8bff', '#3341c9'],
   snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'], taxi: ['#5ff0b0', '#12806a'], helmet: ['#ffdf4d', '#e59a00'], drone: ['#8fe3ff', '#2f5bd8'], weather: ['#7cc7ff', '#2a6fd6'],
 }
-function App({ n, label, badge, onClick, on, k }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void; k?: string }) {
+function App({ n, label, badge, onClick, on, off, k }: { off?: boolean; n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void; k?: string }) {
   const [a, z] = TINT[n] ?? ['#f6f5f540', '#f6f5f51a']
   const touch = useStore((s) => s.touch)
-  return <button className="app" data-tour={label} aria-pressed={on} onClick={onClick} title={k && !touch ? `${label} (${k})` : undefined}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}{k && !touch && <kbd className="k">{k}</kbd>}</i><span>{label}</span></button>
+  return <button className={off ? 'app off' : 'app'} data-tour={label} aria-label={off ? `${label}, closed` : undefined} aria-pressed={on} onClick={onClick} title={k && !touch ? `${label} (${k})` : undefined}><i style={{ '--a': a, '--z': z } as React.CSSProperties}><Icon n={n} size={26} />{badge ? <em>{badge}</em> : null}{k && !touch && <kbd className="k">{k}</kbd>}</i><span>{label}</span></button>
 }
 
 function Home() {
@@ -107,7 +108,7 @@ function Home() {
         <App n="pencil" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
         <App n="taxi" label="Taxi & food" badge={job?.role === 'customer' || toRate ? 1 : 0} onClick={() => go('taxi')} />
         {signed && <App n="helmet" label="Hnaruak" badge={job?.role === 'rider' ? 1 : offers} onClick={() => go('work')} />}
-        <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
+        <App n="shop" label="Store" off={zone === 'tlang'} onClick={() => openStore(zone === 'tlang' ? 'camping' : 'free')} />
         <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />
         <App n="hanger" label="Outfits" k="O" onClick={openOutfits} />
         <App n="paw" label="Pets" onClick={() => go('pets')} />

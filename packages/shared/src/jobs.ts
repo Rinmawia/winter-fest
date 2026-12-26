@@ -1,18 +1,20 @@
 /**
- * Rider jobs (Rin, 2026-12-23): people sign up at Hnaruak and bring food from Thingpui Dawr, or take
+ * Rider jobs (Rin, 2026-12-23): people sign up at Hnaruak and bring food from Thingpui Dawr and anything from the Store, or take
  * people somewhere on the back of their scooter. The server keeps every job, see apps/server/src/jobs.ts.
  */
-import { CAFE_ITEMS, FIREWORK, STOCK, type FoodItem } from './items.ts'
+import { CAFE_ITEMS, FIREWORK, FREE_ITEMS, STOCK, STORE_STOCK, THLENG, isFood, isStock, priceOf } from './items.ts'
 import { hill } from './park.ts'
 import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
 import { paved } from './roads.ts'
 import { TLANG, TRAIL, onTlang } from './tlang.ts'
 import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
+/** `food` is every delivery, also of things from the Store. */
 export type JobKind = 'food' | 'ride'
 /** Waiting for a rider, the rider on the way to pick up (the food or the passenger), and on the way to the end. */
 export type JobStage = 'open' | 'pickup' | 'drop'
-export interface Dish { item: FoodItem; n: number }
+/** Something in an order: a dish, or anything the Store sells, by the name it has in `stock`, `owned` or the bag. */
+export interface Dish { item: string; n: number }
 export interface JobPoint { x: number; z: number; name: string }
 /** What riders see of a job nobody has taken yet. `until` is when it gives up, on the server's clock. */
 export interface JobOffer { id: number; kind: JobKind; name: string; dishes?: Dish[]; from: JobPoint; to: JobPoint; fare: number; /** What the fest adds for the rider at night, on top of the fare. */ bonus?: number; metres: number; until: number }
@@ -75,6 +77,8 @@ export const JOBS = {
   night: { from: 22, to: 5, extra: 0.5 },
   /** How long a request looks for a rider before the coins go back. */
   openMs: 3 * 60_000,
+  /** The Store is closed up on the hill, so an order from there always arrives: after this long without any rider on duty, or after `openMs`, the Store sends somebody of its own. */
+  helpMs: 60_000,
   /** How long a rider may take for one leg of a job. */
   legMs: 5 * 60_000,
   /** How long somebody who lost their connection keeps their place. */
@@ -87,8 +91,8 @@ export const JOBS = {
   fastest: 22,
   /** What a scooter really makes, round corners and through people. For saying how long it takes. */
   pace: 8,
-  /** Different dishes and portions in one order. */
-  dishes: 6, portions: 10,
+  /** Things in one order. */
+  portions: 10,
   /** Tips to choose from, one for each trip. */
   tips: [5, 10, 20, 50],
   /** How long a trip can still be rated. */
@@ -114,17 +118,27 @@ export const nightHours = () => [JOBS.night.from, JOBS.night.to].map((h) => `${h
 export const ratingText = (r: Rating) => (r.n ? r.avg.toFixed(1) : 'New')
 export const isStars = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 5
 export const isTip = (x: unknown): x is number => x === 0 || (JOBS.tips as readonly unknown[]).includes(x)
-export const dishesCost = (d: Dish[]) => d.reduce((n, x) => n + STOCK[x.item].price * x.n, 0)
-/** Only what the cafe sells, in amounts one can carry. Null when nothing is left of it. */
+/** What a thing costs in an order, 0 for what the Store hands out for free. Null for what no rider brings. */
+export function goodPrice(key: unknown): number | null {
+  if (typeof key !== 'string' || key === THLENG) return null
+  if (isStock(key)) return (CAFE_ITEMS as readonly string[]).includes(key) || (STORE_STOCK as readonly string[]).includes(key) ? STOCK[key].price : null
+  return (FREE_ITEMS as readonly string[]).includes(key) ? 0 : (priceOf(key) ?? null)
+}
+/** Yours for good once you have it, so there is one of it in an order at most. */
+export const isOnce = (key: string) => !isStock(key)
+/** Up on the hill the Store is closed, and riders bring what one needs (Rin, 2026-12-26). */
+export const storeShut = (x: number, z: number) => zoneAt(x, z) === 'tlang'
+export const dishesCost = (d: Dish[]) => d.reduce((n, x) => n + (goodPrice(x.item) ?? 0) * x.n, 0)
+/** Only what the cafe and the Store sell, in amounts one can carry. Null when nothing is left of it. */
 export function cleanDishes(x: unknown): Dish[] | null {
   if (!Array.isArray(x)) return null
-  const by = new Map<FoodItem, number>()
+  const by = new Map<string, number>()
   for (const d of x.slice(0, 40) as Partial<Dish>[]) {
-    if (!d || !(CAFE_ITEMS as readonly FoodItem[]).includes(d.item as FoodItem) || !Number.isInteger(d.n) || d.n! < 1) continue
-    by.set(d.item as FoodItem, Math.min(FIREWORK.most, (by.get(d.item as FoodItem) ?? 0) + d.n!))
+    if (!d || !d.item || goodPrice(d.item) === null || !Number.isInteger(d.n) || d.n! < 1) continue
+    by.set(d.item, isOnce(d.item) ? 1 : Math.min(FIREWORK.most, (by.get(d.item) ?? 0) + d.n!))
   }
   const out = [...by].map(([item, n]): Dish => ({ item, n }))
-  return out.length && out.length <= JOBS.dishes && out.reduce((n, d) => n + d.n, 0) <= JOBS.portions ? out : null
+  return out.length && out.reduce((n, d) => n + d.n, 0) <= JOBS.portions ? out : null
 }
 /** "in under a minute", "in about 2 minutes" */
 export function etaText(metres: number): string {
@@ -136,6 +150,10 @@ export function etaText(metres: number): string {
 
 /** Where the food is handed out. */
 export const KITCHEN: JobPoint = { ...before(CAFE, BOOTH_TENT + 1.2), name: 'Thingpui Dawr' }
+/** Where riders get what the Store sells. */
+export const STORE_DOOR: JobPoint = { ...before(BOOTHS.find((b) => b.id === 'store')!, BOOTH_TENT + 1.2), name: 'Store' }
+/** Where an order is picked up. With food in it that is Thingpui Dawr, and the Store next door sends its things over. */
+export const pickupOf = (d: Dish[]) => (d.some((x) => isFood(x.item)) ? KITCHEN : STORE_DOOR)
 /** A place a ride can go: one the fingerposts know, a tent in the corner row, `plot:4` for a stall or store, or `at:12.5,-40` for any spot on the map. */
 export type RideTo = `place:${PlaceId}` | 'cafe' | `booth:${string}` | `plot:${number}` | `at:${number},${number}`
 export function rideTo(key: unknown): JobPoint | null {

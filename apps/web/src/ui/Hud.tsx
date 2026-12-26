@@ -2,6 +2,7 @@ import { RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
+import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
@@ -132,7 +133,7 @@ export function Hud() {
             <button className="icon-btn" data-tour="players" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
             <PlayerMenu coins={coins} />
             {roster && <Roster />}
-            {emotes && !touch && <div className="emotes panel">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
+            {emotes && !touch && <div className="emotes panel">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => openStore('emotes')}>More emotes</button></div>}
           </nav>
         </>
       )}
@@ -148,7 +149,7 @@ export function Hud() {
       <ArmsHud />
       {touch && <GunDock />}
       {touch ? <TouchControls /> : !phone && <div className="desk-phone"><ScopeButton /><ArmButton /><PhoneButton /></div>}
-      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => set({ emotes: false, modal: { k: 'store', tab: 'emotes' } })}>More emotes</button></div>}
+      {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => openStore('emotes')}>More emotes</button></div>}
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />

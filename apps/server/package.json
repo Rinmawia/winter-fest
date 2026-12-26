@@ -23,6 +23,7 @@
     "test:floor": "node --experimental-strip-types --no-warnings scripts/floor-test.ts",
     "test:kiss": "node --experimental-strip-types --no-warnings scripts/kiss-test.ts",
     "test:camp": "node --experimental-strip-types --no-warnings scripts/camp-test.ts",
+    "test:order": "node --experimental-strip-types --no-warnings scripts/order-test.ts",
     "test:jobs": "node --experimental-strip-types --no-warnings scripts/jobs-test.ts",
     "test:dm": "node --experimental-strip-types --no-warnings scripts/dm-test.ts",
     "test:typing": "node --experimental-strip-types --no-warnings scripts/typing-test.ts",
