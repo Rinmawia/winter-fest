@@ -12,7 +12,8 @@ import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Kit } from './kit.ts'
 import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
-import { FOREST } from './Ranges.tsx'
+import { showStretch, stretched } from './inView.ts'
+import { GREEN } from './Ranges.tsx'
 import { birdFlock, noiseTex } from './Sky.tsx'
 
 /**
@@ -32,7 +33,7 @@ export function tlangOffers(offer: Offer, x: number, z: number) {
  * Up here one sees far, so the fog that hides the ends of the fest is thin: `clear` is 1 on the hill in clear
  * weather. Without it the hill's own sides would be pale before the mountains behind them.
  */
-const air = { clear: { value: 0 }, cloud: { value: 0 }, sun: { value: sky.sun } }
+const air = { clear: { value: 0 }, cloud: { value: 0 } }
 function clearAir(s: THREE.WebGLProgramParametersWithUniforms) {
   s.uniforms.clear = air.clear
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float clear;\nvoid main() {')
@@ -55,21 +56,17 @@ function earth(double = false, wide = false) {
         float soft = texture2D(tNoise, vAt.xz * .021 + vAt.y * .013).r;
         float fine = texture2D(tNoise, vAt.xz * .17 + vAt.y * vec2(.05, .13)).r;
         diffuseColor.rgb *= .72 + .3 * soft + .28 * fine;${wide ? `
-        // Further off it is forest like on the mountains behind it, and ends among their trees
-        float edge = min(min(vAt.x + 500., 420. - vAt.x), 470. - vAt.z);
-        if (clear > .5 && texture2D(tNoise, vAt.xz * .031 + vAt.y * .023).r > edge / 110.) discard;
+        // Further off it is green like the mountains behind it
         float off = length(vAt.xz - cameraPosition.xz);
         float woods = smoothstep(45., 90., off) * clear * smoothstep(-14., -34., vAt.y) * smoothstep(112., 150., vAt.z - min(vAt.x + 100., 0.) * 1.2);
         if (woods > 0.) {
-          float leaves;
-          vec3 w = forest(vAt * vec3(.0026, .00168, .0026), normalize(vUp), 0., length(fwidth(vAt)) * .0011, sun, leaves);
-          diffuseColor.rgb = mix(diffuseColor.rgb, pow(max(w * (1. + leaves * .7), 0.), vec3(2.2)) * 1.5, woods);
+          vec3 w = green(vAt * vec3(.0026, .00168, .0026), normalize(vUp), 0.);
+          diffuseColor.rgb = mix(diffuseColor.rgb, pow(w, vec3(2.2)) * 1.5, woods);
         }` : ''}`)
     if (wide) {
-      s.uniforms.sun = air.sun
       s.uniforms.cloud = air.cloud
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vUp;\nvoid main() {\nvUp = normal;')
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vUp;\nuniform vec3 sun;\nuniform float cloud;\nfloat noise(vec2 p) { return texture2D(tNoise, p).r; }\n${FOREST}\nvoid main() {`)
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vUp;\nuniform float cloud;\nfloat noise(vec2 p) { return texture2D(tNoise, p).r; }\n${GREEN}\nvoid main() {`)
     }
     clearAir(s)
     // The morning's sea of cloud laps at the hill's feet too
@@ -99,7 +96,10 @@ function lines(from: number, to: number, step: number, before: number, after: nu
   for (let v = from, d = step; v > before;) { d *= 1.22; v = Math.max(before, v - Math.min(d, 34)); out.unshift(v) }
   return out
 }
-function landShape(step: number) {
+/** The hill's height, but the outer land bends down into the mountains round it, so that its edge is never seen. */
+const far = (x: number, z: number) => hill(x, z) - 70 * (1 - smoothstep(Math.min(x + 500, 420 - x, 470 - z), 0, 130)) ** 2
+/** The hill's ground: the middle where people walk, and the coarse sides to the west and the east. */
+function landShapes(step: number) {
   // The park and the fest have their own ground, so lines run exactly along their edges
   const west = -158
   const east = 100
@@ -108,16 +108,17 @@ function landShape(step: number) {
   const n = xs.length
   const pos = new Float32Array(n * zs.length * 3)
   zs.forEach((z, j) => xs.forEach((x, i) => {
-    let y = hill(x, z)
+    let y = far(x, z)
     // Under the trail's own strip, which is finer
     if (x > TLANG.x0 - 4 && x < TLANG.x1 + 4 && z < TLANG.z1 + 4) y -= 0.5 * (1 - smoothstep(toTrail(x, z).out, -0.4, 1.1))
     pos.set([x, z <= TLANG.z0 + 1 || (x < -157 || x > 99) && z < 90 ? y - 0.02 : y, z], (j * n + i) * 3)
   }))
   const idx: number[] = []
+  const sides: number[][] = [[], [], []]
   for (let j = 1; j < zs.length; j++) for (let i = 1; i < n; i++) {
     if (xs[i] > west && xs[i] <= east && zs[j] <= TLANG.z0 + 1) continue
     const a = (j - 1) * n + i - 1
-    idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
+    for (const l of [idx, sides[xs[i] <= -150 ? 1 : xs[i] > -36 ? 2 : 0]]) l.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -145,7 +146,12 @@ function landShape(step: number) {
     col.set([c.r, c.g, c.b], k * 3)
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  return g
+  return sides.map((l) => {
+    const part = new THREE.BufferGeometry()
+    for (const name of ['position', 'normal', 'color']) part.setAttribute(name, g.attributes[name])
+    part.setIndex(l)
+    return stretched(part, 'z', 24)
+  })
 }
 
 /** The trail and the grass beside it, laid exactly on the ground people walk on. */
@@ -380,7 +386,7 @@ function grow() {
     const t = toTrail(x, z)
     if (t.out < 14 || x < t.x && t.out < 30 && dice(i, 332) < 0.86) continue
     const h = 5 + dice(i, 333) * 6
-    wood[x < -110 ? 0 : z < 170 ? 1 : 2].push({ x, z, y: hill(x, z) - 0.6, w: h * (0.9 + dice(i, 334) * 0.5), h, ry: a * 7, c: LEAF[i % 5] })
+    wood[x < -110 ? 0 : z < 170 ? 1 : 2].push({ x, z, y: far(x, z) - 0.6, w: h * (0.9 + dice(i, 334) * 0.5), h, ry: a * 7, c: LEAF[i % 5] })
   }
   for (let i = 0; i < 28000; i++) {
     const p = TRAIL[Math.floor(dice(i, 340) * TRAIL.length)]
@@ -625,9 +631,9 @@ function Glow() {
 
 export function Tlang() {
   const lite = useLite()
-  const land = useMemo(() => landShape(lite ? 2.6 : 1.6), [lite])
-  const trail = useMemo(trailShape, [])
-  const kit = useMemo(built, [])
+  const land = useMemo(() => landShapes(lite ? 2.6 : 1.6), [lite])
+  const trail = useMemo(() => stretched(trailShape(), 'z', 16), [])
+  const kit = useMemo(() => stretched(built(), 'z', 24), [])
   const plants = useMemo(() => {
     const { near, old, wood, grass, flowers, golden, bushes } = grow()
     const { broad, turned, slim, bush } = TREES()
@@ -640,7 +646,7 @@ export function Tlang() {
       small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / STRETCHES) * (GROWS - 82), get x() { return this.z < CREST.z0 ? -88 : lerp(CREST.x0, CREST.x1, (this.z - CREST.z0) / (CREST.z1 - CREST.z0)) }, all: [planted(d, bladeMat, some(golden[i], 3)), planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
     }
   }, [lite])
-  useEffect(() => () => land.dispose(), [land])
+  useEffect(() => () => land.forEach((g) => g.dispose()), [land])
   // Far from the fest's lamps the hill goes dark with the sky
   useFrame(({ clock, camera }) => {
     breeze.value = clock.elapsedTime
@@ -666,14 +672,14 @@ export function Tlang() {
   const n = PEAK_SIGN
   return (
     <group>
-      <mesh geometry={land} material={landMat} />
+      {land.map((g, i) => <mesh key={i} geometry={g} material={landMat} onBeforeRender={showStretch} />)}
       <group ref={woods}>
         {[...plants.trees, ...plants.wood].map((m, i) => <primitive key={i} object={m} />)}
       </group>
       {plants.small.map((s, i) => <group key={i} ref={(o) => { small.current[i] = o }}>{s.all.map((m, k) => <primitive key={k} object={m} />)}</group>)}
       <group ref={things}>
-        <mesh geometry={trail} material={trailMat} />
-        <mesh geometry={kit} material={bakedMat} />
+        <mesh geometry={trail} material={trailMat} onBeforeRender={showStretch} />
+        <mesh geometry={kit} material={bakedMat} onBeforeRender={showStretch} />
         <Bars />
         <SunsetBirds />
         <Glow />
