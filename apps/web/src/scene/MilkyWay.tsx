@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { GFX } from '../lib/gfx.ts'
 import { sky, skyNow, toward } from '../lib/sky.ts'
 import { useStore } from '../lib/store.ts'
-import { onPeak } from '../lib/wild.ts'
+import { peakNight } from '../lib/wild.ts'
 import { useLook } from './Areas.tsx'
 import { FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
 
@@ -71,16 +71,16 @@ const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3()
 export function MilkyWay() {
   const lite = useStore((s) => GFX[s.quality].lite)
   const { group, u } = useMemo(() => {
-    const u = { turn: { value: new THREE.Matrix3() }, on: { value: 0 }, px: { value: 1 }, moon: { value: sky.moon }, moony: { value: 0 }, tNoise: { value: noiseTex() } }
+    const u = { turn: { value: new THREE.Matrix3() }, on: { value: 0 }, px: { value: 1 }, moon: { value: sky.moon }, tNoise: { value: noiseTex() } }
     const looks = { transparent: true, depthWrite: false, depthTest: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false, uniforms: u, defines: lite ? { LITE: 1 } : {} }
-    // The air near the horizon swallows it, and the moon outshines what is near it
-    const dim = 'float dim(vec3 d) { return on * smoothstep(.02, .34, d.y) * (1. - moony * (.3 + .6 * smoothstep(.6, 1., dot(d, moon)))); }\n'
+    // The air near the horizon swallows it, and it does not run across the moon itself
+    const dim = 'float dim(vec3 d) { return on * smoothstep(.02, .34, d.y) * (1. - smoothstep(.9982, .9994, dot(d, moon))); }\n'
     const glow = new THREE.Mesh(band(), new THREE.ShaderMaterial({
       // The dust also takes away some of the sky behind it
       ...looks, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: `attribute vec2 at; uniform mat3 turn; varying vec2 g; varying vec3 way;\n${FAR_AWAY}void main() { g = at; way = turn * position; gl_Position = farAway(way); }`,
       fragmentShader: `
-        varying vec2 g; varying vec3 way; uniform float on, moony; uniform vec3 moon; uniform sampler2D tNoise;
+        varying vec2 g; varying vec3 way; uniform float on; uniform vec3 moon; uniform sampler2D tNoise;
         ${dim}
         // Whole numbers of tiles all the way round, so there is no seam. The last number blurs it
         float cloud(float tiles, vec2 off, float soft) { return texture2D(tNoise, g / 360. * tiles + off, soft).r; }
@@ -114,9 +114,9 @@ export function MilkyWay() {
     }))
     const stars = new THREE.Points(dust(lite ? 5000 : 15000), new THREE.ShaderMaterial({
       ...looks,
-      vertexShader: `attribute float k; attribute vec3 tint; uniform mat3 turn; uniform float px, on, moony; varying vec3 c;\n${FAR_AWAY}void main() {
+      vertexShader: `attribute float k; attribute vec3 tint; uniform mat3 turn; uniform float px, on; uniform vec3 moon; varying vec3 c;\n${FAR_AWAY}void main() {
         vec3 d = turn * position; gl_Position = farAway(d); gl_PointSize = (1.5 + k * 1.7) * px;
-        c = tint * (.42 + .58 * k) * on * smoothstep(0., .2, d.y) * (1. - .45 * moony); }`,
+        c = tint * (.42 + .58 * k) * on * smoothstep(0., .2, d.y) * (1. - smoothstep(.9982, .9994, dot(d, moon))); }`,
       fragmentShader: `varying vec3 c; void main() { gl_FragColor = vec4(c * smoothstep(1., .3, length(gl_PointCoord - .5) * 2.), 1.);\n${TO_SCREEN}}`,
     }))
     const group = new THREE.Group()
@@ -132,11 +132,10 @@ export function MilkyWay() {
   const turned = useMemo(() => ({ at: -Infinity }), [group])
   // For each picture by itself, so that the stage cam does not show it
   useLook((eye) => {
-    const on = onPeak(eye) * Math.max(0, sky.dark * 1.6 - 0.6) * (1 - 0.95 * sky.cloud) * (1 - sky.mist)
+    const on = peakNight(eye, sky.dark, sky.rain)
     group.visible = on > 0.01
     if (!group.visible) return
     u.on.value = on
-    u.moony.value = sky.moony
     const now = skyNow()
     if (Math.abs(now - turned.at) < TURN_MS) return
     turned.at = now

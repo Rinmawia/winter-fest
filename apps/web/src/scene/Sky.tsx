@@ -9,7 +9,7 @@ import { followWeather, sky, skyNow, stepSky } from '../lib/sky.ts'
 import { STARS, starGlow, starWay } from '../lib/stars.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
-import { onPeak, wild } from '../lib/wild.ts'
+import { peakNight, wild } from '../lib/wild.ts'
 import { useLook } from './Areas.tsx'
 import { aimMoon } from './Real.tsx'
 
@@ -148,11 +148,13 @@ export function Dome() {
           #ifndef LITE
             n = mix(n, texture2D(tNoise, p * 3.1 + drift * .7 + n * .05).r, .3);
           #endif
-          float open = 1. - cover * 1.12;
+          // Over the peak they leave the night sky open
+          float over = cover * (1. - .85 * lone);
+          float open = 1. - over * 1.12;
           float cloud = smoothstep(open, open + .42, n) * smoothstep(0., .13, h);
           float shine = clamp(near * near * .75 + (1. - cloud) * .45 + pow(max(at, 0.), 6.) * .5, 0., 1.);
           vec3 cc = mix(dim, lit, shine * (1. - .55 * smoothstep(.7, 1., cover)));
-          float veil = cloud * (.55 + .4 * cover);
+          float veil = cloud * (.55 + .4 * over) * (1. - .7 * lone);
 
           float disc = smoothstep(.99955, .99975, at) * up;
           // The moon, a little bigger than life. The sun lights it from where it really is
@@ -171,7 +173,7 @@ export function Dome() {
           c = mix(c, cc, veil);
           c += vec3(.5, .52, .66) * bolt * (.25 + .75 * cloud);
           // Down into the air at the ground
-          c = mix(c, fog, max(1. - smoothstep(-.03, .05, d.y), mist * (1. - smoothstep(.1, .95, h) * .75)));
+          c = mix(c, fog, max(1. - smoothstep(-.03, .05, d.y), mist * mix(1. - smoothstep(.1, .95, h) * .75, 1. - smoothstep(0., .22, h), lone)));
           // The sun itself outshines the haze it sets in, or it would hang there as a gray ball
           c = mix(c, mix(vec3(1., .97, .88), vec3(1., .93, .68), dusk), disc * (1. - veil) * (1. - mist * .8));
           gl_FragColor = vec4(c, 1.);
@@ -195,7 +197,7 @@ export function Dome() {
     const t = (skyNow() / 1000) % 40_000
     u.drift.value.set(t * 0.0005, t * 0.00025)
   }, -1)
-  useLook((eye) => { mesh.material.uniforms.lone.value = onPeak(eye) * Math.max(0, sky.dark * 1.6 - 0.6) * (1 - sky.cloud) })
+  useLook((eye) => { mesh.material.uniforms.lone.value = peakNight(eye, sky.dark, sky.rain) })
   return <primitive object={mesh} />
 }
 

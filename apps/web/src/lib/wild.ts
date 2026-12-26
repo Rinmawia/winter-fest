@@ -11,3 +11,8 @@ export function wild(eye: THREE.Vector3): number {
 const smooth = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** 0 on the way up to 1 along the crest and over its camping ground, for whoever looks from `eye`. It comes in over the last steep stretch of the trail. */
 export const onPeak = (eye: THREE.Vector3) => wild(eye) * smooth(eye.z, 167, 184) * smooth(eye.y, 26, 32)
+/**
+ * How much of the peak's own night sky shows, nearly black and with the Milky Way. All night long, from dusk to
+ * dawn, whatever the moon, the clouds and the mist do (Rin, 2026-12-27): those stay below the peak. Only rain takes some of it.
+ */
+export const peakNight = (eye: THREE.Vector3, dark: number, rain: number) => onPeak(eye) * Math.max(0, dark * 1.6 - 0.6) * (1 - 0.5 * rain)
