@@ -1,6 +1,6 @@
 import {
-  type Area, type CameFrom, type ClientMsg, type CoinKind, type Deed, HEAT, type Pos, VISIT_GAP_MS, VISIT_KEEP_DAYS, VISIT_LENGTHS, type VisitDay, type VisitLog, type VisitReport, type VisitRow, type VisitSum,
-  areaAt, cleanFrom, heatCell, indiaDay, plotFull,
+  type Area, type CameFrom, type ClientMsg, type CoinKind, type Deed, HEAT, type Pos, VISIT_GAP_MS, VISIT_KEEP_DAYS, VISIT_LENGTHS, type VisitDay, type VisitLog, type VisitReport, type VisitRow, type VisitSum, WELL_DAYS, type WellDay, type Wellbeing,
+  areaAt, cleanFrom, dayShares, heatCell, indiaDay, indiaDayStart, plotFull,
 } from '@winter-fest/shared'
 import { WALLET_LEN, walletId } from './biz.ts'
 import { bizAt, owners } from './stalls.ts'
@@ -32,7 +32,7 @@ const NEW_MS = 15_000
 
 const clean = (s: string) => { try { return decodeURIComponent(s).replace(/[\u0000-\u001f<>]/g, '').slice(0, 60) } catch { return '' } }
 const sorted = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1])
-const startOf = (day: number) => day * DAY_MS - INDIA_MS
+const startOf = indiaDayStart
 
 /** What a message says about the visit. Counted when they try, also if it is then refused. */
 function deedOf(m: ClientMsg): Deed | null {
@@ -282,6 +282,31 @@ export class Visits {
   private joins(from: number, days: number) {
     const by = new Map(this.h.sql<{ day: number; n: number }>`SELECT CAST((ts + ${INDIA_MS}) / ${DAY_MS} AS INTEGER) AS day, COUNT(*) AS n FROM ledger WHERE ts >= ${startOf(from)} AND kind = 'join' GROUP BY 1`.map((r) => [r.day, r.n]))
     return Array.from({ length: days }, (_, i) => ({ day: from + i, people: by.get(from + i) ?? 0 }))
+  }
+
+  /** One player's own days, for Settings, Wellbeing. Admins can see theirs too. */
+  mine(uid: string): Wellbeing {
+    const now = Date.now()
+    const v = this.open.get(uid)
+    if (v?.dirty) this.save(v)
+    const from = indiaDay(now) - WELL_DAYS + 1
+    const days = Array.from({ length: WELL_DAYS }, (_, i) => ({ day: from + i, ms: 0, visits: 0, areas: {} as Record<string, number>, deeds: {} as Record<string, number> }))
+    const add = (to: Record<string, number>, more: Record<string, number>, part = 1) => { for (const [k, n] of Object.entries(more)) to[k] = (to[k] ?? 0) + n * part }
+    for (const r of this.h.sql<{ start: number; end: number; ms: number; areas: string; deeds: string }>`SELECT start, end, ms, areas, deeds FROM visits WHERE uid = ${uid} AND end >= ${startOf(from)}`) {
+      const shares = dayShares(r.start, r.end)
+      for (const { day, share } of shares) {
+        const d = days[day - from]
+        if (!d) continue
+        d.ms += r.ms * share
+        d.visits++
+        add(d.areas, JSON.parse(r.areas), share)
+      }
+      // When in the visit they did something is not kept, so it goes to the day with most of it
+      const most = days[shares.reduce((a, b) => (b.share > a.share ? b : a)).day - from]
+      if (most) add(most.deeds, JSON.parse(r.deeds))
+    }
+    const whole = (o: Record<string, number>) => sorted(o).map(([k, n]) => [k, Math.round(n)])
+    return { since: Number(this.h.kv('visitsSince')) || now, days: days.map((d): WellDay => ({ ...d, ms: Math.round(d.ms), areas: whole(d.areas) as [Area, number][], deeds: whole(d.deeds) as [Deed, number][] })) }
   }
 
   /** Single visits, newest first. `q` is part of a name or email, or a wallet. */

@@ -1123,6 +1123,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         }
         return
       }
+      case 'wellbeing': return this.sendTo(me.id, { t: 'wellbeing', well: this.visits.mine(me.uid) })
       case 'snapWho': {
         const id = Number(m.id) || 0
         if (!this.sql`SELECT id FROM snaps WHERE id = ${id} AND uid = ${me.uid}`.length) return
