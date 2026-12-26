@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, nameOf, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction, festiveOn, isFood, SIDE_SCREEN, THLENG_SPARE, setThlengTables, thlengGift, thlengPhase } from '../src/index.ts'
+import { TLANG_FOOT, TLANG_PEAK, BENCHES, PLOTS, RN, RN_BENCHES, RN_FEES, RN_LANES, RN_LAP, RN_POLES, RN_RISE, RN_STORES, lapsTo, solidAt, isStore, plotName, stallFee, stallOk, COLORS, READY_MADE, WARDROBE, dressIn, LEGEND_IDS, legendKey, worn, ZIP, zipAt, spawnAt, hill, HILL, DEFAULT_LOOK, OTB_SKINS, PLAYER_H, nameOf, priceOf, unpaid, wearable, ARENA, BOOTHS, BOXES, CABINETS, GROUND, TICKETS, before, inWorld, spot, RAMP, SPAWN, STAGE, STALLS, type Pos, type Shot, TREE, censor, cleanText, collide, groundAt, packFrame, packLook, packPos, randomLook, readFrame, sanitizeLook, streamGain, unpackLook, unpackPos, zoneAt, emojiCount, isReaction, festiveOn, isFood, SIDE_SCREEN, THLENG_SPARE, setThlengTables, thlengGift, thlengPhase } from '../src/index.ts'
 
 test('censor masks disguised words', () => {
   for (const w of ['fuck', 'FUCK', 'fuuuuck', 'sh1t', '$hit', 'f*ck', 'f u c k', 'f.u.c.k', 'fucking', 'a55', 'bitches', 'shit!']) assert.doesNotMatch(censor(w), /[a-z0-9]{2}/i, w)
@@ -102,6 +102,9 @@ test('nobody ends up inside a box', () => {
 })
 test('stream is full volume in the pit and faint elsewhere', () => {
   assert.equal(streamGain(0, 22), 1)
+  // The park still hears a little of it, the hill nothing
+  assert.ok(streamGain(TLANG_FOOT.x, TLANG_FOOT.z) > 0.05)
+  assert.equal(streamGain(TLANG_PEAK.x, TLANG_PEAK.z), 0)
   for (const s of [...STALLS.filter((s) => Math.abs(s.x) > 50), ...CABINETS, TREE]) assert.ok(streamGain(s.x, s.z) < 0.1)
   assert.equal(zoneAt(SPAWN.x, SPAWN.z), 'plaza')
 })

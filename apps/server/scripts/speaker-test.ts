@@ -24,7 +24,7 @@ const on = (x: number, z: number): Pos => [x, hill(x, z), z, 0, 0]
 
 // Where it may stand
 for (const [x, z, yes] of [[-80, 45, true], [-130, 30, true], [0, -30, true], [-100, 120, true], [0, 20, false], [0, 54, false], [-45, 60, false], [0, -13, false], [0, -80, false]] as const) assert.equal(speakerOk(x, z), yes, `${x}, ${z}`)
-assert.ok(speakerGain(0) === 1 && speakerGain(SPEAKER.far) === 0 && speakerGain(10) > speakerGain(20))
+assert.ok(speakerGain(0) === 1 && speakerGain(SPEAKER.far) === 0 && speakerGain(6) > speakerGain(8))
 ok('park, carnival, kawnchei and hill are open to speakers, the fest, the back yard and the arena are not')
 
 const token = crypto.randomUUID()

@@ -151,11 +151,12 @@ export function zoneAt(x: number, z: number): Zone {
   return 'plaza'
 }
 
-/** 1 anywhere in the pit, then falls off to a faint murmur in the outer street, the arcade and the tree. */
+/** 1 anywhere in the pit, then falls off to a faint murmur in the outer street, the arcade and the tree. Silent on Sakawrhmuituai Tlang: gone 8 m past its gate. */
 export function streamGain(x: number, z: number): number {
   const d = Math.hypot(Math.max(PIT.x0 - x, 0, x - PIT.x1), Math.max(PIT.z0 - z, 0, z - PIT.z1))
   const t = Math.min(1, d / 17)
-  return 1 - (t * t * (3 - 2 * t)) * 0.93
+  const up = Math.min(1, Math.max(0, (z - TLANG.z0) / 8))
+  return (1 - (t * t * (3 - 2 * t)) * 0.93) * (1 - up)
 }
 
 /** Every seat for two, park first. Their order is their number, which partners send each other. */

@@ -18,7 +18,7 @@ export const SPEAKER = {
   /** How loud a fresh one is, 0 to 100. */
   volume: 70,
   /** Heard in full up to `near` metres away and not at all from `far` on. */
-  near: 4, far: 32,
+  near: 5, far: 10,
   /** Two speakers stand at least this far apart, in metres. */
   apart: 8,
   /** Set down this far in front of the feet. */
