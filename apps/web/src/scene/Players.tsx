@@ -551,7 +551,10 @@ function Simulation() {
 /** A speech bubble, or a name: plain white letters with only a soft shadow to read them on snow. */
 /** Every name tag and floating label, so the photobooth's live view can leave them all out at once. */
 const labels = new Set<THREE.Sprite>()
-let labelsHidden = false
+/** The ones that stay with the buttons hidden: players' names, what they say and their typing dots. */
+const people = new WeakSet<THREE.Sprite>()
+const labelShown = (l: THREE.Sprite) => !cam.booth && (people.has(l) || !isBare())
+let labelsHidden = ''
 let labelsSolid = false
 /** Portrait mode softens by distance, and a label has none of its own: it would go soft with whatever is behind it. So there it counts as standing over its player's head. */
 function solidLabels() {
@@ -566,18 +569,18 @@ function solidLabels() {
   labels.forEach((l) => fix(l.material))
   dots?.forEach(fix)
 }
-/** Called each frame: labels go while the booth camera is looking, and with the buttons hidden. */
+/** Called each frame: labels go while the booth camera is looking, and all but the players' own with the buttons hidden. */
 function hideLabels() {
   solidLabels()
-  const hide = cam.booth || isBare()
+  const hide = cam.booth ? 'all' : isBare() ? 'things' : ''
   if (labelsHidden === hide) return
   labelsHidden = hide
-  labels.forEach((l) => { l.visible = !labelsHidden })
+  labels.forEach((l) => { l.visible = labelShown(l) })
 }
 /** The longest ordinary message takes about seven lines. */
 const BUBBLE_LINES = 8
-/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. `filmed` ones are also in the videos of the film page. */
-export function Label({ text, y, bubble, color, star, subtitle, badge, filmed }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string; filmed?: boolean }) {
+/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. `filmed` ones are also in the videos of the film page. `player` ones, a name or what someone says, stay with the buttons hidden. */
+export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, player }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string; filmed?: boolean; player?: boolean }) {
   const { tex, w, h, badgeH } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
@@ -638,7 +641,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed }:
   useEffect(() => () => tex.dispose(), [tex])
   const k = 0.0058
   const ref = useRef<THREE.Sprite>(null)
-  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !labelsHidden; return () => void labels.delete(l) }, [])
+  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); if (player) people.add(l); l.visible = labelShown(l); return () => void labels.delete(l) }, [])
   // Films have the players' names, and none of the other floating words
   if (filming.on && !filmed) return null
   return (
@@ -673,7 +676,7 @@ const dotFrames = () => (dots ??= Array.from({ length: DOTS.frames }, (_, f) => 
 function TypingDots({ y }: { y: number }) {
   const { w, h, k } = DOTS
   const ref = useRef<THREE.Sprite>(null)
-  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !labelsHidden; return () => void labels.delete(l) }, [])
+  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); people.add(l); l.visible = labelShown(l); return () => void labels.delete(l) }, [])
   useFrame(() => { if (ref.current && !calm.matches) ref.current.material = dotFrames()[Math.floor(performance.now() / DOTS.ms * DOTS.frames) % DOTS.frames] })
   return <sprite ref={ref} material={dotFrames()[3]} position={[0, y + (h * k) / 2, 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null} />
 }
@@ -762,8 +765,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
       )}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       <group ref={over}>
-        {!mine && (names || team >= 0) && <Label filmed text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
-        {bubble && <Label text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
+        {!mine && (names || team >= 0) && <Label filmed player text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+        {bubble && <Label player text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
         {/* Under what they said last, like the next line of a chat */}
         {typing && <TypingDots y={top + 0.45} />}
       </group>
