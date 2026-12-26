@@ -62,8 +62,8 @@ ${packs}
 <h2>Outfits, blasters, rides and pets</h2>
 ${items}
 <p>Outfits, blasters, rides and pets are yours for good and stay in your wallet. They are digital and only exist inside Winter Fest. Gel Blaster War is free to play.</p>
-<h2>Food delivery and rides</h2>
-<p>Another player can bring you food from the Thingpui Dawr stall, or take you somewhere on a scooter, inside the game. It costs ${JOBS.base} coins and ${JOBS.per100} more for every 100 metres, plus the food. The price is shown before you ask, and the coins come back if no rider takes it. A tip of up to ${Math.max(...JOBS.tips)} coins for the rider is optional.</p>
+<h2>Deliveries and rides</h2>
+<p>Another player can bring you food from the Thingpui Dawr stall and anything from the Store, or take you somewhere on a scooter, inside the game. It costs ${JOBS.base} coins and ${JOBS.per100} more for every 100 metres, plus what you order. The price is shown before you ask, and the coins come back if no rider takes it. On the hill, where the Store is closed, an order always arrives: when no rider is free, the Store sends it by itself for the same price. A tip of up to ${Math.max(...JOBS.tips)} coins for the rider is optional.</p>
 <h2>Super chats</h2>
 ${supers}
 <p>A super chat is a message of up to 48 characters, written by the drone show and shown on the ad screen beside the stage while it flies. If others are waiting, yours flies after theirs.</p>

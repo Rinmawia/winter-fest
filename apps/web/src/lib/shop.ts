@@ -1,6 +1,7 @@
-import { type PackId, type ServerMsg, priceOf } from '@winter-fest/shared'
+import { type PackId, type ServerMsg, isItem, priceOf } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { send } from './net.ts'
+import { onHill, orderIn } from './jobs.ts'
 import { get, reveal, set, toast } from './store.ts'
 
 interface Checkout { open(): void }
@@ -27,7 +28,14 @@ export function buy(pack: PackId) {
 }
 /** A toy, or a piece to wear as slot.piece. */
 export function unlock(key: string) {
+  if (onHill()) return toOrder([key])
   if (canPay(priceOf(key) ?? 0)) send({ t: 'unlock', item: key })
+}
+/** The Store is closed on the hill, so what is bought there from any app goes into an order instead. */
+function toOrder(keys: string[]) {
+  set({ editing: false })
+  orderIn(keys[0].startsWith('pet.') ? 'pets' : keys[0].startsWith('legend.') ? 'skins' : keys[0].startsWith('att.') || isItem(keys[0]) ? 'weapons' : 'clothes', keys)
+  toast('The Store is closed up here, so it is in your order now. A rider brings it.')
 }
 /** Something found in the secondhand pile. The server knows its price. */
 export function buyFind(key: string, price: number) {
@@ -44,6 +52,7 @@ function canPay(price: number): boolean {
 }
 /** Several at once. The server takes a few purchases together, then one every two seconds. */
 export function unlockAll(keys: string[]) {
+  if (onHill()) return toOrder(keys)
   keys.forEach((k, i) => (i < 4 ? unlock(k) : setTimeout(() => unlock(k), (i - 3) * 2100)))
 }
 export function buyFailed() {

@@ -104,7 +104,7 @@ export class Camps {
         return no('Your camp is packed up and back in your bag.')
       case 'light': {
         if (burning(c, now)) return
-        if (this.h.stockOf(me.uid, 'fireStarter') < 1) return no('You need a bonfire starter. The Store has them, under Camping.')
+        if (this.h.stockOf(me.uid, 'fireStarter') < 1) return no('You need a bonfire starter. Order one in Taxi & food.')
         this.h.addStock(me.uid, 'fireStarter', -1)
         // A half done chicken roasts on from where it was
         if (c.chicken) c.chicken = { ...c.chicken, had: roasted(c, now), at: now }
@@ -132,7 +132,7 @@ export class Camps {
       case 'cook':
         if (c.chicken) return no('There is a chicken over the fire already.')
         if (!burning(c, now)) return no('Light the bonfire first.')
-        if (this.h.stockOf(me.uid, 'rawChicken') < 1) return no('You need a raw chicken. The Store has them, under Camping.')
+        if (this.h.stockOf(me.uid, 'rawChicken') < 1) return no('You need a raw chicken. Order one in Taxi & food.')
         this.h.addStock(me.uid, 'rawChicken', -1)
         c.chicken = { by: me.tag, had: 0, at: now }
         c.cook = me.uid

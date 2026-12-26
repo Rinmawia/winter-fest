@@ -9,7 +9,7 @@ export function CafeMenu() {
   return (
     <>
       <p className="hint">Authentic Mizo food, a few coins each. Eat or sip it from your bag, or hold it out to a friend to share.</p>
-      <button className="btn to-order" onClick={() => set({ modal: null, phone: 'taxi' })}><Icon n="taxi" size={20} />Have it delivered to you</button>
+      <button className="btn to-order" onClick={() => set({ modal: null, phone: 'taxi', taxiTab: 'food' })}><Icon n="taxi" size={20} />Have it delivered to you</button>
       <ul className="guns cafe">{CAFE_ITEMS.map((f) => <Dish key={f} item={f} />)}</ul>
     </>
   )

@@ -125,7 +125,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 21
+export const PROTOCOL = 22
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -461,5 +461,5 @@ export type ServerMsg =
   /** Your rating of a trip arrived, or it can no longer be rated. */
   | { t: 'jobRated'; id: number }
   /** A trip is over. For the rider with the pay, for the customer with whom to thank. */
-  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number; /** The rider's late night bonus, on top of the fare. */ bonus?: number }
+  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number; /** The rider's late night bonus, on top of the fare. */ bonus?: number; /** Free things that came with it, for the bag. */ free?: ItemId[]; /** No rider was free, so the Store sent somebody of its own. */ helped?: boolean }
   | BizMsg

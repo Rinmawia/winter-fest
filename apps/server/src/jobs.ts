@@ -1,6 +1,6 @@
 import {
-  Anim, type AdminTrip, RIDER_SORTS, type RiderSort, type RiderTrip, type RidersReport, type CoinKind, type Dish, FIREWORK, ITEMS, JOBS, KITCHEN, type JobKind, type JobOffer, type JobPoint, type JobStage, type Link, type MyJob, NO_CARD, type Pos, type Rating, type RiderCard, type ToRate,
-  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isLate, isStars, isTip, nightBonus, ratingText, reachable, rideTo, routeMetres, zoneAt,
+  Anim, type AdminTrip, RIDER_SORTS, type RiderSort, type RiderTrip, type RidersReport, type CoinKind, type Dish, FIREWORK, JOBS, KITCHEN, type JobKind, type JobOffer, type JobPoint, type JobStage, type Link, type MyJob, NO_CARD, type Pos, type Rating, type RiderCard, type ToRate,
+  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isLate, isStars, isTip, nightBonus, FREE_ITEMS, type ItemId, goodPrice, isOnce, isStock, nameOf, pickupOf, storeShut, ratingText, reachable, rideTo, routeMetres, zoneAt,
 } from '@winter-fest/shared'
 import { WALLET_LEN, walletId } from './biz.ts'
 
@@ -16,6 +16,8 @@ export interface Host {
   coins(uid: string): number
   stockOf(uid: string, item: StockItem): number
   addStock(uid: string, item: StockItem, d: number): void
+  owned(uid: string): string[]
+  give(uid: string, key: string): void
   sendTo(id: string, m: ServerMsg): void
   sendAll(uid: string, m: ServerMsg): void
   all(m: ServerMsg): void
@@ -31,7 +33,7 @@ interface Trip {
   customer: Side
   rider: Side | null
   dishes?: Dish[]
-  /** What the food cost, on top of the fare. */
+  /** What the things in it cost, on top of the fare. */
   food: number
   fare: number
   /** On top for the rider at night. Once a request shows it, it stays, however long the trip takes. */
@@ -56,7 +58,7 @@ interface Trip {
 
 const STEP_MS = 500
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
-const listOf = (d: Dish[]) => d.map((x) => `${x.n > 1 ? `${x.n} ` : ''}${ITEMS[x.item].name}`).join(', ')
+const listOf = (d: Dish[]) => d.map((x) => `${x.n > 1 ? `${x.n} ` : ''}${nameOf(x.item)}`).join(', ')
 const average = (stars: number, n: number): Rating => ({ avg: n ? Math.round((stars / n) * 10) / 10 : 0, n })
 /** On a carnival ride, a swing or a gym bar. */
 const UP: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.fly])
@@ -172,14 +174,14 @@ export class Jobs {
   private meet = (t: Trip): JobPoint | null => (t.kind === 'ride' && t.stage === 'drop' ? null : gateFor(t.customer, this.zone))
   /** Where the rider has to go now. */
   private goal(t: Trip): { x: number; z: number } {
-    if (t.kind === 'food' && t.stage !== 'drop') return KITCHEN
+    if (t.kind === 'food' && t.stage !== 'drop') return t.from
     if (t.kind === 'ride' && t.stage === 'drop') return t.to
     return this.meet(t) ?? t.customer
   }
   /** Metres still to go: the customer waits for the food, not for the rider to reach the kitchen. */
   private left(t: Trip, role: MyJob['role']): number {
     const here = dist(t.rider!, this.goal(t)) * t.bend
-    return Math.round(here + (role === 'customer' && t.kind === 'food' && t.stage === 'pickup' ? dist(KITCHEN, this.meet(t) ?? t.customer) * t.next : 0))
+    return Math.round(here + (role === 'customer' && t.kind === 'food' && t.stage === 'pickup' ? dist(t.from, this.meet(t) ?? t.customer) * t.next : 0))
   }
   /** A new leg begins: how long it is, and the earliest it can be over. */
   private leg(t: Trip) {
@@ -216,10 +218,13 @@ export class Jobs {
     let trip: Pick<Trip, 'dishes' | 'food' | 'from' | 'to'>
     if (m.kind === 'food') {
       const dishes = cleanDishes(m.dishes)
-      if (!dishes) return no(`Pick up to ${JOBS.dishes} dishes and ${JOBS.portions} portions.`)
-      const full = dishes.find((d) => this.h.stockOf(me.uid, d.item) + d.n > FIREWORK.most)
-      if (full) return no(`Your bag has no room for more ${ITEMS[full.item].name}.`)
-      trip = { dishes, food: dishesCost(dishes), from: KITCHEN, to: spot(here) }
+      if (!dishes) return no(`Pick up to ${JOBS.portions} things.`)
+      const full = dishes.find((d) => isStock(d.item) && this.h.stockOf(me.uid, d.item) + d.n > FIREWORK.most)
+      if (full) return no(`Your bag has no room for more ${nameOf(full.item)}.`)
+      const owned = this.h.owned(me.uid)
+      const twice = dishes.find((d) => isOnce(d.item) && owned.includes(d.item))
+      if (twice) return no(`You already have ${nameOf(twice.item)}.`)
+      trip = { dishes, food: dishesCost(dishes), from: pickupOf(dishes), to: spot(here) }
     } else {
       const to = rideTo(m.to)
       if (!to) return
@@ -254,7 +259,7 @@ export class Jobs {
     this.leg(t)
     const r = this.rating(me.uid)
     const who = r.n ? `${me.name} (${ratingText(r)} ★)` : me.name
-    this.say(t.customer, t.kind === 'food' ? `Rider found! ${who} is off to Thingpui Dawr. Your order comes ${etaText(this.left(t, 'customer'))}.` : `Driver found! ${who} reaches you ${etaText(this.left(t, 'customer'))}. Look for the arrow.`)
+    this.say(t.customer, t.kind === 'food' ? `Rider found! ${who} is off to ${t.from === KITCHEN ? '' : 'the '}${t.from.name}. Your order comes ${etaText(this.left(t, 'customer'))}.` : `Driver found! ${who} reaches you ${etaText(this.left(t, 'customer'))}. Look for the arrow.`)
     this.news(t)
     this.tell()
   }
@@ -269,7 +274,7 @@ export class Jobs {
       return this.reopen(t, `${me.name} had to give up your ${t.kind === 'food' ? 'order' : 'ride'}. Looking for another rider.`)
     }
     if (t.stage === 'drop') {
-      if (t.kind === 'food') return this.h.sendTo(me.id, { t: 'notice', text: 'Your food is already on its way, so it can no longer be called off.' })
+      if (t.kind === 'food') return this.h.sendTo(me.id, { t: 'notice', text: 'Your order is already on its way, so it can no longer be called off.' })
       // Getting off early is fine, but the rider did the work
       return this.finish(t)
     }
@@ -334,11 +339,38 @@ export class Jobs {
     this.news(t)
     this.tell()
   }
-  /** Done: the food goes in the bag, the rider gets paid. */
+  /** Everything in the order goes to the customer. Returns the free things, which only their own page keeps. */
+  private hand(t: Trip): ItemId[] {
+    const { uid } = t.customer
+    const owned = this.h.owned(uid)
+    let back = 0
+    for (const { item, n } of t.dishes ?? []) {
+      if (isStock(item)) this.h.addStock(uid, item, Math.min(n, Math.max(0, FIREWORK.most - this.h.stockOf(uid, item))))
+      else if (goodPrice(item)) {
+        // Somebody gave them one while this was on its way
+        if (owned.includes(item)) back += goodPrice(item)!
+        else this.h.give(uid, item)
+      }
+    }
+    if (back) {
+      this.h.book(uid, back, 'jobBack', `job:${t.id}:twice`)
+      this.say(t.customer, 'You already had part of your order, so those coins are back.')
+    }
+    return FREE_ITEMS.filter((i) => t.dishes?.some((d) => d.item === i))
+  }
+  /** No rider took it, and up on the hill there is no Store to go to instead. */
+  private help(t: Trip) {
+    this.close(t)
+    const free = this.hand(t)
+    this.h.sql`UPDATE jobs SET status = 'sent', nobody = 1 WHERE id = ${t.id}`
+    this.h.sendAll(t.customer.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'customer', name: 'The Store', fare: t.fare, free, helped: true })
+    this.tell()
+  }
+  /** Done: the order goes in the bag, the rider gets paid. */
   private finish(t: Trip) {
     const r = t.rider!
     this.close(t)
-    for (const d of t.dishes ?? []) this.h.addStock(t.customer.uid, d.item, Math.min(d.n, Math.max(0, FIREWORK.most - this.h.stockOf(t.customer.uid, d.item))))
+    const free = this.hand(t)
     this.h.sql`UPDATE jobs SET status = 'done', rider = ${r.uid}, bonus = ${t.bonus}, day = ${indiaDay(Date.now())} WHERE id = ${t.id}`
     this.h.sql`UPDATE riders SET done = done + 1, earned = earned + ${t.fare + t.bonus}, name = ${r.name} WHERE uid = ${r.uid}`
     // What the customer paid went to the fest. The rider's pay comes from the fest, right away, and
@@ -347,7 +379,7 @@ export class Jobs {
     if (t.bonus) this.h.book(r.uid, t.bonus, 'late', `job:${t.id}`)
     this.h.sendAll(r.uid, { t: 'rider', card: this.card(r.uid) })
     this.h.sendAll(r.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'rider', name: t.customer.name, fare: t.fare, bonus: t.bonus })
-    this.h.sendAll(t.customer.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'customer', name: r.name, fare: t.fare })
+    this.h.sendAll(t.customer.uid, { t: 'jobDone', id: t.id, kind: t.kind, role: 'customer', name: r.name, fare: t.fare, free })
     this.tell()
   }
 
@@ -464,6 +496,7 @@ export class Jobs {
     }
     const lost = (s: Side) => s.gone > 0 && now - s.gone > JOBS.graceMs
     if (t.stage === 'open') {
+      if (t.kind === 'food' && !c.gone && storeShut(c.x, c.z) && (now > t.until || (now - (t.until - JOBS.openMs) > JOBS.helpMs && !this.onDuty().some((p) => p.uid !== c.uid && !t.no.has(p.uid) && !this.of(p.uid))))) return this.help(t)
       if (now > t.until) this.h.sql`UPDATE jobs SET nobody = 1 WHERE id = ${t.id}`
       if (now > t.until || lost(c)) this.refund(t, 'No rider was free this time. Your coins are back.')
       return
@@ -518,7 +551,7 @@ export class Jobs {
     this.leg(t)
     if (t.kind === 'food') {
       this.say(c, `Order picked up! ${r.name} is with you ${etaText(this.left(t, 'customer'))}.`)
-      this.say(r, `You have the food. Bring it to ${c.name}.`)
+      this.say(r, `You have the order. Bring it to ${c.name}.`)
     } else {
       this.board(t)
       this.say(c, `You are on! ${t.to.name} ${etaText(this.left(t, 'customer'))}.`)

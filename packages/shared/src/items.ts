@@ -288,3 +288,5 @@ export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)
 /** Things whose count the server keeps, so that giving one away moves one of them over. */
 export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x)
+/** What the Store sells by the piece, as many as you like: fireworks and camping things. */
+export const STORE_STOCK = STOCK_ITEMS.filter((i) => STOCK[i].price > 0 && !isFood(i))
