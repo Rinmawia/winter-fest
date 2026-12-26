@@ -1,6 +1,6 @@
 import {
   Anim, type AdminTrip, RIDER_SORTS, type RiderSort, type RiderTrip, type RidersReport, type CoinKind, type Dish, FIREWORK, ITEMS, JOBS, KITCHEN, type JobKind, type JobOffer, type JobPoint, type JobStage, type Link, type MyJob, NO_CARD, type Pos, type Rating, type RiderCard, type ToRate,
-  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isLate, isStars, isTip, nightBonus, ratingText, reachable, rideTo, routeMetres, zoneAt,
+  type ServerMsg, type StockItem, ZONE_NAMES, cleanDishes, dishesCost, etaText, fareFor, gateFor, indiaDay, inArena, inKawnchei, isLate, isStars, isTip, nightBonus, ratingText, reachable, rideTo, routeMetres, TLANG_OPENS, tlangOpen, upTlang, zoneAt,
 } from '@winter-fest/shared'
 import { WALLET_LEN, walletId } from './biz.ts'
 
@@ -223,6 +223,7 @@ export class Jobs {
     } else {
       const to = rideTo(m.to)
       if (!to) return
+      if (upTlang(to.z) && !(tlangOpen(Date.now()) && tlangOpen(Date.now() + JOBS.hillMs))) return no(`Sakawrhmuituai Tlang is ${tlangOpen(Date.now()) ? 'about to close' : 'closed'}. It opens at ${TLANG_OPENS}.`)
       trip = { food: 0, from: spot(here), to: gateFor(to, this.zone) ?? to }
     }
     const metres = routeMetres(trip.from, trip.to)
@@ -461,6 +462,14 @@ export class Jobs {
       const p = s && !s.gone && this.h.players.get(s.id)
       // In a match they stand far away behind the stage: what counts is where they went in
       if (p && !inArena(p.p[2])) { s.x = p.p[0]; s.y = p.p[1]; s.z = p.p[2]; s.anim = p.p[4] }
+    }
+    // The hill closed on the way up: everybody is taken to its gate, so the ride ends there too
+    if (t.kind === 'ride' && upTlang(t.to.z) && !tlangOpen(now)) {
+      t.to = rideTo('place:tlang')!
+      if (r) this.leg(t)
+      this.say(c, 'Sakawrhmuituai Tlang has closed, so your ride ends at its gate.')
+      this.news(t)
+      this.tell()
     }
     const lost = (s: Side) => s.gone > 0 && now - s.gone > JOBS.graceMs
     if (t.stage === 'open') {

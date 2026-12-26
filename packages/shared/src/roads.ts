@@ -1,10 +1,11 @@
 /**
  * Where directions may lead: the streets of the fest, the paths and clearings in the park, the carnival's
- * paved ground and Ramhlun North. Everything else (the wood, the snow, the gaps between tents) can be
+ * paved ground, Ramhlun North and the trail up Sakawrhmuituai Tlang. Everything else (the wood, the snow, the gaps between tents) can be
  * walked on, but no way is ever shown across it, except for the last steps to a spot that lies off the paths.
  */
 import { CARNIVAL, CLEARINGS, KIDS, PATHS, PATH_W, SHOPS } from './park.ts'
 import { RN_LANES, RN_ROAD, onRoad } from './ramhlun.ts'
+import { TLANG, TRAIL, onTlang } from './tlang.ts'
 import { type Rect, FEST, PIT, TREE, inside } from './world.ts'
 
 /** Paved in the festival and the back yard. The scene and the map draw these. */
@@ -24,6 +25,9 @@ export const TREE_WALK = { x0: -53, z0: 76.6, x1: FEST.x0, z1: 78 } as const
 /** Is this spot on a path, a road or a square? */
 export function paved(x: number, z: number): boolean {
   if (onRoad(z) || RN_LANES.some((l) => x > l.x0 && x < l.x1 && z > RN_ROAD.z && z <= -19.4)) return true
+  // The trail begins a few metres before the gate
+  if (z > TLANG.z0) return onTlang(x, z)
+  if (z > TRAIL[0].z - PATH_W && Math.abs(x - TRAIL[0].x) < TRAIL[0].half) return true
   if (x < CARNIVAL.x1) {
     // One paved ground, but not behind the game booths, behind the shops or through the kids' area
     if (!inside(CARNIVAL, x, z) || z < -0.8 || z > 57) return false

@@ -206,7 +206,7 @@ export function wayLine(now: number): { x: number; z: number }[] {
 export function floorAt(x: number, z: number) {
   const lap = z < RN.z1 && !inArena(z) ? (x < RN.x0 ? -1 : x > RN.x1 ? 1 : 0) : 0
   const on = x - lap * RN_LAP
-  return groundAt(on, z, hill(on) + 0.4) - lap * RN_RISE
+  return groundAt(on, z, hill(on, z) + 0.4) - lap * RN_RISE
 }
 /** On the street, a spot past its end is just next door. */
 const near = (p: { x: number; z: number }) => (p.z < RN.z1 && me.pos.z < RN.z1 && !inArena(p.z) ? p.x + lapsTo(p.x, me.pos.x) * RN_LAP : p.x)

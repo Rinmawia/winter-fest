@@ -23,7 +23,7 @@ const TALL: Partial<Record<PlaceId, Landmark>> = {
   zip: spot('Zip line tower', ZIP.x, hill(ZIP.x) + ZIP.y / 2, ZIP.z, 15),
 }
 export const LANDMARKS: Landmark[] = [
-  ...(Object.keys(PLACES) as PlaceId[]).map((k) => TALL[k] ?? spot(PLACES[k].name, PLACES[k].x, hill(PLACES[k].x) + 2, PLACES[k].z, 7)),
+  ...(Object.keys(PLACES) as PlaceId[]).map((k) => TALL[k] ?? spot(PLACES[k].name, PLACES[k].x, hill(PLACES[k].x, PLACES[k].z) + 2, PLACES[k].z, 7)),
   spot('Wishing tree', TREE.x, 8, TREE.z, 9),
   spot('Drone show', -46, 26, 24, 16),
   spot('Api', API.x, 1, API.z, 1.5),

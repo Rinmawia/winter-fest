@@ -6,6 +6,7 @@ import { CAFE_ITEMS, FIREWORK, STOCK, type FoodItem } from './items.ts'
 import { hill } from './park.ts'
 import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
 import { paved } from './roads.ts'
+import { TLANG, TRAIL, onTlang } from './tlang.ts'
 import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
 export type JobKind = 'food' | 'ride'
@@ -94,6 +95,8 @@ export const JOBS = {
   rateMs: 24 * 3_600_000,
   /** How long a rider waits at the entrance of the No Vehicle Zone for a customer who does not come out. */
   waitMs: 2 * 60_000,
+  /** No more rides up Sakawrhmuituai Tlang when it closes this soon. */
+  hillMs: 5 * 60_000,
   /** Shortest ride worth asking for. */
   shortest: 15,
 } as const
@@ -174,7 +177,7 @@ const CELL = 1.25
 const X0 = GROUND.x0
 const Z0 = RN.z0
 const W = Math.floor((GROUND.x1 - X0) / CELL)
-const H = Math.floor((GROUND.z1 - Z0) / CELL)
+const H = Math.floor((TLANG.z1 - Z0) / CELL)
 /** How far from a wall somebody on a scooter keeps. */
 const ROOM = 0.55
 const cx = (i: number) => X0 + ((i % W) + 0.5) * CELL
@@ -197,8 +200,12 @@ function ground(): Uint8Array {
     const c = Math.max(0, Math.ceil((z0 - ROOM - Z0) / CELL - 0.5)), d = Math.min(H - 1, Math.floor((z1 + ROOM - Z0) / CELL - 0.5))
     for (let z = c; z <= d; z++) for (let x = a; x <= b; x++) g[z * W + x] = 0
   }
+  // South of the park there is only the trail up Sakawrhmuituai Tlang. Few cells are near it, so only those are looked at closely
+  const near = new Uint8Array(W * H)
+  for (const p of TRAIL) for (let dz = -p.half - CELL; dz <= p.half + CELL; dz += CELL) for (let dx = -p.half - CELL; dx <= p.half + CELL; dx += CELL) near[Math.floor((p.z + dz - Z0) / CELL) * W + Math.floor((p.x + dx - X0) / CELL)] = 1
+  for (let i = 0; i < W * H; i++) if (cz(i) > TLANG.z0 && !(near[i] && onTlang(cx(i), cz(i), -ROOM))) g[i] = 0
   for (const b of BOXES) {
-    const h = hill((b.x0 + b.x1) / 2)
+    const h = hill((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
     if (b.top - h <= STEP || (b.bottom ?? 0) - h > 1.6) continue
     // The stage and its runway can be stood on: only their edges are in the way, and the ramp leads up
     if (b.top === STAGE.h && b.z0 >= STAGE.back && b.z1 <= CATWALK.z1 && b.x0 === -b.x1) continue
@@ -213,7 +220,10 @@ function ground(): Uint8Array {
   }
   for (const d of DISCS) {
     const r = d.r + ROOM
-    for (let i = 0; i < W * H; i++) if (Math.abs(cz(i) - d.z) < r && Math.hypot(cx(i) - d.x, cz(i) - d.z) < r) g[i] = 0
+    const [a, b] = [Math.max(0, Math.floor((d.x - r - X0) / CELL)), Math.min(W - 1, Math.floor((d.x + r - X0) / CELL))]
+    for (let z = Math.max(0, Math.floor((d.z - r - Z0) / CELL)); z <= Math.min(H - 1, Math.floor((d.z + r - Z0) / CELL)); z++) {
+      for (let i = z * W + a; i <= z * W + b; i++) if (Math.hypot(cx(i) - d.x, cz(i) - d.z) < r) g[i] = 0
+    }
   }
   // Pockets nobody can walk to are as good as walls
   const seen = new Uint8Array(W * H)
@@ -227,7 +237,7 @@ function ground(): Uint8Array {
   for (let i = 0; i < W * H; i++) if (!seen[i]) g[i] = 0
   const open = g.slice()
   for (let i = 0; i < W * H; i++) if (open[i] && [i - 1, i + 1, i - W, i + W].some((j) => !open[j])) g[i] = 1
-  road = Uint8Array.from(g, (_, i) => (paved(cx(i), cz(i)) ? 1 : 0))
+  road = Uint8Array.from(g, (_, i) => (g[i] && (cz(i) > TLANG.z0 || paved(cx(i), cz(i))) ? 1 : 0))
   return (grid = g)
 }
 /** The cell somebody stands in, or the closest one that can be walked on. */
@@ -331,6 +341,8 @@ export function follow(w: Way, x: number, z: number, most = 400): { x: number; z
 }
 /** The way between two spots, in metres. */
 export const routeMetres = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.round(metresOn(wayTo(b.x, b.z), a.x, a.z))
+/** Up on Sakawrhmuituai Tlang, where nobody gets to while its gate is closed. */
+export const upTlang = (z: number) => z > TLANG.z0
 /** Where a rider can be sent: not into a match. */
 export const reachable = (z: number) => !inArena(z)
 

@@ -1,6 +1,6 @@
 /** Rider jobs: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. SLOW=1 also waits for the timeouts. */
 import assert from 'node:assert/strict'
-import { isLate, nightBonus, KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, fareFor, routeMetres } from '@winter-fest/shared'
+import { isLate, nightBonus, KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, TLANG_FOOT, TLANG_PEAK, fareFor, hill, routeMetres, tlangLeft, tlangOpen } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -206,6 +206,34 @@ await r1.wait('rider', (m) => m.card.signed)
 ok('admins can take stars back, pause a rider in the middle of a trip, and call a trip off')
 await wait(3000)
 
+// Up Sakawrhmuituai Tlang
+let climbs = 0
+c.log = c.log.filter((m) => m.t !== 'job' && m.t !== 'jobNews')
+r1.log = r1.log.filter((m) => m.t !== 'job')
+c.move([TLANG_FOOT.x, hill(TLANG_FOOT.x), TLANG_FOOT.z, 0, 0])
+await wait(300)
+c.send({ t: 'jobAsk', kind: 'ride', to: 'place:peak' })
+if (tlangOpen(Date.now()) && tlangLeft(Date.now()) > JOBS.hillMs) {
+  const up = (await c.wait('job', (m) => m.job?.kind === 'ride')).job!
+  assert.equal(up.to.name, 'Sakawrhmuituai Tlang peak')
+  assert.equal(up.fare, fareFor(routeMetres(TLANG_FOOT, TLANG_PEAK)))
+  coins -= up.fare
+  r1.move([TLANG_FOOT.x + 2, hill(TLANG_FOOT.x), TLANG_FOOT.z, 0, 0])
+  r1.send({ t: 'jobTake', id: up.id })
+  await r1.wait('job', (m) => m.job?.stage === 'drop', 6000)
+  const y = hill(TLANG_PEAK.x, TLANG_PEAK.z)
+  r1.move([TLANG_PEAK.x, y, TLANG_PEAK.z, 0, 0])
+  c.move([TLANG_PEAK.x, y, TLANG_PEAK.z, 0, 0])
+  await c.wait('jobDone', (m) => m.id === up.id, 20_000)
+  climbs++
+  ok(`a ride goes up the hill to the peak for ${up.fare}`)
+} else {
+  await c.wait('notice', (m) => /opens at/.test(m.text))
+  ok('no ride goes up the hill while it is closed')
+}
+r1.move([20, 0, 48, 0, 0])
+await wait(3000)
+
 // The No Vehicle Zone: everything on wheels meets its customer at the entrance
 const [gate] = KAWNCHEI_GATES
 const zoneJob = async (ask: Parameters<typeof c.send>[0]) => {
@@ -282,7 +310,7 @@ r1.ws.close()
 await c.wait('leave')
 const back = new TestPlayer('Rider1', [45, 0, 45, 0, 0], tokens.r1)
 await back.ready
-assert.deepEqual([back.welcome.job?.id, back.welcome.job?.role, back.welcome.rider?.done], [lost.id, 'rider', 8])
+assert.deepEqual([back.welcome.job?.id, back.welcome.job?.role, back.welcome.rider?.done], [lost.id, 'rider', 8 + climbs])
 assert.equal((await c.wait('job', (m) => m.job?.other?.id === back.id)).job!.stage, 'pickup')
 ok('a rider who drops out for a moment still has the job')
 

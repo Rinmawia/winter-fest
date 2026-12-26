@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isLate, isStars, isTip, metresOn, paved, plotFull, nightBonus, nightHours, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
+import { KAWNCHEI_GATES, gateFor, BOOTHS, CAFE, JOBS, KITCHEN, PLACES, PLOTS, RN, RN_LAP, TLANG_FOOT, TLANG_PEAK, TRAIL, onTlang, type PlaceId, cleanDishes, dishesCost, fareFor, follow, hill, isLate, isStars, isTip, metresOn, paved, plotFull, nightBonus, nightHours, ratingText, rideTo, routeMetres, solidAt, spotAt, spotName, wayTo } from '../src/index.ts'
 
 test('a fare is a base and a coin for every started stretch', () => {
   assert.equal(fareFor(0), JOBS.base)
@@ -36,7 +36,7 @@ test('every place a ride goes to can be reached, and the way never runs through 
     assert.ok(Number.isFinite(m) && m >= straight - 3 && m < straight * 2.2 + 40, `${k}: ${m} for ${straight}`)
     for (const p of follow(w, KITCHEN.x, KITCHEN.z).slice(0, -1)) {
       const x = p.x < RN.x0 ? p.x + RN_LAP : p.x > RN.x1 ? p.x - RN_LAP : p.x
-      if (k !== 'place:stage') assert.ok(!solidAt(x, hill(x) + 0.9, p.z) || Math.abs(p.z) > 100, `${k} passes ${x}, ${p.z}`)
+      if (k !== 'place:stage') assert.ok(!solidAt(x, hill(x, p.z) + 0.9, p.z) || Math.abs(p.z) > 100, `${k} passes ${x}, ${p.z}`)
     }
   }
   assert.equal(rideTo('plot:3')!.name, plotFull(3))
@@ -62,6 +62,26 @@ test('the way keeps to the paths and roads, and only leaves them for a spot besi
       assert.ok(off < 1, `${from.x},${from.z} to ${to.x},${to.z}: ${off} m off the paths`)
     }
   }
+})
+test('riders get up Sakawrhmuituai Tlang by its trail, all the way to the top', () => {
+  assert.equal(rideTo('place:peak')!.name, 'Sakawrhmuituai Tlang peak')
+  const end = TRAIL[TRAIL.length - 1]
+  for (const to of [TLANG_PEAK, spotAt(end.x, end.z)!]) {
+    const w = wayTo(to.x, to.z)
+    const s = TRAIL.reduce((a, b) => (Math.hypot(b.x - to.x, b.z - to.z) < Math.hypot(a.x - to.x, a.z - to.z) ? b : a)).s
+    const m = metresOn(w, TLANG_FOOT.x, TLANG_FOOT.z)
+    assert.ok(m > s * 0.8 && m < s * 1.2 + 5, `${m} m for ${s} of trail`)
+    let a: { x: number; z: number } = TLANG_FOOT
+    for (const b of follow(w, a.x, a.z)) {
+      const d = Math.hypot(b.x - a.x, b.z - a.z)
+      for (let t = 0; t < d; t += 0.25) { const [x, z] = [a.x + ((b.x - a.x) * t) / d, a.z + ((b.z - a.z) * t) / d]; assert.ok(z < 83 || onTlang(x, z), `off the trail at ${x}, ${z}`) }
+      a = b
+    }
+  }
+  // The woods beside it are nowhere to go
+  assert.equal(spotAt(-60, 150), null)
+  // From the fest it goes through the park without leaving the paths for long
+  assert.ok(routeMetres(KITCHEN, TLANG_PEAK) < 460, `${routeMetres(KITCHEN, TLANG_PEAK)}`)
 })
 test('a ride can go to any spot on the map that a scooter gets to', () => {
   // Out in the open it is exactly the spot, on a place it is that place

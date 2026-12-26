@@ -1,4 +1,4 @@
-import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KAWNCHEI_GATES, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, gateFor, inArena, isLate, nightBonus, nightHours, metresOn, rideTo, spotAt, spotName, wayTo } from '@winter-fest/shared'
+import { CAFE_ITEMS, type Dish, FIREWORK, ITEMS, JOBS, type JobOffer, KAWNCHEI_GATES, KITCHEN, type MyJob, PLACES, type PlaceId, type RideTo, STOCK, type ToRate, ratingText, dishesCost, etaText, fareFor, gateFor, inArena, isLate, nightBonus, nightHours, metresOn, rideTo, spotAt, spotName, TLANG_OPENS, tlangGate, upTlang, wayTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { MAX_PLACES, bearing, guide, hasPassenger, isPassenger, same, savePlaces, startWay, stopWay, working } from '../lib/jobs.ts'
@@ -31,6 +31,9 @@ function useMeet() {
   const zone = useStore((s) => s.noVehicles)
   return useMemo(() => <P extends { x: number; z: number }>(p: P) => gateFor(p, zone) ?? p, [zone])
 }
+/** Up on the hill while its gate is closed. */
+const shut = (p: { z: number }) => upTlang(p.z) && !tlangGate.open
+const CLOSED = `Sakawrhmuituai Tlang is closed. It opens at ${TLANG_OPENS}.`
 /** Why the trip starts or ends at the entrance. */
 const ZoneNote = ({ text }: { text: string }) => <p className="note">Ramhlun North is a No Vehicle Zone right now. {text}</p>
 /** What a trip pays the rider, the late night bonus included. */
@@ -132,7 +135,8 @@ function Ride({ to, pick, map }: { to: Spot | null; pick: (p: Spot | null) => vo
   const row = (p: Spot, icon?: IconName, extra?: React.ReactNode) => {
     const m = far(p)
     const close = m < JOBS.shortest
-    return <li key={`${p.name}:${p.x}:${p.z}`}><button aria-pressed={same(p, to)} disabled={close} onClick={() => { pick(p); blip('tap') }}>{icon && <Icon n={icon} size={18} />}<b>{p.name}</b><small>{close ? 'Right here' : metres(m)}</small>{!close && <Coins n={fareFor(m)} />}</button>{extra}</li>
+    const no = shut(p) ? `Opens at ${TLANG_OPENS}` : close ? 'Right here' : ''
+    return <li key={`${p.name}:${p.x}:${p.z}`}><button aria-pressed={same(p, to)} disabled={!!no} onClick={() => { pick(p); blip('tap') }}>{icon && <Icon n={icon} size={18} />}<b>{p.name}</b><small>{no || metres(m)}</small>{!no && <Coins n={fareFor(m)} />}</button>{extra}</li>
   }
   const m = to ? far(to) : 0
   if (inArena(here.z)) return <p className="hint">Riders do not come into the arena.</p>
@@ -155,7 +159,8 @@ function Ride({ to, pick, map }: { to: Spot | null; pick: (p: Spot | null) => vo
         <div className="jobs-foot">
           <p><span>To <b>{to.name}</b></span><span>{m < JOBS.shortest ? 'Right here' : metres(m)}</span></p>
           {saved.length < MAX_PLACES && !saved.some((p) => same(p, to)) && <SaveAs key={`${to.x}:${to.z}`} at={to} label="Save this place" />}
-          {m < JOBS.shortest ? <button className="btn primary" disabled>You can walk it</button>
+          {shut(to) ? <button className="btn primary" disabled>The hill opens at {TLANG_OPENS}</button>
+            : m < JOBS.shortest ? <button className="btn primary" disabled>You can walk it</button>
             : coins < fareFor(m) ? <button className="btn primary" onClick={() => set({ phone: null, modal: { k: 'coins' } })}>Top up: {fareFor(m)} coins needed</button>
               : <button className="btn primary" onClick={() => send({ t: 'jobAsk', kind: 'ride', to: `at:${round(to.x)},${round(to.z)}` })}>Request ride for <Coins n={fareFor(m)} /></button>}
         </div>
@@ -189,8 +194,8 @@ function PickOnMap({ done }: { done: (p: Spot) => void }) {
       const m = Math.round(metresOn(way, end.x, end.z))
       return (
         <div className="map-go" role="dialog" aria-label="Drop-off">
-          <span>{p.name}<small>{m < JOBS.shortest ? 'Too close, you can walk it' : <>{metres(m)}{end !== p && ' to the entrance'} <Coins n={fareFor(m)} /></>}</small></span>
-          <button className="btn primary" disabled={m < JOBS.shortest} onClick={() => done(p)}>Go here</button>
+          <span>{p.name}<small>{shut(p) ? CLOSED : m < JOBS.shortest ? 'Too close, you can walk it' : <>{metres(m)}{end !== p && ' to the entrance'} <Coins n={fareFor(m)} /></>}</small></span>
+          <button className="btn primary" disabled={shut(p) || m < JOBS.shortest} onClick={() => done(p)}>Go here</button>
           <button className="btn icon" aria-label="Cancel" onClick={clear}><Icon n="close" /></button>
         </div>
       )
@@ -210,11 +215,13 @@ export function MapApp({ Bar }: { Bar: Bar }) {
     if (isPassenger()) return toast('You are on the scooter. Your rider knows the way.')
     if (working()) return toast('You are on a job. Follow the arrow to the next stop first.')
     if (inMatch() || arena) return toast('You are in a match. Finish it first.')
+    if (shut(p)) return toast(CLOSED)
     startWay(p)
   }
   const ride = (p: Spot) => {
     if (working()) return toast('You are on a job yourself. Finish it first.')
     if (inMatch() || arena) return toast('Riders do not come into the arena.')
+    if (shut(p)) return toast(CLOSED)
     set({ dropOff: p, phone: 'taxi' })
     blip('tap')
   }

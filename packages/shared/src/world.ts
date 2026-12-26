@@ -6,7 +6,7 @@
  */
 import { ARENA, arenaCovers } from './arena.ts'
 import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_GRILL, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
-import { TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, keepOnTrail, onTlang } from './tlang.ts'
+import { TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, TLANG_PEAK, keepOnTrail, onTlang } from './tlang.ts'
 import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, BONFIRES, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -257,7 +257,9 @@ export const PLACES = {
   landing: { name: 'Zip line landing', x: ZIP.lines[0].x, z: ZIP.lines[0].z },
   cosmos: { name: 'Cosmos garden', x: -20, z: -16.4 },
   ramhlun: { name: 'Ramhlun North', x: (RN_LANES[0].x0 + RN_LANES[0].x1) / 2, z: -24 },
-  tlang: { name: 'Sakawrhmuituai Tlang', ...TLANG_FOOT },
+  // The fingerposts point to the gate with the hill's own name
+  tlang: { name: 'Sakawrhmuituai Tlang gate', sign: 'Sakawrhmuituai Tlang', ...TLANG_FOOT },
+  peak: { name: 'Sakawrhmuituai Tlang peak', ...TLANG_PEAK },
 } as const
 export type PlaceId = keyof typeof PLACES
 /** Fingerposts at the crossroads, each pointing to a few places with how far they are. */
