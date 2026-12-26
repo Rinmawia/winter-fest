@@ -15,7 +15,7 @@ test('the late night bonus runs from evening to early morning in India, and is h
 })
 test('orders only hold what the cafe and the Store sell, in amounts one can carry', () => {
   assert.deepEqual(cleanDishes([{ item: 'thingpui', n: 1 }, { item: 'thingpui', n: 2 }, { item: 'sticks', n: 1 }, { item: 'thleng', n: 1 }, { item: 'bike', n: 1 }, { item: 'apiIce', n: 1 }, { item: 'toString', n: 1 }]), [{ item: 'thingpui', n: 3 }])
-  assert.deepEqual(cleanDishes([{ item: 'tent2', n: 2 }, { item: 'hoverboard', n: 3 }, { item: 'popcorn', n: 2 }]), [{ item: 'tent2', n: 2 }, { item: 'hoverboard', n: 1 }, { item: 'popcorn', n: 1 }])
+  assert.deepEqual(cleanDishes([{ item: 'tent2', n: 2 }, { item: 'speaker', n: 3 }, { item: 'popcorn', n: 2 }]), [{ item: 'tent2', n: 2 }, { item: 'speaker', n: 1 }, { item: 'popcorn', n: 1 }])
   assert.equal(dishesCost([{ item: 'tent', n: 2 }, { item: 'skates', n: 1 }, { item: 'cocoa', n: 1 }]), 675)
   assert.deepEqual([pickupOf([{ item: 'tent', n: 1 }]).name, pickupOf([{ item: 'tent', n: 1 }, { item: 'chaw', n: 1 }]).name], ['Store', 'Thingpui Dawr'])
   assert.equal(dishesCost([{ item: 'thingpui', n: 3 }]), 15)

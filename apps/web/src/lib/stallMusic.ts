@@ -1,16 +1,19 @@
 import { useBiz } from './biz.ts'
-import { me } from './runtime.ts'
+import { ears } from './audio.ts'
+import { me, serverNow } from './runtime.ts'
+import { hearing, useSpeakers } from './speakers.ts'
 import { get } from './store.ts'
 
 /**
  * Stall music (Rin, 2026-12-23): an owner picks a YouTube song for their stall. Walking past you hear
- * it softly, only close by; with the stall open it gets louder and the stage turns down. One hidden
- * player serves whichever stall is nearest, so there is never more than one extra video running.
+ * it softly, only close by; with the stall open it gets louder and the stage turns down. Bluetooth
+ * speakers (Rin, 2026-12-26) play here too, in step for everyone. One hidden player serves whichever is
+ * loudest where you stand, so there is never more than one extra video running.
  */
 
 /** Where each keeper stands right now, by stall index: the Keeper component keeps this up to date. */
 export const keepers = new Map<number, { x: number; z: number }>()
-/** How much of the stage stream gets through: below 1 while a stall's music is up close. */
+/** How much of the stage stream gets through: below 1 while a stall's or a speaker's music is up close. */
 export const duck = { k: 1 }
 
 /** Heard from this far (m), softest at the edge; volume (0..100) walking past, and with the stall open. */
@@ -20,75 +23,148 @@ const QUIET = 22
 const LOUD = 60
 /** The stage while a stall is open with its music on. */
 const DUCK = 0.35
+/** Another source has to be this much louder to take over, so two in a row do not flicker. */
+const TAKE_OVER = 1.25
+/** A speaker's song may be this far off (s) from everybody else's before it jumps, and how often it may jump (ms). */
+const DRIFT = 2.5
+const SEEK_MS = 6000
+/** A player that is silent this long after it was told to play is being held back by the browser. */
+const BLOCKED_MS = 4000
 
 interface Player {
   playVideo(): void
   pauseVideo(): void
   mute(): void
   unMute(): void
+  isMuted(): boolean
   setVolume(n: number): void
   seekTo(s: number, ahead: boolean): void
-  loadVideoById(o: { videoId: string }): void
+  getCurrentTime(): number
+  getPlayerState(): number
+  loadVideoById(o: { videoId: string; startSeconds?: number }): void
 }
 type Api = { Player: new (el: HTMLElement, o: object) => Player }
+/** What should play now. `at` is set for speakers: how far into the song everybody is, in seconds. */
+interface Source { key: string; vid: string; v: number; speaker?: string; at?: number; paused?: boolean }
 
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+let box: HTMLDivElement | null = null
 let player: Player | null = null
 let ready = false
 let making = false
 let loaded = ''
+let loadedAt = 0
+let soughtAt = 0
 let applied = -1
+let playing: Source | null = null
 
+const AWAY = { position: 'fixed', left: '-400px', top: 'auto', bottom: '0', width: '200px', height: '120px', opacity: '0', pointerEvents: 'none', zIndex: 'auto', clipPath: 'none', overflow: 'hidden' }
 /** The stage player loads YouTube's API; this one waits for it rather than loading it again. */
-function make(video: string) {
+function make(s: Source) {
   const YT = (window as unknown as { YT?: Api }).YT
   if (making || !YT?.Player) return
   making = true
-  const box = document.createElement('div')
+  box = document.createElement('div')
   box.setAttribute('aria-hidden', 'true')
-  Object.assign(box.style, { position: 'fixed', left: '-400px', bottom: '0', width: '200px', height: '120px', opacity: '0', pointerEvents: 'none' })
+  Object.assign(box.style, AWAY)
   const el = document.createElement('div')
   box.append(el)
   document.body.append(box)
-  loaded = video
+  loaded = s.key
+  loadedAt = Date.now()
   new YT.Player(el, {
-    videoId: video,
-    playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, iv_load_policy: 3, origin: location.origin },
+    width: '100%', height: '100%',
+    videoId: s.vid,
+    playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, iv_load_policy: 3, origin: location.origin, ...(s.at && { start: Math.floor(s.at) }) },
     events: {
-      onReady: (e: { target: Player }) => { player = e.target; ready = true; applied = -1; player.playVideo() },
-      // Round and round: a stall's song starts over when it ends
-      onStateChange: (e: { data: number }) => { if (e.data === 0) { player?.seekTo(0, true); player?.playVideo() } },
+      onReady: (e: { target: Player }) => { player = e.target; ready = true; applied = -1; loadedAt = Date.now(); player.playVideo() },
+      // Round and round: a stall's song starts over when it ends. A speaker waits for the next one in its queue
+      onStateChange: (e: { data: number }) => { if (e.data === 0 && !playing?.speaker) { player?.seekTo(0, true); player?.playVideo() } },
     },
   })
 }
 
-/** A few times a second: which stall's music to play, and how loud. */
-export function stepStallMusic() {
-  const tunes = useBiz.getState().tunes ?? {}
+/**
+ * Shows the video over `r` (in the window's pixels, with `over` cut off its top and `under` off its bottom), or puts it out of sight. Moved with its styles only:
+ * an iframe that changes its place in the page loads again, and loses its permission to make sound.
+ */
+export function placeVideo(r: { x: number; y: number; w: number; h: number; over: number; under: number } | null) {
+  if (!box) return
+  if (!r) return void Object.assign(box.style, AWAY)
+  // Taps go to YouTube's own play button only while the browser waits for one
+  Object.assign(box.style, { left: `${r.x}px`, top: `${r.y}px`, bottom: 'auto', width: `${r.w}px`, height: `${r.h}px`, opacity: '1', pointerEvents: useSpeakers.getState().blocked ? 'auto' : 'none', zIndex: '40', clipPath: `inset(${Math.min(r.h, r.over)}px 0 ${Math.min(r.h, r.under)}px round 12px)` })
+}
+/** Call this inside a tap: browsers that hold sound back let it through then. */
+export function unlockSpeaker() {
+  if (!player || !ready || !playing) return
+  player.unMute()
+  player.playVideo()
+}
+
+function sources(): { all: Source[]; open: boolean } {
   const s = get()
-  const open = s.phase === 'play' && s.modal?.k === 'stall' && tunes[s.modal.n] ? s.modal.n : -1
-  let best = open
-  let d = open >= 0 ? 0 : Infinity
-  if (open < 0 && s.phase === 'play') for (const [n, p] of keepers) {
-    if (!tunes[n]) continue
-    const k = Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
-    if (k < d) { d = k; best = n }
+  if (s.phase !== 'play') return { all: [], open: false }
+  const tunes = useBiz.getState().tunes ?? {}
+  // An open stall has the player to itself
+  if (s.modal?.k === 'stall' && tunes[s.modal.n]) return { all: [{ key: `stall:${tunes[s.modal.n]}`, vid: tunes[s.modal.n], v: LOUD }], open: true }
+  const all: Source[] = []
+  for (const [n, p] of keepers) {
+    const d = tunes[n] ? Math.hypot(p.x - me.pos.x, p.z - me.pos.z) : FAR
+    if (d < FAR) all.push({ key: `stall:${tunes[n]}`, vid: tunes[n], v: QUIET * Math.min(1, Math.max(0, 1 - (d - NEAR) / (FAR - NEAR))) })
   }
-  const want = best >= 0 && d < FAR ? tunes[best] : ''
-  duck.k = open >= 0 ? DUCK : 1
+  const { list, off } = useSpeakers.getState()
+  if (!off) for (const x of list) {
+    const v = hearing(x) * 100
+    const at = (x.held ?? serverNow() - x.at) / 1000
+    // Its owner may turn it all the way down without the song starting over for everybody
+    if (x.song && v > 0 && at < x.song.secs + 5) all.push({ key: `speaker:${x.id}:${x.song.id}`, vid: x.song.vid, v, speaker: x.id, at: Math.max(0, at), paused: x.held !== undefined })
+  }
+  return { all, open: false }
+}
+
+/** A few times a second: whose music to play, and how loud. */
+export function stepStallMusic() {
+  const s = get()
+  const { all, open } = sources()
+  const top = all.reduce<Source | null>((a, b) => (a && a.v >= b.v ? a : b), null)
+  const same = all.find((x) => x.key === loaded)
+  const want = same && top && top.v < same.v * TAKE_OVER ? same : top
+  playing = want
+  duck.k = open ? DUCK : want?.speaker && !want.paused ? 1 - 0.85 * Math.min(1, want.v / 40) : 1
+  const hear = want?.speaker ?? null
+  if (useSpeakers.getState().hear !== hear) useSpeakers.setState({ hear })
   if (!want) {
     if (player && ready && loaded) { player.pauseVideo(); loaded = '' }
-    return
+    return hold(false)
   }
   if (!player) return make(want)
   if (!ready) return
-  if (want !== loaded) { player.loadVideoById({ videoId: want }); loaded = want; applied = -1 }
-  const v = Math.round((open >= 0 ? LOUD : QUIET * Math.min(1, Math.max(0, 1 - (d - NEAR) / (FAR - NEAR)))) * (s.volume / 100))
+  if (want.key !== loaded) {
+    player.loadVideoById({ videoId: want.vid, ...(want.at && { startSeconds: want.at }) })
+    loaded = want.key
+    loadedAt = soughtAt = Date.now()
+    applied = -1
+  }
+  const state = player.getPlayerState()
+  if (want.speaker) {
+    if (want.paused) { if (state === 1) player.pauseVideo(); return hold(false) }
+    // Paused by its owner and on again, or stopped by the phone
+    if (state === 2 && !useSpeakers.getState().blocked) player.playVideo()
+    if (state === 1 && Date.now() - soughtAt > SEEK_MS && Math.abs(player.getCurrentTime() - want.at!) > DRIFT) {
+      soughtAt = Date.now()
+      player.seekTo(want.at!, true)
+    }
+  }
+  const v = Math.round(want.v * (s.volume / 100) * ears.k)
+  // iOS ignores the volume, so there a stall only plays when it is open, and a speaker when it is close
+  const loud = isIOS ? (want.speaker ? v > 8 : open) : v > 0
+  if (want.speaker) hold(loud && Date.now() - loadedAt > BLOCKED_MS && state !== 0 && (player.isMuted() || (state !== 1 && state !== 3)))
+  else hold(false)
   if (v === applied) return
   applied = v
-  // iOS ignores the volume, so there it only plays with the stall open
-  if (isIOS) { if (open >= 0) player.unMute(); else player.mute(); return }
+  if (!loud) { player.mute(); return }
   player.unMute()
   player.setVolume(v)
   player.playVideo()
 }
+const hold = (blocked: boolean) => { if (useSpeakers.getState().blocked !== blocked) useSpeakers.setState({ blocked }) }

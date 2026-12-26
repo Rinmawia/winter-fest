@@ -44,6 +44,7 @@ function deedOf(m: ClientMsg): Deed | null {
     case 'war': return m.on ? 'war' : null
     case 'spin': return 'wheel'
     case 'floor': return m.on ? 'dance' : null
+    case 'speaker': return m.do === 'add' ? 'music' : null
     case 'unlock': case 'pileBuy': return 'buy'
     case 'eat': return 'food'
     case 'firework': case 'plant': return 'firework'

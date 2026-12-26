@@ -173,7 +173,7 @@ export interface VisitRow {
 /** Apps on the in-game phone, by the names on its home screen. Time in them is counted for Settings, Wellbeing. */
 export const APPS = {
   home: 'Home screen', map: 'Map', super: 'Super chat', coins: 'Coins', avatar: 'Avatar', taxi: 'Taxi & food', work: 'Hnaruak', store: 'Store', contacts: 'Contacts', pets: 'Pets', arms: 'Weapons', account: 'Account', settings: 'Settings', bag: 'Inventory',
-  gallery: 'Gallery', drone: 'Drone', weather: 'Weather', music: 'Music', poses: 'Poses', shop: 'My stall', admin: 'Admin', camera: 'Camera', snaps: 'Snaps', messages: 'Messages',
+  gallery: 'Gallery', drone: 'Drone', weather: 'Weather', music: 'Music', speaker: 'Speaker', poses: 'Poses', shop: 'My stall', admin: 'Admin', camera: 'Camera', snaps: 'Snaps', messages: 'Messages',
 } as const
 export type AppId = keyof typeof APPS
 

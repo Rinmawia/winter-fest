@@ -76,6 +76,8 @@ export const ITEMS = {
   // Taken at the counters of Krismas Ruai, see ruai.ts. What is on it is PlayerInfo.plate
   ruai: { name: 'Ruai plate', use: 'Eat', hint: 'Your plate from Krismas Ruai. Go back for more as often as you like.' },
   proCamera: { name: 'Professional camera', use: 'Take photos', hint: 'A telephoto lens for your camera: zoom in up to 10x.' },
+  // Planted on the ground, then run from the Speaker app, see speaker.ts
+  speaker: { name: 'Bluetooth speaker', use: 'Plant', hint: 'Plant it in the park, the carnival, the kawnchei or on the hill, and play songs from YouTube for everyone around.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -101,8 +103,8 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 /** Free guns everybody is handed for a match. */
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
-/** Only for coins. They stay with the wallet that bought them, so they cannot be given away. */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
+/** Only for coins. They stay with the wallet that bought them, so they cannot be given away. The speaker is ₹250 (Rin, 2026-12-26). */
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
 /** Everyone gets their own at the counter, so it is never given away or kept for another visit. */

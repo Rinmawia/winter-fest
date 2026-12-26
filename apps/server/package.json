@@ -33,6 +33,7 @@
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",
     "test:moments": "node --experimental-strip-types --no-warnings scripts/moments-test.ts",
     "test:studio": "node --experimental-strip-types --no-warnings scripts/studio-test.ts",
+    "test:speaker": "node --experimental-strip-types --no-warnings scripts/speaker-test.ts",
     "test:tlang": "node --experimental-strip-types --no-warnings scripts/tlang-test.ts",
     "test:weather": "node --experimental-strip-types --no-warnings scripts/weather-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
