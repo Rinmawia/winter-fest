@@ -9,7 +9,6 @@ import { Icon, type IconName } from './Icon.tsx'
 import { Camera, Snaps } from './Snap.tsx'
 import { ContactsApp, PetsApp } from './Fun.tsx'
 import { ArmsApp } from './Arms.tsx'
-import { openOutfits } from './Editor.tsx'
 import { Booth } from './Booth.tsx'
 import { GalleryApp } from './Gallery.tsx'
 import { DroneApp } from './DroneApp.tsx'
@@ -69,7 +68,7 @@ function StatusBar() {
 
 /** Each app has its own colors, so they are easy to find at a glance. */
 const TINT: Partial<Record<IconName, [string, string]>> = {
-  map: ['#4fc3f7', '#1e6fd9'], sky: ['#ffb84d', '#ff5d8f'], coin: ['#ffe066', '#f29f05'], pencil: ['#b388ff', '#6a3de8'], shop: ['#ff8a65', '#e0402a'],
+  map: ['#4fc3f7', '#1e6fd9'], sky: ['#ffb84d', '#ff5d8f'], coin: ['#ffe066', '#f29f05'], shop: ['#ff8a65', '#e0402a'],
   contacts: ['#64e0b4', '#16967a'], hanger: ['#ff8fc8', '#c2337a'], paw: ['#ffcf7a', '#d9822b'], user: ['#9fb4ff', '#4b5fd1'], gear: ['#c9d3dc', '#6b7a88'],
   bag: ['#ffd36e', '#c7841a'], smile: ['#ffe27a', '#ff9f43'], bolt: ['#ffef7a', '#ff7a2f'], shield: ['#ff7a7a', '#a8233a'], camera: ['#7d8bff', '#3341c9'],
   snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'], taxi: ['#5ff0b0', '#12806a'], helmet: ['#ffdf4d', '#e59a00'], drone: ['#8fe3ff', '#2f5bd8'], weather: ['#7cc7ff', '#2a6fd6'],
@@ -104,12 +103,11 @@ function Home() {
         <App n="map" label="Map" k="M" onClick={() => go('map')} />
         <App n="sky" label="Super chat" onClick={() => set({ phone: null, modal: { k: 'super' } })} />
         <App n="coin" label="Coins" onClick={() => set({ phone: null, modal: { k: 'coins' } })} />
-        <App n="pencil" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
+        <App n="hanger" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
         <App n="taxi" label="Taxi & food" badge={job?.role === 'customer' || toRate ? 1 : 0} onClick={() => go('taxi')} />
         {signed && <App n="helmet" label="Hnaruak" badge={job?.role === 'rider' ? 1 : offers} onClick={() => go('work')} />}
         <App n="shop" label="Store" onClick={() => set({ phone: null, modal: { k: 'store', tab: 'free' } })} />
         <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />
-        <App n="hanger" label="Outfits" k="O" onClick={openOutfits} />
         <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="rifle" label="Weapons" onClick={() => go('arms')} />
         <App n="user" label="Account" onClick={() => set({ phone: null, modal: { k: 'account' } })} />

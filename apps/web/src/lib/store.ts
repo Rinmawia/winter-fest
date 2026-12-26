@@ -66,7 +66,7 @@ export type Modal =
   | { k: 'cat'; i: number }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'emotes' | 'pets' | 'skins'
 export type SettingsPage = 'you' | 'privacy' | 'sound' | 'graphics' | 'scene' | 'controls' | 'alerts'
-export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'outfits' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work' | 'drone' | 'weather'
+export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work' | 'drone' | 'weather'
 export const UI_SIZES = { xsmall: 0.74, small: 0.86, medium: 1, large: 1.16 } as const
 export type UiSize = keyof typeof UI_SIZES
 
