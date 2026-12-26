@@ -235,10 +235,10 @@ const TREES = () => {
   const turned = crown(['#a5934a', '#bba75a', '#d3bf74'])
   const slim = mergeGeometries([tinted(leaves(0, 4), '#3f6b36', put(0, 0.45, 0, 0.62, 0.66, 0.62)), tinted(leaves(0, 5), '#588544', put(0.05, 0.76, 0.03, 0.42, 0.44, 0.42))])
   // A dry bush, low and brown
-  const bush = mergeGeometries([tinted(leaves(1, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(1, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
+  const bush = mergeGeometries([tinted(leaves(1, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(0, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
   return { broad, turned, slim, bush }
 }
-/** A calm wind out of the west: slow gusts that travel over the hill, so that neighbours bend one after the other. */
+/** A fresh wind out of the west: gusts that travel over the hill, so that neighbours bend one after the other. */
 const breeze = { value: 0 }
 /** Bends a planted shape with the wind, more towards its top. `far` is how far the top of a plant one metre tall goes. */
 function sways<M extends THREE.Material>(m: M, far: number): M {
@@ -249,23 +249,27 @@ function sways<M extends THREE.Material>(m: M, far: number): M {
       #ifdef USE_INSTANCING
         vec3 at = instanceMatrix[3].xyz;
         float along = dot(at.xz, vec2(.95, .3));
-        float gust = .45 + .55 * sin(breeze * .55 - along * .11) * sin(breeze * .23 + along * .047);
-        float bend = gust * (.55 + .45 * sin(breeze * 1.5 - along * .6 + at.z * .9)) + .1 * sin(breeze * 3.1 + at.x * 5. + position.y * 4.);
+        float gust = .6 + .4 * sin(breeze * .7 - along * .11) * sin(breeze * .29 + along * .047);
+        float bend = gust * (.4 + .6 * sin(breeze * 1.9 - along * .5 + at.z * .7)) + .12 * sin(breeze * 4.3 + at.x * 5. + position.y * 4.);
         float tall = length(instanceMatrix[1].xyz), wide = length(instanceMatrix[0].xyz);
         // Out of the world and into the plant's own turn and size
         vec3 push = vec3(.95, 0., .3) * bend * ${far.toFixed(3)} * tall * position.y * position.y;
         transformed += transpose(mat3(instanceMatrix)) * push / (wide * wide);
+        // Whatever leans over comes down a little too, or it would grow with every gust
+        transformed.y -= dot(push, push) / (2. * tall * tall * max(position.y, .2));
       #endif`)
   }
   m.customProgramCacheKey = () => `sways${far}`
   return m
 }
+/** How far the wind bends the trees, the bushes, and the grass and flowers (Rin wanted to see it well). */
+const SWAY = { tree: 0.05, bush: 1.2, blade: 0.36 }
 const plantMat = inClearAir(new THREE.MeshLambertMaterial({ vertexColors: true }))
-const treeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.035)
-const bushMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.8)
-const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.16)
+const treeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), SWAY.tree)
+const bushMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), SWAY.bush)
+const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SWAY.blade)
 /** Their shadows, for Realistic. */
-const depths = new Map<THREE.Material, THREE.Material>([[treeMat, sways(new THREE.MeshDepthMaterial(), 0.035)], [bushMat, sways(new THREE.MeshDepthMaterial(), 0.8)], [bladeMat, sways(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), 0.16)]])
+const depths = new Map<THREE.Material, THREE.Material>([[treeMat, sways(new THREE.MeshDepthMaterial(), SWAY.tree)], [bushMat, sways(new THREE.MeshDepthMaterial(), SWAY.bush)], [bladeMat, sways(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), SWAY.blade)]])
 interface Plant { x: number; z: number; y: number; w: number; h: number; ry: number; c: string }
 function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[]) {
   const m = new THREE.InstancedMesh(shape, mat, items.length)
@@ -388,7 +392,7 @@ function grow() {
     const h = 5 + dice(i, 333) * 6
     wood[x < -110 ? 0 : z < 170 ? 1 : 2].push({ x, z, y: far(x, z) - 0.6, w: h * (0.9 + dice(i, 334) * 0.5), h, ry: a * 7, c: LEAF[i % 5] })
   }
-  for (let i = 0; i < 28000; i++) {
+  for (let i = 0; i < 38000; i++) {
     const p = TRAIL[Math.floor(dice(i, 340) * TRAIL.length)]
     const a = dice(i, 341) * Math.PI * 2
     const r = dice(i, 342) * (p.half + 5)
@@ -397,7 +401,7 @@ function grow() {
     if (z < 88) continue
     const t = toTrail(x, z)
     const cliff = z > RIDGE_Z - 4 && x < t.x
-    if (t.d < trodden(t.half) + 0.5 || t.out < -0.2 && dice(i, 343) > 0.25) continue
+    if (t.d < trodden(t.half) + 0.5 || t.out < -0.2 && dice(i, 343) > 0.32) continue
     // Flowers grow thick behind the fence on the ridge, and here and there along the way up
     const bed = cliff ? t.out > 0.35 && t.out < 3.4 : t.out > 0.1 && t.out < 1.8
     const k = dice(i, 344)
@@ -411,7 +415,7 @@ function grow() {
     } else if (t.out < 4.5) grass[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 346) * 0.7, h: t.out < 0 ? 0.22 + dice(i, 345) * 0.2 : 0.5 + dice(i, 345) * 0.7, ry: dice(i, 347) * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
   }
   // Bushes on the shoulders of the crest, low on the side of the view
-  for (let i = 0; i < 1700; i++) {
+  for (let i = 0; i < 2300; i++) {
     const p = TRAIL[Math.floor(dice(i, 350) * TRAIL.length)]
     const a = dice(i, 351) * Math.PI * 2
     const r = p.half + 0.8 + dice(i, 352) * 9
@@ -665,7 +669,14 @@ export function Tlang() {
     show(things.current, up || d < 135)
     // From the fest the ridge is a dark shape in the haze, and its trees with it
     show(woods.current, up || d < 210)
-    plants.small.forEach((s, i) => { const g = small.current[i]; if (g) show(g, Math.hypot(eye.x - s.x, eye.z - s.z, eye.y - 25) < 58) })
+    plants.small.forEach((s, i) => {
+      const g = small.current[i]
+      if (!g) return
+      const far = Math.hypot(eye.x - s.x, eye.z - s.z)
+      show(g, Math.hypot(far, eye.y - 25) < 58)
+      // They stand in no order, so leaving out the last ones thins a stretch evenly. Further off nobody can tell
+      for (const m of s.all) m.count = Math.ceil(m.instanceMatrix.count * (1 - 0.6 * smoothstep(far, 24, 52)))
+    })
   })
   const g = TLANG_GATE
   const gy = hill(g.x, g.z)
