@@ -1,4 +1,4 @@
-import { dice } from './sky.ts'
+import { HOUR, IST, dice } from './sky.ts'
 import { GLADE, TLANG_BENCHES, TLANG_DISCS, TLANG_GATE, TLANG_MAST, TRAIL, onTlang, toTrail } from './tlang.ts'
 
 /**
@@ -7,8 +7,10 @@ import { GLADE, TLANG_BENCHES, TLANG_DISCS, TLANG_GATE, TLANG_MAST, TRAIL, onTla
  * meet the same ghost at the same spot, and the server has nothing to do with it. What it does then is in the page.
  */
 export const GHOST = {
-  /** How long the same places stay haunted, and how long nobody meets a second one. The rest must be the longer of the two. */
-  everyMs: 90_000, restMs: 120_000,
+  /** How long the same places stay haunted. */
+  everyMs: 90_000,
+  /** Nobody meets more than one to three in a night (Rin, 2026-12-27), and not one right after the other. */
+  most: 3, restMs: 20 * 60_000,
   /** The hill is cut into stretches this long, each haunted this often: whoever walks from the gate to the end of the crest meets one about every other time. */
   stretch: 55, chance: 0.13,
   /** It shows itself to somebody this near who looks its way, and nearer than `touch` to anybody. */
@@ -26,6 +28,16 @@ const FIRST = TRAIL.find((p) => p.z > TLANG_GATE.z + 12)!.s
 /** How many stretches there are, the camp site halfway up being the last. */
 export const STRETCHED = Math.ceil((LAST - FIRST) / GHOST.stretch) + 1
 let had: { n: number; all: boolean; list: Haunt[] } | null = null
+/** The ghosts one player has met: in which night, how many it can be in that night, how many it was, and when the last one came. */
+export interface Met { night: number; most: number; count: number; at: number }
+/** A night goes on past midnight: it is another one from noon in India. */
+const nightOf = (now: number) => Math.floor((now + IST - 12 * HOUR) / (24 * HOUR))
+/** What they have met tonight. In a new night that is nothing yet, and `roll`, 0 to 1, says how many it can be. */
+export function tonight(met: Met | null, now: number, roll: number): Met {
+  const night = nightOf(now)
+  return met?.night === night ? met : { night, most: 1 + Math.min(GHOST.most - 1, Math.floor(roll * GHOST.most)), count: 0, at: 0 }
+}
+export const mayMeet = (met: Met, now: number) => met.count < met.most && now - met.at >= GHOST.restMs
 /** The haunted places at this moment. `all` is for trying it out: every stretch has one. */
 export function haunts(now: number, all = false): Haunt[] {
   const n = Math.floor(now / GHOST.everyMs)

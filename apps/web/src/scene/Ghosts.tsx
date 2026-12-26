@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber'
-import { GHOST, type GhostKind, type Haunt, TENTS, haunts, hill } from '@winter-fest/shared'
+import { GHOST, type GhostKind, type Haunt, type Met, TENTS, haunts, hill, mayMeet, tonight } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { inMatch } from '../lib/actions.ts'
 import { playAt } from '../lib/audio.ts'
+import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { drone } from '../lib/drone.ts'
 import { seat } from '../lib/fun.ts'
 import { nightAt, stepNight } from '../lib/hillNight.ts'
@@ -140,7 +141,7 @@ export function Ghosts() {
     })) as Record<GhostKind, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>
   }, [])
   useEffect(() => () => { for (const f of Object.values(figures)) { f.geometry.dispose(); f.material.dispose() } }, [figures])
-  const s = useMemo(() => ({ seen: null as Seen | null, rest: 0, walked: 0, was: new THREE.Vector3(), echo: null as { kind: GhostKind; from: number; next: number } | null }), [])
+  const s = useMemo(() => ({ seen: null as Seen | null, rest: 0, met: loadLocal<Met | null>('ghosts', null), walked: 0, was: new THREE.Vector3(), echo: null as { kind: GhostKind; from: number; next: number } | null }), [])
 
   useFrame(({ camera }, dt) => {
     const now = performance.now()
@@ -166,6 +167,7 @@ export function Ghosts() {
 
     if (!s.seen) {
       if (now < s.rest || s.walked < 2.5 || nightAt(pos) < 0.5 || uiBusy() || get().phone || drone.on || seat.on || inMatch(get())) return
+      if (ask === null && !mayMeet((s.met = tonight(s.met, serverNow(), Math.random())), serverNow())) return
       camera.getWorldDirection(ahead)
       const { camps } = get()
       const there = haunts(serverNow(), ask !== null).find((h) => {
@@ -179,7 +181,11 @@ export function Ghosts() {
       if (!there) return
       const h = ask === 'laugh' || ask === 'scream' ? { ...there, kind: ask as GhostKind } : there
       s.seen = { h, at: now, from: { x: pos.x, z: pos.z }, fled: 0, leaving: 0, side: 0, pos: new THREE.Vector3(h.x, hill(h.x, h.z), h.z) }
-      s.rest = now + (ask !== null ? 15_000 : GHOST.restMs)
+      if (ask !== null) s.rest = now + 15_000
+      else {
+        s.met = { ...s.met!, count: s.met!.count + 1, at: serverNow() }
+        saveLocal('ghosts', s.met)
+      }
       s.echo = null
       playAt(h.kind, h.x, s.seen.pos.y + 1.7, h.z, { vol: 0.8, ref: 9, hills: 0.55 })
       quake.k = Math.max(quake.k, 0.9)
