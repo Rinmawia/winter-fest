@@ -55,7 +55,7 @@ function List() {
         <Line n={touch ? 'text' : 'mouse'} name={TITLES.controls} now={`${sizeName(ui)} buttons and text`} onClick={() => open('controls')} />
         <Line n="bell" name={TITLES.alerts} now={popups ? 'Pop-ups on' : 'Pop-ups off'} onClick={() => open('alerts')} />
         <Line n="shield" name={TITLES.privacy} now={moments ? 'In daily moments' : 'Not in daily moments'} onClick={() => open('privacy')} />
-        <Line n="clock" name={TITLES.wellbeing} now="Screen time and activities" onClick={() => open('wellbeing')} />
+        <Line n="clock" name={TITLES.wellbeing} now="Screen time and app usage" onClick={() => open('wellbeing')} />
       </div>
       <div>
         <Line n="lock" name={login ? 'Your account' : 'Create ID or sign in'} onClick={() => set({ modal: { k: 'account' }, phone: null })} />

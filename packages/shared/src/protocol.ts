@@ -1,4 +1,4 @@
-import type { CameFrom, Wellbeing } from './visits.ts'
+import type { AppId, CameFrom, Wellbeing } from './visits.ts'
 import type { AvatarLook } from './avatar.ts'
 import type { Entry } from './crowd.ts'
 import type { FestiveId, PackId, ShopMode, TopUp } from './coins.ts'
@@ -260,6 +260,8 @@ export type ClientMsg =
   | { t: 'snapLike'; id: number; on: boolean }
   /** My own screen time and what I did, for Settings, Wellbeing. */
   | { t: 'wellbeing' }
+  /** The app I have open on my phone now, or none. */
+  | { t: 'app'; app: AppId | null }
   /** Who opened and who hearted your own snap. */
   | { t: 'snapWho'; id: number }
   /** Hang a booth photo on the photobooth wall, and fetch one that is up there. */
