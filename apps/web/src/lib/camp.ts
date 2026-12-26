@@ -197,7 +197,7 @@ function sleeperIn(c: Camp, bed: number): string | undefined {
   const b = bedOf(c, bed)
   for (const e of ents.values()) if (e.anim === Anim.sleep && Math.hypot(e.pos.x - b.x, e.pos.z - b.z) < 0.4) return e.id
 }
-/** Lies down in a tent until you walk off, or the tent is packed up. */
+/** Lies down in a tent until you jump, or the tent is packed up. */
 export function sleepIn(c: Camp, mat?: number) {
   if (!mayEnter(c)) return askIn(c)
   if (held()) return toast('Let go of each other first, then lie down side by side.')

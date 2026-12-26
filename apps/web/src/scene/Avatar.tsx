@@ -217,6 +217,15 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     }
     else if (a === Anim.sleep) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
     else if (a >= Anim.cheraw && a <= Anim.dab) p = floorPose(a, t, p)
+    // Scooting along: heels and hands push in turn
+    if (pose.scoot && (a === Anim.sit || a === Anim.lie)) {
+      const w = s(t * 8) * pose.scoot
+      const far = a === Anim.sit ? 0.16 : 0.22
+      p[4] += w * far; p[5] -= w * far
+      p[6] += Math.abs(w) * 0.03
+      p[7] += w * 0.08
+      if (a === Anim.sit) { p[0] += (0.75 + w * 0.3) * pose.scoot; p[1] += (0.75 - w * 0.3) * pose.scoot }
+    }
     // Long robes take short steps, or the legs would swing out through the cloth
     if ((look.legend === 'khuavang' || look.legend === 'lalruanga' || look.legend === 'lal') && (a === Anim.walk || a === Anim.run || a === Anim.lifted)) { p[4] *= 0.45; p[5] *= 0.45 }
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out

@@ -41,6 +41,10 @@ export interface Pose {
   kissDip?: number
   /** Kissing while sitting or lying: which way the other one is from the nose (radians, to the left), and how far the upper body leans that way. */
   kissTo?: { turn: number; lean: number } | null
+  /** Pushing along while sitting or lying, 0 to 1, and where the body was a frame ago to tell. */
+  scoot?: number
+  lastX?: number
+  lastZ?: number
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */
