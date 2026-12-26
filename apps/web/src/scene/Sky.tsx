@@ -324,38 +324,40 @@ export function Airplane() {
 }
 
 const BIRDS = 13
-/** A flock on its way over the fest, in a loose V. The wings beat on the graphics card. */
+/** Up to `n` birds in a loose V. The wings beat on the graphics card. After `air` metres they are lost in the air. */
+export function birdFlock(n: number, air = 260) {
+  const g = new THREE.InstancedBufferGeometry()
+  // Seen from above, nose towards -z: body, tail and two bent wings
+  const tri = [
+    [0, 0, -0.62], [0.09, 0, -0.1], [-0.09, 0, -0.1], [0.09, 0, -0.1], [0, 0, 0.36], [-0.09, 0, -0.1], [0, 0, 0.2], [0.14, 0, 0.6], [-0.14, 0, 0.6],
+    ...[1, -1].flatMap((s) => [[0.05 * s, 0, -0.24], [0.62 * s, 0, -0.3], [0.05 * s, 0, 0.14], [0.05 * s, 0, 0.14], [0.62 * s, 0, -0.3], [0.6 * s, 0, 0.02], [0.62 * s, 0, -0.3], [1.25 * s, 0, 0.1], [0.6 * s, 0, 0.02]]),
+  ]
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3))
+  const own = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1
+    own.set([side * row * (1.75 + dice(i, 50) * 0.5), (dice(i, 51) - 0.5) * 0.9, row * (1.5 + dice(i, 52) * 0.6), dice(i, 53) * 6], i * 4)
+  }
+  g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4))
+  const m = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color() }, fog: { value: sky.color.fog }, haze: { value: 0 }, air: { value: air } },
+    vertexShader: `attribute vec4 own; uniform float t; varying float up; varying float far; void main() {
+      float beat = sin(t * 7.5 + own.w) * smoothstep(-.5, .4, sin(t * .7 + own.w * 1.3));
+      vec3 p = position; float w = abs(p.x);
+      p.y += beat * (w * .75 + max(0., w - .6) * .5) + .06 * w; p.x *= 1. - .16 * abs(beat);
+      p += own.xyz; p.y += sin(t * .9 + own.w) * .28 - beat * .07; p.x += sin(t * .5 + own.w * 2.) * .3;
+      vec4 mv = modelViewMatrix * vec4(p, 1.); up = beat; far = -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 c, fog; uniform float haze, air; varying float up; varying float far; void main() { gl_FragColor = vec4(mix(c * (1. + .14 * up), fog, clamp(far / air + haze * far / 90., 0., .9)), 1.);\n${TO_SCREEN}}`,
+  })
+  const o = new THREE.Mesh(g, m)
+  g.instanceCount = n
+  o.frustumCulled = false
+  o.visible = false
+  return o
+}
+/** A flock on its way over the fest. */
 export function Birds() {
-  const mesh = useMemo(() => {
-    const g = new THREE.InstancedBufferGeometry()
-    // Seen from above, nose towards -z: body, tail and two bent wings
-    const tri = [
-      [0, 0, -0.62], [0.09, 0, -0.1], [-0.09, 0, -0.1], [0.09, 0, -0.1], [0, 0, 0.36], [-0.09, 0, -0.1], [0, 0, 0.2], [0.14, 0, 0.6], [-0.14, 0, 0.6],
-      ...[1, -1].flatMap((s) => [[0.05 * s, 0, -0.24], [0.62 * s, 0, -0.3], [0.05 * s, 0, 0.14], [0.05 * s, 0, 0.14], [0.62 * s, 0, -0.3], [0.6 * s, 0, 0.02], [0.62 * s, 0, -0.3], [1.25 * s, 0, 0.1], [0.6 * s, 0, 0.02]]),
-    ]
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tri.flat()), 3))
-    const own = new Float32Array(BIRDS * 4)
-    for (let i = 0; i < BIRDS; i++) {
-      const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1
-      own.set([side * row * (1.75 + dice(i, 50) * 0.5), (dice(i, 51) - 0.5) * 0.9, row * (1.5 + dice(i, 52) * 0.6), dice(i, 53) * 6], i * 4)
-    }
-    g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4))
-    const m = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color() }, fog: { value: sky.color.fog }, haze: { value: 0 } },
-      vertexShader: `attribute vec4 own; uniform float t; varying float up; varying float far; void main() {
-        float beat = sin(t * 7.5 + own.w) * smoothstep(-.5, .4, sin(t * .7 + own.w * 1.3));
-        vec3 p = position; float w = abs(p.x);
-        p.y += beat * (w * .75 + max(0., w - .6) * .5) + .06 * w; p.x *= 1. - .16 * abs(beat);
-        p += own.xyz; p.y += sin(t * .9 + own.w) * .28 - beat * .07; p.x += sin(t * .5 + own.w * 2.) * .3;
-        vec4 mv = modelViewMatrix * vec4(p, 1.); up = beat; far = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform vec3 c, fog; uniform float haze; varying float up; varying float far; void main() { gl_FragColor = vec4(mix(c * (1. + .14 * up), fog, clamp(far / 260. + haze * far / 90., 0., .9)), 1.);\n${TO_SCREEN}}`,
-    })
-    const o = new THREE.Mesh(g, m)
-    g.instanceCount = BIRDS
-    o.frustumCulled = false
-    o.visible = false
-    return o
-  }, [])
+  const mesh = useMemo(() => birdFlock(BIRDS), [])
   useFrame(() => {
     const now = skyNow()
     const s = sky.alt > -4 && sky.rain < 0.3 && sky.mist < 0.8 ? flock(now) : null

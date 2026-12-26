@@ -1,17 +1,17 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_MAST, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
+  BENCHES, CREST, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_MAST, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seat, sitBench } from '../lib/fun.ts'
-import { sky } from '../lib/sky.ts'
+import { sky, skyNow } from '../lib/sky.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Kit } from './kit.ts'
 import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
-import { noiseTex } from './Sky.tsx'
+import { birdFlock, noiseTex } from './Sky.tsx'
 
 /**
  * Sakawrhmuituai Tlang, after photos of the real one: the gate of the Mini Biodiversity Park, a red dirt trail
@@ -61,8 +61,8 @@ function landShape(step: number) {
   // The park and the fest have their own ground, so lines run exactly along their edges
   const west = -158
   const east = 100
-  const xs = [...new Set([...lines(-150, -44, step, -500, 420), west, east])].sort((a, b) => a - b)
-  const zs = [...new Set([...lines(TLANG.z0 + 1, 250, step, -150, 470)])]
+  const xs = [...new Set([...lines(-150, -36, step, -500, 420), west, east])].sort((a, b) => a - b)
+  const zs = [...new Set([...lines(TLANG.z0 + 1, 293, step, -150, 470)])]
   const n = xs.length
   const pos = new Float32Array(n * zs.length * 3)
   zs.forEach((z, j) => xs.forEach((x, i) => {
@@ -190,11 +190,37 @@ const TREES = () => {
   const bush = mergeGeometries([tinted(leaves(1, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(1, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
   return { broad, turned, slim, bush }
 }
+/** A calm wind out of the west: slow gusts that travel over the hill, so that neighbours bend one after the other. */
+const breeze = { value: 0 }
+/** Bends a planted shape with the wind, more towards its top. `far` is how far the top of a plant one metre tall goes. */
+function sways<M extends THREE.Material>(m: M, far: number): M {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.breeze = breeze
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float breeze;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 at = instanceMatrix[3].xyz;
+        float along = dot(at.xz, vec2(.95, .3));
+        float gust = .45 + .55 * sin(breeze * .55 - along * .11) * sin(breeze * .23 + along * .047);
+        float bend = gust * (.55 + .45 * sin(breeze * 1.5 - along * .6 + at.z * .9)) + .1 * sin(breeze * 3.1 + at.x * 5. + position.y * 4.);
+        float tall = length(instanceMatrix[1].xyz), wide = length(instanceMatrix[0].xyz);
+        // Out of the world and into the plant's own turn and size
+        vec3 push = vec3(.95, 0., .3) * bend * ${far.toFixed(3)} * tall * position.y * position.y;
+        transformed += transpose(mat3(instanceMatrix)) * push / (wide * wide);
+      #endif`)
+  }
+  m.customProgramCacheKey = () => `sways${far}`
+  return m
+}
 const plantMat = new THREE.MeshLambertMaterial({ vertexColors: true })
-const bladeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+const treeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.035)
+const bushMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.8)
+const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.16)
+/** Their shadows, for Realistic. */
+const depths = new Map<THREE.Material, THREE.Material>([[treeMat, sways(new THREE.MeshDepthMaterial(), 0.035)], [bushMat, sways(new THREE.MeshDepthMaterial(), 0.8)], [bladeMat, sways(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), 0.16)]])
 interface Plant { x: number; z: number; y: number; w: number; h: number; ry: number; c: string }
 function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[]) {
   const m = new THREE.InstancedMesh(shape, mat, items.length)
+  if (depths.has(mat)) m.customDepthMaterial = depths.get(mat)
   const o = new THREE.Object3D()
   const c = new THREE.Color()
   items.forEach((p, i) => {
@@ -277,43 +303,43 @@ function blades(pos: number[], col: number[]) {
 
 const COSMOS = ['#f3a21c', '#f7b733', '#ffc94a', '#e97fb4', '#f2a9cd', '#ffffff', '#d85b9c', '#f08a1d']
 /** Everything that grows, sorted into stretches of the hill so that what lies behind you is not drawn. */
-const STRETCHES = 8
+const STRETCHES = 10
 /** Up to here things grow beside the trail. */
-const GROWS = 244
+const GROWS = 290
 function grow() {
   const near: Plant[][] = [[], [], [], []]
   const old: Plant[][] = [[], []]
   const wood: Plant[][] = [[], [], []]
   const [grass, flowers, golden] = [0, 1, 2].map(() => Array.from({ length: STRETCHES }, (): Plant[] => []))
-  const bushes: Plant[][] = [[], []]
+  const bushes: Plant[][] = [[], [], []]
   const part = (z: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(((z - 82) / (GROWS - 82)) * n)))
   const DRIED = ['#ffe9b0', '#f3cf86', '#ffdf9a', '#e8c07a', '#fff0c8']
   const LEAF = ['#ffffff', '#e8f0c8', '#cfe0b8', '#f4e6b0', '#dff0d8']
   // Big trees beside the trail, on the side away from the cliff. The top stays open
-  for (let i = 0; i < 1900; i++) {
-    const x = -122 + dice(i, 320) * 74
-    const z = 88 + dice(i, 321) * 154
+  for (let i = 0; i < 2900; i++) {
+    const x = -122 + dice(i, 320) * 90
+    const z = 88 + dice(i, 321) * 200
     const t = toTrail(x, z)
     const west = z > RIDGE_Z - 6 && x < t.x
     if (t.out < 1.7 || west || z > 172 && t.out < 6 || t.out > 26 || dice(i, 322) > 0.2) continue
     const h = 4 + dice(i, 323) * 4.5
     // Those in front of the zip line tower stay low
     const golden = z > 166 + dice(i, 326) * 10
-    ;(golden ? old[z < 205 ? 0 : 1] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
+    ;(golden ? old[z < 230 ? 0 : 1] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
   }
   // The woods below, thinner on the steep grass right under the cliff
-  for (let i = 0; i < 5200 && wood[0].length + wood[1].length + wood[2].length < 1250; i++) {
+  for (let i = 0; i < 6500 && wood[0].length + wood[1].length + wood[2].length < 1450; i++) {
     const a = dice(i, 330) * Math.PI * 2
     const r = 20 + dice(i, 331) ** 0.75 * 175
-    const x = -92 + Math.cos(a) * r
-    const z = 170 + Math.sin(a) * r
+    const x = -82 + Math.cos(a) * r
+    const z = 190 + Math.sin(a) * r
     if (z < 112 && x > -165 || z < 60) continue
     const t = toTrail(x, z)
     if (t.out < 14 || x < t.x && t.out < 30 && dice(i, 332) < 0.86) continue
     const h = 5 + dice(i, 333) * 6
     wood[x < -110 ? 0 : z < 170 ? 1 : 2].push({ x, z, y: hill(x, z) - 0.6, w: h * (0.9 + dice(i, 334) * 0.5), h, ry: a * 7, c: LEAF[i % 5] })
   }
-  for (let i = 0; i < 21000; i++) {
+  for (let i = 0; i < 28000; i++) {
     const p = TRAIL[Math.floor(dice(i, 340) * TRAIL.length)]
     const a = dice(i, 341) * Math.PI * 2
     const r = dice(i, 342) * (p.half + 5)
@@ -336,7 +362,7 @@ function grow() {
     } else if (t.out < 4.5) grass[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 346) * 0.7, h: t.out < 0 ? 0.22 + dice(i, 345) * 0.2 : 0.5 + dice(i, 345) * 0.7, ry: dice(i, 347) * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
   }
   // Bushes on the shoulders of the crest, low on the side of the view
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1700; i++) {
     const p = TRAIL[Math.floor(dice(i, 350) * TRAIL.length)]
     const a = dice(i, 351) * Math.PI * 2
     const r = p.half + 0.8 + dice(i, 352) * 9
@@ -344,7 +370,7 @@ function grow() {
     const t = toTrail(x, z)
     if (z < 166 || t.out < (x < t.x ? 1.8 : 0.9) || dice(i, 353) > 0.42) continue
     const h = x < t.x ? 0.7 + dice(i, 354) * 0.5 : 0.9 + dice(i, 354) * 0.9
-    bushes[z < 207 ? 0 : 1].push({ x, z, y: hill(x, z) - 0.15, w: h * (1.1 + dice(i, 355) * 0.5), h, ry: dice(i, 356) * 6.3, c: DRIED[i % 5] })
+    bushes[z < 212 ? 0 : z < 248 ? 1 : 2].push({ x, z, y: hill(x, z) - 0.15, w: h * (1.1 + dice(i, 355) * 0.5), h, ry: dice(i, 356) * 6.3, c: DRIED[i % 5] })
   }
   return { near, old, wood, grass, flowers, golden, bushes }
 }
@@ -482,7 +508,7 @@ function built(): THREE.BufferGeometry {
   return kit.done()
 }
 const PEAK_SIGN = { x: -93.2, z: 184.2, ry: Math.PI }
-const LANTERNS: V3[] = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 234, -1, 0.3, 9)].filter((p) => toTrail(p[0], p[2]).out > -0.6) as V3[]
+const LANTERNS: V3[] = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 282, -1, 0.3, 9)].filter((p) => toTrail(p[0], p[2]).out > -0.6) as V3[]
 
 /** Two bars that swing shut at closing time. */
 function Bars() {
@@ -502,6 +528,45 @@ function Bars() {
   })
   const y = hill(TLANG_GATE.x, TLANG_GATE.z)
   return <>{[-1, 1].map((k, i) => <group key={k} ref={(g) => { wings.current[i] = g }} position={[TLANG_GATE.x + k * (TLANG_GATE.half - 0.4), y, TLANG_GATE.z]}><mesh geometry={kits[i]} material={bakedMat} /></group>)}</>
+}
+
+const FLOCKS = 5
+/** Flocks that cross the sky in the west, over the valley, on their way home. Most of them late in the day, when the sun goes down behind them. */
+function SunsetBirds() {
+  const flocks = useMemo(() => Array.from({ length: FLOCKS }, () => birdFlock(11, 620)), [])
+  useEffect(() => () => { for (const f of flocks) { f.geometry.dispose(); f.material.dispose() } }, [flocks])
+  useFrame(() => {
+    const now = skyNow() / 1000
+    const flies = sky.alt > -5 && sky.rain < 0.3 && sky.mist < 0.6
+    // Where the sun is, once it is over there. Before that where it will set
+    const late = sky.sun.x < -0.2 && sky.alt < 25
+    const to = late ? Math.atan2(sky.sun.z, sky.sun.x) : Math.atan2(0.45, -0.89)
+    flocks.forEach((f, i) => {
+      // One pass takes a little over a minute, and each flock starts at its own time
+      const t = now / 66 + i / FLOCKS
+      const [lap, k] = [Math.floor(t) % 997, t % 1]
+      f.visible = flies && i < (late ? FLOCKS : 2)
+      if (!f.visible) return
+      const seed = lap * 7 + i
+      const side = dice(seed, 370) < 0.5 ? 1 : -1
+      const far = 60 + dice(seed, 371) * 75
+      // Across the view, and a little away from it, towards the sun
+      const a = to + side * (k - 0.5) * 3
+      const r = far * (0.9 + k * 0.5)
+      f.position.set(-84 + Math.cos(a) * r, 44 + far * 0.1 + dice(seed, 372) * 9 + Math.sin(k * 9 + seed) * 1.6, 226 + Math.sin(a) * r)
+      const b = a + side * 0.02
+      f.rotation.y = Math.atan2(-(Math.cos(b) * (r + 0.4) - Math.cos(a) * r), -(Math.sin(b) * (r + 0.4) - Math.sin(a) * r))
+      // They come out of the distance at either side, not out of nothing
+      f.scale.setScalar((0.85 + dice(seed, 373) * 0.5) * smoothstep(Math.min(k, 1 - k), 0, 0.06))
+      f.geometry.instanceCount = 4 + Math.floor(dice(seed, 374) * 8)
+      const u = f.material.uniforms
+      u.t.value = (now + i * 13) % 3600
+      const v = 0.07 + 0.2 * sky.day * Math.min(1, Math.max(0, sky.alt / 25))
+      u.c.value.setRGB(v, v * 0.93, v * 0.95)
+      u.haze.value = sky.mist
+    })
+  })
+  return <>{flocks.map((f, i) => <primitive key={i} object={f} />)}</>
 }
 
 /** The lanterns' light, once it is dark enough to need it. */
@@ -527,16 +592,17 @@ export function Tlang() {
     // On Low every third plant is enough
     const some = (l: Plant[], n: number) => (lite ? l.filter((_, i) => i % n === 0) : l)
     return {
-      trees: [...near.map((l) => planted(lite ? slim : broad, plantMat, some(l, 2))), ...old.map((l) => planted(turned, plantMat, some(l, 3)))],
-      wood: [...wood.map((l) => planted(slim, plantMat, some(l, 3))), ...bushes.map((l) => planted(bush, plantMat, some(l, 2)))],
-      small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / STRETCHES) * (GROWS - 82), all: [planted(d, bladeMat, some(golden[i], 3)), planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
+      trees: [...near.map((l) => planted(lite ? slim : broad, treeMat, some(l, 2))), ...old.map((l) => planted(turned, treeMat, some(l, 3)))],
+      wood: [...wood.map((l) => planted(slim, plantMat, some(l, 3))), ...bushes.map((l) => planted(bush, bushMat, some(l, 2)))],
+      small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / STRETCHES) * (GROWS - 82), get x() { return this.z < CREST.z0 ? -88 : lerp(CREST.x0, CREST.x1, (this.z - CREST.z0) / (CREST.z1 - CREST.z0)) }, all: [planted(d, bladeMat, some(golden[i], 3)), planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
     }
   }, [lite])
   useEffect(() => () => land.dispose(), [land])
   // Far from the fest's lamps the hill goes dark with the sky
-  useFrame(() => {
+  useFrame(({ clock }) => {
+    breeze.value = clock.elapsedTime
     const v = 1 - 0.45 * sky.dark
-    for (const m of [landMat, trailMat, plantMat, bladeMat]) m.color.setRGB(v * (1 - 0.08 * sky.dark), v, v)
+    for (const m of [landMat, trailMat, plantMat, treeMat, bushMat, bladeMat]) m.color.setRGB(v * (1 - 0.08 * sky.dark), v, v)
   })
   useEffect(() => () => { for (const m of [...plants.trees, ...plants.wood, ...plants.small.flatMap((s) => s.all)]) { m.geometry.dispose(); m.dispose() } }, [plants])
   const things = useRef<THREE.Group>(null!)
@@ -544,10 +610,11 @@ export function Tlang() {
   const small = useRef<(THREE.Group | null)[]>([])
   useLook((eye) => {
     const d = Math.hypot(eye.x + 88, eye.z - 145)
-    show(things.current, d < 135)
+    const up = eye.z > 150 && eye.x < -20
+    show(things.current, up || d < 135)
     // From the fest the ridge is a dark shape in the haze, and its trees with it
-    show(woods.current, d < 210)
-    plants.small.forEach((s, i) => { const g = small.current[i]; if (g) show(g, Math.hypot(eye.x + 90, eye.z - s.z, eye.y - 25) < 58) })
+    show(woods.current, up || d < 210)
+    plants.small.forEach((s, i) => { const g = small.current[i]; if (g) show(g, Math.hypot(eye.x - s.x, eye.z - s.z, eye.y - 25) < 58) })
   })
   const g = TLANG_GATE
   const gy = hill(g.x, g.z)
@@ -563,6 +630,7 @@ export function Tlang() {
         <mesh geometry={trail} material={trailMat} />
         <mesh geometry={kit} material={bakedMat} />
         <Bars />
+        <SunsetBirds />
         <Glow />
         {[-1, 1].map((k) => <Sign key={k} text="Sakawrhmuituai Tlang" sub="Mini Biodiversity Park, Sihphir" w={g.half * 2} h={1.36} bg="#f3f4ee" fg="#1d5c46" ink="#2f6f8a" at={[g.x, gy + 4.42, g.z + k * 0.08]} ry={k > 0 ? 0 : Math.PI} />)}
         <Sign text={`Open ${TLANG_TIMES}`} sub="Everybody comes down at closing time" w={1.5} h={0.9} bg="#1d5c46" fg="#ffffff" at={[g.x + 3.9, gy + 1.62, 80.36]} ry={Math.PI} />

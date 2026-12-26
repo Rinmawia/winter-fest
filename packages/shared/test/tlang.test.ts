@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, CREST, HOUR, POS_BYTES, TLANG, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_PEAK, TLANG_TIMES, TRAIL, collide, hill, inWorld, istDay, onTlang, packPos, tlangGate, tlangLeft, tlangOpen, tlangShut, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
+import { BENCHES, CREST, DIP, HOUR, POS_BYTES, TLANG, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_PEAK, TLANG_TIMES, TRAIL, collide, hill, inWorld, istDay, onTlang, packPos, tlangGate, tlangLeft, tlangOpen, tlangShut, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
 
 /** Walks in a straight line in steps like the page's own. */
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 1400; i++) {
     const d = Math.hypot(to.x - p.x, to.z - p.z)
     if (d < 0.3) return true
     p.x += ((to.x - p.x) / d) * 0.1
@@ -39,11 +39,15 @@ test('the trail leads from the park to the top, and nowhere off it', () => {
   for (let i = 1; i < TRAIL.length; i++) steep = Math.max(steep, Math.abs(hill(TRAIL[i].x, TRAIL[i].z) - hill(TRAIL[i - 1].x, TRAIL[i - 1].z)) / Math.max(0.1, TRAIL[i].s - TRAIL[i - 1].s))
   assert.ok(steep < 0.9, `${steep}`)
 })
-test('the crest is as long as the real one between the two places Rin named, and close to level', () => {
-  const metres = Math.hypot((23.859968 - 23.858609) * 110_760, (92.740106 - 92.739414) * 101_830)
-  assert.ok(Math.abs(Math.hypot(CREST.x1 - CREST.x0, CREST.z1 - CREST.z0) * 2.6 - metres) < 3, `${metres}`)
-  const up = TRAIL.filter((p) => p.z >= CREST.z0 + 3).map((p) => p.y)
-  assert.ok(Math.max(...up) - Math.min(...up) < 3.5)
+test('the crest runs as the real one does, takes 100 to 140 m to walk and has a dip in it', () => {
+  const real = Math.atan2((92.740106 - 92.739414) * 101_830, (23.859968 - 23.858609) * 110_760)
+  assert.ok(Math.abs(Math.atan2(CREST.x1 - CREST.x0, CREST.z1 - CREST.z0) - real) < 0.02)
+  const up = TRAIL.filter((p) => p.z >= CREST.z0)
+  const long = up[up.length - 1].s - up[0].s
+  assert.ok(long > 110 && long < 130, `${long}`)
+  const top = (from: number, to: number) => Math.max(...up.filter((p) => p.z > from && p.z < to).map((p) => p.y))
+  const low = hill(DIP.x, DIP.z)
+  assert.ok(top(CREST.z0, DIP.z) - low > 5 && top(DIP.z, CREST.z1) - low > 5, `${low}`)
 })
 test('only the gate leads up, and at night not even that', () => {
   const beside = { x: TLANG_GATE.x + 8, y: 0, z: 79 }
@@ -55,7 +59,7 @@ test('only the gate leads up, and at night not even that', () => {
   tlangGate.open = true
 })
 test('the cliff is in the west, and the benches look over it', () => {
-  for (const z of [145, 155, 165, 180, 195, 210, 230]) {
+  for (const z of [145, 155, 165, 180, 195, 210, 229, 250, 270]) {
     const t = toTrail(TRAIL.find((q) => q.z >= z)!.x, z)
     assert.ok(hill(t.x, z) - hill(t.x - t.half - 10, z) > 8, `z ${z}`)
   }
