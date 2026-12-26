@@ -233,7 +233,7 @@ export function dozing(c: Camp) {
   for (const e of [me, ...ents.values()]) if (e.anim === Anim.doze && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < TENTS[c.size].r + 0.6) return true
   return false
 }
-/** Lies down in a tent until you walk off, or the tent is packed up. */
+/** Lies down in a tent until you jump, or the tent is packed up. */
 export function sleepIn(c: Camp, mat?: number) {
   if (!mayEnter(c)) return askIn(c)
   if (held()) return toast('Let go of each other first, then lie down side by side.')

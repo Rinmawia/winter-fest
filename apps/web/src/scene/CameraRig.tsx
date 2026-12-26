@@ -174,7 +174,7 @@ export function CameraRig() {
           stepBack(at.set(mx, me.pos.y + 1.4, mz), true)
           return
         }
-        if (me.anim === Anim.lie) {
+        if (me.anim === Anim.lie || me.anim === Anim.point) {
           // On your back: the phone is held up over the faces, looking down. Dragging moves it a little to the sides, and along the body
           selfieHold.reach = false
           let round = angle(cam.yaw + Math.PI - me.ry)

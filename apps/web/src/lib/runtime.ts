@@ -40,7 +40,13 @@ export interface Pose {
   /** Kissing: metres to lower the mouth (the taller one bows) or, below zero, to raise it (the shorter one lifts the chin). */
   kissDip?: number
   /** Kissing while sitting or lying: which way the other one is from the nose (radians, to the left), and how far the upper body leans that way. */
+  /** The kiss somebody else is in since then (local ms), standing. */
+  kissAt?: number
   kissTo?: { turn: number; lean: number } | null
+  /** Pushing along while sitting or lying, 0 to 1, and where the body was a frame ago to tell. */
+  scoot?: number
+  lastX?: number
+  lastZ?: number
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */

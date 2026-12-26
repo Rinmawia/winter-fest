@@ -1,4 +1,4 @@
-import { isTentThing, KISS_MS, RESTING, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
+import { isTentThing, KISS_MS, LYING, RESTING, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
@@ -69,21 +69,44 @@ export function areKissing(a: string, b: string) {
   const k = kisses.get(a)
   return !!k && k.to === b && performance.now() < k.until
 }
+/** Whether you are in a kiss right now, with whoever holds your hand. */
+export const inKiss = () => { const o = handPartner(); return !!o && areKissing(get().myId, o) }
+/** Ends your kiss before its time, for both of you and everyone who looks on. */
+export function endKiss() {
+  if (inKiss()) send({ t: 'kissEnd' })
+  kissOver(get().myId, handPartner() ?? '')
+}
+export function kissOver(a: string, b: string) {
+  const mine = areKissing(a, b) && (a === get().myId || b === get().myId)
+  if (kisses.get(a)?.to === b) kisses.delete(a)
+  if (kisses.get(b)?.to === a) kisses.delete(b)
+  if (mine) goBack?.()
+}
+/** Puts you back to what you did before a kiss standing up. */
+let goBack: (() => void) | null = null
 /** Your own kiss. Sitting, lying or on a ride you stay as you are, see Players.tsx; standing, you go back afterwards to what you did before. */
 export function kiss() {
   if (seat.on || RESTING.has(me.anim)) return
+  // One kiss after another: what counts is what you did before the first
+  goBack?.()
   const before = { ...emote }
   const wheels = ride.on
   const hold = get().hold
   playEmote(Anim.kiss, KISS_MS)
   const { until } = emote
-  setTimeout(() => {
+  const back = goBack = () => {
+    if (goBack === back) goBack = null
+    clearTimeout(timer)
     // Moving, letting go or another emote ended it already
     if (emote.code !== Anim.kiss || emote.until !== until || seat.on) return
+    emote.until = 0
     if (before.until === Infinity && before.code !== Anim.kiss) Object.assign(emote, before)
     if (wheels && get().hold === hold) ride.on = true
-  }, KISS_MS)
+  }
+  const timer = setTimeout(back, KISS_MS)
 }
+/** Lying down, one arm goes up to a star. Everyone sees it, and the two of a pair each do it on their own. */
+export const pointing = { on: false }
 /** Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. */
 export function strikePose(code: number | null) {
   if (code === null || (emote.code === code && performance.now() < emote.until)) { emote.until = 0; return }
@@ -445,7 +468,7 @@ export function useHeld() {
 function eatRuai() {
   if (performance.now() < lastBite + 1800) return
   lastBite = performance.now()
-  if (me.anim !== Anim.sit && me.anim !== Anim.lie) playEmote(Anim.sip, 1800)
+  if (me.anim !== Anim.sit && !LYING.has(me.anim)) playEmote(Anim.sip, 1800)
   send({ t: 'ruai', do: 'eat' })
 }
 export function follow(id: string | null) {

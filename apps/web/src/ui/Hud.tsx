@@ -1,6 +1,6 @@
 import { AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, askKiss, endKiss, inKiss, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -334,6 +334,23 @@ function InTent() {
   )
 }
 
+/** Runs again a few times a second, for what lives outside the store. */
+function usePoll<T>(read: () => T) {
+  const [v, set] = useState(read)
+  useEffect(() => { const t = setInterval(() => set(() => read()), 200); return () => clearInterval(t) }, [])
+  return v
+}
+function KissPill() {
+  const on = usePoll(inKiss)
+  return <button className="status kiss" onClick={on ? endKiss : askKiss}><Icon n="heart" size={18} />{on ? 'Stop kissing' : 'Kiss'}</button>
+}
+/** Lying under the sky: an arm up at a star, or down again. */
+function SkyPill() {
+  const anim = usePoll(() => me.anim)
+  if (anim !== Anim.lie && anim !== Anim.point) return null
+  return <button className="status" onClick={() => { pointing.on = !pointing.on }}>{anim === Anim.point ? 'Stop pointing' : 'Point at sky'}</button>
+}
+
 function Bottom({ touch }: { touch: boolean }) {
   const items = useCarried()
   // In a match the guns bar takes the bottom of the screen, so the inventory steps aside
@@ -347,7 +364,8 @@ function Bottom({ touch }: { touch: boolean }) {
   return (
     <div className="bottom">
       {link?.kind === 'dance' && <DanceMoves />}
-      {link?.kind === 'hands' && <button className="status kiss" onClick={askKiss}><Icon n="heart" size={18} />Kiss</button>}
+      {link?.kind === 'hands' && <KissPill />}
+      <SkyPill />
       <InTent />
       <JobPill />
       <WayPill />

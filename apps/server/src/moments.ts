@@ -85,7 +85,7 @@ export class Moments {
   heard(m: ServerMsg) {
     if (m.t === 'firework' || m.t === 'planted') this.hot.set(m.id, Date.now())
     else if (m.t === 'power' || m.t === 'spell') this.hot.set(m.by, Date.now())
-    else if (m.t === 'kissing') for (const id of [m.a, m.b]) this.kissed.set(id, Date.now())
+    else if (m.t === 'kissing') for (const id of [m.a, m.b]) { if (m.end) this.kissed.delete(id); else this.kissed.set(id, Date.now()) }
     const t = this.take
     if (!t || !MOMENT_NEWS.has(m.t)) return
     // Somebody who is not in it, or came later

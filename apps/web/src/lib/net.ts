@@ -9,7 +9,7 @@ import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
-import { backInside, fought, hopOff, inMatch, kiss, kissing, myLoadout, syncHands, warNews } from './actions.ts'
+import { backInside, fought, hopOff, inMatch, kiss, kissing, kissOver, myLoadout, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
 import { DRUNK_MS, passOut } from './tipsy.ts'
 
@@ -446,13 +446,13 @@ function handle(m: ServerMsg) {
       set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: 'kiss' as const, until: Date.now() + 18000 }].slice(-3) })
       return
     case 'kiss':
-      // Both turn to each other at the same moment, for a few seconds
+      // Both turn to each other at the same moment
       kissing(s.myId, m.with)
       kiss()
       if (s.phone === 'camera' && s.selfie) toast('Kiss! Take the photo now.')
       return
     case 'kissing':
-      return kissing(m.a, m.b)
+      return m.end ? kissOver(m.a, m.b) : kissing(m.a, m.b)
     case 'rideWith':
       return rideWith(m)
     case 'link':
@@ -460,6 +460,7 @@ function handle(m: ServerMsg) {
       set({ links: [...s.links, m.link], asks: s.asks.filter((a) => a.from !== m.link.leader), following: m.link.follower === s.myId ? null : s.following })
       return
     case 'unlink':
+      for (const l of s.links) if (l.follower === m.follower) kissOver(l.leader, l.follower)
       set({ links: s.links.filter((l) => l.follower !== m.follower) })
       return
     case 'wish':

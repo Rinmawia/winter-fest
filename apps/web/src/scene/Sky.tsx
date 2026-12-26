@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cam } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
 import { followWeather, sky, skyNow, stepSky } from '../lib/sky.ts'
+import { STARS, starGlow, starWay } from '../lib/stars.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
 import { wild } from '../lib/wild.ts'
@@ -196,15 +197,12 @@ export function Dome() {
 
 export function Stars() {
   const pts = useMemo(() => {
-    const n = 700
+    const n = STARS
     const pos = new Float32Array(n * 3)
     const k = new Float32Array(n * 2)
     for (let i = 0; i < n; i++) {
-      const y = 0.06 + 0.94 * dice(i, 80)
-      const a = dice(i, 81) * Math.PI * 2
-      const r = Math.sqrt(1 - y * y)
-      pos.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3)
-      k.set([dice(i, 82) ** 5, dice(i, 83) * 60], i * 2)
+      pos.set(starWay(i), i * 3)
+      k.set([starGlow(i), dice(i, 83) * 60], i * 2)
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))

@@ -238,7 +238,7 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const s = Math.sin(o.ry)
     // Not every frame: whether that is a camping chair
     if (S.tt > S.look) { S.look = S.tt + 0.4; S.chair = onChair(o) }
-    const spot = S.chair ? BY_CHAIR[slot % BY_CHAIR.length] : o.anim === Anim.lie ? BY_LIE[slot % BY_LIE.length] : null
+    const spot = S.chair ? BY_CHAIR[slot % BY_CHAIR.length] : o.anim === Anim.lie || o.anim === Anim.point ? BY_LIE[slot % BY_LIE.length] : null
     const wait = IN_TENT.has(o.anim) ? byTent(o, slot) : spot ? { x: o.pos.x + c * spot[0] + s * spot[1], z: o.pos.z - s * spot[0] + c * spot[1], y: 0 } : null
     if (wait && spot) wait.y = groundAt(wait.x, wait.z, o.pos.y)
     const tx = wait ? wait.x : o.pos.x + c * sx + s * sz

@@ -46,7 +46,9 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** The dance floor's own moves, see floor.ts. */
   cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56,
   /** Flat on the back in a tent, see camp.ts, and out in the open, looking at the sky. `doze` is really asleep in a tent. */
-  sleep: 57, lie: 58, doze: 60 } as const
+  sleep: 57, lie: 58, doze: 60,
+  /** Lying as in `lie`, with one arm up at a star. */
+  point: 59 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
@@ -54,11 +56,11 @@ export const ANIM_MAX = Anim.doze
 /** In a tent, awake or asleep. */
 export const IN_TENT: ReadonlySet<number> = new Set([Anim.sleep, Anim.doze])
 /** Flat on the back. */
-export const LYING: ReadonlySet<number> = new Set([...IN_TENT, Anim.lie])
+export const LYING: ReadonlySet<number> = new Set([...IN_TENT, Anim.lie, Anim.point])
 /** Sitting or lying: a kiss goes on top of these, and does not change them. */
 export const RESTING: ReadonlySet<number> = new Set([Anim.sit, Anim.seat, Anim.swing, ...LYING])
-/** How long a kiss lasts. */
-export const KISS_MS = 7000
+/** The longest a kiss lasts. Either of the two can end it sooner. */
+export const KISS_MS = 30_000
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -240,6 +242,8 @@ export type ClientMsg =
   | { t: 'podInvite'; to: string }
   | { t: 'podJoin'; from: string }
   | { t: 'kissAnswer'; from: string; ok: boolean }
+  /** Enough kissing, for both. */
+  | { t: 'kissEnd' }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
   /** Sit on a side of a pod, or leave the pods or the match. See POD_SIZES and war.ts. */
@@ -376,7 +380,7 @@ export type ServerMsg =
   /** Sent to both: they kiss now. */
   | { t: 'kiss'; with: string }
   /** Sent to everyone: these two kiss now, whatever they sit, lie or ride on. */
-  | { t: 'kissing'; a: string; b: string }
+  | { t: 'kissing'; a: string; b: string; /** It is over, before its time. */ end?: true }
   /** The person whose hand you hold boarded a ride: board beside them. */
   | ({ t: 'rideWith'; from: string } & RideWith)
   | { t: 'link'; link: Link }
