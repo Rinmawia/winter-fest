@@ -3,12 +3,8 @@
  * so it never touches real keys or your local game. Run with `npm run test:pay`.
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { COIN_PACKS, COIN_PAISE, type PackId } from '@winter-fest/shared'
 
 const PORT = 8792
@@ -17,7 +13,7 @@ process.env.HOST = `localhost:${PORT}`
 const { TestPlayer } = await import('./client.ts')
 const SECRET = 'stand-in-secret'
 const HOOK = 'stand-in-hook'
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const { start, wait } = await import('./start.ts')
 const sign = (key: string, s: string) => createHmac('sha256', key).update(s).digest('hex')
 
 // --- Stand-in for api.razorpay.com
@@ -29,11 +25,6 @@ const api = createServer(async (req, res) => {
   let raw = ''
   for await (const c of req) raw += c
   const out = (code: number, v: object) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(v))
-  if (req.url === '/auth/v1/user') {
-    const id = req.headers.authorization!.slice(7)
-    return out(200, { id, email: `${id}@example.com`, email_confirmed_at: 'now', user_metadata: {} })
-  }
-  if (req.url!.startsWith('/rest/')) return out(200, [])
   if (down) return out(500, { error: 'down' })
   if (req.headers.authorization !== `Basic ${Buffer.from(`rzp_test_x:${SECRET}`).toString('base64')}`) return out(401, {})
   const [, , what, id, sub] = req.url!.split('/')
@@ -61,19 +52,8 @@ const pay = (order: string, over: Partial<Pay> = {}): Pay => {
 }
 
 // --- The real server, pointed at it
-const dir = mkdtempSync(join(tmpdir(), 'wf-pay-'))
-const vars = { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: HOOK, RAZORPAY_API: `http://127.0.0.1:${API}`, ADMIN_TOKEN: 'dev', SUPABASE_URL: `http://127.0.0.1:${API}`, SUPABASE_KEY: 'x' }
-const srv = spawn('wrangler', ['dev', '--port', String(PORT), '--inspector-port', '0', '--persist-to', dir, ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { stdio: 'ignore', detached: true })
-const stop = () => {
-  try { process.kill(-srv.pid!) } catch { /* already gone */ }
-  rmSync(dir, { recursive: true, force: true })
-}
-process.on('exit', stop)
-const base = `http://localhost:${PORT}`
-for (let i = 0; i < 100; i++) {
-  if (await fetch(`${base}/api/keep`).then((r) => r.status === 204, () => false)) break
-  await wait(300)
-}
+const { base, sql, people } = await start(PORT, { RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: HOOK, RAZORPAY_API: `http://127.0.0.1:${API}` })
+sql(people([{ id: 'ada', token: 'ada', email: 'ada@example.com' }]))
 let n = 0
 const ok = (s: string) => console.log(`ok ${++n} ${s}`)
 const hook = (event: string, payload: object, key = HOOK) => {

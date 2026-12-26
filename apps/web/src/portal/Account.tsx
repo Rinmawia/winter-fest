@@ -3,20 +3,20 @@ import { useState } from 'react'
 import { signOut } from '../lib/account.ts'
 import { walletName } from '../lib/cookies.ts'
 import { set, useStore } from '../lib/store.ts'
-import { Field, NewPassword, check, useTask } from './bits.tsx'
-import { arrived, sb, useSession } from './sb.ts'
+import { arrived, forgotPassword, signIn, signUp } from '../lib/login.ts'
+import { Field, NewPassword, useTask } from './bits.tsx'
+import { useSession } from './shop-api.ts'
 
 /** Create ID and sign in, for players. The same login also opens My stall and Admin. */
 export default function Account({ why }: { why?: string }) {
-  const { session, recovering, recovered } = useSession()
+  const { session, resetting, done } = useSession()
   const account = useStore((s) => s.account)
   const inside = useStore((s) => s.phase === 'play')
   const wallet = useStore((s) => s.wallet)
   const coins = useStore((s) => s.coins)
-  if (!sb) return <p>Accounts are not set up yet.</p>
+  if (resetting) return <NewPassword done={done} />
   if (session === null) return <p>Loading…</p>
   if (!session) return <Forms why={why} />
-  if (recovering) return <NewPassword done={recovered} />
   return (
     <>
       <p className="note good">Signed in as <b className="wallet">{session.user.email}</b></p>
@@ -34,7 +34,7 @@ export default function Account({ why }: { why?: string }) {
 }
 
 function Forms({ why }: { why?: string }) {
-  const [mode, setMode] = useState<'up' | 'in' | 'forgot'>(arrived.error ? 'in' : 'up')
+  const [mode, setMode] = useState<'up' | 'in' | 'forgot'>(arrived.error || arrived.confirmed ? 'in' : 'up')
   const { busy, run, note, setError } = useTask()
   const go = (m: typeof mode) => () => { setMode(m); setError('') }
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -42,15 +42,14 @@ function Forms({ why }: { why?: string }) {
     const f = new FormData(e.currentTarget)
     const email = String(f.get('email')).trim()
     const password = String(f.get('password') ?? '')
-    const back = `${location.origin}/`
     void run(async () => {
       if (mode === 'forgot') {
-        check(await sb!.auth.resetPasswordForEmail(email, { redirectTo: back }))
+        await forgotPassword(email, '/')
         return 'If that email has an ID, a reset link is on its way.'
       }
-      if (mode === 'in') return void check(await sb!.auth.signInWithPassword({ email, password }))
-      const { data } = check(await sb!.auth.signUp({ email, password, options: { emailRedirectTo: back, data: { claim: await walletName() } } }))
-      if (!data.session) return `Almost there. We sent a link to ${email}. Open it to confirm, and your ${REWARDS.signup} coins are waiting. If you already have an ID, sign in instead.`
+      if (mode === 'in') return signIn(email, password)
+      await signUp(email, password, '/?confirmed', await walletName())
+      return `Almost there. We sent a link to ${email}. Open it to confirm, and your ${REWARDS.signup} coins are waiting. If you already have an ID, sign in instead.`
     })
   }
   return (

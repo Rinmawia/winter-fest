@@ -4,7 +4,6 @@ export interface TelegramEnv {
   TELEGRAM_CHAT?: string
   TELEGRAM_WEBHOOK_SECRET?: string
   TELEGRAM_ADMIN_IDS?: string
-  TELEGRAM_APPROVAL_SECRET?: string
 }
 
 export interface TelegramButton {
@@ -21,7 +20,7 @@ export type TelegramAction =
 /** True when both keys are set, so the admin page can show whether phone alerts work. */
 export const telegramOn = (env: TelegramEnv) => Boolean(env.TELEGRAM_BOT?.trim() && env.TELEGRAM_CHAT?.trim())
 export const telegramApprovalsOn = (env: TelegramEnv) => Boolean(
-  telegramOn(env) && env.TELEGRAM_WEBHOOK_SECRET?.trim() && env.TELEGRAM_APPROVAL_SECRET?.trim()
+  telegramOn(env) && env.TELEGRAM_WEBHOOK_SECRET?.trim()
   && (env.TELEGRAM_ADMIN_IDS?.trim() || Number(env.TELEGRAM_CHAT) > 0),
 )
 

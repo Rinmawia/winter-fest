@@ -3,42 +3,41 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { set, useStore } from '../lib/store.ts'
-import { Field, NewPassword, SignIn, Sure, Tabs, check, useAutosave, useTask } from './bits.tsx'
-import { type Business, type ProductRow, copyImage, dropImage, imageUrl, sb, uploadImage, useSession } from './sb.ts'
+import { signOut } from '../lib/account.ts'
+import { Field, NewPassword, SignIn, Sure, Tabs, useAutosave, useTask } from './bits.tsx'
+import { type Business, type ProductRow, copyImage, dropImage, imageUrl, shop, uploadImage, useSession } from './shop-api.ts'
 
 /** `slot` is a free stall the owner walked up to, counting from 1. */
 export default function Shop({ slot }: { slot?: number }) {
-  const { session, recovering, recovered } = useSession()
-  if (!sb) return <p>Business accounts are not open yet. Please check back soon, or <a href="/contact" target="_blank">contact us</a>.</p>
+  const { session, resetting, done } = useSession()
+  if (resetting) return <NewPassword done={done} />
   if (session === null) return <p>Loading…</p>
-  if (recovering && session) return <NewPassword done={recovered} />
-  if (session) return <Dashboard key={session.user.id} uid={session.user.id} email={session.user.email ?? ''} slot={slot} />
+  if (session) return <Dashboard key={session.user.id} email={session.user.email} slot={slot} />
   return <><p>Register your business, add your products, and get a market stall or a store in Ramhlun North that players can walk up to.{slot ? ` ${plotFull(slot - 1)} is free right now.` : ''} A stall costs {STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins depending on how close it is to where players arrive, and a store {RN_FEE_MIN.toLocaleString('en-IN')} to {RN_FEE_MAX.toLocaleString('en-IN')}, most in the middle of the street, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
 }
 
 /** Ads and analytics have their own tabs (Rin, 2026-12-21). */
 const TABS = ['Profile', 'Products', 'Stall', 'Ads', 'Analytics'] as const
 /** One account can run several businesses, each with its own profile, products and stall. */
-function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: number }) {
+function Dashboard({ email, slot }: { email: string; slot?: number }) {
   const [list, setList] = useState<Business[] | undefined>()
   const [error, setError] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
-  const load = useCallback(async () => {
-    const r = await sb!.from('businesses').select('*').eq('owner', uid).order('created_at')
-    if (r.error) setError(r.error.message)
-    else { setError(''); setList(r.data as Business[]) }
-  }, [uid])
-  useEffect(() => void load(), [load])
   const [boss, setBoss] = useState(false)
-  useEffect(() => {
-    void sb!.rpc('is_admin').then((r) => {
-      if (r.data !== true) return
-      setBoss(true)
+  const load = useCallback(async () => {
+    try {
+      const r = await shop<{ businesses: Business[]; admin: boolean }>('GET', 'mine')
+      setError('')
+      setList(r.businesses)
+      setBoss(r.admin)
       // Puts the Admin app on the home screen
-      saveLocal('admin', true)
-    })
+      if (r.admin) saveLocal('admin', true)
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }, [])
-  const out = <button className="btn" onClick={() => void sb!.auth.signOut()}>Sign out</button>
+  useEffect(() => void load(), [load])
+  const out = <button className="btn" onClick={() => void signOut()}>Sign out</button>
   if (error) return <><p className="note bad" role="alert">Your profile could not load: {error}</p><button className="btn" onClick={() => void load()}>Try again</button>{out}</>
   if (list === undefined) return <p>Loading…</p>
   // Walking up to a free stall opens a business that has no stall yet, or a new one
@@ -57,13 +56,13 @@ function Dashboard({ uid, email, slot }: { uid: string; email: string; slot?: nu
           <button type="button" aria-pressed={!biz} onClick={() => setPicked('new')}><b>+ Add a business</b><small>Another stall</small></button>
         </div>
       )}
-      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} mine={list} uid={uid} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} />
+      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} mine={list} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} />
       {out}
     </>
   )
 }
 
-function OneBusiness({ biz, first, mine, uid, email, slot, saved }: { biz: Business | null; first: boolean; mine: Business[]; uid: string; email: string; slot?: number; saved: (b: Business) => void }) {
+function OneBusiness({ biz, first, mine, email, slot, saved }: { biz: Business | null; first: boolean; mine: Business[]; email: string; slot?: number; saved: (b: Business) => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall' : 'Profile')
   // A new business can start as a copy of one the owner already runs
   const [fromId, setFromId] = useState('')
@@ -81,8 +80,8 @@ function OneBusiness({ biz, first, mine, uid, email, slot, saved }: { biz: Busin
         </label>
       )}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
-      <div hidden={biz !== null && tab !== 'Profile'}><Profile key={fromId} b={biz} from={from} uid={uid} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
-      {biz && tab === 'Products' && <Products biz={biz.id} uid={uid} phone={biz.phone} />}
+      <div hidden={biz !== null && tab !== 'Profile'}><Profile key={fromId} b={biz} from={from} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
+      {biz && tab === 'Products' && <Products biz={biz.id} phone={biz.phone} />}
       {biz && (tab === 'Stall' || tab === 'Ads' || tab === 'Analytics') && <StallTab b={biz} slot={slot} part={tab} />}
     </>
   )
@@ -169,7 +168,7 @@ function CategoryPick({ value, set }: { value: string; set: (id: string) => void
   )
 }
 
-function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Business; uid: string; email: string; saved: (b: Business) => void }) {
+function Profile({ b, from, email, saved }: { b: Business | null; from?: Business; email: string; saved: (b: Business) => void }) {
   // A copy fills the form from another business; it is still saved as a new one
   const d = b ?? from ?? null
   const [color, setColor] = useState(d?.color ?? CLOTH_COLORS[0])
@@ -201,29 +200,25 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
       const row = {
         name: v('name'), ...(cat && { category: cat }), tagline: v('tagline'), about: v('about').replace(/\r\n/g, '\n'), color, phone: v('phone'), email: v('email'), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
         instagram: v('instagram').replace(/^.*instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''), contact_name: v('contact_name'), address: v('address'),
-        ...(logo ? { logo_path: await uploadImage(uid, logo, 512, fit) } : !b && from?.logo_path ? { logo_path: await copyImage(uid, from.logo_path) } : {}),
+        ...(logo ? { logo_path: await uploadImage(logo, 512, fit) } : !b && from?.logo_path ? { logo_path: await copyImage(from.logo_path) } : {}),
       }
-      const q = b ? sb!.from('businesses').update(row).eq('id', b.id) : sb!.from('businesses').insert(row)
-      const r = await q.select().single()
-      if (r.error) {
+      const made = await shop<Business>('POST', b ? `businesses/${b.id}` : 'businesses', row).catch((e) => {
         if (logo) dropImage(row.logo_path ?? null)
-        throw r.error
-      }
+        throw e
+      })
       if (logo && b) dropImage(b.logo_path)
       setLogo(null)
-      const made = r.data as Business
       let copied = ''
       if (!b && from) {
         // Products come along too, each photo copied so either business can change its own
-        const ps = await sb!.from('products').select('*').eq('business', from.id).order('created_at')
+        const ps = await shop<ProductRow[]>('GET', `products?business=${from.id}`).catch(() => [])
         let n = 0
-        for (const p of (ps.data ?? []) as ProductRow[]) {
-          const img = await copyImage(uid, p.image_path)
-          const one = await sb!.from('products').insert({ business: made.id, name: p.name, about: p.about, price_paise: p.price_paise, image_path: img, available: p.available, ...(p.cta_kind && { cta_kind: p.cta_kind, cta_label: p.cta_label, cta_url: p.cta_url }) })
-          if (one.error) dropImage(img)
-          else n++
+        for (const p of ps) {
+          const img = await copyImage(p.image_path)
+          const row = { business: made.id, name: p.name, about: p.about, price_paise: p.price_paise, image_path: img, available: p.available, ...(p.cta_kind && { cta_kind: p.cta_kind, cta_label: p.cta_label, cta_url: p.cta_url }) }
+          await shop('POST', 'products', row).then(() => n++, () => dropImage(img))
         }
-        copied = ` Copied ${n} of ${ps.data?.length ?? 0} products from ${from.name}.`
+        copied = ` Copied ${n} of ${ps.length} products from ${from.name}.`
       }
       saved(made)
       return b ? 'Saved.' : `Registered. We will review it soon.${copied}`
@@ -270,29 +265,29 @@ function Profile({ b, from, uid, email, saved }: { b: Business | null; from?: Bu
   )
 }
 
-function Products({ biz, uid, phone }: { biz: string; uid: string; phone?: string }) {
+function Products({ biz, phone }: { biz: string; phone?: string }) {
   const [list, setList] = useState<ProductRow[] | null>(null)
   const [edit, setEdit] = useState<ProductRow | 'new' | null>(null)
   const { run, note } = useTask()
-  const load = useCallback(async () => setList(check(await sb!.from('products').select('*').eq('business', biz).order('created_at')).data as ProductRow[]), [biz])
+  const load = useCallback(async () => setList(await shop<ProductRow[]>('GET', `products?business=${biz}`)), [biz])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void run(load), [load])
-  const act = (work: () => Promise<{ error: { message: string } | null }>) => void run(async () => { check(await work()); await load() })
+  const act = (work: () => Promise<unknown>) => void run(async () => { await work(); await load() })
   return (
     <section className="card">
       <div className="row"><h3>{list?.length ?? 0} of 40</h3>{edit !== 'new' && <button className="btn primary" disabled={!list || list.length >= 40} onClick={() => setEdit('new')}>Add a product</button>}</div>
       {note}
-      {edit === 'new' && <ProductForm biz={biz} uid={uid} p={null} close={() => setEdit(null)} saved={load} phone={phone} />}
+      {edit === 'new' && <ProductForm biz={biz} p={null} close={() => setEdit(null)} saved={load} phone={phone} />}
       {list?.length === 0 && edit !== 'new' && <p className="small">Nothing here yet. Products show up when players open your stall.</p>}
       <ul className="products">
-        {list?.map((p) => edit !== 'new' && edit?.id === p.id ? <li key={p.id}><ProductForm biz={biz} uid={uid} p={p} close={() => setEdit(null)} saved={load} phone={phone} /></li> : (
+        {list?.map((p) => edit !== 'new' && edit?.id === p.id ? <li key={p.id}><ProductForm biz={biz} p={p} close={() => setEdit(null)} saved={load} phone={phone} /></li> : (
           <li key={p.id} className={p.available ? '' : 'off'}>
             {p.image_path ? <img src={imageUrl(p.image_path)} alt="" /> : <span className="noimg" />}
             <div><b>{p.name}</b><small>{[p.price_paise === null ? 'No price' : rupees(p.price_paise), !p.available && 'Hidden'].filter(Boolean).join(', ')}</small></div>
             <div className="acts">
               <button className="btn" onClick={() => setEdit(p)}>Edit</button>
-              <button className="btn" onClick={() => act(async () => sb!.from('products').update({ available: !p.available }).eq('id', p.id))}>{p.available ? 'Hide' : 'Show'}</button>
-              <Sure label="Delete" ask="Tap to delete" onClick={() => act(async () => { const r = await sb!.from('products').delete().eq('id', p.id); if (!r.error) dropImage(p.image_path); return r })} />
+              <button className="btn" onClick={() => act(() => shop('POST', `products/${p.id}`, { available: !p.available }))}>{p.available ? 'Hide' : 'Show'}</button>
+              <Sure label="Delete" ask="Tap to delete" onClick={() => act(async () => { await shop('DELETE', `products/${p.id}`); dropImage(p.image_path) })} />
             </div>
           </li>
         ))}
@@ -301,7 +296,7 @@ function Products({ biz, uid, phone }: { biz: string; uid: string; phone?: strin
   )
 }
 
-function ProductForm({ biz, uid, p, close, saved, phone }: { biz: string; uid: string; p: ProductRow | null; close: () => void; saved: () => Promise<void>; phone?: string }) {
+function ProductForm({ biz, p, close, saved, phone }: { biz: string; p: ProductRow | null; close: () => void; saved: () => Promise<void>; phone?: string }) {
   const [pic, setPic] = useState<File | null>(null)
   const [kind, setKind] = useState<CtaKind | ''>(p?.cta_kind ?? '')
   const form = useRef<HTMLFormElement>(null)
@@ -318,13 +313,12 @@ function ProductForm({ biz, uid, p, close, saved, phone }: { biz: string; uid: s
       const to = String(f.get('cta_url') ?? '').trim()
       if (kind && !ctaOf(kind, '', to)) throw new Error(kind === 'link' ? 'The button link has to start with https://' : 'Put a phone number with 6 to 15 digits for the button.')
       const cta = kind ? { cta_kind: kind, cta_label: String(f.get('cta_label') ?? '').trim().slice(0, 24), cta_url: to } : { cta_kind: null, cta_label: '', cta_url: '' }
-      const row = { name: String(f.get('name')).trim(), about: String(f.get('about')).trim(), price_paise: price ? Math.round(Number(price) * 100) : null, ...cta, ...(pic && { image_path: await uploadImage(uid, pic, 800) }) }
-      const r = id.current ? await sb!.from('products').update(row).eq('id', id.current).select('id').single() : await sb!.from('products').insert({ ...row, business: biz }).select('id').single()
-      if (r.error) {
+      const row = { name: String(f.get('name')).trim(), about: String(f.get('about')).trim(), price_paise: price ? Math.round(Number(price) * 100) : null, ...cta, ...(pic && { image_path: await uploadImage(pic, 800) }) }
+      const kept = await (id.current ? shop<ProductRow>('POST', `products/${id.current}`, row) : shop<ProductRow>('POST', 'products', { ...row, business: biz })).catch((e) => {
         dropImage(row.image_path ?? null)
-        throw r.error
-      }
-      id.current = (r.data as { id: string }).id
+        throw e
+      })
+      id.current = kept.id
       if (pic) { dropImage(shown.current); shown.current = row.image_path ?? null; setPic(null) }
     }
   })

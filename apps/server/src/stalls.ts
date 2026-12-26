@@ -1,30 +1,11 @@
-import { CLOTH_COLORS, SUPABASE, type StallInfo, cleanAndCensor, slotText, stallOk, ctaOf, categoryOf } from '@winter-fest/shared'
-
-export interface SupabaseEnv { SUPABASE_URL?: string; SUPABASE_KEY?: string }
-/** The project in packages/shared/src/stalls.ts, unless the worker is started with another one. */
-export function supabase(env: SupabaseEnv): { url: string; key: string } | null {
-  const url = (env.SUPABASE_URL || SUPABASE.url).replace(/\/+$/, '')
-  const key = env.SUPABASE_KEY || SUPABASE.key
-  return url && key ? { url, key } : null
-}
-
-/** Is this the access token of a signed-in admin? Supabase checks the token and our admins table. */
-export async function isAdmin(env: SupabaseEnv, token: string): Promise<boolean> {
-  const sb = supabase(env)
-  if (!sb) return false
-  const r = await fetch(`${sb.url}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: sb.key, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' }).catch(() => null)
-  return r?.ok === true && (await r.json().catch(() => false)) === true
-}
+import { CLOTH_COLORS, type StallInfo, cleanAndCensor, slotText, stallOk, ctaOf, categoryOf } from '@winter-fest/shared'
+import type { AccountEnv } from './accounts.ts'
+import { picUrl } from './shop.ts'
 
 interface Row {
-  owner?: string; id: string; stall: number; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string; category?: string
-  products: { id: string; name: string; about: string; price_paise: number | null; image_path: string | null; created_at: string; cta_kind?: string | null; cta_label?: string; cta_url?: string }[]
+  owner: string; id: string; stall: number; name: string; tagline: string; about: string; color: string; logo_path: string | null; phone: string; email: string; website: string; instagram: string; category: string
 }
-const COLUMNS = 'id,stall,name,tagline,about,color,logo_path,phone,email,website,instagram,products(id,name,about,price_paise,image_path,created_at)'
-/** Product buttons need the 20261223190000 migration; without it they are left out, and tried again now and then. */
-/** Also the business category (20261224100000). */
-const CTA_COLUMNS = COLUMNS.replace('instagram,', 'instagram,category,').replace('created_at)', 'created_at,cta_kind,cta_label,cta_url)')
-let ctaOffUntil = 0
+interface Goods { id: string; business: string; name: string; about: string; price_paise: number | null; image_path: string | null; cta_kind: string | null; cta_label: string; cta_url: string }
 /**
  * Which account owns each booked stall, by stall index. Ads and decorations are bought by the owner
  * in the game, so the server needs to know whose stall is whose. Never sent to players.
@@ -32,42 +13,26 @@ let ctaOffUntil = 0
 export const owners = new Map<number, string>()
 /** Which business is at each booked stall, by stall index. One account can run several. */
 export const bizAt = new Map<number, string>()
-/** Reading `owner` needs the 20261218120000 migration. Until it has run, stalls load without it, and it is tried again now and then. */
-let ownerOffUntil = 0
-/** Approved businesses that have a stall. Null when Supabase cannot be reached, so the old list stays up. */
-export async function loadStalls(env: SupabaseEnv): Promise<StallInfo[] | null> {
-  const sb = supabase(env)
-  if (!sb) return []
-  let withOwner = Date.now() > ownerOffUntil
-  let withCta = Date.now() > ctaOffUntil
-  const get = () => fetch(`${sb.url}/rest/v1/businesses?select=${withOwner ? 'owner,' : ''}${withCta ? CTA_COLUMNS : COLUMNS}&status=eq.approved&stall=not.is.null`, { headers: { apikey: sb.key } }).catch(() => null)
-  let r = await get()
-  if (r && r.status === 400 && withCta) {
-    withCta = false
-    ctaOffUntil = Date.now() + 10 * 60_000
-    r = await get()
-  }
-  if (r && (r.status === 400 || r.status === 401 || r.status === 403) && withOwner) {
-    withOwner = false
-    ownerOffUntil = Date.now() + 10 * 60_000
-    r = await get()
-  }
-  if (!r?.ok) {
-    console.error('stalls failed to load', r?.status)
-    return null
-  }
-  const img = (path: string | null) => (path ? `${sb.url}/storage/v1/object/public/business/${path}` : null)
-  const rows = ((await r.json()) as Row[]).filter((b) => stallOk(b.stall))
+/** Approved businesses that have a stall, and what they have on sale: all that players ever see. Null when the database cannot be read, so the old list stays up. */
+export async function loadStalls(env: AccountEnv): Promise<StallInfo[] | null> {
+  const booked = `b.status = 'approved' AND b.stall IS NOT NULL`
+  const got = await env.DB.batch([
+    env.DB.prepare(`SELECT owner, id, stall, name, tagline, about, color, logo_path, phone, email, website, instagram, category FROM businesses b WHERE ${booked}`),
+    env.DB.prepare(`SELECT p.id, p.business, p.name, p.about, p.price_paise, p.image_path, p.cta_kind, p.cta_label, p.cta_url FROM products p JOIN businesses b ON b.id = p.business WHERE ${booked} AND p.available = 1 ORDER BY p.created_at`),
+  ]).catch((e) => { console.error('stalls failed to load', e); return null })
+  if (!got) return null
+  const rows = (got[0].results as Row[]).filter((b) => stallOk(b.stall))
+  const goods = Map.groupBy(got[1].results as Goods[], (p) => p.business)
   owners.clear()
   bizAt.clear()
   for (const b of rows) {
-    if (b.owner) owners.set(b.stall - 1, b.owner)
+    owners.set(b.stall - 1, b.owner)
     bizAt.set(b.stall - 1, b.id)
   }
   return rows.map((b) => ({
-    n: b.stall - 1, name: cleanAndCensor(b.name, 40), tagline: cleanAndCensor(b.tagline, 60), about: cleanAndCensor(b.about, 600), color: b.color, logo: img(b.logo_path),
+    n: b.stall - 1, name: cleanAndCensor(b.name, 40), tagline: cleanAndCensor(b.tagline, 60), about: cleanAndCensor(b.about, 600), color: b.color, logo: picUrl(b.logo_path),
     phone: b.phone, email: b.email, website: /^https?:\/\//i.test(b.website) ? b.website : '', instagram: b.instagram, ...(categoryOf(b.category) && { category: b.category }),
-    products: b.products.sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).map((p) => ({ id: p.id, name: cleanAndCensor(p.name, 60), about: cleanAndCensor(p.about, 240), paise: p.price_paise, img: img(p.image_path), cta: ctaOf(p.cta_kind, cleanAndCensor(p.cta_label ?? '', 24), p.cta_url) })),
+    products: (goods.get(b.id) ?? []).map((p) => ({ id: p.id, name: cleanAndCensor(p.name, 60), about: cleanAndCensor(p.about, 240), paise: p.price_paise, img: picUrl(p.image_path), cta: ctaOf(p.cta_kind, cleanAndCensor(p.cta_label, 24), p.cta_url) })),
   }))
 }
 

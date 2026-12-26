@@ -6,7 +6,7 @@ A multiplayer night concert in the browser. Dress up an avatar, watch a live You
 apps/web         React Three Fiber client (Vite)
 apps/server      The worker and its Cloudflare Durable Objects: one hub and ten shards
 packages/shared  Message types, constants, world layout and collisions, word filter
-supabase         Tables and access rules for business accounts
+supabase         Where logins and businesses were before; see docs/accounts.md
 ```
 
 ## Run it
@@ -65,7 +65,7 @@ Scenery and avatars are merged into few meshes by `<Bake>` in `apps/web/src/scen
 | What | Where |
 |---|---|
 | Business details on the policy pages | `packages/shared/src/business.ts` |
-| Supabase project | `packages/shared/src/stalls.ts`, see [docs/supabase.md](docs/supabase.md) |
+| Logins, businesses and the emails they get | [docs/accounts.md](docs/accounts.md) |
 | Ad contact and text, super chat tiers and coin costs | `packages/shared/src/constants.ts` |
 | Coin price and packs | `packages/shared/src/coins.ts` |
 | Policy page text | `apps/web/pages/content.ts` |
@@ -86,7 +86,7 @@ A paid super chat flies without review, after the word filter. Take one down wit
 
 ## Accounts
 
-Guests can play at once; their wallet hangs on a cookie. Create ID signs up with Supabase by email. After the email is confirmed, the wallet, avatar, name and items of that browser belong to the account and open on every device. [docs/supabase.md](docs/supabase.md) has the setup.
+Guests can play at once; their wallet hangs on a cookie. Create ID signs up by email. After the email is confirmed, the wallet, avatar, name and items of that browser belong to the account and open on every device. [docs/accounts.md](docs/accounts.md) has the setup.
 
 ## Businesses and stalls
 
@@ -102,11 +102,11 @@ Check it with `node --experimental-strip-types --no-warnings scripts/biz-test.ts
 
 ## Admin
 
-Open the phone in the game, then Settings, Admin sign in. Admin opens in a big window. Use an admin account from Supabase, or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser. Each tab has smaller tabs inside it.
+Open the phone in the game, then Settings, Admin sign in. Admin opens in a big window. Use an admin account ([docs/accounts.md](docs/accounts.md)), or the admin key (`dev` locally, the `ADMIN_TOKEN` secret once deployed). After that the phone shows an Admin app on that browser. Each tab has smaller tabs inside it.
 
 **Visits** shows who comes, when, for how long, from where, which places they spend time in and what they do, down to single visits. The game server counts them (`apps/server/src/visits.ts`): one row a visit, page opens without anything about who, people inside every five minutes, and a map of 6 m squares. Admins and bots are left out, coming back within 10 minutes carries the same visit on, and records go after 180 days, which the privacy policy also says. Add `?utm_source=name` to a link to see how many it brought. Test with `npm run test:visits -w @winter-fest/server`.
 
-`/business` and `/admin` are short links: they open the game, and the phone opens that app once you are in. Sign-up and password emails use `/business`.
+`/business` and `/admin` are short links: they open the game, and the phone opens that app once you are in. 
 
 - **Tools:** up to 40 bot players (wander, crowd the stage, stand still, gel fight), sample shops on any stall, announcements, pausing public chat, the stage video, a free super chat.
 - **Coins:** find anybody by email, name or wallet ID and give or take coins; approve UPI top-ups.
@@ -115,7 +115,7 @@ Open the phone in the game, then Settings, Admin sign in. Admin opens in a big w
 - **Shops:** approve, reject, suspend, pick a stall, with the stall fee each business paid. This needs an admin account, not the key.
 - **Fest:** the main sponsor (name and logo on banners across the fest), the numbers on the stats board, the charity booth, the Discord link, running ads (take one down and refund the hours left) and stall fees.
 
-Telegram top-up and shop approval buttons, including the Cloudflare webhook and Supabase setup, are in [docs/telegram.md](docs/telegram.md).
+Telegram top-up and shop approval buttons, including the Cloudflare webhook, are in [docs/telegram.md](docs/telegram.md).
 
 Bots live in the server's memory and disappear when it restarts. They do not count towards the player limit.
 

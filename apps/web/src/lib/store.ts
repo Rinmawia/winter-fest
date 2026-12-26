@@ -1,3 +1,5 @@
+// First, as it reads what an email link brought before the address bar is tidied below
+import './login.ts'
 import type { Saving } from './save.ts'
 import {
   Anim, type FloorTurn, type JobKind, type JobOffer, type MyJob, NO_CARD, type RiderCard, type ToRate,
@@ -308,7 +310,6 @@ const items = loadLocal<unknown[]>('items', STARTER_ITEMS).filter(isItem)
 
 function linked(): PhoneApp | null {
   const open = new URLSearchParams(location.search).get('open')
-  // Email links land here with the sign-in in the hash, which Supabase reads by itself
   const to = open === 'admin' ? 'admin' : open === 'shop' ? 'shop' : null
   // main.tsx still has to move a www link over, with this in it
   if (open && !location.hostname.startsWith('www.')) history.replaceState(null, '', location.pathname + location.hash)

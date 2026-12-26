@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './portal.css'
-import { arrived, sb } from './sb.ts'
+import { toast } from '../lib/store.ts'
+import { arrived, forgotPassword, resetPassword, signIn, signUp } from '../lib/login.ts'
 
 /** Asks once more on the button itself before doing something that stings. */
 export function Sure({ label, ask, onClick }: { label: string; ask: string; onClick: () => void }) {
@@ -45,12 +46,6 @@ export function useTask() {
   return { busy, run, setError, note: error ? <p className="note bad" role="alert">{error}</p> : done ? <p className="note good" role="status">{done}</p> : null }
 }
 
-const check = <T extends { error: { message: string } | null }>(r: T): T => {
-  if (r.error) throw new Error(r.error.message)
-  return r
-}
-export { check }
-
 export function SignIn({ register }: { register: boolean }) {
   const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in')
   const { busy, run, note, setError } = useTask()
@@ -60,15 +55,15 @@ export function SignIn({ register }: { register: boolean }) {
     const f = new FormData(e.currentTarget)
     const email = String(f.get('email')).trim()
     const password = String(f.get('password') ?? '')
-    const redirect = `${location.origin}/business`
+    const back = '/?open=shop'
     void run(async () => {
       if (mode === 'forgot') {
-        check(await sb!.auth.resetPasswordForEmail(email, { redirectTo: redirect }))
+        await forgotPassword(email, back)
         return 'If that email has an account, a reset link is on its way.'
       }
-      if (mode === 'in') return void check(await sb!.auth.signInWithPassword({ email, password }))
-      const { data } = check(await sb!.auth.signUp({ email, password, options: { emailRedirectTo: redirect } }))
-      if (!data.session) return 'Almost there. Open the link we emailed you to confirm your address, then sign in. If you already have an account, sign in instead.'
+      if (mode === 'in') return signIn(email, password)
+      await signUp(email, password, `${back}&confirmed`)
+      return 'Almost there. Open the link we emailed you to confirm your address, then sign in. If you already have an account, sign in instead.'
     })
   }
   return (
@@ -88,13 +83,14 @@ export function SignIn({ register }: { register: boolean }) {
   )
 }
 
+/** After a reset link. */
 export function NewPassword({ done }: { done: () => void }) {
   const { busy, run, note } = useTask()
   return (
     <form className="card" onSubmit={(e) => {
       e.preventDefault()
       const password = String(new FormData(e.currentTarget).get('password'))
-      void run(async () => { check(await sb!.auth.updateUser({ password })); done() })
+      void run(async () => { await resetPassword(password); toast('Password saved. Sign in with it now.'); done() })
     }}>
       <h2>Choose a new password</h2>
       <Field label="New password" name="password" type="password" minLength={8} autoComplete="new-password" required />

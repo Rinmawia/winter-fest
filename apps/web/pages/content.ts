@@ -146,8 +146,8 @@ ${supers}
 <ul>
 <li><b>Other players</b> see your name, avatar, movement, public messages, wishes, scores, super chats, how you do in a match, the photos and private messages you send them and your replies to theirs. They can save those photos to their own device.</li>
 <li><b>Your UPI app and the banks</b> process payments, and <b>WhatsApp</b> carries the screenshot you send.</li>
-<li><b>Cloudflare</b> hosts the site and the game's database.</li>
-<li><b>Supabase</b> stores player and business logins, products and pictures, and sends the emails that confirm them. Approved business profiles are public, except the contact person and address.</li>
+<li><b>Cloudflare</b> hosts the site and the databases behind it: the game, player and business logins, products and pictures. Approved business profiles are public, except the contact person and address.</li>
+<li><b>Brevo</b> sends the emails that confirm your address or let you choose a new password, so it sees your email address.</li>
 <li><b>YouTube (Google)</b> plays the concert video and may set its own cookies. See <a href="https://policies.google.com/privacy" rel="noopener">Google's privacy policy</a>.</li>
 <li><b>Authorities</b>, when the law requires it.</li>
 </ul>

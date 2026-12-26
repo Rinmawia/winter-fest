@@ -1,38 +1,16 @@
 /**
- * Top-ups settled from Telegram and from the admin page, against a stand-in for Supabase.
+ * Top-ups settled from Telegram and from the admin page.
  * Starts its own server with an empty database. Run with `npm run test:topups`.
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 const PORT = 8796
-const API = 8797
 process.env.HOST = `localhost:${PORT}`
 const { TestPlayer } = await import('./client.ts')
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const { start, wait } = await import('./start.ts')
 
-const supabase = createServer((req, res) => {
-  const known = req.url === '/auth/v1/user' && req.headers.authorization?.slice(7) === 'ada'
-  res.writeHead(known || req.url !== '/auth/v1/user' ? 200 : 401, { 'content-type': 'application/json' })
-    .end(JSON.stringify(known ? { id: 'id-ada', email: 'ada@example.com', email_confirmed_at: 'now', user_metadata: { claim: '' } } : []))
-}).listen(API)
-
-const dir = mkdtempSync(join(tmpdir(), 'wf-top-'))
-const vars = { ADMIN_TOKEN: 'dev', UPI_ID: 'test@upi', SUPABASE_URL: `http://127.0.0.1:${API}`, SUPABASE_KEY: 'x', TELEGRAM_BOT: 'x', TELEGRAM_CHAT: '7', TELEGRAM_WEBHOOK_SECRET: 'hook', TELEGRAM_APPROVAL_SECRET: 'x' }
-const srv = spawn('wrangler', ['dev', '--port', String(PORT), '--inspector-port', '0', '--persist-to', dir, ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { stdio: 'ignore', detached: true })
-process.on('exit', () => {
-  try { process.kill(-srv.pid!) } catch { /* already gone */ }
-  rmSync(dir, { recursive: true, force: true })
-})
-const base = `http://localhost:${PORT}`
-for (let i = 0; i < 100; i++) {
-  if (await fetch(`${base}/api/keep`).then((r) => r.status === 204, () => false)) break
-  await wait(300)
-}
+const { base, sql, people } = await start(PORT, { UPI_ID: 'test@upi', TELEGRAM_BOT: 'x', TELEGRAM_CHAT: '7', TELEGRAM_WEBHOOK_SECRET: 'hook' })
+sql(people([{ id: 'id-ada', token: 'ada', email: 'ada@example.com' }]))
 let n = 0
 const ok = (s: string) => console.log(`ok ${++n} ${s}`)
 const admin = async <T>(body?: object) => (await fetch(`${base}/parties/festival/main`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer dev' }, body: body && JSON.stringify(body) })).json() as Promise<T>
@@ -44,7 +22,7 @@ const p = new TestPlayer('Ada', [0, 0, 40, 0, 0], 'a'.repeat(32), { auth: 'ada' 
 await p.ready
 p.send({ t: 'biz', do: 'admin', token: 'dev' })
 await p.wait('adminAlert')
-const start = p.welcome.coins
+const had = p.welcome.coins
 
 p.send({ t: 'topup', pack: 'c100' })
 p.send({ t: 'topup', pack: 'c100' })
@@ -55,7 +33,7 @@ ok('asking twice for one pack keeps one code')
 
 p.log = p.log.filter((m) => m.t !== 'adminAlert' && m.t !== 'coins')
 await press(`wf:topup:approve:${first}`)
-assert.equal((await p.wait('coins')).coins, start + 100)
+assert.equal((await p.wait('coins')).coins, had + 100)
 assert.equal((await p.wait('adminAlert')).topups, 0)
 assert.deepEqual(await listed(), [])
 ok('approving on Telegram adds the coins and clears it from the admin page and the phone badge')
@@ -77,5 +55,4 @@ assert.ok(!p.log.some((m) => m.t === 'coins'))
 ok('the same pack can be bought again afterwards, and a refused one stays refused on Telegram')
 
 p.close()
-supabase.close()
 process.exit()

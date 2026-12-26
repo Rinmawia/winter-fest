@@ -1,17 +1,18 @@
 import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, showNow, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
 import { MainSponsor } from './MainSponsor.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { signOut } from '../lib/account.ts'
 import { saveLocal } from '../lib/cookies.ts'
-import { Field, SignIn, Sure, Tabs, check, useTask } from './bits.tsx'
+import { Field, SignIn, Sure, Tabs, useTask } from './bits.tsx'
 import { Live, Shows } from './Shows.tsx'
 import { Moments } from './Moments.tsx'
 import { Riders } from './Riders.tsx'
 import { Visits } from './Visits.tsx'
-import { type Business, type ProductRow, imageUrl, sb, useSession } from './sb.ts'
+import { type Business, type ProductRow, imageUrl, shop, useSession } from './shop-api.ts'
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; supabase: boolean; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; noVehicles: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; noVehicles: boolean; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -49,16 +50,16 @@ const when = (ts: number) => new Date(ts).toLocaleString([], { dateStyle: 'mediu
 export default function Admin() {
   const { session } = useSession()
   const [key, setKey] = useState(() => sessionStorage.getItem(KEY) ?? '')
-  const token = key || (session ? session.access_token : '')
+  const token = key || (session ? session.token : '')
   const out = () => {
     sessionStorage.removeItem(KEY)
     saveLocal('admin', false)
     setKey('')
-    if (session) void sb!.auth.signOut()
+    if (session) void signOut()
   }
   if (session === null) return <p>Loading…</p>
   if (token) return <Panel key={key} token={token} out={out} reviews={Boolean(session)} />
-  return <>{sb && <SignIn register={false} />}<KeyForm use={(k) => { sessionStorage.setItem(KEY, k); setKey(k) }} /></>
+  return <><SignIn register={false} /><KeyForm use={(k) => { sessionStorage.setItem(KEY, k); setKey(k) }} /></>
 }
 
 function KeyForm({ use }: { use: (k: string) => void }) {
@@ -132,7 +133,7 @@ function Panel({ token, out, reviews }: { token: string; out: () => void; review
     await load()
     return done
   })
-  if (o === 'denied') return <><h3>No access</h3><p>{reviews ? 'This account is not an admin. Add it to the admins table in Supabase, as described in the README.' : 'That admin key is not right.'}</p><button className="btn primary" onClick={out}>Try another way</button></>
+  if (o === 'denied') return <><h3>No access</h3><p>{reviews ? 'This account is not an admin. docs/accounts.md says how to make it one.' : 'That admin key is not right.'}</p><button className="btn primary" onClick={out}>Try another way</button></>
   const gifts = o?.biz?.gifts?.filter((g) => g.status === 'waiting').length ?? 0
   const fees = o?.biz?.requests.filter((f) => f.status === 'paid').length ?? 0
   if (!o) return <p>{offline ? 'The game server is not answering. Trying again…' : 'Loading…'}</p>
@@ -233,7 +234,7 @@ function ServerLimit({ o, act }: { o: Overview; act: Act }) {
         <button className="btn primary" disabled={!o.limitOn} onClick={() => act({ action: 'limit', on: true, amount: limit }, 'The limit is updated.')}>Save</button>
       </div>
       <p className="small">Telegram alerts: {o.telegram ? 'on. Top-up and stall requests reach you in chat.' : 'off. Set TELEGRAM_BOT and TELEGRAM_CHAT on the server.'}</p>
-      <p className="small">Telegram approval keys: {o.telegramApprovals ? 'set. Complete webhook and Supabase setup in docs/telegram.md.' : 'missing. Add TELEGRAM_WEBHOOK_SECRET and TELEGRAM_APPROVAL_SECRET; for a group chat, also set TELEGRAM_ADMIN_IDS.'}</p>
+      <p className="small">Telegram approval keys: {o.telegramApprovals ? 'set. The webhook is in docs/telegram.md.' : 'missing. Add TELEGRAM_WEBHOOK_SECRET; for a group chat, also set TELEGRAM_ADMIN_IDS.'}</p>
     </section>
   )
 }
@@ -416,20 +417,18 @@ function Businesses({ o, action, reviews }: { o: Overview; action: (body: object
   const [list, setList] = useState<Full[] | null>(null)
   const { run, note } = useTask()
   const load = useCallback(async () => {
-    const r = check(await sb!.from('businesses').select('*, products(*)').order('created_at', { ascending: false }))
+    const all = await shop<Full[]>('GET', 'all')
     const order = { pending: 0, approved: 1, suspended: 2, rejected: 3 }
-    setList((r.data as Full[]).sort((a, b) => order[a.status] - order[b.status]))
+    setList(all.sort((a, b) => order[a.status] - order[b.status]))
   }, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (reviews) void run(load) }, [reviews, load])
-  if (!sb || !o.supabase) return <section className="card"><h2>Businesses</h2><p>Supabase is not connected yet. The README says how.</p></section>
   if (!reviews) return <section className="card"><h2>Businesses</h2><p>To review businesses, sign out and sign in with your admin account instead of the key.</p></section>
   // Keyed by business; a fee paid before one account could run several stalls is keyed by the owner
   const fees = new Map((o.biz?.requests ?? []).map((f) => [f.biz ?? f.sub, f]))
   const feeOf = (b: Business) => fees.get(b.id) ?? fees.get(b.owner)
   const review = (b: Full, status: string, stall: number | null, text: string) => void run(async () => {
-    const r = await sb!.rpc('review_business', { business_id: b.id, new_status: status, new_stall: stall, new_note: text })
-    if (r.error) throw new Error(r.error.code === '23505' ? `${plotFull(stall! - 1)} is already taken.` : r.error.code === '23514' ? `${plotFull(stall! - 1)} is over the limit the database still has. Run the newest migration in supabase/migrations, see docs/supabase.md.` : r.error.message)
+    await shop('POST', `review/${b.id}`, { status, stall, note: text })
     // An approval uses the stall fee up; turning a request down gives it back
     const fee = feeOf(b)
     if (fee?.status === 'paid' && status === 'approved' && stall) await action({ action: 'stallFee', id: fee.biz ?? fee.sub, owner: b.owner, on: true })

@@ -31,7 +31,6 @@ import { FloorGiftFor, FloorGifts } from './Floor.tsx'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 
 const close = () => set({ modal: null })
-// Brings the Supabase client with it
 const Account = lazy(() => import('../portal/Account.tsx'))
 const Shop = lazy(() => import('../portal/Shop.tsx'))
 const Admin = lazy(() => import('../portal/Admin.tsx'))

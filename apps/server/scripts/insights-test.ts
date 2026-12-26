@@ -1,4 +1,4 @@
-/** Stall insights: run against `wrangler dev` with ADMIN_TOKEN=dev and the mock Supabase (scripts/mock-supabase.mjs), as for biz-test. */
+/** Stall insights: run against `wrangler dev` with ADMIN_TOKEN=dev after `npm run db:samples`, as for biz-test. */
 import assert from 'node:assert/strict'
 import { TestPlayer } from './client.ts'
 
@@ -10,7 +10,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const own = new TestPlayer('Owner', [0, 0, 40, 0, 0], undefined, { auth: 'tok-owner' })
 const v = new TestPlayer('Visitor', [0, 0, 40, 0, 0])
 await Promise.all([own.ready, v.ready])
-await wait(1500) // the stall list comes from Supabase after start
+await wait(1500) // the stall list comes from the database after start
 own.send({ t: 'biz', do: 'mine', biz: B1 })
 const before = (await own.wait('biz', (m) => m.mine?.biz === B1)).mine!.insights!
 assert.ok(before, 'a live stall has insights')

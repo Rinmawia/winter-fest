@@ -50,7 +50,7 @@ export class Biz {
     sql.exec(`CREATE TABLE IF NOT EXISTS ads (id INTEGER PRIMARY KEY AUTOINCREMENT, sub TEXT NOT NULL, uid TEXT NOT NULL, tier TEXT NOT NULL, text TEXT NOT NULL, from_ts INTEGER NOT NULL, until INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS decor (sub TEXT NOT NULL, item TEXT NOT NULL, lit INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (sub, item))`)
     // One account can run several stalls, so requests, ads and decorations belong to a business (its
-    // Supabase id). Rows from before that are keyed by the owner's account and get their business
+    // account id). Rows from before that are keyed by the owner's account and get their business
     // once it is known (claim()).
     const fresh = !sql.exec(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'stall_reqs'`).toArray().length
     sql.exec(`CREATE TABLE IF NOT EXISTS stall_reqs (biz TEXT PRIMARY KEY, sub TEXT NOT NULL, uid TEXT NOT NULL, slot INTEGER NOT NULL, paid INTEGER NOT NULL, ref TEXT NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)

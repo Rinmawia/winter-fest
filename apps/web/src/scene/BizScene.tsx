@@ -13,7 +13,7 @@ const H = STALL_HALF
 const L = TENT_LIFT
 const BULBS = ['#ffd166', '#ff6b5d', '#7fe0b8', '#7fb8ff', '#ff8fd0']
 
-/** Pictures from Supabase storage, loaded once and shared by the banner, the screens and the drones. */
+/** Logos and product photos, loaded once and shared by the banner, the screens and the drones. */
 const logos = new Map<string, Promise<HTMLImageElement | null>>()
 export function loadLogo(url: string): Promise<HTMLImageElement | null> {
   let p = logos.get(url)

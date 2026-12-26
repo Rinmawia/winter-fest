@@ -1,44 +1,18 @@
 /**
- * Accounts, free coins, paid items, UPI top-ups and the admin search, against a stand-in for Supabase.
+ * Accounts, free coins, paid items, UPI top-ups and the admin search, with people put straight into the database.
  * Starts its own server with an empty database. Run with `npm run test:accounts`.
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { COIN_PAISE, DEFAULT_LOOK, fromEntry } from '@winter-fest/shared'
 
 const PORT = 8794
-const API = 8795
 process.env.HOST = `localhost:${PORT}`
 const { TestPlayer } = await import('./client.ts')
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const { start, wait } = await import('./start.ts')
 
-const users = new Map<string, { id: string; email: string; email_confirmed_at: string | null; user_metadata: object }>()
-let down = false
-createServer((req, res) => {
-  const out = (code: number, v: unknown) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(v))
-  if (req.url !== '/auth/v1/user') return out(200, [])
-  if (down) return out(503, {})
-  const u = users.get(req.headers.authorization!.slice(7))
-  out(u ? 200 : 401, u ?? {})
-}).listen(API)
-const user = (token: string, claim = '', ok = true) => users.set(token, { id: `id-${token}`, email: `${token}@Example.com`, email_confirmed_at: ok ? 'now' : null, user_metadata: { claim } })
+const { base, sql, people } = await start(PORT, { UPI_ID: 'test@upi' })
+const user = (token: string, claim = '', verified = true) => sql(people([{ id: `id-${token}`, token, email: `${token}@example.com`, claim, verified }]))
 
-const dir = mkdtempSync(join(tmpdir(), 'wf-acc-'))
-const vars = { ADMIN_TOKEN: 'dev', UPI_ID: 'test@upi', SUPABASE_URL: `http://127.0.0.1:${API}`, SUPABASE_KEY: 'x' }
-const srv = spawn('wrangler', ['dev', '--port', String(PORT), '--inspector-port', '0', '--persist-to', dir, ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])], { stdio: 'ignore', detached: true })
-process.on('exit', () => {
-  try { process.kill(-srv.pid!) } catch { /* already gone */ }
-  rmSync(dir, { recursive: true, force: true })
-})
-const base = `http://localhost:${PORT}`
-for (let i = 0; i < 100; i++) {
-  if (await fetch(`${base}/api/keep`).then((r) => r.status === 204, () => false)) break
-  await wait(300)
-}
 let n = 0
 const ok = (s: string) => console.log(`ok ${++n} ${s}`)
 const admin = async <T>(q = '', body?: object) => (await fetch(`${base}/parties/festival/main${q}`, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer dev' }, body: body && JSON.stringify(body) })).json() as Promise<T>
@@ -159,12 +133,11 @@ await wait(300)
 assert.equal((await admin<{ ok: boolean; coins: number }>('', { action: 'coins', id: again.welcome.wallet, amount: 25 })).coins, 775)
 ok('admins find people by email, name or wallet and can give coins while they are away')
 
-down = true
-users.set('new', users.get('ada')!)
-const lost = await join2('Lost', 'd'.repeat(32), { auth: 'new' })
+sql('ALTER TABLE session RENAME TO gone')
+const lost = await join2('Lost', 'd'.repeat(32), { auth: 'other' })
 assert.equal(lost.welcome.account, null)
 assert.match((await lost.wait('notice')).text, /could not be reached/)
-ok('if Supabase is down you come in as a guest and are told')
+ok('if the database is down you come in as a guest and are told')
 
 console.log('\nall good')
 process.exit(0)

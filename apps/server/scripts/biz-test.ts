@@ -62,7 +62,7 @@ ok('admins playing the game get the waiting top-ups and stall requests on their 
 
 a.send({ t: 'biz', do: 'donate', rupees: 200, ref: 'UTR123456' })
 assert.match((await a.wait('notice', (m) => /ID/.test(m.text))).text, /Create an ID/)
-// Needs a signed-in player: with the mock Supabase in scripts/mock-supabase.mjs, the token tok-owner works
+// Needs a signed-in player: after `npm run db:samples`, the token tok-owner works
 const g = new TestPlayer('Giver', [0, 0, 40, 0, 0], undefined, { auth: 'tok-owner' })
 await g.ready
 if (g.welcome.account) {
@@ -93,7 +93,7 @@ if (g.welcome.account) {
   const donors = ((await admin()) as { biz: { donors: { name: string; rupees: number; gifts: number; anon: number }[] } }).biz.donors
   assert.ok(donors.some((d) => d.rupees >= 350 && d.anon >= 1 && d.gifts >= 2))
   ok('an anonymous gift is announced without a name, and the donor list still shows who gave')
-} else console.log('skip: no Supabase login here, charity gifts need an ID')
+} else console.log('skip: no login here, charity gifts need an ID')
 if (g.welcome.account) {
   // Each banner pays once: a second claim, or a claim on a later run, adds nothing
   const had = g.welcome.biz!.claimed.includes('instagram')
@@ -126,7 +126,7 @@ if (g.welcome.account) {
     two.ws.close()
   }
 }
-// One account, two businesses at stalls 5 and 9 (see mock-supabase.mjs): each has its own stall, decorations and ads
+// One account, two businesses at stalls 5 and 9 (see samples.sql): each has its own stall, decorations and ads
 g.ws.close()
 const own = new TestPlayer('Owner', [0, 0, 40, 0, 0], undefined, { auth: 'tok-owner' })
 await own.ready
@@ -181,7 +181,7 @@ if (nb.welcome.account) {
   assert.equal((await admin({ action: 'stallFee', id: 'u-new', on: false })).ok, true)
   assert.equal((await nb.wait('coins', (m) => m.coins === start)).coins, start)
   ok('stalls cost more near the entrance, moving a request settles the difference, and a refusal pays it all back')
-} else console.log('skip: no Supabase login here, stall fees need an ID')
+} else console.log('skip: no login here, stall fees need an ID')
 nb.ws.close()
 
 a.ws.close()

@@ -1,10 +1,3 @@
-/**
- * The Supabase project that holds business accounts. Both values are public by design (the
- * browser needs them), and row level security protects the data. Find them in Supabase under
- * Project Settings, API Keys. Never put a secret or service_role key here.
- */
-export const SUPABASE = { url: 'https://pxfajbngketspvacskeu.supabase.co', key: 'sb_publishable_6QULs339qK-lf_kHP7XvVw_f7h07E1V' }
-
 /** A product's button: open a link, or call or WhatsApp a number. `to` is the URL or the phone number. */
 export type CtaKind = 'link' | 'call' | 'whatsapp'
 export const CTA_KINDS: CtaKind[] = ['link', 'call', 'whatsapp']

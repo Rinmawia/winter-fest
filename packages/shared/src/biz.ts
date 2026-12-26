@@ -216,7 +216,7 @@ export type BizAction =
   | { do: 'mine'; biz?: string }
   /** After paying the charity by UPI: how much, and the UPI reference so an admin can find it. */
   | { do: 'donate'; rupees: number; ref: string; anon?: boolean }
-  /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or Supabase token. */
+  /** An admin playing the game, to be told about new top-ups and stall requests. `token` is their admin key or session. */
   | { do: 'admin'; token: string }
   /** A player opened stall `n` (counting from 0), liked it, or opened one of its products. Counted for the owner's insights. */
   | { do: 'visit'; n: number }

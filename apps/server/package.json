@@ -4,12 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8790 --var COINS_DEMO:true --var ADMIN_TOKEN:dev",
-    "deploy": "wrangler deploy --assets ../web/dist",
+    "dev": "npm run db:local && wrangler dev --port 8790 --infer-origin-from-routes=false --var COINS_DEMO:true --var ADMIN_TOKEN:dev --var SITE_URL:http://localhost:5180 --var AUTH_SECRET:only-for-this-computer-0123456789",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:samples": "npm run db:local && wrangler d1 execute DB --local --file scripts/samples.sql",
+    "copy": "node --experimental-strip-types --no-warnings scripts/from-supabase.ts",
+    "deploy": "wrangler deploy --env=\"\" --assets ../web/dist",
+    "deploy:trial": "wrangler deploy --env trial --assets ../web/dist",
     "typecheck": "tsc -p .",
     "bots": "node --experimental-strip-types --no-warnings scripts/bots.ts",
     "load": "node --experimental-strip-types --no-warnings scripts/load.ts",
     "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
+    "test:login": "node --experimental-strip-types --no-warnings scripts/login-test.ts",
+    "test:shop": "node --experimental-strip-types --no-warnings scripts/shop-test.ts",
     "test:accounts": "node --experimental-strip-types --no-warnings scripts/account-test.ts",
     "test:topups": "node --experimental-strip-types --no-warnings scripts/topup-test.ts",
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",
@@ -31,11 +37,14 @@
   "dependencies": {
     "@cloudflare/puppeteer": "^3.0.0",
     "@winter-fest/shared": "*",
+    "bcryptjs": "^3.0.3",
+    "better-auth": "^1.7.32",
     "partyserver": "^0.5.10"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",
     "@types/node": "^22.0.0",
+    "pg": "^8.23.1",
     "wrangler": "^4.175.0"
   }
 }

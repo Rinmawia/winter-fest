@@ -13,8 +13,9 @@ import {
   THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
-import { type Login, whoIs } from './accounts.ts'
-import { type SupabaseEnv, isAdmin, loadStalls, owners, supabase, testStall } from './stalls.ts'
+import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
+import { loadStalls, owners, testStall } from './stalls.ts'
+import { type ShopEnv, forReview, handleShop, review, shopPicture } from './shop.ts'
 import { Biz, WALLET_LEN, walletId } from './biz.ts'
 import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
 import { type WeatherEnv, WeatherDesk } from './weather.ts'
@@ -29,7 +30,7 @@ import { type Studio, studioOf } from './studio.ts'
 import { type Payment, Razorpay, type RazorpayEnv, type Refund } from './razorpay.ts'
 import { type TelegramAction, type TelegramEnv, telegram, telegramAdmin, telegramApi, telegramApprovalsOn, telegramOn } from './notify.ts'
 
-export interface Env extends RazorpayEnv, SupabaseEnv, YoutubeEnv, WeatherEnv, TelegramEnv {
+export interface Env extends RazorpayEnv, ShopEnv, YoutubeEnv, WeatherEnv, TelegramEnv {
   Festival: DurableObjectNamespace<Festival>
   Shard: DurableObjectNamespace<Shard>
   Studio: DurableObjectNamespace<Studio>
@@ -194,7 +195,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   worldChat = { n: WORLD_CHAT[0] as number, at: 0 }
   timer: ReturnType<typeof setInterval> | null = null
   botMode: BotMode = 'wander'
-  /** From Supabase; test stalls fill in around them. */
+  /** From the database; test stalls fill in around them. */
   booked: StallInfo[] = []
   stallsAt = 0
   /** The player list's coin counts, as last sent, and when they were worked out. */
@@ -254,7 +255,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE INDEX IF NOT EXISTS ledger_uid ON ledger (uid)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS bans (uid TEXT, kind TEXT, name TEXT, ts INTEGER, PRIMARY KEY (uid, kind))`)
-    // An account is a Supabase login tied to one wallet. People are everyone who has been here, with what they last wore and carried.
+    // An account is a login (auth.ts) tied to one wallet. People are everyone who has been here, with what they last wore and carried.
     sql.exec(`CREATE TABLE IF NOT EXISTS accounts (sub TEXT PRIMARY KEY, uid TEXT NOT NULL UNIQUE, email TEXT NOT NULL, ts INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, look TEXT, items TEXT, seen INTEGER)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS people_seen ON people (seen)`)
@@ -360,33 +361,20 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const short = text.split('\n')[0]
     for (const p of this.players.values()) if (p.admin) this.sendTo(p.id, { t: 'adminAlert', ...(short && { text: short }), ...counts })
   }
-  /** Adds secure business-review buttons after asking the scoped Supabase function for the pending profile. */
+  /** Adds business-review buttons to a stall request whose profile is pending. */
   async telegramStall(text: string, owner: string, requestedSlot: number, biz?: string) {
-    const info = await this.telegramReview({ action: 'lookup', owner, ...(biz && { businessId: biz }) }).catch((e) => { console.error('Telegram stall lookup failed', e); return null })
-    const business = info?.business as { id?: string; name?: string; status?: string } | null | undefined
-    if (!info || !business?.id || business.status !== 'pending') {
+    const info = await forReview(this.env, owner, biz).catch((e) => { console.error('Telegram stall lookup failed', e); return null })
+    if (info?.business.status !== 'pending') {
       await telegram(this.env, `${text}\nNo pending business profile was found. Review the shop in Admin → Shops.`)
       return
     }
-    const slots = Array.isArray(info.availableStalls) ? info.availableStalls.filter((n): n is number => stallOk(n)) : []
+    const { business, free: slots } = info
     // The one they paid for comes first, as there are more plots than fit on a phone
     slots.sort((a, b) => Number(b === requestedSlot) - Number(a === requestedSlot))
     const rows: { text: string; callback_data: string }[][] = []
     for (let i = 0; i < slots.length; i += 3) rows.push(slots.slice(i, i + 3).map((n) => ({ text: `Approve ${n === requestedSlot ? '★ ' : ''}${slotText(n).replace(' in Ramhlun North', ', Ramhlun N')}`, callback_data: `wf:business:approve:${business.id}:${n}` })))
     rows.push([{ text: 'Reject & refund fee', callback_data: `wf:business:reject:${business.id}` }])
-    await telegram(this.env, `${text}\nBusiness: ${business.name ?? 'New shop'} (${business.status}). Choose an available stall to approve, or reject and refund.`, rows)
-  }
-  /** Calls the dedicated Supabase Edge Function. Its secret is separate from the public Supabase key. */
-  async telegramReview(body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
-    const { url } = supabase(this.env) ?? {}
-    const secret = this.env.TELEGRAM_APPROVAL_SECRET?.trim()
-    if (!url || !secret) return null
-    const r = await fetch(`${url}/functions/v1/telegram-review`, {
-      method: 'POST', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
-    })
-    const data = await r.json().catch(() => null) as Record<string, unknown> | null
-    if (!r.ok) { console.error('Telegram review function said', r.status, data); return null }
-    return data
+    await telegram(this.env, `${text}\nBusiness: ${business.name} (${business.status}). Choose an available stall to approve, or reject and refund.`, rows)
   }
   /** Telegram's protected webhook. Only configured admins can settle requests from the alert chat. */
   async telegramWebhook(req: Request): Promise<Response> {
@@ -442,15 +430,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     } else if (business) {
       const approved = business[1] === 'approve'
       const slot = approved ? Number(business[3]) : null
-      const reviewed = await this.telegramReview({ action: 'review', businessId: business[2], status: approved ? 'approved' : 'rejected', stall: slot, reviewerTelegramId: user }).catch((e) => { console.error('Telegram business review failed', e); return null })
-      const record = reviewed?.business as { id?: string; owner?: string; status?: string; stall?: number | null; name?: string } | undefined
-      const expected = approved ? 'approved' : 'rejected'
-      if (!record?.owner || record.status !== expected) {
-        message = typeof reviewed?.error === 'string' ? String(reviewed.error) : 'Could not review this shop. It may already have been handled.'
-        const lower = message.toLowerCase()
-        clearButtons = Boolean(reviewed && !lower.includes('taken') && !lower.includes('temporarily') && !lower.includes('could not'))
+      const record = await review(this.env, business[2].toLowerCase(), approved ? 'approved' : 'rejected', slot, 'Reviewed via Telegram', user).catch((e) => { console.error('Telegram business review failed', e); return 'Could not review this shop. Please try again.' })
+      if (typeof record === 'string') {
+        message = record
+        clearButtons = !/taken|could not/i.test(message)
       } else {
-        const feeResponse = this.biz.admin({ action: 'stallFee', id: record.id ?? record.owner, owner: record.owner, on: approved })
+        const feeResponse = this.biz.admin({ action: 'stallFee', id: record.id, owner: record.owner, on: approved })
         const feeResult = feeResponse ? await feeResponse.json().catch(() => null) as { ok?: boolean; error?: string } | null : null
         if (!feeResult?.ok) {
           clearButtons = false
@@ -459,7 +444,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         else {
           if (approved) await this.refreshStalls()
           this.notify('')
-          message = approved ? `${record.name ?? 'Shop'} approved for ${slotText(slot!)}.` : `${record.name ?? 'Shop'} rejected and fee refunded.`
+          message = approved ? `${record.name} approved for ${slotText(slot!)}.` : `${record.name} rejected and fee refunded.`
         }
       }
     } else message = 'This approval button is no longer valid.'
@@ -2632,14 +2617,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return true
   }
 
-  /** The ADMIN_TOKEN secret, or the session of a Supabase account in the admins table. */
+  /** The ADMIN_TOKEN secret, or the session of an account in the admins table. */
   async admin(req: Request): Promise<boolean> {
     const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]
     return token ? this.adminToken(token) : false
   }
   async adminToken(token: string): Promise<boolean> {
     if (this.env.ADMIN_TOKEN && token === this.env.ADMIN_TOKEN) return true
-    if (token.split('.').length !== 3) return false
+    if (!isSession(token)) return false
     const key = await hash(token)
     if ((this.adminOk.get(key) ?? 0) > Date.now()) return true
     if (!(await isAdmin(this.env, token))) return false
@@ -2685,7 +2670,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return {
       found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone,
       shards: new Set(people.map((p) => p.at)).size,
-      online: this.humans, shop: this.shop, supabase: supabase(this.env) !== null, stream: this.kv('stream') || null, music: this.musicState(), shows: this.shows, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null, pin: this.pinned(),
+      online: this.humans, shop: this.shop, stream: this.kv('stream') || null, music: this.musicState(), shows: this.shows, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null, pin: this.pinned(),
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
       players: found.slice(0, 100).map((p) => ({ id: p.id, name: p.name, muted: p.muted, wallet: walletId(p.uid), coins: this.coins(p.uid) })),
       bans: this.sql<{ uid: string; kind: string; name: string; ts: number }>`SELECT uid, kind, name, ts FROM bans ORDER BY ts DESC LIMIT 200`.map(({ uid, ...b }) => ({ ...b, wallet: walletId(uid) })),
@@ -2869,7 +2854,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return done
       }
       case 'refreshStalls':
-        return (await this.refreshStalls()) ? done : Response.json({ ok: false, error: 'Supabase did not answer' }, { status: 502 })
+        return (await this.refreshStalls()) ? done : Response.json({ ok: false, error: 'The stalls could not be read' }, { status: 502 })
       case 'testSuper': {
         const text = cleanAndCensor(String(body.text ?? ''), SUPER_MAX)
         if (!text) return no('write a message first')
@@ -3008,8 +2993,12 @@ async function join(request: Request, env: Env): Promise<Response> {
 export { Shard } from './shard.ts'
 export { Studio } from './studio.ts'
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
+    // Better Auth is big and only needed here, so the rest of the worker starts without it
+    if (pathname.startsWith('/api/auth/')) return (await import('./auth.ts')).handleAuth(request, env)
+    if (pathname.startsWith('/api/shop/')) return handleShop(request, env)
+    if (pathname.startsWith('/api/pic/')) return shopPicture(request, env, ctx)
     if (pathname === '/api/razorpay') {
       const room = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub
       return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))

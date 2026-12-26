@@ -1,5 +1,5 @@
 /**
- * Stall music: run against `wrangler dev` with mock-supabase.mjs, SUPABASE_URL=http://127.0.0.1:9999,
+ * Stall music: run against `wrangler dev` after `npm run db:samples`, with
  * YOUTUBE_KEY=x and YOUTUBE_API=http://127.0.0.1:9998, which this script serves like music-test does.
  */
 import assert from 'node:assert/strict'
@@ -24,8 +24,8 @@ const own = new TestPlayer('Owner', [0, 0, 40, 0, 0], undefined, { auth: 'tok-ow
 const guest = new TestPlayer('Guest', [0, 0, 40, 0, 0])
 await own.ready
 await guest.ready
-assert.ok(own.welcome.account, 'needs mock-supabase.mjs')
-// The stall list comes from Supabase a little after the server starts
+assert.ok(own.welcome.account, 'needs npm run db:samples')
+// The stall list comes from the database a little after the server starts
 for (let i = 0; i < 30 && !guest.log.some((m) => m.t === 'stalls' || (m.t === 'welcome' && m.stalls.length)); i++) await new Promise((r) => setTimeout(r, 1000))
 
 own.send({ t: 'biz', do: 'tune', url: 'https://youtu.be/dQw4w9WgXcQ', biz: B1 })
