@@ -45,6 +45,10 @@ export const ITEMS = {
   rawChicken: { name: 'Raw whole chicken', use: 'Roast', hint: 'Roast it over a bonfire on the hill, then eat it hot.' },
   campChair: { name: 'Camping chair', use: 'Set down', hint: 'Put it by the fire or at the sunset, and sit down. Friends can sit on it too.' },
   lantern: { name: 'Camping lantern', use: 'Set down', hint: 'Carry it to light your way up the hill, or stand it on the ground.' },
+  kettle: { name: 'Camping kettle', use: 'Boil', hint: 'Put it on a bonfire and make tea for up to four.' },
+  teaLeaves: { name: 'Packet of tea leaves', use: 'Brew', hint: 'Makes four cups of tea in a kettle.' },
+  mug: { name: 'Camping mug', use: 'Fill', hint: 'Fill it with tea at a bonfire. It is yours again once you drank up.' },
+  paperCup: { name: 'Disposable cup', use: 'Fill', hint: 'For one cup of tea. Handy for friends without a mug.' },
   sticks: { name: 'Firewood', use: 'Add', hint: 'Twigs and branches from the hill. They keep a bonfire burning.' },
   // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
   chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
@@ -71,6 +75,9 @@ export const ITEMS = {
   arKeBbq: { name: 'Ar ke BBQ', use: 'Eat', hint: 'A chicken leg grilled over charcoal.' },
   arsaBbq: { name: 'Arsa BBQ', use: 'Eat', hint: 'Chicken on a stick, smoky off the grill.' },
   tandoori: { name: 'Tandoori chicken', use: 'Eat', hint: 'Red-spiced chicken from the clay oven.' },
+  // Tea from a kettle over a bonfire, see camp.ts
+  mugTea: { name: 'Mug of bonfire tea', use: 'Sip', hint: 'Hot tea with a little smoke in it.' },
+  cupTea: { name: 'Cup of bonfire tea', use: 'Sip', hint: 'Hot tea with a little smoke in it.' },
   // Sold by Api at the entrance only, see API in biz.ts
   apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
   // For Dawhthlak Zan, see thleng.ts
@@ -124,6 +131,13 @@ export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter:
 export const WORK_ITEM: ItemId = 'bike'
 /** You never run out of these: giving one away hands over a copy. */
 export const keepsCopy = (i: ItemId) => STARTER_ITEMS.includes(i)
+/**
+ * The bag is what you carry, and the inventory is everything you have (Rin, 2026-12-26). So many different things fit
+ * in it, and more with a hiking bag. Weapons have slots of their own.
+ */
+export const BAG = { slots: 10, hiking: 20 } as const
+/** The hiking bag, a piece to wear. Owning it is enough. */
+export const HIKE_BAG = 'bag.hiking'
 export const isItem = (x: unknown): x is ItemId => typeof x === 'string' && Object.hasOwn(ITEMS, x)
 
 /** Emotes sold in the store, kept in `owned` as emote.id. */
@@ -217,6 +231,10 @@ export const STOCK = {
   rawChicken: { price: 30, fuse: 0, burn: 0, odds: 0 },
   campChair: { price: 60, fuse: 0, burn: 0, odds: 0 },
   lantern: { price: 80, fuse: 0, burn: 0, odds: 0 },
+  kettle: { price: 90, fuse: 0, burn: 0, odds: 0 },
+  teaLeaves: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  mug: { price: 30, fuse: 0, burn: 0, odds: 0 },
+  paperCup: { price: 3, fuse: 0, burn: 0, odds: 0 },
   // Only picked up, never sold
   sticks: { price: 0, fuse: 0, burn: 0, odds: 0 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -242,13 +260,16 @@ export const STOCK = {
   arKeBbq: { price: 25, fuse: 0, burn: 0, odds: 0 },
   arsaBbq: { price: 20, fuse: 0, burn: 0, odds: 0 },
   tandoori: { price: 35, fuse: 0, burn: 0, odds: 0 },
+  // Only made at a bonfire
+  mugTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  cupTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
 } as const
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
-export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern'] as const satisfies readonly StockItem[]
+export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup'] as const satisfies readonly StockItem[]
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']
@@ -258,7 +279,7 @@ export const PLANTED: StockItem[] = ['fountain', 'bomb']
  * drinking one uses it up, and one can be handed to a friend. `kind` is the dish it comes in, `c` the food
  * and `d` the dish, for the hand model and the icon.
  */
-export type FoodKind = 'cup' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone' | 'roast' | 'leg' | 'skewer'
+export type FoodKind = 'cup' | 'paper' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone' | 'roast' | 'leg' | 'skewer'
 export const FOODS = {
   chhangban: { kind: 'leaf', c: '#f4efe0', d: '#4f8f3a' },
   thingpui: { kind: 'cup', c: '#b5703a', d: '#f4f2ec' },
@@ -283,12 +304,14 @@ export const FOODS = {
   arKeBbq: { kind: 'leg', c: '#8a3f1a', d: '#f4efe0' },
   arsaBbq: { kind: 'skewer', c: '#9c4a1f', d: '#d9b77a' },
   tandoori: { kind: 'leg', c: '#c8401e', d: '#f4efe0' },
+  mugTea: { kind: 'cup', c: '#a9602c', d: '#2f7f86' },
+  cupTea: { kind: 'paper', c: '#a9602c', d: '#f4efe4' },
   apiIce: { kind: 'cone', c: '#fff3f6', d: '#8ed12f' },
 } as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
 export type FoodItem = keyof typeof FOODS
 export const FOOD_ITEMS = Object.keys(FOODS) as FoodItem[]
-/** What Thingpui Dawr itself sells: everything but Api's ice cream. */
-export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce')
+/** What Thingpui Dawr itself sells: everything but Api's ice cream and what is made at a bonfire. */
+export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce' && STOCK[f].price > 0)
 /** Smoked, so not allowed in the stage pit. */
 export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)

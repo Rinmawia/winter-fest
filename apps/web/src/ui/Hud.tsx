@@ -1,5 +1,5 @@
-import { SPEAKER, RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, isCampItem, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SPEAKER, RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, isCampItem, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
 import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { openStore } from '../lib/jobs.ts'
@@ -20,6 +20,8 @@ import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
+import { bagFill, bagSlots, canLeave, carried, pack } from '../lib/bag.ts'
+import { placeMove, turnMove } from '../lib/camp.ts'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
@@ -315,7 +317,7 @@ function RideSeat() {
 }
 
 function Bottom({ touch }: { touch: boolean }) {
-  const items = useStore((s) => s.items)
+  const items = useCarried()
   // In a match the guns bar takes the bottom of the screen, so the inventory steps aside
   const match = useStore(inMatch)
   const armed = useStore((s) => s.armed)
@@ -330,11 +332,12 @@ function Bottom({ touch }: { touch: boolean }) {
       {link?.kind === 'hands' && <button className="status kiss" onClick={askKiss}><Icon n="heart" size={18} />Kiss</button>}
       <JobPill />
       <WayPill />
+      <MovePill touch={touch} />
       {link && link.kind !== 'ride' && <button className="status" onClick={letGo}>{link.kind === 'dance' ? `Dancing with ${other}` : link.kind === 'hands' ? `Holding hands with ${other}` : link.leader === myId ? `Carrying ${other}` : `${other} is carrying you`}<b>{link.kind === 'dance' ? 'Stop' : 'Let go'}</b></button>}
       {following && <button className="status" onClick={() => follow(null)}>Following {following}<b>Stop</b></button>}
       {!touch && !match && !armed && (
         <div className="hotbar">
-          {items.filter((i) => !isWeapon(i)).slice(0, 9).map((id, i) => (
+          {items.slice(0, 9).map((id, i) => (
             <button key={id} aria-pressed={hold === id} title={ITEMS[id].name} aria-label={ITEMS[id].name} onClick={() => equip(id)}><kbd>{i + 1}</kbd><ItemIcon item={id} /></button>
           ))}
         </div>
@@ -425,24 +428,47 @@ function DanceMoves() {
   )
 }
 
+const useCarried = () => {
+  const items = useStore((s) => s.items)
+  const left = useStore((s) => s.left)
+  const owned = useStore((s) => s.owned)
+  return useMemo(() => carried({ items, left, owned }), [items, left, owned])
+}
+/** While you put your tent, a chair or a lantern somewhere else: turn it, set it down, or leave it where it was. */
+function MovePill({ touch }: { touch: boolean }) {
+  const m = useStore((s) => s.moving)
+  if (!m) return null
+  return (
+    <div className="move-pill panel" role="toolbar" aria-label="Move it">
+      <p><ItemIcon item={m.kind} size={26} /><span>Walk to where your {m.kind === 'tent' ? 'tent' : m.kind === 'lantern' ? 'lantern' : 'chair'} should go.</span></p>
+      <div>
+        <button className="btn primary" onClick={placeMove}>Put it here{!touch && <kbd>E</kbd>}</button>
+        <button className="btn" onClick={turnMove}>Turn{!touch && <kbd>R</kbd>}</button>
+        {m.kind !== 'tent' && <button className="btn" onClick={() => { send({ t: 'gearUp', id: m.id }); set({ moving: null }) }}>Into the bag</button>}
+        <button className="btn" onClick={() => set({ moving: null })}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
 function Bag() {
   return (
     <section className="bag panel" aria-label="Bag">
-      <BagItems onClose={() => set({ bag: false })} title />
+      <BagItems onClose={() => set({ bag: false })} />
     </section>
   )
 }
-/** Also the Bag app on the phone. One tap holds the item and uses it, and closes the bag. On a computer, drag to reorder. */
-export function BagItems({ onClose, title }: { onClose: () => void; title?: boolean }) {
-  const items = useStore((s) => s.items).filter((i) => !isWeapon(i))
+/** What you chose to carry. One tap holds the item and uses it, and closes the bag. On a computer, drag to reorder. */
+function BagItems({ onClose }: { onClose: () => void }) {
+  const items = useCarried()
+  const slots = useStore(bagSlots)
+  const full = useStore(bagFill)
+  const [out, setOut] = useState(false)
   const stock = useStore((s) => s.stock)
   const hold = useStore((s) => s.hold)
   const touch = useStore((s) => s.touch)
   const [drag, setDrag] = useState<ItemId | null>(null)
   const [over, setOver] = useState<ItemId | null>(null)
-  const total = (Object.keys(ITEMS) as ItemId[]).filter((i) => !isWeapon(i) && i !== WORK_ITEM && i !== RUAI_PLATE).length
-  // The work scooter comes with a job, so it is not one of the things to find
-  const found = items.filter((i) => i !== WORK_ITEM && i !== RUAI_PLATE).length
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
     // Planted already, so its app opened. Fresh out of the bag it is held first: it goes down where you choose
@@ -455,7 +481,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
   }
   const drop = (to: ItemId) => {
     if (!drag || drag === to) return
-    const next = items.filter((i) => i !== drag)
+    const next = get().items.filter((i) => i !== drag)
     next.splice(next.indexOf(to), 0, drag)
     set({ items: next })
     setDrag(null)
@@ -463,19 +489,20 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
   }
   return (
     <>
-      {title ? <header><h2>Bag</h2><span>{found} of {total} found</span><button className="icon-btn" aria-label="Close bag" onClick={onClose}><Icon n="close" /></button></header> : <p className="hint">{found} of {total} found</p>}
+      <header><h2>Bag</h2><span>{full} of {slots}</span><button className="icon-btn" aria-label="Close bag" onClick={onClose}><Icon n="close" /></button></header>
+      <div className="bag-row"><button className="btn" aria-pressed={out} onClick={() => setOut(!out)}>{out ? 'Done' : 'Take things out'}</button><button className="btn" onClick={() => { onClose(); set({ phone: 'bag' }) }}>Inventory</button></div>
       <ul>{items.map((id, i) => (
         <li key={id} draggable={!touch} className={[drag === id && 'dragging', over === id && drag !== id && 'over'].filter(Boolean).join(' ') || undefined}
           onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDrag(null); setOver(null) }}
           onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(id) } }} onDrop={(e) => { e.preventDefault(); drop(id) }}>
-          <button aria-pressed={hold === id} title={`${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => use(id)}>
-            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
+          <button aria-pressed={hold === id} disabled={out && !canLeave(id)} title={out ? `Take ${ITEMS[id].name.toLowerCase()} out of the bag` : `${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => (out ? pack(id, false) : use(id))}>
+            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{out ? (canLeave(id) ? 'Take out' : 'Always with you') : isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
           </button>
-          {!ITEM_PRICE[id] && id !== WORK_ITEM && id !== RUAI_PLATE && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
+          {!out && !ITEM_PRICE[id] && id !== WORK_ITEM && id !== RUAI_PLATE && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
         </li>
       ))}</ul>
       {hold ? <footer><button className="btn grow" onClick={() => { equip(hold); onClose() }}>Put away the {ITEMS[hold].name.toLowerCase()}</button></footer>
-        : <p className="hint">Tap something to use it. {!touch && 'Drag items to reorder; the first nine are on keys 1 to 9. '}More items are hidden around the ground and won at the carnival.</p>}
+        : <p className="hint">Tap something to use it. {!touch && 'Drag items to reorder; the first nine are on keys 1 to 9. '}What you take out stays in your inventory.</p>}
     </>
   )
 }

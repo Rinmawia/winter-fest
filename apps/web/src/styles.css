@@ -1813,6 +1813,13 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 @media (max-height: 520px) { .spk-video { width: 62%; align-self: center; } }
 
 /* Camping: the menus at your tent and at a bonfire */
+.move-pill { display: grid; gap: 10px; padding: 12px 14px; border-radius: 20px; pointer-events: auto; max-width: min(440px, calc(var(--vw) - 24px)); }
+.move-pill p { display: flex; align-items: center; gap: 8px; font-size: 15px; } .move-pill > div { display: flex; flex-wrap: wrap; gap: 8px; } .move-pill .btn { flex: 1 1 auto; } .move-pill kbd { margin-left: 6px; }
+.bag-row { display: flex; gap: 8px; } .bag-row .btn { flex: 1; }
+.bag-count { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--raise); } .bag-count span { display: grid; gap: 1px; } .bag-count small { color: var(--dim); font-size: 13px; }
+/* Things for the bag have more buttons, on a line of their own */
+.inv li.two > div { grid-column: 1 / -1; } .inv li.two .btn:not(.icon) { flex: 1; justify-content: center; }
+.in-bag[aria-pressed='true'] { background: var(--lamp); color: #1b1408; }
 .camp { display: grid; gap: 12px; }
 .camp section { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--raise); }
 .camp header { display: flex; align-items: center; gap: 12px; } .camp header > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .camp header b { font-variant-numeric: tabular-nums; } .camp header small { color: var(--dim); font-size: 13.5px; }

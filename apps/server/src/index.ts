@@ -1245,6 +1245,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.camps.pitch(me, m)
       case 'camp':
         return this.camps.act(me, m)
+      case 'campMove':
+        return this.camps.move(me, m)
+      case 'pour':
+        return this.camps.pour(me, m)
       case 'tentAsk':
         return this.camps.ask(me, m.id)
       case 'tentLet':
@@ -1255,6 +1259,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.camps.put(me, m)
       case 'gearUp':
         return this.camps.pick(me, m.id)
+      case 'gearMove':
+        return this.camps.shift(me, m)
       case 'feed':
         return this.camps.feed(me, m.id, m.n)
       case 'twig':
@@ -1350,6 +1356,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'eat': {
         if (!isFood(m.item) || this.stockOf(me.uid, m.item) < 1) return
         this.addStock(me.uid, m.item, -1)
+        // Drunk up, the mug can be filled again
+        if (m.item === 'mugTea') this.addStock(me.uid, 'mug', 1)
         if (m.item !== 'riceBeer') return
         const now = Date.now()
         const n = me.beers && now - me.beers.at < BEER.rowMs ? me.beers.n + 1 : 1

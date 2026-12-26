@@ -1,4 +1,4 @@
-import { CAMP_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { BAG, CAMP, HIKE_BAG, CAMP_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
@@ -10,6 +10,7 @@ import { PetList } from './Fun.tsx'
 import { LEGEND_LOOKS, tryOn } from './Editor.tsx'
 import { Figure, Piece } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
+import { ThingIcon } from './Inventory.tsx'
 import { MapCards } from './WarLobby.tsx'
 import { Armory, StockShop } from './Arms.tsx'
 import { onHill, openStore, orderIn } from '../lib/jobs.ts'
@@ -103,7 +104,10 @@ export function Store({ first }: { first: StoreTab }) {
       : tab === 'weapons' ? <Armory />
       : tab === 'camping' ? (
         <>
-          <ul className="guns">{CAMP_ITEMS.map((i) => <StockShop key={i} item={i} />)}</ul>
+          <ul className="guns">
+            {CAMP_ITEMS.map((i) => <StockShop key={i} item={i} />)}
+            <li><span style={{ width: 74 }}><ThingIcon k={HIKE_BAG} size={74} /></span><div><b>{nameOf(HIKE_BAG)}</b><small>Wear it on your back. Your bag holds {BAG.hiking} things instead of {BAG.slots}, you carry {CAMP.carryHiking} sticks instead of {CAMP.carry}, and have up to {CAMP.gearHiking} chairs and {CAMP.gearHiking} lanterns standing.</small></div><Buy k={HIKE_BAG} /></li>
+          </ul>
           <p className="hint">Camp anywhere on the peak of Sakawrhmuituai Tlang, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
         </>
       ) : tab === 'fun' ? (

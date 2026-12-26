@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seat, sitBench } from '../lib/fun.ts'
 import { sky, skyNow } from '../lib/sky.ts'
-import { useStore } from '../lib/store.ts'
+import { get, useStore } from '../lib/store.ts'
 import { wild } from '../lib/wild.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
@@ -27,8 +27,9 @@ type V3 = [number, number, number]
 const { smoothstep, lerp } = THREE.MathUtils
 
 export function tlangOffers(offer: Offer, x: number, z: number) {
-  if (z < TLANG.z0 || seat.on) return
+  if (z < TLANG.z0) return
   campOffers(offer, x, z)
+  if (seat.on || get().moving) return
   BENCHES.forEach((b, i) => { if (b.tlang) offer(b.x, b.z, 1.9, `bench${i}`, b.one ? 'Climb up and sit' : 'Sit and watch the view', () => sitBench(i), hill(b.x, b.z) + 1.9 + (b.y ?? 0) * 0.5) })
 }
 

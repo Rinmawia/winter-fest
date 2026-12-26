@@ -1,4 +1,4 @@
-import { Anim, CAMP, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campSpot, fireOf, gearFits, hill, inTent, roastOf, roasted, isGear, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -22,7 +22,7 @@ export function gotCamp(camp: Camp) {
   const { camps } = get()
   const old = camps.find((c) => c.id === camp.id)
   set({ camps: old ? camps.map((c) => (c === old ? camp : c)) : [...camps, camp] })
-  if (!old && isMine(camp)) { blip('good'); toast('Your camp is up. Tap the tent for firewood, sleeping and packing up, or light a bonfire in front of it.') }
+  if (!old && isMine(camp)) { blip('good'); toast('Your camp is up. Tap the tent for firewood, sleeping, moving it and packing up, or light a bonfire in front of it.') }
   if (old && !burning(old, serverNow()) && burning(camp, serverNow()) && far(camp) < 20) blip('fuse')
 }
 export function campGone(id: number) {
@@ -47,8 +47,8 @@ export function useCampItem(item: CampItem) {
   if (item === 'lantern' && me.pos.z < TLANG.z0) return toast('Carry it around as you like. You can stand it on the ground up on Sakawrhmuituai Tlang.')
   if (me.pos.z < TLANG.z0) return toast(size ? 'Camping is up on Sakawrhmuituai Tlang. The gate is in the park, by the zip line.' : 'That is for camping up on Sakawrhmuituai Tlang.')
   if (size) {
-    if (myCamp()) return toast('Your tent is already up. Pack it up first to move it.')
-    const at = campSpot(size, me.pos.x, me.pos.z, me.ry, get().camps)
+    if (myCamp()) return toast('Your tent is already up. Tap it and choose Move the tent to put it somewhere else.')
+    const at = campSpot(size, me.pos.x, me.pos.z, me.ry, get().camps, get().gear)
     if (!at) return toast('No room for this tent here. Try an open spot on the peak.')
     set({ hold: null })
     return send({ t: 'pitch', ...at })
@@ -56,6 +56,10 @@ export function useCampItem(item: CampItem) {
   if (isGear(item)) return setDown(item)
   if (item === 'fireStarter') return light()
   const c = fireBy()
+  if (item === 'kettle' || item === 'teaLeaves' || item === 'mug' || item === 'paperCup') {
+    if (!c) return toast(item === 'kettle' || item === 'teaLeaves' ? 'Stand beside a burning bonfire to make tea.' : 'Stand beside a bonfire with a kettle of tea to fill it.')
+    return item === 'kettle' || item === 'teaLeaves' ? brew(c) : pour(c, item)
+  }
   if (!c || !burning(c, serverNow())) return toast(item === 'rawChicken' ? 'Stand beside a burning bonfire to roast it.' : 'Stand beside a burning bonfire to add wood, or stack it at your tent.')
   if (item === 'rawChicken') return send({ t: 'camp', id: c.id, do: 'cook' })
   send({ t: 'feed', id: c.id, n: 1 })
@@ -71,6 +75,61 @@ export function light() {
   send({ t: 'camp', id: c.id, do: 'light' })
 }
 
+/** Puts a kettle of tea on this fire, or fills the one you have there again. */
+export function brew(c: Camp) {
+  const { stock } = get()
+  if (!burning(c, serverNow())) return toast('Light the bonfire first.')
+  if (!c.kettle && !stock.kettle) return toast('You need a kettle. Order one in Taxi & food.')
+  if (!stock.teaLeaves && !c.kettle?.cups) return toast('You need tea leaves. Order some in Taxi & food.')
+  send({ t: 'camp', id: c.id, do: 'brew' })
+}
+/** Tea into what you say, or into your mug if you have one, or else a disposable cup. */
+export function pour(c: Camp, into?: 'mug' | 'paperCup') {
+  const { stock } = get()
+  if (!c.kettle?.cups) return toast(c.kettle ? 'The kettle is empty.' : 'There is no kettle at this fire.')
+  if (!teaReady(c, serverNow())) return toast('The water is not boiling yet.')
+  send({ t: 'pour', id: c.id, into: into ?? (stock.mug ? 'mug' : 'paperCup') })
+  blip('pop')
+}
+
+// ---- Putting your tent, a chair or a lantern somewhere else ----
+
+export const movingIt = () => {
+  const { moving, camps, gear } = get()
+  return moving ? (moving.kind === 'tent' ? camps : gear).find((x) => x.id === moving.id) : undefined
+}
+export function startMove(kind: 'tent' | GearKind, id: number) {
+  if (held()) return toast('Let go of each other first.')
+  if (seat.on) leaveSeat(true)
+  set({ moving: { kind, id, turn: 0 }, modal: null, phone: null, hold: null })
+  blip('tap')
+}
+/** Where it would go: right before you, a tent with its door and fire towards you. */
+export function moveSpot(): { x: number; z: number; ry: number; ok: boolean } | null {
+  const { moving, camps, gear } = get()
+  const it = movingIt()
+  if (!moving || !it) return null
+  const tent = 'size' in it ? it : null
+  const far = tent ? TENTS[tent.size].l + 2.9 : 1.1
+  const at = { x: me.pos.x + Math.sin(me.ry) * far, z: me.pos.z + Math.cos(me.ry) * far, ry: me.ry + (tent ? Math.PI : 0) + (moving.turn * Math.PI) / 4 }
+  const ok = tent ? campFits({ size: tent.size, ...at }, camps.filter((c) => c !== tent), gear) : gearFits((it as Gear).kind, at.x, at.z, camps, gear.filter((g) => g !== it))
+  return { ...at, ok }
+}
+export function turnMove() {
+  const { moving } = get()
+  if (moving) { set({ moving: { ...moving, turn: (moving.turn + 1) % 8 } }); blip('tap') }
+}
+export function placeMove() {
+  const { moving } = get()
+  const at = moveSpot()
+  if (!moving || !at) return
+  const { ok, ...to } = at
+  if (!ok) return toast(moving.kind === 'tent' ? 'No room for the tent here. Try an open spot on the peak, off the trail.' : 'No room for it here. Step off the trail, onto the grass.')
+  if (moving.kind === 'tent') send({ t: 'campMove', ...to })
+  else send({ t: 'gearMove', id: moving.id, ...to })
+  set({ moving: null })
+  blip('good')
+}
 /** Puts a chair or a lantern on the ground before you, a chair facing the way you look. */
 function setDown(kind: GearKind) {
   const { camps, gear } = get()
@@ -93,7 +152,8 @@ export function sitChair(g: Gear) {
     kind: 'bench', walkOff: true, exit: { x: g.x + Math.sin(g.ry) * 0.75, z: g.z + Math.cos(g.ry) * 0.75 },
     at: () => {
       // Folded up under you
-      if (!get().gear.some((x) => x.id === g.id)) return null
+      const now = get().gear.find((x) => x.id === g.id)
+      if (!now || now.x !== g.x || now.z !== g.z) return null
       // Two who sat down at the same moment: one of them gets up
       const other = sitterOn(g)
       if (!other || other > get().myId) clash = 0
@@ -204,13 +264,15 @@ export function roundCamps(p: { x: number; z: number }) {
 
 let at = 0
 /** What has been said already: by camp, for its fire and its chicken as they were then. */
-const told = { low: '', out: '', done: '', burnt: '', check: '' }
+const told = { low: '', out: '', done: '', burnt: '', check: '', tea: '' }
 /** Now and then: tells you when your fire burns low, and when your chicken is done. */
 export function stepCamps() {
   const real = performance.now()
   if (real - at < 500) return
   at = real
   const now = serverNow()
+  // Off the hill, or it is gone meanwhile
+  if (get().moving && (me.pos.z < TLANG.z0 || !movingIt() || seat.on)) set({ moving: null })
   const say = (what: keyof typeof told, key: string, text: string) => { if (told[what] !== key) { told[what] = key; blip('ping'); toast(text) } }
   for (const c of get().camps) {
     const fire = `${c.id}:${c.ends}`
@@ -221,6 +283,7 @@ export function stepCamps() {
       // Not for one that was out long before, or that you put out yourself with its menu open
       if (left <= 0 && left > -5000 && get().modal?.k !== 'bonfire') say('out', fire, 'Your bonfire went out.')
     }
+    if (c.kettle?.by === myTag() && teaReady(c, now) && far(c) < 60) say('tea', `${c.id}:${c.kettle.at}`, 'Your tea is ready. Fill your mug at the bonfire.')
     if (c.chicken?.by !== myTag()) continue
     const bird = `${c.id}:${c.chicken.at}`
     const how = roastOf(roasted(c, now))

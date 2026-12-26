@@ -1,4 +1,4 @@
-import { CAFE_ITEMS, CAMP_ITEMS, type Dish, FIREWORK, FREE_ITEMS, ITEM_PRICE, type ItemId, JOBS, LEGENDS_BY_PRICE, PAID_EMOTES, PETS, PET_IDS, type PaidEmote, type PetKind, STORE_STOCK, attachmentOf, dishesCost, emoteKey, fareFor, goodPrice, isItem, isOnce, isStock, isWeapon, legendKey, metresOn, nameOf, petKey, petOf, pickupOf, pieceOf, wayTo } from '@winter-fest/shared'
+import { HIKE_BAG, CAFE_ITEMS, CAMP_ITEMS, type Dish, FIREWORK, FREE_ITEMS, ITEM_PRICE, type ItemId, JOBS, LEGENDS_BY_PRICE, PAID_EMOTES, PETS, PET_IDS, type PaidEmote, type PetKind, STORE_STOCK, attachmentOf, dishesCost, emoteKey, fareFor, goodPrice, isItem, isOnce, isStock, isWeapon, legendKey, metresOn, nameOf, petKey, petOf, pickupOf, pieceOf, wayTo } from '@winter-fest/shared'
 import { useMemo, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { send } from '../lib/net.ts'
@@ -10,7 +10,7 @@ import { GEAR, GROUPS, PAID } from './Shops.tsx'
 
 /** The Store's shelves, what one needs up on the hill first. */
 const AISLES: { id: StoreTab; name: string; goods: readonly string[] }[] = [
-  { id: 'camping', name: 'Camping', goods: CAMP_ITEMS },
+  { id: 'camping', name: 'Camping', goods: [...CAMP_ITEMS, HIKE_BAG] },
   { id: 'fun', name: 'Rides & fun', goods: [...STORE_STOCK.filter((i) => !(CAMP_ITEMS as readonly string[]).includes(i)), ...GEAR] },
   { id: 'free', name: 'Free', goods: FREE_ITEMS },
   { id: 'clothes', name: 'Clothes', goods: GROUPS.flatMap((g) => PAID.filter((p) => g.slots.includes(p.slot)).map((p) => p.key)) },

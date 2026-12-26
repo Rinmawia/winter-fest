@@ -132,7 +132,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 23
+export const PROTOCOL = 24
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -178,7 +178,11 @@ export type ClientMsg =
   | { t: 'floorGive'; to: string; coins: number }
   /** Camping on the hill, see camp.ts: set the tent up where one stands and looks, or take it down again. */
   | { t: 'pitch'; size: Sleepers; x: number; z: number; ry: number }
-  | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' | 'shut' | 'open' }
+  | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' | 'shut' | 'open' | 'brew' | 'kettleOff' }
+  /** Your tent somewhere else, with its fire, firewood and all that is cooking. */
+  | { t: 'campMove'; x: number; z: number; ry: number }
+  /** Tea out of the kettle at a fire, into your mug or a disposable cup. */
+  | { t: 'pour'; id: number; into: 'mug' | 'paperCup' }
   /** Ask to come into somebody's tent, the owner's answer to that, and the owner taking a yes back. */
   | { t: 'tentAsk'; id: number }
   | { t: 'tentLet'; from: string; ok: boolean }
@@ -186,6 +190,7 @@ export type ClientMsg =
   /** Set a camping chair or a lantern down on the hill, and take it back. */
   | { t: 'gear'; kind: GearKind; x: number; z: number; ry: number }
   | { t: 'gearUp'; id: number }
+  | { t: 'gearMove'; id: number; x: number; z: number; ry: number }
   /** Feed so many sticks to a fire. */
   | { t: 'feed'; id: number; n: number }
   /** Pick up the twigs at this place in STICKS. */

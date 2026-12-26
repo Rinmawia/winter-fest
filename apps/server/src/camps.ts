@@ -1,4 +1,4 @@
-import { Anim, CAMP, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -8,9 +8,10 @@ interface Host {
   all(m: ServerMsg): void
   stockOf(uid: string, item: StockItem): number
   addStock(uid: string, item: StockItem, d: number): void
+  owned(uid: string): string[]
 }
 interface Stood extends Gear { uid: string }
-interface Kept extends Camp { uid: string; /** Whose chicken it is. */ cook: string; /** The wallets of those in `guests`, in the same order. */ let: string[]; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
+interface Kept extends Camp { uid: string; /** Whose chicken it is, and whose kettle. */ cook: string; brewer: string; /** The wallets of those in `guests`, in the same order. */ let: string[]; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
 
 /** Camping on Sakawrhmuituai Tlang: the tents, their bonfires and firewood, and the twigs lying around. */
 export class Camps {
@@ -39,7 +40,7 @@ export class Camps {
   start() {
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camps`) {
       const c = JSON.parse(data) as Kept
-      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, shut: c.shut ?? false, guests: c.guests ?? [], let: c.let ?? [] })
+      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, shut: c.shut ?? false, kettle: c.kettle ?? null, brewer: c.brewer ?? '', guests: c.guests ?? [], let: c.let ?? [] })
       this.next = Math.max(this.next, c.id)
     }
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camp_gear`) {
@@ -51,7 +52,7 @@ export class Camps {
     // Camps from before there were checks
     for (const uid of this.owners()) if (!this.checked.has(uid)) this.check(uid)
   }
-  private seen = ({ uid, cook: _c, let: _l, asleep: _a, ...c }: Kept): Camp => ({ ...c, seen: this.checked.get(uid) ?? 0 })
+  private seen = ({ uid, cook: _c, brewer: _b, let: _l, asleep: _a, ...c }: Kept): Camp => ({ ...c, seen: this.checked.get(uid) ?? 0 })
   gear = (): Gear[] => [...this.stood.values()].map(({ uid: _u, ...g }) => g)
   private owners = () => new Set([...this.camps.keys(), ...[...this.stood.values()].map((g) => g.uid)])
   private check(uid: string) {
@@ -98,14 +99,17 @@ export class Camps {
     }
     this.h.all({ t: 'gearGone', ids: list.map((g) => g.id) })
   }
+  /** How much firewood somebody still has room for. */
+  private room = (uid: string) => Math.max(0, carryOf(this.h.owned(uid)) - this.h.stockOf(uid, 'sticks'))
   /** The tent, the firewood and whatever hangs over the fire go back to whom they belong to. */
   private clear(c: Kept) {
     this.camps.delete(c.uid)
     this.h.sql`DELETE FROM camps WHERE uid = ${c.uid}`
     this.h.addStock(c.uid, TENTS[c.size].item, 1)
-    const more = Math.min(c.wood, CAMP.carry - this.h.stockOf(c.uid, 'sticks'))
+    const more = Math.min(c.wood, this.room(c.uid))
     if (more > 0) this.h.addStock(c.uid, 'sticks', more)
     this.unhang(c)
+    this.kettleOff(c)
     this.h.all({ t: 'campGone', id: c.id })
   }
   /** Takes the chicken off the fire. Burnt ones are thrown away. */
@@ -118,26 +122,54 @@ export class Camps {
     return how
   }
 
+  /** The kettle goes back to whom it belongs to, and so do leaves that never boiled. */
+  private kettleOff(c: Kept) {
+    if (!c.kettle) return
+    this.h.addStock(c.brewer, 'kettle', 1)
+    if (c.kettle.cups && !teaReady(c, Date.now())) this.h.addStock(c.brewer, 'teaLeaves', 1)
+    c.kettle = null
+    c.brewer = ''
+  }
+
   pitch(me: Who, m: Extract<ClientMsg, { t: 'pitch' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
-    if (![m.x, m.z, m.ry].every((n) => typeof n === 'number' && Number.isFinite(n)) || Math.hypot(m.x - me.p[0], m.z - me.p[2]) > 9 || !SLEEPERS.includes(m.size)) return
+    const to = this.place(me, m, 9)
+    if (!to || !SLEEPERS.includes(m.size)) return
     const { item } = TENTS[m.size]
     if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
-    if (this.camps.has(me.uid)) return no('Your tent is already up. Pack it up first to move it.')
+    if (this.camps.has(me.uid)) return no('Your tent is already up. Choose Move the tent at it to put it somewhere else.')
     if (this.camps.size >= CAMP.most) {
       const since = (c: Kept) => this.checked.get(c.uid) ?? 0
       const old = [...this.camps.values()].sort((a, b) => since(a) - since(b))[0]
       if (Date.now() - since(old) > CAMP.roomMs) this.lapse(old.uid)
     }
     if (this.camps.size >= CAMP.most) return no('The hill is full of tents right now. Try again a little later.')
-    const r = (n: number) => Math.round(n * 100) / 100
-    const at = { size: m.size, x: r(m.x), z: r(m.z), ry: r(m.ry) }
-    if (!campFits(at, this.list())) return no('No room for a tent there. Try a few steps further.')
+    const at = { size: m.size, ...to }
+    if (!campFits(at, this.list(), this.gear())) return no('No room for a tent there. Try a few steps further.')
     this.h.addStock(me.uid, item, -1)
-    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', asleep: {}, shut: false, guests: [], let: [], seen: 0 }
+    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', kettle: null, brewer: '', asleep: {}, shut: false, guests: [], let: [], seen: 0 }
     this.camps.set(me.uid, c)
     this.check(me.uid)
     this.changed(c)
+  }
+
+  /** The owner's tent to another place, and the fire with everything at it comes along (Rin, 2026-12-26). */
+  move(me: Who, m: Extract<ClientMsg, { t: 'campMove' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const c = this.camps.get(me.uid)
+    const at = c && this.place(me, m, 9)
+    if (!c || !at) return
+    if ([...this.h.players.values()].some((p) => this.bedBy(p)?.c === c)) return no('Somebody is lying in your tent. Wait until they are up.')
+    if (!campFits({ size: c.size, ...at }, this.list().filter((x) => x.id !== c.id), this.gear())) return no('No room for the tent there. Try a few steps further.')
+    Object.assign(c, at)
+    this.check(me.uid)
+    this.changed(c)
+  }
+  /** A place somebody sent, in whole centimetres, or undefined when it is none or out of their reach. */
+  private place(me: Who, m: { x: number; z: number; ry: number }, reach: number) {
+    if (![m.x, m.z, m.ry].every((n) => typeof n === 'number' && Number.isFinite(n)) || Math.hypot(m.x - me.p[0], m.z - me.p[2]) > reach) return
+    const r = (n: number) => Math.round(n * 100) / 100
+    return { x: r(m.x), z: r(m.z), ry: r(m.ry) }
   }
 
   private find(me: Who, id: unknown, where: (c: Kept) => { x: number; z: number }[]): Kept | undefined {
@@ -150,8 +182,8 @@ export class Camps {
     if (!c) return
     const now = Date.now()
     const mine = c.uid === me.uid
-    // Whoever hung a chicken up takes it off again. All else is up to whose camp it is
-    if (!mine && m.do !== 'cook' && m.do !== 'serve') return no(`This is ${c.name}'s camp.`)
+    // Whoever hung a chicken or a kettle up takes it off again. All else is up to whose camp it is
+    if (!mine && !['cook', 'serve', 'brew', 'kettleOff'].includes(m.do)) return no(`This is ${c.name}'s camp.`)
     switch (m.do) {
       case 'pack':
         this.strike(c.uid)
@@ -165,8 +197,9 @@ export class Camps {
         if (burning(c, now)) return
         if (this.h.stockOf(me.uid, 'fireStarter') < 1) return no('You need a bonfire starter. Order one in Taxi & food.')
         this.h.addStock(me.uid, 'fireStarter', -1)
-        // A half done chicken roasts on from where it was
+        // A half done chicken roasts on from where it was, and the kettle is still warm
         if (c.chicken) c.chicken = { ...c.chicken, had: roasted(c, now), at: now }
+        if (c.kettle) c.kettle = { ...c.kettle, had: boiled(c, now), at: now }
         c.ends = now + CAMP.startMs
         return this.changed(c)
       }
@@ -182,7 +215,7 @@ export class Camps {
         return this.changed(c)
       }
       case 'unstack': {
-        const n = Math.min(c.wood, CAMP.carry - this.h.stockOf(me.uid, 'sticks'))
+        const n = Math.min(c.wood, this.room(me.uid))
         if (n < 1) return
         c.wood -= n
         this.h.addStock(me.uid, 'sticks', n)
@@ -196,6 +229,26 @@ export class Camps {
         c.chicken = { by: me.tag, had: 0, at: now }
         c.cook = me.uid
         return this.changed(c)
+      case 'brew': {
+        if (!burning(c, now)) return no('Light the bonfire first.')
+        if (c.kettle && c.brewer !== me.uid) return no('There is a kettle at this fire already.')
+        if (c.kettle?.cups) return no('There is still tea in the kettle.')
+        if (!c.kettle && this.h.stockOf(me.uid, 'kettle') < 1) return no('You need a kettle. Order one in Taxi & food.')
+        if (this.h.stockOf(me.uid, 'teaLeaves') < 1) return no('You need tea leaves. Order some in Taxi & food.')
+        if (!c.kettle) this.h.addStock(me.uid, 'kettle', -1)
+        this.h.addStock(me.uid, 'teaLeaves', -1)
+        c.kettle = { by: me.tag, had: 0, at: now, cups: CAMP.cups }
+        c.brewer = me.uid
+        return this.changed(c)
+      }
+      case 'kettleOff': {
+        if (!c.kettle) return
+        if (c.brewer !== me.uid && !mine) return no('That kettle is somebody else\'s.')
+        const yours = c.brewer === me.uid
+        this.kettleOff(c)
+        this.changed(c)
+        return no(yours ? 'The kettle is back in your bag.' : 'The kettle went back to whom it belongs to.')
+      }
       case 'serve': {
         if (!c.chicken) return
         if (c.cook !== me.uid && !(mine && roastOf(roasted(c, now)) === 'burnt')) return no('That chicken is somebody else\'s.')
@@ -204,6 +257,19 @@ export class Camps {
         return no(how === 'done' ? 'Golden and smoky! Your roast chicken is in your bag. Eat it, or hand it to a friend.' : how === 'burnt' ? 'Burnt to a crisp. Take the next one off a little sooner.' : 'Still raw. It is back in your bag.')
       }
     }
+  }
+  /** Tea is for everybody at the fire who has something to drink it from. */
+  pour(me: Who, m: Extract<ClientMsg, { t: 'pour' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const c = this.find(me, m.id, (x) => [fireOf(x)])
+    if (!c?.kettle || (m.into !== 'mug' && m.into !== 'paperCup')) return
+    if (!c.kettle.cups) return no('The kettle is empty.')
+    if (!teaReady(c, Date.now())) return no('The water is not boiling yet.')
+    if (this.h.stockOf(me.uid, m.into) < 1) return no('You need a mug or a disposable cup. Order one in Taxi & food.')
+    c.kettle = { ...c.kettle, cups: c.kettle.cups - 1 }
+    this.h.addStock(me.uid, m.into, -1)
+    this.h.addStock(me.uid, m.into === 'mug' ? 'mugTea' : 'cupTea', 1)
+    this.changed(c)
   }
   // ---- Coming in: only with the owner's yes ----
 
@@ -250,21 +316,35 @@ export class Camps {
 
   put(me: Who, m: Extract<ClientMsg, { t: 'gear' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
-    if (!isGear(m.kind) || ![m.x, m.z, m.ry].every((n) => typeof n === 'number' && Number.isFinite(n)) || Math.hypot(m.x - me.p[0], m.z - me.p[2]) > 4) return
+    const at = this.place(me, m, 4)
+    if (!at || !isGear(m.kind)) return
     const kind: GearKind = m.kind
     if (this.h.stockOf(me.uid, kind) < 1) return this.h.sendTo(me.id, { t: 'stock', item: kind, n: 0 })
-    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= CAMP.gearEach) return no(`You can have ${CAMP.gearEach} ${kind === 'lantern' ? 'lanterns' : 'chairs'} standing at most. Pick one up first.`)
+    const most = gearOf(this.h.owned(me.uid))
+    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${kind === 'lantern' ? 'lanterns' : 'chairs'} standing at most. Pick one up first.`)
     if (this.stood.size >= CAMP.gearMost) return no('The hill is full of chairs and lanterns right now. Try again a little later.')
-    const r = (n: number) => Math.round(n * 100) / 100
-    const at = { x: r(m.x), z: r(m.z), ry: r(m.ry) }
     if (!gearFits(kind, at.x, at.z, this.list(), this.gear())) return no('No room for it there. Try a step further.')
     this.h.addStock(me.uid, kind, -1)
     const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at }
+    this.stand(g)
+  }
+  private stand(g: Stood) {
     this.stood.set(g.id, g)
-    this.h.sql`INSERT INTO camp_gear (id, data) VALUES (${g.id}, ${JSON.stringify(g)})`
-    this.check(me.uid)
+    this.h.sql`INSERT INTO camp_gear (id, data) VALUES (${g.id}, ${JSON.stringify(g)}) ON CONFLICT (id) DO UPDATE SET data = excluded.data`
+    this.check(g.uid)
     const { uid: _u, ...seen } = g
     this.h.all({ t: 'gear', gear: seen })
+  }
+  /** One of your own chairs or lanterns to another place. */
+  shift(me: Who, m: Extract<ClientMsg, { t: 'gearMove' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const g = this.stood.get(m.id)
+    const at = this.place(me, m, 4)
+    if (!g || !at) return
+    if (g.uid !== me.uid) return no(`That is ${g.name}'s.`)
+    if (g.kind === 'campChair' && [...this.h.players.values()].some((p) => p.id !== me.id && p.p[4] === Anim.sit && Math.hypot(p.p[0] - g.x, p.p[2] - g.z) < 0.4)) return no('Somebody is sitting on it.')
+    if (!gearFits(g.kind, at.x, at.z, this.list(), this.gear().filter((x) => x.id !== g.id))) return no('No room for it there. Try a step further.')
+    this.stand({ ...g, ...at })
   }
   pick(me: Who, id: unknown) {
     const g = typeof id === 'number' ? this.stood.get(id) : undefined
@@ -294,9 +374,10 @@ export class Camps {
     const s = typeof i === 'number' ? STICKS[i] : undefined
     if (!s || this.taken.has(i as number) || Math.hypot(s.x - me.p[0], s.z - me.p[2]) > 4) return
     const has = this.h.stockOf(me.uid, 'sticks')
-    if (has >= CAMP.carry) return this.h.sendTo(me.id, { t: 'notice', text: `You can carry ${CAMP.carry} sticks at most. Stack them beside your tent.` })
+    const most = carryOf(this.h.owned(me.uid))
+    if (has >= most) return this.h.sendTo(me.id, { t: 'notice', text: `You can carry ${most} sticks at most. Stack them beside your tent${most === CAMP.carry ? ', or get a hiking bag' : ''}.` })
     this.taken.set(i as number, Date.now() + CAMP.regrowMs)
-    this.h.addStock(me.uid, 'sticks', Math.min(s.n, CAMP.carry - has))
+    this.h.addStock(me.uid, 'sticks', Math.min(s.n, most - has))
     this.h.all({ t: 'twig', i: i as number, up: false })
   }
 

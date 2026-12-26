@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { aiming, armWith, equip, gunNow, inMatch, nextGun, reload, scoped, toggleArms, toggleLight, toggleScope, useHeld } from './actions.ts'
-import { SPELL_IDS, isWeapon } from '@winter-fest/shared'
+import { SPELL_IDS } from '@winter-fest/shared'
+import { carried } from './bag.ts'
+import { turnMove } from './camp.ts'
 import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } from './magic.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone } from './drone.ts'
@@ -110,6 +112,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
           if (EXIT_RIDES.includes(seat.on.kind)) return performance.now() - exitAsk.at < EXIT_ASK_MS ? emergencyExit() : askExit()
           return void leaveSeat(true)
         }
+        if (!s.modal && !s.phone && !s.bag && s.moving) return set({ moving: null })
         return set({ modal: null, phone: null, bag: false })
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
@@ -160,13 +163,13 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (e.code === 'KeyJ' && myPower(s)) usePower()
       else if (e.code === 'Escape' && s.wand) set({ wand: null })
       else if (s.spells && isMagician(s) && /^Digit[1-6]$/.test(e.code)) chooseSpell(SPELL_IDS[Number(e.code[5]) - 1])
-      else if (e.code === 'KeyR') reload()
+      else if (e.code === 'KeyR') { if (s.moving) turnMove(); else reload() }
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
       // In arm mode (always, in a match) 1 and 2 are the primary and the melee weapon; otherwise they are the bag's first nine
       else if ((s.armed || inMatch(s)) && (e.code === 'Digit1' || e.code === 'Digit2')) armWith(e.code === 'Digit1' ? 'primary' : 'secondary')
       else if (/^Digit[1-9]$/.test(e.code) && !s.armed && !inMatch(s)) {
-        const item = s.items.filter((i) => !isWeapon(i))[Number(e.code[5]) - 1]
+        const item = carried(s)[Number(e.code[5]) - 1]
         if (item) equip(item)
       }
     }

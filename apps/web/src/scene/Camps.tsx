@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, type GearKind, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { askIn, freeBeds, inside, isMine, light, mayEnter, sitChair, sitterOn, sleepIn } from '../lib/camp.ts'
+import { askIn, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, sitChair, sitterOn, sleepIn } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
@@ -24,6 +24,17 @@ const { smoothstep } = THREE.MathUtils
 
 export function campOffers(offer: Offer, x: number, z: number) {
   const s = get()
+  if (s.moving) {
+    const at = moveSpot()
+    if (at) offer(at.x, at.z, 9, `move${at.ok}`, at.ok ? 'Put it here' : 'No room here', placeMove, hill(at.x, at.z) + (s.moving.kind === 'tent' ? 2.6 : 1.4))
+    return
+  }
+  if (seat.on) {
+    // Offered from a little behind, so that a fire or a friend in front of you goes first
+    const g = s.gear.find((k) => k.kind === 'campChair' && isMine(k) && Math.hypot(k.x - x, k.z - z) < 0.3)
+    if (g) offer(g.x - Math.sin(g.ry) * 2.2, g.z - Math.cos(g.ry) * 2.2, 2.5, `gear${g.id}move`, 'Move or fold up your chair', () => startMove(g.kind, g.id), hill(g.x, g.z) + 2.1)
+    return
+  }
   const now = serverNow()
   for (const c of s.camps) {
     if (Math.hypot(c.x - x, c.z - z) > 8) continue
@@ -46,13 +57,12 @@ export function campOffers(offer: Offer, x: number, z: number) {
     if (Math.hypot(g.x - x, g.z - z) > 4) continue
     const mine = isMine(g)
     const y = hill(g.x, g.z)
-    if (g.kind === 'lantern') { if (mine) offer(g.x, g.z, 1.2, `gear${g.id}`, 'Pick up your lantern', () => send({ t: 'gearUp', id: g.id }), y + 0.95) }
-    else if (seat.on) {
-      // Offered from a little behind, so that a fire or a friend in front of you goes first
-      if (mine && Math.hypot(g.x - x, g.z - z) < 0.3) offer(g.x - Math.sin(g.ry) * 2.2, g.z - Math.cos(g.ry) * 2.2, 2.5, `gear${g.id}fold`, 'Fold up your chair', () => send({ t: 'gearUp', id: g.id }), y + 2.1)
-    } else if (!sitterOn(g)) offer(g.x, g.z, 1.5, `gear${g.id}`, mine ? 'Sit on your camping chair' : `Sit on ${g.name}'s camping chair`, () => sitChair(g), y + 1.35)
+    if (g.kind === 'lantern') { if (mine) offer(g.x, g.z, 1.2, `gear${g.id}`, 'Move or pick up your lantern', () => startMove(g.kind, g.id), y + 0.95) }
+    // From behind, your own chair is there to be moved, and from the front to be sat on
+    else if (mine && (x - g.x) * Math.sin(g.ry) + (z - g.z) * Math.cos(g.ry) < -0.15) offer(g.x, g.z, 1.5, `gear${g.id}move`, 'Move or fold up your chair', () => startMove(g.kind, g.id), y + 1.35)
+    else if (!sitterOn(g)) offer(g.x, g.z, 1.5, `gear${g.id}`, mine ? 'Sit on your camping chair' : `Sit on ${g.name}'s camping chair`, () => sitChair(g), y + 1.35)
   }
-  if (s.stock.sticks < CAMP.carry) STICKS.forEach((t, i) => {
+  if (s.stock.sticks < carryOf(s.owned)) STICKS.forEach((t, i) => {
     if (Math.abs(t.z - z) < 2 && !s.bare.includes(i)) offer(t.x, t.z, 1.7, `twig${i}`, t.n > 1 ? 'Pick up branches' : 'Pick up twigs', () => send({ t: 'twig', i }), hill(t.x, t.z) + 0.9)
   })
 }
@@ -177,6 +187,17 @@ const hearth = (on: boolean) => once(`hearth${on}`, (kit) => {
     for (const q of [-1, 1]) kit.bar([k * 0.8, 0.96, 0], [k * 0.8, 1.13, q * 0.09], 0.036, '#6b4a30', 0, true)
   }
 })
+/** The kettle on two flat stones at the edge of the fire. */
+const kettleShape = () => once('kettle', (kit) => {
+  const [c, dark, metal] = ['#2f7f86', '#2f3a46', '#9aa6b2']
+  for (const k of [-1, 1]) kit.put('lump', [0.2, 0.2, 0.3], [k * 0.1, 0.08, 0], '#5b5f68', 0, { ry: k })
+  kit.put('cyl', [0.3, 0.16, 0.3], [0, 0.26, 0], c)
+  kit.put('ball', [0.3, 0.17, 0.3], [0, 0.34, 0], c)
+  kit.put('dot', [0.06, 0.06, 0.06], [0, 0.44, 0], dark)
+  kit.bar([0.12, 0.27, 0], [0.26, 0.4, 0], 0.045, c, 0, true)
+  for (const k of [-1, 1]) kit.bar([k * 0.13, 0.34, 0], [k * 0.1, 0.53, 0], 0.016, metal, 0, true)
+  kit.bar([-0.1, 0.53, 0], [0.1, 0.53, 0], 0.035, dark, 0, true)
+})
 /** How the skin changes over the fire: from raw through golden to black. */
 const SKIN = ['#f0b9a4', '#eab183', '#dd9a55', '#c9822e', '#b96f22', '#6d3d1c', '#2b211d']
 /** A whole chicken on its spit, legs tied together. */
@@ -260,6 +281,17 @@ const sparkMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(1., .72, .32, k * step(length(gl_PointCoord - .5), .5)); }',
 })
+/** Soft puffs from the spout while the tea is hot. */
+const steamMat = new THREE.ShaderMaterial({
+  uniforms: { t: time }, transparent: true, depthWrite: false,
+  vertexShader: `uniform float t; attribute float i; varying float k;
+    void main() {
+      float u = fract(t * .28 + i / ${SPARKS}.); k = u;
+      vec4 p = modelViewMatrix * vec4(.27 + sin(i * 2.4 + t) * .05 * u + .12 * u, .42 + u * .75, cos(i * 1.9 + t) * .06 * u, 1.);
+      gl_Position = projectionMatrix * p; gl_PointSize = clamp((60. + 160. * u) / -p.z, 1., 60.);
+    }`,
+  fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(vec3(.93), .3 * (1. - k) * smoothstep(0., .12, k) * smoothstep(.5, .1, length(gl_PointCoord - .5))); }',
+})
 const poolMat = new THREE.MeshBasicMaterial({ map: glowDot, color: '#ff8a3a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
 const lampPool = poolMat.clone()
 lampPool.color.set('#ff9a45')
@@ -282,6 +314,7 @@ function OneCamp({ c }: { c: Camp }) {
   const stones = useRef<THREE.Mesh>(null)
   const pool = useRef<THREE.Mesh>(null)
   const roast = useRef<THREE.Mesh>(null)
+  const steam = useRef<THREE.Points>(null)
   const name = useRef<THREE.Group>(null!)
   const f = fireOf(c)
   const p = pileOf(c)
@@ -302,6 +335,7 @@ function OneCamp({ c }: { c: Camp }) {
     if (fire.current) { fire.current.visible = k > 0; fire.current.scale.set(0.6 + 0.4 * k, 0.45 + 0.65 * k, 0.6 + 0.4 * k) }
     if (stones.current) stones.current.geometry = hearth(k > 0)
     if (pool.current) { pool.current.visible = k > 0 && sky.dark > 0.05; const s = (2.6 + 2 * k) * (1 + 0.03 * Math.sin(time.value * 9)); pool.current.scale.set(s, 1, s) }
+    if (steam.current) steam.current.visible = k > 0 && teaReady(c, now)
     if (roast.current && c.chicken) {
       roast.current.geometry = bird(birdStep(roasted(c, now)))
       if (k > 0) roast.current.rotation.x = time.value * 0.9
@@ -321,6 +355,7 @@ function OneCamp({ c }: { c: Camp }) {
           <points geometry={sparkShape} material={sparkMat} renderOrder={3} />
         </group>
         <mesh ref={pool} geometry={poolShape} material={poolMat} position-y={0.12} visible={false} renderOrder={1} />
+        {c.kettle && <group position={[0.08, 0, 0.56]}><mesh geometry={kettleShape()} material={bakedMat} castShadow /><points ref={steam} geometry={sparkShape} material={steamMat} renderOrder={3} visible={false} /></group>}
         {c.chicken && <mesh ref={roast} geometry={bird(0)} material={bakedMat} position-y={1.06} castShadow />}
       </group>}
     </group>
@@ -370,7 +405,7 @@ function Stood() {
   const o = useMemo(() => new THREE.Object3D(), [])
   useLook((eye) => {
     const near = eye.z < TLANG.z0 - 20 ? [] : gear.filter((g) => Math.hypot(g.x - eye.x, g.z - eye.z) < 60)
-    const key = near.map((g) => g.id).join()
+    const key = near.map((g) => `${g.id}:${g.x}:${g.z}:${g.ry}`).join()
     if (key === seen.current) return
     seen.current = key
     for (const kind of ['campChair', 'lantern'] satisfies GearKind[]) {
@@ -442,6 +477,28 @@ function Twigs() {
   return <primitive object={mesh} />
 }
 
+const ghostMats = ['#e5533b', '#5ff0b0'].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false, fog: false }))
+/** What you are putting somewhere else, where it would stand now: green where there is room, red where not. */
+function Ghost() {
+  const root = useRef<THREE.Group>(null!)
+  const what = useRef<THREE.Mesh>(null!)
+  const fire = useRef<THREE.Mesh>(null!)
+  useFrame(() => {
+    const it = movingIt()
+    const at = it && moveSpot()
+    root.current.visible = !!at
+    if (!it || !at) return
+    const tent = 'size' in it
+    what.current.geometry = tent ? tentShape(it.id % TINTS.length, it.size, it.shut) : it.kind === 'lantern' ? lanternShape() : chairShape()
+    what.current.position.set(at.x, hill(at.x, at.z), at.z)
+    what.current.rotation.y = at.ry
+    fire.current.visible = tent
+    if (tent) { const f = fireOf({ size: it.size, ...at }); fire.current.position.set(f.x, hill(f.x, f.z), f.z) }
+    what.current.material = fire.current.material = ghostMats[+at.ok]
+  })
+  return <group ref={root} visible={false}><mesh ref={what} geometry={lanternShape()} renderOrder={4} frustumCulled={false} /><mesh ref={fire} geometry={hearth(false)} renderOrder={4} frustumCulled={false} /></group>
+}
+
 export function Camps() {
   const camps = useStore((s) => s.camps)
   useFrame(({ clock }) => {
@@ -449,5 +506,5 @@ export function Camps() {
     poolMat.opacity = 0.26 * sky.dark
     lampPool.opacity = 0.2 * sky.dark
   })
-  return <><Twigs /><Stood />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
+  return <><Twigs /><Stood /><Ghost />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
 }

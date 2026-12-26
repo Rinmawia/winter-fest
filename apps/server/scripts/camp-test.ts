@@ -1,7 +1,7 @@
-/** Camping on Sakawrhmuituai Tlang from the server's side. Needs `npm run dev` running on a fresh state. SLOW=1 also waits for the chicken (3 min). */
+/** Camping on Sakawrhmuituai Tlang from the server's side. Needs `npm run dev` running on a fresh state, with ADMIN_TOKEN=dev. SLOW=1 also waits for the chicken and the tea (4 min). */
 import assert from 'node:assert/strict'
-import { Anim, CAMP, type Camp, type Pos, STICKS, STOCK, TLANG_PEAK, bedOf, campSpot, fireOf, gearFits, hill, type StockItem } from '@winter-fest/shared'
-import { TestPlayer } from './client.ts'
+import { Anim, CAMP, campFits, HIKE_BAG, type Camp, type Pos, STICKS, STOCK, TLANG_PEAK, bedOf, campSpot, fireOf, gearFits, hill, type StockItem } from '@winter-fest/shared'
+import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 let n = 0
@@ -181,6 +181,67 @@ const again = new TestPlayer('Camper', at(fire.x + 0.9, fire.z), token)
 await again.ready
 assert.equal(again.welcome.camps!.length, 1)
 assert.equal(again.welcome.nap, undefined)
+// Everything at the camp moves with the tent, and tea is made at the fire
+const spare = new TestPlayer('Brewer', at(0, 60))
+await spare.ready
+await fetch(`http://${HOST}/parties/festival/main`, { method: 'POST', headers: { authorization: 'Bearer dev' }, body: JSON.stringify({ action: 'coins', id: spare.welcome.wallet, amount: 1000 }) })
+await spare.wait('coins', (m) => m.why === 'admin')
+spare.send({ t: 'unlock', item: HIKE_BAG })
+assert.ok((await spare.wait('owned')).items.includes(HIKE_BAG))
+for (const i of ['tent', 'fireStarter', 'kettle', 'teaLeaves', 'mug', 'lantern'] as const) assert.equal(await buy(spare, i), 1)
+const theirs = campSpot(1, TLANG_PEAK.x + 8, TLANG_PEAK.z - 6, 1.9, [spot])!
+const theirFire = fireOf(theirs)
+spare.move(at(theirFire.x + 0.9, theirFire.z))
+await wait(400)
+spare.send({ t: 'pitch', ...theirs })
+let b = await camp(spare, (x) => x.name === 'Brewer')
+spare.send({ t: 'camp', id: b.id, do: 'brew' })
+await notice(spare, /Light/)
+spare.send({ t: 'camp', id: b.id, do: 'light' })
+await camp(spare, (x) => x.id === b.id && x.ends > 0)
+spare.send({ t: 'camp', id: b.id, do: 'brew' })
+b = await camp(spare, (x) => x.id === b.id && x.kettle !== null)
+assert.deepEqual([b.kettle!.by, b.kettle!.cups], [spare.tag, CAMP.cups])
+spare.send({ t: 'pour', id: b.id, into: 'mug' })
+await notice(spare, /not boiling/)
+if (process.env.SLOW) {
+  await wait(CAMP.boilMs + 500)
+  spare.send({ t: 'pour', id: b.id, into: 'mug' })
+  assert.equal((await spare.wait('stock', (m) => m.item === 'mugTea')).n, 1)
+  b = await camp(spare, (x) => x.kettle?.cups === CAMP.cups - 1)
+  spare.log = []
+  spare.send({ t: 'eat', item: 'mugTea' })
+  assert.equal((await spare.wait('stock', (m) => m.item === 'mug')).n, 1)
+}
+ok('a kettle goes on the fire, and nobody pours before it boils')
+const other = [...Array(300).keys()].map((i) => ({ x: theirs.x + Math.cos(i) * i * 0.02, z: theirs.z + Math.sin(i) * i * 0.02, ry: 1 })).find((p) => Math.hypot(p.x - theirs.x, p.z - theirs.z) > 1.5 && campFits({ size: 1, ...p }, [spot]))!
+const bad = [...Array(700).keys()].map((i) => ({ x: theirFire.x + Math.cos(i) * i * 0.01, z: theirFire.z + Math.sin(i) * i * 0.01, ry: 1 })).find((p) => !campFits({ size: 1, ...p }, [spot]))!
+spare.send({ t: 'campMove', ...bad })
+await notice(spare, /No room/)
+spare.log = []
+spare.send({ t: 'campMove', ...other })
+const moved = await camp(spare, (x) => x.id === b.id)
+assert.ok(Math.hypot(moved.x - other.x, moved.z - other.z) < 0.02 && moved.ends === b.ends && !!moved.kettle)
+const lampAt = [...Array(300).keys()].map((i) => ({ x: theirFire.x + 0.9 + Math.cos(i) * i * 0.012, z: theirFire.z + Math.sin(i) * i * 0.012 })).filter((p) => gearFits('lantern', p.x, p.z, [spot, moved], []))
+spare.send({ t: 'gear', kind: 'lantern', ...lampAt[0], ry: 0 })
+const lamp = (await spare.wait('gear')).gear
+pal.log = []
+pal.move(at(lampAt[0].x, lampAt[0].z))
+await wait(400)
+pal.send({ t: 'gearMove', id: lamp.id, ...lampAt[0], ry: 0 })
+await notice(pal, /Brewer's/)
+const to = lampAt.find((p) => Math.hypot(p.x - lampAt[0].x, p.z - lampAt[0].z) > 0.6)!
+spare.send({ t: 'gearMove', id: lamp.id, ...to, ry: 0 })
+const now = (await spare.wait('gear', (m) => m.gear.id === lamp.id)).gear
+assert.ok(Math.hypot(now.x - to.x, now.z - to.z) < 0.02)
+pal.move(door())
+ok('a tent moves with its fire and kettle, a lantern moves too, and only for their owners')
+spare.log = []
+spare.send({ t: 'camp', id: b.id, do: 'pack' })
+for (const i of ['tent', 'kettle', 'lantern'] as const) assert.equal((await spare.wait('stock', (m) => m.item === i)).n, 1)
+ok('the kettle packs up with the camp')
+spare.close()
+
 again.log = []
 again.send({ t: 'camp', id: c.id, do: 'pack' })
 await pal.wait('campGone', (m) => m.id === c.id)

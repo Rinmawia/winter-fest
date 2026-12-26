@@ -812,6 +812,7 @@ const puffMats = () => Array.from({ length: 8 }, () => new THREE.SpriteMaterial(
 function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
   switch (kind) {
     case 'cup': return <><Cyl s={[0.13, 0.15, 0.13]} at={[0, 0.07, 0]} c={d} /><Cyl s={[0.115, 0.01, 0.115]} at={[0, 0.145, 0]} c={c} /><Cyl s={[0.03, 0.08, 0.03]} at={[0.08, 0.08, 0]} rotation-z={Math.PI / 2} c={d} /></>
+    case 'paper': return <><Cyl s={[0.1, 0.13, 0.1]} at={[0, 0.06, 0]} c={d} /><Cyl s={[0.112, 0.05, 0.112]} at={[0, 0.115, 0]} c={d} /><Cyl s={[0.106, 0.045, 0.106]} at={[0, 0.06, 0]} c="#c8442e" /><Cyl s={[0.1, 0.01, 0.1]} at={[0, 0.138, 0]} c={c} /></>
     case 'glass': return <><Cyl s={[0.11, 0.26, 0.11]} at={[0, 0.12, 0]} c={d} />{[0.04, 0.2].map((y) => <Cyl key={y} s={[0.115, 0.02, 0.115]} at={[0, y, 0]} c="#6b4426" />)}<Cyl s={[0.095, 0.01, 0.095]} at={[0, 0.25, 0]} c={c} /></>
     case 'bowl': return <><Cyl s={[0.24, 0.1, 0.24]} at={[0, 0.05, 0]} c={d} /><Ball s={[0.21, 0.07, 0.21]} at={[0, 0.1, 0]} c={c} /></>
     case 'plate': return <><Cyl s={[0.32, 0.025, 0.32]} at={[0, 0.02, 0]} c={d} /><Ball s={[0.22, 0.06, 0.18]} at={[0, 0.05, 0]} c={c} /></>
@@ -839,6 +840,10 @@ function Thing({ item }: { item: ItemId }) {
     case 'tent': case 'tent2': case 'tent4': return <><Cyl s={[0.2, 0.56, 0.2]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c={TENT_ROLL[item]} />{[-0.17, 0.17].map((z) => <Cyl key={z} s={[0.215, 0.04, 0.215]} at={[0, 0.02, z]} rotation-x={Math.PI / 2} c="#2f3a46" />)}<Cyl s={[0.13, 0.575, 0.13]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c="#f6d9a8" /></>
     case 'fireStarter': return <><Box s={[0.16, 0.24, 0.09]} at={[0, 0.1, 0]} c="#c83313" /><Box s={[0.165, 0.08, 0.095]} at={[0, 0.13, 0]} c="#ffd166" />{[-0.045, 0, 0.045].map((x) => <group key={x}><Cyl s={[0.014, 0.14, 0.014]} at={[x, 0.27, 0]} c="#e2c08a" /><Ball s={[0.03, 0.04, 0.03]} at={[x, 0.35, 0]} c="#ff7a2a" glow={0.6} /></group>)}</>
     case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
+    case 'kettle': return <group position-y={-0.2}><Cyl s={[0.24, 0.13, 0.24]} at={[0, 0.07, 0]} c="#2f7f86" /><Ball s={[0.24, 0.12, 0.24]} at={[0, 0.135, 0]} c="#2f7f86" /><Ball s={[0.045, 0.045, 0.045]} at={[0, 0.205, 0]} c="#2f3a46" /><Cyl s={[0.04, 0.16, 0.04]} at={[0, 0.13, 0.15]} rotation-x={0.8} c="#2f7f86" /><Cyl s={[0.025, 0.2, 0.025]} at={[0, 0.29, 0]} rotation-x={Math.PI / 2} c="#2f3a46" />{[-0.095, 0.095].map((z) => <Cyl key={z} s={[0.014, 0.13, 0.014]} at={[0, 0.23, z]} c="#9aa6b2" />)}</group>
+    case 'teaLeaves': return <><Box s={[0.15, 0.2, 0.08]} at={[0, 0.09, 0]} c="#3f7a3a" /><Box s={[0.154, 0.07, 0.084]} at={[0, 0.09, 0]} c="#f4e3b4" /><Box s={[0.13, 0.03, 0.03]} at={[0, 0.2, 0]} c="#2c5a2a" /><Ball s={[0.05, 0.03, 0.01]} at={[0, 0.09, 0.043]} c="#3f8a2e" /></>
+    case 'mug': return <Food kind="cup" c="#1f565b" d="#2f7f86" />
+    case 'paperCup': return <Food kind="paper" c="#cfc8b8" d="#f4efe4" />
     case 'campChair': return <><Cyl s={[0.13, 0.62, 0.13]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#2f6f86" />{[-0.05, 0.05].map((x) => <Cyl key={x} s={[0.025, 0.72, 0.025]} at={[x, 0.1, 0]} rotation-x={Math.PI / 2} c="#c9d2da" />)}<Cyl s={[0.14, 0.05, 0.14]} at={[0, 0.04, 0.12]} rotation-x={Math.PI / 2} c="#f3a45c" /></>
     case 'lantern': return <group position-y={-0.36}>{/* Hangs from the hand by its handle */}
       <Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.02, 0]} c="#2f3a46" /><Cyl s={[0.15, 0.17, 0.15]} at={[0, 0.13, 0]} c="#ffdf9a" glow={1.4} /><Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.235, 0]} c="#c8442e" /><Cone s={[0.17, 0.07, 0.17]} at={[0, 0.29, 0]} c="#c8442e" />

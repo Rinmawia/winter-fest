@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CAMP, CAMP_ITEMS, CREST, RIDGE_Z, SLEEPERS, STICKS, STOCK, TENTS, TLANG_FOOT, TLANG_GROVE, TRAIL, campFits, campSpot, bedOf, collide, fireOf, isCounted, onTlang, roastOf, roasted, roomFor, toTrail } from '../src/index.ts'
+import { CAFE_ITEMS, HIKE_BAG, boiled, carryOf, goodPrice, teaReady, CAMP, CAMP_ITEMS, CREST, RIDGE_Z, SLEEPERS, STICKS, STOCK, TENTS, TLANG_FOOT, TLANG_GROVE, TRAIL, campFits, campSpot, bedOf, collide, fireOf, isCounted, onTlang, roastOf, roasted, roomFor, toTrail } from '../src/index.ts'
 
 test('every tent can be set up from anywhere on the peak, and leaves the trail free', () => {
   // The biggest one wants the wider ground a few steps on
@@ -70,4 +70,16 @@ test('as many mats as sleepers, all inside the tent and none on another', () => 
 test('trees stand on the camping ground, with room for tents between them', () => {
   assert.ok(TLANG_GROVE.length >= 14, `${TLANG_GROVE.length}`)
   for (const t of TLANG_GROVE) assert.ok(onTlang(t.x, t.z) && toTrail(t.x, t.z).east > 1)
+})
+test('tea boils only while the fire burns, and stays ready when it goes out', () => {
+  const c = { ends: 100_000, kettle: { by: 'a', had: 0, at: 40_000, cups: 4 } }
+  assert.equal(boiled(c, 900_000), 60_000)
+  assert.ok(!teaReady(c, 900_000))
+  assert.ok(teaReady({ ...c, ends: 200_000 }, 40_000 + CAMP.boilMs) && teaReady({ ...c, ends: 140_000 }, 900_000))
+  assert.ok(!teaReady({ ends: 200_000, kettle: { ...c.kettle, cups: 0 } }, 190_000))
+})
+test('riders bring all of it, but not the tea itself', () => {
+  for (const i of ['kettle', 'teaLeaves', 'mug', 'paperCup', HIKE_BAG]) assert.ok(goodPrice(i)! > 0, i)
+  assert.ok(goodPrice('mugTea') === null && goodPrice('cupTea') === null && !(CAFE_ITEMS as string[]).includes('mugTea'))
+  assert.deepEqual([carryOf([]), carryOf([HIKE_BAG])], [CAMP.carry, CAMP.carryHiking])
 })

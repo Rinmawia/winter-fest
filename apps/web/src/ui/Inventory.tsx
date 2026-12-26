@@ -2,6 +2,7 @@ import { SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, 
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
+import { bagFill, bagSlots, canLeave, carried, pack } from '../lib/bag.ts'
 import { loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { togglePet } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
@@ -24,7 +25,7 @@ const SLOT_NAMES: Record<Slot, string> = {
 interface Thing { key: string; kind: Kind; name: string; sub: string; giftable: boolean }
 
 function listThings(items: ItemId[], owned: string[]): Thing[] {
-  const toys: Thing[] = items.filter((id) => !isWeapon(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'Always with you' : 'Found', giftable: owned.includes(id) }))
+  const toys: Thing[] = items.filter((id) => !isWeapon(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'You never run out' : 'Found', giftable: owned.includes(id) }))
   const pieces: Thing[] = owned.flatMap((k) => {
     const p = pieceOf(k)
     return p ? [{ key: k, kind: 'piece' as const, name: p.piece.name, sub: SLOT_NAMES[p.slot], giftable: true }] : []
@@ -69,6 +70,9 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
   const hold = useStore((s) => s.hold)
   const look = useStore((s) => s.me?.look)
   const pets = useStore((s) => s.pets)
+  const left = useStore((s) => s.left)
+  const has = { items, left, owned }
+  const inBag = carried(has)
   const [tab, setTab] = useState<Tab>('all')
   const [q, setQ] = useState('')
   const all = listThings(items, owned)
@@ -106,17 +110,21 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
           {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{TABS[t]} <small>{of(t).length}</small></button>)}
         </div>
         {all.length > 8 && <input className="find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your things" aria-label="Search your things" />}
+        {(tab === 'all' || tab === 'toys') && <p className="bag-count"><Icon n="bag" size={20} /><span><b>Your bag: {bagFill(has)} of {bagSlots(has)}</b><small>Choose what to carry. All the rest stays here for you.</small></span></p>}
         <ul className="inv">
           {!shown.length && <li className="empty">{want ? 'Nothing with that name.' : tab === 'clothes' ? 'Clothes you buy or win show up here.' : tab === 'pets' ? 'Pets from the pet shop and the carnival live here.' : 'Nothing here yet.'}</li>}
           {shown.map((t) => {
             const m = main(t)
+            const item = t.kind === 'toy' && canLeave(t.key as ItemId) ? (t.key as ItemId) : null
+            const packed = !!item && inBag.includes(item)
             const free = t.kind === 'toy' && t.key !== RUAI_PLATE && !ITEM_PRICE[t.key as ItemId]
             return (
-              <li key={t.key} className={m.on ? 'on' : undefined}>
+              <li key={t.key} className={[m.on && 'on', item && 'two'].filter(Boolean).join(' ') || undefined}>
                 <ThingIcon k={t.key} />
                 <span><b>{t.name}</b><small>{m.on ? (t.kind === 'pet' ? 'Out with you' : t.kind === 'piece' ? 'Wearing' : 'In your hand') : t.sub}</small></span>
                 <div>
                   <button className={m.on ? 'btn' : 'btn primary'} onClick={m.run}>{m.label}</button>
+                  {item && <button className="btn in-bag" aria-pressed={packed} aria-label={`${ITEMS[item].name}: ${packed ? 'take out of the bag' : 'put in the bag'}`} title={packed ? 'Take out of the bag' : 'Put in the bag'} onClick={() => pack(item, !packed)}><Icon n="bag" size={18} />{packed ? 'In bag' : 'Put in bag'}</button>}
                   {t.giftable && <button className="btn icon" aria-label={`Gift ${t.name}`} title="Gift to someone" onClick={() => set({ modal: { k: 'gift', key: t.key } })}><Icon n="give" size={18} /></button>}
                   {free && <button className="btn icon" aria-label={`Give ${t.name}`} title="Give to someone nearby" onClick={() => set({ modal: { k: 'give', item: t.key as ItemId } })}><Icon n="give" size={18} /></button>}
                 </div>

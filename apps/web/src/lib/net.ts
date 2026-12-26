@@ -1,6 +1,6 @@
 import { crewNews } from './crew.ts'
 import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
-import { NO_CARD, CAMP, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
+import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { campGone, gearGone, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
@@ -296,9 +296,12 @@ function handle(m: ServerMsg) {
     case 'firework':
       return launch(m)
     case 'stock':
-      if (m.item === 'sticks' && m.n > s.stock.sticks) { blip('tap'); toast(`Firewood: ${m.n} of ${CAMP.carry}`, true) }
+      if (m.item === 'sticks' && m.n > s.stock.sticks) { blip('tap'); toast(`Firewood: ${m.n} of ${carryOf(s.owned)}`, true) }
       set({ stock: { ...s.stock, [m.item]: m.n } })
-      return haveStock(m.item, m.n)
+      haveStock(m.item, m.n)
+      // Freshly poured tea goes right into the hand
+      if ((m.item === 'mugTea' || m.item === 'cupTea') && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
+      return
     case 'planted':
       return planted(m)
     case 'spell': return gotSpell(m)
@@ -544,6 +547,12 @@ function handle(m: ServerMsg) {
       set({ owned: m.items, items: [...kept, ...fresh.filter((k) => isItem(k) && !kept.includes(k)) as ItemId[]] })
       saveLocal('owned', m.items)
       saveLocal('items', get().items)
+      if (fresh.includes(HIKE_BAG) && s.me) {
+        // Onto your back, unless you wear another bag already
+        const look = { ...s.me.look, bag: 'hiking' as const }
+        if (s.me.look.bag === 'none' && !s.me.look.legend) send({ t: 'look', name: s.me.name, look })
+        toast('Your hiking bag has room for 20 things, and for 30 sticks of firewood.')
+      }
       return
     }
     case 'topups':

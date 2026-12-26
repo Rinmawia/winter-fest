@@ -613,6 +613,25 @@ export const MORE_BAGS: Rack = {
     for (const s of [1, -1]) { batwing(t, blend(c, '#5d2440', 0.35), s, 0.62, [0.13 * s, 1.03, z]); t.blob([0.024, 0.03, 0.01], '#ff4a4a', { at: [0.05 * s, 1.09, z - 0.086], rot: [0, 0, 0.4 * s], seg: 8, glow: 0.7 }); t.rope([[0.03 * s, 0.955, z - 0.108], [0.034 * s, 0.925, z - 0.112]], (k) => 0.011 * (1 - k) + 0.001, WHITE, { seg: 6, rows: 3 }); t.rope([[0.08 * s, 1.17, z], [0.115 * s, 1.27, z - 0.01]], (k) => 0.036 * (1 - k) + 0.003, c, { rows: 6 }) }
     t.rope([[-0.07, 0.965, z - 0.1], [0, 0.955, z - 0.112], [0.07, 0.965, z - 0.1]], 0.005, WHITE)
   },
+  /** Tall, with a lid, side pockets, a rolled mat on top and a rope at its side (Rin, 2026-12-26). */
+  hiking: (f, c) => {
+    const t = f.p.torso
+    const z = -0.235 - overCoat(f)
+    const b = c === '#6b4330' ? '#c8602e' : c
+    t.blob([0.155, 0.25, 0.105], b, { e: 0.45, at: [0, 1.03, z] })
+    t.blob([0.16, 0.055, 0.112], shade(b, -0.2), { e: 0.5, at: [0, 1.265, z] })
+    t.blob([0.115, 0.1, 0.045], shade(b, 0.12), { e: 0.45, at: [0, 0.92, z - 0.095] })
+    for (const s of [1, -1]) {
+      t.blob([0.04, 0.085, 0.07], shade(b, -0.12), { e: 0.5, at: [0.165 * s, 0.9, z] })
+      t.rope([[0.07 * s, 1.29, z - 0.1], [0.072 * s, 1.15, z - 0.115], [0.07 * s, 1.03, z - 0.115]], 0.01, '#2f3a46', { flat: 0.5, rows: 8 })
+      t.blob([0.014, 0.012, 0.008], SILVER, { e: 0.4, at: [0.071 * s, 1.1, z - 0.122], seg: 7 })
+      t.ring(0.066, 0.012, '#2f3a46', { at: [0.13 * s, 1.365, z + 0.01], rot: [0, 0, Math.PI / 2], seg: 14 })
+    }
+    t.rope([[-0.24, 1.365, z + 0.01], [0.24, 1.365, z + 0.01]], 0.06, '#3f7f8a', { rows: 6, seg: 14 })
+    for (const s of [1, -1]) t.ring(0.032, 0.012, '#7cc0bd', { at: [0.24 * s, 1.365, z + 0.01], rot: [0, 0, Math.PI / 2], seg: 12 })
+    t.ring(0.05, 0.013, '#e8d9bd', { at: [0.208, 1.05, z], rot: [0, 0, Math.PI / 2], seg: 16 })
+    packStraps(f, shade(b, -0.3))
+  },
   /** The body of the backpacks above. Not in the shop. */
   plain: (f, c) => { const t = f.p.torso; const z = -0.21 - overCoat(f); t.blob([0.135, 0.18, 0.085], c, { e: 0.55, at: [0, 1.01, z] }); t.blob([0.1, 0.06, 0.04], shade(c, 0.1), { e: 0.5, at: [0, 0.91, z - 0.075] }); packStraps(f, shade(c, -0.15)) },
   penguin: (f, c) => {

@@ -245,6 +245,10 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   fireStarter: 'Good for three minutes. After that it lives on firewood from the hill.',
   campChair: 'Yours to use again and again.',
   lantern: 'Burns for good, and is yours to use again and again.',
+  kettle: 'Yours to use again and again.',
+  mug: 'Yours to use again and again.',
+  teaLeaves: 'Boils in a minute and a half.',
+  paperCup: 'Good for one cup.',
   rawChicken: 'Done after two minutes over the flames.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
 }

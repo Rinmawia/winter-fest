@@ -3,6 +3,7 @@
  * lives on twigs and branches that lie around the hill: people pick them up, stack them beside their tent and feed
  * them to the fire, and roast a whole chicken over it. The server keeps the camps, see camps.ts there.
  */
+import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
 import { CREST, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toTrail } from './tlang.ts'
 
@@ -16,8 +17,10 @@ export const CAMP = {
   fireR: 0.6,
   /** What the starter alone burns, what each stick adds, and the biggest fire there is. */
   startMs: 3 * MIN, stickMs: MIN, fireMs: 20 * MIN,
-  /** Sticks one can carry, and stack beside the tent. */
-  carry: 12, stack: 40,
+  /** Sticks one can carry, also with a hiking bag, and stack beside the tent. */
+  carry: 12, carryHiking: 30, stack: 40,
+  /** A kettle takes this long to boil, and holds so many cups. */
+  boilMs: 1.5 * MIN, cups: 4,
   /** Over the flames a chicken takes this long to be done, and this much longer to burn. */
   cookMs: 2 * MIN, burntMs: 2 * MIN,
   /**
@@ -27,8 +30,8 @@ export const CAMP = {
   checkMs: 24 * 60 * MIN, checkR: 7,
   /** When the hill is full, the camp nobody checked the longest makes room, but none that was checked within this time. */
   roomMs: 6 * 60 * MIN,
-  /** Chairs, and lanterns, one can have standing around, and all of them on the hill. */
-  gearEach: 4, gearMost: 200,
+  /** Chairs, and lanterns, one can have standing around, also with a hiking bag, and all of them on the hill. */
+  gearEach: 4, gearHiking: 10, gearMost: 200,
   /** People one can let into a tent. */
   guests: 30,
   /** How soon new sticks lie where some were picked up. */
@@ -51,6 +54,8 @@ export const SLEEPERS = [1, 2, 4] as const satisfies readonly Sleepers[]
 export const sleepersOf = (item: unknown): Sleepers | undefined => SLEEPERS.find((n) => TENTS[n].item === item)
 
 export interface Chicken { /** Whose it is, as in PlayerInfo.tag. */ by: string; /** Time over the flames until `at`, from when it roasts on for as long as the fire burns. */ had: number; at: number }
+/** A kettle at the fire, `had` and `at` as in Chicken. `cups` are left in it, 0 once it is empty. */
+export interface Kettle { by: string; had: number; at: number; cups: number }
 export interface Camp {
   id: number
   /** Whose it is, as in PlayerInfo.tag, and their name. */
@@ -65,6 +70,7 @@ export interface Camp {
   /** When the bonfire goes out, or went out. 0 before one was lit. */
   ends: number
   chicken: Chicken | null
+  kettle: Kettle | null
   /** Its flaps are down: nobody new can ask to come in. */
   shut: boolean
   /** Who may lie down in it besides its owner, as in PlayerInfo.tag. The owner said yes to each (Rin, 2026-12-26). */
@@ -85,8 +91,15 @@ export const pileOf = (c: Spot) => inTent(c, TENTS[c.size].w + 0.7, 0)
 /** Where the feet of whoever sleeps on this mat are. Their head is at the back. */
 export const bedOf = (c: Spot, bed: number) => inTent(c, TENTS[c.size].beds[bed], TENTS[c.size].l - 0.42)
 export const burning = (c: Pick<Camp, 'ends'>, now: number) => c.ends > now
+/** Sticks one can carry, and chairs, or lanterns, one can have standing, by what they own. */
+export const carryOf = (owned: readonly string[]) => (owned.includes(HIKE_BAG) ? CAMP.carryHiking : CAMP.carry)
+export const gearOf = (owned: readonly string[]) => (owned.includes(HIKE_BAG) ? CAMP.gearHiking : CAMP.gearEach)
+const heated = (x: { had: number; at: number }, ends: number, now: number) => x.had + Math.max(0, Math.min(now, ends) - x.at)
+/** How long the kettle has been heating, and whether there is tea in it to pour. */
+export const boiled = (c: Pick<Camp, 'ends' | 'kettle'>, now: number) => (c.kettle ? heated(c.kettle, c.ends, now) : 0)
+export const teaReady = (c: Pick<Camp, 'ends' | 'kettle'>, now: number) => !!c.kettle?.cups && boiled(c, now) >= CAMP.boilMs
 /** How long the chicken has been over the flames. */
-export const roasted = (c: Pick<Camp, 'ends' | 'chicken'>, now: number) => (c.chicken ? c.chicken.had + Math.max(0, Math.min(now, c.ends) - c.chicken.at) : 0)
+export const roasted = (c: Pick<Camp, 'ends' | 'chicken'>, now: number) => (c.chicken ? heated(c.chicken, c.ends, now) : 0)
 export type Roast = 'raw' | 'done' | 'burnt'
 export const roastOf = (ms: number): Roast => (ms < CAMP.cookMs ? 'raw' : ms < CAMP.cookMs + CAMP.burntMs ? 'done' : 'burnt')
 /** Sticks the fire still has room for. */
@@ -100,8 +113,13 @@ const TAKEN: { x: number; z: number; r: number }[] = [
   ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })), ...TLANG_GROVE.map((p) => ({ ...p, r: 1.2 })),
   ...TLANG_LANTERNS.map(([x, z]) => ({ x, z, r: 1.3 })),
 ]
+/** Clear of a tent, its fire and its firewood. */
+const besideCamp = (c: Spot, x: number, z: number) => {
+  const [f, p] = [fireOf(c), pileOf(c)]
+  return Math.hypot(c.x - x, c.z - z) > TENTS[c.size].r + 0.25 && Math.hypot(f.x - x, f.z - z) > 1.2 && Math.hypot(p.x - x, p.z - z) > 0.8
+}
 /** Whether a tent can stand here, with room for its fire, and with the trail left free. */
-export function campFits(at: Spot, camps: readonly Spot[]): boolean {
+export function campFits(at: Spot, camps: readonly Spot[], gear: readonly { x: number; z: number }[] = []): boolean {
   if (at.z < RIDGE_Z + 2) return false
   const t = toTrail(at.x, at.z)
   const { r } = TENTS[at.size]
@@ -110,6 +128,7 @@ export function campFits(at: Spot, camps: readonly Spot[]): boolean {
   const p = pileOf(at)
   if (!onTlang(f.x, f.z, -0.7) || !onTlang(p.x, p.z, -0.3)) return false
   if (TAKEN.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < o.r + r - 0.4 || Math.hypot(o.x - f.x, o.z - f.z) < o.r)) return false
+  if (!gear.every((g) => besideCamp(at, g.x, g.z))) return false
   return camps.every((c) => {
     const g = fireOf(c)
     const q = TENTS[c.size].r
@@ -121,19 +140,16 @@ export function gearFits(kind: GearKind, x: number, z: number, camps: readonly S
   if (!onTlang(x, z, -0.4) || toTrail(x, z).d < 0.9) return false
   if (TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.55)) return false
   if (gear.some((g) => Math.hypot(g.x - x, g.z - z) < (kind === 'lantern' || g.kind === 'lantern' ? 0.5 : 0.85))) return false
-  return camps.every((c) => {
-    const [f, p] = [fireOf(c), pileOf(c)]
-    return Math.hypot(c.x - x, c.z - z) > TENTS[c.size].r + 0.25 && Math.hypot(f.x - x, f.z - z) > 1.2 && Math.hypot(p.x - x, p.z - z) > 0.8
-  })
+  return camps.every((c) => besideCamp(c, x, z))
 }
 /** The best place for a tent before somebody who looks towards `ry`, its door towards them, or null when there is none near. */
-export function campSpot(size: Sleepers, x: number, z: number, ry: number, camps: readonly Spot[]): Spot | null {
+export function campSpot(size: Sleepers, x: number, z: number, ry: number, camps: readonly Spot[], gear: readonly { x: number; z: number }[] = []): Spot | null {
   for (const far of [3.6, 2.6, 4.8, 6, 7.4, 8.6])
     for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, 3.1])
       for (const face of [0, 0.7, -0.7, 1.5, -1.5]) {
         const a = ry + turn
         const at = { size, x: x + Math.sin(a) * far, z: z + Math.cos(a) * far, ry: a + Math.PI + face }
-        if (campFits(at, camps)) return at
+        if (campFits(at, camps, gear)) return at
       }
   return null
 }

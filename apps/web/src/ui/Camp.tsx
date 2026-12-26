@@ -1,7 +1,7 @@
-import { CAMP, type Camp, TENTS, burning, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { freeBeds, isMine, light, sleepIn } from '../lib/camp.ts'
+import { brew, freeBeds, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -15,7 +15,7 @@ function useTick() {
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const wood = (n: number) => `${n} ${n === 1 ? 'stick' : 'sticks'}`
 const toStore = () => orderIn('camping')
-const act = (c: Camp, what: 'pack' | 'shut' | 'open' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve') => { send({ t: 'camp', id: c.id, do: what }); blip('tap') }
+const act = (c: Camp, what: 'pack' | 'shut' | 'open' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' | 'kettleOff') => { send({ t: 'camp', id: c.id, do: what }); blip('tap') }
 const Bar = ({ k, c, label }: { k: number; c: string; label: string }) => <div className="camp-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k * 100)}><i style={{ width: `${Math.max(0, Math.min(1, k)) * 100}%`, background: c }} /></div>
 
 const DAY = 24 * 3600_000
@@ -31,6 +31,7 @@ export function TentMenu({ id }: { id: number }) {
   const c = useStore((s) => s.camps.find((x) => x.id === id))
   const sticks = useStore((s) => s.stock.sticks)
   const starters = useStore((s) => s.stock.fireStarter)
+  const carry = useStore((s) => carryOf(s.owned))
   if (!c) return null
   const on = burning(c, serverNow())
   const free = freeBeds(c).length
@@ -45,10 +46,10 @@ export function TentMenu({ id }: { id: number }) {
         </>}
       </section>
       <section>
-        <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside your tent</b><small>{wood(c.wood)} of {CAMP.stack}. You carry {sticks} of {CAMP.carry}.</small></div></header>
+        <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside your tent</b><small>{wood(c.wood)} of {CAMP.stack}. You carry {sticks} of {carry}.</small></div></header>
         <div className="camp-row">
           <button className="btn primary" disabled={!sticks || c.wood >= CAMP.stack} onClick={() => act(c, 'stack')}>{sticks ? `Stack ${wood(Math.min(sticks, CAMP.stack - c.wood))}` : 'Nothing to stack'}</button>
-          <button className="btn" disabled={!c.wood || sticks >= CAMP.carry} onClick={() => act(c, 'unstack')}>Take some</button>
+          <button className="btn" disabled={!c.wood || sticks >= carry} onClick={() => act(c, 'unstack')}>Take some</button>
         </div>
         <p className="hint">Twigs and branches lie all over the hill. New ones turn up all the time.</p>
       </section>
@@ -56,8 +57,8 @@ export function TentMenu({ id }: { id: number }) {
         <header><ItemIcon item="fireStarter" size={44} /><div><b>Bonfire</b><small>{on ? `Burns for another ${clock(c.ends - serverNow())}` : starters ? `You have ${starters} bonfire ${starters === 1 ? 'starter' : 'starters'}.` : 'It takes a bonfire starter. Order one and it is brought up to you.'}</small></div></header>
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
-      <button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button>
-      <p className="hint">The tent, your chairs and lanterns and up to {CAMP.carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
+      <div className="camp-row"><button className="btn" onClick={() => startMove('tent', c.id)}>Move the tent</button><button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button></div>
+      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs and lanterns and up to {carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
     </div>
   )
 }
@@ -103,7 +104,35 @@ export function BonfireMenu({ id }: { id: number }) {
           {(cook || (mine && how === 'burnt')) && <div className="camp-row"><button className={how === 'raw' ? 'btn' : 'btn primary'} onClick={() => act(c, 'serve')}>{how === 'burnt' ? 'Throw it away' : how === 'done' ? 'Take the chicken' : 'Take it off raw'}</button></div>}</>
           : <div className="camp-row">{stock.rawChicken ? <button className="btn primary" disabled={!on} onClick={() => act(c, 'cook')}>Add chicken</button> : <button className="btn" onClick={toStore}>Get a raw chicken</button>}</div>}
       </section>
+      <TeaTime c={c} on={on} now={now} cook={!!c.kettle && c.kettle.by === tag} />
       {mine && on && <button className="btn danger" onClick={() => act(c, 'out')}><Icon n="close" size={18} />Put out the fire</button>}
     </div>
+  )
+}
+
+/** The kettle at the fire: on with it, a cup for whoever has one, and off again. `cook` is whether it is your kettle. */
+function TeaTime({ c, on, now, cook }: { c: Camp; on: boolean; now: number; cook: boolean }) {
+  const stock = useStore((s) => s.stock)
+  const k = c.kettle
+  const ready = teaReady(c, now)
+  const wait = CAMP.boilMs - boiled(c, now)
+  const cup = stock.mug || stock.paperCup
+  const need = !k && !stock.kettle ? 'a kettle' : !stock.teaLeaves ? 'tea leaves' : null
+  return (
+    <section>
+      <header><ItemIcon item="kettle" size={44} /><div>
+        <b>{!k ? 'No kettle on the fire' : !k.cups ? 'The kettle is empty' : ready ? 'Tea is ready' : on ? `Boiling, tea in ${clock(wait)}` : 'Not boiled yet, and the fire is out'}</b>
+        <small>{!k ? (need ? `You need ${need} to make tea.` : `One packet of tea leaves makes ${CAMP.cups} cups.`) : ready ? `${k.cups} ${k.cups === 1 ? 'cup' : 'cups'} left for anybody with a mug or a disposable cup.` : k.cups ? `Enough for ${CAMP.cups}.` : cook ? 'Add tea leaves to make more.' : 'Whose kettle it is can make more.'}</small>
+      </div></header>
+      {k && k.cups > 0 && !ready && <Bar k={1 - wait / CAMP.boilMs} c="#7cc0bd" label="How far the water is" />}
+      <div className="camp-row">
+        {(!k || (cook && !k.cups)) && (need ? <button className="btn" onClick={toStore}>Get {need}</button> : <button className="btn primary" disabled={!on} onClick={() => { brew(c); blip('tap') }}>{k ? 'Make more tea' : 'Make tea'}</button>)}
+        {ready && (cup ? <>
+          {stock.mug > 0 && <button className="btn primary" onClick={() => pour(c, 'mug')}>Fill your mug</button>}
+          {stock.paperCup > 0 && <button className="btn primary" onClick={() => pour(c, 'paperCup')}>Fill a disposable cup</button>}
+        </> : <button className="btn" onClick={toStore}>Get a mug or cups</button>)}
+        {k && (cook || isMine(c)) && <button className="btn" onClick={() => act(c, 'kettleOff')}>Take the kettle off</button>}
+      </div>
+    </section>
   )
 }
