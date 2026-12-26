@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GHOST, STRETCHED, hill, haunts, onTlang, solidAt, zoneAt } from '../src/index.ts'
+import { GHOST, type Met, STRETCHED, hill, haunts, mayMeet, onTlang, solidAt, tonight, zoneAt } from '../src/index.ts'
 
 const T = Date.UTC(2026, 11, 26, 16)
 
@@ -26,4 +26,29 @@ test('one meets them now and then, not on every walk', () => {
   let some = 0
   for (let i = 0; i < 4000; i++) if (haunts(T + i * GHOST.everyMs).length) some++
   assert.ok(some / 4000 > 0.35 && some / 4000 < 0.75, `${some / 4000}`)
+})
+
+test('nobody meets more than three in a night, some meet none, and only from 11 PM to 3 AM in India', () => {
+  const counts: number[] = []
+  // 11 PM on the 26th in India, and the same a day later
+  const eleven = Date.UTC(2026, 11, 26, 17, 30)
+  const day = 24 * 3_600_000
+  for (const roll of [0, 0.29, 0.31, 0.6, 0.999]) {
+    let met: Met | null = null
+    let [count, last] = [0, -Infinity]
+    // From noon to noon, always ready to meet one
+    for (let t = eleven - 11 * 3_600_000; t < eleven + 13 * 3_600_000; t += 10_000) {
+      met = tonight(met, t, roll)
+      if (!mayMeet(met, t)) continue
+      assert.ok(t >= eleven && t < eleven + 4 * 3_600_000, new Date(t).toISOString())
+      assert.ok(t - last >= GHOST.restMs)
+      met = { ...met, count: met.count + 1, at: t }
+      last = t
+      count++
+    }
+    counts.push(count)
+    // The next night is drawn anew
+    assert.ok(mayMeet(tonight(met, eleven + day, 0.5), eleven + day))
+  }
+  assert.deepEqual(counts, [0, 0, 1, 2, 3])
 })
