@@ -9,7 +9,8 @@ import { followWeather, sky, skyNow, stepSky } from '../lib/sky.ts'
 import { STARS, starGlow, starWay } from '../lib/stars.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
-import { wild } from '../lib/wild.ts'
+import { onPeak, wild } from '../lib/wild.ts'
+import { useLook } from './Areas.tsx'
 import { aimMoon } from './Real.tsx'
 
 /**
@@ -116,7 +117,7 @@ export function Dome() {
     const u = {
       top: { value: sky.color.top }, mid: { value: sky.color.mid }, low: { value: sky.color.low }, glow: { value: sky.color.glow }, fog: { value: sky.color.fog },
       lit: { value: sky.color.cloudLit }, dim: { value: sky.color.cloudDark },
-      sun: { value: sky.sun }, moon: { value: sky.moon }, alt: { value: 0 }, dark: { value: 1 }, cover: { value: 0 }, mist: { value: 0 }, bolt: { value: 0 },
+      sun: { value: sky.sun }, moon: { value: sky.moon }, alt: { value: 0 }, dark: { value: 1 }, cover: { value: 0 }, mist: { value: 0 }, bolt: { value: 0 }, lone: { value: 0 },
       drift: { value: new THREE.Vector2() }, tNoise: { value: noiseTex() },
     }
     const m = new THREE.ShaderMaterial({
@@ -124,12 +125,14 @@ export function Dome() {
       vertexShader: `varying vec3 way;\n${FAR_AWAY}void main() { way = position; gl_Position = farAway(position); }`,
       fragmentShader: `
         varying vec3 way;
-        uniform vec3 top, mid, low, glow, fog, lit, dim, sun, moon; uniform float alt, dark, cover, mist, bolt; uniform vec2 drift; uniform sampler2D tNoise;
+        uniform vec3 top, mid, low, glow, fog, lit, dim, sun, moon; uniform float alt, dark, cover, mist, bolt, lone; uniform vec2 drift; uniform sampler2D tNoise;
         void main() {
           vec3 d = normalize(way);
           float h = max(d.y, 0.);
           vec3 c = mix(low, mid, smoothstep(0., .3, h));
           c = mix(c, top, smoothstep(.12, .85, h));
+          // On the peak, far from every lamp, the night is nearly black
+          c = mix(c, c * vec3(.42, .22, .32), lone * smoothstep(0., .3, h));
           // How far round the horizon from the sun
           float near = dot(normalize(d.xz + 1e-5), normalize(sun.xz + 1e-5)) * .5 + .5;
           // Low sun: fire along the horizon under it, and a band of pink across from it
@@ -192,6 +195,7 @@ export function Dome() {
     const t = (skyNow() / 1000) % 40_000
     u.drift.value.set(t * 0.0005, t * 0.00025)
   }, -1)
+  useLook((eye) => { mesh.material.uniforms.lone.value = onPeak(eye) * Math.max(0, sky.dark * 1.6 - 0.6) * (1 - sky.cloud) })
   return <primitive object={mesh} />
 }
 
