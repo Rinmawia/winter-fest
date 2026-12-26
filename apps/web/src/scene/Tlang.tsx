@@ -530,10 +530,10 @@ function Bars() {
   return <>{[-1, 1].map((k, i) => <group key={k} ref={(g) => { wings.current[i] = g }} position={[TLANG_GATE.x + k * (TLANG_GATE.half - 0.4), y, TLANG_GATE.z]}><mesh geometry={kits[i]} material={bakedMat} /></group>)}</>
 }
 
-const FLOCKS = 5
+const FLOCKS = 2
 /** Flocks that cross the sky in the west, over the valley, on their way home. Most of them late in the day, when the sun goes down behind them. */
 function SunsetBirds() {
-  const flocks = useMemo(() => Array.from({ length: FLOCKS }, () => birdFlock(11, 620)), [])
+  const flocks = useMemo(() => Array.from({ length: FLOCKS }, () => birdFlock(6, 900)), [])
   useEffect(() => () => { for (const f of flocks) { f.geometry.dispose(); f.material.dispose() } }, [flocks])
   useFrame(() => {
     const now = skyNow() / 1000
@@ -542,23 +542,23 @@ function SunsetBirds() {
     const late = sky.sun.x < -0.2 && sky.alt < 25
     const to = late ? Math.atan2(sky.sun.z, sky.sun.x) : Math.atan2(0.45, -0.89)
     flocks.forEach((f, i) => {
-      // One pass takes a little over a minute, and each flock starts at its own time
-      const t = now / 66 + i / FLOCKS
+      // One pass takes two minutes, and each flock starts at its own time
+      const t = now / 120 + i / FLOCKS
       const [lap, k] = [Math.floor(t) % 997, t % 1]
-      f.visible = flies && i < (late ? FLOCKS : 2)
+      f.visible = flies && i < (late ? FLOCKS : 1)
       if (!f.visible) return
       const seed = lap * 7 + i
       const side = dice(seed, 370) < 0.5 ? 1 : -1
-      const far = 60 + dice(seed, 371) * 75
+      const far = 170 + dice(seed, 371) * 80
       // Across the view, and a little away from it, towards the sun
       const a = to + side * (k - 0.5) * 3
       const r = far * (0.9 + k * 0.5)
-      f.position.set(-84 + Math.cos(a) * r, 44 + far * 0.1 + dice(seed, 372) * 9 + Math.sin(k * 9 + seed) * 1.6, 226 + Math.sin(a) * r)
+      f.position.set(-84 + Math.cos(a) * r, 46 + far * 0.08 + dice(seed, 372) * 14 + Math.sin(k * 9 + seed) * 1.6, 226 + Math.sin(a) * r)
       const b = a + side * 0.02
       f.rotation.y = Math.atan2(-(Math.cos(b) * (r + 0.4) - Math.cos(a) * r), -(Math.sin(b) * (r + 0.4) - Math.sin(a) * r))
       // They come out of the distance at either side, not out of nothing
       f.scale.setScalar((0.85 + dice(seed, 373) * 0.5) * smoothstep(Math.min(k, 1 - k), 0, 0.06))
-      f.geometry.instanceCount = 4 + Math.floor(dice(seed, 374) * 8)
+      f.geometry.instanceCount = 3 + Math.floor(dice(seed, 374) * 4)
       const u = f.material.uniforms
       u.t.value = (now + i * 13) % 3600
       const v = 0.07 + 0.2 * sky.day * Math.min(1, Math.max(0, sky.alt / 25))
