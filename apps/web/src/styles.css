@@ -937,7 +937,7 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .outfit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .outfit-grid li { display: grid; justify-items: center; gap: 6px; padding: 10px; border-radius: 16px; background: var(--raise); }
 .outfit-grid b { font-size: 14px; text-align: center; overflow-wrap: anywhere; }
-.outfit-grid .show { border-radius: 50%; }
+.outfit-grid .show { width: 64px; border-radius: 50%; }
 .outfit-grid .two { width: 100%; align-items: center; }
 .outfit-grid .icon-btn { flex: none; width: 34px; height: 34px; background: var(--raise); }
 
