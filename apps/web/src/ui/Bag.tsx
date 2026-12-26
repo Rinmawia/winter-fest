@@ -1,4 +1,4 @@
-import { HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, RIDES, RUAI_PLATE, SPEAKER, WORK_ITEM, isBlaster, isCampItem, isStock } from '@winter-fest/shared'
+import { HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, PROJECTOR, RIDES, RUAI_PLATE, SPEAKER, WORK_ITEM, isBlaster, isCampItem, isStock } from '@winter-fest/shared'
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { equip, isPlanted, useHeld } from '../lib/actions.ts'
 import { bagFill, bagSlots, canLeave, carried, emptyBag, outside, pack } from '../lib/bag.ts'
@@ -44,7 +44,7 @@ function Using() {
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
     // Planted already, so its app opened. Fresh out of the bag it is held first: it goes down where you choose
-    if (id === SPEAKER.item) return get().hold === id ? close() : undefined
+    if (id === SPEAKER.item || id === PROJECTOR.item) return get().hold === id ? close() : undefined
     // A blaster is aimed and fired from the world, and a gift is shown off in the hand
     if (!isBlaster(id) && id !== 'gift' && !isPlanted(id) && !isCampItem(id)) {
       if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()

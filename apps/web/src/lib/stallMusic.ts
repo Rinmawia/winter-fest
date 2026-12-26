@@ -1,20 +1,23 @@
 import { useBiz } from './biz.ts'
 import { ears } from './audio.ts'
 import { me, serverNow } from './runtime.ts'
-import { hearing, useSpeakers } from './speakers.ts'
+import { plantedKind } from '@winter-fest/shared'
+import { hearing, hearingFilm, useSpeakers } from './speakers.ts'
 import { get } from './store.ts'
 
 /**
  * Stall music (Rin, 2026-12-23): an owner picks a YouTube song for their stall. Walking past you hear
  * it softly, only close by; with the stall open it gets louder and the stage turns down. Bluetooth
  * speakers (Rin, 2026-12-26) play here too, in step for everyone. One hidden player serves whichever is
- * loudest where you stand, so there is never more than one extra video running.
+ * loudest where you stand. A projector's film has a player of its own, as it is also seen, and takes its turn here for the sound.
  */
 
 /** Where each keeper stands right now, by stall index: the Keeper component keeps this up to date. */
 export const keepers = new Map<number, { x: number; z: number }>()
 /** How much of the stage stream gets through: below 1 while a stall's or a speaker's music is up close. */
 export const duck = { k: 1 }
+/** The projector heard now and how loud, 0 to 100 before your own volume: its player is in scene/projectorPlayer.ts. */
+export const film = { id: null as string | null, v: 0 }
 
 /** Heard from this far (m), softest at the edge; volume (0..100) walking past, and with the stall open. */
 const FAR = 12
@@ -45,9 +48,9 @@ interface Player {
 }
 type Api = { Player: new (el: HTMLElement, o: object) => Player }
 /** What should play now. `at` is set for speakers: how far into the song everybody is, in seconds. */
-interface Source { key: string; vid: string; v: number; speaker?: string; at?: number; paused?: boolean }
+interface Source { key: string; vid: string; v: number; speaker?: string; at?: number; paused?: boolean; /** Played by the projector's own player. */ film?: boolean }
 
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+export const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 let box: HTMLDivElement | null = null
 let player: Player | null = null
 let ready = false
@@ -114,10 +117,16 @@ function sources(): { all: Source[]; open: boolean } {
   }
   const { list, off } = useSpeakers.getState()
   if (!off) for (const x of list) {
+    if (!x.song) continue
+    if (plantedKind(x.id) === 'projector') {
+      const v = x.held === undefined ? hearingFilm(x) * 100 : 0
+      if (v > 0) all.push({ key: `film:${x.id}`, vid: x.song.vid, v, speaker: x.id, film: true })
+      continue
+    }
     const v = hearing(x) * 100
     const at = (x.held ?? serverNow() - x.at) / 1000
     // Its owner may turn it all the way down without the song starting over for everybody
-    if (x.song && v > 0 && at < x.song.secs + 5) all.push({ key: `speaker:${x.id}:${x.song.id}`, vid: x.song.vid, v, speaker: x.id, at: Math.max(0, at), paused: x.held !== undefined })
+    if (v > 0 && at < x.song.secs + 5) all.push({ key: `speaker:${x.id}:${x.song.id}`, vid: x.song.vid, v, speaker: x.id, at: Math.max(0, at), paused: x.held !== undefined })
   }
   return { all, open: false }
 }
@@ -127,15 +136,18 @@ export function stepStallMusic() {
   const s = get()
   const { all, open } = sources()
   const top = all.reduce<Source | null>((a, b) => (a && a.v >= b.v ? a : b), null)
-  const same = all.find((x) => x.key === loaded)
+  const same = all.find((x) => x.key === (film.id ? `film:${film.id}` : loaded))
   const want = same && top && top.v < same.v * TAKE_OVER ? same : top
-  playing = want
+  playing = want?.film ? null : want
+  film.id = want?.film ? want.speaker! : null
+  film.v = want?.film ? want.v : 0
   duck.k = open ? DUCK : want?.speaker && !want.paused ? 1 - 0.85 * Math.min(1, want.v / 40) : 1
   const hear = want?.speaker ?? null
   if (useSpeakers.getState().hear !== hear) useSpeakers.setState({ hear })
-  if (!want) {
+  if (!want || want.film) {
     if (player && ready && loaded) { player.pauseVideo(); loaded = '' }
-    return hold(false)
+    // The projector's own player knows whether it is held back
+    return want ? undefined : hold(false)
   }
   if (!player) return make(want)
   if (!ready) return
@@ -167,4 +179,5 @@ export function stepStallMusic() {
   player.setVolume(v)
   player.playVideo()
 }
-const hold = (blocked: boolean) => { if (useSpeakers.getState().blocked !== blocked) useSpeakers.setState({ blocked }) }
+/** Tells the page that the browser holds the sound back until a tap. */
+export const hold = (blocked: boolean) => { if (useSpeakers.getState().blocked !== blocked) useSpeakers.setState({ blocked }) }

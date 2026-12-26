@@ -39,7 +39,7 @@ const seconds = (d: string | undefined) => {
 interface ApiVideo {
   id: string
   snippet?: { liveBroadcastContent?: string; title?: string; channelTitle?: string; tags?: string[]; categoryId?: string }
-  contentDetails?: { duration?: string; contentRating?: { ytRating?: string } }
+  contentDetails?: { duration?: string; regionRestriction?: { allowed?: string[]; blocked?: string[] }; contentRating?: { ytRating?: string } }
   status?: { embeddable?: boolean }
   liveStreamingDetails?: { actualStartTime?: string }
 }
@@ -132,7 +132,7 @@ export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: 
  * live or blocked from playing on other sites. 'missing' when YouTube has no such video; null when it
  * could not be checked at all.
  */
-export interface VideoInfo { title: string; author: string; tags?: string[]; category?: string; adult: boolean; secs: number; live: boolean; embeddable: boolean; /** Only from the API: whether it is on right now, still to start, or neither. */ state?: 'live' | 'upcoming' | 'none'; /** When a live stream started. */ began?: number }
+export interface VideoInfo { title: string; author: string; tags?: string[]; category?: string; adult: boolean; secs: number; live: boolean; embeddable: boolean; /** Only from the API: it does not play in India, where the fest is. */ away?: boolean; /** Only from the API: whether it is on right now, still to start, or neither. */ state?: 'live' | 'upcoming' | 'none'; /** When a live stream started. */ began?: number }
 export async function videoInfo(env: YoutubeEnv, id: string): Promise<VideoInfo | 'missing' | null> {
   if (env.YOUTUBE_KEY) {
     const api = env.YOUTUBE_API || 'https://www.googleapis.com/youtube/v3'
@@ -141,12 +141,13 @@ export async function videoInfo(env: YoutubeEnv, id: string): Promise<VideoInfo 
       const v = got.items?.[0]
       if (!v) return 'missing'
       const on = v.snippet?.liveBroadcastContent
+      const region = v.contentDetails?.regionRestriction
       const began = Date.parse(v.liveStreamingDetails?.actualStartTime ?? '')
       return {
         state: on === 'live' || on === 'upcoming' ? on : 'none', ...(Number.isFinite(began) && { began }),
         title: v.snippet?.title ?? '', author: v.snippet?.channelTitle ?? '', tags: v.snippet?.tags ?? [], category: v.snippet?.categoryId ?? '',
         adult: v.contentDetails?.contentRating?.ytRating === 'ytAgeRestricted',
-        secs: seconds(v.contentDetails?.duration), live: on === 'live' || on === 'upcoming', embeddable: v.status?.embeddable !== false,
+        secs: seconds(v.contentDetails?.duration), live: on === 'live' || on === 'upcoming', embeddable: v.status?.embeddable !== false, away: region ? region.blocked?.includes('IN') === true || (region.allowed !== undefined && !region.allowed.includes('IN')) : false,
       }
     }
   }

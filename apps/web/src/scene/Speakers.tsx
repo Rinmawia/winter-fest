@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import type { Speaker } from '@winter-fest/shared'
+import { type Speaker, plantedId, plantedKind, soundOf } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { serverNow } from '../lib/runtime.ts'
@@ -16,7 +16,9 @@ const BEAT = 500
 const ring = new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2)
 
 /** One planted speaker: it thumps while it plays, with rings of light running out over the ground. */
-function One({ s }: { s: Speaker }) {
+function One({ s: own, film }: { s: Speaker; film?: Speaker }) {
+  // With a projector on beside it, it plays that sound
+  const s = film ? { ...own, song: film.song, at: film.at, held: undefined } : own
   const root = useRef<THREE.Group>(null!)
   const body = useRef<THREE.Group>(null!)
   const rings = useRef<THREE.Group>(null!)
@@ -30,7 +32,8 @@ function One({ s }: { s: Speaker }) {
     const d = g.position.distanceTo(camera.position)
     g.visible = d < FAR
     if (!g.visible) return
-    label.current.visible = d < READ
+    // Its projector's label says it already
+    label.current.visible = d < READ && !film
     const now = serverNow()
     const on = s.song !== null && s.held === undefined && s.vol > 0 && now >= s.at
     const t = on ? ((now - s.at) % BEAT) / BEAT : 1
@@ -53,5 +56,8 @@ function One({ s }: { s: Speaker }) {
 }
 export function Speakers() {
   const list = useSpeakers((s) => s.list)
-  return list.map((s) => <One key={s.id} s={s} />)
+  return list.filter((s) => plantedKind(s.id) === 'speaker').map((s) => {
+    const p = list.find((x) => x.id === plantedId('projector', s.id))
+    return <One key={s.id} s={s} film={p?.song && p.held === undefined && soundOf(p, [s]) ? p : undefined} />
+  })
 }

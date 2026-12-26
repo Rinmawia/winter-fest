@@ -1,4 +1,4 @@
-import { KISS_MS, RESTING, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
+import { KISS_MS, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
@@ -8,7 +8,7 @@ import { blip } from './audio.ts'
 import { seat } from './fun.ts'
 import { hasPassenger, isPassenger, mustRide, noWheelsAt } from './jobs.ts'
 import { send, sendShot } from './net.ts'
-import { mySpeaker, openSpeaker, plantSpeaker } from './speakers.ts'
+import { myPlanted, openPlanted, plantMine } from './speakers.ts'
 import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
 import { announce, get, set, toast } from './store.ts'
 import { saveLocal } from './cookies.ts'
@@ -123,7 +123,7 @@ export function equip(item: ItemId | null) {
   if (get().spelled[get().myId]) return
   if (seated()) return
   // It stands somewhere already, so there is none to hold
-  if (item === SPEAKER.item && mySpeaker()) return openSpeaker('mine')
+  if ((item === SPEAKER.item || item === PROJECTOR.item) && myPlanted(item)) return openPlanted(item, 'mine')
   if (item && isWeapon(item)) return armWith(MELEE[item] ? 'secondary' : 'primary')
   hopOff()
   const next = get().hold === item ? null : item
@@ -134,7 +134,7 @@ export function equip(item: ItemId | null) {
     const n = get().stock.firework
     toast(`${n} firework${n === 1 ? '' : 's'}. Aim and fire to light one.`)
   }
-  if (next === SPEAKER.item) toast(`${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to plant your speaker in ${SPEAKER_WHERE}.`)
+  if (next === SPEAKER.item || next === PROJECTOR.item) toast(`${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to plant your ${next} in ${SPEAKER_WHERE}.`)
   if (next && isPlanted(next)) {
     const n = get().stock[next]
     toast(`${n} ${ITEMS[next].name.toLowerCase()}${n === 1 ? '' : 's'}. ${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to set one down, then step back.`)
@@ -437,7 +437,7 @@ export function useHeld() {
   // Each thing is used the way it is meant to be: the guitar is played, food goes to the mouth, a gift is held out
   if (item === 'guitar') return playEmote(Anim.strum, 6000)
   if (item === PRO_CAMERA) return set({ phone: 'camera' })
-  if (item === SPEAKER.item) return plantSpeaker()
+  if (item === SPEAKER.item || item === PROJECTOR.item) return plantMine(item)
   const USE: Partial<Record<ItemId, number>> = { cocoa: Anim.sip, popcorn: Anim.sip, cottonCandy: Anim.sip, pinwheel: Anim.sip, foamHand: Anim.cheer, plush: Anim.hug, gift: Anim.offer, thleng: Anim.offer }
   playEmote(USE[item] ?? Anim.wave, 2400)
 }

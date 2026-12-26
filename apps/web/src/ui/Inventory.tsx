@@ -1,4 +1,4 @@
-import { SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
+import { PROJECTOR, SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -84,7 +84,7 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
     // Planted already, so its app opened. Fresh out of the bag it is held first: it goes down where you choose
-    if (id === SPEAKER.item) return get().hold === id ? close() : undefined
+    if (id === SPEAKER.item || id === PROJECTOR.item) return get().hold === id ? close() : undefined
     // Opens the camera in place of this screen
     if (id === PRO_CAMERA) return useHeld()
     if (!isBlaster(id) && id !== 'gift') {

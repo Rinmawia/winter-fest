@@ -21,3 +21,19 @@ export function SpeakerBody() {
     </>
   )
 }
+
+/** The projector itself, 0.5 m wide on three short legs, standing on y 0. Its lens looks along +z, tipped up. */
+export function ProjectorBody() {
+  return (
+    <>
+      {[[-0.18, 0.14], [0.18, 0.14], [0, -0.15]].map(([x, z], i) => <Cyl key={i} s={[0.05, 0.12, 0.05]} at={[x, 0.06, z]} c="#0d141b" />)}
+      <Box s={[0.5, 0.17, 0.4]} at={[0, 0.2, 0]} c="#e8edf2" />
+      <Box s={[0.51, 0.03, 0.41]} at={[0, 0.2, 0]} c="#26394c" />
+      <Box s={[0.34, 0.02, 0.24]} at={[0, 0.295, -0.03]} c="#c7d1da" />
+      <Cyl s={[0.17, 0.1, 0.17]} at={[-0.12, 0.215, 0.22]} rotation-x={Math.PI / 2 - 0.35} c="#1c2b3a" />
+      <Cyl s={[0.12, 0.02, 0.12]} at={[-0.12, 0.234, 0.27]} rotation-x={Math.PI / 2 - 0.35} c="#9ff4ff" glow={1} />
+      {[0, 1, 2].map((i) => <Box key={i} s={[0.16, 0.014, 0.01]} at={[0.12, 0.25 - i * 0.035, 0.203]} c="#26394c" />)}
+      <Box s={[0.05, 0.012, 0.05]} at={[0.17, 0.308, -0.1]} c="#5ff0b0" glow={0.8} />
+    </>
+  )
+}

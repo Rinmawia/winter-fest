@@ -1,6 +1,6 @@
 import {
-  Anim, type ItemId, type Pos, SPEAKER, SPEAKER_WHERE, type ServerMsg, type Speaker, type SpeakerDo, type SpeakerRoom, type SpeakerSong,
-  cleanAndCensor, collide, groundAt, notASong, speakerOk, youtubeId,
+  Anim, type ItemId, type Pos, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type ServerMsg, type Speaker, type SpeakerDo, type SpeakerRoom, type SpeakerSong,
+  cleanAndCensor, collide, groundAt, notASong, notForProjector, plantedId, plantedKind, soundOf, speakerOk, youtubeId,
 } from '@winter-fest/shared'
 import { type VideoInfo } from './youtube.ts'
 
@@ -16,6 +16,7 @@ interface Host {
 }
 interface Kept {
   uid: string
+  kind: Planted
   pub: Speaker
   queue: SpeakerSong[]
   /** Invited people by wallet, and who was asked until when. */
@@ -23,13 +24,22 @@ interface Kept {
   asked: Map<string, number>
   /** When its owner left the fest, 0 while they are here. */
   gone: number
+  /** Speakers: it carries the sound of its owner's projector right now, and whether that stopped a song of its own. */
+  lent?: { song: boolean }
 }
+/** What each is called, and what plays on it. */
+const SAY = {
+  speaker: { item: SPEAKER.item, full: 'Bluetooth speaker', name: 'speaker', one: 'song', many: 'songs', apart: SPEAKER.apart, maxSecs: SPEAKER.maxSecs, guessSecs: SPEAKER.guessSecs, max: `${SPEAKER.maxSecs / 60} minutes`, live: 'Pick a song.' },
+  projector: { item: PROJECTOR.item, full: 'projector', name: 'projector', one: 'video', many: 'videos', apart: PROJECTOR.apart, maxSecs: PROJECTOR.maxSecs, guessSecs: PROJECTOR.guessSecs, max: `${PROJECTOR.maxSecs / 3600} hours`, live: 'Pick a movie or a song.' },
+} as const
+const KINDS = ['speaker', 'projector'] as const
 /** On a ride, a swing or a gym bar there is no ground to put it on. */
 const ALOFT: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.ride, Anim.fly, Anim.float, Anim.lifted, Anim.jump])
 const r2 = (n: number) => Math.round(n * 100) / 100
 
-/** The Bluetooth speakers people planted: where they stand, what they play and who may add songs. Kept in memory only. */
+/** The Bluetooth speakers and projectors people planted: where they stand, what they play and who may add to it. Kept in memory only. */
 export class Speakers {
+  /** By kind and wallet: one of each for everybody. */
   private on = new Map<string, Kept>()
   private songs = 0
   private at = 0
@@ -39,6 +49,7 @@ export class Speakers {
   /** The ones this wallet owns or was invited to. */
   rooms = (uid: string): SpeakerRoom[] => [...this.on.values()].filter((s) => s.uid === uid || s.guests.has(uid)).map((s) => this.room(s))
   private room = (s: Kept): SpeakerRoom => ({ id: s.pub.id, queue: s.queue, guests: [...s.guests.values()] })
+  private of = (kind: Planted, uid: string) => this.on.get(`${kind}:${uid}`)
   private find = (id: unknown) => [...this.on.values()].find((s) => s.pub.id === id)
   private news(s: Kept) { this.h.all({ t: 'speaker', s: s.pub }) }
   private roomNews(s: Kept) {
@@ -51,40 +62,66 @@ export class Speakers {
     if (now - this.at < 1000) return
     this.at = now
     for (const s of [...this.on.values()]) {
-      if (s.gone && now - s.gone > SPEAKER.keepMs) this.off(s.uid)
+      if (s.gone && now - s.gone > SPEAKER.keepMs) this.off(s.uid, s.kind)
       else if (s.pub.song && s.pub.held === undefined && now >= s.pub.at + s.pub.song.secs * 1000) this.next(s)
     }
+    for (const s of this.on.values()) if (s.kind === 'speaker') this.lend(s)
+  }
+  /** While its owner's projector plays beside it, a speaker plays that sound, and its own songs wait. */
+  private lend(s: Kept) {
+    const film = this.of('projector', s.uid)
+    const on = !!film?.pub.song && film.pub.held === undefined && soundOf(film.pub, [s.pub]) !== null
+    if (on === (s.lent !== undefined)) return
+    if (on) {
+      s.lent = { song: s.pub.song !== null && s.pub.held === undefined }
+      if (s.lent.song) this.hold(s, true)
+      return
+    }
+    const { song } = s.lent!
+    s.lent = undefined
+    if (song) this.hold(s, false)
+    else if (!s.pub.song) this.next(s)
+  }
+  private hold(s: Kept, on: boolean) {
+    const { song, at, held } = s.pub
+    if (!song || on === (held !== undefined)) return
+    const now = Date.now()
+    s.pub = on ? { ...s.pub, held: Math.max(0, now - at) } : { ...s.pub, at: now - held!, held: undefined }
+    this.news(s)
   }
   private next(s: Kept) {
     const had = s.pub.song !== null
-    const song = s.queue.shift() ?? null
+    // What comes after waits for the projector to be done
+    const song = s.lent ? null : s.queue.shift() ?? null
+    if (s.lent) s.lent.song = false
     if (!song && !had) return
     s.pub = { ...s.pub, song, at: song ? Date.now() + SPEAKER.leadMs : 0, held: undefined }
     this.news(s)
     if (song) this.roomNews(s)
   }
   /** Back on another visit, or after a lost connection. */
-  came(uid: string) { const s = this.on.get(uid); if (s) s.gone = 0 }
+  came(uid: string) { for (const k of KINDS) { const s = this.of(k, uid); if (s) s.gone = 0 } }
   left(uid: string) {
-    const s = this.on.get(uid)
-    if (s && ![...this.h.players.values()].some((p) => p.uid === uid)) s.gone = Date.now()
+    if ([...this.h.players.values()].some((p) => p.uid === uid)) return
+    for (const k of KINDS) { const s = this.of(k, uid); if (s) s.gone = Date.now() }
   }
   /** Packed up, given away or taken by a moderator. */
-  off(uid: string) {
-    const s = this.on.get(uid)
+  off(uid: string, kind: Planted) {
+    const s = this.of(kind, uid)
     if (!s) return
-    this.on.delete(uid)
+    this.on.delete(`${kind}:${uid}`)
     this.h.all({ t: 'speakerGone', id: s.pub.id })
   }
 
   async onMessage(me: Who, m: SpeakerDo) {
     const tell = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
-    const mine = this.on.get(me.uid)
+    const kind: Planted = m.kind === 'projector' ? 'projector' : 'speaker'
+    const mine = this.of(kind, me.uid)
     switch (m.do) {
-      case 'plant': return this.plant(me, tell)
+      case 'plant': return this.plant(me, kind, tell)
       case 'pack':
-        if (m.id === undefined || m.id === me.tag) return this.off(me.uid)
-        if (me.admin) { const s = this.find(m.id); if (s) { this.h.sendAll(s.uid, { t: 'notice', text: 'A moderator packed up your speaker.' }); this.off(s.uid) } }
+        if (m.id === undefined || m.id === plantedId(kind, me.tag)) return this.off(me.uid, kind)
+        if (me.admin) { const s = this.find(m.id); if (s) { this.h.sendAll(s.uid, { t: 'notice', text: `A moderator packed up your ${s.kind}.` }); this.off(s.uid, s.kind) } }
         return
       case 'add': return this.add(me, m.id, String(m.url ?? '').slice(0, 300), tell)
       case 'remove': {
@@ -96,14 +133,14 @@ export class Speakers {
       }
       case 'join': {
         const s = this.find(m.id)
-        if (!s) return tell('That speaker is gone.')
+        if (!s) return tell(`That ${plantedKind(String(m.id))} is gone.`)
         if (s.uid === me.uid || s.guests.has(me.uid)) return
         const until = s.asked.get(me.uid) ?? 0
         s.asked.delete(me.uid)
         if (Date.now() > until) return tell('That invitation ran out. Ask them to invite you again.')
-        if (s.guests.size >= SPEAKER.guests) return tell('That speaker has all the guests it can take.')
+        if (s.guests.size >= SPEAKER.guests) return tell(`That ${s.kind} has all the guests it can take.`)
         s.guests.set(me.uid, { tag: me.tag, name: me.name })
-        this.h.sendAll(s.uid, { t: 'notice', text: `${me.name} can add songs to your speaker now.` })
+        this.h.sendAll(s.uid, { t: 'notice', text: `${me.name} can add ${SAY[s.kind].many} to your ${s.kind} now.` })
         return this.roomNews(s)
       }
       case 'leave': {
@@ -116,11 +153,14 @@ export class Speakers {
     if (!mine) return
     switch (m.do) {
       case 'skip': return this.next(mine)
-      case 'pause': {
-        const { song, at, held } = mine.pub
-        if (!song || (m.on === true) === (held !== undefined)) return
-        const now = Date.now()
-        mine.pub = m.on === true ? { ...mine.pub, held: Math.max(0, now - at) } : { ...mine.pub, at: now - held!, held: undefined }
+      case 'pause':
+        if (mine.lent && m.on !== true) return tell('Your speaker is playing the sound of your projector. Pause the projector first.')
+        return this.hold(mine, m.on === true)
+      case 'seek': {
+        const { song, held } = mine.pub
+        if (!song || !Number.isFinite(m.to)) return
+        const to = Math.round(Math.min(song.secs - 1, Math.max(0, m.to)) * 1000)
+        mine.pub = held === undefined ? { ...mine.pub, at: Date.now() - to } : { ...mine.pub, held: to }
         return this.news(mine)
       }
       case 'volume': {
@@ -147,35 +187,39 @@ export class Speakers {
     this.roomNews(s)
   }
 
-  private plant(me: Who, tell: (text: string) => void) {
-    if (!this.h.has(me.uid, SPEAKER.item)) return tell('Get a Bluetooth speaker from the Store first.')
+  private plant(me: Who, kind: Planted, tell: (text: string) => void) {
+    if (!this.h.has(me.uid, SAY[kind].item)) return tell(`Get a ${SAY[kind].full} from the Store first.`)
     const [x, y, z, ry, anim] = me.p
-    if (!speakerOk(x, z)) return tell(`No speakers here. Plant it in ${SPEAKER_WHERE}.`)
-    if (ALOFT.has(anim) || y - groundAt(x, z, y) > 0.6) return tell('Stand on the ground to plant your speaker.')
+    if (!speakerOk(x, z)) return tell(`No ${kind}s here. Plant it in ${SPEAKER_WHERE}.`)
+    if (ALOFT.has(anim) || y - groundAt(x, z, y) > 0.6) return tell(`Stand on the ground to plant your ${kind}.`)
     const spot = { x: x + Math.sin(ry) * SPEAKER.reach, y, z: z + Math.cos(ry) * SPEAKER.reach }
+    // Beside your other one, not inside it
+    const other = this.of(kind === 'speaker' ? 'projector' : 'speaker', me.uid)
+    if (other && Math.hypot(other.pub.p[0] - spot.x, other.pub.p[2] - spot.z) < 0.7) { spot.x += Math.cos(ry) * 0.9; spot.z -= Math.sin(ry) * 0.9 }
     // Never inside a tree or a wall, nor over a border
     collide(spot, 0.3)
     if (!speakerOk(spot.x, spot.z)) { spot.x = x; spot.z = z }
     for (const s of this.on.values()) {
-      if (s.uid !== me.uid && Math.hypot(s.pub.p[0] - spot.x, s.pub.p[2] - spot.z) < SPEAKER.apart) return tell(`${s.pub.name}'s speaker is right here. Go a little further away, or ask them to invite you.`)
+      if (s.kind === kind && s.uid !== me.uid && Math.hypot(s.pub.p[0] - spot.x, s.pub.p[2] - spot.z) < SAY[kind].apart) return tell(`${s.pub.name}'s ${kind} is right here. Go a little further away, or ask them to invite you.`)
     }
     const p: Speaker['p'] = [r2(spot.x), r2(groundAt(spot.x, spot.z, y + 0.3)), r2(spot.z)]
-    const had = this.on.get(me.uid)
-    const s: Kept = had ?? { uid: me.uid, queue: [], guests: new Map(), asked: new Map(), gone: 0, pub: { id: me.tag, name: me.name, p, ry: 0, vol: SPEAKER.volume, song: null, at: 0 } }
+    const had = this.of(kind, me.uid)
+    const s: Kept = had ?? { uid: me.uid, kind, queue: [], guests: new Map(), asked: new Map(), gone: 0, pub: { id: plantedId(kind, me.tag), name: me.name, p, ry: 0, vol: SPEAKER.volume, song: null, at: 0 } }
     s.pub = { ...s.pub, name: me.name, p, ry: r2(ry) }
-    this.on.set(me.uid, s)
+    this.on.set(`${kind}:${me.uid}`, s)
     this.news(s)
     if (!had) this.roomNews(s)
   }
 
   private async add(me: Who, id: string, url: string, tell: (text: string) => void) {
+    const what = SAY[plantedKind(String(id))]
     // Looked up again after YouTube answered, as anything may have changed by then
     const open = (): Kept | null => {
       const s = this.find(id)
-      if (!s) return tell('That speaker is gone.'), null
-      if (s.uid !== me.uid && !s.guests.has(me.uid)) return tell('Only people its owner invited can add songs.'), null
-      if (s.queue.length >= SPEAKER.queue) return tell('The queue is full. Wait for a song to finish.'), null
-      if (s.uid !== me.uid && s.queue.filter((q) => q.by === me.tag).length >= SPEAKER.each) return tell(`You already have ${SPEAKER.each} songs waiting. Add more once one has played.`), null
+      if (!s) return tell(`That ${what.name} is gone.`), null
+      if (s.uid !== me.uid && !s.guests.has(me.uid)) return tell(`Only people its owner invited can add ${what.many}.`), null
+      if (s.queue.length >= SPEAKER.queue) return tell(`The queue is full. Wait for a ${what.one} to finish.`), null
+      if (s.uid !== me.uid && s.queue.filter((q) => q.by === me.tag).length >= SPEAKER.each) return tell(`You already have ${SPEAKER.each} ${what.many} waiting. Add more once one has played.`), null
       return s
     }
     if (this.h.hushed(me) || !open()) return
@@ -185,15 +229,16 @@ export class Speakers {
     if (info === 'missing') return tell('YouTube has no video at that link.')
     if (!info) return tell('Could not check that video with YouTube just now. Try again in a minute.')
     if (!info.embeddable) return tell('The owner of that video does not let it play outside YouTube. Try another one.')
-    if (info.live) return tell('Live streams cannot play on a speaker. Pick a song.')
-    if (info.secs > SPEAKER.maxSecs) return tell(`Pick something under ${SPEAKER.maxSecs / 60} minutes long.`)
-    // Songs only, like everything else other people hear (Rin)
-    const why = notASong({ id: vid, ...info })
-    if (why) return tell(why.replace('on the big screen', 'on a speaker'))
+    if (info.live) return tell(`Live streams cannot play on a ${what.name}. ${what.live}`)
+    if (info.away) return tell('That video does not play in India. Try another one.')
+    if (info.secs > what.maxSecs) return tell(`Pick something under ${what.max} long.`)
+    // Songs only, like everything else other people hear, and movies too on a projector (Rin)
+    const why = what.name === 'projector' ? notForProjector({ id: vid, ...info }) : notASong({ id: vid, ...info })?.replace('on the big screen', 'on a speaker')
+    if (why) return tell(why)
     const s = open()
     if (!s) return
-    s.queue.push({ id: ++this.songs, vid, title: cleanAndCensor(info.title, 80), secs: info.secs || SPEAKER.guessSecs, by: me.tag, name: me.name })
-    if (s.pub.song) this.roomNews(s)
+    s.queue.push({ id: ++this.songs, vid, title: cleanAndCensor(info.title, 80), secs: info.secs || what.guessSecs, by: me.tag, name: me.name })
+    if (s.pub.song || s.lent) this.roomNews(s)
     else this.next(s)
   }
 }

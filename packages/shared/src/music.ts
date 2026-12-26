@@ -45,6 +45,26 @@ const MUSICY = /\b(song|songs|music|lyrics?|lyrical|official\s*(video|audio|mv|m
 /** YouTube category ids: 10 Music. People & Blogs (22) and Entertainment (24) count when the video looks like music. */
 const MUSIC_CAT = '10', MAYBE_CATS = new Set(['22', '24'])
 
+/** What stays out of films too. Horror and the like are kinds of films, so those words are fine there. */
+const VILE = /\b(memes?|prank(s|ed)?|troll(ing|ed)|ear\s*rape|earrape|gore|gory|nsfw|porn|nude|nudity|18\+|shitpost|skibidi|try\s*not\s*to\s*laugh|fails?\s*compilation|beheading|graphic\s*content|accident\s*(video|footage)|ytp|youtube\s*poop)\b/i
+/** Hints that a video is a film, for uploads outside YouTube's film categories. */
+const FILMY = /\b(movies?|films?|cinema|trailer|teaser|documentary|animated|animation|cartoons?|web\s*series|full\s*episode|episode\s*\d+|telefilm)\b/i
+/** Film & Animation (1), Short Movies (18), Movies and its kinds (30 to 42), Shows (43) and Trailers (44). */
+const FILM_CATS = new Set(['1', '18', ...Array.from({ length: 15 }, (_, i) => String(30 + i))])
+/** Uploads of films are often filed under one of these: music, comedy, people, entertainment, education. */
+const MAYBE_FILM = new Set(['10', '22', '23', '24', '27'])
+
+/** What a projector may show: songs, and movies, shows and short films (Rin, 2026-12-27). Why not, in words for the player, or null. */
+export function notForProjector(v: SongFacts): string | null {
+  const text = [v.title, v.author ?? '', ...(v.tags ?? [])].join(' \n ')
+  if (RICKROLLS.has(v.id) || RICK.test(text)) return 'Nice try! Rickrolls are not allowed on a projector.'
+  if (v.adult) return 'Age-restricted videos cannot play on a projector.'
+  if (VILE.test(text)) return 'Only movies and songs can play on a projector, and that one looks like a meme, a prank or something upsetting.'
+  const named = FILMY.test(`${v.title} \n ${v.author ?? ''}`)
+  if (v.category === undefined ? named : FILM_CATS.has(v.category) || (named && MAYBE_FILM.has(v.category))) return null
+  return notASong(v) && 'Only movies, shows, short films and songs can play on a projector. Pick one of those.'
+}
+
 /** Why a request is refused, in words for the player, or null for a song that may play. */
 export function notASong(v: SongFacts): string | null {
   const text = [v.title, v.author ?? '', ...(v.tags ?? [])].join(' \n ')

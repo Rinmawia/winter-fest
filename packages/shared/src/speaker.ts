@@ -31,6 +31,31 @@ export const SPEAKER = {
   leadMs: 1000,
 } as const
 
+/**
+ * The projector (Rin, 2026-12-27): planted and shared like a speaker, it shows videos from YouTube in the air like a
+ * hologram, movies included. It has no sound of its own: that comes out of its owner's Bluetooth speaker, standing near it.
+ */
+export const PROJECTOR = {
+  item: 'projector' satisfies ItemId,
+  maxSecs: 4 * 3600, guessSecs: 2 * 3600,
+  /** Two projectors stand at least this far apart, so their pictures do not run into each other. */
+  apart: 12,
+  /** The owner's speaker has to stand within this of it, in metres. */
+  link: 12,
+  /** The picture in the air: its size, how far in front of the projector it hangs, and how high its lower edge is. */
+  w: 4.8, h: 2.7, ahead: 2.6, up: 1.45,
+} as const
+
+/** Both are planted, played and shared the same way, so they share their messages. A projector's id has a mark in front of its owner's tag. */
+export type Planted = 'speaker' | 'projector'
+export const plantedId = (kind: Planted, tag: string) => (kind === 'projector' ? `p:${tag}` : tag)
+export const plantedKind = (id: string): Planted => (id.startsWith('p:') ? 'projector' : 'speaker')
+/** The speaker a projector sounds from: its owner's own, planted close by. */
+export function soundOf(p: Speaker, all: Iterable<Speaker>): Speaker | null {
+  for (const s of all) if (plantedId('projector', s.id) === p.id && Math.hypot(s.p[0] - p.p[0], s.p[1] - p.p[1], s.p[2] - p.p[2]) <= PROJECTOR.link) return s
+  return null
+}
+
 /** Ngei Ngei Park, the carnival, the kawnchei (Ramhlun North) and Sakawrhmuituai Tlang. Nowhere at the fest itself. */
 export const SPEAKER_ZONES: readonly Zone[] = ['park', 'carnival', 'ramhlun', 'tlang']
 export const speakerOk = (x: number, z: number) => SPEAKER_ZONES.includes(zoneAt(x, z))
@@ -38,7 +63,7 @@ export const SPEAKER_WHERE = 'the park, the carnival, the kawnchei or Sakawrhmui
 
 /** `by` is the tag of whoever added it, `name` what they were called. */
 export interface SpeakerSong { id: number; vid: string; title: string; secs: number; by: string; name: string }
-/** A planted speaker, as everybody sees and hears it. `id` is its owner's tag. */
+/** A planted speaker or projector, as everybody sees and hears it. `id` is its owner's tag, see plantedId. `ry` is the way its owner looked. A projector's `vol` is not used. */
 export interface Speaker {
   id: string
   name: string
@@ -54,7 +79,8 @@ export interface Speaker {
 /** What only its owner and guests see. */
 export interface SpeakerRoom { id: string; queue: SpeakerSong[]; guests: { tag: string; name: string }[] }
 
-export type SpeakerDo =
+/** `kind` says which of your own two is meant, the speaker when left out. */
+export type SpeakerDo = { kind?: Planted } & (
   /** Set the speaker down in front of you, or move it there with its music. */
   | { do: 'plant' }
   /** Pack it up. An admin can do it to anybody's, by `id`. */
@@ -63,6 +89,8 @@ export type SpeakerDo =
   | { do: 'remove'; id: string; song: number }
   | { do: 'skip' }
   | { do: 'pause'; on: boolean }
+  /** On to `to` seconds into what is playing. */
+  | { do: 'seek'; to: number }
   | { do: 'volume'; vol: number }
   | { do: 'invite'; to: string }
   /** Say yes to an invitation, and go again. */
@@ -70,6 +98,7 @@ export type SpeakerDo =
   | { do: 'leave'; id: string }
   /** The owner takes a guest off the list. */
   | { do: 'uninvite'; tag: string }
+)
 export type SpeakerMsg =
   /** One was planted, or something about it changed. */
   | { t: 'speaker'; s: Speaker }

@@ -132,7 +132,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 24
+export const PROTOCOL = 25
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -300,7 +300,7 @@ export type ClientMsg =
   | { t: 'super'; text: string; tier: TierId; img?: string }
   /** Pay for a YouTube video on the main screen: a link or a bare id. */
   | { t: 'music'; url: string }
-  /** Your Bluetooth speaker, or one you were invited to. */
+  /** Your Bluetooth speaker or projector, or one you were invited to. */
   | ({ t: 'speaker' } & SpeakerDo)
   /** Admins only: pin a line at the top of everyone's chat, or null to take it down. */
   | { t: 'pin'; text: string | null; name?: string }

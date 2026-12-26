@@ -7,7 +7,7 @@ import {
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
-  SPEAKER, MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
+  PROJECTOR, SPEAKER, MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
@@ -227,7 +227,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   jobs = new Jobs(this)
   /** The dance floor in Ramhlun North: floor.ts. */
   floor = new Floor(this)
-  /** Planted Bluetooth speakers and their queues: speakers.ts. */
+  /** Planted Bluetooth speakers and projectors, and their queues: speakers.ts. */
   speakers = new Speakers(this)
   video = (id: string) => videoInfo(this.env, id)
   camps = new Camps(this)
@@ -1446,7 +1446,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sql`INSERT INTO owned (uid, item, ts) VALUES (${me.uid}, ${key}, ${Date.now()}) ON CONFLICT DO NOTHING`
     this.sql`INSERT INTO gifts (from_uid, to_uid, item, ts) VALUES (${from.uid}, ${me.uid}, ${key}, ${Date.now()})`
     const left = this.owned(from.uid)
-    if (key === SPEAKER.item) this.speakers.off(from.uid)
+    if (key === SPEAKER.item || key === PROJECTOR.item) this.speakers.off(from.uid, key)
     // Whatever the giver had on or out goes back to what they still own, on every tab they have open
     for (const p of this.players.values()) {
       if (p.uid !== from.uid) continue
@@ -2715,7 +2715,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   /** Sends every tab of one browser out, and keeps it out if banned. */
   remove(uid: string, name: string, banned: boolean) {
-    this.speakers.off(uid)
+    this.speakers.off(uid, 'speaker')
+    this.speakers.off(uid, 'projector')
     if (banned) this.sql`INSERT INTO bans (uid, kind, name, ts) VALUES (${uid}, 'ban', ${name}, ${Date.now()}) ON CONFLICT DO NOTHING`
     for (const p of [...this.players.values()]) {
       if (p.uid !== uid) continue

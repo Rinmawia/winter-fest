@@ -25,7 +25,7 @@ import { lensFrame, portraitOn, softness } from './portraitLens.ts'
  * through it while anything nearer to the camera still covers it.
  */
 const PX = 1280
-const cssScene = new THREE.Scene()
+export const cssScene = new THREE.Scene()
 const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false, toneMapped: false })
 /** On the screen when the stream is down. */
 const cardMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false })
@@ -75,7 +75,7 @@ function aimOtb(now: number) {
   c.lookAt(at)
 }
 
-interface YTPlayer {
+export interface YTPlayer {
   playVideo(): void
   unMute(): void
   mute(): void
@@ -99,7 +99,7 @@ declare global {
   interface Window { YT?: YTApi; onYouTubeIframeAPIReady?: () => void }
 }
 let api: Promise<YTApi> | null = null
-const loadApi = () =>
+export const loadApi = () =>
   (api ??= new Promise((resolve, reject) => {
     if (window.YT?.Player) return resolve(window.YT)
     window.onYouTubeIframeAPIReady = () => resolve(window.YT!)
@@ -201,7 +201,7 @@ export function prepareStream() {
         onStateChange: ({ data }) => {
           if (data === 1) {
             set({ streamState: 'playing' })
-            if (facing && !player?.isMuted()) setTimeout(backToStage, 400)
+            if (isFacing(player) && !player?.isMuted()) setTimeout(backToStage, 400)
             show.on?.play()
             if (!player?.isMuted() || Date.now() - unmutedAt < 2500) return
             unmutedAt = Date.now()
@@ -265,21 +265,28 @@ export function turnOnStageSound() {
   setTimeout(() => { if (!soundOn()) faceVideo() }, 1500)
 }
 
-/** While true, the video is shown flat for a tap instead of on the stage. */
-let facing: null | { saved: [HTMLElement, string][]; box: HTMLDivElement; done: ReturnType<typeof setTimeout> } = null
-function faceVideo() {
-  const frame = show.frame
+const stagePlayer = () => player
+type Saved = [el: HTMLElement, was: string, of: 'transform' | 'visibility'][]
+/** While set, a video is shown flat for a tap instead of in the world. */
+let facing: null | { player: YTPlayer; saved: Saved; box: HTMLDivElement; done: ReturnType<typeof setTimeout> } = null
+/** The frames in the layer sit in here. */
+export const frameHome = () => css?.domElement.firstElementChild?.firstElementChild ?? null
+export const isFacing = (p: YTPlayer | null) => facing !== null && facing.player === p
+/** Shows a player of the CSS layer flat, the stage's unless another is named. */
+export function faceVideo(frame = show.frame, player: YTPlayer | null = stagePlayer(), what = 'stage sound') {
   const host = css?.domElement
   const view = host?.firstElementChild as HTMLElement | null | undefined
   const cam = view?.firstElementChild as HTMLElement | null | undefined
-  if (facing || !frame || !host || !view || !cam || !player || get().streamState === 'error') return
+  if (facing || !frame || !host || !view || !cam || !player || (frame === show.frame && get().streamState === 'error')) return
   set({ phone: null, needsTap: false })
   // Paused with the sound on, so the tap on YouTube's play button starts it with sound
-  quietOnPurpose = false
+  if (frame === show.frame) quietOnPurpose = false
   player.unMute()
   player.pauseVideo()
   // The renderer's own transforms come back exactly as they were, or its cache would keep the flat ones
-  const saved: [HTMLElement, string][] = [[view, view.style.transform], [cam, cam.style.transform], [frame, frame.style.transform], [frame, frame.style.visibility]]
+  const saved: Saved = [[view, view.style.transform, 'transform'], [cam, cam.style.transform, 'transform'], [frame, frame.style.transform, 'transform']]
+  // Any other video in the layer stays out of sight meanwhile
+  for (const f of cam.querySelectorAll('iframe')) { saved.push([f, f.style.visibility, 'visibility']); f.style.visibility = 'hidden' }
   const W = host.clientWidth
   const H = host.clientHeight
   const k = Math.min((W * 0.92) / Number(frame.width), (H * 0.62) / Number(frame.height))
@@ -291,27 +298,27 @@ function faceVideo() {
   const box = document.createElement('div')
   box.className = 'sound-tap'
   const p = document.createElement('p')
-  p.textContent = 'Tap the video to turn on the stage sound'
+  p.textContent = `Tap the video to turn on the ${what}`
   const no = document.createElement('button')
   no.className = 'btn'
   no.textContent = 'Not now'
   no.addEventListener('click', () => backToStage())
   box.append(p, no)
   host.append(box)
-  facing = { saved, box, done: setTimeout(() => backToStage(), 45_000) }
+  facing = { player, saved, box, done: setTimeout(() => backToStage(), 45_000) }
 }
 /** Puts the video back on the stage, playing. */
-function backToStage() {
+export function backToStage() {
   if (!facing) return
-  const { saved, box, done } = facing
+  const { player: shown, saved, box, done } = facing
   facing = null
   clearTimeout(done)
-  // The two frame entries restore transform, then visibility
-  saved.forEach(([el, v], i) => { if (i === 3) el.style.visibility = v; else el.style.transform = v })
+  for (const [el, v, k] of saved) el.style[k] = v
   box.remove()
   css?.domElement.classList.remove('facing')
+  shown.playVideo()
+  if (shown !== player) return
   applied = -1
-  player?.playVideo()
   if (streamGain(me.pos.x, me.pos.z) < 0.2) toast('Sound is on. Walk up to the stage to hear it.')
 }
 
@@ -321,7 +328,7 @@ const STILL_H = 720
 const LIVE_STILL_REFRESH_MS = 30_000
 const LIVE_STILL_CAMERA_MS = 10_000
 const still: { key: string; cv: ReturnType<typeof makeCanvas> | null } = { key: '', cv: null }
-const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => {
+export const picture = (url: string) => new Promise<HTMLImageElement | null>((done) => {
   const i = new Image()
   i.crossOrigin = 'anonymous'
   // A missing picture still arrives, as a tiny gray one
@@ -602,13 +609,16 @@ function liveCard() {
   return tex
 }
 
+/** Other videos in the world join in here: true before a render that needs stills, false after it. */
+export const stills = new Set<(on: boolean) => void>()
 /** Run a render with a still where the video would be. */
 function withStill(fn: () => void) {
-  if (!hole) return fn()
-  const m = hole.material
-  if (m === holeMat) hole.material = stillMat
+  stills.forEach((s) => s(true))
+  const m = hole?.material
+  if (hole && m === holeMat) hole.material = stillMat
   fn()
-  hole.material = m
+  if (hole && m) hole.material = m
+  stills.forEach((s) => s(false))
 }
 
 let softBy = 0

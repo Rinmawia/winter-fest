@@ -1802,6 +1802,8 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .spk-video img { width: 100%; height: 100%; object-fit: cover; }
 .spk-now { display: grid; min-width: 0; } .spk-now b { overflow-wrap: anywhere; } .spk-now small, .spk-time small { color: var(--dim); }
 .spk-time { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; } .spk-time i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ff7a3d calc(var(--k) * 100%), #f6f5f52e 0); }
+.spk-time input { grid-column: 1 / -1; width: 100%; margin: 0; }
+.spk-need { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: #ffffff14; } .spk-need span { flex: 1; min-width: 0; display: grid; } .spk-need small { color: var(--dim); } .spk-need .btn { flex: 1 1 100%; }
 .spk-keys { display: flex; flex-wrap: wrap; gap: 8px; } .spk-keys .btn { flex: 1 1 auto; }
 .spk-add { display: flex; gap: 8px; } .spk-add input { flex: 1; }
 .spk .tracks .track span { flex: 1; } .spk .tracks .track .btn { flex: none; }

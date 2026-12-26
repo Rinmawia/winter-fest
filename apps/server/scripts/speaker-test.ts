@@ -4,15 +4,16 @@
  */
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { ITEM_PRICE, type Pos, SPEAKER, hill, speakerGain, speakerOk } from '@winter-fest/shared'
+import { ITEM_PRICE, PROJECTOR, type Pos, SPEAKER, hill, speakerGain, speakerOk } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
-const SECS: Record<string, number> = { SHORTsong01: 4, LONGsong001: 200, LONGsong002: 200, LONGsong003: 200, LONGsong004: 200, LONGsong005: 200, HOURsong001: 3600 }
+const SECS: Record<string, number> = { SHORTsong01: 4, LONGsong001: 200, LONGsong002: 200, LONGsong003: 200, LONGsong004: 200, LONGsong005: 200, HOURsong001: 3600, FULLmovie01: 7200, LONGmovie01: 5 * 3600, VLOGvideo01: 300, AWAYmovie01: 6000 }
 const yt = createServer((req, res) => {
   const id = new URL(req.url!, 'http://x').searchParams.get('id') ?? ''
-  const title = id === 'MEMEvideo01' ? 'Funniest meme compilation' : `Song ${id} (Official Video)`
+  const movie = id.includes('movie')
+  const title = id === 'MEMEvideo01' ? 'Funniest meme compilation' : movie ? `Haunted Hills ${id} | Full Horror Movie` : id === 'VLOGvideo01' ? 'What I had for lunch' : `Song ${id} (Official Video)`
   res.setHeader('content-type', 'application/json')
-  res.end(JSON.stringify({ items: SECS[id] || id === 'MEMEvideo01' ? [{ id, snippet: { title, channelTitle: 'Band', categoryId: '10', tags: [], liveBroadcastContent: 'none' }, contentDetails: { duration: `PT${SECS[id] ?? 100}S`, contentRating: {} }, status: { embeddable: true } }] : [] }))
+  res.end(JSON.stringify({ items: SECS[id] || id === 'MEMEvideo01' ? [{ id, snippet: { title, channelTitle: 'Band', categoryId: movie ? '1' : id === 'VLOGvideo01' ? '19' : '10', tags: [], liveBroadcastContent: 'none' }, contentDetails: { duration: `PT${SECS[id] ?? 100}S`, contentRating: {}, ...(id === 'AWAYmovie01' && { regionRestriction: { allowed: ['US'] } }) }, status: { embeddable: true } }] : [] }))
 }).listen(9998)
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -138,6 +139,61 @@ await b.wait('speaker', (m) => m.s.id === c.tag)
 c.send({ t: 'speaker', do: 'pack' })
 await b.wait('speakerGone', (m) => m.id === c.tag)
 ok('given away it is packed up, and works for its new owner')
+
+// The projector: Owner has the coins for one, and Late has the speaker now
+a2.move(on(-80, 44))
+await wait(400)
+await admin({ action: 'coins', id: a2.welcome.wallet, amount: 10000 })
+await a2.wait('coins', (m) => m.coins >= 6500)
+for (const item of ['projector', 'speaker'] as const) { a2.send({ t: 'unlock', item }); await a2.wait('owned', (m) => m.items.includes(item)) }
+a2.log.length = b.log.length = 0
+const film = `p:${a2.tag}`
+a2.send({ t: 'speaker', do: 'plant', kind: 'projector' })
+assert.deepEqual([(await b.wait('speaker')).s.id, ITEM_PRICE.projector], [film, 4000])
+a2.send({ t: 'speaker', do: 'invite', kind: 'projector', to: b.id })
+assert.equal((await b.wait('speakerAsk')).id, film)
+b.send({ t: 'speaker', do: 'join', id: film })
+await a2.wait('speakerRoom', (m) => m.room.id === film && m.room.guests.length === 1)
+for (const [vid, why] of [['MEMEvideo01', /meme/], ['VLOGvideo01', /Only movies, shows/], ['LONGmovie01', /under 4 hours/], ['AWAYmovie01', /in India/]] as const) {
+  a2.send({ t: 'speaker', do: 'add', kind: 'projector', id: film, url: vid })
+  await a2.wait('notice', (m) => why.test(m.text))
+  await wait(1500)
+}
+a2.send({ t: 'speaker', do: 'plant' })
+await b.wait('speaker', (m) => m.s.id === a2.tag)
+a2.send({ t: 'speaker', do: 'add', id: a2.tag, url: 'FULLmovie01' })
+await a2.wait('notice', (m) => /under 10 minutes/.test(m.text))
+await wait(3000)
+a2.send({ t: 'speaker', do: 'add', id: a2.tag, url: 'LONGsong001' })
+await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.song !== null)
+ok('a projector shows movies and songs that play in India and nothing else, and a speaker still only songs')
+
+b.log.length = 0
+b.send({ t: 'speaker', do: 'add', id: film, url: 'FULLmovie01' })
+const shown = (await b.wait('speaker', (m) => m.s.id === film)).s
+assert.deepEqual([shown.song!.vid, shown.song!.secs], ['FULLmovie01', 7200])
+await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held !== undefined)
+a2.send({ t: 'speaker', do: 'pause', on: false })
+await a2.wait('notice', (m) => /Pause the projector first/.test(m.text))
+b.log.length = 0
+b.send({ t: 'speaker', do: 'seek', kind: 'projector', to: 60 })
+a2.send({ t: 'speaker', do: 'seek', kind: 'projector', to: 3600 })
+const far = (await b.wait('speaker', (m) => m.s.id === film)).s
+assert.ok(Math.abs(Date.now() - far.at - 3600_000) < 500)
+a2.send({ t: 'speaker', do: 'pause', kind: 'projector', on: true })
+await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held === undefined)
+ok('while the movie plays the speaker beside it lends its sound and its song waits, and only the owner moves the movie along')
+
+a2.send({ t: 'speaker', do: 'pause', kind: 'projector', on: false })
+await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held !== undefined)
+b.log.length = 0
+a2.move(on(-80 + PROJECTOR.link + 6, 44))
+await wait(400)
+a2.send({ t: 'speaker', do: 'plant' })
+await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held === undefined)
+a2.send({ t: 'speaker', do: 'pack', kind: 'projector' })
+await b.wait('speakerGone', (m) => m.id === film)
+ok('too far from the projector the speaker goes back to its own song, and packing up the projector leaves the speaker')
 for (const p of [a2, b, c]) p.ws.close()
 yt.close()
 console.log('all good')
