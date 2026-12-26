@@ -1,7 +1,7 @@
-import { CAMP, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, ITEMS, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { brew, freeBeds, inside, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
+import { brew, decorate, freeBeds, inside, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
 import { leaveSeat } from '../lib/fun.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -26,6 +26,30 @@ const checkBy = (c: Camp) => {
   return `${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${days > 0 ? 'tomorrow' : 'today'}`
 }
 
+/** Sleeping bags and decorations: what is in or on the tent, and what you could add. */
+function Cosy({ c }: { c: Camp }) {
+  const stock = useStore((s) => s.stock)
+  const mats = TENTS[c.size].beds.length
+  const off = (item: TentThing) => { send({ t: 'campDeco', id: c.id, item, on: false }); blip('tap') }
+  const missing = (['sleepingBag', ...TENT_DECO] as const).some((d) => decoFits(c, d) && !stock[d])
+  const rows = (['sleepingBag', ...TENT_DECO] as const).filter((d) => stock[d] > 0 || (d === 'sleepingBag' ? c.bags > 0 : c.deco.includes(d)))
+  return (
+    <section>
+      <header><ItemIcon item="sleepingBag" size={44} /><div><b>Make it cosy</b><small>Sleeping bags on {c.bags} of {mats} {mats === 1 ? 'mat' : 'mats'}, {c.deco.length} of {TENT_DECO.length} decorations.</small></div></header>
+      {rows.length > 0 && <ul className="camp-guests">{rows.map((d) => {
+        const up = d === 'sleepingBag' ? c.bags > 0 : c.deco.includes(d)
+        return (
+          <li key={d}><span>{ITEMS[d].name}{d === 'sleepingBag' && c.bags > 1 ? ` × ${c.bags}` : ''}</span>
+            {stock[d] > 0 && decoFits(c, d) && <button className="btn primary" aria-label={`${ITEMS[d].use}: ${ITEMS[d].name}`} onClick={() => decorate(d)}>{ITEMS[d].use}</button>}
+            {up && <button className="btn" aria-label={`Take back: ${ITEMS[d].name}`} onClick={() => off(d)}>Take back</button>}
+          </li>
+        )
+      })}</ul>}
+      {missing && <div className="camp-row"><button className="btn" onClick={toStore}>Get decorations and sleeping bags</button></div>}
+    </section>
+  )
+}
+
 /** At your own tent: its door and who may come in, the firewood beside it, the bonfire, and packing up. */
 export function TentMenu({ id }: { id: number }) {
   useTick()
@@ -46,6 +70,7 @@ export function TentMenu({ id }: { id: number }) {
           <ul className="camp-guests">{c.guests.map((g) => <li key={g.tag}><span>{g.name}</span><button className="btn" aria-label={`Do not let ${g.name} in any more`} onClick={() => { send({ t: 'tentOut', tag: g.tag }); blip('tap') }}>Remove</button></li>)}</ul>
         </>}
       </section>
+      <Cosy c={c} />
       <section>
         <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside your tent</b><small>{wood(c.wood)} of {CAMP.stack}. You carry {sticks} of {carry}.</small></div></header>
         <div className="camp-row">

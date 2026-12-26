@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { IN_TENT, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
@@ -315,7 +315,7 @@ function turnOf(e: Ent) {
   return turned.set(flat * (Math.atan(Math.abs(rise) > 0.8 ? 0 : rise / 1.5) - Math.PI / 2), e.ry, 0)
 }
 /** Off the ground by half a body's depth when lying. */
-const lieUp = (e: Ent) => (e.anim === Anim.sleep ? 0.1 : 0.16)
+const lieUp = (e: Ent) => (IN_TENT.has(e.anim) ? 0.1 : 0.16)
 /** Where two hands meet, from `e`: so far to the left, up and forward along their own body. */
 function meetAt(g: THREE.Vector3, e: Ent, x: number, y: number, z: number) {
   g.set(x, y, z).applyEuler(turnOf(e)).add(e.pos)
@@ -648,7 +648,7 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
 }
 
 /** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
-const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.sleep]: 0.5 }
+const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.sleep]: 0.5, [Anim.doze]: 0.5 }
 
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {

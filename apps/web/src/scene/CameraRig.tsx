@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Anim, BOOTH_CAM, BOOTH_SPOT, ZIP, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_SPOT, TENTS, ZIP, hill, inTent, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
+import { inBed, inside, rest } from '../lib/camp.ts'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
@@ -255,6 +256,17 @@ export function CameraRig() {
       camera.position.copy(eye).addScaledVector(dir, dist.current)
       camera.lookAt(at.copy(camera.position).sub(dir))
       return
+    }
+    // In a tent, looking around from just inside its door
+    if (rest.within && inBed()) {
+      const c = s.camps.find(inside)
+      if (c) {
+        const { h, l } = TENTS[c.size]
+        const p = inTent(c, 0, l - 0.32)
+        camera.position.set(p.x, hill(c.x, c.z) + h * 0.8, p.z)
+        camera.lookAt(at.copy(camera.position).sub(dir))
+        return
+      }
     }
     // Over the shoulder, so the avatar does not stand on the crosshair
     eye.x += Math.cos(cam.yaw) * 0.72 * aim.current

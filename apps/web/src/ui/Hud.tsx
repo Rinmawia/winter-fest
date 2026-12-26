@@ -21,7 +21,7 @@ import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
 import { Bag, useCarried } from './Bag.tsx'
-import { placeMove, turnMove } from '../lib/camp.ts'
+import { dozeOff, inBed, lookWithin, placeMove, rest, turnMove } from '../lib/camp.ts'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
@@ -316,6 +316,24 @@ function RideSeat() {
   )
 }
 
+/** Lying in a tent: fall asleep and wake up, and look at the tent from inside or outside. */
+function InTent() {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 300)
+    return () => clearInterval(t)
+  }, [])
+  if (!inBed()) return null
+  const does = (f: () => void) => () => { f(); tick((n) => n + 1) }
+  return (
+    <div className="ride-seat in-tent">
+      <span>{rest.asleep ? 'Sleeping' : 'In the tent'}</span>
+      <button className="btn primary" onClick={does(() => dozeOff(!rest.asleep))}>{rest.asleep ? 'Wake up' : 'Sleep'}</button>
+      <button className="btn" onClick={does(() => lookWithin(!rest.within))}>{rest.within ? 'Look outside' : 'Look inside'}</button>
+    </div>
+  )
+}
+
 function Bottom({ touch }: { touch: boolean }) {
   const items = useCarried()
   // In a match the guns bar takes the bottom of the screen, so the inventory steps aside
@@ -330,6 +348,7 @@ function Bottom({ touch }: { touch: boolean }) {
     <div className="bottom">
       {link?.kind === 'dance' && <DanceMoves />}
       {link?.kind === 'hands' && <button className="status kiss" onClick={askKiss}><Icon n="heart" size={18} />Kiss</button>}
+      <InTent />
       <JobPill />
       <WayPill />
       <MovePill touch={touch} />

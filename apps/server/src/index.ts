@@ -1245,6 +1245,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.camps.pitch(me, m)
       case 'camp':
         return this.camps.act(me, m)
+      case 'campDeco':
+        return this.camps.deco(me, m)
       case 'campMove':
         return this.camps.move(me, m)
       case 'pour':

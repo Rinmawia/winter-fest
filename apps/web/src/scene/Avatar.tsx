@@ -215,7 +215,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const b = s(t * 3.4)
       p = [-0.6 + b * 0.35, -0.6 - b * 0.35, 1.05 + s(t * 2.1) * 0.15, -1.05 + s(t * 2.1) * 0.15, b * 0.42, -b * 0.42, 0, s(t * 0.9) * 0.4, 0.12, s(t * 1.7) * 0.3, s(t * 1.3) * 0.14, 0.09, s(t * 1.1) * 0.14]
     }
-    else if (a === Anim.sleep) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
+    else if (a === Anim.sleep || a === Anim.doze) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
     else if (a >= Anim.cheraw && a <= Anim.dab) p = floorPose(a, t, p)
     // Long robes take short steps, or the legs would swing out through the cloth
     if ((look.legend === 'khuavang' || look.legend === 'lalruanga' || look.legend === 'lal') && (a === Anim.walk || a === Anim.run || a === Anim.lifted)) { p[4] *= 0.45; p[5] *= 0.45 }
@@ -451,7 +451,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       ;(sp.material as THREE.SpriteMaterial).opacity = 0.5 * (1 - age / 1.7) * Math.min(1, age * 6)
     })
     // A blink every few seconds
-    face.current.geometry = (a === Anim.kiss || kissTo || a === Anim.sleep || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    face.current.geometry = (a === Anim.kiss || kissTo || a === Anim.doze || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     if (horn.current) horn.current.visible = a === Anim.horn
     if (dish.current) {
@@ -845,6 +845,13 @@ function Thing({ item }: { item: ItemId }) {
     case 'mug': return <Food kind="cup" c="#1f565b" d="#2f7f86" />
     case 'paperCup': return <Food kind="paper" c="#cfc8b8" d="#f4efe4" />
     case 'campChair': return <><Cyl s={[0.13, 0.62, 0.13]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#2f6f86" />{[-0.05, 0.05].map((x) => <Cyl key={x} s={[0.025, 0.72, 0.025]} at={[x, 0.1, 0]} rotation-x={Math.PI / 2} c="#c9d2da" />)}<Cyl s={[0.14, 0.05, 0.14]} at={[0, 0.04, 0.12]} rotation-x={Math.PI / 2} c="#f3a45c" /></>
+    case 'sleepingBag': return <><Cyl s={[0.24, 0.42, 0.24]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#3f6d9a" /><Cyl s={[0.17, 0.43, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#f3a45c" />{[-0.12, 0.12].map((z) => <Cyl key={z} s={[0.25, 0.03, 0.25]} at={[0, 0.04, z]} rotation-x={Math.PI / 2} c="#22354a" />)}</>
+    case 'fairyLights': return <><Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.03, 0]} c="#2f5a3a" />{[0, 1, 2, 3, 4, 5].map((k) => <Ball key={k} s={[0.05, 0.05, 0.05]} at={[Math.cos(k * 1.05) * 0.11, 0.04 + (k % 2) * 0.05, Math.sin(k * 1.05) * 0.11]} c={k % 2 ? '#ffdf9a' : '#ffb84d'} glow={1.2} />)}</>
+    case 'bunting': return <>{['#e5533b', '#f4d37c', '#2fb58a', '#5b8def'].map((c, k) => <Cone key={c} s={[0.12, 0.17, 0.02]} at={[0, 0.02, -0.18 + k * 0.12]} rotation={[Math.PI, Math.PI / 2, 0]} c={c} />)}<Cyl s={[0.015, 0.52, 0.015]} at={[0, 0.11, 0]} rotation-x={Math.PI / 2} c="#f2ead8" /></>
+    case 'tentStar': return <>{[0, 1, 2, 3, 4].map((k) => <Cone key={k} s={[0.12, 0.2, 0.07]} at={[Math.sin(k * 1.2566) * 0.1, 0.12 + Math.cos(k * 1.2566) * 0.1, 0]} rotation-z={-k * 1.2566} c="#ffd166" glow={0.9} />)}<Ball s={[0.15, 0.15, 0.09]} at={[0, 0.12, 0]} c="#ffe9a8" glow={1} /></>
+    case 'puanThrow': return <><Box s={[0.26, 0.1, 0.34]} at={[0, 0.04, 0]} c="#a8202e" />{[-0.1, 0, 0.1].map((z) => <Box key={z} s={[0.265, 0.105, 0.03]} at={[0, 0.04, z]} c={z ? '#1d1a20' : '#f4efe0'} />)}</>
+    case 'doorRug': return <><Cyl s={[0.15, 0.5, 0.15]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#b5533c" />{[-0.18, 0, 0.18].map((z) => <Cyl key={z} s={[0.155, 0.05, 0.155]} at={[0, 0.04, z]} rotation-x={Math.PI / 2} c="#f4d37c" />)}</>
+    case 'flowerPots': return <><Cyl s={[0.17, 0.14, 0.17]} at={[0, 0.05, 0]} c="#c8693a" /><Cyl s={[0.19, 0.03, 0.19]} at={[0, 0.12, 0]} c="#b35a2f" />{[[0, 0.27, 0, '#ff6b9d'], [0.06, 0.22, 0.04, '#ffd166'], [-0.06, 0.23, -0.03, '#f2f5f7']].map(([x, y, z, c]) => <group key={c}><Cyl s={[0.014, 0.12, 0.014]} at={[x as number, (y as number) - 0.05, z as number]} c="#3f8a2e" /><Ball s={[0.08, 0.06, 0.08]} at={[x as number, y as number, z as number]} c={c as string} /></group>)}</>
     case 'lantern': return <group position-y={-0.36}>{/* Hangs from the hand by its handle */}
       <Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.02, 0]} c="#2f3a46" /><Cyl s={[0.15, 0.17, 0.15]} at={[0, 0.13, 0]} c="#ffdf9a" glow={1.4} /><Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.235, 0]} c="#c8442e" /><Cone s={[0.17, 0.07, 0.17]} at={[0, 0.29, 0]} c="#c8442e" />
       {[-0.085, 0.085].map((x) => <group key={x}><Cyl s={[0.014, 0.2, 0.014]} at={[x, 0.13, 0]} c="#2f3a46" /><Cyl s={[0.012, 0.16, 0.012]} at={[x * 0.55, 0.32, 0]} rotation-z={x * 6.5} c="#9aa6b2" /></group>)}

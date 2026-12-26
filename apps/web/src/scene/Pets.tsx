@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, TENTS, bedOf, groundAt, hill, inArena, inTent, PETS, RN, RN_LAP, RN_RISE, lapsTo, type PetId, type PetKind } from '@winter-fest/shared'
-import { memo, useMemo, useRef } from 'react'
+import { Anim, DANCES, IN_TENT, LYING, TENTS, bedOf, groundAt, hill, inArena, inTent, PETS, RN, RN_LAP, RN_RISE, lapsTo, type PetId, type PetKind } from '@winter-fest/shared'
+import { memo, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { spare } from './spareLamp.ts'
 import { seat } from '../lib/fun.ts'
@@ -8,6 +8,7 @@ import type { Quality } from '../lib/gfx.ts'
 import { outOfShot } from '../lib/pod.ts'
 import { type Ent, ents, me } from '../lib/runtime.ts'
 import { get, useStore } from '../lib/store.ts'
+import { Zzz } from './Zzz.tsx'
 import { Bake, Ball, Box, Cone, Cyl, blobs, glowDot } from './prims.tsx'
 
 const shadeMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false })
@@ -50,6 +51,14 @@ function byTent(o: Ent, slot: number) {
   }
   return null
 }
+
+/** Beside a camping chair they sit down where whoever sits on it can see them. */
+const BY_CHAIR: [number, number][] = [[-0.85, 0.35], [0.85, 0.3], [-0.95, -0.45], [0.95, -0.5], [0, -1.05]]
+/** Out in the open, on either side of whoever lies there. */
+const BY_LIE: [number, number][] = [[-1.05, -0.5], [1.05, -0.6], [-1.1, -1.35], [1.1, -1.45], [0, 0.75]]
+const onChair = (o: Ent) => o.anim === Anim.sit && get().gear.some((g) => g.kind === 'campChair' && Math.hypot(g.x - o.pos.x, g.z - o.pos.z) < 0.4)
+/** With an owner who lies down for this long, they fall asleep too. */
+const DROWSY_MS = 120_000
 
 // ---- Sparkles, snowflakes, leaves and wisps: one pool of soft dots shared by every pet and legend ----
 
@@ -205,7 +214,8 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
   const kind = PETS[pet] as PetKind
   const fx = FX[pet]
   const quality = useStore((s) => s.quality)
-  const st = useRef({ ready: false, v: 0, t: Math.random() * 10, tt: Math.random() * 10, acc: 0, next: 4 + Math.random() * 6, trick: null as Trick | null, at: 0, n: 0, air: false, up: 0, vy: 0, bank: 0, puff: 0 })
+  const st = useRef({ ready: false, v: 0, t: Math.random() * 10, tt: Math.random() * 10, acc: 0, next: 4 + Math.random() * 6, trick: null as Trick | null, at: 0, n: 0, air: false, up: 0, vy: 0, bank: 0, puff: 0, lay: 0, sat: 0, slept: 0, chair: false, look: 0 })
+  const [shut, setShut] = useState(false)
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     const o: Ent | undefined = mine ? me : ents.get(owner)
@@ -226,11 +236,23 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const sz = THREE.MathUtils.lerp(SLOTS[slot % SLOTS.length][1], az, up)
     const c = Math.cos(o.ry)
     const s = Math.sin(o.ry)
-    const wait = o.anim === Anim.sleep ? byTent(o, slot) : null
+    // Not every frame: whether that is a camping chair
+    if (S.tt > S.look) { S.look = S.tt + 0.4; S.chair = onChair(o) }
+    const spot = S.chair ? BY_CHAIR[slot % BY_CHAIR.length] : o.anim === Anim.lie ? BY_LIE[slot % BY_LIE.length] : null
+    const wait = IN_TENT.has(o.anim) ? byTent(o, slot) : spot ? { x: o.pos.x + c * spot[0] + s * spot[1], z: o.pos.z - s * spot[0] + c * spot[1], y: 0 } : null
+    if (wait && spot) wait.y = groundAt(wait.x, wait.z, o.pos.y)
     const tx = wait ? wait.x : o.pos.x + c * sx + s * sz
     const tz = wait ? wait.z : o.pos.z - s * sx + c * sz
     const foot = wait ? wait.y : o.pos.y
-    const ty = THREE.MathUtils.lerp(kind.fly ? foot + (wait ? 0.7 : 1.75) + (slot % 3) * 0.25 : foot, o.pos.y + ay + (kind.fly ? 0.3 : 0), up)
+    // They sit down with an owner who rests, and sleep once the owner does, or has been lying there for long
+    const lying = LYING.has(o.anim)
+    S.lay = lying ? S.lay || performance.now() : 0
+    const settled = S.v < 0.3 && up < 0.05
+    const tired = o.anim === Anim.doze || (lying && performance.now() - S.lay > DROWSY_MS)
+    S.slept += ((tired && settled ? 1 : 0) - S.slept) * (1 - Math.exp(-2.5 * dt))
+    S.sat += (((lying || S.chair) && settled && !tired ? 1 : 0) - S.sat) * (1 - Math.exp(-4 * dt))
+    if (shut !== S.slept > 0.5) setShut(S.slept > 0.5)
+    const ty = THREE.MathUtils.lerp(kind.fly ? (wait ? foot + 0.19 : foot + 1.75 + (slot % 3) * 0.25) : foot, o.pos.y + ay + (kind.fly ? 0.3 : 0), up)
     const p = g.position
     // The owner went over an end of Ramhlun North, and so do they
     const laps = tz < RN.z1 ? lapsTo(p.x, tx) : 0
@@ -271,8 +293,10 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     b.rotation.set(0, 0, 0)
     b.scale.set(1, 1, 1)
     if (kind.fly) {
-      b.position.y = Math.sin(t * 0.8) * 0.08
-      b.rotation.z = Math.sin(t * 0.5) * 0.1
+      // Down on the ground they hold still
+      const air = 1 - Math.max(S.sat, S.slept)
+      b.position.y = Math.sin(t * 0.8) * 0.08 * air
+      b.rotation.z = Math.sin(t * 0.5) * 0.1 * air
     } else if (pet === 'bunny') b.position.y = S.v > 0.4 ? Math.abs(Math.sin(t * 1.4)) * 0.22 : 0
     else if (pet === 'penguin' && S.v > 2.6) {
       // Belly slide when it has ground to make up
@@ -293,13 +317,24 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const party = PARTY.has(o.anim)
     if (party && S.v < 0.4 && !S.trick) b.position.y += Math.abs(Math.sin(S.tt * 6 + slot)) * (kind.fly ? 0.1 : 0.16)
 
+    // Sitting: up at the front, the back down. Asleep: flat on the belly, breathing slowly
+    const rest = Math.max(S.sat, S.slept)
+    const leg = LEGS[pet]?.[3] ?? 0
+    if (rest > 0.01) {
+      const breath = Math.sin(S.tt * 1.5 + slot) * S.slept
+      b.rotation.x += leg ? -0.42 * S.sat : 0
+      b.rotation.z += leg ? 0.16 * S.slept : 0
+      b.position.y += (leg ? -0.02 : 0) * S.sat - (leg ? leg * 0.85 : 0.02) * S.slept
+      b.scale.set(1 + 0.04 * S.slept, 1 - 0.06 * S.slept + 0.025 * breath, 1)
+    }
+
     // Wings and tails
     const P = parts.current
-    if (P.tail) P.tail.rotation.y = pet === 'corgi' ? Math.sin(S.tt * (party ? 22 : 14)) * 0.55 : Math.sin(S.tt * 2.6 + slot) * 0.3
+    if (P.tail) P.tail.rotation.y = (1 - 0.9 * S.slept) * (pet === 'corgi' ? Math.sin(S.tt * (party ? 22 : 14)) * 0.55 : Math.sin(S.tt * 2.6 + slot) * 0.3)
     if (P.wl && P.wr) {
       const flap = up > 0.3 ? Math.sin(S.tt * (cruise > 0.5 ? 12 : 8)) * 0.65 : pet === 'dragon' ? Math.sin(S.tt * (S.v > 0.5 ? 10 : 6)) * 0.55 : S.v > 0.5 || party ? Math.sin(S.tt * 14) * 0.6 : Math.sin(S.tt * 2) * 0.12
-      P.wl.rotation.z = flap
-      P.wr.rotation.z = -flap
+      P.wl.rotation.z = flap * (1 - rest) - 0.35 * rest
+      P.wr.rotation.z = -flap * (1 - rest) + 0.35 * rest
     }
     if (P.ml && P.mr) {
       // Quick beats to climb and hover, long glides at speed
@@ -313,15 +348,15 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     if (P.front && P.back) {
       // A gallop on air that opens into a full stretch, and slow paddling on the spot
       const swing = Math.sin(S.tt * (4 + cruise * 5) + slot)
-      P.front.rotation.x = up * (-1.05 * cruise + swing * (0.35 - 0.1 * cruise))
-      P.back.rotation.x = up * (1.15 * cruise - swing * (0.35 - 0.1 * cruise))
+      P.front.rotation.x = up * (-1.05 * cruise + swing * (0.35 - 0.1 * cruise)) + 0.42 * S.sat - 1.45 * S.slept
+      P.back.rotation.x = up * (1.15 * cruise - swing * (0.35 - 0.1 * cruise)) - 1.1 * S.sat + 1.45 * S.slept
     }
 
     const fwdX = Math.sin(g.rotation.y)
     const fwdZ = Math.cos(g.rotation.y)
     // Now and then, standing still, a little trick
     const tricks = S.air ? AIR_TRICKS : fx?.tricks
-    if (tricks && !S.trick && (S.air ? up > 0.9 : up < 0.05 && S.v < 0.2) && S.tt > S.next) {
+    if (tricks && !S.trick && rest < 0.05 && (S.air ? up > 0.9 : up < 0.05 && S.v < 0.2) && S.tt > S.next) {
       S.trick = S.air && S.v > 1.5 ? 'roll' : tricks[(S.n++ + slot) % tricks.length]
       S.at = S.tt
     }
@@ -402,12 +437,13 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     <group ref={ref}>
       {!kind.fly && <mesh ref={shade} rotation-x={-Math.PI / 2} position-y={0.02} material={shadeMat}><circleGeometry args={[0.28, 16]} /></mesh>}
       <group ref={body}>
-        <Bake k={`pet.${pet}`}><Model pet={pet} /></Bake>
+        <Bake k={`pet.${pet}${shut ? '.shut' : ''}`}><Model pet={pet} shut={shut} /></Bake>
         <Moving pet={pet} reg={reg} />
         <Legs pet={pet} reg={reg} />
         <LightWings pet={pet} reg={reg} />
         {pet === 'reindeer' && <sprite ref={nose} position={[0, 0.62, 0.47]}><spriteMaterial map={glowDot} color="#ff3b3b" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
       </group>
+      <Zzz on={() => shut} size={0.6} y={kind.fly ? 0.3 : 0.6} />
       {fx?.aura && quality !== 'low' && <sprite ref={aura} scale={fx.aura[1]} raycast={() => null}><spriteMaterial map={glowDot} color={fx.aura[0]} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>}
     </group>
   )
@@ -447,12 +483,14 @@ function Moving({ pet, reg }: { pet: PetId; reg: Parts }) {
 }
 
 /** Two eyes with a catch light each, so they read as alive from a few metres away. */
-const eye = (x: number, y: number, z: number, glow = 0, c = '#15131a', k = 1) => [1, -1].map((s) => (
+const eyes = (x: number, y: number, z: number, glow = 0, c = '#15131a', k = 1) => [1, -1].map((s) => (
   <group key={`e${s}`}>
     <Ball s={[0.06 * k, 0.07 * k, 0.035]} at={[x * s, y, z]} c={c} glow={glow} />
     <Ball s={[0.022 * k, 0.022 * k, 0.012]} at={[x * s + 0.012 * s * k, y + 0.017 * k, z + 0.017]} c="#ffffff" glow={1} />
   </group>
 ))
+/** The same two eyes closed: a soft line each. */
+const lids = (x: number, y: number, z: number, _glow = 0, _c = '', k = 1) => [1, -1].map((s) => <Ball key={`e${s}`} s={[0.07 * k, 0.014, 0.025]} at={[x * s, y - 0.01, z + 0.012]} rotation-z={0.15 * s} c="#2a2024" />)
 const cheeks = (x: number, y: number, z: number) => [1, -1].map((s) => <Ball key={`c${s}`} s={[0.06, 0.035, 0.02]} at={[x * s, y, z]} c="#ff9fb4" />)
 const whiskers = (x: number, y: number, z: number, c: string) => [1, -1].flatMap((s) => [0.12, -0.08].map((r) => <Box key={`w${s}${r}`} s={[0.13, 0.006, 0.006]} at={[x * s, y + r * 0.1, z]} rotation-z={r * s} c={c} />))
 /** Four little legs with rounder paws: color, how far out, how far apart, how long, paw color. */
@@ -522,7 +560,8 @@ const tail = (at: [number, number, number], c: string, tip: string, n = 3, w = 0
 })
 
 /** Each pet faces +z, about knee high, round and soft like the avatars. */
-function Model({ pet }: { pet: PetId }) {
+function Model({ pet, shut }: { pet: PetId; shut: boolean }) {
+  const eye = shut ? lids : eyes
   const [a, b] = PETS[pet].c
   switch (pet) {
     case 'kitten':

@@ -1,4 +1,4 @@
-import { KISS_MS, RESTING, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
+import { isTentThing, KISS_MS, RESTING, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
@@ -141,7 +141,7 @@ export function equip(item: ItemId | null) {
   }
   if (next && isCampItem(next)) {
     const press = matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'
-    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang or at the camp site on the way up.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : next === 'kettle' || next === 'teaLeaves' ? `${press} beside a burning bonfire to make tea.` : next === 'mug' || next === 'paperCup' ? `${press} beside a bonfire with a kettle of tea to fill it.` : next === 'campChair' ? `${press} to set it down on the hill, then sit on it.` : next === 'lantern' ? `It lights your way. ${press} to stand it on the ground up on the hill.` : `${press} beside a burning bonfire to add wood.`)
+    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang or at the camp site on the way up.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : next === 'kettle' || next === 'teaLeaves' ? `${press} beside a burning bonfire to make tea.` : next === 'mug' || next === 'paperCup' ? `${press} beside a bonfire with a kettle of tea to fill it.` : isTentThing(next) ? `${press} beside your own tent to put it up.` : next === 'campChair' ? `${press} to set it down on the hill, then sit on it.` : next === 'lantern' ? `It lights your way. ${press} to stand it on the ground up on the hill.` : `${press} beside a burning bonfire to add wood.`)
   }
   blip('tap')
 }

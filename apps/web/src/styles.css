@@ -1080,6 +1080,7 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .ride-seat { position: absolute; top: calc(10px + var(--t)); left: 50%; translate: -50%; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 22px; background: var(--panel); border: 1px solid var(--edge); font-weight: 600; font-size: 14px; }
 .ride-seat .btn { min-height: 34px; border-radius: 18px; padding: 4px 14px; }
 .ride-seat .btn.exit { background: #d93a3a; color: #fff; }
+.ride-seat.in-tent { position: static; translate: none; }
 .ride-seat.asking { border-color: #d93a3a; }
 /* The map's teleport picker */
 .map-go { position: absolute; bottom: 8px; left: 8px; right: 8px; display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 6px 6px 16px; border-radius: 22px; background: var(--panel); border: 1px solid var(--edge); }

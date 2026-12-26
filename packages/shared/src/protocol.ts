@@ -21,7 +21,7 @@ import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 import type { PileThing } from './pile.ts'
 import type { FloorTurn } from './floor.ts'
 import type { Speaker, SpeakerDo, SpeakerMsg, SpeakerRoom } from './speaker.ts'
-import type { Camp, Gear, GearKind, Sleepers } from './camp.ts'
+import type { Camp, Gear, GearKind, Sleepers, TentThing } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -45,14 +45,16 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   bow: 42, cower: 43, roar: 44, call: 45, lifted: 46,
   /** The dance floor's own moves, see floor.ts. */
   cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56,
-  /** Flat on the back in a tent, see camp.ts, and out in the open, looking at the sky. */
-  sleep: 57, lie: 58 } as const
+  /** Flat on the back in a tent, see camp.ts, and out in the open, looking at the sky. `doze` is really asleep in a tent. */
+  sleep: 57, lie: 58, doze: 60 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.lie
+export const ANIM_MAX = Anim.doze
+/** In a tent, awake or asleep. */
+export const IN_TENT: ReadonlySet<number> = new Set([Anim.sleep, Anim.doze])
 /** Flat on the back. */
-export const LYING: ReadonlySet<number> = new Set([Anim.sleep, Anim.lie])
+export const LYING: ReadonlySet<number> = new Set([...IN_TENT, Anim.lie])
 /** Sitting or lying: a kiss goes on top of these, and does not change them. */
 export const RESTING: ReadonlySet<number> = new Set([Anim.sit, Anim.seat, Anim.swing, ...LYING])
 /** How long a kiss lasts. */
@@ -132,7 +134,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 24
+export const PROTOCOL = 25
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -179,6 +181,8 @@ export type ClientMsg =
   /** Camping on the hill, see camp.ts: set the tent up where one stands and looks, or take it down again. */
   | { t: 'pitch'; size: Sleepers; x: number; z: number; ry: number }
   | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' | 'shut' | 'open' | 'brew' | 'kettleOff' }
+  /** A sleeping bag or a decoration out of your bag into your tent, or back. */
+  | { t: 'campDeco'; id: number; item: TentThing; on: boolean }
   /** Your tent somewhere else, with its fire, firewood and all that is cooking. */
   | { t: 'campMove'; x: number; z: number; ry: number }
   /** Tea out of the kettle at a fire, into your mug or a disposable cup. */

@@ -236,9 +236,27 @@ const now = (await spare.wait('gear', (m) => m.gear.id === lamp.id)).gear
 assert.ok(Math.hypot(now.x - to.x, now.z - to.z) < 0.02)
 pal.move(door())
 ok('a tent moves with its fire and kettle, a lantern moves too, and only for their owners')
+for (const i of ['sleepingBag', 'sleepingBag', 'bunting'] as const) { spare.log = []; await buy(spare, i) }
+const byIt = at(fireOf(moved).x + 0.9, fireOf(moved).z)
+for (const p of [spare, pal]) p.move(byIt)
+await wait(300)
+pal.send({ t: 'campDeco', id: b.id, item: 'bunting', on: true })
+await notice(pal, /camp/)
+let done = moved
+for (const [item, on] of [['bunting', true], ['sleepingBag', true]] as const) { pal.log = []; spare.send({ t: 'campDeco', id: b.id, item, on }); done = await camp(pal, (k) => k.id === b.id) }
+assert.deepEqual([done.deco, done.bags], [['bunting'], 1])
+spare.log = []
+spare.send({ t: 'campDeco', id: b.id, item: 'bunting', on: true })
+await notice(spare, /already/)
+spare.send({ t: 'campDeco', id: b.id, item: 'bunting', on: false })
+assert.equal((await spare.wait('stock', (m) => m.item === 'bunting')).n, 1)
+spare.send({ t: 'campDeco', id: b.id, item: 'bunting', on: true })
+await wait(400)
+ok('a tent takes decorations and sleeping bags, from its owner only, and gives them back')
 spare.log = []
 spare.send({ t: 'camp', id: b.id, do: 'pack' })
-for (const i of ['tent', 'kettle', 'lantern'] as const) assert.equal((await spare.wait('stock', (m) => m.item === i)).n, 1)
+for (const i of ['tent', 'kettle', 'lantern', 'bunting'] as const) assert.equal((await spare.wait('stock', (m) => m.item === i)).n, 1)
+assert.equal((await spare.wait('stock', (m) => m.item === 'sleepingBag')).n >= 1, true)
 ok('the kettle packs up with the camp')
 spare.close()
 
@@ -249,6 +267,8 @@ assert.equal((await again.wait('stock', (m) => m.item === 'tent')).n, 1)
 assert.equal((await again.wait('stock', (m) => m.item === 'sticks')).n, have - 2)
 ok('the camp waits for its owner to come back, and packs into the bag')
 
+pal.move(door())
+await wait(400)
 again.send({ t: 'give', to: pal.id, item: 'tent' })
 await pal.wait('offer')
 pal.send({ t: 'take', from: again.id, ok: true })
