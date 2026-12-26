@@ -526,3 +526,56 @@ export function bangAt(x: number, y: number, z: number) {
   burst(out, t + 0.02, 0.45, 420, 0.9)
   for (let i = 0; i < 18; i++) burst(out, t + 0.15 + Math.random() * 1.2, 0.04, 1800 + Math.random() * 3000, 0.18)
 }
+
+/** Sounds made sample by sample in the background and kept here, by name (see hillVoice.ts). Until one is there, it is not heard. */
+const made = new Map<string, AudioBuffer>()
+export function keepSound(name: string, d: Float32Array, rate: number) {
+  if (!ctx) return
+  const b = ctx.createBuffer(1, d.length, rate)
+  b.getChannelData(0).set(d)
+  made.set(name, b)
+}
+/** Plays one of them at a place. `ref` is how near it is at its full loudness, `dull` cuts off everything above so many Hz, and `hills` lets the hillsides answer, 0 to 1. */
+export function playAt(name: string, x: number, y: number, z: number, { vol = 1, ref = 7, pace = 1, dull = 0, hills = 0 } = {}) {
+  const buffer = made.get(name)
+  if (ctx?.state !== 'running' || !buffer) return
+  const src = ctx.createBufferSource()
+  src.buffer = buffer
+  src.playbackRate.value = pace
+  const g = ctx.createGain()
+  g.gain.value = vol
+  let out: AudioNode = panner(x, y, z, ref)
+  if (hills) out = echo(out, 0.46, 0.62 * hills, 0.8 * hills)
+  if (dull) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = dull
+    f.connect(out)
+    out = f
+  }
+  src.connect(g).connect(out)
+  src.start()
+}
+/** Loops that lie under everything, like crickets: how loud each is right now. One that has been silent for a while stops. */
+const beds = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; quiet: number }>()
+export function bed(name: string, vol: number) {
+  if (ctx?.state !== 'running') return
+  let b = beds.get(name)
+  if (!b) {
+    const buffer = made.get(name)
+    if (vol < 0.001 || !buffer) return
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.loop = true
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    src.connect(gain).connect(master)
+    src.start()
+    b = { src, gain, quiet: 0 }
+    beds.set(name, b)
+  }
+  b.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.8)
+  if (vol >= 0.001) b.quiet = 0
+  else if (!b.quiet) b.quiet = ctx.currentTime
+  else if (ctx.currentTime - b.quiet > 6) { b.src.stop(); b.gain.disconnect(); beds.delete(name) }
+}
