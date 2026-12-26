@@ -7,10 +7,12 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seat, sitBench } from '../lib/fun.ts'
 import { sky, skyNow } from '../lib/sky.ts'
+import { wild } from '../lib/wild.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Kit } from './kit.ts'
 import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
+import { FOREST } from './Ranges.tsx'
 import { birdFlock, noiseTex } from './Sky.tsx'
 
 /**
@@ -26,8 +28,24 @@ export function tlangOffers(offer: Offer, x: number, z: number) {
   BENCHES.forEach((b, i) => { if (b.tlang) offer(b.x, b.z, 1.9, `bench${i}`, 'Sit and watch the view', () => sitBench(i), hill(b.x, b.z) + 1.9) })
 }
 
+/**
+ * Up here one sees far, so the fog that hides the ends of the fest is thin: `clear` is 1 on the hill in clear
+ * weather. Without it the hill's own sides would be pale before the mountains behind them.
+ */
+const air = { clear: { value: 0 }, cloud: { value: 0 }, sun: { value: sky.sun } }
+function clearAir(s: THREE.WebGLProgramParametersWithUniforms) {
+  s.uniforms.clear = air.clear
+  s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float clear;\nvoid main() {')
+    .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * (1. - .86 * clear) );'))
+}
+function inClearAir<M extends THREE.Material>(m: M): M {
+  m.onBeforeCompile = clearAir
+  m.customProgramCacheKey = () => 'clear'
+  return m
+}
+
 /** Soil and grass are never one flat color: soft patches from the clouds' noise, in the ground's own place. */
-function earth(double = false) {
+function earth(double = false, wide = false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: double ? THREE.DoubleSide : THREE.FrontSide })
   m.onBeforeCompile = (s) => {
     s.uniforms.tNoise = { value: noiseTex() }
@@ -36,11 +54,35 @@ function earth(double = false) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         float soft = texture2D(tNoise, vAt.xz * .021 + vAt.y * .013).r;
         float fine = texture2D(tNoise, vAt.xz * .17 + vAt.y * vec2(.05, .13)).r;
-        diffuseColor.rgb *= .72 + .3 * soft + .28 * fine;`)
+        diffuseColor.rgb *= .72 + .3 * soft + .28 * fine;${wide ? `
+        // Further off it is forest like on the mountains behind it, and ends among their trees
+        float edge = min(min(vAt.x + 500., 420. - vAt.x), 470. - vAt.z);
+        if (clear > .5 && texture2D(tNoise, vAt.xz * .031 + vAt.y * .023).r > edge / 110.) discard;
+        float off = length(vAt.xz - cameraPosition.xz);
+        float woods = smoothstep(45., 90., off) * clear * smoothstep(-14., -34., vAt.y) * smoothstep(112., 150., vAt.z - min(vAt.x + 100., 0.) * 1.2);
+        if (woods > 0.) {
+          float leaves;
+          vec3 w = forest(vAt * vec3(.0026, .00168, .0026), normalize(vUp), 0., length(fwidth(vAt)) * .0011, sun, leaves);
+          diffuseColor.rgb = mix(diffuseColor.rgb, pow(max(w * (1. + leaves * .7), 0.), vec3(2.2)) * 1.5, woods);
+        }` : ''}`)
+    if (wide) {
+      s.uniforms.sun = air.sun
+      s.uniforms.cloud = air.cloud
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vUp;\nvoid main() {\nvUp = normal;')
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vUp;\nuniform vec3 sun;\nuniform float cloud;\nfloat noise(vec2 p) { return texture2D(tNoise, p).r; }\n${FOREST}\nvoid main() {`)
+    }
+    clearAir(s)
+    // The morning's sea of cloud laps at the hill's feet too
+    if (wide) s.fragmentShader = s.fragmentShader.replace(/}\s*$/, `
+      #ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, cloud * smoothstep(-45., -100., vAt.y + 60. * (texture2D(tNoise, vAt.xz * .004).r - .5)));
+      #endif
+    }`)
   }
+  m.customProgramCacheKey = () => `earth${wide}`
   return m
 }
-const landMat = earth()
+const landMat = earth(false, true)
 const trailMat = earth(true)
 
 const C = (c: string) => new THREE.Color(c)
@@ -196,6 +238,7 @@ const breeze = { value: 0 }
 function sways<M extends THREE.Material>(m: M, far: number): M {
   m.onBeforeCompile = (s) => {
     s.uniforms.breeze = breeze
+    clearAir(s)
     s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float breeze;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 at = instanceMatrix[3].xyz;
@@ -211,7 +254,7 @@ function sways<M extends THREE.Material>(m: M, far: number): M {
   m.customProgramCacheKey = () => `sways${far}`
   return m
 }
-const plantMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+const plantMat = inClearAir(new THREE.MeshLambertMaterial({ vertexColors: true }))
 const treeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.035)
 const bushMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.8)
 const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.16)
@@ -599,8 +642,10 @@ export function Tlang() {
   }, [lite])
   useEffect(() => () => land.dispose(), [land])
   // Far from the fest's lamps the hill goes dark with the sky
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     breeze.value = clock.elapsedTime
+    air.clear.value = wild(camera.position) * (1 - sky.mist) * (1 - 0.5 * sky.rain)
+    air.cloud.value = wild(camera.position) * sky.valley * 0.94
     const v = 1 - 0.45 * sky.dark
     for (const m of [landMat, trailMat, plantMat, treeMat, bushMat, bladeMat]) m.color.setRGB(v * (1 - 0.08 * sky.dark), v, v)
   })
