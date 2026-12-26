@@ -20,7 +20,7 @@ import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
-import { bagFill, bagSlots, canLeave, carried, pack } from '../lib/bag.ts'
+import { bagFill, bagSlots, canLeave, carried, outside, pack } from '../lib/bag.ts'
 import { placeMove, turnMove } from '../lib/camp.ts'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { InvAsks } from './InvadersGame.tsx'
@@ -463,6 +463,7 @@ function BagItems({ onClose }: { onClose: () => void }) {
   const items = useCarried()
   const slots = useStore(bagSlots)
   const full = useStore(bagFill)
+  const more = useStore(outside)
   const [out, setOut] = useState(false)
   const stock = useStore((s) => s.stock)
   const hold = useStore((s) => s.hold)
@@ -490,7 +491,7 @@ function BagItems({ onClose }: { onClose: () => void }) {
   return (
     <>
       <header><h2>Bag</h2><span>{full} of {slots}</span><button className="icon-btn" aria-label="Close bag" onClick={onClose}><Icon n="close" /></button></header>
-      <div className="bag-row"><button className="btn" aria-pressed={out} onClick={() => setOut(!out)}>{out ? 'Done' : 'Take things out'}</button><button className="btn" onClick={() => { onClose(); set({ phone: 'bag' }) }}>Inventory</button></div>
+      <div className="bag-row"><button className="btn" aria-pressed={out} onClick={() => setOut(!out)}>{out ? 'Done' : 'Take things out'}</button><button className="btn" onClick={() => { onClose(); set({ phone: 'bag' }) }}>{more ? `Inventory · ${more} more` : 'Inventory'}</button></div>
       <ul>{items.map((id, i) => (
         <li key={id} draggable={!touch} className={[drag === id && 'dragging', over === id && drag !== id && 'over'].filter(Boolean).join(' ') || undefined}
           onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDrag(null); setOver(null) }}
