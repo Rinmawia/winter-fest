@@ -22,6 +22,8 @@ export const CAMP = {
   cookMs: 2 * MIN, burntMs: 2 * MIN,
   /** The tent stays this long after its owner left. Then everything goes back into their bag. */
   waitMs: 15 * MIN,
+  /** But when somebody left while asleep in it, it waits this long for them to wake up there (Rin, 2026-12-26). */
+  napMs: 7 * 24 * 60 * MIN,
   /** How soon new sticks lie where some were picked up. */
   regrowMs: 75_000,
 } as const

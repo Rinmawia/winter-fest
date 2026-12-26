@@ -1,4 +1,4 @@
-import { CAMP, type Camp, type ClientMsg, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, burning, campFits, fireOf, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type ClientMsg, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -9,7 +9,7 @@ interface Host {
   stockOf(uid: string, item: StockItem): number
   addStock(uid: string, item: StockItem, d: number): void
 }
-interface Kept extends Camp { uid: string; /** Whose chicken it is. */ cook: string; /** Since when its owner is away, 0 while they are here. */ gone: number }
+interface Kept extends Camp { uid: string; /** Whose chicken it is. */ cook: string; /** Since when its owner is away, 0 while they are here. */ gone: number; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
 
 /** Camping on Sakawrhmuituai Tlang: the tents, their bonfires and firewood, and the twigs lying around. */
 export class Camps {
@@ -17,6 +17,8 @@ export class Camps {
   private camps = new Map<string, Kept>()
   /** Places in STICKS where nothing lies, and when something does again. */
   private taken = new Map<number, number>()
+  /** Who came back a moment ago, and until when they count as asleep: their page still has to lie down. */
+  private waking = new Map<string, number>()
   private next = 0
   private at = 0
   constructor(private h: Host) {}
@@ -28,11 +30,11 @@ export class Camps {
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camps`) {
       const c = JSON.parse(data) as Kept
       // Everybody has to come back first
-      this.camps.set(c.uid, { ...c, size: c.size ?? 1, gone: c.gone || Date.now() })
+      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, gone: c.gone || Date.now() })
       this.next = Math.max(this.next, c.id)
     }
   }
-  private seen = ({ uid: _u, cook: _c, gone: _g, ...c }: Kept): Camp => c
+  private seen = ({ uid: _u, cook: _c, gone: _g, asleep: _a, ...c }: Kept): Camp => c
   list = (): Camp[] => [...this.camps.values()].map(this.seen)
   bare = (): number[] => [...this.taken.keys()]
 
@@ -69,12 +71,17 @@ export class Camps {
     const { item } = TENTS[m.size]
     if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
     if (this.camps.has(me.uid)) return no('Your tent is already up. Pack it up first to move it.')
+    if (this.camps.size >= CAMP.most) {
+      // Whoever has slept elsewhere the longest makes room for somebody who is here
+      const old = [...this.camps.values()].filter((c) => c.gone && Date.now() - c.gone > CAMP.waitMs).sort((a, b) => a.gone - b.gone)[0]
+      if (old) this.clear(old)
+    }
     if (this.camps.size >= CAMP.most) return no('The hill is full of tents right now. Try again a little later.')
     const r = (n: number) => Math.round(n * 100) / 100
     const at = { size: m.size, x: r(m.x), z: r(m.z), ry: r(m.ry) }
     if (!campFits(at, this.list())) return no('No room for a tent there. Try a few steps further.')
     this.h.addStock(me.uid, item, -1)
-    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', gone: 0 }
+    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', gone: 0, asleep: {} }
     this.camps.set(me.uid, c)
     this.changed(c)
   }
@@ -166,16 +173,51 @@ export class Camps {
     this.h.all({ t: 'twig', i: i as number, up: false })
   }
 
+  /** The mat somebody lies on right now. */
+  private bedBy(p: Who): { c: Kept; bed: number } | undefined {
+    if (p.p[4] !== Anim.sleep) return
+    for (const c of this.camps.values()) {
+      const bed = TENTS[c.size].beds.findIndex((_, i) => { const b = bedOf(c, i); return Math.hypot(b.x - p.p[0], b.z - p.p[2]) < 0.4 })
+      if (bed >= 0) return { c, bed }
+    }
+  }
+  /** Keeps track of who sleeps where. */
+  private nap(p: Who) {
+    const at = this.bedBy(p)
+    if (at) this.waking.delete(p.uid)
+    else if ((this.waking.get(p.uid) ?? 0) > Date.now()) return
+    for (const c of this.camps.values()) {
+      const bed = at?.c === c ? at.bed : undefined
+      if (c.asleep[p.uid] === bed) continue
+      if (bed === undefined) delete c.asleep[p.uid]
+      else c.asleep[p.uid] = bed
+      this.keep(c)
+    }
+  }
+  /** Where somebody who comes in was asleep when they left. */
+  napOf(uid: string): { id: number; bed: number } | undefined {
+    const c = [...this.camps.values()].find((x) => x.asleep[uid] !== undefined)
+    if (!c) return
+    this.waking.set(uid, Date.now() + 60_000)
+    return { id: c.id, bed: c.asleep[uid] }
+  }
+  left(p: Who) {
+    if (this.camps.size) this.nap(p)
+    this.waking.delete(p.uid)
+  }
+
   tick() {
     const now = Date.now()
     if (now - this.at < 1000) return
     this.at = now
     for (const [i, back] of this.taken) if (now >= back) { this.taken.delete(i); this.h.all({ t: 'twig', i, up: true }) }
     if (!this.camps.size) return
-    const here = new Set([...this.h.players.values()].filter((p) => !p.bot).map((p) => p.uid))
+    const people = [...this.h.players.values()].filter((p) => !p.bot)
+    for (const p of people) this.nap(p)
+    const here = new Set(people.map((p) => p.uid))
     for (const c of [...this.camps.values()]) {
       if (here.has(c.uid)) { if (c.gone) { c.gone = 0; this.keep(c) } continue }
-      if (!c.gone) { c.gone = now; this.keep(c) } else if (now - c.gone > CAMP.waitMs) this.clear(c)
+      if (!c.gone) { c.gone = now; this.keep(c) } else if (now - c.gone > (Object.keys(c.asleep).length ? CAMP.napMs : CAMP.waitMs)) this.clear(c)
     }
   }
 }

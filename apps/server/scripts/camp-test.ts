@@ -1,6 +1,6 @@
 /** Camping on Sakawrhmuituai Tlang from the server's side. Needs `npm run dev` running on a fresh state. SLOW=1 also waits for the chicken (3 min). */
 import assert from 'node:assert/strict'
-import { CAMP, type Camp, type Pos, STICKS, STOCK, TLANG_PEAK, campSpot, fireOf, hill, type StockItem } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type Pos, STICKS, STOCK, TLANG_PEAK, bedOf, campSpot, fireOf, hill, type StockItem } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -95,11 +95,27 @@ me.send({ t: 'camp', id: c.id, do: 'out' })
 await camp(me, (x) => x.ends > 0 && x.ends <= Date.now() + 500)
 ok('the fire can be put out')
 
+// Asleep in the tent, then gone, and back again
+const bed = bedOf(spot, 0)
+me.move([bed.x, Math.round((hill(bed.x, bed.z) + 0.14) * 100) / 100, bed.z, spot.ry, Anim.sleep])
+await wait(600)
 me.close()
+await wait(600)
+const awake = new TestPlayer('Camper', at(0, 60), token)
+await awake.ready
+assert.deepEqual(awake.welcome.nap, { id: c.id, bed: 0 })
+// Lies down again for a moment, gets up and leaves
+awake.move([bed.x, Math.round((hill(bed.x, bed.z) + 0.14) * 100) / 100, bed.z, spot.ry, Anim.sleep])
+await wait(1500)
+awake.move(at(fire.x + 0.9, fire.z))
+await wait(600)
+awake.close()
+ok('who leaves asleep in a tent wakes up there')
 await wait(600)
 const again = new TestPlayer('Camper', at(fire.x + 0.9, fire.z), token)
 await again.ready
 assert.equal(again.welcome.camps!.length, 1)
+assert.equal(again.welcome.nap, undefined)
 again.log = []
 again.send({ t: 'camp', id: c.id, do: 'pack' })
 await pal.wait('campGone', (m) => m.id === c.id)

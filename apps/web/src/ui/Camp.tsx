@@ -45,7 +45,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button>
-      <p className="hint">The tent and up to {CAMP.carry} sticks go back into your bag. When you leave the fest, your camp stays for {CAMP.waitMs / 60_000} minutes, then it packs itself up.</p>
+      <p className="hint">The tent and up to {CAMP.carry} sticks go back into your bag. When you leave the fest, your camp stays for {CAMP.waitMs / 60_000} minutes, then it packs itself up. Leave while you lie in your tent, and it stays: you wake up right there, up to {CAMP.napMs / 86_400_000} days later.</p>
     </div>
   )
 }

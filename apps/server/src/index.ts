@@ -547,7 +547,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       other.gifts.delete(id)
     }
     this.unlink(id)
-    if (!p.bot) { this.jobs.leave(p); this.visits.left(p) }
+    if (!p.bot) { this.jobs.leave(p); this.visits.left(p); this.camps.left(p) }
     this.floor.leave(id)
     this.all({ t: 'leave', id })
     this.quitWar(id)
@@ -1730,7 +1730,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
-      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(), camps: this.camps.list(), bare: this.camps.bare(),
+      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(), nap: this.camps.napOf(uid), camps: this.camps.list(), bare: this.camps.bare(),
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), ruai: this.ruai, topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,

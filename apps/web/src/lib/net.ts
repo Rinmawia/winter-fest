@@ -2,7 +2,7 @@ import { crewNews } from './crew.ts'
 import { Anim, BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, CAMP, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
-import { campGone, gotCamp, gotTwig } from './camp.ts'
+import { campGone, gotCamp, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
@@ -201,6 +201,7 @@ function handle(m: ServerMsg) {
       saveLocal('items', get().items)
       // Guests without the pieces they tried on, and people who came from another device, look different now
       if (packLook(mine.look) !== packLook(s.me!.look) || mine.name !== s.me!.name) saveCharacter(get().me!)
+      if (m.nap) wakeIn(m.nap)
       backInside()
       syncHands()
       void adminHello()

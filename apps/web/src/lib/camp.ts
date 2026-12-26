@@ -1,7 +1,7 @@
 import { Anim, CAMP, type Camp, PLAYER_R, TENTS, TLANG, bedOf, burning, campSpot, fireOf, hill, inTent, roastOf, roasted, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
-import { take } from './fun.ts'
+import { seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { cam, ents, me, serverNow } from './runtime.ts'
 import { get, set, toast } from './store.ts'
@@ -69,9 +69,10 @@ function sleeperIn(c: Camp, bed: number): string | undefined {
   for (const e of ents.values()) if (e.anim === Anim.sleep && Math.hypot(e.pos.x - b.x, e.pos.z - b.z) < 0.4) return e.id
 }
 /** Lies down in a tent until you walk off, or the tent is packed up. */
-export function sleepIn(c: Camp) {
+export function sleepIn(c: Camp, mat?: number) {
   if (held()) return toast('Let go of each other first, then lie down side by side.')
-  let bed = freeBeds(c)[0]
+  const free = freeBeds(c)
+  let bed = mat !== undefined && free.includes(mat) ? mat : free[0]
   if (bed === undefined) return toast('Every place in this tent is taken.')
   let clash = 0
   set({ modal: null, hold: null })
@@ -96,6 +97,16 @@ export function sleepIn(c: Camp) {
       return { x: b.x, y: hill(b.x, b.z) + 0.14, z: b.z, ry: now.ry, anim: Anim.sleep }
     },
   })
+}
+
+/** Back at the fest after leaving asleep: on the same mat, or beside the tent when it is taken by now. */
+export function wakeIn({ id, bed }: { id: number; bed: number }) {
+  const c = get().camps.find((x) => x.id === id)
+  if (!c || seat.on || held()) return
+  const by = inTent(c, 0.95, TENTS[c.size].l + 0.55)
+  me.pos.set(by.x, hill(by.x, by.z), by.z)
+  sleepIn(c, bed)
+  if (seat.on) toast(`You are still in ${isMine(c) ? 'your' : `${c.name}'s`} tent, right where you fell asleep.`)
 }
 
 /** Keeps you from walking through tents and fires. */
