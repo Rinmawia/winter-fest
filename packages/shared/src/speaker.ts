@@ -44,6 +44,8 @@ export const PROJECTOR = {
   link: 12,
   /** The picture in the air: its size, how far in front of the projector it hangs, and how high its lower edge is. */
   w: 4.8, h: 2.7, ahead: 2.6, up: 1.45,
+  /** How far its owner can raise the lower edge (m), and how small and large the picture gets, 1 as above (Rin, 2026-12-27). */
+  ups: [0.2, 6], sizes: [0.4, 2],
 } as const
 
 /** Both are planted, played and shared the same way, so they share their messages. A projector's id has a mark in front of its owner's tag. */
@@ -75,6 +77,9 @@ export interface Speaker {
   at: number
   /** How far into the song it was paused, in ms. */
   held?: number
+  /** A projector's picture, once its owner changed it: the height of its lower edge, and its size. */
+  up?: number
+  size?: number
 }
 /** What only its owner and guests see. */
 export interface SpeakerRoom { id: string; queue: SpeakerSong[]; guests: { tag: string; name: string }[] }
@@ -92,6 +97,8 @@ export type SpeakerDo = { kind?: Planted } & (
   /** On to `to` seconds into what is playing. */
   | { do: 'seek'; to: number }
   | { do: 'volume'; vol: number }
+  /** Turns a projector to `ry`, in radians, and sets the height and size of its picture. */
+  | { do: 'aim'; ry: number; up: number; size: number }
   | { do: 'invite'; to: string }
   /** Say yes to an invitation, and go again. */
   | { do: 'join'; id: string }

@@ -24,12 +24,12 @@ const light = { transparent: true, depthWrite: false, toneMapped: false, side: T
  * shows through, a little see-through and fading out at its edges. Without one it paints a still.
  */
 const screenMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
-  ...light, uniforms: { map: { value: map }, video: { value: false }, t: { value: 0 } }, vertexShader: VERT,
-  fragmentShader: `uniform sampler2D map; uniform bool video; uniform float t; varying vec2 at;
+  ...light, uniforms: { map: { value: map }, video: { value: false }, size: { value: 1 }, t: { value: 0 } }, vertexShader: VERT,
+  fragmentShader: `uniform sampler2D map; uniform bool video; uniform float t, size; varying vec2 at;
     void main() {
-      vec2 e = min(at, 1. - at) * vec2(${W.toFixed(2)}, ${H.toFixed(2)});
+      vec2 e = min(at, 1. - at) * vec2(${W.toFixed(2)}, ${H.toFixed(2)}) * size;
       float edge = min(e.x, e.y), k = smoothstep(0., .22, edge) * (.9 + .02 * sin(t * 31.));
-      float lines = .5 + .5 * sin(at.y * 560.), sweep = smoothstep(.06, 0., abs(fract(at.y + t * .07) - .5));
+      float lines = .5 + .5 * sin(at.y * size * 560.), sweep = smoothstep(.06, 0., abs(fract(at.y + t * .07) - .5));
       vec3 glow = vec3(.3, .85, 1.) * k * (.035 * lines + .05 * sweep);
       gl_FragColor = vec4(glow + (video ? vec3(0.) : texture2D(map, at).rgb * k * .88), k);
     }`,
@@ -123,14 +123,17 @@ function One({ p, sound }: { p: Speaker; sound: boolean }) {
     const front = look.x * Math.sin(p.ry) + look.z * Math.cos(p.ry) < 0
     s.rotation.y = front ? p.ry + Math.PI : p.ry
     video(on)
+    const size = p.size ?? 1
+    s.scale.setScalar(size)
+    mat.uniforms.size.value = size
     mat.uniforms.t.value = clock.elapsedTime % 1000
-    const key = `${x} ${y} ${z} ${s.position.y} ${p.ry}`
+    const key = `${x} ${y} ${z} ${s.position.y} ${p.ry} ${size}`
     if (key === drawn.current) return
     drawn.current = key
     const a = cone.getAttribute('position') as THREE.BufferAttribute
     const c = Math.cos(p.ry)
     const n = Math.sin(p.ry)
-    const corner = (i: number, [u, v]: number[]) => a.setXYZ(i, s.position.x - x + (u * W * c) / 2, s.position.y - y + (v * H) / 2, s.position.z - z - (u * W * n) / 2)
+    const corner = (i: number, [u, v]: number[]) => a.setXYZ(i, s.position.x - x + (u * W * size * c) / 2, s.position.y - y + (v * H * size) / 2, s.position.z - z - (u * W * size * n) / 2)
     CORNERS.forEach((q, i) => { a.setXYZ(i * 3, 0.27 * n, LENS, 0.27 * c); corner(i * 3 + 1, q); corner(i * 3 + 2, CORNERS[(i + 1) % 4]) })
     a.needsUpdate = true
     cone.computeBoundingSphere()

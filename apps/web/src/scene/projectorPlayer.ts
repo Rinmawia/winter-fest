@@ -54,7 +54,7 @@ export function screenOf(p: Speaker, x: number, out = mid): THREE.Vector3 {
   const [px, py, pz] = speakerAt(p, x)
   const sx = px + Math.sin(p.ry) * PROJECTOR.ahead
   const sz = pz + Math.cos(p.ry) * PROJECTOR.ahead
-  return out.set(sx, Math.max(py, groundAt(sx, sz, py + 0.5)) + PROJECTOR.up + PROJECTOR.h / 2, sz)
+  return out.set(sx, Math.max(py, groundAt(sx, sz, py + 0.5)) + (p.up ?? PROJECTOR.up) + (PROJECTOR.h * (p.size ?? 1)) / 2, sz)
 }
 /** How far into its video it is, in seconds. */
 const into = (p: Speaker) => Math.max(0, (p.held ?? serverNow() - p.at) / 1000)
@@ -75,7 +75,6 @@ function make(p: Speaker) {
   frame.style.visibility = 'hidden'
   frame.src = `https://www.youtube.com/embed/${p.song!.vid}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=0&rel=0&iv_load_policy=3&disablekb=1&start=${Math.floor(into(p))}&origin=${encodeURIComponent(location.origin)}`
   object = new CSS3DObject(frame)
-  object.scale.setScalar(PROJECTOR.w / PX)
   cssScene.add(object)
   // In its place from the start: an iframe that moves in the page loads again
   home.append(frame)
@@ -197,5 +196,5 @@ export function stepProjector() {
 export function hangVideo(at: THREE.Object3D | null) {
   if (!frame || !object || isFacing(player)) return
   frame.style.visibility = at ? 'visible' : 'hidden'
-  if (at) { object.position.copy(at.position); object.quaternion.copy(at.quaternion) }
+  if (at) { object.position.copy(at.position); object.quaternion.copy(at.quaternion); object.scale.setScalar((at.scale.x * PROJECTOR.w) / PX) }
 }

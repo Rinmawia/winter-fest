@@ -180,9 +180,16 @@ b.send({ t: 'speaker', do: 'seek', kind: 'projector', to: 60 })
 a2.send({ t: 'speaker', do: 'seek', kind: 'projector', to: 3600 })
 const far = (await b.wait('speaker', (m) => m.s.id === film)).s
 assert.ok(Math.abs(Date.now() - far.at - 3600_000) < 500)
+b.log.length = 0
+b.send({ t: 'speaker', do: 'aim', kind: 'projector', ry: 1, up: 1, size: 1 })
+a2.send({ t: 'speaker', do: 'aim', ry: 1, up: 1, size: 1 })
+a2.send({ t: 'speaker', do: 'aim', kind: 'projector', ry: 1.5, up: 99, size: 0 })
+const aimed = (await b.wait('speaker')).s
+assert.deepEqual([aimed.id, aimed.ry, aimed.up, aimed.size], [film, 1.5, PROJECTOR.ups[1], PROJECTOR.sizes[0]])
+await wait(1500)
 a2.send({ t: 'speaker', do: 'pause', kind: 'projector', on: true })
 await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held === undefined)
-ok('while the movie plays the speaker beside it lends its sound and its song waits, and only the owner moves the movie along')
+ok('while the movie plays the speaker beside it lends its sound and its song waits, and only the owner moves the movie along and adjusts the picture')
 
 a2.send({ t: 'speaker', do: 'pause', kind: 'projector', on: false })
 await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held !== undefined)

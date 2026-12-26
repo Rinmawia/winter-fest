@@ -42,10 +42,12 @@ export function gotSpeaker(m: SpeakerMsg) {
   const { list, rooms, asks, view } = st()
   switch (m.t) {
     case 'speaker': {
-      const had = list.some((s) => s.id === m.s.id)
-      put({ list: had ? list.map((s) => (s.id === m.s.id ? m.s : s)) : [...list, m.s] })
+      // Still being adjusted here: what comes back is a moment old
+      const s = aimed && m.s.id === plantedId('projector', myTag()) && performance.now() - aimed.at < 1500 ? { ...m.s, ...aimed.v } : m.s
+      const had = list.some((x) => x.id === s.id)
+      put({ list: had ? list.map((x) => (x.id === s.id ? s : x)) : [...list, s] })
       // Just planted: on to picking the music
-      if (!had && m.s.id === plantedId(plantedKind(m.s.id), myTag())) { blip('good'); openSpeaker(m.s.id) }
+      if (!had && s.id === plantedId(plantedKind(s.id), myTag())) { blip('good'); openSpeaker(s.id) }
       return
     }
     case 'speakerGone':
@@ -67,6 +69,21 @@ export function answerSpeaker(a: Ask, ok: boolean) {
   openSpeaker(a.id)
 }
 
+export interface Aim { ry: number; up: number; size: number }
+let aimed: { v: Aim; at: number } | null = null
+let aiming: ReturnType<typeof setTimeout> | undefined
+/** Turns, raises or resizes the picture of my projector: here at once, and for everybody a moment later, twice a second at most. */
+export function aimProjector(v: Aim) {
+  const id = plantedId('projector', myTag())
+  aimed = { v, at: performance.now() }
+  put({ list: st().list.map((s) => (s.id === id ? { ...s, ...v } : s)) })
+  aiming ??= setTimeout(() => {
+    aiming = undefined
+    aimed!.at = performance.now()
+    tell({ do: 'aim', kind: 'projector', ...aimed!.v })
+  }, 550)
+}
+
 let last = 0
 /** Sets my speaker or projector down in front of my feet, or moves it there. The server has the final word. */
 export function plantMine(kind: Planted) {
@@ -74,6 +91,8 @@ export function plantMine(kind: Planted) {
   last = performance.now()
   if (!speakerOk(me.pos.x, me.pos.z)) return toast(`No ${kind}s here. Plant it in ${SPEAKER_WHERE}.`)
   me.pose.kick = last
+  // It faces the way I look again
+  if (kind === 'projector') aimed = null
   tell({ do: 'plant', kind })
   if (get().hold === kind) set({ hold: null })
 }

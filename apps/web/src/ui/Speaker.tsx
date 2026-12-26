@@ -2,7 +2,7 @@ import { ITEM_PRICE, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type Speak
 import { useEffect, useRef, useState } from 'react'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { me, serverNow } from '../lib/runtime.ts'
-import { answerSpeaker, openPlanted, openSpeaker, plantMine, speakersOff, tell, useSpeakers } from '../lib/speakers.ts'
+import { type Aim, aimProjector, answerSpeaker, openPlanted, openSpeaker, plantMine, speakersOff, tell, useSpeakers } from '../lib/speakers.ts'
 import { placeVideo, unlockSpeaker } from '../lib/stallMusic.ts'
 import { openStore } from '../lib/jobs.ts'
 import { useStore } from '../lib/store.ts'
@@ -129,6 +129,41 @@ function Invites({ kind, guests }: { kind: Planted; guests: { tag: string; name:
   )
 }
 
+const DEG = 180 / Math.PI
+/** One thing about the picture: a slider for the rough of it, and buttons for one small step at a time. */
+function Fine({ name, show, v, lo, hi, step, set, round }: { name: string; show: string; v: number; lo: number; hi: number; step: number; set: (n: number) => void; /** Past the end it goes on at the other. */ round?: boolean }) {
+  const to = (n: number) => {
+    const s = Math.round(n / step) * step
+    set(round ? (s > hi ? s - (hi - lo) : s < lo ? s + (hi - lo) : s) : Math.min(hi, Math.max(lo, s)))
+  }
+  return (
+    <div className="field slide spk-fine"><span>{name}<b>{show}</b></span>
+      <button className="btn icon" aria-label={`${name}: less`} onClick={() => to(v - step)}>−</button>
+      <input type="range" aria-label={name} min={lo} max={hi} step={step} value={v} onChange={(e) => to(Number(e.target.value))} />
+      <button className="btn icon" aria-label={`${name}: more`} onClick={() => to(v + step)}>+</button>
+    </div>
+  )
+}
+/** Where a projector's picture hangs and how large it is, for its owner. */
+function Picture({ p }: { p: Speaker }) {
+  const { ry } = p
+  const up = p.up ?? PROJECTOR.up
+  const size = p.size ?? 1
+  const aim = (v: Partial<Aim>) => aimProjector({ ry, up, size, ...v })
+  // -180 to 180, whichever way round it was planted
+  const turn = Math.round(Math.atan2(Math.sin(ry), Math.cos(ry)) * DEG)
+  const same = up === PROJECTOR.up && size === 1
+  return (
+    <>
+      <h3>Picture</h3>
+      <Fine name="Rotation" show={`${turn}°`} v={turn} lo={-180} hi={180} step={1} round set={(n) => aim({ ry: n / DEG })} />
+      <Fine name="Height" show={`${up.toFixed(2)} m`} v={up} lo={PROJECTOR.ups[0]} hi={PROJECTOR.ups[1]} step={0.05} set={(n) => aim({ up: n })} />
+      <Fine name="Size" show={`${Math.round(size * 100)}%`} v={size} lo={PROJECTOR.sizes[0]} hi={PROJECTOR.sizes[1]} step={0.05} set={(n) => aim({ size: n })} />
+      {!same && <button className="btn" onClick={() => aim({ up: PROJECTOR.up, size: 1 })}>Usual height and size</button>}
+    </>
+  )
+}
+
 /** Where a projector's sound comes from, or what is missing for it. */
 function Sound({ p, mine }: { p: Speaker; mine: boolean }) {
   const list = useSpeakers((s) => s.list)
@@ -186,6 +221,7 @@ function Panel({ s, mine }: { s: Speaker; mine: boolean }) {
         </ul>
         <p className="hint">{say.limit}{!mine && ` You can have ${SPEAKER.each} waiting at once.`}</p>
       </> : <p className="hint">Ask {s.name} to invite you if you want to add {say.many}.</p>}
+      {mine && kind === 'projector' && <Picture p={s} />}
       {mine && room && <Invites kind={kind} guests={room.guests} />}
       {mine ? <div className="spk-keys">
         <button className="btn" onClick={() => plantMine(kind)} disabled={!here}>Move it to me</button>

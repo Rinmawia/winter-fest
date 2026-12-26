@@ -168,6 +168,12 @@ export class Speakers {
         mine.pub = { ...mine.pub, vol: Math.round(Math.min(100, Math.max(0, m.vol))) }
         return this.news(mine)
       }
+      case 'aim': {
+        if (kind !== 'projector' || ![m.ry, m.up, m.size].every(Number.isFinite)) return
+        const within = (n: number, [lo, hi]: readonly [number, number]) => r2(Math.min(hi, Math.max(lo, n)))
+        mine.pub = { ...mine.pub, ry: Math.round((m.ry % (Math.PI * 2)) * 1000) / 1000, up: within(m.up, PROJECTOR.ups), size: within(m.size, PROJECTOR.sizes) }
+        return this.news(mine)
+      }
       case 'invite': {
         const to = this.h.players.get(String(m.to))
         if (!to || to.bot || to.uid === me.uid || mine.guests.has(to.uid)) return
