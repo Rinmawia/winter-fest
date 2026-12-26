@@ -21,7 +21,7 @@
   // Room for SHARD_COUNT x SHARD_SIZE players. Shards start up as people come in, so spare ones cost nothing.
   "vars": { "SHARD_COUNT": "10", "SHARD_SIZE": "100", "SHARD_REGION": "apac", "SITE_URL": "https://tlangmi.co" },
   // Logins and businesses (migrations/), and the logos and product photos. docs/accounts.md says how to make and fill them.
-  "d1_databases": [{ "binding": "DB", "database_name": "winter-fest", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "winter-fest", "database_id": "500aff64-5341-4292-b351-19488cd4cdc6", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "PICS", "bucket_name": "winter-fest-pics" }],
   // A deploy without these would lock everybody out, so it is refused: AUTH_SECRET signs sessions, BREVO_KEY sends the emails
   "secrets": { "required": ["AUTH_SECRET", "BREVO_KEY"] },
