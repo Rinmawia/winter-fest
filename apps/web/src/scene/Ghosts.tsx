@@ -167,7 +167,12 @@ export function Ghosts() {
 
     if (!s.seen) {
       if (now < s.rest || s.walked < 2.5 || nightAt(pos) < 0.5 || uiBusy() || get().phone || drone.on || seat.on || inMatch(get())) return
-      if (ask === null && !mayMeet((s.met = tonight(s.met, serverNow(), Math.random())), serverNow())) return
+      if (ask === null) {
+        const met = tonight(s.met, serverNow(), Math.random())
+        // Kept at once, or a night without ghosts would be drawn again when the page is opened again
+        if (met !== s.met) saveLocal('ghosts', (s.met = met))
+        if (!mayMeet(met, serverNow())) return
+      }
       camera.getWorldDirection(ahead)
       const { camps } = get()
       const there = haunts(serverNow(), ask !== null).find((h) => {
