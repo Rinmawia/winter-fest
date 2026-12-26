@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_MAST, TLANG_PEAK, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
+  BENCHES, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_MAST, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -44,7 +44,9 @@ const landMat = earth()
 const trailMat = earth(true)
 
 const C = (c: string) => new THREE.Color(c)
-const SNOW = C('#cbd8e2'), SOIL = C('#ab8259'), DUST = C('#cdb08a'), GRASS = C('#9fbb55'), DRY = C('#cdc46e'), WOOD = C('#3f6b38'), DEEP = C('#2c5333'), ROCK = C('#8d8468'), CLIFF = C('#93b34a')
+const SNOW = C('#cbd8e2'), SOIL = C('#ab8259'), DUST = C('#cdb08a'), GRASS = C('#9fbb55'), DRY = C('#cdc46e'), WOOD = C('#3f6b38'), DEEP = C('#2c5333'), ROCK = C('#8d8468'), CLIFF = C('#93b34a'), GOLD = C('#d3a84f'), STRAW = C('#ecd28c')
+/** By December the grass on the crest is dry and golden, while it is still green further down. */
+const dry = (z: number) => smoothstep(z, 160, 178)
 
 /** Fine where people walk, wider and wider apart further out. */
 function lines(from: number, to: number, step: number, before: number, after: number) {
@@ -60,7 +62,7 @@ function landShape(step: number) {
   const west = -158
   const east = 100
   const xs = [...new Set([...lines(-150, -44, step, -500, 420), west, east])].sort((a, b) => a - b)
-  const zs = [...new Set([...lines(TLANG.z0 + 1, 226, step, -150, 470)])]
+  const zs = [...new Set([...lines(TLANG.z0 + 1, 250, step, -150, 470)])]
   const n = xs.length
   const pos = new Float32Array(n * zs.length * 3)
   zs.forEach((z, j) => xs.forEach((x, i) => {
@@ -82,6 +84,7 @@ function landShape(step: number) {
   const nor = g.attributes.normal
   const col = new Float32Array(pos.length)
   const c = new THREE.Color()
+  const s = new THREE.Color()
   for (let k = 0; k < nor.count; k++) {
     const [x, y, z] = [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]
     const flat = nor.getY(k)
@@ -91,6 +94,7 @@ function landShape(step: number) {
     const open = t ? 1 - smoothstep(t.out, 3, x < t.x ? 34 : 11) : 0
     c.copy(WOOD).lerp(DEEP, smoothstep(-y, 10, 120) * 0.7 + r * 0.3)
     c.lerp(x < -100 ? CLIFF : GRASS, open).lerp(DRY, open * r * 0.45)
+    if (t) c.lerp(s.copy(GOLD).lerp(STRAW, r * 0.7), dry(z) * (1 - smoothstep(t.out, 6, x < t.x ? 30 : 15)) * 0.92)
     // Bare rock shows where it is too steep for anything to hold on
     c.lerp(ROCK, (1 - smoothstep(flat, 0.3, 0.52)) * (0.25 + 0.5 * dice(k, 302)))
     // The fest's snow ends at the edge of its shelf
@@ -110,6 +114,7 @@ function trailShape() {
   const col: number[] = []
   const idx: number[] = []
   const c = new THREE.Color()
+  const s = new THREE.Color()
   const N = 16
   pts.forEach((p, i) => {
     const a = pts[Math.max(0, i - 1)]
@@ -126,6 +131,7 @@ function trailShape() {
       const bare = trodden(p.half)
       const d = Math.abs(off) + (dice(i * 20 + k, 310) - 0.5) * 0.5
       c.copy(SOIL).lerp(DUST, dice(i * 20 + k, 311) * 0.6).lerp(GRASS, smoothstep(d, bare - 0.4, bare + 0.6)).lerp(DRY, smoothstep(d, bare, bare + 1) * dice(i * 20 + k, 312) * 0.5)
+      c.lerp(s.copy(GOLD).lerp(STRAW, dice(i * 20 + k, 313) * 0.8), dry(z) * smoothstep(d, bare - 0.4, bare + 0.6) * 0.95)
       c.lerp(SNOW, (1 - smoothstep(z, 86, 97)) * smoothstep(d, bare - 0.4, bare + 0.6))
       col.push(c.r, c.g, c.b)
       if (i && k) { const v = i * (N + 1) + k; idx.push(v - N - 2, v - 1, v - N - 1, v - N - 1, v - 1, v) }
@@ -170,14 +176,19 @@ function leaves(detail: number, seed: number) {
 /** One metre tall and as wide. A broad tree of the ridge, and a slim one for the woods. */
 const TREES = () => {
   const trunk = new THREE.CylinderGeometry(0.018, 0.034, 0.5, 5)
-  const broad = mergeGeometries([
+  const crown = (c: string[]) => mergeGeometries([
     tinted(trunk, '#5b4634', put(0, 0.25, 0, 1)),
-    tinted(leaves(1, 1), '#4c7a3a', put(0.04, 0.62, 0.02, 0.62, 0.4, 0.6)), tinted(leaves(1, 2), '#5d8c42', put(-0.17, 0.74, -0.06, 0.42, 0.32, 0.42)),
-    tinted(leaves(1, 3), '#6b9a48', put(0.12, 0.84, 0.05, 0.4, 0.3, 0.4)), tinted(leaves(1, 6), '#568640', put(0.24, 0.66, -0.12, 0.34, 0.26, 0.34)),
-    tinted(leaves(1, 7), '#6f9d4a', put(-0.08, 0.9, 0.08, 0.3, 0.2, 0.3)), tinted(leaves(1, 8), '#4f7d3b', put(-0.2, 0.56, 0.16, 0.32, 0.24, 0.32)),
+    tinted(leaves(1, 1), c[0], put(0.04, 0.62, 0.02, 0.62, 0.4, 0.6)), tinted(leaves(1, 2), c[1], put(-0.17, 0.74, -0.06, 0.42, 0.32, 0.42)),
+    tinted(leaves(1, 3), c[2], put(0.12, 0.84, 0.05, 0.4, 0.3, 0.4)), tinted(leaves(1, 6), c[1], put(0.24, 0.66, -0.12, 0.34, 0.26, 0.34)),
+    tinted(leaves(1, 7), c[2], put(-0.08, 0.9, 0.08, 0.3, 0.2, 0.3)), tinted(leaves(1, 8), c[0], put(-0.2, 0.56, 0.16, 0.32, 0.24, 0.32)),
   ])
+  const broad = crown(['#4c7a3a', '#5d8c42', '#6b9a48'])
+  /** The same on the crest, turned by the dry winter. */
+  const turned = crown(['#a5934a', '#bba75a', '#d3bf74'])
   const slim = mergeGeometries([tinted(leaves(0, 4), '#3f6b36', put(0, 0.45, 0, 0.62, 0.66, 0.62)), tinted(leaves(0, 5), '#588544', put(0.05, 0.76, 0.03, 0.42, 0.44, 0.42))])
-  return { broad, slim }
+  // A dry bush, low and brown
+  const bush = mergeGeometries([tinted(leaves(1, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(1, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
+  return { broad, turned, slim, bush }
 }
 const plantMat = new THREE.MeshLambertMaterial({ vertexColors: true })
 const bladeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
@@ -212,6 +223,28 @@ const tuft = () => {
 }
 /** One big head leaning over and a small one beside it: x, y, z, size, lean. */
 const HEADS = [[0, 1, 0, 0.5, 0.55], [0.55, 0.74, 0.3, 0.32, -0.4]]
+/** Dry grass, taller than the green and bent by the wind, with a pale plume on every other stalk. */
+const straw = () => {
+  const pos: number[] = []
+  const col: number[] = []
+  const [a, b, p] = [C('#b98a3c'), C('#efcf80'), C('#fdeabb')]
+  for (let i = 0; i < 9; i++) {
+    const r = i * 2.4
+    const [dx, dz] = [Math.cos(r), Math.sin(r)]
+    const from = 0.05 + (i % 3) * 0.07
+    const h = 0.66 + (i % 4) * 0.11
+    const [x, z] = [dx * (from + 0.2) + 0.16, dz * (from + 0.2) + 0.05]
+    pos.push(dx * from - dz * 0.026, 0, dz * from + dx * 0.026, dx * from + dz * 0.026, 0, dz * from - dx * 0.026, x, h, z)
+    col.push(a.r, a.g, a.b, a.r, a.g, a.b, b.r, b.g, b.b)
+    if (i % 3) continue
+    // The plume: slim, thickest in its lower third, its tip nodding with the wind
+    for (const k of [-1, 1]) {
+      pos.push(x - 0.05, h - 0.2, z, x + 0.012 - k * dz * 0.028, h - 0.06, z + k * dx * 0.028, x + 0.15, h + 0.12, z + 0.03)
+      for (let q = 0; q < 3; q++) col.push(p.r, p.g, p.b)
+    }
+  }
+  return blades(pos, col)
+}
 const bloom = () => {
   const pos: number[] = []
   const col: number[] = []
@@ -244,37 +277,43 @@ function blades(pos: number[], col: number[]) {
 
 const COSMOS = ['#f3a21c', '#f7b733', '#ffc94a', '#e97fb4', '#f2a9cd', '#ffffff', '#d85b9c', '#f08a1d']
 /** Everything that grows, sorted into stretches of the hill so that what lies behind you is not drawn. */
+const STRETCHES = 8
+/** Up to here things grow beside the trail. */
+const GROWS = 244
 function grow() {
   const near: Plant[][] = [[], [], [], []]
+  const old: Plant[][] = [[], []]
   const wood: Plant[][] = [[], [], []]
-  const grass: Plant[][] = [[], [], [], [], [], []]
-  const flowers: Plant[][] = [[], [], [], [], [], []]
-  const part = (z: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(((z - 82) / 128) * n)))
+  const [grass, flowers, golden] = [0, 1, 2].map(() => Array.from({ length: STRETCHES }, (): Plant[] => []))
+  const bushes: Plant[][] = [[], []]
+  const part = (z: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(((z - 82) / (GROWS - 82)) * n)))
+  const DRIED = ['#ffe9b0', '#f3cf86', '#ffdf9a', '#e8c07a', '#fff0c8']
   const LEAF = ['#ffffff', '#e8f0c8', '#cfe0b8', '#f4e6b0', '#dff0d8']
   // Big trees beside the trail, on the side away from the cliff. The top stays open
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 1900; i++) {
     const x = -122 + dice(i, 320) * 74
-    const z = 88 + dice(i, 321) * 126
+    const z = 88 + dice(i, 321) * 154
     const t = toTrail(x, z)
     const west = z > RIDGE_Z - 6 && x < t.x
-    if (t.out < 1.7 || west || z > 184 && t.out < 9 || t.out > 26 || dice(i, 322) > 0.2) continue
+    if (t.out < 1.7 || west || z > 172 && t.out < 6 || t.out > 26 || dice(i, 322) > 0.2) continue
     const h = 4 + dice(i, 323) * 4.5
     // Those in front of the zip line tower stay low
-    near[part(z, 4)].push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: LEAF[i % 5] })
+    const golden = z > 166 + dice(i, 326) * 10
+    ;(golden ? old[z < 205 ? 0 : 1] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
   }
   // The woods below, thinner on the steep grass right under the cliff
-  for (let i = 0; i < 5200 && wood[0].length + wood[1].length + wood[2].length < 1150; i++) {
+  for (let i = 0; i < 5200 && wood[0].length + wood[1].length + wood[2].length < 1250; i++) {
     const a = dice(i, 330) * Math.PI * 2
     const r = 20 + dice(i, 331) ** 0.75 * 175
-    const x = TLANG_PEAK.x + 4 + Math.cos(a) * r
-    const z = 158 + Math.sin(a) * r
+    const x = -92 + Math.cos(a) * r
+    const z = 170 + Math.sin(a) * r
     if (z < 112 && x > -165 || z < 60) continue
     const t = toTrail(x, z)
     if (t.out < 14 || x < t.x && t.out < 30 && dice(i, 332) < 0.86) continue
     const h = 5 + dice(i, 333) * 6
     wood[x < -110 ? 0 : z < 170 ? 1 : 2].push({ x, z, y: hill(x, z) - 0.6, w: h * (0.9 + dice(i, 334) * 0.5), h, ry: a * 7, c: LEAF[i % 5] })
   }
-  for (let i = 0; i < 15000; i++) {
+  for (let i = 0; i < 21000; i++) {
     const p = TRAIL[Math.floor(dice(i, 340) * TRAIL.length)]
     const a = dice(i, 341) * Math.PI * 2
     const r = dice(i, 342) * (p.half + 5)
@@ -287,12 +326,27 @@ function grow() {
     // Flowers grow thick behind the fence on the ridge, and here and there along the way up
     const bed = cliff ? t.out > 0.35 && t.out < 3.4 : t.out > 0.1 && t.out < 1.8
     const k = dice(i, 344)
-    if (bed && k < (cliff ? 0.9 : 0.5)) {
+    const gold = dice(i, 349) < dry(z)
+    if (gold && t.out < 5.4 && k > 0.04) {
+      const low = t.out < 0
+      golden[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.7 + dice(i, 346) * 0.7, h: low ? 0.25 + dice(i, 345) * 0.25 : 0.7 + dice(i, 345) * 0.75, ry: (dice(i, 347) - 0.5) * 1.4, c: ['#ffffff', '#ffe6ae', '#f2d08a', '#ffefcf'][i % 4] })
+    } else if (bed && k < (cliff ? 0.9 : 0.5)) {
       const h = 0.55 + dice(i, 345) * 0.6
-      flowers[part(z, 6)].push({ x, z, y: hill(x, z) - 0.04, w: 0.24 + dice(i, 346) * 0.12, h, ry: dice(i, 347) * 6.3, c: COSMOS[Math.floor(dice(i, 348) * (z > 170 ? 4 : COSMOS.length))] })
-    } else if (t.out < 4.5) grass[part(z, 6)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 346) * 0.7, h: t.out < 0 ? 0.22 + dice(i, 345) * 0.2 : 0.5 + dice(i, 345) * 0.7, ry: dice(i, 347) * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
+      flowers[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.04, w: 0.24 + dice(i, 346) * 0.12, h, ry: dice(i, 347) * 6.3, c: COSMOS[Math.floor(dice(i, 348) * (z > 165 ? 3 : COSMOS.length))] })
+    } else if (t.out < 4.5) grass[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 346) * 0.7, h: t.out < 0 ? 0.22 + dice(i, 345) * 0.2 : 0.5 + dice(i, 345) * 0.7, ry: dice(i, 347) * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
   }
-  return { near, wood, grass, flowers }
+  // Bushes on the shoulders of the crest, low on the side of the view
+  for (let i = 0; i < 900; i++) {
+    const p = TRAIL[Math.floor(dice(i, 350) * TRAIL.length)]
+    const a = dice(i, 351) * Math.PI * 2
+    const r = p.half + 0.8 + dice(i, 352) * 9
+    const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
+    const t = toTrail(x, z)
+    if (z < 166 || t.out < (x < t.x ? 1.8 : 0.9) || dice(i, 353) > 0.42) continue
+    const h = x < t.x ? 0.7 + dice(i, 354) * 0.5 : 0.9 + dice(i, 354) * 0.9
+    bushes[z < 207 ? 0 : 1].push({ x, z, y: hill(x, z) - 0.15, w: h * (1.1 + dice(i, 355) * 0.5), h, ry: dice(i, 356) * 6.3, c: DRIED[i % 5] })
+  }
+  return { near, old, wood, grass, flowers, golden, bushes }
 }
 
 /** Points along the trail, moved to one side of it. `side` 1 is on the right on the way up, where the cliff is. */
@@ -316,8 +370,8 @@ function built(): THREE.BufferGeometry {
   const kit = new Kit()
   const WHITE = '#ece9e0'
   // The white picket fence between the trail and the cliff, and on round the top
-  const west = beside(RIDGE_Z - 3, 200, 1, 0.28, 0.01)
-  for (let i = TRAIL.length - 1, a = Math.PI; a > -0.9; a -= 0.17) {
+  const west = beside(RIDGE_Z - 3, GROWS, 1, 0.28, 0.01)
+  for (let i = TRAIL.length - 1, a = Math.PI - 0.44; a > -0.9; a -= 0.17) {
     const p = TRAIL[i]
     const x = p.x + Math.cos(a) * (p.half + 0.28)
     const z = p.z + Math.sin(a) * (p.half + 0.28)
@@ -427,8 +481,8 @@ function built(): THREE.BufferGeometry {
   for (const p of LANTERNS) { kit.box([0.08, 1.2, 0.08], [p[0], p[1] + 0.6, p[2]], '#4a3a2c'); kit.box([0.2, 0.26, 0.2], [p[0], p[1] + 1.3, p[2]], '#ffdf9e', 0.55); kit.put('cone', [0.36, 0.16, 0.36], [p[0], p[1] + 1.5, p[2]], '#3a2e24') }
   return kit.done()
 }
-const PEAK_SIGN = { x: -95.6, z: 193.2, ry: Math.PI }
-const LANTERNS: V3[] = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 194, -1, 0.3, 9), [-92, hill(-92, 197), 197]].filter((p) => toTrail(p[0], p[2]).out > -0.6) as V3[]
+const PEAK_SIGN = { x: -93.2, z: 184.2, ry: Math.PI }
+const LANTERNS: V3[] = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 234, -1, 0.3, 9)].filter((p) => toTrail(p[0], p[2]).out > -0.6) as V3[]
 
 /** Two bars that swing shut at closing time. */
 function Bars() {
@@ -467,15 +521,15 @@ export function Tlang() {
   const trail = useMemo(trailShape, [])
   const kit = useMemo(built, [])
   const plants = useMemo(() => {
-    const { near, wood, grass, flowers } = grow()
-    const { broad, slim } = TREES()
-    const [t, b, s] = [tuft(), bloom(), stem()]
+    const { near, old, wood, grass, flowers, golden, bushes } = grow()
+    const { broad, turned, slim, bush } = TREES()
+    const [t, b, s, d] = [tuft(), bloom(), stem(), straw()]
     // On Low every third plant is enough
     const some = (l: Plant[], n: number) => (lite ? l.filter((_, i) => i % n === 0) : l)
     return {
-      trees: near.map((l) => planted(lite ? slim : broad, plantMat, some(l, 2))),
-      wood: wood.map((l) => planted(slim, plantMat, some(l, 3))),
-      small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / 6) * 128, all: [planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
+      trees: [...near.map((l) => planted(lite ? slim : broad, plantMat, some(l, 2))), ...old.map((l) => planted(turned, plantMat, some(l, 3)))],
+      wood: [...wood.map((l) => planted(slim, plantMat, some(l, 3))), ...bushes.map((l) => planted(bush, plantMat, some(l, 2)))],
+      small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / STRETCHES) * (GROWS - 82), all: [planted(d, bladeMat, some(golden[i], 3)), planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
     }
   }, [lite])
   useEffect(() => () => land.dispose(), [land])

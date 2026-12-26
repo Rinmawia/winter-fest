@@ -21,7 +21,7 @@ const TURN = Math.PI * 2
 const X_OFF = 160
 const X_K = 37
 const Z_OFF = 106
-const Z_K = 25
+const Z_K = 23
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)))
 /** Height above -1 m: fine near the ground, coarse up in the air. */
 const packY = (y: number) => (y + 1 < 12 ? clamp((y + 1) / 0.03, 399) : clamp(400 + (y + 1 - 12) / 0.17, 511))

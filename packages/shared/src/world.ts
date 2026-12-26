@@ -1,7 +1,7 @@
 /**
  * The festival ground, in metres, drawn from the layout plan: one unit there is 5.5 cm here. +z is
  * south, where players arrive, and the front edge of the stage is at z = 4. Positions travel as
- * small numbers, so x has to stay between -160 and 61 and z between -106 and 221, see packPos. The park
+ * small numbers, so x has to stay between -160 and 61 and z between -106 and 250, see packPos. The park
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'

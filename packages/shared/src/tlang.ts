@@ -3,6 +3,8 @@
  * 23.85926, 92.73953 near Sihphir, from open height data: 2.6 real metres are one here, and heights are drawn
  * 1.8 times as steep. As on the real hill you start at a gate in the north, climb zigzag to the ridge and
  * follow it south to the top, with woods on the east side and a cliff on the west side, where the sun sets.
+ * The top is a long crest: the 166 m from 23.859968, 92.739414 to 23.858609, 92.740106, as long and in the same
+ * direction as there (Rin). It runs south-southeast, square to where the sun sets in December.
  * People stay on the trail and the meadows along it, see TRAIL.
  */
 import { HOUR, istHour } from './sky.ts'
@@ -10,7 +12,7 @@ import { GROUND_MAP } from './tlangMap.ts'
 import type { Box, Disc, Rect } from './world.ts'
 
 /** The hill is open from `open` until `close`, India time. At closing time everybody still up there is brought down. */
-export const TLANG_HOURS = { open: 5, close: 21 } as const
+export const TLANG_HOURS = { open: 4, close: 21 } as const
 export const tlangOpen = (now: number) => { const h = istHour(now); return h >= TLANG_HOURS.open && h < TLANG_HOURS.close }
 /** How long until it closes, in ms. Only while it is open. */
 export const tlangLeft = (now: number) => (TLANG_HOURS.close - istHour(now)) * HOUR
@@ -22,17 +24,20 @@ export const TLANG_CLOSES = clock(TLANG_HOURS.close)
 export const tlangGate = { open: true }
 
 /** Everything of the hill that can be walked on lies in here. */
-export const TLANG: Rect = { x0: -112, x1: -60, z0: 81, z1: 212 }
+export const TLANG: Rect = { x0: -112, x1: -60, z0: 81, z1: 246 }
 /** The gate in the park's south fence, beside the zip line tower. */
 export const TLANG_GATE = { x: -72, z: 82.2, half: 2.6 }
 /** In the park before the gate, where people are put down at closing time. */
 export const TLANG_FOOT = { x: -72, z: 78.6 }
-export const TLANG_PEAK = { x: -98.6, z: 195.5 }
+export const TLANG_PEAK = { x: -91.3, z: 196.5 }
+/** Where the crest begins and ends. */
+export const CREST = { x0: -100, z0: 178, x1: -72.9, z1: 235.9 }
 
 /** The way up: where, how high, and how far to either side one can walk. */
 const WAY: [x: number, z: number, y: number, half: number][] = [
   [-72, 78, 0.8, 2.2], [-72, 84, 0.9, 2.2], [-71, 92, 1.6, 2.4], [-66.5, 101, 4.2, 2.6], [-72, 107.5, 6.8, 2.3], [-79.5, 112, 9.6, 2.5], [-75, 119, 12.6, 2.3], [-74, 125.5, 15.2, 2.6], [-82, 130.5, 18.8, 2.4],
-  [-91, 135, 23.2, 2.8], [-95.5, 142, 26, 4.2], [-96.5, 151, 27.2, 5.4], [-96.5, 160, 26.6, 4.6], [-95.8, 168, 27.2, 3.4], [-96.2, 176, 30.4, 2.8], [-97.2, 183.5, 35, 2.8], [-98.2, 190, 38.9, 5], [-98.6, 196, 39.8, 7.6], [-97.4, 203, 39.4, 5.4],
+  [-91, 135, 23.2, 2.8], [-95.5, 142, 26, 4.2], [-96.5, 151, 27.2, 5.4], [-96.6, 159, 27, 4.6], [-97.4, 165.5, 29.4, 3], [-99, 172, 33.6, 2.7],
+  [CREST.x0, CREST.z0, 37.4, 4.4], [-96.2, 186.4, 39.6, 5.4], [-91.3, 196.5, 41, 7], [-87.1, 206.8, 40.2, 5.2], [-81.3, 217.6, 39.4, 5], [-77.4, 227, 38.9, 6], [CREST.x1, CREST.z1, 38.2, 6.6],
 ]
 export interface TrailPoint { x: number; z: number; y: number; half: number; /** Metres walked from the gate. */ s: number }
 /** The same as a smooth line, a point about every metre and a half. */
@@ -94,6 +99,10 @@ const metres = (() => {
 const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6]
 /** The real hill's height at one of our places, in our metres. */
 function real(x: number, z: number): number {
+  // The crest lies a little further along here than on the map, so that there is room for the meadow before it
+  const k = smooth(z, 135, 185)
+  x -= 21.7 * k
+  z -= 13.7 * k
   const u = Math.max(0, Math.min(MAP.cols - 1.001, ((x - PIN.x) * PIN.k - MAP.e0) / MAP.step))
   const v = Math.max(0, Math.min(MAP.rows - 1.001, (MAP.n0 - (PIN.z - z) * PIN.k) / MAP.step))
   const i = Math.floor(u)
@@ -146,12 +155,20 @@ export function keepOnTrail(p: { x: number; z: number }, r: number): boolean {
 
 // ---- What stands there ----
 
-/** Benches that look west over the cliff: on the meadow halfway along the ridge, and on the top. */
+/** Benches that look west over the cliff: on the meadow halfway along the ridge, and all along the crest. */
 export const TLANG_BENCHES = [
-  { x: -99, z: 151.5 }, { x: -98.9, z: 156 }, { x: -98.2, z: 160.5 }, { x: -103.2, z: 192.6 }, { x: -103.6, z: 197.6 }, { x: -101, z: 203.2 },
-].map((b) => ({ ...b, ry: -Math.PI / 2, tlang: true }))
+  { x: -99, z: 151.5, ry: -Math.PI / 2 }, { x: -98.9, z: 156, ry: -Math.PI / 2 }, { x: -98.2, z: 160.5, ry: -Math.PI / 2 },
+  // Along the crest, where the trail is widest first
+  ...[186.4, 193, 199.5, 207, 217, 226, 233].map((z) => {
+    const i = TRAIL.findIndex((p) => p.z >= z)
+    const [a, p, b] = [TRAIL[i - 1], TRAIL[i], TRAIL[i + 1]]
+    const l = Math.hypot(b.x - a.x, b.z - a.z)
+    const [nx, nz] = [-(b.z - a.z) / l, (b.x - a.x) / l]
+    return { x: p.x + nx * (p.half - 1.5), z: p.z + nz * (p.half - 1.5), ry: Math.atan2(nx, nz) }
+  }),
+].map((b) => ({ ...b, tlang: true }))
 /** The radio mast on the top, and the little shelter with a tin roof. */
-export const TLANG_MAST = { x: -94, z: 200.4, h: 15, half: 0.8 }
+export const TLANG_MAST = { x: -85.6, z: 196.4, h: 15, half: 0.8 }
 export const TLANG_SHELTER = { x: -93.2, z: 144.4, w: 3.4, d: 4.6, h: 2.5 }
 const S = TLANG_SHELTER
 export const TLANG_POSTS = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: S.x + (a * S.w) / 2, z: S.z + (b * S.d) / 2 })))
