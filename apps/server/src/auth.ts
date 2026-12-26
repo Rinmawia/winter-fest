@@ -91,8 +91,8 @@ const carry = (env: AccountEnv) => createAuthEndpoint('/carry', { method: 'POST'
   const r = await fetch(`${env.SUPABASE_URL ?? OLD.url}/auth/v1/token?grant_type=refresh_token`, {
     method: 'POST', headers: { apikey: OLD.key, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: ctx.body.refresh }), signal: AbortSignal.timeout(8000),
   }).catch(() => null)
-  // The browser tries again another time
-  if (!r || r.status >= 500 || r.status === 429) throw new APIError('SERVICE_UNAVAILABLE', { message: 'The old login could not be checked.' })
+  // The browser tries again another time. 402 is Supabase holding the project back over its download limit
+  if (!r || r.status >= 500 || r.status === 429 || r.status === 402) throw new APIError('SERVICE_UNAVAILABLE', { message: 'The old login could not be checked.' })
   const old = r.ok ? ((await r.json().catch(() => null)) as { user?: { id?: string } } | null) : null
   const user = old?.user?.id ? await ctx.context.internalAdapter.findUserById(old.user.id) : null
   if (!user?.emailVerified) throw new APIError('UNAUTHORIZED', { message: 'Please sign in again.' })

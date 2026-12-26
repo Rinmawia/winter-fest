@@ -74,7 +74,7 @@ Allow half an hour. People can keep playing; sign-ups and stall edits pause.
    revoke execute on function public.review_business(uuid, text, integer, text) from authenticated;
    ```
 
-2. `SUPABASE_DB_URL='postgresql://…' npm run copy -- --to live` in `apps/server`. Go on only if it ends with "All copied to live".
+2. `SUPABASE_DB_URL='postgresql://…' npm run copy -- --to live` in `apps/server`. Go on only if it ends with "All copied to live". While Supabase answers 402 (over its download limit) it does not hand over pictures: add `--pictures later`, and bring them with `--pictures only` once it does. That one touches no table, so it is safe while people use the new logins.
 3. Merge the branch and run `npm run deploy`. Open pages are told to reload by themselves.
 4. Check: you are still signed in, your coins are there, stalls and their pictures show, a new sign-up gets its email, and Admin opens.
 

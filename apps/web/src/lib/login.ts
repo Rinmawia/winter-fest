@@ -94,6 +94,8 @@ window.addEventListener('storage', (e) => { if (e.key === 'wf_login' && now !== 
 
 export async function signIn(email: string, password: string) {
   await auth('/sign-in/email', { email, password, callbackURL: '/?confirmed' })
+  // Else a login left from Supabase could take over from this one later
+  forgetOld()
   await again()
 }
 /** `back` is where the link in the email leads. `claim` is the guest wallet the ID takes over. */

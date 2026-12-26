@@ -6,6 +6,9 @@
  *
  * --to is local, trial or live. A copy replaces what is there, so once people use the new logins it refuses:
  * running it then would undo their sign-ups and new passwords. --replace does it anyway.
+ *
+ * --pictures later leaves the pictures out, for when Supabase does not hand them over (402, over its download limit).
+ * --pictures only brings just them, and touches no table, so it is fine while people use the new logins.
  */
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
@@ -15,7 +18,7 @@ import { join } from 'node:path'
 import { parseArgs, promisify } from 'node:util'
 import pg from 'pg'
 
-const { values: opt } = parseArgs({ options: { to: { type: 'string' }, replace: { type: 'boolean' }, 'persist-to': { type: 'string' } } })
+const { values: opt } = parseArgs({ options: { to: { type: 'string' }, replace: { type: 'boolean' }, pictures: { type: 'string' }, 'persist-to': { type: 'string' } } })
 const TO: Record<string, { flags: string[]; bucket: string }> = {
   local: { flags: ['--local', ...(opt['persist-to'] ? ['--persist-to', opt['persist-to']] : [])], bucket: 'winter-fest-pics' },
   trial: { flags: ['--remote', '--env', 'trial'], bucket: 'winter-fest-pics-trial' },
@@ -23,8 +26,8 @@ const TO: Record<string, { flags: string[]; bucket: string }> = {
 }
 const to = TO[opt.to ?? '']
 const from = process.env.SUPABASE_DB_URL
-if (!to || !from) {
-  console.error('Say where to with --to local, trial or live, and set SUPABASE_DB_URL to the connection string from Supabase (Connect, Session pooler).')
+if (!to || !from || ![undefined, 'later', 'only'].includes(opt.pictures)) {
+  console.error('Say where to with --to local, trial or live, and set SUPABASE_DB_URL to the connection string from Supabase (Connect, Session pooler). --pictures can be later or only.')
   process.exit(1)
 }
 const pictures = `${process.env.SUPABASE_URL ?? 'https://pxfajbngketspvacskeu.supabase.co'}/storage/v1/object/public/business`
@@ -68,30 +71,36 @@ const have = new Set(paths)
 const missing = [...data.businesses.map((b) => b.logo_path), ...data.products.map((p) => p.image_path)].filter((p) => p !== null && !have.has(String(p)))
 if (missing.length) console.warn(`${missing.length} pictures in use are already gone from Supabase: ${missing.join(', ')}`)
 
-const known = new Set(data.user.map((u) => u.id))
-const there = await ask(`SELECT id FROM "user"`)
-const strangers = there.filter((u) => !known.has(u.id)).length
-const [{ n: sessions }] = await ask('SELECT count(*) AS n FROM session')
-if ((strangers || Number(sessions)) && !opt.replace) {
-  console.error(`Stopped, nothing was changed: ${opt.to} is already in use (${sessions} sign-ins, ${strangers} people who are not in Supabase). Copying again would lose what they did there. Add --replace if that is what you want.`)
-  process.exit(1)
+if (opt.pictures !== 'only') {
+  const known = new Set(data.user.map((u) => u.id))
+  const there = await ask(`SELECT id FROM "user"`)
+  const strangers = there.filter((u) => !known.has(u.id)).length
+  const [{ n: sessions }] = await ask('SELECT count(*) AS n FROM session')
+  if ((strangers || Number(sessions)) && !opt.replace) {
+    console.error(`Stopped, nothing was changed: ${opt.to} is already in use (${sessions} sign-ins, ${strangers} people who are not in Supabase). Copying again would lose what they did there. Add --replace if that is what you want.`)
+    process.exit(1)
+  }
+
+  const sql = [
+    ...[...TABLES].reverse().map((t) => `DELETE FROM "${t.table}";`), 'DELETE FROM session;', 'DELETE FROM verification;',
+    ...TABLES.flatMap(({ table }) => data[table].map((r) => `INSERT INTO "${table}" (${Object.keys(r).map((k) => `"${k}"`).join(', ')}) VALUES (${Object.values(r).map(quote).join(', ')});`)),
+  ]
+  const file = join(dir, 'data.sql')
+  writeFileSync(file, sql.join('\n'), { mode: 0o600 })
+  await wrangler('d1', 'execute', 'DB', '--yes', '--file', file)
+
+  for (const { table, key, query: _ } of TABLES) {
+    const cols = Object.keys(data[table][0] ?? { [key]: null })
+    const got = await ask(`SELECT ${cols.map((c) => `"${c}"`).join(', ')} FROM "${table}"`)
+    const sorted = (rows: Row[]) => rows.map((r) => cols.map((c) => r[c])).sort((a, b) => (String(a[cols.indexOf(key)]) < String(b[cols.indexOf(key)]) ? -1 : 1))
+    // Without the rows themselves, which would print people's emails
+    assert.ok(JSON.stringify(sorted(got)) === JSON.stringify(sorted(data[table])), `${table} came out different. Do not switch over; run this again.`)
+    console.log(`ok ${got.length} ${table}, the same on both sides`)
+  }
 }
-
-const sql = [
-  ...[...TABLES].reverse().map((t) => `DELETE FROM "${t.table}";`), 'DELETE FROM session;', 'DELETE FROM verification;',
-  ...TABLES.flatMap(({ table }) => data[table].map((r) => `INSERT INTO "${table}" (${Object.keys(r).map((k) => `"${k}"`).join(', ')}) VALUES (${Object.values(r).map(quote).join(', ')});`)),
-]
-const file = join(dir, 'data.sql')
-writeFileSync(file, sql.join('\n'), { mode: 0o600 })
-await wrangler('d1', 'execute', 'DB', '--yes', '--file', file)
-
-for (const { table, key, query: _ } of TABLES) {
-  const cols = Object.keys(data[table][0] ?? { [key]: null })
-  const got = await ask(`SELECT ${cols.map((c) => `"${c}"`).join(', ')} FROM "${table}"`)
-  const sorted = (rows: Row[]) => rows.map((r) => cols.map((c) => r[c])).sort((a, b) => (String(a[cols.indexOf(key)]) < String(b[cols.indexOf(key)]) ? -1 : 1))
-  // Without the rows themselves, which would print people's emails
-  assert.ok(JSON.stringify(sorted(got)) === JSON.stringify(sorted(data[table])), `${table} came out different. Do not switch over; run this again.`)
-  console.log(`ok ${got.length} ${table}, the same on both sides`)
+if (opt.pictures === 'later') {
+  console.log(`All copied to ${opt.to} except the ${paths.length} pictures. Bring them with --pictures only. Supabase was only read.`)
+  process.exit(0)
 }
 
 let done = 0
@@ -106,4 +115,4 @@ await Promise.all(Array.from({ length: 4 }, async (_, w) => {
     if (++done % 20 === 0) console.log(`${done} of ${paths.length} pictures`)
   }
 }))
-console.log(`ok ${done} pictures\nAll copied to ${opt.to}. Supabase was only read.`)
+console.log(`ok ${done} pictures\n${opt.pictures ? 'Pictures' : 'All'} copied to ${opt.to}. Supabase was only read.`)
