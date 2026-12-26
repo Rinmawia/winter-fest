@@ -17,6 +17,8 @@ import { FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
 const RAD = Math.PI / 180
 /** How far the glow reaches to either side of the middle of the band, in degrees. */
 const HALF = 26
+/** How strong that glow is. The stars in it keep their own light. */
+const GLOW = 0.68
 /** The north pole of the galaxy and its middle: right ascension and declination. */
 const POLE = [192.859, 27.128] as const
 const HEART = [266.405, -28.936] as const
@@ -100,7 +102,7 @@ export function MilkyWay() {
           // Here and there gas glows pink
           c += vec3(.85, .28, .48) * pow(mid, 7.) * (.3 + .7 * fine) * exp(-b * b / 30.) * .13;
           // Fades out before the edge of the shape
-          c *= smoothstep(${HALF}., ${HALF - 9}., abs(g.y)) * dim(normalize(way));
+          c *= ${GLOW} * smoothstep(${HALF}., ${HALF - 9}., abs(g.y)) * dim(normalize(way));
           gl_FragColor = vec4(c, 1.);
           ${TO_SCREEN}
         }`,
