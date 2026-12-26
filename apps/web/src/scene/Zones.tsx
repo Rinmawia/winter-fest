@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   RN, RN_GRILL, RN_ROAD, groundAt, isStore, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  TLANG, toTrail, BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
+  TLANG, toGlade, toTrail, BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
   RN_LAP, RN_RISE, lapsTo, PATH_W, STREETS, TREE_WALK,
@@ -73,7 +73,7 @@ export function Ground() {
       // The hillside under the cross
       if (side < 2 && x < GROUND.x0 && z < RN.z1 + 6) continue
       const h = 6 + ((i * 53) % 8)
-      if (side === 2 && x > TLANG.x0 && x < TLANG.x1 && toTrail(x, z).out < 3) continue
+      if (side === 2 && x > TLANG.x0 && x < TLANG.x1 && Math.min(toTrail(x, z).out, toGlade(x, z).out - 1.5) < 3) continue
       const y = hill(x, side === 2 ? z : 0)
       const { pines, trunks } = wood[side < 2 ? side * 2 + (z > 36 ? 1 : 0) : 4 + (side - 2) * 3 + (x < -85 ? 0 : x < -15 ? 1 : 2)]
       trunks.push({ at: [x, y + 0.6, z], s: [0.7, 1.4, 0.7] })

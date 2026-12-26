@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, CREST, DIP, POS_BYTES, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TRAIL, collide, hill, inWorld, onTlang, packPos, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
+import { BENCHES, CREST, DIP, GLADE, POS_BYTES, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TRAIL, collide, hill, inWorld, onTlang, packPos, toGlade, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
 
 /** Walks in a straight line in steps like the page's own. */
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -84,4 +84,17 @@ test('places on the hill survive the trip', () => {
     const q = unpackPos(v, 0)
     assert.ok(Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.04 && Math.abs(p[1] - q[1]) < 0.12, `${p} ${q}`)
   }
+})
+test('halfway up a level camp site opens beside the road, and the drop round it holds people back', () => {
+  const p = { ...TLANG_FOOT, y: 0 }
+  for (const t of TRAIL.filter((q, i) => i % 4 === 0 && q.z > TLANG_FOOT.z && q.z < 129)) assert.ok(walk(p, t))
+  // In by its mouth and to its far end, and all over it
+  for (const g of GLADE) assert.ok(walk(p, g), `stuck at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`)
+  for (const [x, z] of [[-125, 112], [-70, 108], [-93, 85]]) {
+    const q = { x: -92, y: 0, z: 112 }
+    assert.equal(walk(q, { x, z }), false)
+    assert.ok(onTlang(q.x, q.z, 0.1) && toGlade(q.x, q.z).out < 0.1 && inWorld(q.x, q.z), `${q.x} ${q.z}`)
+  }
+  // No steps in the ground, there or where it meets the trail
+  for (let x = -104; x < -76; x += 0.5) for (let z = 96; z < 138; z += 0.5) for (const [a, b] of [[0.25, 0], [0, 0.25]]) if (onTlang(x, z, -0.2) && onTlang(x + a, z + b, -0.2) && toGlade(x, z).out < 2) assert.ok(Math.abs(hill(x, z) - hill(x + a, z + b)) < 0.25, `${x} ${z}: ${hill(x, z) - hill(x + a, z + b)}`)
 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CAFE_ITEMS, HIKE_BAG, boiled, carryOf, goodPrice, teaReady, CAMP, CAMP_ITEMS, CREST, RIDGE_Z, SLEEPERS, STICKS, STOCK, TENTS, TLANG_FOOT, TLANG_GROVE, TRAIL, campFits, campSpot, bedOf, collide, fireOf, isCounted, onTlang, roastOf, roasted, roomFor, toTrail } from '../src/index.ts'
+import { CAFE_ITEMS, HIKE_BAG, boiled, carryOf, goodPrice, teaReady, CAMP, CAMP_ITEMS, CREST, GLADE, RIDGE_Z, SLEEPERS, STICKS, STOCK, TENTS, TLANG_FOOT, TLANG_GROVE, TRAIL, campFits, campSpot, bedOf, collide, fireOf, isCounted, onTlang, roastOf, roasted, roomFor, toTrail } from '../src/index.ts'
 
 test('every tent can be set up from anywhere on the peak, and leaves the trail free', () => {
   // The biggest one wants the wider ground a few steps on
@@ -82,4 +82,11 @@ test('riders bring all of it, but not the tea itself', () => {
   for (const i of ['kettle', 'teaLeaves', 'mug', 'paperCup', HIKE_BAG]) assert.ok(goodPrice(i)! > 0, i)
   assert.ok(goodPrice('mugTea') === null && goodPrice('cupTea') === null && !(CAFE_ITEMS as string[]).includes('mugTea'))
   assert.deepEqual([carryOf([]), carryOf([HIKE_BAG])], [CAMP.carry, CAMP.carryHiking])
+})
+test('the camp site on the way up takes every tent, and several at once', () => {
+  for (const size of SLEEPERS) for (const p of GLADE.slice(5)) assert.ok(campSpot(size, p.x, p.z, 0, []), `${size} at ${p.x} ${p.z}`)
+  const camps: NonNullable<ReturnType<typeof campSpot>>[] = []
+  for (let k = 0; k < 6; k++) for (const p of GLADE) for (const ry of [1.57, -1.57]) { const at = campSpot(SLEEPERS[camps.length % 2], p.x, p.z, ry, camps); if (at && at.z < RIDGE_Z) { assert.ok(toTrail(at.x, at.z).out > 0); camps.push(at) } }
+  assert.ok(camps.length >= 5, `${camps.length}`)
+  assert.ok(STICKS.filter((s) => toTrail(s.x, s.z).out > 0).length >= 5)
 })

@@ -260,6 +260,7 @@ export const PLACES = {
   ramhlun: { name: 'Ramhlun North', x: (RN_LANES[0].x0 + RN_LANES[0].x1) / 2, z: -24 },
   // The fingerposts point to the gate with the hill's own name
   tlang: { name: 'Sakawrhmuituai Tlang gate', sign: 'Sakawrhmuituai Tlang', ...TLANG_FOOT },
+  camp: { name: 'Sakawrhmuituai Tlang camp site', x: -91.5, z: 118 },
   peak: { name: 'Sakawrhmuituai Tlang peak', ...TLANG_PEAK },
 } as const
 export type PlaceId = keyof typeof PLACES

@@ -1,4 +1,4 @@
-import { RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, toTrail } from '@winter-fest/shared'
+import { GLADE, RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, toTrail } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
@@ -72,6 +72,7 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       g.lineCap = g.lineJoin = 'round'
       for (const [wide, c] of [[13, '#2c5a35'], [8, '#46793c']] as const) for (const p of TRAIL) if (p.z > TLANG.z0 + 4) disc(p.x + 3, p.z, (p.half + wide) * v.s, c)
       for (const p of TRAIL) { const t = toTrail(p.x + 0.906 * (p.half + 1), p.z - 0.424 * (p.half + 1)); const w = p.z > 180 ? Math.max(0, -t.out) : 0; if (w > 2) disc(p.x + 0.906 * (p.half + w / 2), p.z - 0.424 * (p.half + w / 2), (w / 2 + 1) * v.s, '#b59a55') }
+      for (const p of GLADE) disc(p.x, p.z, p.half * v.s, '#7f9f4c')
       g.strokeStyle = '#c9b48a'; g.lineWidth = Math.max(1.5, 0.8 * v.s)
       g.beginPath(); TRAIL.filter((p) => p.z > RIDGE_Z).forEach((p, i) => (i ? g.lineTo(SX(p.x - p.half - 1), SZ(p.z)) : g.moveTo(SX(p.x - p.half - 1), SZ(p.z)))); g.stroke()
       g.strokeStyle = '#a8794f'; g.lineWidth = PATH_W * v.s

@@ -108,7 +108,7 @@ export function Store({ first }: { first: StoreTab }) {
             {CAMP_ITEMS.map((i) => <StockShop key={i} item={i} />)}
             <li><span style={{ width: 74 }}><ThingIcon k={HIKE_BAG} size={74} /></span><div><b>{nameOf(HIKE_BAG)}</b><small>Wear it on your back. Your bag holds {BAG.hiking} things instead of {BAG.slots}, you carry {CAMP.carryHiking} sticks instead of {CAMP.carry}, and have up to {CAMP.gearHiking} chairs and {CAMP.gearHiking} lanterns standing.</small></div><Buy k={HIKE_BAG} /></li>
           </ul>
-          <p className="hint">Camp anywhere on the peak of Sakawrhmuituai Tlang, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
+          <p className="hint">Camp anywhere on the peak of Sakawrhmuituai Tlang or at the camp site on the way up, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
         </>
       ) : tab === 'fun' ? (
         <>

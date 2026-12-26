@@ -32,7 +32,9 @@ export function Cull({ fog, always = true }: { fog: number; always?: boolean }) 
     const now = performance.now()
     if (now - last.current < EVERY_MS) return
     last.current = now
-    const hill = camera.position.z > 150 && wild(camera.position) > 0.9
+    // From the camp site halfway up as well, where people stay and look down on the fest
+    const { x, y, z } = camera.position
+    const hill = (z > 150 && wild(camera.position) > 0.9) || (z > 92 && x < -76 && y > 17 && y < 60)
     if (!always && !hill) {
       if (on.current) near(scene)
       on.current = false

@@ -6,7 +6,7 @@ import { CAFE_ITEMS, FIREWORK, FREE_ITEMS, STOCK, STORE_STOCK, THLENG, isFood, i
 import { hill } from './park.ts'
 import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
 import { paved } from './roads.ts'
-import { TLANG, TRAIL, onTlang } from './tlang.ts'
+import { GLADE, TLANG, TRAIL, onTlang } from './tlang.ts'
 import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
 /** `food` is every delivery, also of things from the Store. */
@@ -218,7 +218,7 @@ function ground(): Uint8Array {
   }
   // South of the park there is only the trail up Sakawrhmuituai Tlang. Few cells are near it, so only those are looked at closely
   const near = new Uint8Array(W * H)
-  for (const p of TRAIL) for (let dz = -p.half - CELL; dz <= p.half + CELL; dz += CELL) for (let dx = -p.half - CELL; dx <= p.half + CELL; dx += CELL) near[Math.floor((p.z + dz - Z0) / CELL) * W + Math.floor((p.x + dx - X0) / CELL)] = 1
+  for (const p of [...TRAIL, ...GLADE]) for (let dz = -p.half - CELL; dz <= p.half + CELL; dz += CELL) for (let dx = -p.half - CELL; dx <= p.half + CELL; dx += CELL) near[Math.floor((p.z + dz - Z0) / CELL) * W + Math.floor((p.x + dx - X0) / CELL)] = 1
   for (let i = 0; i < W * H; i++) if (cz(i) > TLANG.z0 && !(near[i] && onTlang(cx(i), cz(i), -ROOM))) g[i] = 0
   for (const b of BOXES) {
     const h = hill((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)

@@ -5,7 +5,7 @@
  */
 import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
-import { CREST, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toTrail } from './tlang.ts'
+import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toGlade, toTrail } from './tlang.ts'
 
 const MIN = 60_000
 export const CAMP = {
@@ -110,8 +110,8 @@ const TAKEN: { x: number; z: number; r: number }[] = [
   { ...TLANG_POLE, r: 2.6 }, { ...TLANG_LADDER, r: 2.6 }, { ...TLANG_MAST, r: 2.4 }, { ...TLANG_SHELTER, r: 3.6 },
   // The sign on the top
   { x: -93.2, z: 184.2, r: 2.4 },
-  ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })), ...TLANG_GROVE.map((p) => ({ ...p, r: 1.2 })),
-  ...TLANG_LANTERNS.map(([x, z]) => ({ x, z, r: 1.3 })),
+  ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })), ...[...TLANG_GROVE, ...GLADE_TREES].map((p) => ({ ...p, r: 1.2 })),
+  ...[...TLANG_LANTERNS, ...GLADE_LANTERNS].map(([x, z]) => ({ x, z, r: 1.3 })), { ...GLADE_SIGN, r: 1.8 },
 ]
 /** Clear of a tent, its fire and its firewood. */
 const besideCamp = (c: Spot, x: number, z: number) => {
@@ -120,10 +120,10 @@ const besideCamp = (c: Spot, x: number, z: number) => {
 }
 /** Whether a tent can stand here, with room for its fire, and with the trail left free. */
 export function campFits(at: Spot, camps: readonly Spot[], gear: readonly { x: number; z: number }[] = []): boolean {
-  if (at.z < RIDGE_Z + 2) return false
   const t = toTrail(at.x, at.z)
   const { r } = TENTS[at.size]
-  if (t.d < r + 1.1 || t.out > -r) return false
+  // On the peak and the meadow before it, or on the camp site halfway up. The way there is too narrow
+  if (t.d < r + 1.1 || (at.z < RIDGE_Z + 2 ? toGlade(at.x, at.z).out : t.out) > -r) return false
   const f = fireOf(at)
   const p = pileOf(at)
   if (!onTlang(f.x, f.z, -0.7) || !onTlang(p.x, p.z, -0.3)) return false
@@ -166,6 +166,14 @@ export const STICKS: { x: number; z: number; ry: number; n: 1 | 2 }[] = (() => {
     const t = toTrail(x, z)
     if (t.out > -0.5 || t.d < Math.min(1.5, t.half * 0.5) || TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < 1.4) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 3.2)) continue
     out.push({ x, z, ry: dice(i, 402) * 6.3, n: dice(i, 403) < 0.45 ? 2 : 1 })
+  }
+  const more = out.length + 9
+  for (let i = 0; i < 400 && out.length < more; i++) {
+    const p = GLADE[Math.floor(dice(i, 410) * GLADE.length)]
+    const [a, r] = [dice(i, 411) * 6.3, dice(i, 412) * p.half]
+    const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
+    if (toGlade(x, z).out > -0.6 || toTrail(x, z).out < 0.5 || TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < 1.4) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 3.2)) continue
+    out.push({ x, z, ry: dice(i, 413) * 6.3, n: dice(i, 414) < 0.45 ? 2 : 1 })
   }
   return out
 })()

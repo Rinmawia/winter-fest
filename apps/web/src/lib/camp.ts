@@ -49,7 +49,7 @@ export function useCampItem(item: CampItem) {
   if (size) {
     if (myCamp()) return toast('Your tent is already up. Tap it and choose Move the tent to put it somewhere else.')
     const at = campSpot(size, me.pos.x, me.pos.z, me.ry, get().camps, get().gear)
-    if (!at) return toast('No room for this tent here. Try an open spot on the peak.')
+    if (!at) return toast('No room for this tent here. Try an open spot on the peak or at the camp site on the way up.')
     set({ hold: null })
     return send({ t: 'pitch', ...at })
   }
@@ -124,7 +124,7 @@ export function placeMove() {
   const at = moveSpot()
   if (!moving || !at) return
   const { ok, ...to } = at
-  if (!ok) return toast(moving.kind === 'tent' ? 'No room for the tent here. Try an open spot on the peak, off the trail.' : 'No room for it here. Step off the trail, onto the grass.')
+  if (!ok) return toast(moving.kind === 'tent' ? 'No room for the tent here. Try an open spot, off the trail.' : 'No room for it here. Step off the trail, onto the grass.')
   if (moving.kind === 'tent') send({ t: 'campMove', ...to })
   else send({ t: 'gearMove', id: moving.id, ...to })
   set({ moving: null })

@@ -8,7 +8,7 @@ const BOARD = { w: 1.9, h: 0.34, gap: 0.42, top: 2.75 }
 const COLORS: Record<PlaceId, string> = {
   stage: '#c8417a', entrance: '#2c6fa8', park: '#2f6a4a', zip: '#6a3fb0', gym: '#3f7d5a', carnival: '#c83313',
   ferris: '#d0661c', coaster: '#b8332b', carousel: '#a8487a', kids: '#2f8a9a', shops: '#7a4a2b', arcade: '#3d4fb0',
-  photo: '#b0458f', yard: '#55606e', restrooms: '#1d3f8a', landing: '#6a3fb0', cosmos: '#c05a8a', ramhlun: '#8f1d26', tlang: '#4d7a2c', peak: '#4d7a2c',
+  photo: '#b0458f', yard: '#55606e', restrooms: '#1d3f8a', landing: '#6a3fb0', cosmos: '#c05a8a', ramhlun: '#8f1d26', tlang: '#4d7a2c', camp: '#4d7a2c', peak: '#4d7a2c',
 }
 const boards = new Map<string, THREE.Texture>()
 /** A board's face: the arrow at the end that points the way, the place and how far it is. */

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CREST, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toTrail,
+  BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -138,10 +138,13 @@ function landShapes(step: number) {
     const r = dice(k, 301)
     // Grass on the ridge and the cliff below it, woods to the east and further down
     const t = x > TLANG.x0 - 60 && x < TLANG.x1 + 40 && z < TLANG.z1 + 40 ? toTrail(x, z) : null
-    const open = t ? 1 - smoothstep(t.out, 3, x < t.x ? 34 : 11) : 0
+    const camp = t ? 1 - smoothstep(toGlade(x, z).out, 1.5, 7) : 0
+    const open = t ? Math.max(camp, 1 - smoothstep(t.out, 3, x < t.x ? 34 : 11)) : 0
     c.copy(WOOD).lerp(DEEP, smoothstep(-y, 10, 120) * 0.7 + r * 0.3)
     c.lerp(x < -100 ? CLIFF : GRASS, open).lerp(DRY, open * r * 0.45)
     if (t) c.lerp(s.copy(GOLD).lerp(STRAW, r * 0.7), dry(z) * (1 - smoothstep(t.out, 6, x < t.x ? 30 : 15)) * 0.92)
+    // Feet have worn a way onto the camp site, and patches of it bare
+    if (camp) c.lerp(SOIL, 0.55 * (1 - smoothstep(GLADE.reduce((n, p) => Math.min(n, Math.hypot(p.x - x, p.z - z)), 99), 0.6, 2.4)) * (0.5 + 0.5 * r))
     // Bare rock shows where it is too steep for anything to hold on
     c.lerp(ROCK, (1 - smoothstep(flat, 0.3, 0.52)) * (0.25 + 0.5 * dice(k, 302)))
     // The fest's snow ends at the edge of its shelf
@@ -383,7 +386,7 @@ function grow() {
     const z = 88 + dice(i, 321) * 200
     const t = toTrail(x, z)
     const west = z > RIDGE_Z - 6 && x < t.x
-    if (t.out < 1.7 || west || z > 172 && t.out < 6 || t.out > 26 || dice(i, 322) > 0.2) continue
+    if (t.out < 1.7 || toGlade(x, z).out < 1.2 || west || z > 172 && t.out < 6 || t.out > 26 || dice(i, 322) > 0.2) continue
     const h = 4 + dice(i, 323) * 4.5
     // Those in front of the zip line tower stay low
     const golden = z > 166 + dice(i, 326) * 10
@@ -391,6 +394,7 @@ function grow() {
   }
   // The two behind the signpost, and those on the camping ground
   for (const { x, z, h } of [...TLANG_TREES, ...TLANG_GROVE]) old[stretch(z)].push({ x, z, y: hill(x, z) - 0.15, w: Math.min(h * 0.9, 4.6), h, ry: h * 7, c: DRIED[Math.floor(h * 10) % 5], solid: true })
+  for (const { x, z, h } of GLADE_TREES) near[part(z, 4)].push({ x, z, y: hill(x, z) - 0.15, w: h * 0.9, h, ry: h * 7, c: LEAF[Math.floor(h * 10) % 5], solid: true })
   // The woods below, thinner on the steep grass right under the cliff
   for (let i = 0; i < 6500 && wood[0].length + wood[1].length + wood[2].length < 1450; i++) {
     const a = dice(i, 330) * Math.PI * 2
@@ -412,6 +416,8 @@ function grow() {
     if (z < 88) continue
     const t = toTrail(x, z)
     const cliff = z > RIDGE_Z - 4 && x < t.x
+    // The camp site has its own, and its mouth stays open
+    if (t.out > -0.9 && toGlade(x, z).out < 0) continue
     if (t.d < trodden(t.half) + 0.5 || t.out < -0.2 && dice(i, 343) > 0.32) continue
     // Flowers grow thick behind the fence on the ridge, and here and there along the way up
     const bed = cliff ? t.out > 0.35 && t.out < 3.4 : t.out > 0.1 && t.out < 1.8
@@ -424,6 +430,17 @@ function grow() {
       const h = 0.55 + dice(i, 345) * 0.6
       flowers[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.04, w: 0.24 + dice(i, 346) * 0.12, h, ry: dice(i, 347) * 6.3, c: COSMOS[Math.floor(dice(i, 348) * (z > 165 ? 3 : COSMOS.length))] })
     } else if (t.out < 4.5) grass[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 346) * 0.7, h: t.out < 0 ? 0.22 + dice(i, 345) * 0.2 : 0.5 + dice(i, 345) * 0.7, ry: dice(i, 347) * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
+  }
+  // Short green grass on the camp site halfway up, taller with flowers along its edge
+  for (let i = 0; i < 2600; i++) {
+    const p = GLADE[Math.floor(dice(i, 390) * GLADE.length)]
+    const [a, r] = [dice(i, 391) * 6.3, Math.sqrt(dice(i, 392)) * (p.half + 3)]
+    const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
+    const out = toGlade(x, z).out
+    if (toTrail(x, z).out < 0.4 || out < 0 && dice(i, 393) > 0.5 || Math.hypot(x - p.x, z - p.z) < 1.1) continue
+    const k = dice(i, 394)
+    if (out > 0.2 && k < 0.4) flowers[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.04, w: 0.24 + dice(i, 395) * 0.12, h: 0.55 + k, ry: k * 15, c: COSMOS[Math.floor(dice(i, 396) * COSMOS.length)] })
+    else grass[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 395) * 0.7, h: out < 0 ? 0.2 + k * 0.2 : 0.45 + k * 0.6, ry: k * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
   }
   // Knee-high dry grass on the camping ground
   for (let i = 0; i < 2600; i++) {
@@ -486,7 +503,7 @@ function built(): THREE.BufferGeometry {
   }
   // Posts with a rope beside the zigzag, on the side that falls away
   for (const side of [1, -1] as const) {
-    const rope = beside(90, RIDGE_Z - 5, side, 0.1, 2.1).filter((p) => toTrail(p[0], p[2]).out > 0)
+    const rope = beside(90, RIDGE_Z - 5, side, 0.1, 2.1).filter((p) => toTrail(p[0], p[2]).out > 0 && toGlade(p[0], p[2]).out > 0)
     rope.forEach((p, i) => {
       kit.box([0.11, 1.15, 0.11], [p[0], p[1] + 0.5, p[2]], '#7a5a3e')
       const q = rope[i + 1]
@@ -567,6 +584,11 @@ function built(): THREE.BufferGeometry {
     for (const x of [-1.25, 1.25]) kit.box([0.14, 1.9, 0.14], [x, 0.95, -0.08], '#5a4230')
     kit.box([3, 0.95, 0.09], [0, 1.4, -0.06], '#6b4b33')
     for (let i = 0; i < 7; i++) kit.put('lump', [0.5 + dice(i, 360) * 0.4, 0.34, 0.45], [-1.5 + i * 0.5, 0.1, 0.1], '#98907c')
+  })
+  // The board where the camp site begins
+  kit.frame.place(GLADE_SIGN.x, hill(GLADE_SIGN.x, GLADE_SIGN.z), GLADE_SIGN.z, GLADE_SIGN.ry, () => {
+    for (const x of [-0.72, 0.72]) kit.box([0.1, 1.6, 0.1], [x, 0.7, -0.06], '#5a4230')
+    kit.box([1.8, 0.72, 0.07], [0, 1.18, -0.02], '#6b4b33')
   })
   // The signpost: an iron pipe that has been painted over many times
   const p = TLANG_POLE
@@ -680,7 +702,7 @@ function Boards() {
   return <primitive object={mesh} position={[p.x, hill(p.x, p.z), p.z]} rotation-y={p.ry} />
 }
 const PEAK_SIGN = { x: -93.2, z: 184.2, ry: Math.PI }
-const LANTERNS = TLANG_LANTERNS.map(onHill)
+const LANTERNS = [...TLANG_LANTERNS, ...GLADE_LANTERNS].map(onHill)
 
 /** The two wings of the gate, always open. */
 function Bars() {
@@ -784,7 +806,7 @@ export function Tlang() {
       for (const [i, e] of was) m.setMatrixAt(i, o.fromArray(e))
       const hidden: [number, number[]][] = []
       if (spots.length) (m.userData.plants as Plant[]).forEach((p, i) => {
-        if (p.z < RIDGE_Z || !spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r)) return
+        if (p.z < 95 || !spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r)) return
         m.getMatrixAt(i, o)
         hidden.push([i, o.toArray()])
         m.setMatrixAt(i, o.makeScale(0, 0, 0))
@@ -814,6 +836,7 @@ export function Tlang() {
   const g = TLANG_GATE
   const gy = hill(g.x, g.z)
   const n = PEAK_SIGN
+  const c = GLADE_SIGN
   return (
     <group>
       {land.map((g, i) => <mesh key={i} geometry={g} material={landMat} onBeforeRender={showStretch} />)}
@@ -830,6 +853,7 @@ export function Tlang() {
         <Boards />
         {[-1, 1].map((k) => <Sign key={k} text="Sakawrhmuituai Tlang" sub="Mini Biodiversity Park, Sihphir" w={g.half * 2} h={1.36} bg="#f3f4ee" fg="#1d5c46" ink="#2f6f8a" at={[g.x, gy + 4.42, g.z + k * 0.08]} ry={k > 0 ? 0 : Math.PI} />)}
         <Sign text="Open day and night" sub="Camping welcome. Tents are in the Store" w={1.5} h={0.9} bg="#1d5c46" fg="#ffffff" at={[g.x + 3.9, gy + 1.62, 80.36]} ry={Math.PI} />
+        <Sign text="Camp site" sub="Tents and bonfires welcome" w={1.66} h={0.6} bg="#6b4b33" fg="#fff3d6" at={[c.x + Math.sin(c.ry) * 0.03, hill(c.x, c.z) + 1.18, c.z + Math.cos(c.ry) * 0.03]} ry={c.ry} />
         <Sign text="Sakawrhmuituai Tlang" sub="Sihphir, Mizoram" w={2.8} h={0.82} bg="#6b4b33" fg="#fff3d6" at={[n.x, hill(n.x, n.z) + 1.4, n.z - 0.02]} ry={n.ry} />
       </group>
     </group>

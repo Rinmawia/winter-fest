@@ -7,7 +7,7 @@
  * It has that direction, south-southeast and so square to where the sun sets in December, but is drawn out: about
  * 120 m to walk, where the scale of the rest would make it 64 (Rin).
  * People stay on the trail and the meadows along it, see TRAIL. East of the crest lies camping ground among the bushes,
- * see `eastward`. The hill is open day and night (Rin; until then it closed at 9 PM).
+ * see `eastward`, and halfway up the hill road a green camp site on a shoulder that looks over the fest, see GLADE. The hill is open day and night (Rin; until then it closed at 9 PM).
  */
 import { GROUND_MAP } from './tlangMap.ts'
 import type { SeatSpot } from './park.ts'
@@ -64,7 +64,45 @@ const eastward = (x: number, z: number) => {
   const s = 0.424 * (x - CREST.x0) + 0.906 * (z - CREST.z0)
   return EAST * smooth(s, 4, 32) * (1 - smooth(s, 86, 112))
 }
+/**
+ * The green camp site beside the hill road (Rin, 2026-12-26): from the bend above the zigzag a grassy shoulder runs
+ * north, level enough for tents, and drops off to the lower bends. The line down its middle, as in WAY.
+ */
+export const GLADE: { x: number; z: number; y: number; half: number }[] = (() => {
+  const line = [[-83.5, 129, 19.7, 3.2], [-88, 124.5, 21.2, 5.4], [-92.2, 118, 21.8, 6.8], [-93.6, 111, 21.5, 7], [-93, 104.5, 20.6, 6.4]]
+  const out: { x: number; z: number; y: number; half: number }[] = []
+  for (let i = 1; i < line.length; i++) for (let k = i > 1 ? 1 : 0; k <= 4; k++) {
+    const [x, z, y, half] = line[i].map((b, d) => mix(line[i - 1][d], b, k / 4))
+    out.push({ x, z, y, half })
+  }
+  return out
+})()
+/** The same for the camp site as OnTrail says about the trail. */
+export function toGlade(x: number, z: number): Pick<OnTrail, 'out' | 'd' | 'x' | 'z'> {
+  let best = { out: Infinity, d: 0, x: 0, z: 0 }
+  for (let i = 1; i < GLADE.length; i++) {
+    const [a, b] = [GLADE[i - 1], GLADE[i]]
+    const [vx, vz] = [b.x - a.x, b.z - a.z]
+    const t = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz)))
+    const [px, pz] = [a.x + vx * t, a.z + vz * t]
+    const d = Math.hypot(x - px, z - pz)
+    const out = d - mix(a.half, b.half, t)
+    if (out < best.out) best = { out, d, x: px, z: pz }
+  }
+  return best
+}
+/** How high it lies: what the points round about say, the near ones most, so that there are no steps in it. */
+function gladeHeight(x: number, z: number): number {
+  let [sum, all] = [0, 0]
+  for (const p of GLADE) {
+    const w = Math.exp(-((p.x - x) ** 2 + (p.z - z) ** 2) / 32)
+    sum += p.y * w
+    all += w
+  }
+  return all > 1e-9 ? sum / all : GLADE[0].y
+}
 export interface OnTrail { /** How far into the camping ground, 0 on the trail and everywhere else. */ east: number; /** Metres outside the part one can walk on, below zero inside. */ out: number; /** From the middle of the trail. */ d: number; /** The nearest point of its middle, how high that is, and how far along. */ x: number; z: number; y: number; half: number; s: number }
+/** Where a place lies beside the trail. It knows nothing of the camp site halfway up. */
 export function toTrail(x: number, z: number): OnTrail {
   let best: OnTrail | null = null
   let near: OnTrail | null = null
@@ -90,8 +128,15 @@ export function toTrail(x: number, z: number): OnTrail {
   const beyond = near!.d - near!.half
   return { ...near!, out: beyond - wide, east: Math.max(0, Math.min(beyond, wide)) }
 }
+/** Metres outside all that can be walked on, below zero inside, and the way back in. */
+function outside(x: number, z: number): Pick<OnTrail, 'out' | 'd' | 'x' | 'z'> {
+  const t = toTrail(x, z)
+  if (z > RIDGE_Z) return t
+  const g = toGlade(x, z)
+  return g.out < t.out ? g : t
+}
 /** Can somebody be here? `slack` allows for what is lost when positions travel. */
-export const onTlang = (x: number, z: number, slack = 0) => z > TLANG.z0 && z < TLANG.z1 && x > TLANG.x0 && x < TLANG.x1 && toTrail(x, z).out < slack
+export const onTlang = (x: number, z: number, slack = 0) => z > TLANG.z0 && z < TLANG.z1 && x > TLANG.x0 && x < TLANG.x1 && outside(x, z).out < slack
 
 // ---- The ground ----
 
@@ -125,7 +170,7 @@ function real(x: number, z: number): number {
   return (h - LOW) * TALL + 1
 }
 const smooth = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
+function mix(a: number, b: number, t: number) { return a + (b - a) * t }
 
 /** The ground south of the park and beyond the woods to the west and the east. `flat` is how high the fest's own ground is at that x. */
 export function tlangGround(x: number, z: number, flat: number): number {
@@ -146,6 +191,12 @@ export function tlangGround(x: number, z: number, flat: number): number {
   // The camping ground falls away gently
   const own = t.y - 0.09 * t.east
   if (t.out <= 0) return own
+  // The camp site's shoulder is nearly level, and runs into the trail without a step
+  if (z < RIDGE_Z) {
+    const g = toGlade(x, z)
+    if (g.out < 5) y = mix(gladeHeight(x, z), y, smooth(g.out, -0.5, 5))
+    if (g.out < 4) return mix(own, y, smooth(t.out, 0, mix(4, 7, smooth(g.out, 0, 4))))
+  }
   // The height data is too coarse for the edge itself: west of the ridge it breaks off right beside the trail
   const west = smooth((t.x - x) / (t.d || 1), -0.1, 0.45) * smooth(z, RIDGE_Z - 10, RIDGE_Z + 4)
   if (west) y -= west * 17 * smooth(t.out, 0.4, 9)
@@ -155,7 +206,7 @@ export function tlangGround(x: number, z: number, flat: number): number {
 /** Keeps a body on the trail. False where the hill has no say, as it is not on it. */
 export function keepOnTrail(p: { x: number; z: number }, r: number): boolean {
   if (p.z <= TLANG.z0 - r) return false
-  const t = toTrail(p.x, p.z)
+  const t = outside(p.x, p.z)
   // Only the gate leads up, not the fence beside it
   if (p.z < TLANG.z0 + 2 && t.out > 0.6) return false
   const over = t.out + r
@@ -228,12 +279,18 @@ export const TLANG_GROVE = (() => {
   }
   return out
 })()
+/** Green trees round the camp site halfway up, and a few on it. */
+export const GLADE_TREES = [[-96.5, 119.5, 6.2], [-88.6, 112.2, 5.6], [-97.6, 108.6, 6.6], [-90.2, 101.8, 5.2], [-91.6, 124.6, 5.8]].map(([x, z, h]) => ({ x, z, h }))
+/** Lanterns there, one where it leaves the trail. */
+export const GLADE_LANTERNS: [x: number, z: number][] = [[-86.4, 129.2], [-86.4, 119.2], [-98.6, 113.8], [-94.6, 100.4]]
+/** The board that says so, facing whoever comes up the trail. */
+export const GLADE_SIGN = { x: -80.6, z: 126.8, ry: 0.9 }
 /** Heights count from the ground, see world.ts. */
 export const TLANG_BOXES: Box[] = [{ x0: TLANG_MAST.x - 1, x1: TLANG_MAST.x + 1, z0: TLANG_MAST.z - 1, z1: TLANG_MAST.z + 1, top: TLANG_MAST.h }]
 export const TLANG_DISCS: Disc[] = [
   ...TLANG_POSTS.map((p) => ({ ...p, r: 0.12, top: 2.5 })),
   { x: TLANG_POLE.x, z: TLANG_POLE.z, r: 0.1, top: TLANG_POLE.h },
-  ...[...TLANG_TREES, ...TLANG_GROVE].map((p) => ({ x: p.x, z: p.z, r: 0.18, top: 3 })),
+  ...[...TLANG_TREES, ...TLANG_GROVE, ...GLADE_TREES].map((p) => ({ x: p.x, z: p.z, r: 0.18, top: 3 })),
   // The pillars of the gate
   ...[-1, 1].map((k) => ({ x: TLANG_GATE.x + k * TLANG_GATE.half, z: TLANG_GATE.z, r: 0.45, top: 4 })),
 ]
