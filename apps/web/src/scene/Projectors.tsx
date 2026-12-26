@@ -30,7 +30,7 @@ const screenMat = (map: THREE.Texture) => new THREE.ShaderMaterial({
       vec2 e = min(at, 1. - at) * vec2(${W.toFixed(2)}, ${H.toFixed(2)});
       float edge = min(e.x, e.y), k = smoothstep(0., .22, edge) * (.9 + .02 * sin(t * 31.));
       float lines = .5 + .5 * sin(at.y * 560.), sweep = smoothstep(.06, 0., abs(fract(at.y + t * .07) - .5));
-      vec3 glow = vec3(.3, .85, 1.) * (k * (.035 * lines + .05 * sweep) + .5 * smoothstep(.05, 0., abs(edge - .05)) * smoothstep(0., .04, edge));
+      vec3 glow = vec3(.3, .85, 1.) * k * (.035 * lines + .05 * sweep);
       gl_FragColor = vec4(glow + (video ? vec3(0.) : texture2D(map, at).rgb * k * .88), k);
     }`,
 })
