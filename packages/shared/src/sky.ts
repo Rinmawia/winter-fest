@@ -49,6 +49,8 @@ function moonPlace(d: number) {
 export const sunAt = (now: number, at = AIZAWL) => stand(now, sunPlace(daysOf(now)), at)
 /** Good to about a degree, which is less than its own size in our sky. */
 export const moonAt = (now: number, at = AIZAWL) => stand(now, moonPlace(daysOf(now)), at)
+/** A fixed place among the stars, in degrees of right ascension and declination. */
+export const starAt = (now: number, ra: number, dec: number, at = AIZAWL) => stand(now, { ra: ra * RAD, dec: dec * RAD }, at)
 /** How much of the moon is lit, 0 to 1, and whether that is still growing. */
 export function moonPhase(now: number): { lit: number; growing: boolean } {
   const d = daysOf(now)

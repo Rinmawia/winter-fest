@@ -7,3 +7,7 @@ export function wild(eye: THREE.Vector3): number {
   const w = Math.max(0, Math.min(1, Math.max((-20 - eye.x) / 25, (eye.z - 110) / 40)))
   return t * t * (3 - 2 * t) * w
 }
+
+const smooth = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+/** 0 on the way up to 1 along the crest and over its camping ground, for whoever looks from `eye`. It comes in over the last steep stretch of the trail. */
+export const onPeak = (eye: THREE.Vector3) => wild(eye) * smooth(eye.z, 167, 184) * smooth(eye.y, 26, 32)

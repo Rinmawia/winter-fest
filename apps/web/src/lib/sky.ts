@@ -73,7 +73,7 @@ export const sky = {
 if (import.meta.env.DEV) (window as unknown as { sky: typeof sky }).sky = sky
 
 const RAD = Math.PI / 180
-const toward = (out: THREE.Vector3, { alt, az }: InSky) =>
+export const toward = (out: THREE.Vector3, { alt, az }: InSky) =>
   out.set(Math.sin(az * RAD) * Math.cos(alt * RAD), Math.sin(alt * RAD), -Math.cos(az * RAD) * Math.cos(alt * RAD))
 
 /** Clouds, rain and thunder for each kind of weather, for when the forecast's own numbers are not there. */
