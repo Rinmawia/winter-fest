@@ -80,6 +80,7 @@ const P = {
   sniper: <><path d="M2 12h17l3-1v3h-6l-2 1v4h-3l-1-4H2z" /><rect x="8" y="7.5" width="6" height="3" rx="1" /></>,
   weather: <><path d="M8 19a4 4 0 0 1-.5-8 5.500 5.500 0 0 1 10.400-.6A4.300 4.300 0 0 1 17.500 19z" /><path d="M4 8.500a4.500 4.500 0 0 1 6.500-3M7.500 1.500v1.300M1.800 6.200l1.200.6M12.500 2.800l-.8 1.100" /></>,
   music: <><path d="M9 17V5l11-2v12" /><circle cx="6.5" cy="17" r="2.5" /><circle cx="17.5" cy="15" r="2.5" /></>,
+  speaker: <><rect x="2.5" y="8" width="19" height="11" rx="4" /><circle cx="8" cy="13.5" r="2.6" /><circle cx="16" cy="13.5" r="2.6" /><path d="M7 8V5.500h10V8" /></>,
   ticket: <path d="M3 8a1.5 1.5 0 0 1 1.5-1.5h15A1.5 1.5 0 0 1 21 8v2.2a1.9 1.9 0 0 0 0 3.6V16a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16v-2.2a1.9 1.9 0 0 0 0-3.6zM14.5 7v2M14.5 11v2M14.5 15v2" />,
 } as const
 export type IconName = keyof typeof P
@@ -112,6 +113,7 @@ const I: Record<ItemId, React.ReactNode> = {
   candyCane: <path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#e5383b" strokeWidth="4" strokeDasharray="4 2.5" />,
   ruai: <><ellipse cx="12" cy="14" rx="10.5" ry="6" fill="#f4f2ec" /><ellipse cx="12" cy="12" rx="4.2" ry="3" fill="#fffdf6" stroke="#d8d2c4" strokeWidth=".6" /><circle cx="6.5" cy="14" r="2.2" fill="#7fae5a" /><circle cx="17.5" cy="14" r="2.2" fill="#c8862f" /><circle cx="9.5" cy="17" r="1.8" fill="#c8321e" /><circle cx="14.5" cy="17" r="1.8" fill="#6a3420" /></>,
   thleng: <><ellipse cx="12" cy="13" rx="10.5" ry="6" fill="#c9973f" /><ellipse cx="12" cy="12.2" rx="9" ry="4.8" fill="#e9c877" /><ellipse cx="12" cy="12.6" rx="6.2" ry="3" fill="#d9b05a" /></>,
+  speaker: <><path d="M6 9V5.500h12V9" fill="none" stroke="#ff7a3d" strokeWidth="1.8" strokeLinejoin="round" /><rect x="2" y="8" width="20" height="12" rx="4.5" fill="#26394c" /><path d="M2 12.500A4.500 4.500 0 0 1 4.500 8.500v11A4.500 4.500 0 0 1 2 15.500zM22 12.500a4.500 4.500 0 0 0-2.500-4v11a4.500 4.500 0 0 0 2.500-4z" fill="#ff7a3d" /><circle cx="8.7" cy="14" r="3" fill="#0d141b" /><circle cx="15.3" cy="14" r="3" fill="#0d141b" /><circle cx="8.7" cy="14" r="1.3" fill="#8fa3b5" /><circle cx="15.3" cy="14" r="1.3" fill="#8fa3b5" /></>,
   proCamera: <><path d="M2 8.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3-2h4.4L13 7h1v12H3.5A1.5 1.5 0 0 1 2 17.5z" fill="#3a4557" /><rect x="3.5" y="9" width="3" height="1.6" rx=".6" fill="#c83313" /><rect x="9" y="8.6" width="8.5" height="9" rx="1" fill="#eef2f5" /><path d="M14 8.6v9" stroke="#c83313" strokeWidth="1.2" /><rect x="17.5" y="7.4" width="4" height="11.4" rx="1" fill="#1d2330" /><rect x="21" y="8.6" width="1.4" height="9" rx=".7" fill="#6fb7ff" /></>,
   gift: <><rect x="4" y="8" width="16" height="13" rx="1.5" fill="#2fb58a" /><path d="M12 8v13M4 13h16M12 8C8 8 7 3 10 3s2 5 2 5 0-5 3-5 1 5-3 5" stroke="#ffd166" strokeWidth="2.4" fill="none" /></>,
   guitar: <><circle cx="9" cy="16" r="5.5" fill="#e5383b" /><path d="M11 14L20 4" stroke="#b97a4e" strokeWidth="3" /><circle cx="9" cy="16" r="1.6" fill="#0f1d2b" /></>,

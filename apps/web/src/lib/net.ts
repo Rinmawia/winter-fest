@@ -2,6 +2,7 @@ import { crewNews } from './crew.ts'
 import { Anim, BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
+import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
@@ -195,6 +196,7 @@ function handle(m: ServerMsg) {
       gotJob(m.job ?? null)
       gotBiz(m.biz)
       dmWelcome(m.dms ?? [], m.wallet)
+      speakerWelcome(m.speakers ?? [], m.speakerRooms ?? [])
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
       saveLocal('items', get().items)
@@ -558,6 +560,11 @@ function handle(m: ServerMsg) {
       gotZone(m.on)
       return
     case 'floor': return gotFloor(m.on)
+    case 'speaker':
+    case 'speakerGone':
+    case 'speakerRoom':
+    case 'speakerOut':
+    case 'speakerAsk': return gotSpeaker(m)
     case 'floorOver': return gotFloorOver(m)
     case 'floorGift': return gotFloorGift(m)
     case 'pile':

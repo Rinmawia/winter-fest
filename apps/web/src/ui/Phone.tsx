@@ -15,6 +15,8 @@ import { GalleryApp } from './Gallery.tsx'
 import { DroneApp } from './DroneApp.tsx'
 import { MapApp, TaxiApp, WorkApp } from './Jobs.tsx'
 import { MusicApp } from './Music.tsx'
+import { SpeakerApp } from './Speaker.tsx'
+import { openSpeaker } from '../lib/speakers.ts'
 import { WeatherApp, WeatherLine } from './WeatherApp.tsx'
 import { SettingsApp } from './Settings.tsx'
 import { useAdminWaiting } from '../lib/biz.ts'
@@ -35,7 +37,7 @@ export function Phone() {
       <button className="icon-btn phone-close" aria-label="Close phone" onClick={() => go(null)}><Icon n="close" /></button>
       <div className={`phone-screen on-${app}`}>
         <StatusBar />
-        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'drone' ? <DroneApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages Bar={Bar} /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : app === 'weather' ? <WeatherApp Bar={Bar} /> : <SettingsApp Bar={Bar} />}
+        {app === 'home' ? <Home /> : app === 'taxi' ? <TaxiApp Bar={Bar} /> : app === 'work' ? <WorkApp Bar={Bar} /> : app === 'drone' ? <DroneApp Bar={Bar} /> : app === 'snaps' ? <Snaps /> : app === 'bag' ? <InventoryApp Bar={Bar} /> : app === 'poses' ? <Poses /> : app === 'messages' ? <Messages Bar={Bar} /> : app === 'map' ? <MapApp Bar={Bar} /> : app === 'contacts' ? <ContactsApp Bar={Bar} /> : app === 'pets' ? <PetsApp Bar={Bar} /> : app === 'arms' ? <ArmsApp Bar={Bar} /> : app === 'gallery' ? <GalleryApp Bar={Bar} /> : app === 'music' ? <MusicApp Bar={Bar} /> : app === 'speaker' ? <SpeakerApp Bar={Bar} /> : app === 'weather' ? <WeatherApp Bar={Bar} /> : <SettingsApp Bar={Bar} />}
         <button className="phone-home" aria-label={app === 'home' ? 'Put phone away' : 'Home screen'} onClick={() => go(app === 'home' ? null : 'home')} />
       </div>
     </section>
@@ -72,7 +74,7 @@ const TINT: Partial<Record<IconName, [string, string]>> = {
   map: ['#4fc3f7', '#1e6fd9'], sky: ['#ffb84d', '#ff5d8f'], coin: ['#ffe066', '#f29f05'], pencil: ['#b388ff', '#6a3de8'], shop: ['#ff8a65', '#e0402a'],
   contacts: ['#64e0b4', '#16967a'], hanger: ['#ff8fc8', '#c2337a'], paw: ['#ffcf7a', '#d9822b'], user: ['#9fb4ff', '#4b5fd1'], gear: ['#c9d3dc', '#6b7a88'],
   bag: ['#ffd36e', '#c7841a'], smile: ['#ffe27a', '#ff9f43'], bolt: ['#ffef7a', '#ff7a2f'], shield: ['#ff7a7a', '#a8233a'], camera: ['#7d8bff', '#3341c9'],
-  snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'], taxi: ['#5ff0b0', '#12806a'], helmet: ['#ffdf4d', '#e59a00'], drone: ['#8fe3ff', '#2f5bd8'], weather: ['#7cc7ff', '#2a6fd6'],
+  snaps: ['#ff7ab6', '#ff9f43'], chat: ['#6ff0a3', '#18a65a'], torch: ['#fff3b0', '#e0b52b'], gallery: ['#80e0ff', '#a05cff'], booth: ['#ff9ad5', '#7f5cff'], taxi: ['#5ff0b0', '#12806a'], helmet: ['#ffdf4d', '#e59a00'], drone: ['#8fe3ff', '#2f5bd8'], weather: ['#7cc7ff', '#2a6fd6'], speaker: ['#ffa066', '#d9431f'],
 }
 function App({ n, label, badge, onClick, on, k }: { n: IconName; label: string; badge?: number; on?: boolean; onClick: () => void; k?: string }) {
   const [a, z] = TINT[n] ?? ['#f6f5f540', '#f6f5f51a']
@@ -119,6 +121,7 @@ function Home() {
         <App n="drone" label="Drone" onClick={() => go('drone')} />
         <App n="weather" label="Weather" onClick={() => go('weather')} />
         <App n="music" label="Music" onClick={() => go('music')} />
+        <App n="speaker" label="Speaker" onClick={() => openSpeaker(null)} />
         <App n="smile" label="Poses" onClick={() => go('poses')} />
         <App n="bolt" label="My stall" onClick={() => go('shop')} />
         {loadLocal('admin', false) && <App n="shield" label="Admin" badge={waiting ? waiting.topups + waiting.stalls + waiting.charity : 0} onClick={() => go('admin')} />}

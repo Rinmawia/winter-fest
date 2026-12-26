@@ -10,6 +10,7 @@ import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
 import { RuaiPlate } from './ruaiPlate.tsx'
 import { Bake, Ball, Box, Cone, Cyl, Live, makeCanvas } from './prims.tsx'
+import { SpeakerBody } from './SpeakerBody.tsx'
 import { HELMET, JOINT, LIMBS, dressed } from './wardrobe.ts'
 import { useJointed } from './jointed.tsx'
 import { BODY, MOUTH, RAISE, kissBend, sizeOf } from './body.ts'
@@ -811,6 +812,7 @@ function Thing({ item }: { item: ItemId }) {
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
+    case 'speaker': return <group scale={0.62} position={[0, -0.16, 0.06]}><SpeakerBody /></group>
     case 'proCamera': return <group position={[0.07, 0.05, 0.02]}>
       <Box s={[0.21, 0.13, 0.08]} c="#1d2330" /><Box s={[0.08, 0.05, 0.08]} at={[0, 0.08, 0]} c="#1d2330" /><Box s={[0.05, 0.14, 0.05]} at={[-0.085, -0.005, 0.045]} c="#0f141c" />
       <Cyl s={[0.02, 0.015, 0.02]} at={[-0.08, 0.072, 0.02]} c="#c83313" /><Box s={[0.13, 0.085, 0.01]} at={[0, -0.005, -0.042]} c="#2f5a7a" glow={0.3} />

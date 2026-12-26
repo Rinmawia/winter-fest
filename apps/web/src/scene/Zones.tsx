@@ -15,6 +15,7 @@ import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, ride, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { keepers } from '../lib/stallMusic.ts'
+import { speakerOffers } from '../lib/speakers.ts'
 import { NO_SCORES, type Modal, type Prompt, collect, get, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { send } from '../lib/net.ts'
 import { PODS, joinPod, onPod } from '../lib/pods.ts'
@@ -1019,6 +1020,7 @@ export function Proximity() {
         if (s.ruai) ruaiOffers(offer, x, z)
         parkOffers(offer, x, z)
         tlangOffers(offer, x, z)
+        speakerOffers(offer)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)
         backyardOffers(offer, x, z)
