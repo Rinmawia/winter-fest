@@ -2,6 +2,7 @@ import { CAMP, type Camp, TENTS, burning, roastOf, roasted, roomFor } from '@win
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { freeBeds, isMine, light, sleepIn } from '../lib/camp.ts'
+import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
@@ -13,7 +14,7 @@ function useTick() {
 }
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const wood = (n: number) => `${n} ${n === 1 ? 'stick' : 'sticks'}`
-const toStore = () => set({ modal: { k: 'store', tab: 'camping' } })
+const toStore = () => orderIn('camping')
 const act = (c: Camp, what: 'pack' | 'shut' | 'open' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve') => { send({ t: 'camp', id: c.id, do: what }); blip('tap') }
 const Bar = ({ k, c, label }: { k: number; c: string; label: string }) => <div className="camp-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k * 100)}><i style={{ width: `${Math.max(0, Math.min(1, k)) * 100}%`, background: c }} /></div>
 
@@ -52,7 +53,7 @@ export function TentMenu({ id }: { id: number }) {
         <p className="hint">Twigs and branches lie all over the hill. New ones turn up all the time.</p>
       </section>
       <section>
-        <header><ItemIcon item="fireStarter" size={44} /><div><b>Bonfire</b><small>{on ? `Burns for another ${clock(c.ends - serverNow())}` : starters ? `You have ${starters} bonfire ${starters === 1 ? 'starter' : 'starters'}.` : 'It takes a bonfire starter from the Store.'}</small></div></header>
+        <header><ItemIcon item="fireStarter" size={44} /><div><b>Bonfire</b><small>{on ? `Burns for another ${clock(c.ends - serverNow())}` : starters ? `You have ${starters} bonfire ${starters === 1 ? 'starter' : 'starters'}.` : 'It takes a bonfire starter. Order one and it is brought up to you.'}</small></div></header>
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button>
@@ -96,7 +97,7 @@ export function BonfireMenu({ id }: { id: number }) {
       <section>
         <header><ItemIcon item={c.chicken && how !== 'raw' ? 'arPumHem' : 'rawChicken'} size={44} /><div>
           <b>{!c.chicken ? 'Nothing over the fire' : how === 'raw' ? (on ? `Roasting, done in ${clock(CAMP.cookMs - ms)}` : 'Half raw, and the fire is out') : how === 'done' ? 'Done! Golden and smoky' : 'Burnt'}</b>
-          <small>{!c.chicken ? (stock.rawChicken ? `You have ${stock.rawChicken} raw ${stock.rawChicken === 1 ? 'chicken' : 'chickens'}.` : 'Raw chicken is in the Store, under Camping.') : cook ? (how === 'done' && on ? `Take it off within ${clock(CAMP.cookMs + CAMP.burntMs - ms)}, or it burns.` : how === 'burnt' ? 'Take it off to roast another one.' : 'Your chicken') : `${cookName ?? 'Somebody'}'s chicken`}</small>
+          <small>{!c.chicken ? (stock.rawChicken ? `You have ${stock.rawChicken} raw ${stock.rawChicken === 1 ? 'chicken' : 'chickens'}.` : 'Order a raw chicken and it is brought up to you.') : cook ? (how === 'done' && on ? `Take it off within ${clock(CAMP.cookMs + CAMP.burntMs - ms)}, or it burns.` : how === 'burnt' ? 'Take it off to roast another one.' : 'Your chicken') : `${cookName ?? 'Somebody'}'s chicken`}</small>
         </div></header>
         {c.chicken ? <><Bar k={ms / CAMP.cookMs} c={how === 'raw' ? '#e8a06a' : how === 'done' ? '#2fb58a' : '#4a3a34'} label="How far the chicken is done" />
           {(cook || (mine && how === 'burnt')) && <div className="camp-row"><button className={how === 'raw' ? 'btn' : 'btn primary'} onClick={() => act(c, 'serve')}>{how === 'burnt' ? 'Throw it away' : how === 'done' ? 'Take the chicken' : 'Take it off raw'}</button></div>}</>

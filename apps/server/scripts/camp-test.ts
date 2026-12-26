@@ -13,7 +13,16 @@ const pal = new TestPlayer('Pal', at(TLANG_PEAK.x, TLANG_PEAK.z))
 await Promise.all([me.ready, pal.ready])
 assert.deepEqual(me.welcome.camps, [])
 const coins = me.welcome.coins
-const buy = async (p: TestPlayer, item: StockItem) => { p.send({ t: 'buyStock', item }); return (await p.wait('stock', (m) => m.item === item)).n }
+// The Store is closed on the hill, so they go down for it and come back up
+const buy = async (p: TestPlayer, item: StockItem) => {
+  p.move([20, 0, 48, 0, 0])
+  await wait(300)
+  p.send({ t: 'buyStock', item })
+  const { n } = await p.wait('stock', (m) => m.item === item)
+  p.move(at(TLANG_PEAK.x, TLANG_PEAK.z))
+  await wait(300)
+  return n
+}
 const camp = (p: TestPlayer, ok: (c: Camp) => boolean) => p.wait('camp', (m) => ok(m.camp)).then((m) => m.camp)
 const notice = (p: TestPlayer, re: RegExp) => p.wait('notice', (m) => re.test(m.text))
 
@@ -23,7 +32,7 @@ assert.ok(!me.log.some((m) => m.t === 'stock'))
 ok('firewood cannot be bought')
 for (const i of ['tent', 'fireStarter', 'rawChicken'] as const) assert.equal(await buy(me, i), 1)
 assert.ok(coins >= STOCK.tent.price + STOCK.fireStarter.price + STOCK.rawChicken.price)
-ok('the store sells the tent, the starter and the raw chicken anywhere')
+ok('the store sells the tent, the starter and the raw chicken down at the fest')
 
 const spot = campSpot(1, TLANG_PEAK.x, TLANG_PEAK.z, 1.9, [])!
 me.send({ t: 'pitch', size: 1, x: TLANG_PEAK.x, z: TLANG_PEAK.z, ry: 0 })

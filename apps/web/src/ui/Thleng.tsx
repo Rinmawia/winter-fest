@@ -1,7 +1,8 @@
 import { ITEM_PRICE, THLENG, type ThlengGift, nameOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
+import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
-import { announce, set, useStore } from '../lib/store.ts'
+import { announce, useStore } from '../lib/store.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { ThingIcon } from './Inventory.tsx'
 
@@ -40,7 +41,7 @@ export function ThlengTable() {
       </ul>
       {phase === 'place' && !mine && (have
         ? <button className="btn primary" disabled={asked || !online} onClick={() => ask('place')}>Place my plate</button>
-        : <button className="btn primary" onClick={() => set({ modal: { k: 'store', tab: 'fun' } })}><Icon n="bag" size={18} />Get a Thleng from the Store</button>)}
+        : <button className="btn primary" onClick={() => openStore('fun')}><Icon n="bag" size={18} />Get a Thleng from the Store</button>)}
       {phase === 'open' && mine && !mine.gift && <button className="btn primary" disabled={asked || !online} onClick={() => ask('open')}>Open my gift</button>}
       {n > 0 && <p className="hint">{n.toLocaleString('en-IN')} {n === 1 ? 'plate' : 'plates'} on the tables{phase === 'open' ? ' with a gift waiting' : ''}.</p>}
     </>

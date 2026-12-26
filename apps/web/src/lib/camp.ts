@@ -67,7 +67,7 @@ export function light() {
   if (!c) return toast('Set up your tent first. The bonfire goes in front of it.')
   if (far(fireOf(c)) > CAMP.reach + 1) return toast('Go to your tent to light the bonfire.')
   if (burning(c, serverNow())) return toast('Your bonfire is burning already.')
-  if (get().stock.fireStarter < 1) return toast('You need a bonfire starter. The Store has them, under Camping.')
+  if (get().stock.fireStarter < 1) return toast('You need a bonfire starter. Order one in Taxi & food.')
   send({ t: 'camp', id: c.id, do: 'light' })
 }
 

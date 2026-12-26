@@ -10,7 +10,7 @@ import {
   MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
-  THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
+  storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
@@ -139,6 +139,8 @@ const DISCORD_PROMO = { kind: 'invite' as const, discord: true, text: 'Join the 
 const DISCORD_EVERY = 4
 /** A place kept for someone who was sent to a shard and has not said hello yet. */
 const HELD_MS = 10_000
+/** Up on the hill nothing is sold, only brought (Rin, 2026-12-26). */
+const SHUT = 'The Store is closed up on the hill. Order it in Taxi & food, and a rider brings it.'
 const ASK_TTL = 20_000
 const ASK_RANGE = 8
 /** How often stalls are read again while people are here. Admins can do it at once. */
@@ -1210,6 +1212,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const key = String(m.item)
         const price = priceOf(key)
         if (!price || this.owned(me.uid).includes(key)) return
+        if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: SHUT })
         if (key === THLENG) {
           if (thlengPhase(this.festiveNow()) !== 'place') return this.sendTo(me.id, { t: 'notice', text: 'The Thleng is only sold on 24 December.' })
           if (this.myThleng(me.uid)) return this.sendTo(me.id, { t: 'notice', text: 'Your plate is already on the table.' })
@@ -1323,6 +1326,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const name = ITEMS[item].name.toLowerCase()
         // Food is sold at the counter; anywhere else a rider brings it (Rin, 2026-12-24)
         if (isFood(item) && item !== API.item && !atCafe(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: 'Order food in Taxi & food, or buy it at a Thingpui Dawr counter: the tent, or the grill in Ramhlun North.' })
+        if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: SHUT })
         if (this.stockOf(me.uid, item) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} of those at most.` })
         if (this.coins(me.uid) < STOCK[item].price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         this.addStock(me.uid, item, 1)

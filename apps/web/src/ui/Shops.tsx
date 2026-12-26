@@ -12,6 +12,7 @@ import { Figure, Piece } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { MapCards } from './WarLobby.tsx'
 import { Armory, StockShop } from './Arms.tsx'
+import { onHill, openStore, orderIn } from '../lib/jobs.ts'
 import { leavePod } from '../lib/pods.ts'
 
 const signUp = (why: string) => set({ modal: { k: 'account', why } })
@@ -31,17 +32,17 @@ export function Daily() {
         <li><Icon n="user" /><span><b>Create your ID</b><small>Once, when your email is confirmed.</small></span><em>{REWARDS.signup}</em></li>
         <li><Icon n="sky" /><span><b>New high score</b><small>Take first place on an arcade game. Once a day for each game.</small></span><em>{REWARDS.record}</em></li>
       </ul>
-      <button className="btn" onClick={() => set({ modal: { k: 'store', tab: 'clothes' } })}>See what coins buy</button>
+      <button className="btn" onClick={() => openStore('clothes')}>See what coins buy</button>
     </>
   )
 }
 
-const PAID = SLOTS.flatMap((slot) => Object.entries(piecesOf(slot)).filter(([, p]) => p.price).map(([id, p]) => ({ slot, id, key: pieceKey(slot, id), tag: p.tag, price: p.price! })))
-const GROUPS: { name: string; slots: Slot[] }[] = [
+export const PAID = SLOTS.flatMap((slot) => Object.entries(piecesOf(slot)).filter(([, p]) => p.price).map(([id, p]) => ({ slot, id, key: pieceKey(slot, id), tag: p.tag, price: p.price! })))
+export const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Jackets', slots: ['outer'] }, { name: 'Tops and bottoms', slots: ['top', 'bottom'] }, { name: 'Shoes and socks', slots: ['shoes', 'legs'] }, { name: 'Hats and hair', slots: ['hat', 'hair'] },
   { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears', 'hands'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
-const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
+export const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands' }
 const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', camping: 'Camping', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
@@ -66,6 +67,8 @@ export function Store({ first }: { first: StoreTab }) {
   const plate = plates && (
     <li><ItemIcon item={THLENG} size={60} /><div><b>{ITEMS[THLENG].name}</b><small>{ITEMS[THLENG].hint}</small></div>{placed ? <span className="have"><Icon n="check" size={16} />On the table</span> : <Buy k={THLENG} />}</li>
   )
+  const shut = useStore(onHill)
+  if (shut) return <><p>The Store is closed while you are up on Sakawrhmuituai Tlang. Order what you need, and it is brought to you.</p><button className="btn primary" onClick={() => orderIn(tab)}><Icon n="taxi" size={20} />Order from the Store</button></>
   return (
     <>
       <div className="shop-top">
@@ -78,7 +81,7 @@ export function Store({ first }: { first: StoreTab }) {
             <li key={i}><ItemIcon item={i} size={60} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small></div>{items.includes(i) ? <span className="have"><Icon n="check" size={16} />In your bag</span> : <button className="btn primary" onClick={() => takeFree(i)}>Take</button>}</li>
           ))}</ul>
           <p className="hint">Free for everyone, as many times as you like. Prizes like balloons and plushies are won at the carnival.</p>
-          <button className="btn to-order" onClick={() => set({ modal: null, phone: 'taxi' })}><Icon n="food" size={20} />Hungry? Order in Taxi & food</button>
+          <button className="btn to-order" onClick={() => set({ modal: null, phone: 'taxi', taxiTab: 'food' })}><Icon n="food" size={20} />Hungry? Order in Taxi & food</button>
         </>
       ) : tab === 'emotes' ? (
         <>

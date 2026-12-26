@@ -474,5 +474,5 @@ export type ServerMsg =
   /** Your rating of a trip arrived, or it can no longer be rated. */
   | { t: 'jobRated'; id: number }
   /** A trip is over. For the rider with the pay, for the customer with whom to thank. */
-  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number; /** The rider's late night bonus, on top of the fare. */ bonus?: number }
+  | { t: 'jobDone'; id: number; kind: JobKind; role: 'customer' | 'rider'; name: string; fare: number; /** The rider's late night bonus, on top of the fare. */ bonus?: number; /** Free things that came with it, for the bag. */ free?: ItemId[]; /** No rider was free, so the Store sent somebody of its own. */ helped?: boolean }
   | BizMsg
