@@ -14,7 +14,7 @@ function useTick() {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(t) }, [])
 }
 /** Waving and sitting down are no dances. */
-const STILL: ReadonlySet<number> = new Set([Anim.wave, Anim.sit, Anim.sorry, Anim.twirl, Anim.float, Anim.conjure, Anim.horn])
+const STILL: ReadonlySet<number> = new Set([Anim.wave, Anim.sit, Anim.lie, Anim.sorry, Anim.twirl, Anim.float, Anim.conjure, Anim.horn])
 
 /** While it is your turn on the dance floor: the time left, what you were given, and the dances. */
 export function FloorBar() {

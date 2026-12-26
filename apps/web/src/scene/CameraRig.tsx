@@ -173,6 +173,26 @@ export function CameraRig() {
           stepBack(at.set(mx, me.pos.y + 1.4, mz), true)
           return
         }
+        if (me.anim === Anim.lie) {
+          // On your back: the phone is held up over the faces, looking down. Dragging moves it a little to the sides, and along the body
+          selfieHold.reach = false
+          let round = angle(cam.yaw + Math.PI - me.ry)
+          if (Math.abs(round) > 0.5) { cam.yaw -= round - Math.sign(round) * 0.5; round = Math.sign(round) * 0.5 }
+          const fx = Math.sin(me.ry)
+          const fz = Math.cos(me.ry)
+          const head = 1.3 * body
+          at.set(me.pos.x - fx * head, me.pos.y + 0.3, me.pos.z - fz * head)
+          if (partner) { at.x += (partner.pos.x - me.pos.x) / 2; at.z += (partner.pos.z - me.pos.z) / 2 }
+          const side = Math.sin(round) * 1.7
+          const down = cam.pitch * 1.2
+          camera.position.set(at.x + fz * side + fx * down, at.y + 1.7, at.z - fx * side + fz * down)
+          // The top of the picture is where the heads point
+          camera.up.set(-fx, 0, -fz)
+          camera.lookAt(at)
+          camera.up.set(0, 1, 0)
+          stepBack(at, false)
+          return
+        }
         selfieHold.reach = true
         let off = angle(cam.yaw + Math.PI - me.ry)
         // Someone who follows cannot turn on their own, so the phone swings round them instead

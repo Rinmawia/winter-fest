@@ -42,11 +42,17 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** The other legends' powers: bowing to a chief, cowering from a roar, the roar, the chief's or the pasaltha's call, and hanging in the air under Lalruanga's spell. */
   bow: 42, cower: 43, roar: 44, call: 45, lifted: 46,
   /** The dance floor's own moves, see floor.ts. */
-  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56 } as const
+  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56,
+  /** On your back, looking at the sky. 57 is taken by sleeping in a tent. */
+  lie: 58 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.dab
+export const ANIM_MAX = Anim.lie
+/** Sitting or lying: a kiss goes on top of these, and does not change them. */
+export const RESTING: ReadonlySet<number> = new Set([Anim.sit, Anim.seat, Anim.swing, Anim.lie])
+/** How long a kiss lasts. */
+export const KISS_MS = 7000
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -340,6 +346,8 @@ export type ServerMsg =
   | { t: 'podInvite'; from: string }
   /** Sent to both: they kiss now. */
   | { t: 'kiss'; with: string }
+  /** Sent to everyone: these two kiss now, whatever they sit, lie or ride on. */
+  | { t: 'kissing'; a: string; b: string }
   /** The person whose hand you hold boarded a ride: board beside them. */
   | ({ t: 'rideWith'; from: string } & RideWith)
   | { t: 'link'; link: Link }

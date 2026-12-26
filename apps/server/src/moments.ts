@@ -1,4 +1,4 @@
-import { MOMENTS, MOMENT_NEWS, type MomentData, type MomentFilm, type MomentInfo, type MomentKind, type MomentWorld, type Link, type Pos, type ServerMsg, type Shot, type War, actOf, areaAt, fromEntry, momentBar, packFrame, readFrame, teamOf, toEntry, type PlayerInfo } from '@winter-fest/shared'
+import { Anim, KISS_MS, MOMENTS, MOMENT_NEWS, type MomentData, type MomentFilm, type MomentInfo, type MomentKind, type MomentWorld, type Link, type Pos, type ServerMsg, type Shot, type War, actOf, areaAt, fromEntry, momentBar, packFrame, readFrame, teamOf, toEntry, type PlayerInfo } from '@winter-fest/shared'
 import type { Host as BizHost } from './biz.ts'
 
 interface Who extends PlayerInfo { uid: string; device?: string; p: Pos; active: number; bot?: unknown }
@@ -22,6 +22,8 @@ const HOT_MS = 2500
 /** How many of the last ones are looked at, so that places and people take turns. */
 const TURNS = 4
 
+/** The two people news about a pair is about. */
+const pairOf = (m: ServerMsg) => (m.t === 'link' ? [m.link.leader, m.link.follower] : m.t === 'kissing' ? [m.a, m.b] : [])
 const b64 = (b: ArrayBuffer | Uint8Array) => {
   const u = b instanceof Uint8Array ? b : new Uint8Array(b)
   let s = ''
@@ -38,6 +40,8 @@ export class Moments {
   private lookedAt = 0
   private last = Date.now()
   private hot = new Map<string, number>()
+  /** Who began a kiss, and when. Sitting or lying it does not show in what they do. */
+  private kissed = new Map<string, number>()
   private lately: { uid: string; area: string; kind: MomentKind }[] = []
   /** Who does not want to be in any: their uid, and that of their device, as signing in may change it. */
   private out = new Set<string>()
@@ -81,12 +85,13 @@ export class Moments {
   heard(m: ServerMsg) {
     if (m.t === 'firework' || m.t === 'planted') this.hot.set(m.id, Date.now())
     else if (m.t === 'power' || m.t === 'spell') this.hot.set(m.by, Date.now())
+    else if (m.t === 'kissing') for (const id of [m.a, m.b]) this.kissed.set(id, Date.now())
     const t = this.take
     if (!t || !MOMENT_NEWS.has(m.t)) return
     // Somebody who is not in it, or came later
     if ('id' in m && typeof m.id === 'string' && !t.ids.has(m.id)) return
     if ('by' in m && typeof m.by === 'string' && !t.ids.has(m.by)) return
-    if (m.t === 'link' && !(t.ids.has(m.link.leader) && t.ids.has(m.link.follower))) return
+    if (!pairOf(m).every((id) => t.ids.has(id))) return
     t.data.news.push([Date.now() - t.at, m])
   }
 
@@ -104,6 +109,7 @@ export class Moments {
     if (now - this.lookedAt < LOOK_MS) return
     this.lookedAt = now
     for (const [id, at] of this.hot) if (now - at > HOT_MS) this.hot.delete(id)
+    for (const [id, at] of this.kissed) if (now - at > KISS_MS) this.kissed.delete(id)
     const bar = momentBar(now - this.last)
     if (bar === Infinity || !this.on) return
     const best = this.best(now)
@@ -122,7 +128,7 @@ export class Moments {
   private best(now: number) {
     const linked = new Set(this.h.links.flatMap((l) => [l.leader, l.follower]))
     const all = [...this.h.players.values()].filter((p) => !this.isOut(p)).map((p) => ({
-      p, ...actOf({ anim: p.p[4], still: now - p.active, linked: linked.has(p.id), fighting: this.h.war.phase === 'play' && teamOf(this.h.war, p.id) >= 0, hot: this.hot.has(p.id) }),
+      p, ...actOf({ anim: now - (this.kissed.get(p.id) ?? 0) < KISS_MS ? Anim.kiss : p.p[4], still: now - p.active, linked: linked.has(p.id), fighting: this.h.war.phase === 'play' && teamOf(this.h.war, p.id) >= 0, hot: this.hot.has(p.id) }),
     }))
     let best: { who: Who; with: string[]; kind: MomentKind; score: number; area: MomentInfo['area'] } | null = null
     for (const { p, kind, score } of all) {
@@ -196,7 +202,7 @@ export class Moments {
       data.players = data.players.filter((e) => stays(fromEntry(e).info.id))
       data.links = data.links.filter((l) => stays(l.leader, l.follower))
       data.info.with = data.info.with.filter((x) => stays(x))
-      data.news = data.news.filter(([, m]) => stays('id' in m && m.id, 'by' in m && m.by) && !(m.t === 'link' && !stays(m.link.leader, m.link.follower)))
+      data.news = data.news.filter(([, m]) => stays('id' in m && m.id, 'by' in m && m.by, ...pairOf(m)))
       data.frames = data.frames.map(([at, f]) => {
         const shots: Shot[] = []
         const moved: { n: number; v: DataView; at: number }[] = []

@@ -1,9 +1,10 @@
-import { RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, SMOKES } from '@winter-fest/shared'
+import { KISS_MS, RESTING, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, SMOKES } from '@winter-fest/shared'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
 import * as THREE from 'three'
 import { blip } from './audio.ts'
+import { seat } from './fun.ts'
 import { hasPassenger, isPassenger, mustRide, noWheelsAt } from './jobs.ts'
 import { send, sendShot } from './net.ts'
 import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
@@ -11,7 +12,7 @@ import { announce, get, set, toast } from './store.ts'
 import { saveLocal } from './cookies.ts'
 
 export const EMOTES = [
-  { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Sorry', code: Anim.sorry }, { label: 'Dance', code: Anim.dance },
+  { label: 'Wave', code: Anim.wave }, { label: 'Cheer', code: Anim.cheer }, { label: 'Sit', code: Anim.sit }, { label: 'Lie down', code: Anim.lie }, { label: 'Sorry', code: Anim.sorry }, { label: 'Dance', code: Anim.dance },
   { label: 'Shuffle', code: Anim.shuffle }, { label: 'Robot', code: Anim.robot }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Salsa', code: Anim.salsa }, { label: 'Twirl', code: Anim.twirl },
 ]
 /** The free emotes, then the bought ones. */
@@ -24,8 +25,6 @@ export const DANCE_MOVES = [
   { label: 'Sway', code: Anim.duet }, { label: 'Spin', code: Anim.twirl, ms: 1600 }, { label: 'Dip', code: Anim.dip, ms: 2200 },
   { label: 'Salsa', code: Anim.salsa }, { label: 'Disco', code: Anim.disco }, { label: 'Bounce', code: Anim.bounce }, { label: 'Shuffle', code: Anim.shuffle },
 ]
-/** How long a kiss lasts, on both sides. */
-export const KISS_MS = 7000
 /** The person whose hand you hold, if any. */
 export function handPartner() {
   const s = get()
@@ -48,8 +47,40 @@ export function askKiss() {
 export function playEmote(code: number, ms = 4000) {
   if (get().spelled[get().myId]) return
   hopOff()
+  if (code === Anim.lie) roomToLie()
   emote.code = code
-  emote.until = code === Anim.sit || code === Anim.sorry || code === Anim.float || DANCES.includes(code) ? Infinity : performance.now() + ms
+  emote.until = code === Anim.sit || code === Anim.lie || code === Anim.sorry || code === Anim.float || DANCES.includes(code) ? Infinity : performance.now() + ms
+}
+/** Turns you round if a wall or a stall is where your head would go. */
+function roomToLie() {
+  const clear = (ry: number) => [0.8, 1.6].every((d) => !solidAt(me.pos.x - Math.sin(ry) * d, me.pos.y + 0.5, me.pos.z - Math.cos(ry) * d))
+  me.ry += [0, Math.PI / 2, -Math.PI / 2, Math.PI].find((turn) => clear(me.ry + turn)) ?? 0
+}
+/** Who kisses whom, and until when (local ms). */
+const kisses = new Map<string, { to: string; until: number }>()
+export function kissing(a: string, b: string) {
+  const until = performance.now() + KISS_MS
+  kisses.set(a, { to: b, until })
+  kisses.set(b, { to: a, until })
+}
+export function areKissing(a: string, b: string) {
+  const k = kisses.get(a)
+  return !!k && k.to === b && performance.now() < k.until
+}
+/** Your own kiss. Sitting, lying or on a ride you stay as you are, see Players.tsx; standing, you go back afterwards to what you did before. */
+export function kiss() {
+  if (seat.on || RESTING.has(me.anim)) return
+  const before = { ...emote }
+  const wheels = ride.on
+  const hold = get().hold
+  playEmote(Anim.kiss, KISS_MS)
+  const { until } = emote
+  setTimeout(() => {
+    // Moving, letting go or another emote ended it already
+    if (emote.code !== Anim.kiss || emote.until !== until || seat.on) return
+    if (before.until === Infinity && before.code !== Anim.kiss) Object.assign(emote, before)
+    if (wheels && get().hold === hold) ride.on = true
+  }, KISS_MS)
 }
 /** Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. */
 export function strikePose(code: number | null) {
@@ -403,7 +434,7 @@ export function useHeld() {
 function eatRuai() {
   if (performance.now() < lastBite + 1800) return
   lastBite = performance.now()
-  if (me.anim !== Anim.sit) playEmote(Anim.sip, 1800)
+  if (me.anim !== Anim.sit && me.anim !== Anim.lie) playEmote(Anim.sip, 1800)
   send({ t: 'ruai', do: 'eat' })
 }
 export function follow(id: string | null) {

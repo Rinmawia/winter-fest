@@ -2300,6 +2300,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!at || !them || Date.now() - at > 20_000) return
     if (!ok) return this.sendTo(them.id, { t: 'notice', text: `${me.name} said not now.` })
     if (!this.holding(me.id, from)) return
+    this.all({ t: 'kissing', a: from, b: me.id })
     for (const p of [me, them]) if (!p.bot) this.sendTo(p.id, { t: 'kiss', with: p === me ? from : me.id })
   }
 

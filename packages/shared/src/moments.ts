@@ -44,10 +44,10 @@ export interface MomentData {
 export interface MomentFilm extends MomentData { fest: { stalls: StallInfo[]; stallOwners: Record<number, StallOwner>; biz: Partial<BizState> } }
 
 /** What can be seen happening, and nothing anybody wrote. */
-export const MOMENT_NEWS: ReadonlySet<ServerMsg['t']> = new Set(['look', 'hold', 'pets', 'kit', 'link', 'unlink', 'leave', 'swing', 'reload', 'firework', 'planted', 'spell', 'power', 'mole', 'drunk', 'passOut', 'floor', 'war', 'ruai', 'thleng'] as const)
+export const MOMENT_NEWS: ReadonlySet<ServerMsg['t']> = new Set(['look', 'hold', 'pets', 'kit', 'link', 'unlink', 'leave', 'swing', 'reload', 'firework', 'planted', 'spell', 'power', 'mole', 'drunk', 'passOut', 'floor', 'war', 'ruai', 'thleng', 'kissing'] as const)
 
 const RIDE: readonly number[] = [Anim.ride, Anim.seat, Anim.swing, Anim.slide]
-const POSE: readonly number[] = [Anim.wave, Anim.cheer, Anim.heart, Anim.fingerHeart, Anim.kpeace, Anim.hairTouch, Anim.twirl, Anim.dip, Anim.strum, Anim.hug, Anim.offer, Anim.sorry]
+const POSE: readonly number[] = [Anim.wave, Anim.cheer, Anim.heart, Anim.fingerHeart, Anim.kpeace, Anim.hairTouch, Anim.twirl, Anim.dip, Anim.strum, Anim.hug, Anim.offer, Anim.sorry, Anim.lie]
 const MAGIC: readonly number[] = [Anim.fly, Anim.float, Anim.conjure, Anim.horn, Anim.cast, Anim.bow, Anim.cower, Anim.roar, Anim.call, Anim.lifted]
 
 /** How good somebody is to look at, by what they do. `still` is how long they have not moved or done anything (ms). */
