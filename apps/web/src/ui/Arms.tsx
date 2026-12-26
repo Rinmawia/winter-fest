@@ -239,6 +239,9 @@ export function SwapButton() {
 const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   firework: 'Bursts in a random colour and shape.',
   fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
+  tent: 'Yours to use again and again.',
+  fireStarter: 'Good for three minutes. After that it lives on firewood from the hill.',
+  rawChicken: 'Done after two minutes over the flames.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
 }
 /** One-time things in the store: fireworks, fountain crackers and bombs, as many as you like. */
@@ -249,7 +252,7 @@ export function StockShop({ item }: { item: StockItem }) {
   return (
     <li>
       <ItemIcon item={item} size={74} />
-      <div><b>{ITEMS[item].name}</b><small>{ITEMS[item].hint} {STOCK_BLURB[item]} More turn up around the fest now and then.</small><small>{n ? `You have ${n}.` : 'You have none yet.'}</small></div>
+      <div><b>{ITEMS[item].name}</b><small>{ITEMS[item].hint} {STOCK_BLURB[item]}{STOCK[item].odds > 0 && ' More turn up around the fest now and then.'}</small><small>{n ? `You have ${n}.` : 'You have none yet.'}</small></div>
       <button className="btn primary" disabled={coins < price || n >= FIREWORK.most} onClick={() => { send({ t: 'buyStock', item }); blip('tap') }}><Icon n="coin" size={16} />Buy 1 · {price}</button>
     </li>
   )

@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { getServerByName } from 'partyserver'
 import {
-  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, inWorld, TLANG_FOOT, hill, tlangShut, packFrame, packPos, readFrame, unpackPos, unpackShot,
+  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
 } from '@winter-fest/shared'
 import type { Env } from './index.ts'
 
@@ -150,24 +150,10 @@ export class Shard extends DurableObject<Env> {
     const now = Date.now()
     if (this.clients.size) this.emptyAt = now
     else if (now - this.emptyAt > LINGER_MS) return this.unlink()
-    this.clearTlang()
     const { moves, shots } = this.up
     if (!moves.size && !shots.length) return
     this.up = { moves: new Set(), shots: [] }
     this.hub!.send(packFrame(shots, [...moves].map((n) => ({ n, v: this.pos, at: n * POS_BYTES }))))
-  }
-
-  /** Sakawrhmuituai Tlang closes at night. Pages bring their own player down, this is for those asleep in a background tab. */
-  clearTlang() {
-    for (const c of this.clients.values()) {
-      if (c.n < 0 || !tlangShut(c.z)) continue
-      c.x = TLANG_FOOT.x + (Math.random() - 0.5) * 5
-      c.z = TLANG_FOOT.z - Math.random() * 1.5
-      const v = new DataView(new ArrayBuffer(POS_BYTES))
-      packPos(v, 0, [c.x, hill(c.x, c.z), c.z, Math.PI, 0])
-      this.put(c.n, v, 0)
-      this.up.moves.add(c.n)
-    }
   }
 
   allow(c: Client, kind: Kind): boolean {
@@ -199,7 +185,7 @@ export class Shard extends DurableObject<Env> {
       if (!this.allow(c, 'move')) return
       const v = new DataView(data)
       const [x, , z] = unpackPos(v, 0)
-      if (!inWorld(x, z) || tlangShut(z)) return
+      if (!inWorld(x, z)) return
       c.x = x
       c.z = z
       this.put(c.n, v, 0)

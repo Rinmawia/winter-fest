@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { airplane, flock, istHour, moonPhase, morningMist, shootingStar, sunAt, sunTimes } from '../src/index.ts'
+import { airplane, flock, hillStar, istHour, moonPhase, morningMist, shootingStar, sunAt, sunTimes } from '../src/index.ts'
 
 const at = (s: string) => Date.parse(`${s}+05:30`)
 const near = (ms: number, s: string, minutes = 2) => assert.ok(Math.abs(ms - at(s)) < minutes * 60_000, `${new Date(ms + 19_800_000).toISOString()} is not ${s}`)
@@ -40,4 +40,6 @@ test('shooting stars, airplanes and birds come by now and then', () => {
   assert.ok(Math.abs(share(airplane, 5000) - 0.2125) < 0.05)
   assert.ok(Math.abs(share(flock, 5000) - 0.446) < 0.06)
   assert.ok(Math.abs(share(shootingStar, 300) - 0.00715) < 0.005)
+  // Up on the hill there are many more
+  assert.ok(share(hillStar, 300) > 8 * share(shootingStar, 300))
 })

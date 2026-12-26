@@ -1,15 +1,17 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CREST, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_LADDER, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
+  BENCHES, CREST, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seat, sitBench } from '../lib/fun.ts'
 import { sky, skyNow } from '../lib/sky.ts'
+import { useStore } from '../lib/store.ts'
 import { wild } from '../lib/wild.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
+import { campOffers } from './Camps.tsx'
 import { Kit } from './kit.ts'
 import { Sign, bakedMat, fitText, glowDot, makeCanvas, useLite } from './prims.tsx'
 import { showStretch, stretched } from './inView.ts'
@@ -26,6 +28,7 @@ const { smoothstep, lerp } = THREE.MathUtils
 
 export function tlangOffers(offer: Offer, x: number, z: number) {
   if (z < TLANG.z0 || seat.on) return
+  campOffers(offer, x, z)
   BENCHES.forEach((b, i) => { if (b.tlang) offer(b.x, b.z, 1.9, `bench${i}`, b.one ? 'Climb up and sit' : 'Sit and watch the view', () => sitBench(i), hill(b.x, b.z) + 1.9 + (b.y ?? 0) * 0.5) })
 }
 
@@ -110,7 +113,7 @@ function landShapes(step: number) {
   zs.forEach((z, j) => xs.forEach((x, i) => {
     let y = far(x, z)
     // Under the trail's own strip, which is finer
-    if (x > TLANG.x0 - 4 && x < TLANG.x1 + 4 && z < TLANG.z1 + 4) y -= 0.5 * (1 - smoothstep(toTrail(x, z).out, -0.4, 1.1))
+    if (x > TLANG.x0 - 4 && x < TLANG.x1 + 4 && z < TLANG.z1 + 4) { const t = toTrail(x, z); y -= 0.5 * (1 - smoothstep(t.d - t.half, -0.4, 1.1)) }
     pos.set([x, z <= TLANG.z0 + 1 || (x < -157 || x > 99) && z < 90 ? y - 0.02 : y, z], (j * n + i) * 3)
   }))
   const idx: number[] = []
@@ -285,6 +288,7 @@ function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[
     m.setColorAt(i, c.set(p.c))
   })
   m.computeBoundingSphere()
+  m.userData.plants = items
   return m
 }
 /** Two or three blades of tall grass, and a cosmos: a thin stem and eight petals round a yellow heart. */
@@ -380,12 +384,8 @@ function grow() {
     const golden = z > 166 + dice(i, 326) * 10
     ;(golden ? old[z < 230 ? 0 : 1] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
   }
-  // The one behind the signpost
-  for (const [r, u, h] of [[2.6, -1.5, 5.4], [3.6, 0.6, 4.4]]) {
-    const [s, c] = [Math.sin(TLANG_LADDER.ry), Math.cos(TLANG_LADDER.ry)]
-    const [x, z] = [TLANG_LADDER.x + c * r + s * u, TLANG_LADDER.z - s * r + c * u]
-    old[1].push({ x, z, y: hill(x, z) - 0.15, w: h * 0.9, h, ry: r, c: DRIED[1] })
-  }
+  // The two behind the signpost
+  for (const { x, z, h } of TLANG_TREES) old[1].push({ x, z, y: hill(x, z) - 0.15, w: h * 0.9, h, ry: h, c: DRIED[1] })
   // The woods below, thinner on the steep grass right under the cliff
   for (let i = 0; i < 6500 && wood[0].length + wood[1].length + wood[2].length < 1450; i++) {
     const a = dice(i, 330) * Math.PI * 2
@@ -420,36 +420,37 @@ function grow() {
       flowers[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.04, w: 0.24 + dice(i, 346) * 0.12, h, ry: dice(i, 347) * 6.3, c: COSMOS[Math.floor(dice(i, 348) * (z > 165 ? 3 : COSMOS.length))] })
     } else if (t.out < 4.5) grass[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.6 + dice(i, 346) * 0.7, h: t.out < 0 ? 0.22 + dice(i, 345) * 0.2 : 0.5 + dice(i, 345) * 0.7, ry: dice(i, 347) * 6.3, c: ['#ffffff', '#e9e3a8', '#cfe6a0'][i % 3] })
   }
+  // Knee-high dry grass on the camping ground
+  for (let i = 0; i < 2600; i++) {
+    const p = TRAIL[Math.floor(dice(i, 380) * TRAIL.length)]
+    const r = p.half + 3 + dice(i, 381) * 14
+    const [x, z] = [p.x + 0.906 * r, p.z - 0.424 * r]
+    if (z < CREST.z0) continue
+    const t = toTrail(x, z)
+    if (t.east < 3 || t.out > 2) continue
+    golden[part(z, STRETCHES)].push({ x, z, y: hill(x, z) - 0.05, w: 0.8 + dice(i, 382) * 0.7, h: 0.35 + dice(i, 383) * 0.45, ry: (dice(i, 384) - 0.5) * 1.4, c: ['#ffffff', '#ffe6ae', '#f2d08a', '#ffefcf'][i % 4] })
+  }
   // Bushes on the shoulders of the crest, low on the side of the view
-  for (let i = 0; i < 2300; i++) {
+  for (let i = 0; i < 3400; i++) {
     const p = TRAIL[Math.floor(dice(i, 350) * TRAIL.length)]
     const a = dice(i, 351) * Math.PI * 2
-    const r = p.half + 0.8 + dice(i, 352) * 9
+    const r = p.half + 0.8 + dice(i, 352) * 15
     const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
     const t = toTrail(x, z)
-    if (z < 166 || t.out < (x < t.x ? 1.8 : 0.9) || dice(i, 353) > 0.42) continue
-    const h = x < t.x ? 0.7 + dice(i, 354) * 0.5 : 0.9 + dice(i, 354) * 0.9
+    if (z < 166 || dice(i, 353) > 0.42) continue
+    // On the camping ground they stand apart, with room for tents in between
+    if (t.east > 0.9 ? t.out < 0.6 && dice(i, 357) > 0.3 : t.out < (x < t.x ? 1.8 : 0.9)) continue
+    const h = t.out < 0 ? 0.6 + dice(i, 354) * 0.5 : x < t.x ? 0.7 + dice(i, 354) * 0.5 : 0.9 + dice(i, 354) * 0.9
     bushes[z < 212 ? 0 : z < 248 ? 1 : 2].push({ x, z, y: hill(x, z) - 0.15, w: h * (1.1 + dice(i, 355) * 0.5), h, ry: dice(i, 356) * 6.3, c: DRIED[i % 5] })
   }
+  // Mixed, as stretches further off leave out the last ones
+  for (const l of golden) l.sort((a, b) => ((a.x * 91.7) % 1) - ((b.x * 91.7) % 1))
   return { near, old, wood, grass, flowers, golden, bushes }
 }
 
-/** Points along the trail, moved to one side of it. `side` 1 is on the right on the way up, where the cliff is. */
-function beside(z0: number, z1: number, side: 1 | -1, more: number, every: number): V3[] {
-  const out: V3[] = []
-  let last: V3 | null = null
-  for (let i = 1; i < TRAIL.length - 1; i++) {
-    const [a, p, b] = [TRAIL[i - 1], TRAIL[i], TRAIL[i + 1]]
-    if (p.z < z0 || p.z > z1) continue
-    const l = Math.hypot(b.x - a.x, b.z - a.z)
-    const off = side * (p.half + more)
-    const x = p.x - ((b.z - a.z) / l) * off
-    const z = p.z + ((b.x - a.x) / l) * off
-    if (last && Math.hypot(x - last[0], z - last[2]) < every) continue
-    out.push((last = [x, hill(x, z), z]))
-  }
-  return out
-}
+/** The same as in shared, standing on the ground. */
+const onHill = ([x, z]: [x: number, z: number]): V3 => [x, hill(x, z), z]
+const beside = (...at: Parameters<typeof besideTrail>): V3[] => besideTrail(...at).map(onHill)
 
 function built(): THREE.BufferGeometry {
   const kit = new Kit()
@@ -516,7 +517,7 @@ function built(): THREE.BufferGeometry {
     for (const y of [0.4, 0.98]) for (let i = 0; i < 4; i++) { const [a, b] = [i, i + 1].map((k) => x0 + ((x1 - x0) * k) / 4); kit.bar([a, hill(a) + y, 81.3], [b, hill(b) + y, 81.3], 0.055, WHITE) }
     for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; kit.box([0.06, 1.15, 0.035], [x, hill(x) + 0.58, 81.3], WHITE) }
   }
-  // A board with the hours, before the gate
+  // A notice board before the gate
   kit.box([0.09, 1.9, 0.09], [g.x + 3.9, gy + 0.95, 80.4], '#5a4230')
   kit.box([1.62, 1.02, 0.06], [g.x + 3.9, gy + 1.62, 80.4], '#5a4230')
 
@@ -674,11 +675,10 @@ function Boards() {
   return <primitive object={mesh} position={[p.x, hill(p.x, p.z), p.z]} rotation-y={p.ry} />
 }
 const PEAK_SIGN = { x: -93.2, z: 184.2, ry: Math.PI }
-const LANTERNS: V3[] = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 282, -1, 0.3, 9)].filter((p) => toTrail(p[0], p[2]).out > -0.6) as V3[]
+const LANTERNS = TLANG_LANTERNS.map(onHill)
 
-/** Two bars that swing shut at closing time. */
+/** The two wings of the gate, always open. */
 function Bars() {
-  const wings = useRef<(THREE.Group | null)[]>([])
   const kits = useMemo(() => [1, -1].map((k) => {
     const kit = new Kit()
     const w = TLANG_GATE.half - 0.4
@@ -687,13 +687,8 @@ function Bars() {
     return kit.done()
   }), [])
   useEffect(() => () => kits.forEach((k) => k.dispose()), [kits])
-  const at = useRef(tlangGate.open ? 1 : 0)
-  useFrame((_, dt) => {
-    at.current += ((tlangGate.open ? 1 : 0) - at.current) * (1 - Math.exp(-3 * dt))
-    wings.current.forEach((g, i) => { if (g) g.rotation.y = (i ? 1 : -1) * at.current * 1.75 })
-  })
   const y = hill(TLANG_GATE.x, TLANG_GATE.z)
-  return <>{[-1, 1].map((k, i) => <group key={k} ref={(g) => { wings.current[i] = g }} position={[TLANG_GATE.x + k * (TLANG_GATE.half - 0.4), y, TLANG_GATE.z]}><mesh geometry={kits[i]} material={bakedMat} /></group>)}</>
+  return <>{[-1, 1].map((k, i) => <group key={k} rotation-y={k * 1.75} position={[TLANG_GATE.x + k * (TLANG_GATE.half - 0.4), y, TLANG_GATE.z]}><mesh geometry={kits[i]} material={bakedMat} /></group>)}</>
 }
 
 const FLOCKS = 2
@@ -773,6 +768,26 @@ export function Tlang() {
     for (const m of [landMat, trailMat, plantMat, treeMat, bushMat, bladeMat]) m.color.setRGB(v * (1 - 0.08 * sky.dark), v, v)
   })
   useEffect(() => () => { for (const m of [...plants.trees, ...plants.wood, ...plants.small.flatMap((s) => s.all)]) { m.geometry.dispose(); m.dispose() } }, [plants])
+  // Nothing grows through a tent, a fire or the firewood
+  const camps = useStore((s) => s.camps)
+  const ground = useMemo(() => camps.map((c) => `${c.x},${c.z},${c.ry}`).join(' '), [camps])
+  useEffect(() => {
+    const spots = useStore.getState().camps.flatMap((c) => [{ x: c.x, z: c.z, r: 2 }, { ...fireOf(c), r: 1.5 }, { ...pileOf(c), r: 0.9 }])
+    const o = new THREE.Matrix4()
+    for (const m of [...plants.wood, ...plants.small.flatMap((s) => s.all)]) {
+      const was = (m.userData.hidden ?? []) as [number, number[]][]
+      for (const [i, e] of was) m.setMatrixAt(i, o.fromArray(e))
+      const hidden: [number, number[]][] = []
+      if (spots.length) (m.userData.plants as Plant[]).forEach((p, i) => {
+        if (p.z < RIDGE_Z || !spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r)) return
+        m.getMatrixAt(i, o)
+        hidden.push([i, o.toArray()])
+        m.setMatrixAt(i, o.makeScale(0, 0, 0))
+      })
+      m.userData.hidden = hidden
+      if (was.length || hidden.length) m.instanceMatrix.needsUpdate = true
+    }
+  }, [ground, plants])
   const things = useRef<THREE.Group>(null!)
   const woods = useRef<THREE.Group>(null!)
   const small = useRef<(THREE.Group | null)[]>([])
@@ -809,7 +824,7 @@ export function Tlang() {
         <Glow />
         <Boards />
         {[-1, 1].map((k) => <Sign key={k} text="Sakawrhmuituai Tlang" sub="Mini Biodiversity Park, Sihphir" w={g.half * 2} h={1.36} bg="#f3f4ee" fg="#1d5c46" ink="#2f6f8a" at={[g.x, gy + 4.42, g.z + k * 0.08]} ry={k > 0 ? 0 : Math.PI} />)}
-        <Sign text={`Open ${TLANG_TIMES}`} sub="Everybody comes down at closing time" w={1.5} h={0.9} bg="#1d5c46" fg="#ffffff" at={[g.x + 3.9, gy + 1.62, 80.36]} ry={Math.PI} />
+        <Sign text="Open day and night" sub="Camping welcome. Tents are in the Store" w={1.5} h={0.9} bg="#1d5c46" fg="#ffffff" at={[g.x + 3.9, gy + 1.62, 80.36]} ry={Math.PI} />
         <Sign text="Sakawrhmuituai Tlang" sub="Sihphir, Mizoram" w={2.8} h={0.82} bg="#6b4b33" fg="#fff3d6" at={[n.x, hill(n.x, n.z) + 1.4, n.z - 0.02]} ry={n.ry} />
       </group>
     </group>

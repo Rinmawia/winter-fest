@@ -810,6 +810,10 @@ function Thing({ item }: { item: ItemId }) {
     case 'candyCane': return <>{[0, 1, 2, 3, 4].map((i) => <Cyl key={i} s={[0.07, 0.11, 0.07]} at={[0, i * 0.11, 0]} c={i % 2 ? '#f2f5f7' : '#e5383b'} glow={0.2} />)}<Box s={[0.2, 0.07, 0.07]} at={[0.07, 0.52, 0]} c="#e5383b" glow={0.2} /></>
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
+    case 'tent': return <><Cyl s={[0.2, 0.56, 0.2]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c="#e0692e" />{[-0.17, 0.17].map((z) => <Cyl key={z} s={[0.215, 0.04, 0.215]} at={[0, 0.02, z]} rotation-x={Math.PI / 2} c="#2f3a46" />)}<Cyl s={[0.13, 0.575, 0.13]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c="#f6d9a8" /></>
+    case 'fireStarter': return <><Box s={[0.16, 0.24, 0.09]} at={[0, 0.1, 0]} c="#c83313" /><Box s={[0.165, 0.08, 0.095]} at={[0, 0.13, 0]} c="#ffd166" />{[-0.045, 0, 0.045].map((x) => <group key={x}><Cyl s={[0.014, 0.14, 0.014]} at={[x, 0.27, 0]} c="#e2c08a" /><Ball s={[0.03, 0.04, 0.03]} at={[x, 0.35, 0]} c="#ff7a2a" glow={0.6} /></group>)}</>
+    case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
+    case 'sticks': return <>{[[0, 0, 0.1], [0.05, 0.04, -0.12], [-0.05, 0.03, 0.04], [0.01, 0.08, -0.05]].map(([x, y, r], k) => <Cyl key={k} s={[0.05, 0.62, 0.05]} at={[x, y, 0]} rotation={[Math.PI / 2, 0, r]} c={k % 2 ? '#7a5636' : '#5f412a'} />)}<Cyl s={[0.17, 0.04, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#d9b77a" /></>
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
     case 'proCamera': return <group position={[0.07, 0.05, 0.02]}>
       <Box s={[0.21, 0.13, 0.08]} c="#1d2330" /><Box s={[0.08, 0.05, 0.08]} at={[0, 0.08, 0]} c="#1d2330" /><Box s={[0.05, 0.14, 0.05]} at={[-0.085, -0.005, 0.045]} c="#0f141c" />

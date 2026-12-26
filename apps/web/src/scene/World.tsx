@@ -1,4 +1,5 @@
 import { Grill } from './Grill.tsx'
+import { Camps } from './Camps.tsx'
 import { Bonfires } from './Bonfire.tsx'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { memo, useEffect, useRef, useState } from 'react'
@@ -133,6 +134,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Tlang />
+      <Camps />
       <Ramhlun />
       <Grill />
       {zone && <><Strollers /><StreetOtb /><SecondhandPile /><DanceFloor /><ZoneSigns /></>}
@@ -144,7 +146,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Rain />
       {/* What is there for a player, and not in a film */}
       {!filming.on && <><JobGuide /><Proximity /><PromptPin /><StallTunes /></>}
-      {gfx.lite && <Cull fog={gfx.fog[1]} />}
+      <Cull key={String(gfx.lite)} fog={gfx.fog[1]} always={gfx.lite} />
       {gfx.real && <><RealShadows />{!filming.on && <TooSlow />}</>}
       {!filming.on && <AutoResolution max={gfx.dpr} setDpr={setDpr} />}
       <RenderLoop />

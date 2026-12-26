@@ -1,4 +1,5 @@
-import { RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, SMOKES } from '@winter-fest/shared'
+import { RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
+import { useCampItem } from './camp.ts'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
 export const isPlanted = (i: ItemId | null): i is StockItem => !!i && (PLANTED as string[]).includes(i)
@@ -102,6 +103,10 @@ export function equip(item: ItemId | null) {
   if (next && isPlanted(next)) {
     const n = get().stock[next]
     toast(`${n} ${ITEMS[next].name.toLowerCase()}${n === 1 ? '' : 's'}. ${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to set one down, then step back.`)
+  }
+  if (next && isCampItem(next)) {
+    const press = matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'
+    toast(next === 'tent' ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : `${press} beside a burning bonfire to add wood.`)
   }
   blip('tap')
 }
@@ -374,6 +379,7 @@ export function useHeld() {
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
   if (isPlanted(item)) return plant(item)
+  if (isCampItem(item)) return useCampItem(item)
   if (item === RUAI_PLATE) return eatRuai()
   // Thingpui Dawr food: one bite or sip uses it up, so not while the last one is still going down
   if (isFood(item)) {

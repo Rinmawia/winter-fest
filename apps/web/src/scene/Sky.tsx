@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { airplane, dice, flock, shootingStar } from '@winter-fest/shared'
+import { airplane, dice, flock, shootingStar, hillStar } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -8,6 +8,7 @@ import { GFX } from '../lib/gfx.ts'
 import { followWeather, sky, skyNow, stepSky } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
+import { wild } from '../lib/wild.ts'
 import { aimMoon } from './Real.tsx'
 
 /**
@@ -70,10 +71,12 @@ export function SkyLight() {
     const bright = get().scene.light / 100
     const bolt = lightning()
     const sun = sky.sunny * (real ? 3 : 2.3)
-    above.current.intensity = (THREE.MathUtils.lerp(night, day + 0.45 * (1 - sky.sunny), sky.day) + (flash ? 0.1 : 0) + bolt * 0.7) * bright
+    // Up on the hill no town lights the night, so the sky does not either
+    const lone = 1 - 0.42 * wild(camera.position) * sky.dark
+    above.current.intensity = (THREE.MathUtils.lerp(night * lone, day + 0.45 * (1 - sky.sunny), sky.day) + (flash ? 0.1 : 0) + bolt * 0.7) * bright
     above.current.color.setRGB(...sky.color.above.toArray(), THREE.SRGBColorSpace)
     above.current.groundColor.setRGB(...sky.color.below.toArray(), THREE.SRGBColorSpace)
-    lamp.current.intensity = Math.max(flash ? 1.9 : fill ? 1.6 : 0, sun, sky.moony * (real ? 1.6 : 0.9)) * bright
+    lamp.current.intensity = Math.max(flash ? 1.9 : fill ? 1.6 : 0, sun, sky.moony * (real ? 0.8 : 0.45)) * bright
     if (fill) lamp.current.color.set('#fff1de')
     else lamp.current.color.setRGB(...sky.light.toArray(), THREE.SRGBColorSpace)
     if (fill) camera.getWorldDirection(from).negate()
@@ -244,8 +247,8 @@ export function ShootingStars() {
     o.visible = false
     return o
   }, [])
-  useFrame(() => {
-    const s = sky.dark > 0.7 && sky.cloud < 0.75 && sky.mist < 0.5 ? shootingStar(skyNow()) : null
+  useFrame(({ camera }) => {
+    const s = sky.dark > 0.7 && sky.cloud < 0.75 && sky.mist < 0.5 ? (shootingStar(skyNow()) ?? (wild(camera.position) > 0.6 ? hillStar(skyNow()) : null)) : null
     mesh.visible = !!s
     if (!s) return
     const az = dice(s.seed, 90) * Math.PI * 2

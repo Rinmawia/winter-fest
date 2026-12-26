@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, CREST, DIP, HOUR, POS_BYTES, TLANG, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TLANG_TIMES, TRAIL, collide, hill, inWorld, istDay, onTlang, packPos, tlangGate, tlangLeft, tlangOpen, tlangShut, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
+import { BENCHES, CREST, DIP, POS_BYTES, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TRAIL, collide, hill, inWorld, onTlang, packPos, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
 
 /** Walks in a straight line in steps like the page's own. */
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -14,17 +14,7 @@ function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number
   return false
 }
 const CREST_END = { x: CREST.x1, z: CREST.z1 }
-const at = (h: number) => istDay(1_798_270_000_000) + h * HOUR
 
-test('Sakawrhmuituai Tlang is open from 4 AM to 9 PM in India', () => {
-  assert.equal(TLANG_TIMES, '4 AM to 9 PM')
-  assert.deepEqual([3.99, 4, 12, 20.99, 21, 23.9, 0].map((h) => tlangOpen(at(h))), [false, true, true, true, false, false, false])
-  assert.equal(Math.round(tlangLeft(at(20.75)) / 60_000), 15)
-  // A few seconds to get down, and nobody in the park is ever meant
-  assert.equal(tlangShut(150, at(21) + 5000), false)
-  assert.equal(tlangShut(150, at(21) + 9000), true)
-  assert.equal(tlangShut(TLANG_FOOT.z, at(23)), false)
-})
 test('the trail leads from the park to the top, and nowhere off it', () => {
   const p = { ...TLANG_FOOT, y: 0 }
   for (const t of TRAIL.filter((_, i) => i % 4 === 0)) if (t.z > TLANG_FOOT.z) assert.ok(walk(p, t), `stuck at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`)
@@ -50,14 +40,21 @@ test('the crest runs as the real one does, takes 100 to 140 m to walk and has a 
   const low = hill(DIP.x, DIP.z)
   assert.ok(top(CREST.z0, DIP.z) - low > 5 && top(DIP.z, CREST.z1) - low > 5, `${low}`)
 })
-test('only the gate leads up, and at night not even that', () => {
+test('only the gate leads up', () => {
   const beside = { x: TLANG_GATE.x + 8, y: 0, z: 79 }
   assert.equal(walk(beside, { x: TLANG_GATE.x + 8, z: 95 }), false)
-  tlangGate.open = false
-  const p = { ...TLANG_FOOT, y: 0 }
-  assert.equal(walk(p, { x: TLANG_GATE.x, z: 95 }), false)
-  assert.ok(p.z < TLANG.z0 + 1, `${p.z}`)
-  tlangGate.open = true
+})
+test('east of the crest there is room to camp, on ground that falls away gently', () => {
+  for (const z of [215, 225, 235, 245, 255]) {
+    const t = TRAIL.find((q) => q.z >= z)!
+    const p = { x: t.x, y: 0, z: t.z }
+    assert.ok(walk(p, { x: t.x + 0.906 * (t.half + 11), z: t.z - 0.424 * (t.half + 11) }), `z ${z}`)
+    assert.ok(onTlang(p.x, p.z) && inWorld(p.x, p.z))
+    assert.ok(t.y - hill(p.x, p.z) > 0.5 && t.y - hill(p.x, p.z) < 2, `${t.y - hill(p.x, p.z)}`)
+    assert.ok(toTrail(t.x - t.half - 1, t.z + 0.4).out > 0, 'not wider in the west')
+  }
+  // No steps in the ground, to walk over or to see
+  for (let x = -100; x < -44; x += 0.5) for (let z = 190; z < 290; z += 0.5) if (toTrail(x, z).east > 0 && toTrail(x + 0.25, z).out < 0) assert.ok(Math.abs(hill(x, z) - hill(x + 0.25, z)) < 0.3, `${x} ${z}: ${hill(x, z) - hill(x + 0.25, z)}`)
 })
 test('the cliff is in the west, and the benches look over it', () => {
   for (const z of [145, 155, 165, 180, 195, 210, 229, 250, 270]) {

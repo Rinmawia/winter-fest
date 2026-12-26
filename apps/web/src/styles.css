@@ -1788,3 +1788,10 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .wx-towns b { flex: 1; font-weight: 600; }
 .wx-from { font-size: 12.5px; line-height: 1.45; color: #fffc; padding: 2px 4px; }
 .wx-from a { color: inherit; text-decoration: underline; }
+
+/* Camping: the menus at your tent and at a bonfire */
+.camp { display: grid; gap: 12px; }
+.camp section { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--raise); }
+.camp header { display: flex; align-items: center; gap: 12px; } .camp header > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .camp header b { font-variant-numeric: tabular-nums; } .camp header small { color: var(--dim); font-size: 13.5px; }
+.camp-row { display: flex; flex-wrap: wrap; gap: 8px; } .camp-row .btn { flex: 1 1 130px; }
+.camp-bar { height: 12px; border-radius: 6px; background: #00000040; overflow: hidden; } .camp-bar i { display: block; height: 100%; border-radius: 6px; transition: width .5s linear; }

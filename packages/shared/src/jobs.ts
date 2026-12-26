@@ -95,8 +95,6 @@ export const JOBS = {
   rateMs: 24 * 3_600_000,
   /** How long a rider waits at the entrance of the No Vehicle Zone for a customer who does not come out. */
   waitMs: 2 * 60_000,
-  /** No more rides up Sakawrhmuituai Tlang when it closes this soon. */
-  hillMs: 5 * 60_000,
   /** Shortest ride worth asking for. */
   shortest: 15,
 } as const

@@ -27,6 +27,7 @@ import { carnivalOffers } from './Carnival.tsx'
 import { catsOffers } from './Cats.tsx'
 import { ramhlunOffers } from './Ramhlun.tsx'
 import { parkOffers } from './Park.tsx'
+import { campLight } from './Camps.tsx'
 import { tlangOffers } from './Tlang.tsx'
 import { bizOffers } from '../ui/Biz.tsx'
 import { ProductDisplay } from './BizScene.tsx'
@@ -924,13 +925,16 @@ const SPOTS: [V3, string, number][] = [
 ]
 export function NearLamp() {
   const ref = useRef<THREE.PointLight>(null!)
-  const at = useRef(-1)
+  const at = useRef(0)
   useFrame((_, dt) => {
     let best = 0
     let d = Infinity
     // The ones on the street count from its next lap too, near the ends
     const laps = ([x, , z]: V3) => (z === RN_ROAD.z ? lapsTo(x, me.pos.x) : 0)
     SPOTS.forEach(([p], i) => { const k = Math.hypot(p[0] + laps(p) * RN_LAP - me.pos.x, p[2] - me.pos.z); if (k < d) { d = k; best = i } })
+    // A bonfire up on the hill
+    const fire = campLight()
+    if (fire) best = -1 - fire.id
     const l = ref.current
     const k = 1 - Math.exp(-5 * dt)
     // Dim, move, and come back up
@@ -938,7 +942,12 @@ export function NearLamp() {
       l.intensity *= 1 - k
       if (l.intensity > 8) return
       at.current = best
-      l.color.set(SPOTS[best][1])
+      l.color.set(fire ? '#ff9a4a' : SPOTS[best][1])
+    }
+    if (fire) {
+      l.position.set(fire.x, hill(fire.x, fire.z) + 1.7, fire.z)
+      l.intensity += (fire.k * (50 + 8 * Math.sin(performance.now() / 90) + 6 * Math.sin(performance.now() / 37)) * (0.15 + 0.85 * sky.dark) - l.intensity) * k
+      return
     }
     const [x, y, z] = SPOTS[best][0]
     const n = laps(SPOTS[best][0])

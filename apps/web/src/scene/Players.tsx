@@ -15,9 +15,9 @@ import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
+import { roundCamps, stepCamps } from '../lib/camp.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
-import { stepTlang } from '../lib/tlang.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
@@ -251,6 +251,7 @@ function stepMe(dt: number) {
   const wantZ = me.pos.z
   collide(me.pos, PLAYER_R, true)
   roundPile(me.pos)
+  roundCamps(me.pos)
   stepFloor(moving)
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
@@ -314,8 +315,8 @@ function Simulation() {
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
     keepOut()
-    stepTlang()
     comeRound()
+    stepCamps()
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250
       pickNear(camera)
