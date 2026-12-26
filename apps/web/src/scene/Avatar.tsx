@@ -204,6 +204,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const b = s(t * 3.4)
       p = [-0.6 + b * 0.35, -0.6 - b * 0.35, 1.05 + s(t * 2.1) * 0.15, -1.05 + s(t * 2.1) * 0.15, b * 0.42, -b * 0.42, 0, s(t * 0.9) * 0.4, 0.12, s(t * 1.7) * 0.3, s(t * 1.3) * 0.14, 0.09, s(t * 1.1) * 0.14]
     }
+    else if (a === Anim.sleep) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
     else if (a >= Anim.cheraw && a <= Anim.dab) p = floorPose(a, t, p)
     // Long robes take short steps, or the legs would swing out through the cloth
     if ((look.legend === 'khuavang' || look.legend === 'lalruanga' || look.legend === 'lal') && (a === Anim.walk || a === Anim.run || a === Anim.lifted)) { p[4] *= 0.45; p[5] *= 0.45 }
@@ -427,7 +428,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       ;(sp.material as THREE.SpriteMaterial).opacity = 0.5 * (1 - age / 1.7) * Math.min(1, age * 6)
     })
     // A blink every few seconds
-    face.current.geometry = (a === Anim.kiss || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    face.current.geometry = (a === Anim.kiss || a === Anim.sleep || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     if (horn.current) horn.current.visible = a === Anim.horn
     if (dish.current) {
@@ -800,6 +801,7 @@ function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
     case 'leaf': return <><Box s={[0.2, 0.09, 0.13]} at={[0, 0.05, 0]} c={d} /><Box s={[0.205, 0.02, 0.135]} at={[0, 0.05, 0]} c="#c9a46a" /><Box s={[0.12, 0.02, 0.08]} at={[0, 0.1, 0]} c={c} /></>
   }
 }
+const TENT_ROLL = { tent: '#e0692e', tent2: '#2f7f86', tent4: '#d9a62e' }
 function Thing({ item }: { item: ItemId }) {
   if (isFood(item)) return <Food {...FOODS[item]} />
   switch (item) {
@@ -811,6 +813,10 @@ function Thing({ item }: { item: ItemId }) {
     case 'candyCane': return <>{[0, 1, 2, 3, 4].map((i) => <Cyl key={i} s={[0.07, 0.11, 0.07]} at={[0, i * 0.11, 0]} c={i % 2 ? '#f2f5f7' : '#e5383b'} glow={0.2} />)}<Box s={[0.2, 0.07, 0.07]} at={[0.07, 0.52, 0]} c="#e5383b" glow={0.2} /></>
     case 'gift': return <><Box s={[0.3, 0.26, 0.3]} at={[0, 0.16, 0]} c="#2fb58a" /><Box s={[0.07, 0.28, 0.32]} at={[0, 0.16, 0]} c="#ffd166" /><Box s={[0.32, 0.28, 0.07]} at={[0, 0.16, 0]} c="#ffd166" /></>
     case 'guitar': return <Guitar c="#e5383b" />
+    case 'tent': case 'tent2': case 'tent4': return <><Cyl s={[0.2, 0.56, 0.2]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c={TENT_ROLL[item]} />{[-0.17, 0.17].map((z) => <Cyl key={z} s={[0.215, 0.04, 0.215]} at={[0, 0.02, z]} rotation-x={Math.PI / 2} c="#2f3a46" />)}<Cyl s={[0.13, 0.575, 0.13]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c="#f6d9a8" /></>
+    case 'fireStarter': return <><Box s={[0.16, 0.24, 0.09]} at={[0, 0.1, 0]} c="#c83313" /><Box s={[0.165, 0.08, 0.095]} at={[0, 0.13, 0]} c="#ffd166" />{[-0.045, 0, 0.045].map((x) => <group key={x}><Cyl s={[0.014, 0.14, 0.014]} at={[x, 0.27, 0]} c="#e2c08a" /><Ball s={[0.03, 0.04, 0.03]} at={[x, 0.35, 0]} c="#ff7a2a" glow={0.6} /></group>)}</>
+    case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
+    case 'sticks': return <>{[[0, 0, 0.1], [0.05, 0.04, -0.12], [-0.05, 0.03, 0.04], [0.01, 0.08, -0.05]].map(([x, y, r], k) => <Cyl key={k} s={[0.05, 0.62, 0.05]} at={[x, y, 0]} rotation={[Math.PI / 2, 0, r]} c={k % 2 ? '#7a5636' : '#5f412a'} />)}<Cyl s={[0.17, 0.04, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#d9b77a" /></>
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
     case 'speaker': return <group scale={0.62} position={[0, -0.16, 0.06]}><SpeakerBody /></group>
     case 'proCamera': return <group position={[0.07, 0.05, 0.02]}>

@@ -1,4 +1,4 @@
-import { SPEAKER, RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { SPEAKER, RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, isCampItem, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -447,7 +447,7 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
     // Planted already, so its app opened. Fresh out of the bag it is held first: it goes down where you choose
     if (id === SPEAKER.item) return get().hold === id ? onClose() : undefined
     // A blaster is aimed and fired from the world, and a gift is shown off in the hand
-    if (!isBlaster(id) && id !== 'gift' && !isPlanted(id)) {
+    if (!isBlaster(id) && id !== 'gift' && !isPlanted(id) && !isCampItem(id)) {
       if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()
     }
     onClose()

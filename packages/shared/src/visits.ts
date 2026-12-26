@@ -170,12 +170,19 @@ export interface VisitRow {
   areas: [Area, number][]
   deeds: [Deed, number][]
 }
+/** Apps on the in-game phone, by the names on its home screen. Time in them is counted for Settings, Wellbeing. */
+export const APPS = {
+  home: 'Home screen', map: 'Map', super: 'Super chat', coins: 'Coins', avatar: 'Avatar', taxi: 'Taxi & food', work: 'Hnaruak', store: 'Store', contacts: 'Contacts', pets: 'Pets', arms: 'Weapons', account: 'Account', settings: 'Settings', bag: 'Inventory',
+  gallery: 'Gallery', drone: 'Drone', weather: 'Weather', music: 'Music', speaker: 'Speaker', poses: 'Poses', shop: 'My stall', admin: 'Admin', camera: 'Camera', snaps: 'Snaps', messages: 'Messages',
+} as const
+export type AppId = keyof typeof APPS
+
 /** How many days back the Wellbeing page in Settings goes, today included. */
 export const WELL_DAYS = 30
 /** One day of one player's own time inside, for Settings, Wellbeing. Longest and most often first. */
-export interface WellDay { day: number; ms: number; visits: number; areas: [Area, number][]; deeds: [Deed, number][] }
-/** Oldest day first and always WELL_DAYS of them. `since` is when counting began. */
-export interface Wellbeing { since: number; days: WellDay[] }
+export interface WellDay { day: number; ms: number; visits: number; areas: [Area, number][]; deeds: [Deed, number][]; apps: [AppId, number][] }
+/** Oldest day first and always WELL_DAYS of them. `since` is when counting began, and `appsSince` when time in apps was added. */
+export interface Wellbeing { since: number; appsSince: number; days: WellDay[] }
 /** Shares a visit out over the days in India it went on for, so a night past twelve is not all put on the evening before. Shares add up to 1. */
 export function dayShares(start: number, end: number): { day: number; share: number }[] {
   const a = indiaDay(start)

@@ -1,4 +1,4 @@
-import { THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { CAMP_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
@@ -43,7 +43,7 @@ const GROUPS: { name: string; slots: Slot[] }[] = [
 ]
 const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands', speaker: 'Run it from the Speaker app on your phone' }
-const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
+const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', camping: 'Camping', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
@@ -98,7 +98,12 @@ export function Store({ first }: { first: StoreTab }) {
         </section>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to five pets can follow you at once. Bought pets glow, sparkle and do little tricks. More pets are won at the carnival games.</p></>
       : tab === 'weapons' ? <Armory />
-      : tab === 'fun' ? (
+      : tab === 'camping' ? (
+        <>
+          <ul className="guns">{CAMP_ITEMS.map((i) => <StockShop key={i} item={i} />)}</ul>
+          <p className="hint">Camp anywhere on the peak of Sakawrhmuituai Tlang, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
+        </>
+      ) : tab === 'fun' ? (
         <>
           <ul className="guns">
             {plate}

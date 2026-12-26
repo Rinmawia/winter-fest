@@ -1811,3 +1811,10 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .music-app.spk { display: flex; flex-direction: column; padding: 2px 14px 12px; } .spk > * { flex: none; }
 .spk input[inputmode] { min-width: 0; min-height: 42px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 14px; background: #0c211c99; color: var(--snow); font-size: 16px; }
 @media (max-height: 520px) { .spk-video { width: 62%; align-self: center; } }
+
+/* Camping: the menus at your tent and at a bonfire */
+.camp { display: grid; gap: 12px; }
+.camp section { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--raise); }
+.camp header { display: flex; align-items: center; gap: 12px; } .camp header > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .camp header b { font-variant-numeric: tabular-nums; } .camp header small { color: var(--dim); font-size: 13.5px; }
+.camp-row { display: flex; flex-wrap: wrap; gap: 8px; } .camp-row .btn { flex: 1 1 130px; }
+.camp-bar { height: 12px; border-radius: 6px; background: #00000040; overflow: hidden; } .camp-bar i { display: block; height: 100%; border-radius: 6px; transition: width .5s linear; }

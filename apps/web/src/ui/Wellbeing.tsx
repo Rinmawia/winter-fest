@@ -1,4 +1,4 @@
-import { AREAS, DEEDS, type WellDay, indiaDay } from '@winter-fest/shared'
+import { APPS, AREAS, DEEDS, type WellDay, indiaDay } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { useStore } from '../lib/store.ts'
@@ -38,6 +38,8 @@ export function Wellbeing() {
   const came = shown.filter((d) => d.ms > 0).length
   const visits = shown.reduce((a, d) => a + d.visits, 0)
   const areas = add(shown.map((d) => d.areas)).filter(([, n]) => n >= 1000)
+  const apps = add(shown.map((d) => d.apps ?? [])).filter(([, n]) => n >= 1000)
+  const appsDay = indiaDay(well.appsSince ?? Date.now())
   const deeds = add(shown.map((d) => d.deeds))
   const about = !ms ? (one && one.day < indiaDay(well.since) ? 'Visits were not counted yet.' : 'You were not at the fest.') : one ? many(visits, 'visit') : `${many(came, 'day')} at the fest, ${time(ms / came)} a day on average`
   return (
@@ -47,8 +49,11 @@ export function Wellbeing() {
       {range > 1 && <Days days={days} picked={picked} pick={(d) => setPicked(d === picked ? null : d)} nameOf={nameOf} />}
       {ms > 0 && (
         <>
+          <h3>Apps you used</h3>
+          <Top key={`p${range}${picked}`} none={shown[shown.length - 1].day < appsDay ? 'Time in apps was not counted yet.' : 'Nothing yet. Open an app on your phone, and it shows here.'} rows={apps.map(([k, n]) => ({ key: k, name: APPS[k] ?? k, n, says: spell(n) }))} />
+          {apps.length > 0 && shown[0].day < appsDay && <p className="hint">Time in apps is counted since {dayName(appsDay)}.</p>}
           <h3>Where you were</h3>
-          <Top key={`a${range}${picked}`} none="Nothing yet." rows={areas.map(([k, n]) => ({ key: k, name: AREAS[k] ?? k, n, says: time(n) }))} />
+          <Top key={`a${range}${picked}`} none="Nothing yet." rows={areas.map(([k, n]) => ({ key: k, name: AREAS[k] ?? k, n, says: spell(n) }))} />
           <h3>What you did</h3>
           <Top key={`d${range}${picked}`} none="Nothing yet. Play a game, send a snap or visit a stall, and it shows here." rows={deeds.map(([k, n]) => ({ key: k, name: (DEEDS[k] ?? k).replace('their', 'your'), n, says: many(n, 'time') }))} />
         </>

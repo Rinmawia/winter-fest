@@ -153,6 +153,8 @@ const crossing = (every: number, takes: number, chance: number, salt: number) =>
 }
 /** One about every two and a half minutes. */
 export const shootingStar = crossing(100_000, 1100, 0.65, 20)
+/** Many more of them far from the town's lights, up on Sakawrhmuituai Tlang: one about every 12 seconds, somewhere in the sky (Rin). */
+export const hillStar = crossing(9000, 1100, 0.75, 25)
 /** One about every six minutes. */
 export const airplane = crossing(300_000, 75_000, 0.85, 30)
 /** One about every minute and a half, near enough to hear their wings. */

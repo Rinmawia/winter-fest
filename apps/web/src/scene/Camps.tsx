@@ -1,0 +1,337 @@
+import { useFrame } from '@react-three/fiber'
+import { CAMP, type Camp, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, pileOf, roasted } from '@winter-fest/shared'
+import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { freeBeds, isMine, light, sleepIn } from '../lib/camp.ts'
+import { send } from '../lib/net.ts'
+import { me, serverNow } from '../lib/runtime.ts'
+import { sky } from '../lib/sky.ts'
+import { get, set, useStore } from '../lib/store.ts'
+import { show, useLook } from './Areas.tsx'
+import type { Offer } from './Park.tsx'
+import { Label } from './Players.tsx'
+import { Kit } from './kit.ts'
+import { bakedMat, glowDot } from './prims.tsx'
+
+/**
+ * Camps on Sakawrhmuituai Tlang: tents with their bonfires and firewood, and the twigs that lie around for them.
+ * The rules are in shared/camp.ts. A fire is a handful of draws and has no lamp of its own: the one lamp that
+ * follows you around shines at the nearest one, see NearLamp.
+ */
+type V3 = [number, number, number]
+const { smoothstep } = THREE.MathUtils
+
+export function campOffers(offer: Offer, x: number, z: number) {
+  const s = get()
+  const now = serverNow()
+  for (const c of s.camps) {
+    if (Math.hypot(c.x - x, c.z - z) > 8) continue
+    const mine = isMine(c)
+    const f = fireOf(c)
+    const { w, h } = TENTS[c.size]
+    if (mine) offer(c.x, c.z, w + 1.6, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
+    else if (freeBeds(c).length) offer(c.x, c.z, w + 1.6, `tent${c.id}`, `Lie down in ${c.name}'s tent`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
+    if (mine && s.stock.sticks && c.wood < CAMP.stack) {
+      const p = pileOf(c)
+      offer(p.x, p.z, 1.5, `pile${c.id}`, 'Stack your firewood here', () => send({ t: 'camp', id: c.id, do: 'stack' }), hill(p.x, p.z) + 1.1)
+    }
+    if (c.ends) offer(f.x, f.z, 2.4, `fire${c.id}`, `${mine ? 'Your' : `${c.name}'s`} bonfire${burning(c, now) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(f.x, f.z) + 2)
+    else if (mine) offer(f.x, f.z, 1.6, `fire${c.id}`, 'Light a bonfire here', light, hill(f.x, f.z) + 1.4)
+  }
+  if (s.stock.sticks < CAMP.carry) STICKS.forEach((t, i) => {
+    if (Math.abs(t.z - z) < 2 && !s.bare.includes(i)) offer(t.x, t.z, 1.7, `twig${i}`, t.n > 1 ? 'Pick up branches' : 'Pick up twigs', () => send({ t: 'twig', i }), hill(t.x, t.z) + 0.9)
+  })
+}
+
+/** The burning camp fire nearest to you, for the lamp: how big it is, 0 to 1. Null further away, where the light would not reach. */
+export function campLight(): { id: number; x: number; z: number; k: number } | null {
+  if (me.pos.z < TLANG.z0) return null
+  let best: ReturnType<typeof campLight> = null
+  let d = 30
+  const now = serverNow()
+  for (const c of get().camps) {
+    if (!burning(c, now)) continue
+    const f = fireOf(c)
+    const k = Math.hypot(f.x - me.pos.x, f.z - me.pos.z)
+    if (k < d) { d = k; best = { id: c.id, ...f, k: sizeOf(c, now) } }
+  }
+  return best
+}
+/** Bigger with more wood on it, and small before it goes out. */
+const sizeOf = (c: Camp, now: number) => { const left = (c.ends - now) / 60_000; return left <= 0 ? 0 : 0.35 + 0.4 * smoothstep(left, 0, 2) + 0.25 * smoothstep(left, 2, 14) }
+
+// ---- Shapes, each made once ----
+
+const kept = new Map<string, THREE.BufferGeometry>()
+const once = (key: string, make: (kit: Kit) => void) => {
+  let g = kept.get(key)
+  if (!g) { const kit = new Kit(); make(kit); kept.set(key, (g = kit.done())) }
+  return g
+}
+const TINTS = [['#e0692e', '#f3a45c'], ['#2f7f86', '#7cc0bd'], ['#d9a62e', '#f4d37c'], ['#a8443c', '#dd8a72'], ['#5a7d3a', '#a3c072'], ['#5566a8', '#9fb0e0']]
+/** A ridge tent: two slopes of canvas, open at the front with its flaps tied back, mats and a lantern inside. The biggest has upright walls. */
+const tentShape = (tint: number, size: Sleepers) => once(`tent${tint}:${size}`, (kit) => {
+  const [a, b] = TINTS[tint]
+  const { w, h, l, wall, beds } = TENTS[size]
+  /** How high the canvas is that far from the middle. */
+  const roof = (x: number) => h - ((h - wall) * Math.abs(x)) / w
+  const tri = (p: V3, q: V3, r: V3, c: string) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...p, ...q, ...r], 3))
+    g.computeVertexNormals()
+    kit.add(g, new THREE.Matrix4(), c)
+  }
+  const quad = (p: V3, q: V3, r: V3, s: V3, c: string) => { tri(p, q, r, c); tri(p, r, s, c) }
+  for (const k of [-1, 1]) {
+    // The slopes sag a little, and reach out over the door
+    const [top, mid, low] = [[-l, l + 0.22].map((z): V3 => [0, h, z]), [-l, l + 0.22].map((z): V3 => [k * w * 0.47, roof(w * 0.47) - 0.03, z]), [-l, l + 0.05].map((z): V3 => [k * w, wall, z])]
+    const face = (p: V3, q: V3, r: V3, s: V3, c: string) => (k > 0 ? quad(p, q, r, s, c) : quad(p, s, r, q, c))
+    face(top[0], top[1], mid[1], mid[0], a)
+    face(mid[0], mid[1], low[1], low[0], a)
+    kit.bar([k * w, 0.05, -l], [k * w, 0.05, l], 0.07, b)
+    if (size === 4) {
+      // Upright walls with a window, and the front closed but for the door
+      const door = 0.85
+      face([k * w, wall, -l], [k * w, wall, l], [k * w, 0.04, l], [k * w, 0.04, -l], b)
+      kit.box([0.03, 0.34, 0.8], [k * w, 0.34, 0], '#3a3f47')
+      kit.bar([k * w, wall, -l], [k * w, wall, l + 0.05], 0.05, a)
+      face([k * door, roof(door), l], [k * w, wall, l], [k * w, 0.04, l], [k * door, 0.04, l], a)
+      kit.bar([k * door, 0.04, l], [k * door, roof(door), l], 0.05, b)
+      face([k * 0.1, roof(0.1) - 0.04, l + 0.01], [k * door, roof(door) - 0.02, l + 0.01], [k * door, 0.05, l + 0.02], [k * (door - 0.2), h * 0.42, l + 0.08], b)
+      kit.bar([k * (door - 0.22), h * 0.42, l + 0.1], [k * (door + 0.03), h * 0.42, l + 0.03], 0.05, '#f6ead0')
+    } else {
+      // The flap, tied back to its side
+      face([0, h - 0.04, l], [k * 0.34, h * 0.4, l + 0.1], [k * w * 0.98, 0.05, l], [k * w * 0.5, h * 0.5, l - 0.02], b)
+      kit.bar([k * 0.42, h * 0.38, l + 0.06], [k * 0.62, h * 0.4, l], 0.05, '#f6ead0')
+    }
+    // Ropes and pegs
+    const [rx, ry] = size === 4 ? [w, wall] : [w * 0.5, h * 0.5]
+    for (const z of [-l, l]) { kit.bar([k * rx, ry, z], [k * (w + 0.55), 0, z * 1.18], 0.016, '#f2ead8'); kit.bar([k * (w + 0.55), -0.1, z * 1.18], [k * (w + 0.62), 0.16, z * 1.2], 0.04, '#8d95a0') }
+    // The back
+    if (k > 0) quad([0, h, -l], [w, wall, -l], [w, 0.04, -l], [0, 0.04, -l], a)
+    else quad([0, h, -l], [0, 0.04, -l], [-w, 0.04, -l], [-w, wall, -l], a)
+  }
+  kit.bar([0, h, -l], [0, h, l + 0.22], 0.06, b)
+  // No pole in the door, for whoever crawls in
+  kit.bar([0, 0, -l + 0.03], [0, h, -l + 0.03], 0.05, '#8a6a4a')
+  // Its floor, a mat with a pillow for everybody, and a lantern that hangs from the ridge
+  kit.box([w * 2, 0.09, l * 2], [0, 0, 0], '#4a4036')
+  beds.forEach((x, i) => {
+    kit.box([size === 1 ? 0.7 : 0.78, 0.07, l * 2 - 0.3], [x, 0.07, 0], ['#3f6d9a', '#9a4a3f', '#4d7d4a', '#8a6a3a'][i])
+    kit.box([0.5, 0.1, 0.32], [x, 0.13, -l + 0.36], '#f4f2ec')
+  })
+  kit.box([0.14, 0.2, 0.14], [0, h - 0.34, 0.35], '#ffdf9a', 1)
+  kit.box([0.17, 0.04, 0.17], [0, h - 0.22, 0.35], '#3a3f47')
+})
+/** Firewood in rows between two pegs. */
+const pileShape = (n: number) => once(`pile${n}`, (kit) => {
+  // The rows get shorter towards the top
+  let left = n
+  for (let row = 0, y = 0.07; left > 0; row++, y += 0.105) {
+    const wide = Math.max(1, 9 - row)
+    for (let i = 0; i < Math.min(left, wide); i++) {
+      const k = row * 20 + i
+      const l = 0.95 + dice(k, 420) * 0.3
+      const z = (i - (wide - 1) / 2) * 0.125
+      const c = ['#7a5636', '#6b4a30', '#8a6440', '#5f412a'][Math.floor(dice(k, 421) * 4)]
+      kit.put('cyl', [0.12, l, 0.12], [(dice(k, 422) - 0.5) * 0.14, y, z], c, 0, { rz: Math.PI / 2, ry: (dice(k, 423) - 0.5) * 0.12 })
+      kit.put('cyl', [0.09, l + 0.012, 0.09], [(dice(k, 422) - 0.5) * 0.14, y, z], '#d8b286', 0, { rz: Math.PI / 2, ry: (dice(k, 423) - 0.5) * 0.12 })
+    }
+    left -= wide
+  }
+})
+/** Stones, logs and the two forked sticks for the spit. */
+const hearth = (on: boolean) => once(`hearth${on}`, (kit) => {
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; kit.put('lump', [0.27, 0.2, 0.23], [Math.cos(a) * 0.56, 0.06, Math.sin(a) * 0.56], k % 3 ? '#6b6f78' : '#80848c', 0, { ry: a }) }
+  kit.put('cyl', [0.98, 0.04, 0.98], [0, 0.02, 0], on ? '#2a2624' : '#4b4744')
+  if (on) kit.put('cyl', [0.66, 0.03, 0.66], [0, 0.05, 0], '#ff4a10', 1)
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + 0.3; kit.bar([Math.cos(a) * 0.38, 0.05, Math.sin(a) * 0.38], [Math.cos(a + 0.4) * -0.06, on ? 0.5 : 0.24, Math.sin(a + 0.4) * -0.06], 0.085, on ? '#4a2f1c' : '#25211f', 0, true) }
+  for (const k of [-1, 1]) {
+    kit.bar([k * 0.86, 0, 0], [k * 0.8, 0.98, 0], 0.05, '#6b4a30', 0, true)
+    for (const q of [-1, 1]) kit.bar([k * 0.8, 0.96, 0], [k * 0.8, 1.13, q * 0.09], 0.036, '#6b4a30', 0, true)
+  }
+})
+/** How the skin changes over the fire: from raw through golden to black. */
+const SKIN = ['#f0b9a4', '#eab183', '#dd9a55', '#c9822e', '#b96f22', '#6d3d1c', '#2b211d']
+/** A whole chicken on its spit, legs tied together. */
+const bird = (step: number) => once(`bird${step}`, (kit) => {
+  const c = SKIN[step]
+  kit.put('cyl', [0.03, 1.86, 0.03], [0, 0, 0], '#9aa0a8', 0, { rz: Math.PI / 2 })
+  kit.put('ball', [0.44, 0.31, 0.33], [0, 0, 0], c)
+  kit.put('ball', [0.26, 0.24, 0.28], [-0.13, 0.03, 0], c)
+  for (const k of [-1, 1]) {
+    kit.put('ball', [0.24, 0.15, 0.14], [0.15, -0.03, k * 0.12], c, 0, { ry: k * 0.35 })
+    kit.bar([0.22, -0.02, k * 0.09], [0.37, 0.01, k * 0.035], 0.05, c, 0, true)
+    kit.put('dot', [0.06, 0.06, 0.06], [0.39, 0.01, k * 0.035], step < 6 ? '#f4efe0' : '#4a403a')
+    kit.put('ball', [0.17, 0.07, 0.1], [-0.12, 0.02, k * 0.17], c, 0, { ry: -k * 0.5 })
+  }
+})
+const birdStep = (ms: number) => (ms < CAMP.cookMs ? Math.min(3, Math.floor((ms / CAMP.cookMs) * 3)) : Math.min(6, 3 + Math.floor(((ms - CAMP.cookMs) / CAMP.burntMs) * 3)))
+/** Twigs with a fork or two, lying flat. */
+const twigShape = () => once('twig', (kit) => {
+  const [a, b, c] = ['#7d5a3b', '#94704c', '#664629']
+  kit.bar([-0.55, 0.05, 0.02], [0.05, 0.09, -0.05], 0.06, a)
+  kit.bar([0.05, 0.09, -0.05], [0.58, 0.05, 0.08], 0.045, a)
+  kit.bar([0, 0.09, -0.04], [0.32, 0.15, -0.3], 0.035, c)
+  kit.bar([-0.4, 0.06, 0.24], [0.42, 0.07, 0.2], 0.045, b)
+  kit.bar([-0.2, 0.07, 0.22], [-0.42, 0.14, 0.42], 0.03, b)
+  kit.bar([-0.35, 0.05, -0.22], [0.2, 0.12, 0.12], 0.04, c)
+})
+
+/** The flames of all sizes in one shape: x, z, height, width and color of each. */
+const FLAMES: [number, number, number, number, string][] = [[0, 0, 1.15, 0.36, '#ff5a14'], [0.13, 0.08, 0.82, 0.25, '#ff8a22'], [-0.13, -0.07, 0.74, 0.24, '#ff8a22'], [0.02, -0.12, 0.62, 0.2, '#ffa83a'], [0, 0.03, 0.5, 0.17, '#ffe27a']]
+const flameShape = (() => {
+  const pos: number[] = []
+  const col: number[] = []
+  const phase: number[] = []
+  const c = new THREE.Color()
+  FLAMES.forEach(([x, z, h, r, hex], k) => {
+    const cone = new THREE.ConeGeometry(r, h, 7, 3, true).toNonIndexed()
+    const p = cone.attributes.position
+    c.set(hex)
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i) + x, p.getY(i) + h / 2, p.getZ(i) + z)
+      col.push(c.r, c.g, c.b)
+      phase.push(k * 1.7)
+    }
+    cone.dispose()
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setAttribute('phase', new THREE.Float32BufferAttribute(phase, 1))
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.2)
+  return g
+})()
+const time = { value: 0 }
+const flameMat = new THREE.ShaderMaterial({
+  uniforms: { t: time }, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  vertexShader: `uniform float t; attribute float phase; varying vec3 vC; varying float vY;
+    void main() {
+      vC = color; vY = position.y; vec3 p = position;
+      float u = t + phase + modelMatrix[3].x;
+      p.y *= 1. + .14 * sin(u * (7. + phase)) + .08 * sin(u * 13.);
+      p.x += p.y * p.y * (.1 * sin(u * 5. + p.y * 4.) + .07); p.z += p.y * p.y * .09 * cos(u * 4.3 + p.y * 5.);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+    }`,
+  fragmentShader: 'varying vec3 vC; varying float vY; void main() { gl_FragColor = vec4(vC, .92 - .35 * vY);\n#include <colorspace_fragment>\n}',
+})
+const SPARKS = 9
+const sparkShape = (() => {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPARKS * 3), 3))
+  g.setAttribute('i', new THREE.Float32BufferAttribute(Array.from({ length: SPARKS }, (_, i) => i), 1))
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 2)
+  return g
+})()
+const sparkMat = new THREE.ShaderMaterial({
+  uniforms: { t: time }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `uniform float t; attribute float i; varying float k;
+    void main() {
+      float u = fract(t * .5 + i / ${SPARKS}.); k = 1. - u;
+      vec4 p = modelViewMatrix * vec4(sin(i * 2.4 + t) * .4 * u + .3 * u * u, .4 + u * 2.6, cos(i * 1.9 + t * .8) * .4 * u, 1.);
+      gl_Position = projectionMatrix * p; gl_PointSize = clamp(38. * k / -p.z, 1., 7.);
+    }`,
+  fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(1., .72, .32, k * step(length(gl_PointCoord - .5), .5)); }',
+})
+const poolMat = new THREE.MeshBasicMaterial({ map: glowDot, color: '#ff8a3a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+const poolShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+
+/** Lies as the ground does at that place. */
+function useLie(x: number, z: number, ry: number) {
+  return useMemo(() => {
+    const e = 0.9
+    const up = new THREE.Vector3(hill(x - e, z) - hill(x + e, z), 2 * e, hill(x, z - e) - hill(x, z + e)).normalize()
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry))
+    return { position: new THREE.Vector3(x, hill(x, z), z), quaternion: q }
+  }, [x, z, ry])
+}
+const FAR = 75
+function OneCamp({ c }: { c: Camp }) {
+  const root = useRef<THREE.Group>(null!)
+  const fire = useRef<THREE.Group>(null)
+  const stones = useRef<THREE.Mesh>(null)
+  const pool = useRef<THREE.Mesh>(null)
+  const roast = useRef<THREE.Mesh>(null)
+  const name = useRef<THREE.Group>(null!)
+  const f = fireOf(c)
+  const p = pileOf(c)
+  const tent = useLie(c.x, c.z, c.ry)
+  const hearthAt = useLie(f.x, f.z, c.ry)
+  const pileAt = useLie(p.x, p.z, c.ry + Math.PI / 2)
+  useLook((eye) => {
+    const d = Math.hypot(eye.x - c.x, eye.z - c.z)
+    show(root.current, d < FAR)
+    show(name.current, d < 16)
+  })
+  useFrame(() => {
+    if (!root.current.visible) return
+    const now = serverNow()
+    const k = sizeOf(c, now)
+    if (fire.current) { fire.current.visible = k > 0; fire.current.scale.set(0.6 + 0.4 * k, 0.45 + 0.65 * k, 0.6 + 0.4 * k) }
+    if (stones.current) stones.current.geometry = hearth(k > 0)
+    if (pool.current) { pool.current.visible = k > 0 && sky.dark > 0.05; const s = (2.6 + 2 * k) * (1 + 0.03 * Math.sin(time.value * 9)); pool.current.scale.set(s, 1, s) }
+    if (roast.current && c.chicken) {
+      roast.current.geometry = bird(birdStep(roasted(c, now)))
+      if (k > 0) roast.current.rotation.x = time.value * 0.9
+    }
+  })
+  return (
+    <group ref={root}>
+      <group {...tent}>
+        <mesh geometry={tentShape(c.id % TINTS.length, c.size)} material={bakedMat} castShadow receiveShadow />
+      </group>
+      <group ref={name} position={[c.x, hill(c.x, c.z) + TENTS[c.size].h - 0.4, c.z]}><Label text={isMine(c) ? 'Your tent' : `${c.name}'s tent`} y={0.95} /></group>
+      {c.wood > 0 && <mesh {...pileAt} geometry={pileShape(c.wood)} material={bakedMat} castShadow />}
+      {c.ends > 0 && <group {...hearthAt}>
+        <mesh ref={stones} geometry={hearth(false)} material={bakedMat} castShadow />
+        <group ref={fire} position-y={0.08} visible={false}>
+          <mesh geometry={flameShape} material={flameMat} renderOrder={2} />
+          <points geometry={sparkShape} material={sparkMat} renderOrder={3} />
+        </group>
+        <mesh ref={pool} geometry={poolShape} material={poolMat} position-y={0.12} visible={false} renderOrder={1} />
+        {c.chicken && <mesh ref={roast} geometry={bird(0)} material={bakedMat} position-y={1.06} castShadow />}
+      </group>}
+    </group>
+  )
+}
+
+/** The twigs and branches near you, all in one draw. */
+function Twigs() {
+  const bare = useStore((s) => s.bare)
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(twigShape(), bakedMat, STICKS.length)
+    m.frustumCulled = false
+    m.count = 0
+    return m
+  }, [])
+  useEffect(() => () => mesh.dispose(), [mesh])
+  const seen = useRef('')
+  useLook((eye) => {
+    const near = eye.z < TLANG.z0 - 20 ? [] : STICKS.flatMap((s, i) => (!bare.includes(i) && Math.hypot(s.x - eye.x, s.z - eye.z) < 42 ? [i] : []))
+    show(mesh, near.length > 0)
+    if (near.join() === seen.current) return
+    seen.current = near.join()
+    const o = new THREE.Object3D()
+    near.forEach((i, n) => {
+      const s = STICKS[i]
+      o.position.set(s.x, hill(s.x, s.z) + 0.03, s.z)
+      o.rotation.y = s.ry
+      o.scale.setScalar(s.n > 1 ? 1.3 : 0.85)
+      o.updateMatrix()
+      mesh.setMatrixAt(n, o.matrix)
+    })
+    mesh.count = near.length
+    mesh.instanceMatrix.needsUpdate = true
+  })
+  return <primitive object={mesh} />
+}
+
+export function Camps() {
+  const camps = useStore((s) => s.camps)
+  useFrame(({ clock }) => {
+    time.value = clock.elapsedTime % 3600
+    poolMat.opacity = 0.26 * sky.dark
+  })
+  return <><Twigs />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
+}

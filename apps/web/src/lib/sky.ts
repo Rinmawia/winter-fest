@@ -1,4 +1,4 @@
-import { type InSky, type Weather, type WeatherKind, HOUR, IST, dice, istDay, moonAt, morningMist, sunAt } from '@winter-fest/shared'
+import { type InSky, type Weather, type WeatherKind, HOUR, IST, dice, istDay, moonAt, moonPhase, morningMist, sunAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { filming } from './filming.ts'
 import { serverNow } from './runtime.ts'
@@ -37,7 +37,7 @@ const KEYS = [
 const NAMES = ['top', 'mid', 'low', 'glow', 'fog', 'cloudLit', 'cloudDark', 'above', 'below'] as const
 type Colors = Record<(typeof NAMES)[number], THREE.Vector3>
 
-/** Where the light falls from on a night without the sun: high over the right shoulder of someone who faces the stage. */
+/** Where the little light falls from while the moon is down: high over the right shoulder of someone who faces the stage. */
 const NIGHT_LIGHT = new THREE.Vector3(-30, 50, 20).normalize()
 /** Lower than this the shadows would run across the whole ground. */
 const LOWEST = 9
@@ -111,7 +111,8 @@ export function stepSky() {
   const s = sunAt(now)
   const alt = (sky.alt = s.alt)
   toward(sky.sun, s)
-  toward(sky.moon, moonAt(now))
+  const m = moonAt(now)
+  toward(sky.moon, m)
 
   const w = weather(now)
   const calm = lerp(1, 0.5, smooth(w.wind, 8, 25)) * (1 - 0.5 * w.rain)
@@ -127,10 +128,11 @@ export function stepSky() {
   sky.dark = 1 - smooth(alt, -8, 1)
   const open = 1 - 0.75 * smooth(sky.cloud, 0.45, 1)
   sky.sunny = smooth(alt, -1.5, 14) * open * (1 - 0.6 * sky.mist)
-  sky.moony = smooth(-alt, 3, 10)
+  // Moonlight is as the moon is tonight: weak while it stands low, thin or behind clouds. The stars and the towns always give a little
+  sky.moony = smooth(-alt, 3, 10) * (0.22 + 0.78 * smooth(m.alt, -1, 16) * moonPhase(now).lit ** 1.5 * open * (1 - 0.6 * sky.mist))
   if (first || t - lit > LIGHT_MS) {
     lit = t
-    if (alt < -2.5) sky.from.copy(NIGHT_LIGHT)
+    if (alt < -2.5) toward(sky.from, { alt: Math.max(m.alt, LOWEST), az: m.az }).lerp(NIGHT_LIGHT, 1 - smooth(m.alt, -3, 5)).normalize()
     else toward(sky.from, { alt: Math.max(alt, LOWEST), az: s.az })
   }
   if (alt < -2.5) sky.light.copy(MOONLIGHT)

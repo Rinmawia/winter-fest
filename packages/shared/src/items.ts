@@ -37,6 +37,13 @@ export const ITEMS = {
   firework: { name: 'Firework', use: 'Launch', hint: 'Aim at the sky and light it. Each one goes once.' },
   fountain: { name: 'Fountain cracker', use: 'Plant', hint: 'Set it down, step back: a tall fountain of sparks.' },
   bomb: { name: 'Snow bomb', use: 'Plant', hint: 'Set it down and run. A big bang and a cloud of glitter.' },
+  // Camping on Sakawrhmuituai Tlang, see camp.ts (Rin, 2026-12-26)
+  tent: { name: '1 sleeper tent', use: 'Set up', hint: 'Small and snug, for you alone.' },
+  tent2: { name: '2 sleeper tent', use: 'Set up', hint: 'Room for you and a friend, side by side.' },
+  tent4: { name: '4 sleeper tent', use: 'Set up', hint: 'A big tent with upright walls, for the whole gang.' },
+  fireStarter: { name: 'Bonfire starter', use: 'Light', hint: 'Lights one bonfire in front of your tent.' },
+  rawChicken: { name: 'Raw whole chicken', use: 'Roast', hint: 'Roast it over a bonfire on the hill, then eat it hot.' },
+  sticks: { name: 'Firewood', use: 'Add', hint: 'Twigs and branches from the hill. They keep a bonfire burning.' },
   // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
   chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
   thingpui: { name: 'Thingpui', use: 'Sip', hint: 'A hot cup of Mizo tea.' },
@@ -201,6 +208,13 @@ export const STOCK = {
   firework: { price: 40, fuse: 0, burn: 0, odds: 0.4 },
   fountain: { price: 75, fuse: 2500, burn: 7000, odds: 0.2 },
   bomb: { price: 40, fuse: 3000, burn: 0, odds: 0.2 },
+  tent: { price: 150, fuse: 0, burn: 0, odds: 0 },
+  tent2: { price: 250, fuse: 0, burn: 0, odds: 0 },
+  tent4: { price: 400, fuse: 0, burn: 0, odds: 0 },
+  fireStarter: { price: 20, fuse: 0, burn: 0, odds: 0 },
+  rawChicken: { price: 30, fuse: 0, burn: 0, odds: 0 },
+  // Only picked up, never sold
+  sticks: { price: 0, fuse: 0, burn: 0, odds: 0 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
   thingpui: { price: 5, fuse: 0, burn: 0, odds: 0 },
   aluPapawr: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -229,6 +243,9 @@ export const STOCK = {
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
+/** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
+export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken'] as const satisfies readonly StockItem[]
+export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']
 
@@ -271,3 +288,5 @@ export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce')
 /** Smoked, so not allowed in the stage pit. */
 export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)
+/** Things whose count the server keeps, so that giving one away moves one of them over. */
+export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x)
