@@ -1,5 +1,5 @@
 import { crewNews } from './crew.ts'
-import { Anim, BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, CAMP, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
@@ -9,7 +9,7 @@ import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider
 import { launch, planted } from './fireworks.ts'
 import PartySocket from 'partysocket'
 import * as THREE from 'three'
-import { KISS_MS, backInside, fought, hopOff, inMatch, myLoadout, playEmote, syncHands, warNews } from './actions.ts'
+import { backInside, fought, hopOff, inMatch, kiss, kissing, myLoadout, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
 import { DRUNK_MS, passOut } from './tipsy.ts'
 
@@ -444,9 +444,12 @@ function handle(m: ServerMsg) {
       return
     case 'kiss':
       // Both turn to each other at the same moment, for a few seconds
-      playEmote(Anim.kiss, KISS_MS)
+      kissing(s.myId, m.with)
+      kiss()
       if (s.phone === 'camera' && s.selfie) toast('Kiss! Take the photo now.')
       return
+    case 'kissing':
+      return kissing(m.a, m.b)
     case 'rideWith':
       return rideWith(m)
     case 'link':

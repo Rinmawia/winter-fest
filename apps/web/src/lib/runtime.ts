@@ -22,6 +22,8 @@ export interface Ent {
   pose: Pose
   /** Leaning with a ride, like the coaster's slope and banking: forward and sideways, in radians. */
   tilt?: { pitch: number; roll: number }
+  /** Lying down: 0 upright, 1 flat on the back. */
+  flat?: number
 }
 export interface Pose {
   anim: number
@@ -37,6 +39,8 @@ export interface Pose {
   grip: THREE.Vector3 | null
   /** Kissing: metres to lower the mouth (the taller one bows) or, below zero, to raise it (the shorter one lifts the chin). */
   kissDip?: number
+  /** Kissing while sitting or lying: which way the other one is from the nose (radians, to the left), and how far the upper body leans that way. */
+  kissTo?: { turn: number; lean: number } | null
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */

@@ -21,6 +21,7 @@
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",
     "test:pile": "node --experimental-strip-types --no-warnings scripts/pile-test.ts",
     "test:floor": "node --experimental-strip-types --no-warnings scripts/floor-test.ts",
+    "test:kiss": "node --experimental-strip-types --no-warnings scripts/kiss-test.ts",
     "test:camp": "node --experimental-strip-types --no-warnings scripts/camp-test.ts",
     "test:order": "node --experimental-strip-types --no-warnings scripts/order-test.ts",
     "test:jobs": "node --experimental-strip-types --no-warnings scripts/jobs-test.ts",

@@ -72,6 +72,7 @@ else if (a == ${Anim.twirl}) { aL = -.6; aR = -3.; zL = .6; sway = t * 7.; }
 else if (a == ${Anim.duet} || a == ${Anim.dip}) { float b = sin(t * 2.6); aL = aR = -1.25; zL = .22; zR = -.22; sway = b * .2; }
 else if ((a >= ${Anim.shuffle} && a <= ${Anim.salsa}) || (a >= ${Anim.otb} && a <= ${Anim.airGuitar}) || (a >= ${Anim.cheraw} && a <= ${Anim.dab})) { float b = sin(t * 8.); aL = -.8 + b * .5; aR = -.8 - b * .5; zL = .3; zR = -.3; lL = b * .4; lR = -lL; hop = abs(b) * .07; sway = sin(t * 4.) * .4; }
 else if (a == ${Anim.sit}) { aL = aR = -.5; lL = lR = -1.5; hop = -.64; }
+else if (a == ${Anim.lie}) { aL = aR = -2.9; zL = -.35; zR = .35; }
 else if (a == ${Anim.sorry}) { aL = aR = -1.8 + sin(t * 5.) * .14; zL = -.4; zR = .4; lL = lR = 1.45; hop = -.6; }
 else if (a == ${Anim.ride}) { aL = aR = -.25; zL = .75; zR = -.75; hop = .12; sway = -1.25; }
 else if (a == ${Anim.fly}) { aL = .3; aR = -2.85; lL = .7; lR = .85; }
@@ -126,8 +127,8 @@ paint = c.rgb * c.rgb;
 shine = col == ${COLOR.item} ? c.a : 0.;
 float heading = who.w + sway;
 body.y += bob;
-// Asleep in a tent, on the back
-if (a == ${Anim.sleep}) { body = vec3(body.x, body.z + .16, -body.y); facing = vec3(facing.x, facing.z, -facing.y); }
+// On the back, under the sky or asleep in a tent
+if (a == ${Anim.lie} || a == ${Anim.sleep}) { body = vec3(body.x, body.z + .16, -body.y); facing = vec3(facing.x, facing.z, -facing.y); }
 body.xz = turn(-heading) * body.xz;
 facing.xz = turn(-heading) * facing.xz;
 body = body * act.w + who.xyz;

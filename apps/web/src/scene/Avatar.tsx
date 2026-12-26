@@ -31,6 +31,9 @@ const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
 const SEAT_H = 0.42
 const lens = new THREE.Vector3()
 const grip = new THREE.Vector3()
+const axis = new THREE.Vector3()
+const spin = new THREE.Quaternion()
+const bent = new THREE.Euler()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
 export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, beam = true, mole = false, pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; /** What is on their Krismas Ruai plate. */ plate?: number; beam?: boolean }) {
@@ -67,6 +70,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
   const lean = useRef(0)
   /** Bowing at the waist: the upper body turns around the hips. */
   const waist = useRef<THREE.Group>(null!)
+  /** The waist now: the bow, and for a kiss while sitting the turn, and the lean towards the other one. */
+  const bend = useRef({ bow: 0, turn: 0, lean: 0, side: 0 })
   const { geo, hold: keep } = useMemo(() => dressed(look, helmet), [look, q, helmet])
   useEffect(() => keep(), [keep])
 
@@ -172,6 +177,12 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const chin = dip < 0 ? Math.min(0.5, -dip * 3.2) : kissBend(dip, sizeOf(look.tall)) * 0.95
       p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16 - chin, turn * 0.22, 0.2, 0, dip > 0 ? 0.02 : 0.12]
     }
+    else if (a === Anim.lie) {
+      const b = s(t * 1.3)
+      // Hand in hand: flat, with the arms along the body. Alone: both hands under the head and the ankles crossed, watching the sky
+      p = pose.link === 'handL' || pose.link === 'handR' ? [0.02, 0.02, 0.2, -0.2, 0, 0, b * 0.006, 0, b * 0.02, 0, 0, 0.05, 0]
+        : [-3.35, -3.35, -0.34, 0.34, -0.02, -0.13, b * 0.006, 0, 0.12 + b * 0.02, s(t * 0.35) * 0.12, 0, -0.1, 0]
+    }
     else if (a === Anim.sorry) {
       // On both knees, leaning in, hands pressed together and raised, pleading with a little bob
       const b = s(t * 5)
@@ -255,7 +266,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
         p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
       } else if (ph === PhoneBit.shoot) { p[0] = p[1] = -1.62; p[2] = -0.42; p[3] = 0.42; p[8] = 0 }
-      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free) { p[0] = -1.05; p[2] = -0.42 } }
+      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free || a === Anim.lie) { p[0] = -1.05; p[2] = -0.42 } }
       else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
       else if (light && free) { p[1] = -1.35; p[3] = -0.05 }
     } else if (pose.hold && !riding && !busy && (free || DANCE_SET.has(a))) {
@@ -277,6 +288,13 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         p[8] = plate ? 0.22 - up * 0.12 : 0; p[12] = 0.1
       }
       else p[1] = -1.1 + p[1] * 0.2
+    }
+    // A kiss where they sit or lie: the legs and the hips stay, the shoulders and the head turn to the other one
+    const kissTo = pose.kissTo
+    if (kissTo) {
+      const turn = Math.max(-1.7, Math.min(1.7, kissTo.turn))
+      p[7] = 0; p[8] = 0.05 - Math.max(0, kissTo.lean) * 0.5; p[9] = turn * 0.4; p[10] = 0.2; p[12] = 0
+      if (ph === PhoneBit.selfie) { p[0] = -0.5; p[2] = 0.1 }
     }
     let reachTo = BODY.arm
     let reachArm: 'L' | 'R' | null = null
@@ -301,10 +319,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     else if (pose.link === 'handL' || pose.link === 'handR') {
       const left = pose.link === 'handL'
       const arm = left ? armL.current : armR.current
-      if (pose.grip && body.current.parent) {
+      if (pose.grip && arm.parent) {
         // Aim the arm at the spot where the two hands meet, so they touch whatever each one's size
-        body.current.updateWorldMatrix(true, false)
-        body.current.worldToLocal(grip.copy(pose.grip)).sub(arm.position)
+        arm.parent.updateWorldMatrix(true, false)
+        arm.parent.worldToLocal(grip.copy(pose.grip)).sub(arm.position)
         const len = grip.length()
         grip.divideScalar(len || 1)
         p[left ? 0 : 1] = Math.atan2(-grip.z, -grip.y)
@@ -384,7 +402,12 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     hand.current.rotation.z = bell * -0.55
     // Mid-swing the blade leads the arm instead of staying upright
     if (swingW > 0) hand.current.rotation.x = hand.current.rotation.x * (1 - swingW) + (chop - armR.current.rotation.x) * swingW
-    waist.current.rotation.x = ease(waist.current.rotation.x, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : a === Anim.bow ? 0.95 + s(t * 1.1) * 0.05 : 0)
+    const w = bend.current
+    w.bow = ease(w.bow, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : a === Anim.bow ? 0.95 + s(t * 1.1) * 0.05 : 0)
+    w.turn = ease(w.turn, kissTo ? Math.max(-1.7, Math.min(1.7, kissTo.turn)) * 0.6 : 0)
+    w.lean = ease(w.lean, kissTo ? kissTo.lean : 0)
+    if (kissTo) w.side = kissTo.turn
+    waist.current.quaternion.setFromAxisAngle(axis.set(Math.cos(w.side), 0, -Math.sin(w.side)), w.lean).multiply(spin.setFromEuler(bent.set(w.bow, w.turn, 0)))
     lean.current = ease(lean.current, p[12] ?? 0)
     // Flying flat turns the body round its feet, so it is drawn back to stay over its own shadow
     body.current.position.z = ease(body.current.position.z, a === Anim.fly ? -0.75 : 0)
@@ -428,7 +451,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       ;(sp.material as THREE.SpriteMaterial).opacity = 0.5 * (1 - age / 1.7) * Math.min(1, age * 6)
     })
     // A blink every few seconds
-    face.current.geometry = (a === Anim.kiss || a === Anim.sleep || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    face.current.geometry = (a === Anim.kiss || kissTo || a === Anim.sleep || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     if (horn.current) horn.current.visible = a === Anim.horn
     if (dish.current) {
@@ -436,7 +459,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const k = sizeOf(look.tall)
       dish.current.position.set(0, (RUAI_TABLE.h - SEAT_H) / k, (RUAI_TABLE.bench - RUAI_TABLE.w / 2 + 0.24) / k)
     }
-    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && pose.hold !== 'guitar'
+    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && a !== Anim.lie && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
