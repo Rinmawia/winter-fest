@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, type GearKind, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { freeBeds, isMine, light, sleepIn } from '../lib/camp.ts'
+import { askIn, freeBeds, inside, isMine, light, mayEnter, sitChair, sitterOn, sleepIn } from '../lib/camp.ts'
+import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
-import { me, serverNow } from '../lib/runtime.ts'
+import { ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
@@ -28,9 +29,12 @@ export function campOffers(offer: Offer, x: number, z: number) {
     if (Math.hypot(c.x - x, c.z - z) > 8) continue
     const mine = isMine(c)
     const f = fireOf(c)
-    const { w, h } = TENTS[c.size]
-    if (mine) offer(c.x, c.z, w + 1.6, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
-    else if (freeBeds(c).length) offer(c.x, c.z, w + 1.6, `tent${c.id}`, `Lie down in ${c.name}'s tent`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
+    const { w, h, l } = TENTS[c.size]
+    // From the nearest point along the tent, so that whoever lies in it does not go first
+    const t = inTent(c, 0, Math.max(-l, Math.min(l, (x - c.x) * Math.sin(c.ry) + (z - c.z) * Math.cos(c.ry))))
+    if (mine) offer(t.x, t.z, w + 1.2, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
+    else if (!mayEnter(c)) offer(t.x, t.z, w + 1.2, `tent${c.id}`, c.shut ? `${c.name}'s tent is closed` : `Ask ${c.name} to let you in`, () => askIn(c), hill(c.x, c.z) + h + 0.55)
+    else if (freeBeds(c).length) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `Lie down in ${c.name}'s tent`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
     if (mine && s.stock.sticks && c.wood < CAMP.stack) {
       const p = pileOf(c)
       offer(p.x, p.z, 1.5, `pile${c.id}`, 'Stack your firewood here', () => send({ t: 'camp', id: c.id, do: 'stack' }), hill(p.x, p.z) + 1.1)
@@ -38,13 +42,23 @@ export function campOffers(offer: Offer, x: number, z: number) {
     if (c.ends) offer(f.x, f.z, 2.4, `fire${c.id}`, `${mine ? 'Your' : `${c.name}'s`} bonfire${burning(c, now) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(f.x, f.z) + 2)
     else if (mine) offer(f.x, f.z, 1.6, `fire${c.id}`, 'Light a bonfire here', light, hill(f.x, f.z) + 1.4)
   }
+  for (const g of s.gear) {
+    if (Math.hypot(g.x - x, g.z - z) > 4) continue
+    const mine = isMine(g)
+    const y = hill(g.x, g.z)
+    if (g.kind === 'lantern') { if (mine) offer(g.x, g.z, 1.2, `gear${g.id}`, 'Pick up your lantern', () => send({ t: 'gearUp', id: g.id }), y + 0.95) }
+    else if (seat.on) {
+      // Offered from a little behind, so that a fire or a friend in front of you goes first
+      if (mine && Math.hypot(g.x - x, g.z - z) < 0.3) offer(g.x - Math.sin(g.ry) * 2.2, g.z - Math.cos(g.ry) * 2.2, 2.5, `gear${g.id}fold`, 'Fold up your chair', () => send({ t: 'gearUp', id: g.id }), y + 2.1)
+    } else if (!sitterOn(g)) offer(g.x, g.z, 1.5, `gear${g.id}`, mine ? 'Sit on your camping chair' : `Sit on ${g.name}'s camping chair`, () => sitChair(g), y + 1.35)
+  }
   if (s.stock.sticks < CAMP.carry) STICKS.forEach((t, i) => {
     if (Math.abs(t.z - z) < 2 && !s.bare.includes(i)) offer(t.x, t.z, 1.7, `twig${i}`, t.n > 1 ? 'Pick up branches' : 'Pick up twigs', () => send({ t: 'twig', i }), hill(t.x, t.z) + 0.9)
   })
 }
 
-/** The burning camp fire nearest to you, for the lamp: how big it is, 0 to 1. Null further away, where the light would not reach. */
-export function campLight(): { id: number; x: number; z: number; k: number } | null {
+/** The nearest burning camp fire or lantern, for the lamp: how bright it is, how high it hangs, and whether it flickers. Null further away, where the light would not reach. */
+export function campLight(): { id: number; x: number; y: number; z: number; k: number; fire: boolean } | null {
   if (me.pos.z < TLANG.z0) return null
   let best: ReturnType<typeof campLight> = null
   let d = 30
@@ -53,7 +67,14 @@ export function campLight(): { id: number; x: number; z: number; k: number } | n
     if (!burning(c, now)) continue
     const f = fireOf(c)
     const k = Math.hypot(f.x - me.pos.x, f.z - me.pos.z)
-    if (k < d) { d = k; best = { id: c.id, ...f, k: sizeOf(c, now) } }
+    if (k < d) { d = k; best = { id: c.id, ...f, y: hill(f.x, f.z) + 1.7, k: 50 * sizeOf(c, now), fire: true } }
+  }
+  // Beside a fire a lantern adds nothing
+  if (d < 7) return best
+  if (get().hold === 'lantern') return { id: 0, x: me.pos.x + Math.sin(me.ry) * 0.7, y: me.pos.y + 1.5, z: me.pos.z + Math.cos(me.ry) * 0.7, k: 15, fire: false }
+  for (const g of get().gear) {
+    const k = g.kind === 'lantern' ? Math.hypot(g.x - me.pos.x, g.z - me.pos.z) : Infinity
+    if (k < d) { d = k; best = { id: g.id, x: g.x, y: hill(g.x, g.z) + 0.95, z: g.z, k: 13, fire: false } }
   }
   return best
 }
@@ -69,8 +90,8 @@ const once = (key: string, make: (kit: Kit) => void) => {
   return g
 }
 const TINTS = [['#e0692e', '#f3a45c'], ['#2f7f86', '#7cc0bd'], ['#d9a62e', '#f4d37c'], ['#a8443c', '#dd8a72'], ['#5a7d3a', '#a3c072'], ['#5566a8', '#9fb0e0']]
-/** A ridge tent: two slopes of canvas, open at the front with its flaps tied back, mats and a lantern inside. The biggest has upright walls. */
-const tentShape = (tint: number, size: Sleepers) => once(`tent${tint}:${size}`, (kit) => {
+/** A ridge tent: two slopes of canvas, its flaps at the front tied back, or closed, mats and a lantern inside. The biggest has upright walls. */
+const tentShape = (tint: number, size: Sleepers, shut: boolean) => once(`tent${tint}:${size}${shut}`, (kit) => {
   const [a, b] = TINTS[tint]
   const { w, h, l, wall, beds } = TENTS[size]
   /** How high the canvas is that far from the middle. */
@@ -97,8 +118,11 @@ const tentShape = (tint: number, size: Sleepers) => once(`tent${tint}:${size}`, 
       kit.bar([k * w, wall, -l], [k * w, wall, l + 0.05], 0.05, a)
       face([k * door, roof(door), l], [k * w, wall, l], [k * w, 0.04, l], [k * door, 0.04, l], a)
       kit.bar([k * door, 0.04, l], [k * door, roof(door), l], 0.05, b)
-      face([k * 0.1, roof(0.1) - 0.04, l + 0.01], [k * door, roof(door) - 0.02, l + 0.01], [k * door, 0.05, l + 0.02], [k * (door - 0.2), h * 0.42, l + 0.08], b)
-      kit.bar([k * (door - 0.22), h * 0.42, l + 0.1], [k * (door + 0.03), h * 0.42, l + 0.03], 0.05, '#f6ead0')
+      if (shut) face([0, h - 0.03, l + 0.02], [k * door, roof(door) - 0.02, l + 0.02], [k * door, 0.05, l + 0.02], [0, 0.05, l + 0.05], b)
+      else face([k * 0.1, roof(0.1) - 0.04, l + 0.01], [k * door, roof(door) - 0.02, l + 0.01], [k * door, 0.05, l + 0.02], [k * (door - 0.2), h * 0.42, l + 0.08], b)
+      if (!shut) kit.bar([k * (door - 0.22), h * 0.42, l + 0.1], [k * (door + 0.03), h * 0.42, l + 0.03], 0.05, '#f6ead0')
+    } else if (shut) {
+      face([0, h - 0.04, l + 0.04], [k * w * 0.5, roof(w * 0.5) - 0.03, l + 0.02], [k * w * 0.98, 0.05, l], [0, 0.05, l + 0.06], b)
     } else {
       // The flap, tied back to its side
       face([0, h - 0.04, l], [k * 0.34, h * 0.4, l + 0.1], [k * w * 0.98, 0.05, l], [k * w * 0.5, h * 0.5, l - 0.02], b)
@@ -112,6 +136,8 @@ const tentShape = (tint: number, size: Sleepers) => once(`tent${tint}:${size}`, 
     else quad([0, h, -l], [0, 0.04, -l], [-w, 0.04, -l], [-w, wall, -l], a)
   }
   kit.bar([0, h, -l], [0, h, l + 0.22], 0.06, b)
+  // The zip, with little ties across it
+  if (shut) { kit.bar([0, 0.05, l + 0.07], [0, h - 0.06, l + 0.05], 0.035, '#f6ead0'); for (const y of [0.25, 0.5, 0.72]) kit.bar([-0.11, h * y, l + 0.08], [0.11, h * y, l + 0.08], 0.03, '#f6ead0') }
   // No pole in the door, for whoever crawls in
   kit.bar([0, 0, -l + 0.03], [0, h, -l + 0.03], 0.05, '#8a6a4a')
   // Its floor, a mat with a pillow for everybody, and a lantern that hangs from the ridge
@@ -235,6 +261,8 @@ const sparkMat = new THREE.ShaderMaterial({
   fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(1., .72, .32, k * step(length(gl_PointCoord - .5), .5)); }',
 })
 const poolMat = new THREE.MeshBasicMaterial({ map: glowDot, color: '#ff8a3a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+const lampPool = poolMat.clone()
+lampPool.color.set('#ff9a45')
 const poolShape = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 
 /** Lies as the ground does at that place. */
@@ -249,6 +277,7 @@ function useLie(x: number, z: number, ry: number) {
 const FAR = 75
 function OneCamp({ c }: { c: Camp }) {
   const root = useRef<THREE.Group>(null!)
+  const canvas = useRef<THREE.Mesh>(null!)
   const fire = useRef<THREE.Group>(null)
   const stones = useRef<THREE.Mesh>(null)
   const pool = useRef<THREE.Mesh>(null)
@@ -268,6 +297,8 @@ function OneCamp({ c }: { c: Camp }) {
     if (!root.current.visible) return
     const now = serverNow()
     const k = sizeOf(c, now)
+    // Lying in it, you see in through the door even when it is closed for all others
+    canvas.current.geometry = tentShape(c.id % TINTS.length, c.size, c.shut && !inside(c))
     if (fire.current) { fire.current.visible = k > 0; fire.current.scale.set(0.6 + 0.4 * k, 0.45 + 0.65 * k, 0.6 + 0.4 * k) }
     if (stones.current) stones.current.geometry = hearth(k > 0)
     if (pool.current) { pool.current.visible = k > 0 && sky.dark > 0.05; const s = (2.6 + 2 * k) * (1 + 0.03 * Math.sin(time.value * 9)); pool.current.scale.set(s, 1, s) }
@@ -279,7 +310,7 @@ function OneCamp({ c }: { c: Camp }) {
   return (
     <group ref={root}>
       <group {...tent}>
-        <mesh geometry={tentShape(c.id % TINTS.length, c.size)} material={bakedMat} castShadow receiveShadow />
+        <mesh ref={canvas} geometry={tentShape(c.id % TINTS.length, c.size, c.shut)} material={bakedMat} castShadow receiveShadow />
       </group>
       <group ref={name} position={[c.x, hill(c.x, c.z) + TENTS[c.size].h - 0.4, c.z]}><Label text={isMine(c) ? 'Your tent' : `${c.name}'s tent`} y={0.95} /></group>
       {c.wood > 0 && <mesh {...pileAt} geometry={pileShape(c.wood)} material={bakedMat} castShadow />}
@@ -294,6 +325,90 @@ function OneCamp({ c }: { c: Camp }) {
       </group>}
     </group>
   )
+}
+
+/** A folding chair of canvas between crossed metal legs, facing +z. */
+const chairShape = () => once('chair', (kit) => {
+  const [cloth, dark, metal] = ['#2f6f86', '#235567', '#c9d2da']
+  kit.box([0.56, 0.04, 0.48], [0, 0.4, 0], cloth)
+  kit.box([0.56, 0.5, 0.04], [0, 0.72, -0.27], cloth, 0, { rx: -0.16 })
+  kit.box([0.4, 0.05, 0.045], [0, 0.93, -0.302], '#f3a45c', 0, { rx: -0.16 })
+  kit.box([0.5, 0.06, 0.03], [0, 0.375, 0.235], dark)
+  for (const k of [-1, 1]) {
+    const x = k * 0.29
+    kit.bar([x, 0, 0.27], [x, 0.41, -0.25], 0.03, metal, 0, true)
+    kit.bar([x, 0, -0.27], [x, 0.41, 0.25], 0.03, metal, 0, true)
+    kit.bar([x, 0.36, -0.22], [x, 0.99, -0.33], 0.03, metal, 0, true)
+    kit.bar([x, 0.36, 0.24], [x, 0.63, 0.24], 0.026, metal, 0, true)
+    kit.box([0.07, 0.035, 0.52], [x, 0.645, -0.01], '#f3a45c')
+    kit.bar([k * 0.27, 0.03, 0.26 * k], [-k * 0.27, 0.38, 0.26 * k], 0.022, metal, 0, true)
+  }
+})
+/** A camping lantern with a red cap and a wire handle. */
+const lanternShape = () => once('lantern', (kit) => {
+  const [red, dark] = ['#c8442e', '#2f3a46']
+  kit.put('cyl', [0.27, 0.07, 0.27], [0, 0.035, 0], dark)
+  kit.put('cyl', [0.24, 0.05, 0.24], [0, 0.09, 0], red)
+  kit.put('cyl', [0.19, 0.2, 0.19], [0, 0.21, 0], '#ffdf9a', 1)
+  kit.put('cyl', [0.25, 0.05, 0.25], [0, 0.33, 0], red)
+  kit.put('cone', [0.22, 0.1, 0.22], [0, 0.4, 0], red)
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + 0.4; kit.bar([Math.cos(a) * 0.105, 0.09, Math.sin(a) * 0.105], [Math.cos(a) * 0.105, 0.33, Math.sin(a) * 0.105], 0.016, dark) }
+  for (const k of [-1, 1]) { kit.bar([k * 0.12, 0.33, 0], [k * 0.09, 0.5, 0], 0.014, '#9aa6b2'); kit.bar([k * 0.09, 0.5, 0], [0, 0.56, 0], 0.014, '#9aa6b2') }
+})
+const GEAR_MAX = 60
+const many = (g: THREE.BufferGeometry, m: THREE.Material, order = 0) => { const x = new THREE.InstancedMesh(g, m, GEAR_MAX); x.frustumCulled = false; x.count = 0; x.renderOrder = order; return x }
+/** The chairs and lanterns near you, one draw each, and the light on the ground round every lantern, also the ones that are carried. */
+function Stood() {
+  const gear = useStore((s) => s.gear)
+  const all = useMemo(() => {
+    const chairs = many(chairShape(), bakedMat)
+    chairs.castShadow = true
+    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), pools: many(poolShape, lampPool, 1) }
+  }, [])
+  useEffect(() => () => Object.values(all).forEach((m) => m.dispose()), [all])
+  const seen = useRef('')
+  const o = useMemo(() => new THREE.Object3D(), [])
+  useLook((eye) => {
+    const near = eye.z < TLANG.z0 - 20 ? [] : gear.filter((g) => Math.hypot(g.x - eye.x, g.z - eye.z) < 60)
+    const key = near.map((g) => g.id).join()
+    if (key === seen.current) return
+    seen.current = key
+    for (const kind of ['campChair', 'lantern'] satisfies GearKind[]) {
+      const mesh = all[kind]
+      const list = near.filter((g) => g.kind === kind).slice(0, GEAR_MAX)
+      list.forEach((g, n) => {
+        o.position.set(g.x, hill(g.x, g.z) - 0.02, g.z)
+        o.rotation.set(0, g.ry, 0)
+        o.scale.setScalar(1)
+        o.updateMatrix()
+        mesh.setMatrixAt(n, o.matrix)
+      })
+      mesh.count = list.length
+      mesh.instanceMatrix.needsUpdate = true
+      show(mesh, list.length > 0)
+    }
+  })
+  useFrame(({ camera }) => {
+    let n = 0
+    const pool = (x: number, y: number, z: number) => {
+      if (n >= GEAR_MAX || Math.hypot(x - camera.position.x, z - camera.position.z) > 60) return
+      o.position.set(x, y + 0.1, z)
+      o.rotation.set(0, 0, 0)
+      o.scale.set(3.4, 1, 3.4)
+      o.updateMatrix()
+      all.pools.setMatrixAt(n++, o.matrix)
+    }
+    if (sky.dark > 0.05 && camera.position.z > TLANG.z0 - 20) {
+      for (const g of gear) if (g.kind === 'lantern') pool(g.x, hill(g.x, g.z), g.z)
+      const { players, hold } = get()
+      if (hold === 'lantern') pool(me.pos.x, hill(me.pos.x, me.pos.z), me.pos.z)
+      for (const e of ents.values()) if (players[e.id]?.hold === 'lantern' && e.pos.z > TLANG.z0) pool(e.pos.x, hill(e.pos.x, e.pos.z), e.pos.z)
+    }
+    all.pools.visible = n > 0
+    all.pools.count = n
+    if (n) all.pools.instanceMatrix.needsUpdate = true
+  })
+  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}</>
 }
 
 /** The twigs and branches near you, all in one draw. */
@@ -332,6 +447,7 @@ export function Camps() {
   useFrame(({ clock }) => {
     time.value = clock.elapsedTime % 3600
     poolMat.opacity = 0.26 * sky.dark
+    lampPool.opacity = 0.2 * sky.dark
   })
-  return <><Twigs />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
+  return <><Twigs /><Stood />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
 }

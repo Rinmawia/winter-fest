@@ -43,6 +43,8 @@ export const ITEMS = {
   tent4: { name: '4 sleeper tent', use: 'Set up', hint: 'A big tent with upright walls, for the whole gang.' },
   fireStarter: { name: 'Bonfire starter', use: 'Light', hint: 'Lights one bonfire in front of your tent.' },
   rawChicken: { name: 'Raw whole chicken', use: 'Roast', hint: 'Roast it over a bonfire on the hill, then eat it hot.' },
+  campChair: { name: 'Camping chair', use: 'Set down', hint: 'Put it by the fire or at the sunset, and sit down. Friends can sit on it too.' },
+  lantern: { name: 'Camping lantern', use: 'Set down', hint: 'Carry it to light your way up the hill, or stand it on the ground.' },
   sticks: { name: 'Firewood', use: 'Add', hint: 'Twigs and branches from the hill. They keep a bonfire burning.' },
   // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
   chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
@@ -213,6 +215,8 @@ export const STOCK = {
   tent4: { price: 400, fuse: 0, burn: 0, odds: 0 },
   fireStarter: { price: 20, fuse: 0, burn: 0, odds: 0 },
   rawChicken: { price: 30, fuse: 0, burn: 0, odds: 0 },
+  campChair: { price: 60, fuse: 0, burn: 0, odds: 0 },
+  lantern: { price: 80, fuse: 0, burn: 0, odds: 0 },
   // Only picked up, never sold
   sticks: { price: 0, fuse: 0, burn: 0, odds: 0 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -244,7 +248,7 @@ export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
-export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken'] as const satisfies readonly StockItem[]
+export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern'] as const satisfies readonly StockItem[]
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']

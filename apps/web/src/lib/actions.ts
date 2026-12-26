@@ -110,7 +110,7 @@ export function equip(item: ItemId | null) {
   }
   if (next && isCampItem(next)) {
     const press = matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'
-    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : `${press} beside a burning bonfire to add wood.`)
+    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : next === 'campChair' ? `${press} to set it down on the hill, then sit on it.` : next === 'lantern' ? `It lights your way. ${press} to stand it on the ground up on the hill.` : `${press} beside a burning bonfire to add wood.`)
   }
   blip('tap')
 }

@@ -1,14 +1,18 @@
-import { Anim, CAMP, type Camp, PLAYER_R, TENTS, TLANG, bedOf, burning, campSpot, fireOf, hill, inTent, roastOf, roasted, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campSpot, fireOf, gearFits, hill, inTent, roastOf, roasted, isGear, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
-import { seat, take } from './fun.ts'
+import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { cam, ents, me, serverNow } from './runtime.ts'
 import { get, set, toast } from './store.ts'
 
 /** Camping on Sakawrhmuituai Tlang: what the player does there. The rules are in shared/camp.ts, and the server keeps the camps. */
 export const myTag = () => get().players[get().myId]?.tag ?? ''
-export const isMine = (c: Camp) => c.by === myTag()
+export const isMine = (c: Camp | Gear) => c.by === myTag()
+/** Whether you may lie down in this tent: it is yours, or its owner said yes. */
+export const mayEnter = (c: Camp) => isMine(c) || c.guests.some((g) => g.tag === myTag())
+/** Lying in this tent right now. */
+export const inside = (c: Camp) => seat.on?.kind === 'bed' && far(c) < 3
 export const myCamp = () => get().camps.find(isMine)
 const far = (p: { x: number; z: number }) => Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
 /** The nearest camp whose fire is within reach. */
@@ -25,6 +29,11 @@ export function campGone(id: number) {
   const { modal, camps } = get()
   set({ camps: camps.filter((c) => c.id !== id), ...((modal?.k === 'tent' || modal?.k === 'bonfire') && modal.id === id && { modal: null }) })
 }
+export const gotGear = (gear: Gear) => {
+  set({ gear: [...get().gear.filter((g) => g.id !== gear.id), gear] })
+  if (isMine(gear)) blip('tap')
+}
+export const gearGone = (ids: number[]) => set({ gear: get().gear.filter((g) => !ids.includes(g.id)) })
 export const gotTwig = (i: number, up: boolean) => set({ bare: up ? get().bare.filter((k) => k !== i) : [...get().bare, i] })
 
 type CampItem = typeof isCampItem extends (x: unknown) => x is infer I ? I : never
@@ -35,6 +44,7 @@ export function useCampItem(item: CampItem) {
   if (now - last < 700) return
   last = now
   const size = sleepersOf(item)
+  if (item === 'lantern' && me.pos.z < TLANG.z0) return toast('Carry it around as you like. You can stand it on the ground up on Sakawrhmuituai Tlang.')
   if (me.pos.z < TLANG.z0) return toast(size ? 'Camping is up on Sakawrhmuituai Tlang. The gate is in the park, by the zip line.' : 'That is for camping up on Sakawrhmuituai Tlang.')
   if (size) {
     if (myCamp()) return toast('Your tent is already up. Pack it up first to move it.')
@@ -43,6 +53,7 @@ export function useCampItem(item: CampItem) {
     set({ hold: null })
     return send({ t: 'pitch', ...at })
   }
+  if (isGear(item)) return setDown(item)
   if (item === 'fireStarter') return light()
   const c = fireBy()
   if (!c || !burning(c, serverNow())) return toast(item === 'rawChicken' ? 'Stand beside a burning bonfire to roast it.' : 'Stand beside a burning bonfire to add wood, or stack it at your tent.')
@@ -60,9 +71,67 @@ export function light() {
   send({ t: 'camp', id: c.id, do: 'light' })
 }
 
-/** The mats in a tent where nobody lies. The first one is kept for whose tent it is. */
+/** Puts a chair or a lantern on the ground before you, a chair facing the way you look. */
+function setDown(kind: GearKind) {
+  const { camps, gear } = get()
+  for (const far of [1, 1.4, 0.7, 1.9])
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7]) {
+      const [x, z] = [me.pos.x + Math.sin(me.ry + turn) * far, me.pos.z + Math.cos(me.ry + turn) * far]
+      if (gearFits(kind, x, z, camps, gear)) return send({ t: 'gear', kind, x, z, ry: me.ry })
+    }
+  toast('No room for it here. Step off the trail, onto the grass.')
+}
+/** Who sits on a camping chair. */
+export function sitterOn(g: Gear): string | undefined {
+  for (const e of ents.values()) if (e.anim === Anim.sit && Math.hypot(e.pos.x - g.x, e.pos.z - g.z) < 0.4) return e.id
+}
+export function sitChair(g: Gear) {
+  if (held()) return toast('Let go of each other first. A camping chair is for one.')
+  if (sitterOn(g)) return toast('Someone is sitting there')
+  let clash = 0
+  take({
+    kind: 'bench', walkOff: true, exit: { x: g.x + Math.sin(g.ry) * 0.75, z: g.z + Math.cos(g.ry) * 0.75 },
+    at: () => {
+      // Folded up under you
+      if (!get().gear.some((x) => x.id === g.id)) return null
+      // Two who sat down at the same moment: one of them gets up
+      const other = sitterOn(g)
+      if (!other || other > get().myId) clash = 0
+      else if (!clash) clash = performance.now()
+      else if (performance.now() - clash > 700) { toast('Someone else is sitting there'); return null }
+      return { x: g.x, y: hill(g.x, g.z) + 0.42, z: g.z, ry: g.ry, anim: Anim.sit }
+    },
+  })
+}
+
+/** The tent you asked to come into, and when. */
+let asked = { id: 0, at: -1e9 }
+export function askIn(c: Camp) {
+  if (c.shut) return toast(`${c.name}'s tent is closed.`)
+  if (asked.id === c.id && performance.now() - asked.at < 15_000) return toast(`Waiting for ${c.name} to answer.`)
+  asked = { id: c.id, at: performance.now() }
+  send({ t: 'tentAsk', id: c.id })
+}
+/** The owner's answer, or a no to somebody who lies there although they may not. */
+export function gotIn(id: number, ok: boolean) {
+  const c = get().camps.find((x) => x.id === id)
+  if (!c) return
+  asked = { id: 0, at: -1e9 }
+  if (ok) {
+    blip('good')
+    // This can be here before the camp with your name among its guests
+    const yes = mayEnter(c) ? c : { ...c, guests: [...c.guests, { tag: myTag(), name: get().players[get().myId]?.name ?? '' }] }
+    if (yes !== c) gotCamp(yes)
+    if (far(c) < 6 && !seat.on && !held() && freeBeds(yes).length) sleepIn(yes)
+    return toast(`${c.name} lets you in. You can lie down there whenever you like.`)
+  }
+  if (inside(c)) leaveSeat(true)
+  toast(`${c.name} would rather not have company in the tent right now.`)
+}
+
+/** The mats in a tent where nobody lies. In a bigger tent the first one is kept for whose tent it is. */
 export function freeBeds(c: Camp): number[] {
-  return TENTS[c.size].beds.flatMap((_, i) => ((i > 0 || isMine(c)) && !sleeperIn(c, i) ? [i] : []))
+  return TENTS[c.size].beds.flatMap((_, i) => ((i > 0 || c.size === 1 || isMine(c)) && !sleeperIn(c, i) ? [i] : []))
 }
 function sleeperIn(c: Camp, bed: number): string | undefined {
   const b = bedOf(c, bed)
@@ -70,6 +139,7 @@ function sleeperIn(c: Camp, bed: number): string | undefined {
 }
 /** Lies down in a tent until you walk off, or the tent is packed up. */
 export function sleepIn(c: Camp, mat?: number) {
+  if (!mayEnter(c)) return askIn(c)
   if (held()) return toast('Let go of each other first, then lie down side by side.')
   const free = freeBeds(c)
   let bed = mat !== undefined && free.includes(mat) ? mat : free[0]
@@ -102,7 +172,7 @@ export function sleepIn(c: Camp, mat?: number) {
 /** Back at the fest after leaving asleep: on the same mat, or beside the tent when it is taken by now. */
 export function wakeIn({ id, bed }: { id: number; bed: number }) {
   const c = get().camps.find((x) => x.id === id)
-  if (!c || seat.on || held()) return
+  if (!c || seat.on || held() || !mayEnter(c)) return
   const by = inTent(c, 0.95, TENTS[c.size].l + 0.55)
   me.pos.set(by.x, hill(by.x, by.z), by.z)
   sleepIn(c, bed)
@@ -134,7 +204,7 @@ export function roundCamps(p: { x: number; z: number }) {
 
 let at = 0
 /** What has been said already: by camp, for its fire and its chicken as they were then. */
-const told = { low: '', out: '', done: '', burnt: '' }
+const told = { low: '', out: '', done: '', burnt: '', check: '' }
 /** Now and then: tells you when your fire burns low, and when your chicken is done. */
 export function stepCamps() {
   const real = performance.now()
@@ -144,6 +214,7 @@ export function stepCamps() {
   const say = (what: keyof typeof told, key: string, text: string) => { if (told[what] !== key) { told[what] = key; blip('ping'); toast(text) } }
   for (const c of get().camps) {
     const fire = `${c.id}:${c.ends}`
+    if (isMine(c) && now - c.seen > CAMP.checkMs - 3 * 3600_000) say('check', `${c.id}:${c.seen}`, 'Check on your tent soon. Nobody was there for almost a day, and after a day it is packed up.')
     if (isMine(c) && c.ends) {
       const left = c.ends - now
       if (left > 0 && left < 45_000) say('low', fire, 'Your bonfire is burning low. Add some wood.')

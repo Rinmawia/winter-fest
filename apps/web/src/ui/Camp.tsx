@@ -15,10 +15,17 @@ function useTick() {
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const wood = (n: number) => `${n} ${n === 1 ? 'stick' : 'sticks'}`
 const toStore = () => orderIn('camping')
-const act = (c: Camp, what: 'pack' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve') => { send({ t: 'camp', id: c.id, do: what }); blip('tap') }
+const act = (c: Camp, what: 'pack' | 'shut' | 'open' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve') => { send({ t: 'camp', id: c.id, do: what }); blip('tap') }
 const Bar = ({ k, c, label }: { k: number; c: string; label: string }) => <div className="camp-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k * 100)}><i style={{ width: `${Math.max(0, Math.min(1, k)) * 100}%`, background: c }} /></div>
 
-/** At your own tent: the firewood beside it, the bonfire, and packing up. */
+const DAY = 24 * 3600_000
+const checkBy = (c: Camp) => {
+  const at = new Date(c.seen + CAMP.checkMs)
+  const days = Math.floor((at.getTime() - at.getTimezoneOffset() * 60_000) / DAY) - Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / DAY)
+  return `${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${days > 0 ? 'tomorrow' : 'today'}`
+}
+
+/** At your own tent: its door and who may come in, the firewood beside it, the bonfire, and packing up. */
 export function TentMenu({ id }: { id: number }) {
   useTick()
   const c = useStore((s) => s.camps.find((x) => x.id === id))
@@ -30,8 +37,12 @@ export function TentMenu({ id }: { id: number }) {
   return (
     <div className="camp">
       <section>
-        <header><ItemIcon item={TENTS[c.size].item} size={44} /><div><b>{c.size} sleeper tent</b><small>{c.size === 1 ? 'Room for you alone.' : `Room for you and ${c.size === 2 ? 'a friend' : 'three friends'}. They tap the tent to lie down too.`}</small></div></header>
-        <div className="camp-row"><button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button></div>
+        <header><ItemIcon item={TENTS[c.size].item} size={44} /><div><b>{c.size} sleeper tent</b><small>{c.shut ? 'The tent is closed. Nobody can ask to come in.' : c.size === 1 ? 'The tent is open. Room for you alone.' : `The tent is open. Room for you and ${c.size === 2 ? 'a friend, who asks' : 'three friends, who ask'} you first.`}</small></div></header>
+        <div className="camp-row"><button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button><button className="btn" onClick={() => act(c, c.shut ? 'open' : 'shut')}>{c.shut ? 'Open the tent' : 'Close the tent'}</button></div>
+        {c.guests.length > 0 && <>
+          <p className="hint">You let these people in. They may come back until you change your mind{c.shut ? ', also while it is closed' : ''}.</p>
+          <ul className="camp-guests">{c.guests.map((g) => <li key={g.tag}><span>{g.name}</span><button className="btn" aria-label={`Do not let ${g.name} in any more`} onClick={() => { send({ t: 'tentOut', tag: g.tag }); blip('tap') }}>Remove</button></li>)}</ul>
+        </>}
       </section>
       <section>
         <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside your tent</b><small>{wood(c.wood)} of {CAMP.stack}. You carry {sticks} of {CAMP.carry}.</small></div></header>
@@ -46,7 +57,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button>
-      <p className="hint">The tent and up to {CAMP.carry} sticks go back into your bag. When you leave the fest, your camp stays for {CAMP.waitMs / 60_000} minutes, then it packs itself up. Leave while you lie in your tent, and it stays: you wake up right there, up to {CAMP.napMs / 86_400_000} days later.</p>
+      <p className="hint">The tent, your chairs and lanterns and up to {CAMP.carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
     </div>
   )
 }

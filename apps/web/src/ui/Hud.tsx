@@ -494,6 +494,7 @@ export function Asks() {
   const answer = (from: string, ok: boolean) => {
     const kind = get().asks.find((a) => a.from === from)?.kind
     if (kind === 'booth') { if (ok) send({ t: 'podJoin', from }) }
+    else if (kind === 'tent') send({ t: 'tentLet', from, ok })
     else send(kind === 'kiss' ? { t: 'kissAnswer', from, ok } : { t: 'answer', from, ok })
     set({ asks: get().asks.filter((a) => a.from !== from) })
   }
@@ -520,7 +521,7 @@ export function Asks() {
       ))}
       {asks.map((a) => (
         <div key={a.from} className="panel" role="alertdialog" aria-label="Request">
-          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
+          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'tent' ? 'come into your tent' : a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
           <div><button className="btn" onClick={() => answer(a.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(a.from, true)}>Accept</button></div>
         </div>
       ))}

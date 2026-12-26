@@ -29,7 +29,7 @@ export const MOMENT_NAMES: Record<MomentKind, string> = {
 }
 export interface MomentInfo { id: number; ts: number; ms: number; area: keyof typeof AREAS; kind: MomentKind; /** Whom it is about, and who is with them (ids in this moment only). */ who: string; with: string[]; people: number; /** How good it looked to the server. Missing from the first ones. */ score?: number }
 /** What the fest looked like then, as far as it changes by the hour. */
-export type MomentWorld = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'supers' | 'stream' | 'stage' | 'otbPaused' | 'noVehicles' | 'floor' | 'thleng' | 'ruai' | 'war' | 'music' | 'shows' | 'camps' | 'bare'> & { /** Missing while it is not known, and from the first ones. */ weather?: WeatherNow }
+export type MomentWorld = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'supers' | 'stream' | 'stage' | 'otbPaused' | 'noVehicles' | 'floor' | 'thleng' | 'ruai' | 'war' | 'music' | 'shows' | 'camps' | 'bare' | 'gear'> & { /** Missing while it is not known, and from the first ones. */ weather?: WeatherNow }
 export interface MomentData {
   info: MomentInfo
   players: Entry[]

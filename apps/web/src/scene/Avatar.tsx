@@ -816,6 +816,11 @@ function Thing({ item }: { item: ItemId }) {
     case 'tent': case 'tent2': case 'tent4': return <><Cyl s={[0.2, 0.56, 0.2]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c={TENT_ROLL[item]} />{[-0.17, 0.17].map((z) => <Cyl key={z} s={[0.215, 0.04, 0.215]} at={[0, 0.02, z]} rotation-x={Math.PI / 2} c="#2f3a46" />)}<Cyl s={[0.13, 0.575, 0.13]} at={[0, 0.02, 0]} rotation-x={Math.PI / 2} c="#f6d9a8" /></>
     case 'fireStarter': return <><Box s={[0.16, 0.24, 0.09]} at={[0, 0.1, 0]} c="#c83313" /><Box s={[0.165, 0.08, 0.095]} at={[0, 0.13, 0]} c="#ffd166" />{[-0.045, 0, 0.045].map((x) => <group key={x}><Cyl s={[0.014, 0.14, 0.014]} at={[x, 0.27, 0]} c="#e2c08a" /><Ball s={[0.03, 0.04, 0.03]} at={[x, 0.35, 0]} c="#ff7a2a" glow={0.6} /></group>)}</>
     case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
+    case 'campChair': return <><Cyl s={[0.13, 0.62, 0.13]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#2f6f86" />{[-0.05, 0.05].map((x) => <Cyl key={x} s={[0.025, 0.72, 0.025]} at={[x, 0.1, 0]} rotation-x={Math.PI / 2} c="#c9d2da" />)}<Cyl s={[0.14, 0.05, 0.14]} at={[0, 0.04, 0.12]} rotation-x={Math.PI / 2} c="#f3a45c" /></>
+    case 'lantern': return <group position-y={-0.36}>{/* Hangs from the hand by its handle */}
+      <Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.02, 0]} c="#2f3a46" /><Cyl s={[0.15, 0.17, 0.15]} at={[0, 0.13, 0]} c="#ffdf9a" glow={1.4} /><Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.235, 0]} c="#c8442e" /><Cone s={[0.17, 0.07, 0.17]} at={[0, 0.29, 0]} c="#c8442e" />
+      {[-0.085, 0.085].map((x) => <group key={x}><Cyl s={[0.014, 0.2, 0.014]} at={[x, 0.13, 0]} c="#2f3a46" /><Cyl s={[0.012, 0.16, 0.012]} at={[x * 0.55, 0.32, 0]} rotation-z={x * 6.5} c="#9aa6b2" /></group>)}
+    </group>
     case 'sticks': return <>{[[0, 0, 0.1], [0.05, 0.04, -0.12], [-0.05, 0.03, 0.04], [0.01, 0.08, -0.05]].map(([x, y, r], k) => <Cyl key={k} s={[0.05, 0.62, 0.05]} at={[x, y, 0]} rotation={[Math.PI / 2, 0, r]} c={k % 2 ? '#7a5636' : '#5f412a'} />)}<Cyl s={[0.17, 0.04, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#d9b77a" /></>
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
     case 'speaker': return <group scale={0.62} position={[0, -0.16, 0.06]}><SpeakerBody /></group>
