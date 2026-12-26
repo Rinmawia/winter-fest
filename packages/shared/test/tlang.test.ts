@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, CREST, DIP, GLADE, POS_BYTES, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TRAIL, collide, hill, inWorld, onTlang, packPos, toGlade, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
+import { BENCHES, CREST, DIP, GLADE, POS_BYTES, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TRAIL, collide, hill, inWorld, istDay, HOUR, tlangLampsOn, onTlang, packPos, toGlade, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
 
 /** Walks in a straight line in steps like the page's own. */
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -97,4 +97,9 @@ test('halfway up a level camp site opens beside the road, and the drop round it 
   }
   // No steps in the ground, there or where it meets the trail
   for (let x = -104; x < -76; x += 0.5) for (let z = 96; z < 138; z += 0.5) for (const [a, b] of [[0.25, 0], [0, 0.25]]) if (onTlang(x, z, -0.2) && onTlang(x + a, z + b, -0.2) && toGlade(x, z).out < 2) assert.ok(Math.abs(hill(x, z) - hill(x + a, z + b)) < 0.25, `${x} ${z}: ${hill(x, z) - hill(x + a, z + b)}`)
+})
+
+test('the lanterns on the hill are out from 9 PM until day', () => {
+  const at = (h: number) => tlangLampsOn(istDay(Date.now()) + h * HOUR)
+  assert.deepEqual([17.5, 20.99, 21, 23.9, 0, 5.5].map(at), [true, true, false, false, false, false])
 })

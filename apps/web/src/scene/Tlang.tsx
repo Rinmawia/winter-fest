@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
+  BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, tlangLampsOn, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -616,8 +616,8 @@ function built(): THREE.BufferGeometry {
     for (const z of [0.24, 0.08, -0.08, -0.24]) kit.bar([-0.52, seatY, z], [0.52, seatY, z], 0.05, z === 0.24 ? WORN : IRON)
     for (const [y, z] of [[1.56, -0.305], [1.8, -0.36]]) kit.bar([-0.5, y, z], [0.5, y, z], 0.045, IRON)
   })
-  // Lanterns along the way
-  for (const p of LANTERNS) { kit.box([0.08, 1.2, 0.08], [p[0], p[1] + 0.6, p[2]], '#4a3a2c'); kit.box([0.2, 0.26, 0.2], [p[0], p[1] + 1.3, p[2]], '#ffdf9e', 0.55); kit.put('cone', [0.36, 0.16, 0.36], [p[0], p[1] + 1.5, p[2]], '#3a2e24') }
+  // Lanterns along the way, their glass is in Lamps
+  for (const p of LANTERNS) { kit.box([0.08, 1.2, 0.08], [p[0], p[1] + 0.6, p[2]], '#4a3a2c'); kit.put('cone', [0.36, 0.16, 0.36], [p[0], p[1] + 1.5, p[2]], '#3a2e24') }
   return kit.done()
 }
 /** The signs on the pole, from the top down, with their paint. `side` is where each points, and the one on top is bent round the pole. */
@@ -757,15 +757,26 @@ function SunsetBirds() {
   return <>{flocks.map((f, i) => <primitive key={i} object={f} />)}</>
 }
 
-/** The lanterns' light, once it is dark enough to need it. */
-function Glow() {
-  const pts = useMemo(() => {
+/** The lanterns' glass, and their light once it is dark enough to need it. Both go out at 9 PM. */
+function Lamps() {
+  const { glass, pts } = useMemo(() => {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(LANTERNS.flatMap(([x, y, z]) => [x, y + 1.3, z]), 3))
-    return new THREE.Points(g, new THREE.PointsMaterial({ map: glowDot, color: '#ffc36a', size: 3.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+    const panes = LANTERNS.map(([x, y, z]) => new THREE.BoxGeometry(0.2, 0.26, 0.2).translate(x, y + 1.3, z))
+    return {
+      glass: new THREE.Mesh(mergeGeometries(panes), new THREE.MeshLambertMaterial({ color: '#ffdf9e', emissive: '#ffdf9e' })),
+      pts: new THREE.Points(g, new THREE.PointsMaterial({ map: glowDot, color: '#ffc36a', size: 3.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })),
+    }
   }, [])
-  useFrame(() => { pts.material.opacity = sky.dark * 0.7; pts.visible = sky.dark > 0.02 })
-  return <primitive object={pts} />
+  const lit = useRef(-1)
+  useFrame((_, dt) => {
+    const to = tlangLampsOn(skyNow()) ? 1 : 0
+    lit.current = lit.current < 0 ? to : THREE.MathUtils.damp(lit.current, to, 1.5, dt)
+    glass.material.emissiveIntensity = 0.55 * lit.current
+    pts.material.opacity = sky.dark * 0.7 * lit.current
+    pts.visible = pts.material.opacity > 0.01
+  })
+  return <><primitive object={glass} /><primitive object={pts} /></>
 }
 
 export function Tlang() {
@@ -849,7 +860,7 @@ export function Tlang() {
         <mesh geometry={kit} material={bakedMat} onBeforeRender={showStretch} />
         <Bars />
         <SunsetBirds />
-        <Glow />
+        <Lamps />
         <Boards />
         {[-1, 1].map((k) => <Sign key={k} text="Sakawrhmuituai Tlang" sub="Mini Biodiversity Park, Sihphir" w={g.half * 2} h={1.36} bg="#f3f4ee" fg="#1d5c46" ink="#2f6f8a" at={[g.x, gy + 4.42, g.z + k * 0.08]} ry={k > 0 ? 0 : Math.PI} />)}
         <Sign text="Open day and night" sub="Camping welcome. Tents are in the Store" w={1.5} h={0.9} bg="#1d5c46" fg="#ffffff" at={[g.x + 3.9, gy + 1.62, 80.36]} ry={Math.PI} />

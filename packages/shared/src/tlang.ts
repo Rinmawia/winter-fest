@@ -11,7 +11,7 @@
  */
 import { GROUND_MAP } from './tlangMap.ts'
 import type { SeatSpot } from './park.ts'
-import { dice } from './sky.ts'
+import { dice, istHour } from './sky.ts'
 import type { Box, Disc, Rect } from './world.ts'
 
 /** Everything of the hill that can be walked on lies in here. */
@@ -283,6 +283,9 @@ export const TLANG_GROVE = (() => {
 export const GLADE_TREES = [[-96.5, 119.5, 6.2], [-88.6, 112.2, 5.6], [-97.6, 108.6, 6.6], [-90.2, 101.8, 5.2], [-91.6, 124.6, 5.8]].map(([x, z, h]) => ({ x, z, h }))
 /** Lanterns there, one where it leaves the trail. */
 export const GLADE_LANTERNS: [x: number, z: number][] = [[-86.4, 129.2], [-86.4, 119.2], [-98.6, 113.8], [-94.6, 100.4]]
+/** The hill's own lanterns go out at 9 PM India time and stay dark until it is day, for the stars. They come on again at the next dusk. */
+export const TLANG_LAMPS_OUT = 21
+export const tlangLampsOn = (now: number) => istHour(now) >= 12 && istHour(now) < TLANG_LAMPS_OUT
 /** The board that says so, facing whoever comes up the trail. */
 export const GLADE_SIGN = { x: -80.6, z: 126.8, ry: 0.9 }
 /** Heights count from the ground, see world.ts. */
