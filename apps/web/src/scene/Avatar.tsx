@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
 import { floorPose } from './floorDance.ts'
 import { otbPose } from './otbDance.ts'
+import { starNow } from '../lib/stars.ts'
 import { useStore } from '../lib/store.ts'
 import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
@@ -55,6 +56,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
   const wheels = useRef<THREE.Group>(null)
   const peace = useRef<THREE.Group>(null!)
   const fheart = useRef<THREE.Group>(null!)
+  /** The pointing finger of either hand. */
+  const finger = useRef<(THREE.Mesh | null)[]>([])
   const bar = useRef<THREE.Group>(null!)
   const strap = useRef<THREE.Group>(null)
   const skates = useRef<(THREE.Group | null)[]>([])
@@ -177,7 +180,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const chin = dip < 0 ? Math.min(0.5, -dip * 3.2) : kissBend(dip, sizeOf(look.tall)) * 0.95
       p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16 - chin, turn * 0.22, 0.2, 0, dip > 0 ? 0.02 : 0.12]
     }
-    else if (a === Anim.lie) {
+    else if (a === Anim.lie || a === Anim.point) {
       const b = s(t * 1.3)
       // Hand in hand: flat, with the arms along the body. Alone: both hands under the head and the ankles crossed, watching the sky
       p = pose.link === 'handL' || pose.link === 'handR' ? [0.02, 0.02, 0.2, -0.2, 0, 0, b * 0.006, 0, b * 0.02, 0, 0, 0.05, 0]
@@ -215,8 +218,17 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const b = s(t * 3.4)
       p = [-0.6 + b * 0.35, -0.6 - b * 0.35, 1.05 + s(t * 2.1) * 0.15, -1.05 + s(t * 2.1) * 0.15, b * 0.42, -b * 0.42, 0, s(t * 0.9) * 0.4, 0.12, s(t * 1.7) * 0.3, s(t * 1.3) * 0.14, 0.09, s(t * 1.1) * 0.14]
     }
-    else if (a === Anim.sleep) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
+    else if (a === Anim.sleep || a === Anim.doze) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
     else if (a >= Anim.cheraw && a <= Anim.dab) p = floorPose(a, t, p)
+    // Scooting along: heels and hands push in turn
+    if (pose.scoot && (a === Anim.sit || a === Anim.lie || a === Anim.point)) {
+      const w = s(t * 8) * pose.scoot
+      const far = a === Anim.sit ? 0.16 : 0.22
+      p[4] += w * far; p[5] -= w * far
+      p[6] += Math.abs(w) * 0.03
+      p[7] += w * 0.08
+      if (a === Anim.sit) { p[0] += (0.75 + w * 0.3) * pose.scoot; p[1] += (0.75 - w * 0.3) * pose.scoot }
+    }
     // Long robes take short steps, or the legs would swing out through the cloth
     if ((look.legend === 'khuavang' || look.legend === 'lalruanga' || look.legend === 'lal') && (a === Anim.walk || a === Anim.run || a === Anim.lifted)) { p[4] *= 0.45; p[5] *= 0.45 }
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
@@ -266,7 +278,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
         p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
       } else if (ph === PhoneBit.shoot) { p[0] = p[1] = -1.62; p[2] = -0.42; p[3] = 0.42; p[8] = 0 }
-      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free || a === Anim.lie) { p[0] = -1.05; p[2] = -0.42 } }
+      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free || a === Anim.lie || a === Anim.point) { p[0] = -1.05; p[2] = -0.42 } }
       else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
       else if (light && free) { p[1] = -1.35; p[3] = -0.05 }
     } else if (pose.hold && !riding && !busy && (free || DANCE_SET.has(a))) {
@@ -332,6 +344,20 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       } else if (left) { p[0] = -0.18; p[2] = 0.42 }
       else { p[1] = -0.18; p[3] = -0.42 }
     }
+    // Pointing at a star, with a hand that is free
+    const points = a !== Anim.point ? null : pose.link !== 'handR' && !inHand ? 'R' : pose.link !== 'handL' ? 'L' : null
+    if (points) {
+      const arm = points === 'L' ? armL.current : armR.current
+      const [x, y, z] = starNow()
+      arm.parent!.updateWorldMatrix(true, false)
+      arm.getWorldPosition(grip)
+      grip.set(grip.x + x * 50, grip.y + y * 50, grip.z + z * 50)
+      arm.parent!.worldToLocal(grip).sub(arm.position).normalize()
+      p[points === 'L' ? 0 : 1] = Math.atan2(-grip.z, -grip.y)
+      p[points === 'L' ? 2 : 3] = Math.asin(Math.max(-1, Math.min(1, grip.x)))
+      p[9] = Math.max(-0.35, Math.min(0.35, grip.x * 0.6)); p[10] = 0
+    }
+    finger.current.forEach((f, i) => { if (f) f.visible = points === (i ? 'R' : 'L') })
     const since = performance.now() - pose.kick
     // A melee swing: wind up over the right shoulder, chop down and across the body, then recover
     const melee = isMelee(pose.hold) && since < SWING_MS
@@ -451,7 +477,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       ;(sp.material as THREE.SpriteMaterial).opacity = 0.5 * (1 - age / 1.7) * Math.min(1, age * 6)
     })
     // A blink every few seconds
-    face.current.geometry = (a === Anim.kiss || kissTo || a === Anim.sleep || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    face.current.geometry = (a === Anim.kiss || kissTo || a === Anim.doze || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     if (horn.current) horn.current.visible = a === Anim.horn
     if (dish.current) {
@@ -459,7 +485,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const k = sizeOf(look.tall)
       dish.current.position.set(0, (RUAI_TABLE.h - SEAT_H) / k, (RUAI_TABLE.bench - RUAI_TABLE.w / 2 + 0.24) / k)
     }
-    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && a !== Anim.lie && pose.hold !== 'guitar'
+    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && a !== Anim.lie && a !== Anim.point && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
@@ -498,6 +524,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
           <group ref={mag} visible={false} position={[0, JOINT.hand - 0.06, 0.04]} scale={[1.1, 0.95, 1.1]}>
             <Bake k="mag"><Box s={[0.07, 0.16, 0.1]} at={[0, 0, 0]} c="#2a303b" /><Box s={[0.074, 0.03, 0.104]} at={[0, 0.07, 0]} c="#5fe9ff" glow={0.6} /></Bake>
           </group>
+          <mesh ref={(m) => { finger.current[0] = m }} visible={false} geometry={INDEX} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0, JOINT.hand - 0.075, 0.01]} />
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
             {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
           </group>
@@ -512,6 +539,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
           </group>
         )}
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
+          <mesh ref={(m) => { finger.current[1] = m }} visible={false} geometry={INDEX} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0, JOINT.hand - 0.075, 0.01]} />
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
             {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} /></group>}
             {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
@@ -582,6 +610,7 @@ function Skate() {
 /** The fingers of a V are the color of the glove. */
 const GLOVED = new Set(['mittens', 'gloves', 'opera'])
 const FINGER = new THREE.CapsuleGeometry(0.0115, 0.05, 3, 8)
+const INDEX = new THREE.CapsuleGeometry(0.014, 0.075, 3, 8)
 const skins = new Map<string, THREE.Material>()
 const skinMat = (c: string) => skins.get(c) ?? skins.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c)!
 
@@ -845,6 +874,13 @@ function Thing({ item }: { item: ItemId }) {
     case 'mug': return <Food kind="cup" c="#1f565b" d="#2f7f86" />
     case 'paperCup': return <Food kind="paper" c="#cfc8b8" d="#f4efe4" />
     case 'campChair': return <><Cyl s={[0.13, 0.62, 0.13]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#2f6f86" />{[-0.05, 0.05].map((x) => <Cyl key={x} s={[0.025, 0.72, 0.025]} at={[x, 0.1, 0]} rotation-x={Math.PI / 2} c="#c9d2da" />)}<Cyl s={[0.14, 0.05, 0.14]} at={[0, 0.04, 0.12]} rotation-x={Math.PI / 2} c="#f3a45c" /></>
+    case 'sleepingBag': return <><Cyl s={[0.24, 0.42, 0.24]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#3f6d9a" /><Cyl s={[0.17, 0.43, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#f3a45c" />{[-0.12, 0.12].map((z) => <Cyl key={z} s={[0.25, 0.03, 0.25]} at={[0, 0.04, z]} rotation-x={Math.PI / 2} c="#22354a" />)}</>
+    case 'fairyLights': return <><Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.03, 0]} c="#2f5a3a" />{[0, 1, 2, 3, 4, 5].map((k) => <Ball key={k} s={[0.05, 0.05, 0.05]} at={[Math.cos(k * 1.05) * 0.11, 0.04 + (k % 2) * 0.05, Math.sin(k * 1.05) * 0.11]} c={k % 2 ? '#ffdf9a' : '#ffb84d'} glow={1.2} />)}</>
+    case 'bunting': return <>{['#e5533b', '#f4d37c', '#2fb58a', '#5b8def'].map((c, k) => <Cone key={c} s={[0.12, 0.17, 0.02]} at={[0, 0.02, -0.18 + k * 0.12]} rotation={[Math.PI, Math.PI / 2, 0]} c={c} />)}<Cyl s={[0.015, 0.52, 0.015]} at={[0, 0.11, 0]} rotation-x={Math.PI / 2} c="#f2ead8" /></>
+    case 'tentStar': return <>{[0, 1, 2, 3, 4].map((k) => <Cone key={k} s={[0.12, 0.2, 0.07]} at={[Math.sin(k * 1.2566) * 0.1, 0.12 + Math.cos(k * 1.2566) * 0.1, 0]} rotation-z={-k * 1.2566} c="#ffd166" glow={0.9} />)}<Ball s={[0.15, 0.15, 0.09]} at={[0, 0.12, 0]} c="#ffe9a8" glow={1} /></>
+    case 'puanThrow': return <><Box s={[0.26, 0.1, 0.34]} at={[0, 0.04, 0]} c="#a8202e" />{[-0.1, 0, 0.1].map((z) => <Box key={z} s={[0.265, 0.105, 0.03]} at={[0, 0.04, z]} c={z ? '#1d1a20' : '#f4efe0'} />)}</>
+    case 'doorRug': return <><Cyl s={[0.15, 0.5, 0.15]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#b5533c" />{[-0.18, 0, 0.18].map((z) => <Cyl key={z} s={[0.155, 0.05, 0.155]} at={[0, 0.04, z]} rotation-x={Math.PI / 2} c="#f4d37c" />)}</>
+    case 'flowerPots': return <><Cyl s={[0.17, 0.14, 0.17]} at={[0, 0.05, 0]} c="#c8693a" /><Cyl s={[0.19, 0.03, 0.19]} at={[0, 0.12, 0]} c="#b35a2f" />{[[0, 0.27, 0, '#ff6b9d'], [0.06, 0.22, 0.04, '#ffd166'], [-0.06, 0.23, -0.03, '#f2f5f7']].map(([x, y, z, c]) => <group key={c}><Cyl s={[0.014, 0.12, 0.014]} at={[x as number, (y as number) - 0.05, z as number]} c="#3f8a2e" /><Ball s={[0.08, 0.06, 0.08]} at={[x as number, y as number, z as number]} c={c as string} /></group>)}</>
     case 'lantern': return <group position-y={-0.36}>{/* Hangs from the hand by its handle */}
       <Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.02, 0]} c="#2f3a46" /><Cyl s={[0.15, 0.17, 0.15]} at={[0, 0.13, 0]} c="#ffdf9a" glow={1.4} /><Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.235, 0]} c="#c8442e" /><Cone s={[0.17, 0.07, 0.17]} at={[0, 0.29, 0]} c="#c8442e" />
       {[-0.085, 0.085].map((x) => <group key={x}><Cyl s={[0.014, 0.2, 0.014]} at={[x, 0.13, 0]} c="#2f3a46" /><Cyl s={[0.012, 0.16, 0.012]} at={[x * 0.55, 0.32, 0]} rotation-z={x * 6.5} c="#9aa6b2" /></group>)}

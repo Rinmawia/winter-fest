@@ -167,7 +167,7 @@ function Panel({ s, mine }: { s: Speaker; mine: boolean }) {
   return (
     <>
       <Video s={s} />
-      <div className="spk-now"><b>{s.song?.title ?? 'Nothing is playing'}</b><small>{s.song ? `Added by ${s.song.name}${s.held !== undefined ? ', paused' : ''}` : room ? `Add a ${say.one} and it starts right away.` : `${s.name} has not picked a ${say.one} yet.`}</small></div>
+      <div className="spk-now"><b>{s.song?.title ?? 'Nothing is playing'}</b><small>{s.song ? `Added by ${s.song.name}${s.held !== undefined ? ', paused' : ''}` : film ? `${film.song!.title} is on the projector.` : room ? `Add a ${say.one} and it starts right away.` : `${s.name} has not picked a ${say.one} yet.`}</small></div>
       {s.song && <Progress s={s} seek={mine && kind === 'projector'} />}
       {film && <p className="hint">It is playing the sound of {mine ? 'your' : `${s.name}'s`} projector now. Songs go on after that.</p>}
       {kind === 'projector' && <Sound p={s} mine={mine} />}

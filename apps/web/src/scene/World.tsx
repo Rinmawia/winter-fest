@@ -32,6 +32,7 @@ import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { Airplane, Birds, Dome, Rain, ShootingStars, SkyLight, Stars } from './Sky.tsx'
 import { Ranges } from './Ranges.tsx'
+import { Ghosts } from './Ghosts.tsx'
 import { Tlang } from './Tlang.tsx'
 import { Skyline } from './Skyline.tsx'
 import { PromptPin, StallTunes } from './PromptPin.tsx'
@@ -149,7 +150,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Snow />
       <Rain />
       {/* What is there for a player, and not in a film */}
-      {!filming.on && <><JobGuide /><Proximity /><PromptPin /><StallTunes /></>}
+      {!filming.on && <><Ghosts /><JobGuide /><Proximity /><PromptPin /><StallTunes /></>}
       <Cull key={String(gfx.lite)} fog={gfx.fog[1]} always={gfx.lite} />
       {gfx.real && <><RealShadows />{!filming.on && <TooSlow />}</>}
       {!filming.on && <AutoResolution max={gfx.dpr} setDpr={setDpr} />}

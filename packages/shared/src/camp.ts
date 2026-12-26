@@ -53,6 +53,14 @@ export const TENTS: Record<Sleepers, { item: TentItem; w: number; l: number; h: 
 export const SLEEPERS = [1, 2, 4] as const satisfies readonly Sleepers[]
 export const sleepersOf = (item: unknown): Sleepers | undefined => SLEEPERS.find((n) => TENTS[n].item === item)
 
+/** What makes a tent cosy (Rin, 2026-12-27): one of each decoration, and a sleeping bag for every mat. */
+export const TENT_DECO = ['fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const
+export type TentDeco = (typeof TENT_DECO)[number]
+export type TentThing = TentDeco | 'sleepingBag'
+export const isTentThing = (x: unknown): x is TentThing => x === 'sleepingBag' || (TENT_DECO as readonly unknown[]).includes(x)
+/** Whether there is room for one more of these. */
+export const decoFits = (c: Pick<Camp, 'size' | 'deco' | 'bags'>, item: TentThing) => (item === 'sleepingBag' ? c.bags < TENTS[c.size].beds.length : !c.deco.includes(item))
+
 export interface Chicken { /** Whose it is, as in PlayerInfo.tag. */ by: string; /** Time over the flames until `at`, from when it roasts on for as long as the fire burns. */ had: number; at: number }
 /** A kettle at the fire, `had` and `at` as in Chicken. `cups` are left in it, 0 once it is empty. */
 export interface Kettle { by: string; had: number; at: number; cups: number }
@@ -75,6 +83,9 @@ export interface Camp {
   shut: boolean
   /** Who may lie down in it besides its owner, as in PlayerInfo.tag. The owner said yes to each (Rin, 2026-12-26). */
   guests: { tag: string; name: string }[]
+  /** Its decorations, and how many mats have a sleeping bag, from the first one on. */
+  deco: TentDeco[]
+  bags: number
   /** When its owner last checked on it. */
   seen: number
 }

@@ -1,4 +1,4 @@
-import { Anim, CAMP, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -54,6 +54,7 @@ export function useCampItem(item: CampItem) {
     return send({ t: 'pitch', ...at })
   }
   if (isGear(item)) return setDown(item)
+  if (isTentThing(item)) return decorate(item)
   if (item === 'fireStarter') return light()
   const c = fireBy()
   if (item === 'kettle' || item === 'teaLeaves' || item === 'mug' || item === 'paperCup') {
@@ -73,6 +74,17 @@ export function light() {
   if (burning(c, serverNow())) return toast('Your bonfire is burning already.')
   if (get().stock.fireStarter < 1) return toast('You need a bonfire starter. Order one in Taxi & food.')
   send({ t: 'camp', id: c.id, do: 'light' })
+}
+
+/** Something cosy out of your bag into your own tent. */
+export function decorate(item: TentThing) {
+  const c = myCamp()
+  if (!c || far(c) > CAMP.reach + 1) return toast(c ? 'Go to your tent to put it up there.' : 'Set up your tent first. This goes into it.')
+  if (!decoFits(c, item)) return toast(item === 'sleepingBag' ? 'There is a sleeping bag on every mat already.' : 'Your tent has that already.')
+  if (get().stock[item] < 1) return
+  if (get().stock[item] === 1 && get().hold === item) set({ hold: null })
+  send({ t: 'campDeco', id: c.id, item, on: true })
+  blip('good')
 }
 
 /** Puts a kettle of tea on this fire, or fills the one you have there again. */
@@ -193,11 +205,35 @@ export function gotIn(id: number, ok: boolean) {
 export function freeBeds(c: Camp): number[] {
   return TENTS[c.size].beds.flatMap((_, i) => ((i > 0 || c.size === 1 || isMine(c)) && !sleeperIn(c, i) ? [i] : []))
 }
+/** Whether anybody lies on this mat, you or somebody else. */
+export const onMat = (c: Camp, mat: number) => { const b = bedOf(c, mat); return (inBed() && Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 0.4) || !!sleeperIn(c, mat) }
 function sleeperIn(c: Camp, bed: number): string | undefined {
   const b = bedOf(c, bed)
-  for (const e of ents.values()) if (e.anim === Anim.sleep && Math.hypot(e.pos.x - b.x, e.pos.z - b.z) < 0.4) return e.id
+  for (const e of ents.values()) if (IN_TENT.has(e.anim) && Math.hypot(e.pos.x - b.x, e.pos.z - b.z) < 0.4) return e.id
 }
-/** Lies down in a tent until you walk off, or the tent is packed up. */
+/** Lying in a tent: whether you are asleep, and whether you look at it from inside. */
+export const rest = { asleep: false, within: false }
+export const inBed = () => seat.on?.kind === 'bed'
+export function dozeOff(on: boolean) {
+  if (!inBed()) return
+  rest.asleep = on
+  blip('tap')
+}
+/** From inside, the view starts out over the mat and towards the back, where the head lies. */
+export function lookWithin(on: boolean) {
+  const c = get().camps.find(inside)
+  if (!c) return
+  rest.within = on
+  cam.yaw = c.ry
+  cam.pitch = on ? 0.4 : 0.25
+  blip('tap')
+}
+/** Whether anybody in this tent is fast asleep. */
+export function dozing(c: Camp) {
+  for (const e of [me, ...ents.values()]) if (e.anim === Anim.doze && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < TENTS[c.size].r + 0.6) return true
+  return false
+}
+/** Lies down in a tent until you jump, or the tent is packed up. */
 export function sleepIn(c: Camp, mat?: number) {
   if (!mayEnter(c)) return askIn(c)
   if (held()) return toast('Let go of each other first, then lie down side by side.')
@@ -206,6 +242,7 @@ export function sleepIn(c: Camp, mat?: number) {
   if (bed === undefined) return toast('Every place in this tent is taken.')
   let clash = 0
   set({ modal: null, hold: null })
+  rest.asleep = rest.within = false
   // Looking in through the door
   cam.yaw = c.ry
   cam.pitch = 0.25
@@ -224,7 +261,7 @@ export function sleepIn(c: Camp, mat?: number) {
         if (bed === undefined) { toast('Someone else is lying there'); return null }
       }
       const b = bedOf(now, bed)
-      return { x: b.x, y: hill(b.x, b.z) + 0.14, z: b.z, ry: now.ry, anim: Anim.sleep }
+      return { x: b.x, y: hill(b.x, b.z) + 0.14, z: b.z, ry: now.ry, anim: rest.asleep ? Anim.doze : Anim.sleep }
     },
   })
 }

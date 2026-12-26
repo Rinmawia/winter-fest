@@ -1,4 +1,4 @@
-import { Anim, CAMP, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
+import { Anim, CAMP, IN_TENT, decoFits, isTentThing, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -40,7 +40,7 @@ export class Camps {
   start() {
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camps`) {
       const c = JSON.parse(data) as Kept
-      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, shut: c.shut ?? false, kettle: c.kettle ?? null, brewer: c.brewer ?? '', guests: c.guests ?? [], let: c.let ?? [] })
+      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, shut: c.shut ?? false, kettle: c.kettle ?? null, brewer: c.brewer ?? '', guests: c.guests ?? [], let: c.let ?? [], deco: c.deco ?? [], bags: c.bags ?? 0 })
       this.next = Math.max(this.next, c.id)
     }
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camp_gear`) {
@@ -108,6 +108,8 @@ export class Camps {
     this.h.addStock(c.uid, TENTS[c.size].item, 1)
     const more = Math.min(c.wood, this.room(c.uid))
     if (more > 0) this.h.addStock(c.uid, 'sticks', more)
+    for (const d of c.deco) this.h.addStock(c.uid, d, 1)
+    if (c.bags) this.h.addStock(c.uid, 'sleepingBag', c.bags)
     this.unhang(c)
     this.kettleOff(c)
     this.h.all({ t: 'campGone', id: c.id })
@@ -147,7 +149,7 @@ export class Camps {
     const at = { size: m.size, ...to }
     if (!campFits(at, this.list(), this.gear())) return no('No room for a tent there. Try a few steps further.')
     this.h.addStock(me.uid, item, -1)
-    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', kettle: null, brewer: '', asleep: {}, shut: false, guests: [], let: [], seen: 0 }
+    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', kettle: null, brewer: '', asleep: {}, shut: false, guests: [], let: [], deco: [], bags: 0, seen: 0 }
     this.camps.set(me.uid, c)
     this.check(me.uid)
     this.changed(c)
@@ -257,6 +259,27 @@ export class Camps {
         return no(how === 'done' ? 'Golden and smoky! Your roast chicken is in your bag. Eat it, or hand it to a friend.' : how === 'burnt' ? 'Burnt to a crisp. Take the next one off a little sooner.' : 'Still raw. It is back in your bag.')
       }
     }
+  }
+  /** A sleeping bag or a decoration into the owner's tent, or back into their bag. */
+  deco(me: Who, m: Extract<ClientMsg, { t: 'campDeco' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const c = this.find(me, m.id, (x) => [x, fireOf(x)])
+    if (!c || !isTentThing(m.item)) return
+    if (c.uid !== me.uid) return no(`This is ${c.name}'s camp.`)
+    const { item } = m
+    if (m.on === true) {
+      if (!decoFits(c, item)) return no(item === 'sleepingBag' ? 'There is a sleeping bag on every mat already.' : 'Your tent has that already.')
+      if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
+      this.h.addStock(me.uid, item, -1)
+      if (item === 'sleepingBag') c.bags++
+      else c.deco.push(item)
+    } else {
+      if (item === 'sleepingBag' ? !c.bags : !c.deco.includes(item)) return
+      if (item === 'sleepingBag') c.bags--
+      else c.deco = c.deco.filter((d) => d !== item)
+      this.h.addStock(me.uid, item, 1)
+    }
+    this.changed(c)
   }
   /** Tea is for everybody at the fire who has something to drink it from. */
   pour(me: Who, m: Extract<ClientMsg, { t: 'pour' }>) {
@@ -383,7 +406,7 @@ export class Camps {
 
   /** The mat somebody lies on right now. */
   private bedBy(p: Who): { c: Kept; bed: number } | undefined {
-    if (p.p[4] !== Anim.sleep) return
+    if (!IN_TENT.has(p.p[4])) return
     for (const c of this.camps.values()) {
       const bed = TENTS[c.size].beds.findIndex((_, i) => { const b = bedOf(c, i); return Math.hypot(b.x - p.p[0], b.z - p.p[2]) < 0.4 })
       if (bed >= 0) return { c, bed }

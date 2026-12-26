@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { askIn, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, sitChair, sitterOn, sleepIn } from '../lib/camp.ts'
+import { askIn, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, sitChair, sitterOn, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
@@ -11,6 +11,7 @@ import { get, set, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Label } from './Players.tsx'
+import { Zzz } from './Zzz.tsx'
 import { Kit } from './kit.ts'
 import { bakedMat, glowDot } from './prims.tsx'
 
@@ -164,9 +165,103 @@ const tentShape = (tint: number, size: Sleepers, shut: boolean) => once(`tent${t
     kit.box([size === 1 ? 0.7 : 0.78, 0.07, l * 2 - 0.3], [x, 0.07, 0], ['#3f6d9a', '#9a4a3f', '#4d7d4a', '#8a6a3a'][i])
     kit.box([0.5, 0.1, 0.32], [x, 0.13, -l + 0.36], '#f4f2ec')
   })
-  kit.box([0.14, 0.2, 0.14], [0, h - 0.34, 0.35], '#ffdf9a', 1)
-  kit.box([0.17, 0.04, 0.17], [0, h - 0.22, 0.35], '#3a3f47')
+  kit.box([0.14, 0.2, 0.14], [0, h - 0.34, l - 0.12], '#ffdf9a', 1)
+  kit.box([0.17, 0.04, 0.17], [0, h - 0.22, l - 0.12], '#3a3f47')
 })
+/** A sleeping bag on a mat, flat or with somebody in it up to the chest. */
+const BAGS = [['#3f6d9a', '#f3a45c'], ['#a8443c', '#f4d37c'], ['#4d7d4a', '#f4efe0'], ['#6a4f9a', '#7cc0bd']]
+const bagShape = (tint: number, l: number, full: boolean) => once(`bag${tint}:${l}${full}`, (kit) => {
+  const [a, b] = BAGS[tint]
+  const [z0, z1] = [l - 0.16, l - 1.52]
+  const [mid, long] = [(z0 + z1) / 2, z0 - z1]
+  kit.box([0.76, 0.08, l * 2 - 0.34], [0, 0.13, 0], b)
+  const [y, tall] = full ? [0.24, 0.74] : [0.2, 0.2]
+  kit.put('ball', [0.76, tall, long * 1.12], [0, y, mid], a)
+  kit.put('ball', [0.72, tall, 0.62], [0, y, z0 - 0.24], a)
+  // The seams of its quilting, the turned down edge and the zip
+  for (let k = 0; k < 4; k++) kit.put('ball', [0.74 - Math.abs(k - 1.5) * 0.04, tall * 1.01, 0.05], [0, y, z0 - 0.3 - k * 0.25], b)
+  kit.put('ball', [0.7, full ? 0.6 : 0.24, 0.16], [0, y - 0.02, z1 + 0.14], '#f4efe0')
+  kit.box([0.54, 0.1, 0.34], [0, 0.2, -l + 0.36], b)
+})
+const FLAGS = ['#e5533b', '#f4d37c', '#2fb58a', '#5b8def', '#f2f5f7', '#ff8a5c']
+/** Everything that decorates a tent, in one shape. */
+const decoShape = (size: Sleepers, deco: readonly TentDeco[]) => once(`deco${size}:${[...deco].sort().join()}`, (kit) => {
+  const { w, l, h, wall } = TENTS[size]
+  const front = l + 0.24
+  const roof = (x: number) => h - ((h - wall) * Math.abs(x)) / w
+  const has = (d: TentDeco) => deco.includes(d)
+  if (has('fairyLights')) for (const k of [-1, 1]) {
+    // Down both edges of the door, and along the sides
+    for (let i = 0; i <= 7; i++) {
+      const x = (i / 7) * w * 0.98
+      kit.put('dot', [0.075, 0.075, 0.075], [k * x, roof(x) - 0.02 - (i % 2) * 0.05, front], ['#ffdf9a', '#ff9f6b', '#9fdcff'][i % 3], 1)
+      if (i) kit.bar([k * ((i - 1) / 7) * w * 0.98, roof(((i - 1) / 7) * w * 0.98) - 0.02 - ((i - 1) % 2) * 0.05, front], [k * x, roof(x) - 0.02 - (i % 2) * 0.05, front], 0.014, '#2f5a3a')
+    }
+    for (let i = 0; i <= 8; i++) {
+      const x = w * 0.5
+      kit.put('dot', [0.07, 0.07, 0.07], [k * (x + 0.03), roof(x) + 0.03 - (i % 2) * 0.05, -l + (i / 8) * l * 2], ['#ffdf9a', '#ff9f6b', '#9fdcff'][i % 3], 1)
+    }
+  }
+  if (has('bunting')) {
+    // From the ridge out to a peg on either side
+    const [tx, ty] = [w + 0.5, size === 4 ? 0.75 : 0.35]
+    for (const k of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const at = (u: number): V3 => [k * tx * u, h + 0.04 - (h - ty) * u - Math.sin(u * Math.PI) * 0.1, front + 0.1]
+      const [p, q] = [at(i / 6), at((i + 1) / 6)]
+      kit.bar(p, q, 0.018, '#f2ead8')
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...p, ...q, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.2, p[2] + 0.01], 3))
+      g.computeVertexNormals()
+      kit.add(g, new THREE.Matrix4(), FLAGS[(i + (k > 0 ? 0 : 3)) % FLAGS.length])
+    }
+    for (const k of [-1, 1]) kit.bar([k * tx, -0.05, front + 0.1], [k * tx, ty + 0.06, front + 0.1], 0.035, '#8a6a4a')
+  }
+  if (has('tentStar')) {
+    const y = h + 0.42
+    kit.bar([0, h - 0.05, l], [0, y, l], 0.03, '#8a6a4a')
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566; kit.put('cone', [0.19, 0.27, 0.1], [Math.sin(a) * 0.14, y + 0.08 + Math.cos(a) * 0.14, l], '#ffd166', 1, { rz: -a }) }
+    kit.put('ball', [0.22, 0.22, 0.13], [0, y + 0.08, l], '#ffedb8', 1)
+  }
+  if (has('puanThrow')) for (const k of [-1, 1]) {
+    // Red with black and white bands and a fringe, over the ridge
+    const to = w * (size === 4 ? 0.62 : 0.66)
+    const lie = (u: number, z: number, up: number): V3 => [k * to * u + k * up * 0.5, roof(to * u) + up, z]
+    const strip = (z0: number, z1: number, up: number, c: string) => { for (let i = 0; i < 4; i++) {
+      const [p, q, r, s] = [lie(i / 4, z0, up), lie(i / 4, z1, up), lie((i + 1) / 4, z1, up), lie((i + 1) / 4, z0, up)]
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(k > 0 ? [...p, ...q, ...r, ...p, ...r, ...s] : [...p, ...r, ...q, ...p, ...s, ...r], 3))
+      g.computeVertexNormals()
+      kit.add(g, new THREE.Matrix4(), c)
+    } }
+    strip(-0.75, 0.55, 0.035, '#a8202e')
+    for (const z of [-0.72, -0.16, 0.4]) strip(z, z + 0.12, 0.045, '#1d1a20')
+    for (const z of [-0.68, -0.12, 0.44]) strip(z, z + 0.035, 0.052, '#f4efe0')
+    for (let i = 0; i <= 12; i++) { const p = lie(1, -0.73 + i * 0.105, 0.03); kit.bar(p, [p[0] + k * 0.03, p[1] - 0.11, p[2]], 0.016, '#f4efe0') }
+  }
+  if (has('doorRug')) {
+    const z = l + 0.52
+    ;[['#b5533c', 1.1, 0.68], ['#f4d37c', 0.86, 0.5], ['#2f7f86', 0.6, 0.32], ['#f4efe0', 0.3, 0.15]].forEach(([c, x, y], i) => kit.put('cyl', [x as number, 0.03, y as number], [0, 0.035 + i * 0.008, z], c as string))
+  }
+  if (has('flowerPots')) for (const k of [-1, 1]) {
+    const [x, z] = [k * (w * 0.8 + 0.1), l + 0.36]
+    kit.put('cyl', [0.24, 0.2, 0.24], [x, 0.1, z], '#c8693a')
+    kit.put('cyl', [0.28, 0.05, 0.28], [x, 0.21, z], '#b35a2f')
+    kit.put('ball', [0.3, 0.18, 0.3], [x, 0.29, z], '#3f8a2e')
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + k; kit.put('dot', [0.11, 0.09, 0.11], [x + Math.cos(a) * 0.11, 0.36 + (i % 3) * 0.045, z + Math.sin(a) * 0.11], ['#ff6b9d', '#ffd166', '#f2f5f7'][i % 3]) }
+  }
+})
+/** The bags in a tent, each filled out while somebody lies on its mat. */
+function Bags({ c }: { c: Camp }) {
+  const { beds, l } = TENTS[c.size]
+  const refs = useRef<(THREE.Mesh | null)[]>([])
+  const at = useRef(0)
+  useFrame(({ clock }) => {
+    if (Math.abs(clock.elapsedTime - at.current) < 0.3) return
+    at.current = clock.elapsedTime
+    refs.current.forEach((m, i) => { if (m) m.geometry = bagShape(i, l, onMat(c, i)) })
+  })
+  return <>{beds.slice(0, c.bags).map((x, i) => <mesh key={i} ref={(m) => { refs.current[i] = m }} position-x={x} geometry={bagShape(i, l, false)} material={bakedMat} />)}</>
+}
 /** Firewood in rows between two pegs. */
 const pileShape = (n: number) => once(`pile${n}`, (kit) => {
   // The rows get shorter towards the top
@@ -338,8 +433,6 @@ function OneCamp({ c }: { c: Camp }) {
     if (!root.current.visible) return
     const now = serverNow()
     const k = sizeOf(c, now)
-    // Lying in it, you see in through the door even when it is closed for all others
-    canvas.current.geometry = tentShape(c.id % TINTS.length, c.size, c.shut && !inside(c))
     if (fire.current) { fire.current.visible = k > 0; fire.current.scale.set(0.6 + 0.4 * k, 0.45 + 0.65 * k, 0.6 + 0.4 * k) }
     if (stones.current) stones.current.geometry = hearth(k > 0)
     if (pool.current) { pool.current.visible = k > 0 && sky.dark > 0.05; const s = (2.6 + 2 * k) * (1 + 0.03 * Math.sin(time.value * 9)); pool.current.scale.set(s, 1, s) }
@@ -353,7 +446,10 @@ function OneCamp({ c }: { c: Camp }) {
     <group ref={root}>
       <group {...tent}>
         <mesh ref={canvas} geometry={tentShape(c.id % TINTS.length, c.size, c.shut)} material={bakedMat} castShadow receiveShadow />
+        {c.deco.length > 0 && <mesh geometry={decoShape(c.size, c.deco)} material={bakedMat} castShadow />}
+        {c.bags > 0 && <Bags c={c} />}
       </group>
+      <group position={[c.x, hill(c.x, c.z) + TENTS[c.size].h + 0.25, c.z]}><Zzz on={() => dozing(c)} size={1.5} /></group>
       <group ref={name} position={[c.x, hill(c.x, c.z) + TENTS[c.size].h - 0.4, c.z]}><Label text={isMine(c) ? 'Your tent' : `${c.name}'s tent`} y={0.95} /></group>
       {c.wood > 0 && <mesh {...pileAt} geometry={pileShape(c.wood)} material={bakedMat} castShadow />}
       {c.ends > 0 && <group {...hearthAt}>

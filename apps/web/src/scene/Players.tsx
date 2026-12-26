@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
-import { aiming, areKissing, fire, follow, inMatch, letGo } from '../lib/actions.ts'
+import { aiming, areKissing, endKiss, fire, follow, inKiss, inMatch, letGo, pointing } from '../lib/actions.ts'
 import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { keepOut } from '../lib/jobs.ts'
@@ -50,6 +50,17 @@ let superAt = -1e9
 let soar = false
 const SOAR = { v: 26, up: 14, down: 10, fall: 15, top: 29.4, pitch: 0.8 }
 const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
+/** Moving while sitting or lying on the ground: metres a second, and how quickly the body turns (a lying one is long, so it swings slowly). Only a jump puts you back on your feet. */
+const SCOOT: Partial<Record<number, { speed: number; turn: number }>> = { [Anim.sit]: { speed: 1.5, turn: 5 }, [Anim.lie]: { speed: 1.1, turn: 2 } }
+/** Whether something solid is where the head of somebody lying here would be. */
+const headIn = () => solidAt(me.pos.x - Math.sin(me.ry) * 1.5, me.pos.y + 0.5, me.pos.z - Math.cos(me.ry) * 1.5)
+let hintAt = -1e9
+function jumpHint() {
+  const now = performance.now()
+  if (now - hintAt < 20_000) return
+  hintAt = now
+  toast('Jump to stand up.')
+}
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 /** Whether a Phung is on your shoulders, to say so once. */
@@ -111,7 +122,10 @@ function stepMe(dt: number) {
   let mag = Math.min(1, Math.hypot(x, z))
   if (seat.on) {
     const on = seat.on
-    const off = !on.lock && (tapped || (on.walkOff && mag > 0.35 && now - on.since > 400))
+    // Off a bench, a chair or a mat you jump, as you do from the ground
+    const settled = on.kind === 'bench' || on.kind === 'bed'
+    if (settled && mag > 0.35 && now - on.since > 400) jumpHint()
+    const off = !on.lock && (tapped || (on.walkOff && !settled && mag > 0.35 && now - on.since > 400))
     if (on.lock && tapped) lockedHint()
     const at = off && leaveSeat() ? null : on.at(serverNow())
     if (seat.on && !at) leaveSeat(true)
@@ -127,7 +141,9 @@ function stepMe(dt: number) {
     pressAt = 0
   }
   const run = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') || input.sprint
-  let speed = (run ? 8.5 : 5.5) * mag
+  // Sitting or lying you stay down and scoot along. Not on wheels, in the air or in a match
+  const scoot = now < emote.until && !ride.on && !s.fly && !inMatch(s) ? SCOOT[emote.code] : undefined
+  let speed = (scoot ? scoot.speed : run ? 8.5 : 5.5) * mag
   let dir = 0
   if (mag > 0.08) {
     // Screen-relative input to world heading
@@ -136,7 +152,11 @@ function stepMe(dt: number) {
     dir = Math.atan2(x * cos + z * sin, -x * sin + z * cos)
     // A selfie camera looks back at you, so the controls turn round with it
     if (cam.photo && cam.selfie) dir += Math.PI
-    emote.until = 0
+    if (scoot) jumpHint()
+    else {
+      if (emote.code === Anim.kiss && now < emote.until) endKiss()
+      emote.until = 0
+    }
     if (s.following) follow(null)
   } else if (s.following) {
     const t = ents.get(s.following)
@@ -176,6 +196,9 @@ function stepMe(dt: number) {
   const strafe = aim || (cam.photo && cam.selfie)
   if (aim) me.ry += angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-22 * dt))
   me.pose.aim = aim ? -cam.pitch : 0
+  // Following somebody or being called ends it, see above
+  const down = now < emote.until ? scoot : undefined
+  const lying = !!down && emote.code === Anim.lie
   const top = ride.on && s.hold ? RIDES[s.hold] : undefined
   if (top) {
     // Wheels roll: they take a moment to get going, carve round corners and coast to a stop
@@ -192,9 +215,14 @@ function stepMe(dt: number) {
         dir += dk * (0.6 * Math.sin(now / 430) + 0.3 * Math.sin(now / 160))
         speed *= 1 - 0.3 * dk * (0.5 + 0.5 * Math.sin(now / 260))
       }
+      const { x: x0, z: z0 } = me.pos
+      const ry0 = me.ry
+      const wasIn = lying && headIn()
       me.pos.x += Math.sin(dir) * speed * dt
       me.pos.z += Math.cos(dir) * speed * dt
-      if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
+      if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-(down?.turn ?? 14) * dt))
+      // The head does not go through a wall behind you
+      if (lying && !wasIn && headIn()) { me.pos.x = x0; me.pos.z = z0; me.ry = ry0 }
     } else if (dk > 0) {
       const sway = dk * 0.6 * Math.sin(now / 700)
       me.pos.x += Math.cos(me.ry) * sway * dt
@@ -245,6 +273,7 @@ function stepMe(dt: number) {
     grounded = false
     pressAt = 0
     groundAt_ = 0
+    if (inKiss()) endKiss()
     emote.until = 0
     blip('jump')
   }
@@ -287,6 +316,7 @@ function stepMe(dt: number) {
     }
   } else grounded = false
   me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? (run && !top ? Anim.run : Anim.walk) : Anim.idle
+  if (me.anim === Anim.lie && pointing.on) me.anim = Anim.point
   // Leading a dance: standing still is swaying with your partner
   if (me.anim === Anim.idle && s.links.some((l) => l.kind === 'dance' && l.leader === me.id)) me.anim = Anim.duet
 }
@@ -315,7 +345,7 @@ function turnOf(e: Ent) {
   return turned.set(flat * (Math.atan(Math.abs(rise) > 0.8 ? 0 : rise / 1.5) - Math.PI / 2), e.ry, 0)
 }
 /** Off the ground by half a body's depth when lying. */
-const lieUp = (e: Ent) => (e.anim === Anim.sleep ? 0.1 : 0.16)
+const lieUp = (e: Ent) => (IN_TENT.has(e.anim) ? 0.1 : 0.16)
 /** Where two hands meet, from `e`: so far to the left, up and forward along their own body. */
 function meetAt(g: THREE.Vector3, e: Ent, x: number, y: number, z: number) {
   g.set(x, y, z).applyEuler(turnOf(e)).add(e.pos)
@@ -379,6 +409,9 @@ function Simulation() {
       e.pose.link = null
       e.pose.grip = null
       e.pose.kissTo = null
+      // A phone put away in the middle of a kiss sends nothing more, and the kiss still has to end
+      if (e.anim !== Anim.kiss) e.pose.kissAt = undefined
+      else if (now - (e.pose.kissAt ??= now) > KISS_MS) e.anim = Anim.idle
     }
     me.pose.link = null
     me.pose.grip = null
@@ -431,7 +464,8 @@ function Simulation() {
         // Close enough that the two hands meet between them. The follower walks on the leader's left,
         // unless only the follower is taking a selfie: then sides swap, so their right hand is free for it
         // Kissing, they step in close: each turns to the other and leans in
-        const kissing = a.anim === Anim.kiss || b.anim === Anim.kiss
+        // Only the leader counts: if each took it from the other, neither could ever stop
+        const kissing = a.anim === Anim.kiss
         // Different heights: the taller one bows at the waist and the shorter one lifts the chin, so the lips meet.
         // Bowing also brings the face forward, so they stand that much further apart
         const kb0 = sizeOf(tallOf(players[b.id]?.look))
@@ -451,14 +485,16 @@ function Simulation() {
         const kb = sizeOf(tallOf(players[b.id]?.look))
         const share = k / (k + kb)
         a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, gap * swap * share, (a.anim === Anim.sit ? 0.2 : 0.72) * Math.min(k, kb) + 0.08 * Math.abs(k - kb) - (a.flat ? Math.max(0, out) / 2 : 0), 0.1)
-        // The follower copies the leader's moves, except a kiss: either one starting it is enough
-        if (b.anim === Anim.kiss || a.anim === Anim.kiss) a.anim = b.anim = Anim.kiss
-        else if (!posing) b.anim = a.anim
+        // The follower copies the leader's moves. Pointing at the sky is up to each of them
+        const point = b.id === myId ? pointing.on : b.anim === Anim.point
+        if (kissing || !posing) b.anim = a.anim === Anim.lie || a.anim === Anim.point ? (point ? Anim.point : Anim.lie) : a.anim
         b.flat = a.flat
         if (RESTING.has(a.anim) && areKissing(a.id, b.id)) { b.ry = a.ry; kissThere(a, b, k, kb) }
       }
       b.ry = a.ry
     }
+    // Up again, the arm is down again
+    if (me.anim !== Anim.lie && me.anim !== Anim.point) pointing.on = false
     const clock = serverNow()
     dancers.clear()
     for (const e of [me, ...ents.values()]) {
@@ -468,6 +504,12 @@ function Simulation() {
         if (!blocked.includes(e.id) && !gone.includes(e.id)) dancers.set(e.id, { pos: e.pos, since: e.pose.danceAt })
       } else e.pose.danceAt = 0
       e.pose.anim = e.anim
+      // Pushing along while sitting or lying, seen by how far the body went
+      const went = Math.hypot(e.pos.x - (e.pose.lastX ?? e.pos.x), e.pos.z - (e.pose.lastZ ?? e.pos.z)) / Math.max(dt, 0.001)
+      e.pose.lastX = e.pos.x
+      e.pose.lastZ = e.pos.z
+      const push = (e.anim === Anim.sit || e.anim === Anim.lie || e.anim === Anim.point) && went > 0.25 && went < 6 ? 1 : 0
+      e.pose.scoot = (e.pose.scoot ?? 0) + (push - (e.pose.scoot ?? 0)) * (1 - Math.exp(-7 * dt))
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
       e.pose.table = e.pose.hold === RUAI_PLATE && e.anim === Anim.sit && atRuaiTable(e.pos.x, e.pos.z)
@@ -648,7 +690,7 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
 }
 
 /** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
-const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.sleep]: 0.5 }
+const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.point]: 0.5, [Anim.sleep]: 0.5, [Anim.doze]: 0.5 }
 
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
