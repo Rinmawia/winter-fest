@@ -23,6 +23,9 @@ export interface Business {
 }
 export interface ProductRow { id: string; business: string; name: string; about: string; price_paise: number | null; image_path: string | null; available: boolean; created_at: string; cta_kind?: CtaKind | null; cta_label?: string; cta_url?: string }
 
+/** Pictures of a business that did not come along when the database moved, see shop.ts. */
+export interface LostPictures { logo: boolean; photos: number }
+
 export const imageUrl = (path: string) => `/api/pic/${path}`
 
 /** Null while it loads, then the session or false. `resetting` is true after a password reset link, until it is used. */

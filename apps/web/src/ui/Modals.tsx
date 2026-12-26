@@ -28,6 +28,7 @@ import { Hnaruak } from './Jobs.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { PileGame } from './Pile.tsx'
 import { FloorGiftFor, FloorGifts } from './Floor.tsx'
+import { Pic } from './Pic.tsx'
 import { sendBiz, useBiz } from '../lib/biz.ts'
 
 const close = () => set({ modal: null })
@@ -186,7 +187,7 @@ function Stall({ n }: { n: number }) {
           {s.instagram && <a className="btn" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noopener nofollow">Instagram</a>}
           {s.website && <a className="btn" href={s.website} target="_blank" rel="noopener nofollow">Website</a>}
         </div>
-        <div className="stall-top">{s.logo && <img src={s.logo} alt="" />}<p>{s.tagline || plotFull(n)}</p></div>
+        <div className="stall-top"><Pic src={s.logo} none={null} /><p>{s.tagline || plotFull(n)}</p></div>
         {s.about && <p className="stall-about">{s.about}</p>}
         {s.products.length > 0 && (
           <>
@@ -196,7 +197,7 @@ function Stall({ n }: { n: number }) {
               return (
                 <li key={p.id} className={on ? 'on' : undefined}>
                   <button aria-expanded={on} onClick={() => { if (!on) sendBiz({ do: 'view', n, product: p.id }); setOpen(on ? null : p.id) }}>
-                    {p.img ? <img src={p.img} alt="" loading="lazy" /> : <span className="noimg" aria-hidden="true">{p.name.slice(0, 1)}</span>}
+                    <Pic src={p.img} lazy none={<span className="noimg" aria-hidden="true">{p.name.slice(0, 1)}</span>} />
                     <span className="goods-text"><b>{p.name}</b>{p.paise !== null && <em>{rupees(p.paise)}</em>}{p.about && <small>{p.about}</small>}</span>
                   </button>
                   {p.cta && <a className="btn primary goods-cta" href={ctaHref(p.cta)} target={p.cta.kind === 'call' ? undefined : '_blank'} rel="noopener nofollow">{p.cta.label}</a>}

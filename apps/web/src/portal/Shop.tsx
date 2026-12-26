@@ -4,8 +4,9 @@ import { sendBiz, useBiz } from '../lib/biz.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { set, useStore } from '../lib/store.ts'
 import { signOut } from '../lib/account.ts'
+import { Pic } from '../ui/Pic.tsx'
 import { Field, NewPassword, SignIn, Sure, Tabs, useAutosave, useTask } from './bits.tsx'
-import { type Business, type ProductRow, copyImage, dropImage, imageUrl, shop, uploadImage, useSession } from './shop-api.ts'
+import { type Business, type LostPictures, type ProductRow, copyImage, dropImage, imageUrl, shop, uploadImage, useSession } from './shop-api.ts'
 
 /** `slot` is a free stall the owner walked up to, counting from 1. */
 export default function Shop({ slot }: { slot?: number }) {
@@ -16,6 +17,7 @@ export default function Shop({ slot }: { slot?: number }) {
   return <><p>Register your business, add your products, and get a market stall or a store in Ramhlun North that players can walk up to.{slot ? ` ${plotFull(slot - 1)} is free right now.` : ''} A stall costs {STALL_FEE_MIN.toLocaleString('en-IN')} to {STALL_FEE_MAX.toLocaleString('en-IN')} coins depending on how close it is to where players arrive, and a store {RN_FEE_MIN.toLocaleString('en-IN')} to {RN_FEE_MAX.toLocaleString('en-IN')}, most in the middle of the street, paid when you ask for it and given back if we cannot take you.</p><SignIn register /></>
 }
 
+interface Mine { businesses: Business[]; admin: boolean; lost?: Record<string, LostPictures> }
 /** Ads and analytics have their own tabs (Rin, 2026-12-21). */
 const TABS = ['Profile', 'Products', 'Stall', 'Ads', 'Analytics'] as const
 /** One account can run several businesses, each with its own profile, products and stall. */
@@ -24,12 +26,14 @@ function Dashboard({ email, slot }: { email: string; slot?: number }) {
   const [error, setError] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
   const [boss, setBoss] = useState(false)
+  const [lost, setLost] = useState<Record<string, LostPictures>>({})
   const load = useCallback(async () => {
     try {
-      const r = await shop<{ businesses: Business[]; admin: boolean }>('GET', 'mine')
+      const r = await shop<Mine>('GET', 'mine')
       setError('')
       setList(r.businesses)
       setBoss(r.admin)
+      setLost(r.lost ?? {})
       // Puts the Admin app on the home screen
       if (r.admin) saveLocal('admin', true)
     } catch (e) {
@@ -37,6 +41,8 @@ function Dashboard({ email, slot }: { email: string; slot?: number }) {
     }
   }, [])
   useEffect(() => void load(), [load])
+  /** After a picture went up or a product went away. Only for those with something missing, and not a word when it fails. */
+  const recheck = (id: string) => { if (lost[id]) void shop<Mine>('GET', 'mine').then((r) => setLost(r.lost ?? {}), () => {}) }
   const out = <button className="btn" onClick={() => void signOut()}>Sign out</button>
   if (error) return <><p className="note bad" role="alert">Your profile could not load: {error}</p><button className="btn" onClick={() => void load()}>Try again</button>{out}</>
   if (list === undefined) return <p>Loading…</p>
@@ -46,6 +52,7 @@ function Dashboard({ email, slot }: { email: string; slot?: number }) {
   const saved = (b: Business) => {
     setList((l) => (l?.some((x) => x.id === b.id) ? l.map((x) => (x.id === b.id ? b : x)) : [...(l ?? []), b]))
     setPicked(b.id)
+    recheck(b.id)
   }
   return (
     <>
@@ -56,20 +63,20 @@ function Dashboard({ email, slot }: { email: string; slot?: number }) {
           <button type="button" aria-pressed={!biz} onClick={() => setPicked('new')}><b>+ Add a business</b><small>Another stall</small></button>
         </div>
       )}
-      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} mine={list} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} />
+      <OneBusiness key={biz?.id ?? 'new'} biz={biz} first={!list.length} mine={list} email={email} slot={slot && (!biz || !(biz.status === 'approved' && biz.stall)) ? slot : undefined} saved={saved} lost={biz ? lost[biz.id] : undefined} recheck={() => { if (biz) recheck(biz.id) }} />
       {out}
     </>
   )
 }
 
-function OneBusiness({ biz, first, mine, email, slot, saved }: { biz: Business | null; first: boolean; mine: Business[]; email: string; slot?: number; saved: (b: Business) => void }) {
+function OneBusiness({ biz, first, mine, email, slot, saved, lost, recheck }: { biz: Business | null; first: boolean; mine: Business[]; email: string; slot?: number; saved: (b: Business) => void; lost?: LostPictures; recheck: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(slot ? 'Stall' : 'Profile')
   // A new business can start as a copy of one the owner already runs
   const [fromId, setFromId] = useState('')
   const from = mine.find((b) => b.id === fromId)
   return (
     <>
-      {biz ? <><h3>{biz.name}</h3><Status b={biz} /><Tabs all={TABS} tab={tab} pick={setTab} /></>
+      {biz ? <><h3>{biz.name}</h3><Status b={biz} />{lost && <Lost {...lost} />}<Tabs all={TABS} tab={tab} pick={setTab} /></>
         : <p>{first ? 'Tell us about your business. You can change all of this later.' : 'Add another business. It gets its own profile, products and stall, and is reviewed on its own.'}{slot ? ` Once you are registered, ask for stall ${slot} in the Stall tab.` : ''}</p>}
       {!biz && mine.length > 0 && (
         <label className="field"><span>Start from<i> a copy brings the profile, logo and products</i></span>
@@ -81,10 +88,17 @@ function OneBusiness({ biz, first, mine, email, slot, saved }: { biz: Business |
       )}
       {/* Stays mounted, so a half-written profile survives a look at the products */}
       <div hidden={biz !== null && tab !== 'Profile'}><Profile key={fromId} b={biz} from={from} email={email} saved={(b) => { saved(b); if (!biz) setTab('Stall') }} /></div>
-      {biz && tab === 'Products' && <Products biz={biz.id} phone={biz.phone} />}
+      {biz && tab === 'Products' && <Products biz={biz.id} phone={biz.phone} recheck={recheck} />}
       {biz && (tab === 'Stall' || tab === 'Ads' || tab === 'Analytics') && <StallTab b={biz} slot={slot} part={tab} />}
     </>
   )
+}
+
+/** Goes away by itself once every picture is there again. */
+function Lost({ logo, photos }: LostPictures) {
+  const what = [logo && 'your logo', photos > 0 && `${photos} product ${photos === 1 ? 'photo' : 'photos'}`].filter(Boolean).join(' and ')
+  const where = [logo && 'Add your logo under Profile', photos > 0 && `${logo ? 'your' : 'Add your'} photos under Products, with Edit`].filter(Boolean).join(', and ')
+  return <div className="note warn" role="status"><p><b>Please upload your pictures again.</b> We moved to a new database and could not bring {what} along. Everything else is safe.</p><p>{where}.</p></div>
 }
 
 function Status({ b }: { b: Business }) {
@@ -108,7 +122,7 @@ function Picture({ label, path, file, onPick, hint }: { label: string; path: str
   const src = preview || (path ? imageUrl(path) : '')
   return (
     <label className="field pic"><span>{label}<i> optional</i></span>
-      <div>{src ? <img src={src} alt="" /> : <b aria-hidden="true">+</b>}<input type="file" accept="image/*" onChange={(e) => onPick(e.target.files?.[0] ?? null)} /></div>
+      <div><Pic src={src || null} none={<b aria-hidden="true">+</b>} /><input type="file" accept="image/*" onChange={(e) => onPick(e.target.files?.[0] ?? null)} /></div>
       {hint && <small>{hint}</small>}
     </label>
   )
@@ -265,7 +279,7 @@ function Profile({ b, from, email, saved }: { b: Business | null; from?: Busines
   )
 }
 
-function Products({ biz, phone }: { biz: string; phone?: string }) {
+function Products({ biz, phone, recheck }: { biz: string; phone?: string; recheck: () => void }) {
   const [list, setList] = useState<ProductRow[] | null>(null)
   const [edit, setEdit] = useState<ProductRow | 'new' | null>(null)
   const { run, note } = useTask()
@@ -277,17 +291,17 @@ function Products({ biz, phone }: { biz: string; phone?: string }) {
     <section className="card">
       <div className="row"><h3>{list?.length ?? 0} of 40</h3>{edit !== 'new' && <button className="btn primary" disabled={!list || list.length >= 40} onClick={() => setEdit('new')}>Add a product</button>}</div>
       {note}
-      {edit === 'new' && <ProductForm biz={biz} p={null} close={() => setEdit(null)} saved={load} phone={phone} />}
+      {edit === 'new' && <ProductForm biz={biz} p={null} close={() => setEdit(null)} saved={load} recheck={recheck} phone={phone} />}
       {list?.length === 0 && edit !== 'new' && <p className="small">Nothing here yet. Products show up when players open your stall.</p>}
       <ul className="products">
-        {list?.map((p) => edit !== 'new' && edit?.id === p.id ? <li key={p.id}><ProductForm biz={biz} p={p} close={() => setEdit(null)} saved={load} phone={phone} /></li> : (
+        {list?.map((p) => edit !== 'new' && edit?.id === p.id ? <li key={p.id}><ProductForm biz={biz} p={p} close={() => setEdit(null)} saved={load} recheck={recheck} phone={phone} /></li> : (
           <li key={p.id} className={p.available ? '' : 'off'}>
-            {p.image_path ? <img src={imageUrl(p.image_path)} alt="" /> : <span className="noimg" />}
+            <Pic src={p.image_path && imageUrl(p.image_path)} none={<span className="noimg" />} />
             <div><b>{p.name}</b><small>{[p.price_paise === null ? 'No price' : rupees(p.price_paise), !p.available && 'Hidden'].filter(Boolean).join(', ')}</small></div>
             <div className="acts">
               <button className="btn" onClick={() => setEdit(p)}>Edit</button>
               <button className="btn" onClick={() => act(() => shop('POST', `products/${p.id}`, { available: !p.available }))}>{p.available ? 'Hide' : 'Show'}</button>
-              <Sure label="Delete" ask="Tap to delete" onClick={() => act(async () => { await shop('DELETE', `products/${p.id}`); dropImage(p.image_path) })} />
+              <Sure label="Delete" ask="Tap to delete" onClick={() => act(async () => { await shop('DELETE', `products/${p.id}`); dropImage(p.image_path); recheck() })} />
             </div>
           </li>
         ))}
@@ -296,7 +310,7 @@ function Products({ biz, phone }: { biz: string; phone?: string }) {
   )
 }
 
-function ProductForm({ biz, p, close, saved, phone }: { biz: string; p: ProductRow | null; close: () => void; saved: () => Promise<void>; phone?: string }) {
+function ProductForm({ biz, p, close, saved, recheck, phone }: { biz: string; p: ProductRow | null; close: () => void; saved: () => Promise<void>; recheck: () => void; phone?: string }) {
   const [pic, setPic] = useState<File | null>(null)
   const [kind, setKind] = useState<CtaKind | ''>(p?.cta_kind ?? '')
   const form = useRef<HTMLFormElement>(null)
@@ -319,7 +333,7 @@ function ProductForm({ biz, p, close, saved, phone }: { biz: string; p: ProductR
         throw e
       })
       id.current = kept.id
-      if (pic) { dropImage(shown.current); shown.current = row.image_path ?? null; setPic(null) }
+      if (pic) { dropImage(shown.current); shown.current = row.image_path ?? null; setPic(null); recheck() }
     }
   })
   useEffect(() => { if (pic) live.kick() }, [pic]) // eslint-disable-line react-hooks/exhaustive-deps

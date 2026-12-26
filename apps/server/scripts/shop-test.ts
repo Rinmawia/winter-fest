@@ -37,7 +37,7 @@ ok('an owner fills in a profile, but not who owns it, its status or its stall')
 
 assert.equal((await ben('POST', `businesses/${biz.id}`, { name: 'Taken over' })).status, 404)
 assert.equal((await boss('POST', `businesses/${biz.id}`, { name: 'Taken over' })).status, 404)
-assert.deepEqual((await ben('GET', 'mine')).body, { businesses: [], admin: false })
+assert.deepEqual((await ben('GET', 'mine')).body, { businesses: [], admin: false, lost: {} })
 assert.equal((await ben('POST', 'products', { business: biz.id, name: 'Junk' })).status, 404)
 assert.equal((await ben('GET', `products?business=${biz.id}`)).body.length, 0)
 ok('nobody else sees or changes it')
@@ -73,6 +73,21 @@ assert.equal((await ann('POST', `businesses/${biz.id}`, { logo_path: path })).bo
 assert.equal((await ann('DELETE', `pictures?path=${copy}`)).status, 200)
 assert.equal((await fetch(`${base}/api/pic/${copy}`)).status, 404)
 ok('pictures are JPEG, up to 1 MB, open to look at, and changed by their owner only')
+
+const lost = async (who = ann) => (await who('GET', 'mine')).body.lost
+assert.deepEqual(await lost(), {})
+// Named in the database, but never brought along. Ben's names one of Ann's, which does not count as his
+const bens = (await ben('POST', 'businesses', { name: 'Ben Bakes' })).body
+sql(`UPDATE businesses SET logo_path = '${id('a')}/0000000000000000.jpg' WHERE id = '${biz.id}'; UPDATE products SET image_path = '${id('a')}/1111111111111111.jpg' WHERE business = '${biz.id}'; UPDATE businesses SET logo_path = '${path}' WHERE id = '${bens.id}'`)
+assert.deepEqual([await lost(), await lost(ben)], [{ [biz.id]: { logo: true, photos: 2 } }, { [bens.id]: { logo: true, photos: 0 } }])
+assert.equal((await ann('DELETE', `pictures?path=${id('a')}/0000000000000000.jpg`)).status, 200)
+await ann('POST', `businesses/${biz.id}`, { logo_path: path })
+assert.deepEqual(await lost(), { [biz.id]: { logo: false, photos: 2 } })
+for (const p of [product, hidden]) await ann('POST', `products/${p.id}`, { image_path: (await ann('POST', 'pictures', jpeg)).body.path })
+assert.deepEqual(await lost(), {})
+sql(`DELETE FROM businesses WHERE id = '${bens.id}'; UPDATE products SET image_path = NULL`)
+assert.deepEqual([await lost(), await lost(ben)], [{}, {}])
+ok('owners hear which pictures did not come along, until they are uploaded again')
 
 for (const [who, code] of [[ann, 403], [ben, 403], [as(''), 401]] as const) {
   assert.equal((await who('GET', 'all')).status, code)

@@ -44,6 +44,7 @@ function row(body: Record<string, unknown>, rules: Record<string, Check>, who: L
 }
 const product = <T extends { available: number }>(p: T) => ({ ...p, available: p.available === 1 })
 type Row = { id: string; business: string; available: number }
+export interface LostPictures { logo: boolean; photos: number }
 
 export async function handleShop(req: Request, env: ShopEnv): Promise<Response> {
   try {
@@ -71,7 +72,7 @@ async function shop(req: Request, env: ShopEnv): Promise<Response> {
   switch (route) {
     case 'GET mine': {
       const { results } = await db.prepare(`SELECT * FROM businesses WHERE owner = ? ORDER BY created_at`).bind(who.id).all()
-      return Response.json({ businesses: results, admin: await adminId(env, who.id) })
+      return Response.json({ businesses: results, admin: await adminId(env, who.id), lost: await lostPictures(env, who.id) })
     }
     case 'POST businesses': {
       const [cols, vals] = row(body, BUSINESS, who)
@@ -138,6 +139,31 @@ async function shop(req: Request, env: ShopEnv): Promise<Response> {
     }
   }
   throw new No(404, 'Not found')
+}
+
+/**
+ * Pictures an owner's businesses name but that are not there: those that could not come along from Supabase, until they
+ * are uploaded again or copied after all. By business, and only the ones missing something.
+ */
+async function lostPictures(env: ShopEnv, uid: string): Promise<Record<string, LostPictures>> {
+  const lost: Record<string, LostPictures> = {}
+  try {
+    const { results } = await env.DB.prepare(`SELECT id AS biz, logo_path AS path, 1 AS logo FROM businesses WHERE owner = ?1 AND logo_path IS NOT NULL
+      UNION ALL SELECT p.business, p.image_path, 0 FROM products p JOIN businesses b ON b.id = p.business WHERE b.owner = ?1 AND p.image_path IS NOT NULL`).bind(uid).all<{ biz: string; path: string; logo: number }>()
+    if (!results.length) return lost
+    const there = new Set((await env.PICS.list({ prefix: `${uid}/` })).objects.map((o) => o.key))
+    for (const { biz, path, logo } of results) {
+      if (there.has(path)) continue
+      const l = (lost[biz] ??= { logo: false, photos: 0 })
+      if (logo) l.logo = true
+      else l.photos++
+    }
+    return lost
+  } catch (e) {
+    // My stall opens without the note rather than not at all
+    console.error('pictures could not be checked', e)
+    return {}
+  }
 }
 
 async function admins(env: ShopEnv, who: Login) {
