@@ -20,10 +20,17 @@ export const CAMP = {
   carry: 12, stack: 40,
   /** Over the flames a chicken takes this long to be done, and this much longer to burn. */
   cookMs: 2 * MIN, burntMs: 2 * MIN,
-  /** The tent stays this long after its owner left. Then everything goes back into their bag. */
-  waitMs: 15 * MIN,
-  /** But when somebody left while asleep in it, it waits this long for them to wake up there (Rin, 2026-12-26). */
-  napMs: 7 * 24 * 60 * MIN,
+  /**
+   * Whoever does not check on their camp for this long loses their place (Rin, 2026-12-26): the tent and all they set up
+   * go back into their bag. Coming this near counts as checking.
+   */
+  checkMs: 24 * 60 * MIN, checkR: 7,
+  /** When the hill is full, the camp nobody checked the longest makes room, but none that was checked within this time. */
+  roomMs: 6 * 60 * MIN,
+  /** Chairs, and lanterns, one can have standing around, and all of them on the hill. */
+  gearEach: 4, gearMost: 200,
+  /** People one can let into a tent. */
+  guests: 30,
   /** How soon new sticks lie where some were picked up. */
   regrowMs: 75_000,
 } as const
@@ -58,7 +65,18 @@ export interface Camp {
   /** When the bonfire goes out, or went out. 0 before one was lit. */
   ends: number
   chicken: Chicken | null
+  /** Its flaps are down: nobody new can ask to come in. */
+  shut: boolean
+  /** Who may lie down in it besides its owner, as in PlayerInfo.tag. The owner said yes to each (Rin, 2026-12-26). */
+  guests: { tag: string; name: string }[]
+  /** When its owner last checked on it. */
+  seen: number
 }
+export const GEAR_KINDS = ['campChair', 'lantern'] as const
+export type GearKind = (typeof GEAR_KINDS)[number]
+export const isGear = (x: unknown): x is GearKind => (GEAR_KINDS as readonly unknown[]).includes(x)
+/** A camping chair or a lantern that stands on the hill. Anybody may sit on the chairs. */
+export interface Gear { id: number; kind: GearKind; /** Whose it is, as in PlayerInfo.tag, and their name. */ by: string; name: string; x: number; z: number; /** The way a chair faces. */ ry: number }
 type Spot = { size: Sleepers; x: number; z: number; ry: number }
 /** A place in a tent's own frame: `across`, to the left of whoever looks out of the door, and `ahead` of it. */
 export const inTent = (c: Spot, across: number, ahead: number) => ({ x: c.x + Math.cos(c.ry) * across + Math.sin(c.ry) * ahead, z: c.z - Math.sin(c.ry) * across + Math.cos(c.ry) * ahead })
@@ -96,6 +114,16 @@ export function campFits(at: Spot, camps: readonly Spot[]): boolean {
     const g = fireOf(c)
     const q = TENTS[c.size].r
     return Math.hypot(c.x - at.x, c.z - at.z) >= r + q + CAMP.apart && Math.hypot(g.x - at.x, g.z - at.z) > r + 1.45 && Math.hypot(g.x - f.x, g.z - f.z) > 2.4 && Math.hypot(c.x - f.x, c.z - f.z) > q + 1.45
+  })
+}
+/** Whether a chair or a lantern can stand here: beside the trail, and clear of tents, fires and each other. */
+export function gearFits(kind: GearKind, x: number, z: number, camps: readonly Spot[], gear: readonly Pick<Gear, 'kind' | 'x' | 'z'>[]): boolean {
+  if (!onTlang(x, z, -0.4) || toTrail(x, z).d < 0.9) return false
+  if (TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.55)) return false
+  if (gear.some((g) => Math.hypot(g.x - x, g.z - z) < (kind === 'lantern' || g.kind === 'lantern' ? 0.5 : 0.85))) return false
+  return camps.every((c) => {
+    const [f, p] = [fireOf(c), pileOf(c)]
+    return Math.hypot(c.x - x, c.z - z) > TENTS[c.size].r + 0.25 && Math.hypot(f.x - x, f.z - z) > 1.2 && Math.hypot(p.x - x, p.z - z) > 0.8
   })
 }
 /** The best place for a tent before somebody who looks towards `ry`, its door towards them, or null when there is none near. */

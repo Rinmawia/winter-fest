@@ -1,6 +1,6 @@
 /** Camping on Sakawrhmuituai Tlang from the server's side. Needs `npm run dev` running on a fresh state. SLOW=1 also waits for the chicken (3 min). */
 import assert from 'node:assert/strict'
-import { Anim, CAMP, type Camp, type Pos, STICKS, STOCK, TLANG_PEAK, bedOf, campSpot, fireOf, hill, type StockItem } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type Pos, STICKS, STOCK, TLANG_PEAK, bedOf, campSpot, fireOf, gearFits, hill, type StockItem } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -94,6 +94,62 @@ if (process.env.SLOW) {
 me.send({ t: 'camp', id: c.id, do: 'out' })
 await camp(me, (x) => x.ends > 0 && x.ends <= Date.now() + 500)
 ok('the fire can be put out')
+
+// Coming in only with the owner's yes, and not at all while the tent is closed
+const door = () => at(fire.x + 0.9, fire.z)
+const lie = (): Pos => { const b = bedOf(spot, 0); return [b.x, Math.round((hill(b.x, b.z) + 0.14) * 100) / 100, b.z, spot.ry, Anim.sleep] }
+pal.move(lie())
+assert.equal((await pal.wait('tentIn', (m) => m.id === c.id)).ok, false)
+pal.move(door())
+pal.send({ t: 'camp', id: c.id, do: 'shut' })
+await notice(pal, /Camper's camp/)
+me.send({ t: 'camp', id: c.id, do: 'shut' })
+await camp(pal, (x) => x.shut)
+pal.send({ t: 'tentAsk', id: c.id })
+await notice(pal, /closed/)
+me.send({ t: 'camp', id: c.id, do: 'open' })
+await camp(pal, (x) => !x.shut)
+me.send({ t: 'tentLet', from: pal.id, ok: true })
+await wait(300)
+assert.ok(!pal.log.some((m) => m.t === 'tentIn' && m.ok), 'a yes nobody asked for')
+pal.send({ t: 'tentAsk', id: c.id })
+assert.equal((await me.wait('tentAsk')).from, pal.id)
+me.send({ t: 'tentLet', from: pal.id, ok: true })
+c = await camp(pal, (x) => x.guests.length > 0)
+assert.deepEqual(c.guests, [{ tag: pal.tag, name: 'Pal' }])
+assert.equal((await pal.wait('tentIn', (m) => m.ok)).id, c.id)
+pal.log = []
+pal.move(lie())
+await wait(1500)
+assert.ok(!pal.log.some((m) => m.t === 'tentIn'))
+me.send({ t: 'tentOut', tag: pal.tag })
+await pal.wait('tentIn', (m) => !m.ok)
+pal.move(door())
+ok('others come into a tent only when its owner says yes, and nobody asks at a closed one')
+
+// Chairs and lanterns
+const sitter = new TestPlayer('Sitter', at(0, 60))
+await sitter.ready
+for (const i of ['campChair', 'lantern'] as const) assert.equal(await buy(sitter, i), 1)
+const free = [...Array(400).keys()].map((i) => ({ x: fire.x + Math.cos(i) * i * 0.02, z: fire.z + Math.sin(i) * i * 0.02 })).filter((p) => gearFits('campChair', p.x, p.z, [spot], []))[0]
+sitter.move(at(free.x, free.z))
+await wait(400)
+sitter.send({ t: 'gear', kind: 'campChair', x: fire.x, z: fire.z, ry: 0 })
+await notice(sitter, /No room/)
+sitter.send({ t: 'gear', kind: 'campChair', ...free, ry: 1 })
+const chair = (await pal.wait('gear')).gear
+assert.deepEqual([chair.kind, chair.name, chair.by], ['campChair', 'Sitter', sitter.tag])
+assert.equal((await sitter.wait('stock', (m) => m.item === 'campChair' && m.n === 0)).n, 0)
+pal.move(at(free.x, free.z))
+await wait(400)
+pal.send({ t: 'gearUp', id: chair.id })
+await notice(pal, /Sitter's/)
+sitter.send({ t: 'gearUp', id: chair.id })
+assert.deepEqual((await pal.wait('gearGone')).ids, [chair.id])
+assert.equal((await sitter.wait('stock', (m) => m.item === 'campChair' && m.n === 1)).n, 1)
+sitter.close()
+pal.move(door())
+ok('a camping chair stands on the hill for all, and only its owner folds it up')
 
 // Asleep in the tent, then gone, and back again
 const bed = bedOf(spot, 0)

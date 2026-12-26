@@ -20,7 +20,7 @@ import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 import type { PileThing } from './pile.ts'
 import type { FloorTurn } from './floor.ts'
-import type { Camp, Sleepers } from './camp.ts'
+import type { Camp, Gear, GearKind, Sleepers } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -125,7 +125,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 21
+export const PROTOCOL = 22
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -171,7 +171,14 @@ export type ClientMsg =
   | { t: 'floorGive'; to: string; coins: number }
   /** Camping on the hill, see camp.ts: set the tent up where one stands and looks, or take it down again. */
   | { t: 'pitch'; size: Sleepers; x: number; z: number; ry: number }
-  | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' }
+  | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' | 'shut' | 'open' }
+  /** Ask to come into somebody's tent, the owner's answer to that, and the owner taking a yes back. */
+  | { t: 'tentAsk'; id: number }
+  | { t: 'tentLet'; from: string; ok: boolean }
+  | { t: 'tentOut'; tag: string }
+  /** Set a camping chair or a lantern down on the hill, and take it back. */
+  | { t: 'gear'; kind: GearKind; x: number; z: number; ry: number }
+  | { t: 'gearUp'; id: number }
   /** Feed so many sticks to a fire. */
   | { t: 'feed'; id: number; n: number }
   /** Pick up the twigs at this place in STICKS. */
@@ -299,7 +306,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -397,6 +404,12 @@ export type ServerMsg =
   /** A camp is new or has changed, or is gone. */
   | { t: 'camp'; camp: Camp }
   | { t: 'campGone'; id: number }
+  /** Somebody asks to come into your tent. `tentIn` is the answer, or later a no to somebody who lies there without a yes. */
+  | { t: 'tentAsk'; from: string }
+  | { t: 'tentIn'; id: number; ok: boolean }
+  /** A chair or a lantern stands on the hill, or is gone. */
+  | { t: 'gear'; gear: Gear }
+  | { t: 'gearGone'; ids: number[] }
   /** Twigs were picked up, or lie there again. */
   | { t: 'twig'; i: number; up: boolean }
   | { t: 'floorOver'; got: number; again: number; text: string }

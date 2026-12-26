@@ -243,6 +243,8 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   tent2: 'Yours to use again and again.',
   tent4: 'Yours to use again and again.',
   fireStarter: 'Good for three minutes. After that it lives on firewood from the hill.',
+  campChair: 'Yours to use again and again.',
+  lantern: 'Burns for good, and is yours to use again and again.',
   rawChicken: 'Done after two minutes over the flames.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
 }

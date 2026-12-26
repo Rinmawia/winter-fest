@@ -1,4 +1,4 @@
-import { Anim, CAMP, type Camp, type ClientMsg, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { Anim, CAMP, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -9,7 +9,8 @@ interface Host {
   stockOf(uid: string, item: StockItem): number
   addStock(uid: string, item: StockItem, d: number): void
 }
-interface Kept extends Camp { uid: string; /** Whose chicken it is. */ cook: string; /** Since when its owner is away, 0 while they are here. */ gone: number; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
+interface Stood extends Gear { uid: string }
+interface Kept extends Camp { uid: string; /** Whose chicken it is. */ cook: string; /** The wallets of those in `guests`, in the same order. */ let: string[]; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
 
 /** Camping on Sakawrhmuituai Tlang: the tents, their bonfires and firewood, and the twigs lying around. */
 export class Camps {
@@ -19,22 +20,45 @@ export class Camps {
   private taken = new Map<number, number>()
   /** Who came back a moment ago, and until when they count as asleep: their page still has to lie down. */
   private waking = new Map<string, number>()
+  /** Chairs and lanterns that stand around. */
+  private stood = new Map<number, Stood>()
+  /** When each owner last came by their things. */
+  private checked = new Map<string, number>()
+  /** Who asked to come into whose tent, by both wallets, and when. */
+  private asked = new Map<string, number>()
   private next = 0
   private at = 0
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS camps (uid TEXT PRIMARY KEY, data TEXT NOT NULL)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS camp_gear (id INTEGER PRIMARY KEY, data TEXT NOT NULL)`)
+    // `cleared` once nobody checked for too long, until the owner has been told
+    sql.exec(`CREATE TABLE IF NOT EXISTS camp_checks (uid TEXT PRIMARY KEY, at INTEGER NOT NULL, cleared INTEGER NOT NULL DEFAULT 0)`)
   }
   start() {
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camps`) {
       const c = JSON.parse(data) as Kept
-      // Everybody has to come back first
-      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, gone: c.gone || Date.now() })
+      this.camps.set(c.uid, { ...c, size: c.size ?? 1, asleep: c.asleep ?? {}, shut: c.shut ?? false, guests: c.guests ?? [], let: c.let ?? [] })
       this.next = Math.max(this.next, c.id)
     }
+    for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camp_gear`) {
+      const g = JSON.parse(data) as Stood
+      this.stood.set(g.id, g)
+      this.next = Math.max(this.next, g.id)
+    }
+    for (const { uid, at } of this.h.sql<{ uid: string; at: number }>`SELECT uid, at FROM camp_checks WHERE cleared = 0`) this.checked.set(uid, at)
+    // Camps from before there were checks
+    for (const uid of this.owners()) if (!this.checked.has(uid)) this.check(uid)
   }
-  private seen = ({ uid: _u, cook: _c, gone: _g, asleep: _a, ...c }: Kept): Camp => c
+  private seen = ({ uid, cook: _c, let: _l, asleep: _a, ...c }: Kept): Camp => ({ ...c, seen: this.checked.get(uid) ?? 0 })
+  gear = (): Gear[] => [...this.stood.values()].map(({ uid: _u, ...g }) => g)
+  private owners = () => new Set([...this.camps.keys(), ...[...this.stood.values()].map((g) => g.uid)])
+  private check(uid: string) {
+    const at = Date.now()
+    this.checked.set(uid, at)
+    this.h.sql`INSERT INTO camp_checks (uid, at) VALUES (${uid}, ${at}) ON CONFLICT (uid) DO UPDATE SET at = excluded.at, cleared = 0`
+  }
   list = (): Camp[] => [...this.camps.values()].map(this.seen)
   bare = (): number[] => [...this.taken.keys()]
 
@@ -44,6 +68,35 @@ export class Camps {
   private changed(c: Kept) {
     this.keep(c)
     this.h.all({ t: 'camp', camp: this.seen(c) })
+  }
+  /** Everything somebody has standing on the hill goes back into their bag. */
+  private strike(uid: string) {
+    const c = this.camps.get(uid)
+    if (c) this.clear(c)
+    this.takeUp([...this.stood.values()].filter((g) => g.uid === uid))
+    this.checked.delete(uid)
+    this.h.sql`DELETE FROM camp_checks WHERE uid = ${uid}`
+  }
+  /** Nobody came by for too long: all of it is packed up, and the owner hears about it when they are back. */
+  private lapse(uid: string) {
+    this.strike(uid)
+    this.h.sql`INSERT INTO camp_checks (uid, at, cleared) VALUES (${uid}, ${Date.now()}, 1)`
+    for (const p of this.h.players.values()) if (p.uid === uid) this.news(p)
+  }
+  /** Tells somebody that their camp was packed up while they were away. */
+  news(p: Pick<Who, 'id' | 'uid'>) {
+    if (!this.h.sql`SELECT 1 FROM camp_checks WHERE uid = ${p.uid} AND cleared = 1`.length) return
+    this.h.sql`DELETE FROM camp_checks WHERE uid = ${p.uid}`
+    this.h.sendTo(p.id, { t: 'notice', text: 'Nobody checked on your camp for too long, so it was packed up. Your tent and things are back in your bag.' })
+  }
+  private takeUp(list: Stood[]) {
+    if (!list.length) return
+    for (const g of list) {
+      this.stood.delete(g.id)
+      this.h.sql`DELETE FROM camp_gear WHERE id = ${g.id}`
+      this.h.addStock(g.uid, g.kind, 1)
+    }
+    this.h.all({ t: 'gearGone', ids: list.map((g) => g.id) })
   }
   /** The tent, the firewood and whatever hangs over the fire go back to whom they belong to. */
   private clear(c: Kept) {
@@ -72,17 +125,18 @@ export class Camps {
     if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
     if (this.camps.has(me.uid)) return no('Your tent is already up. Pack it up first to move it.')
     if (this.camps.size >= CAMP.most) {
-      // Whoever has slept elsewhere the longest makes room for somebody who is here
-      const old = [...this.camps.values()].filter((c) => c.gone && Date.now() - c.gone > CAMP.waitMs).sort((a, b) => a.gone - b.gone)[0]
-      if (old) this.clear(old)
+      const since = (c: Kept) => this.checked.get(c.uid) ?? 0
+      const old = [...this.camps.values()].sort((a, b) => since(a) - since(b))[0]
+      if (Date.now() - since(old) > CAMP.roomMs) this.lapse(old.uid)
     }
     if (this.camps.size >= CAMP.most) return no('The hill is full of tents right now. Try again a little later.')
     const r = (n: number) => Math.round(n * 100) / 100
     const at = { size: m.size, x: r(m.x), z: r(m.z), ry: r(m.ry) }
     if (!campFits(at, this.list())) return no('No room for a tent there. Try a few steps further.')
     this.h.addStock(me.uid, item, -1)
-    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', gone: 0, asleep: {} }
+    const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', asleep: {}, shut: false, guests: [], let: [], seen: 0 }
     this.camps.set(me.uid, c)
+    this.check(me.uid)
     this.changed(c)
   }
 
@@ -100,8 +154,13 @@ export class Camps {
     if (!mine && m.do !== 'cook' && m.do !== 'serve') return no(`This is ${c.name}'s camp.`)
     switch (m.do) {
       case 'pack':
-        this.clear(c)
+        this.strike(c.uid)
         return no('Your camp is packed up and back in your bag.')
+      case 'shut':
+      case 'open':
+        if (c.shut === (m.do === 'shut')) return
+        c.shut = !c.shut
+        return this.changed(c)
       case 'light': {
         if (burning(c, now)) return
         if (this.h.stockOf(me.uid, 'fireStarter') < 1) return no('You need a bonfire starter. The Store has them, under Camping.')
@@ -146,6 +205,74 @@ export class Camps {
       }
     }
   }
+  // ---- Coming in: only with the owner's yes ----
+
+  private mayLie = (c: Kept, uid: string) => c.uid === uid || c.let.includes(uid)
+  ask(me: Who, id: unknown) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const c = this.find(me, id, (x) => [x, fireOf(x)])
+    if (!c || this.mayLie(c, me.uid)) return
+    if (c.shut) return no(`${c.name}'s tent is closed.`)
+    const owners = [...this.h.players.values()].filter((p) => p.uid === c.uid)
+    if (!owners.length) return no(`${c.name} is not at the fest right now, so nobody can let you in.`)
+    this.asked.set(`${me.uid} ${c.uid}`, Date.now())
+    for (const p of owners) this.h.sendTo(p.id, { t: 'tentAsk', from: me.id })
+    no(`You asked ${c.name} to let you in.`)
+  }
+  answer(me: Who, from: unknown, ok: boolean) {
+    const c = this.camps.get(me.uid)
+    const who = this.h.players.get(String(from))
+    if (!c || !who) return
+    const key = `${who.uid} ${me.uid}`
+    const at = this.asked.get(key) ?? 0
+    this.asked.delete(key)
+    if (Date.now() - at > 60_000) return
+    if (ok && !c.let.includes(who.uid)) {
+      if (c.let.length >= CAMP.guests) { c.let.shift(); c.guests.shift() }
+      c.let.push(who.uid)
+      c.guests.push({ tag: who.tag, name: who.name })
+      this.changed(c)
+    }
+    this.h.sendTo(who.id, { t: 'tentIn', id: c.id, ok })
+  }
+  /** The owner takes their yes back. Whoever lies there has to get up, see `nap`. */
+  out(me: Who, tag: unknown) {
+    const c = this.camps.get(me.uid)
+    const i = c?.guests.findIndex((g) => g.tag === tag) ?? -1
+    if (!c || i < 0) return
+    delete c.asleep[c.let[i]]
+    c.guests.splice(i, 1)
+    c.let.splice(i, 1)
+    this.changed(c)
+  }
+
+  // ---- Chairs and lanterns ----
+
+  put(me: Who, m: Extract<ClientMsg, { t: 'gear' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    if (!isGear(m.kind) || ![m.x, m.z, m.ry].every((n) => typeof n === 'number' && Number.isFinite(n)) || Math.hypot(m.x - me.p[0], m.z - me.p[2]) > 4) return
+    const kind: GearKind = m.kind
+    if (this.h.stockOf(me.uid, kind) < 1) return this.h.sendTo(me.id, { t: 'stock', item: kind, n: 0 })
+    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= CAMP.gearEach) return no(`You can have ${CAMP.gearEach} ${kind === 'lantern' ? 'lanterns' : 'chairs'} standing at most. Pick one up first.`)
+    if (this.stood.size >= CAMP.gearMost) return no('The hill is full of chairs and lanterns right now. Try again a little later.')
+    const r = (n: number) => Math.round(n * 100) / 100
+    const at = { x: r(m.x), z: r(m.z), ry: r(m.ry) }
+    if (!gearFits(kind, at.x, at.z, this.list(), this.gear())) return no('No room for it there. Try a step further.')
+    this.h.addStock(me.uid, kind, -1)
+    const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at }
+    this.stood.set(g.id, g)
+    this.h.sql`INSERT INTO camp_gear (id, data) VALUES (${g.id}, ${JSON.stringify(g)})`
+    this.check(me.uid)
+    const { uid: _u, ...seen } = g
+    this.h.all({ t: 'gear', gear: seen })
+  }
+  pick(me: Who, id: unknown) {
+    const g = typeof id === 'number' ? this.stood.get(id) : undefined
+    if (!g || Math.hypot(g.x - me.p[0], g.z - me.p[2]) > CAMP.reach + 1.5) return
+    if (g.uid !== me.uid) return this.h.sendTo(me.id, { t: 'notice', text: `That is ${g.name}'s.` })
+    this.takeUp([g])
+  }
+
   /** Anybody may keep a fire going with their own firewood. The pile by the tent is only for its owner to use. */
   feed(me: Who, id: unknown, n: unknown) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
@@ -183,7 +310,9 @@ export class Camps {
   }
   /** Keeps track of who sleeps where. */
   private nap(p: Who) {
-    const at = this.bedBy(p)
+    let at = this.bedBy(p)
+    // Lying there without a yes: up again
+    if (at && !this.mayLie(at.c, p.uid)) { this.h.sendTo(p.id, { t: 'tentIn', id: at.c.id, ok: false }); at = undefined }
     if (at) this.waking.delete(p.uid)
     else if ((this.waking.get(p.uid) ?? 0) > Date.now()) return
     for (const c of this.camps.values()) {
@@ -211,13 +340,20 @@ export class Camps {
     if (now - this.at < 1000) return
     this.at = now
     for (const [i, back] of this.taken) if (now >= back) { this.taken.delete(i); this.h.all({ t: 'twig', i, up: true }) }
-    if (!this.camps.size) return
+    for (const [k, t] of this.asked) if (now - t > 60_000) this.asked.delete(k)
+    if (!this.camps.size && !this.stood.size) return
     const people = [...this.h.players.values()].filter((p) => !p.bot)
     for (const p of people) this.nap(p)
-    const here = new Set(people.map((p) => p.uid))
-    for (const c of [...this.camps.values()]) {
-      if (here.has(c.uid)) { if (c.gone) { c.gone = 0; this.keep(c) } continue }
-      if (!c.gone) { c.gone = now; this.keep(c) } else if (now - c.gone > (Object.keys(c.asleep).length ? CAMP.napMs : CAMP.waitMs)) this.clear(c)
+    // Coming by one's own things counts as checking on them. Noted every few minutes
+    for (const p of people) {
+      const at = this.checked.get(p.uid)
+      if (at === undefined || now - at < 5 * 60_000) continue
+      const c = this.camps.get(p.uid)
+      const near = (o: { x: number; z: number }) => Math.hypot(o.x - p.p[0], o.z - p.p[2]) < CAMP.checkR
+      if (!(c && near(c)) && ![...this.stood.values()].some((g) => g.uid === p.uid && near(g))) continue
+      this.check(p.uid)
+      if (c) this.changed(c)
     }
+    for (const uid of this.owners()) if (now - (this.checked.get(uid) ?? 0) > CAMP.checkMs) this.lapse(uid)
   }
 }

@@ -2,7 +2,7 @@ import { crewNews } from './crew.ts'
 import { Anim, BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, CAMP, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
-import { campGone, gotCamp, gotTwig, wakeIn } from './camp.ts'
+import { campGone, gearGone, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
@@ -185,7 +185,7 @@ function handle(m: ServerMsg) {
         floor: m.floor, conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, shows: m.shows ?? [], stage: m.stage, otbPaused: m.otbPaused ?? false, noVehicles: m.noVehicles ?? false, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
-        camps: m.camps ?? [], bare: m.bare ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
+        camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
       tellApp(true)
       setThleng(m.thleng ?? { phase: null, left: [0, 0] })
@@ -425,6 +425,11 @@ function handle(m: ServerMsg) {
       blip('ping')
       set({ invAsks: [...s.invAsks.filter((a) => a.from !== m.from), { from: m.from, until: Date.now() + INV_ASK_MS }].slice(-3) })
       return
+    case 'tentAsk':
+      if (s.blocked.includes(m.from)) return send({ t: 'tentLet', from: m.from, ok: false })
+      blip('ping')
+      set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: 'tent' as const, until: Date.now() + 40000 }].slice(-3) })
+      return
     case 'podInvite':
       if (s.blocked.includes(m.from)) return
       blip('ping')
@@ -570,6 +575,9 @@ function handle(m: ServerMsg) {
     case 'floorOver': return gotFloorOver(m)
     case 'floorGift': return gotFloorGift(m)
     case 'camp': return gotCamp(m.camp)
+    case 'tentIn': return gotIn(m.id, m.ok)
+    case 'gear': return gotGear(m.gear)
+    case 'gearGone': return gearGone(m.ids)
     case 'campGone': return campGone(m.id)
     case 'twig': return gotTwig(m.i, m.up)
     case 'pile':
