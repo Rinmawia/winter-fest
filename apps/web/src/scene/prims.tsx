@@ -351,10 +351,10 @@ export function fitText(g: CanvasRenderingContext2D, text: string, x: number, y:
 }
 
 const signs = new Map<string, THREE.Texture>()
-export function Sign({ text, w, h, bg = '#0f1d2b', fg = '#ffb84d', at, ry = 0, sub }: { text: string; sub?: string; w: number; h: number; bg?: string; fg?: string; at: V3; ry?: number }) {
+export function Sign({ text, w, h, bg = '#0f1d2b', fg = '#ffb84d', at, ry = 0, sub, ink = '#eef4f7' }: { text: string; sub?: string; /** The color of the small line. */ ink?: string; w: number; h: number; bg?: string; fg?: string; at: V3; ry?: number }) {
   // Ten stalls carry the same sign, so they share one picture
   const tex = useMemo(() => {
-    const key = [text, sub, w, h, bg, fg].join('|')
+    const key = [text, sub, w, h, bg, fg, ink].join('|')
     const old = signs.get(key)
     if (old) return old
     const px = 512
@@ -365,12 +365,12 @@ export function Sign({ text, w, h, bg = '#0f1d2b', fg = '#ffb84d', at, ry = 0, s
     g.fillStyle = fg
     fitText(g, text, px / 2, sub ? ph * 0.38 : ph / 2, px * 0.9, ph * (sub ? 0.6 : 0.86), ph * 0.7)
     if (sub) {
-      g.fillStyle = '#eef4f7'
+      g.fillStyle = ink
       fitText(g, sub, px / 2, ph * 0.82, px * 0.9, ph * 0.26, ph * 0.2, 600)
     }
     signs.set(key, tex)
     return tex
-  }, [text, sub, w, h, bg, fg])
+  }, [text, sub, w, h, bg, fg, ink])
   return (
     <mesh geometry={GEO.plane} position={at} rotation-y={ry} scale={[w, h, 1]}>
       <meshBasicMaterial map={tex} />

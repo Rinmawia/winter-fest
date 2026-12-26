@@ -6,6 +6,7 @@ import type { CoinKind } from './protocol.ts'
 import { floorFar } from './floor.ts'
 import { CARNIVAL, CAROUSEL, FERRIS, GAME_BOOTHS, GYM, KIDS, SHOPS, ZIP } from './park.ts'
 import { RN } from './ramhlun.ts'
+import { TLANG } from './tlang.ts'
 import { CAFE, FEST, RESTROOMS, SPAWN, ZONE_NAMES, inArena, inside, zoneAt } from './world.ts'
 
 /** Coming back within this long carries the same visit on, so a dropped connection is not a second one. */
@@ -26,6 +27,7 @@ export type Area = keyof typeof AREAS
 const near = (p: { x: number; z: number }, x: number, z: number, r: number) => Math.hypot(x - p.x, z - p.z) < r
 export function areaAt(x: number, y: number, z: number): Area {
   if (inArena(z)) return 'arena'
+  if (z > TLANG.z0 + 1) return 'tlang'
   // Only zip line riders are this high outside the carnival
   if (x > CARNIVAL.x1 && (y > 5 && z > RN.z1 || near(ZIP, x, z, 5))) return 'zip'
   const zone = zoneAt(x, z)
@@ -46,7 +48,7 @@ export function areaAt(x: number, y: number, z: number): Area {
 }
 
 /** The map of where people spend time: squares this wide over everything but the war arena. */
-export const HEAT = { size: 6, x0: CARNIVAL.x0, z0: RN.z0, cols: Math.ceil((FEST.x1 - CARNIVAL.x0) / 6), rows: Math.ceil((FEST.z1 - RN.z0) / 6) } as const
+export const HEAT = { size: 6, x0: CARNIVAL.x0, z0: RN.z0, cols: Math.ceil((FEST.x1 - CARNIVAL.x0) / 6), rows: Math.ceil((TLANG.z1 - RN.z0) / 6) } as const
 /** The square somebody stands in, or -1 outside the map. */
 export function heatCell(x: number, z: number): number {
   const c = Math.floor((x - HEAT.x0) / HEAT.size)

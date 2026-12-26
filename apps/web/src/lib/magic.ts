@@ -73,7 +73,7 @@ function castSpell(as: SpellId, e?: Ent) {
   if (as === 'bloom') {
     const x = me.pos.x - Math.sin(cam.yaw) * 3.5
     const z = me.pos.z - Math.cos(cam.yaw) * 3.5
-    send({ t: 'spell', as, p: [x, me.pos.y - (s.fly ? me.pos.y - hill(x) : 0), z] })
+    send({ t: 'spell', as, p: [x, me.pos.y - (s.fly ? me.pos.y - hill(x, z) : 0), z] })
   } else {
     if (!e) return
     send({ t: 'spell', as, to: e.id })

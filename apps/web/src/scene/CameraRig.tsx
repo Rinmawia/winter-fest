@@ -9,6 +9,7 @@ import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, quake, selfieHold } from '../lib/runtime.ts'
 import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
+import { wild } from '../lib/wild.ts'
 import { pickAt, stage, where } from '../lib/track.ts'
 
 const eye = new THREE.Vector3()
@@ -122,10 +123,12 @@ export function CameraRig() {
     if (Math.abs(lens.current - cam.lens) < 0.002) lens.current = cam.lens
     if (!cam.photo || !cam.selfie) cam.focal = lens.current
     const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
-    if (camera.fov !== fov || camera.near !== 0.1) {
+    // From Sakawrhmuituai Tlang one sees down into the valleys
+    const far = 400 + 800 * Math.ceil(wild(camera.position))
+    if (camera.fov !== fov || camera.near !== 0.1 || camera.far !== far) {
       camera.fov = fov
       camera.near = 0.1
-      camera.far = 400
+      camera.far = far
       camera.updateProjectionMatrix()
     }
     const yaw = drone.on ? drone.yaw : cam.yaw

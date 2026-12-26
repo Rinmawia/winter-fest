@@ -3,6 +3,7 @@ import { RN, RN_LANES, RN_LAP, RN_RISE, RN_ROAD, hill, inArena, lapsTo } from '@
 import { type ReactNode, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GFX } from '../lib/gfx.ts'
+import { wild } from '../lib/wild.ts'
 import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
 
@@ -30,6 +31,8 @@ export function useLook(fn: Looker) {
 
 /** On the street the night closes in sooner. That hides where the next lap of the street is put, see Ramhlun.tsx. */
 const STREET_FOG = [24, 90] as const
+/** From Sakawrhmuituai Tlang the slopes go far down before they are lost in the air. */
+const HILL_FOG = [60, 480] as const
 /** Beyond this nothing of the street has to be there. */
 export const STREET_END = STREET_FOG[1] + 1
 /** Up in the air, as with the drone, both areas are in view again. */
@@ -43,8 +46,9 @@ export function look(scene: THREE.Scene, eye: THREE.Vector3) {
   if (fog) {
     // Mist and rain close in too, but you can always see who is around you
     const thick = Math.max(sky.mist, sky.rain * 0.35)
-    fog.near = lerp(lerp(near, STREET_FOG[0], street), 4, thick)
-    fog.far = lerp(lerp(far, STREET_FOG[1], street), 72, thick)
+    const k = wild(eye)
+    fog.near = lerp(lerp(lerp(near, HILL_FOG[0], k), STREET_FOG[0], street), 4, thick)
+    fog.far = lerp(lerp(lerp(far, HILL_FOG[1], k), STREET_FOG[1], street), 72, thick)
   }
   lookers.forEach((l) => l(eye, street))
 }

@@ -492,7 +492,7 @@ export function fought(m: Extract<ServerMsg, { t: 'warHit' }>) {
 
 /** The nearest spot to (x, z) where someone can stand: in the fest, outside the arena, not inside anything. */
 export function standSpot(x: number, z: number): { x: number; z: number } | null {
-  const ok = (a: number, b: number) => inWorld(a, b) && !inArena(b) && !solidAt(a, hill(a) + 0.6, b)
+  const ok = (a: number, b: number) => inWorld(a, b) && !inArena(b) && !solidAt(a, hill(a, b) + 0.6, b)
   if (ok(x, z)) return { x, z }
   for (let r = 1; r <= 8; r++) for (let i = 0; i < 16; i++) {
     const a = x + Math.cos((i / 16) * Math.PI * 2) * r
@@ -514,7 +514,7 @@ export function teleportToPlayer(id: string) {
   if (!spot) return toast(`Could not find a spot next to ${name}.`)
   hopOff()
   follow(null)
-  me.pos.set(spot.x, hill(spot.x), spot.z)
+  me.pos.set(spot.x, hill(spot.x, spot.z), spot.z)
   me.ry = Math.atan2(e.pos.x - spot.x, e.pos.z - spot.z)
   set({ phone: null })
   toast(`Teleported to ${name}`)

@@ -1,11 +1,12 @@
 /**
  * The festival ground, in metres, drawn from the layout plan: one unit there is 5.5 cm here. +z is
  * south, where players arrive, and the front edge of the stage is at z = 4. Positions travel as
- * small numbers, so x has to stay between -160 and 61 and z between -106 and 83, see packPos. The park
+ * small numbers, so x has to stay between -160 and 61 and z between -106 and 221, see packPos. The park
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
 import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_GRILL, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
+import { TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, keepOnTrail, onTlang } from './tlang.ts'
 import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, BONFIRES, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -26,7 +27,7 @@ export const COSMOS: Rect[] = [{ x0: -40, x1: 2.5, z0: -18.4, z1: -14.4 }, { x0:
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
 export const inArena = (z: number) => z < -60
 /** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
-export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1)
+export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1) || onTlang(x, z, 1)
 
 export const PLAYER_R = 0.4
 export const PLAYER_H = 1.8
@@ -132,11 +133,12 @@ export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
-export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North' }
+export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun' | 'tlang'
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North', tlang: 'Sakawrhmuituai Tlang' }
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
   if (inside(RN, x, z) || z < GROUND.z0 - 1 && x < BACKYARD.x0) return 'ramhlun'
+  if (z > TLANG.z0 + 1) return 'tlang'
   if (x < CARNIVAL.x1) return 'carnival'
   if (x < PARK.x1) return 'park'
   if (z < BACKYARD.z1) return 'backyard'
@@ -157,7 +159,7 @@ export function streamGain(x: number, z: number): number {
 }
 
 /** Every seat for two, park first. Their order is their number, which partners send each other. */
-export const BENCHES: SeatSpot[] = [...PARK_BENCHES, ...RN_BENCHES]
+export const BENCHES: SeatSpot[] = [...PARK_BENCHES, ...RN_BENCHES, ...TLANG_BENCHES]
 
 export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number }
 export interface Disc { x: number; z: number; r: number; top: number }
@@ -215,6 +217,7 @@ export const BOXES: Box[] = [
   { x0: ZIP.x - ZIP.half, x1: ZIP.x + ZIP.half, z0: ZIP.z - ZIP.half, z1: ZIP.z + ZIP.half, top: ZIP.y + 1 },
   ...ZIP.lines.map((l) => ({ x0: l.x - ZIP.half, x1: l.x + ZIP.half, z0: l.z - ZIP.half, z1: l.z + ZIP.half, top: l.y + 1 })),
   ...RN_BOXES,
+  ...TLANG_BOXES,
 ]
 /** A thin wall along x, except in the gaps. */
 function hedge(x: number, gaps: readonly (readonly [number, number])[]): Box[] {
@@ -254,14 +257,16 @@ export const PLACES = {
   landing: { name: 'Zip line landing', x: ZIP.lines[0].x, z: ZIP.lines[0].z },
   cosmos: { name: 'Cosmos garden', x: -20, z: -16.4 },
   ramhlun: { name: 'Ramhlun North', x: (RN_LANES[0].x0 + RN_LANES[0].x1) / 2, z: -24 },
+  tlang: { name: 'Sakawrhmuituai Tlang', ...TLANG_FOOT },
 } as const
 export type PlaceId = keyof typeof PLACES
 /** Fingerposts at the crossroads, each pointing to a few places with how far they are. */
 export const SIGNPOSTS: { x: number; z: number; to: PlaceId[] }[] = [
-  { x: -55.5, z: 61, to: ['park', 'zip', 'carnival', 'stage', 'entrance'] },
-  { x: -82, z: 52.5, to: ['zip', 'gym', 'carnival', 'entrance'] },
+  { x: -55.5, z: 61, to: ['park', 'tlang', 'zip', 'carnival', 'stage', 'entrance'] },
+  { x: -82, z: 52.5, to: ['tlang', 'zip', 'gym', 'carnival', 'entrance'] },
   { x: -100, z: 44, to: ['coaster', 'ferris', 'kids', 'carousel', 'zip', 'entrance'] },
   { x: -132, z: 33, to: ['ferris', 'coaster', 'carousel', 'kids', 'shops', 'park'] },
+  { x: -76.6, z: 78.4, to: ['tlang', 'zip', 'carnival', 'entrance'] },
   { x: -36, z: -12, to: ['ramhlun', 'restrooms', 'cosmos', 'landing', 'stage'] },
   { x: 45.6, z: -11.5, to: ['ramhlun', 'landing', 'stage', 'entrance'] },
 ]
@@ -277,17 +282,18 @@ export const DISCS: Disc[] = [
   // Legs of the ferris wheel
   ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * (FERRIS.w + 0.9), z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
   ...RN_DISCS,
+  ...TLANG_DISCS,
   ...BONFIRES.map((b) => ({ x: b.x, z: b.z, r: 0.95, top: 0.5 })),
 ]
 
 // Everything west of the festival stands on the hill, so its heights are measured from there
 for (const b of BOXES) {
-  const h = hill((b.x0 + b.x1) / 2)
+  const h = hill((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
   if (!h) continue
   b.top += h
   b.bottom = (b.bottom ?? 0) + h
 }
-for (const d of DISCS) d.top += hill(d.x)
+for (const d of DISCS) d.top += hill(d.x, d.z)
 
 /** What there is to bump into: the arena has its own, depending on the map. */
 const solids = (z: number): readonly Box[] => (inArena(z) ? arenaCovers() : BOXES)
@@ -296,7 +302,7 @@ const rampHeight = (z: number) => STAGE.h * Math.min(1, Math.max(0, (RAMP.z1 - z
 
 /** Highest surface the feet could rest on, given how high they already are. */
 export function groundAt(x: number, z: number, y: number): number {
-  let g = hill(x)
+  let g = hill(x, z)
   for (const b of solids(z)) if (b.top <= y + STEP && b.top > g && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) g = b.top
   if (Math.abs(x) < RAMP.x && z >= RAMP.z0 && z <= RAMP.z1) {
     const h = rampHeight(z)
@@ -346,6 +352,7 @@ export function collide(p: Body, r = PLAYER_R, open = false): void {
     p.z = Math.max(ARENA.z0 + r, Math.min(p.z, ARENA.z1 - r))
     return
   }
+  if (keepOnTrail(p, r)) return
   // The ground, back to the far side of Ramhlun North. Its fences are among the boxes
   if (!open || !onRoad(p.z)) p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
   p.z = Math.max(RN.z0 + r, Math.min(p.z, GROUND.z1 - r))
@@ -367,7 +374,7 @@ export function spot(rnd: () => number, pit = 0.6): { x: number; z: number } {
 export function solidAt(x: number, y: number, z: number): boolean {
   // A camera behind somebody at one end of Ramhlun North is still at the other
   if (z < RN.z1 && !inArena(z) && (x < RN.x0 || x > RN.x1)) { const k = x < RN.x0 ? 1 : -1; x += k * RN_LAP; y -= k * RN_RISE }
-  if (y < hill(x) + 0.15) return true
+  if (y < hill(x, z) + 0.15) return true
   for (const b of solids(z)) if (y < b.top + 0.1 && y > (b.bottom ?? -1) - 0.1 && x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2) return true
   for (const d of DISCS) if (d.r > 1.5 && y < Math.min(d.top, 9) && Math.hypot(x - d.x, z - d.z) < d.r) return true
   return false

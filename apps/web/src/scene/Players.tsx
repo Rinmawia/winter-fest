@@ -17,6 +17,7 @@ import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
+import { stepTlang } from '../lib/tlang.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
@@ -229,7 +230,7 @@ function stepMe(dt: number) {
   if (flying) {
     collide(me.pos, PLAYER_R, true)
     // A steady height over the heads of the crowd, a little more while jump is held, and just clear of anything it passes over
-    const want = Math.max(hill(me.pos.x) + FLY.up + (held ? FLY.more : 0), groundAt(me.pos.x, me.pos.z, me.pos.y) + 0.4)
+    const want = Math.max(hill(me.pos.x, me.pos.z) + FLY.up + (held ? FLY.more : 0), groundAt(me.pos.x, me.pos.z, me.pos.y) + 0.4)
     me.pos.y += (want - me.pos.y) * (1 - Math.exp(-3.2 * dt))
     vy = 0
     grounded = false
@@ -263,7 +264,7 @@ function stepMe(dt: number) {
     vy = Math.max(vy, -JUMP.fall)
   }
   me.pos.y += vy * dt
-  if (me.pos.y > SOAR.top) { me.pos.y = SOAR.top; vy = Math.min(vy, 0) }
+  if (soar && me.pos.y > SOAR.top) { me.pos.y = SOAR.top; vy = Math.min(vy, 0) }
   const floor = groundAt(me.pos.x, me.pos.z, me.pos.y)
   // Staying glued to the ramp on the way down
   if (me.pos.y <= floor || (grounded && vy <= 0 && me.pos.y - floor < STEP)) {
@@ -274,7 +275,7 @@ function stepMe(dt: number) {
     grounded = true
     soar = false
     // Bouncy castle and trampolines throw you back up, higher if you jump as you land
-    const b = floor - hill(me.pos.x) < 0.01 && BOUNCE.find((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r)
+    const b = floor - hill(me.pos.x, me.pos.z) < 0.01 && BOUNCE.find((d) => Math.hypot(me.pos.x - d.x, me.pos.z - d.z) < d.r)
     if (b && (fell < -1 || held || now - pressAt < JUMP.buffer)) {
       vy = b.super ? SOAR.v : b.kick + (held ? 3.5 : 0)
       soar = b.super
@@ -313,6 +314,7 @@ function Simulation() {
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
     keepOut()
+    stepTlang()
     comeRound()
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250

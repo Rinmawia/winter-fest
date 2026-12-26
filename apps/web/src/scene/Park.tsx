@@ -110,7 +110,7 @@ export function Park() {
     }
     return out
   }, [])
-  const ground = useMemo(() => drape(flat(new THREE.PlaneGeometry(320, 300, 160, 1), -58 - 160, 30), 0.002), [])
+  const ground = useMemo(() => drape(flat(new THREE.PlaneGeometry(100, 202, 50, 1), -58 - 50, -19), 0.002), [])
   const clearings = useMemo(() => CLEARINGS.map((c) => drape(flat(new THREE.CircleGeometry(c.r, 40), c.x, c.z), 0.012)), [])
   const paths = useMemo(() => PATHS.flatMap((line) => line.slice(1).map(([bx, bz], i) => {
     const [ax, az] = line[i]
@@ -120,7 +120,7 @@ export function Park() {
   const at = (x: number, z: number): V3 => [x, hill(x), z]
   return (
     <group>
-      {/* Snow over the whole slope and the land beyond the carnival */}
+      {/* Snow over the whole slope and the carnival. What lies beyond is in Tlang.tsx */}
       <mesh geometry={ground} receiveShadow={false}><meshLambertMaterial color="#d3dfe6" /></mesh>
       {clearings.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#e8eff4" /></mesh>)}
       {paths.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#b3a998" /></mesh>)}

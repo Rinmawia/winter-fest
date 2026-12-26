@@ -28,6 +28,8 @@ import { Stage } from './Stage.tsx'
 import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { Airplane, Birds, Dome, Rain, ShootingStars, SkyLight, Stars } from './Sky.tsx'
+import { Ranges } from './Ranges.tsx'
+import { Tlang } from './Tlang.tsx'
 import { Skyline } from './Skyline.tsx'
 import { PromptPin, StallTunes } from './PromptPin.tsx'
 import { setLook } from './prims.tsx'
@@ -86,6 +88,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Dome />
       <Stars />
       <Skyline />
+      <Ranges />
       <ShootingStars />
       <Airplane />
       <Birds />
@@ -129,6 +132,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Photobooth />
         <Pickups />
       </Fest>
+      <Tlang />
       <Ramhlun />
       <Grill />
       {zone && <><Strollers /><StreetOtb /><SecondhandPile /><DanceFloor /><ZoneSigns /></>}

@@ -148,7 +148,6 @@ export function Dome() {
           float veil = cloud * (.55 + .4 * cover);
 
           float disc = smoothstep(.99955, .99975, at) * up;
-          c = mix(c, mix(vec3(1., .97, .88), glow * 1.1, dusk * .55), disc);
           // The moon, a little bigger than life. The sun lights it from where it really is
           float m = dot(d, moon);
           if (m > .9992) {
@@ -166,6 +165,8 @@ export function Dome() {
           c += vec3(.5, .52, .66) * bolt * (.25 + .75 * cloud);
           // Down into the air at the ground
           c = mix(c, fog, max(1. - smoothstep(-.03, .05, d.y), mist * (1. - smoothstep(.1, .95, h) * .75)));
+          // The sun itself outshines the haze it sets in, or it would hang there as a gray ball
+          c = mix(c, mix(vec3(1., .97, .88), vec3(1., .93, .68), dusk), disc * (1. - veil) * (1. - mist * .8));
           gl_FragColor = vec4(c, 1.);
           ${TO_SCREEN}
         }`,

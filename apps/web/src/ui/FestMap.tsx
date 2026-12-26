@@ -1,12 +1,12 @@
-import { RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, } from '@winter-fest/shared'
+import { RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { get, hueOf, isContact, toast } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
 
-/** What the map covers: the whole ground, the back yard behind the stage and Ramhlun North behind that. */
-const MAP = { ...GROUND, z0: RN.z0 }
+/** What the map covers: the whole ground, the back yard behind the stage, Ramhlun North behind that, and Sakawrhmuituai Tlang in the south. */
+const MAP = { ...GROUND, z0: RN.z0, z1: TLANG.z1 }
 /** Map labels, in world metres, with how far you must zoom in before the small ones show (pixels per metre). */
 const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[] = [
   { t: 'Stage', x: 0, z: -2.6, big: true }, { t: 'Fan pit', x: 0, z: 30, big: true }, { t: 'Wishing tree', x: TREE.x, z: 76.5 }, { t: 'Photobooth', x: -13.6, z: 69 },
@@ -14,6 +14,7 @@ const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[]
   { t: 'Open gym', x: -82, z: 41, min: 2.2 }, { t: 'Carnival games', x: -130, z: 4 }, { t: 'Shops', x: (SHOPS.x0 + SHOPS.x1) / 2, z: (SHOPS.z0 + SHOPS.z1) / 2, min: 2.2 },
   { t: 'Ferris wheel', x: FERRIS.x, z: FERRIS.z + 14 }, { t: 'Kids', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2, min: 2.2 }, { t: 'Roller coaster', x: -130, z: 68 },
   { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
+  { t: 'Sakawrhmuituai Tlang', x: TLANG_PEAK.x, z: TLANG_PEAK.z - 13, big: true }, { t: 'Hill gate', x: TLANG_GATE.x, z: TLANG_GATE.z + 5, min: 2.2 },
   { t: 'Cosmos garden', x: -19, z: -14 }, { t: 'Ramhlun North', x: -2, z: RN_ROAD.z, big: true }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
 ]
 export interface Spot { name: string; x: number; z: number }
@@ -67,6 +68,14 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       g.fillStyle = '#0c2a23'
       g.fillRect(0, 0, W, H)
       box(GROUND.x0, GROUND.z0, GROUND.x1, GROUND.z1, '#17463b', 6)
+      // The hill: woods, then the ridge with its cliff in the west, and the trail
+      g.lineCap = g.lineJoin = 'round'
+      for (const [wide, c] of [[13, '#2c5a35'], [8, '#46793c']] as const) for (const p of TRAIL) if (p.z > TLANG.z0 + 4) disc(p.x + 3, p.z, (p.half + wide) * v.s, c)
+      g.strokeStyle = '#c9b48a'; g.lineWidth = Math.max(1.5, 0.8 * v.s)
+      g.beginPath(); TRAIL.filter((p) => p.z > RIDGE_Z).forEach((p, i) => (i ? g.lineTo(SX(p.x - p.half - 1), SZ(p.z)) : g.moveTo(SX(p.x - p.half - 1), SZ(p.z)))); g.stroke()
+      g.strokeStyle = '#a8794f'; g.lineWidth = PATH_W * v.s
+      g.beginPath(); TRAIL.forEach((p, i) => (i ? g.lineTo(SX(p.x), SZ(p.z)) : g.moveTo(SX(p.x), SZ(p.z)))); g.stroke()
+      disc(TLANG_PEAK.x, TLANG_PEAK.z, 5 * v.s, '#a8794f')
       box(BACKYARD.x0, BACKYARD.z0, BACKYARD.x1, BACKYARD.z1 + 1, '#1d4a3c', 2)
       box(RN.x0, RN.z0, RN.x1, RN.z1, '#1d4a3c', 0)
       box(RN.x0, RN_ROAD.z - RN_ROAD.half, RN.x1, RN_ROAD.z + RN_ROAD.half, '#5a606b', 0)

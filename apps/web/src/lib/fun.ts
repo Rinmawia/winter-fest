@@ -38,13 +38,13 @@ export function take(s: Omit<Seat, 'since'>) {
 export function leaveSeat(force = false): boolean {
   const s = seat.on
   if (!s) return true
-  if (!force && s.kind !== 'carousel' && me.pos.y - hill(me.pos.x) > 1.6) {
+  if (!force && s.kind !== 'carousel' && me.pos.y - hill(me.pos.x, me.pos.z) > 1.6) {
     toast('Hold on until you are back down')
     return false
   }
   seat.on = null
   me.tilt = undefined
-  me.pos.set(s.exit.x, hill(s.exit.x), s.exit.z)
+  me.pos.set(s.exit.x, hill(s.exit.x, s.exit.z), s.exit.z)
   return true
 }
 
@@ -81,7 +81,7 @@ export function sitBench(i: number) {
       }
       // Hand in hand, the other one is placed beside you, so the two of you share the middle
       const side = two ? -(handGap(l) / 2) * handSwap(l) : half ? 0.45 : -0.45
-      return { x: b.x + Math.cos(b.ry) * side, y: hill(b.x) + (b.y ?? 0) + 0.42, z: b.z - Math.sin(b.ry) * side, ry: b.ry, anim: Anim.sit }
+      return { x: b.x + Math.cos(b.ry) * side, y: hill(b.x, b.z) + (b.y ?? 0) + 0.42, z: b.z - Math.sin(b.ry) * side, ry: b.ry, anim: Anim.sit }
     },
   })
 }

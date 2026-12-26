@@ -19,7 +19,7 @@ export function benchHalves(b: (typeof BENCHES)[number]): [string | null, string
   const l = held()
   const at: [string | null, string | null] = [null, null]
   for (const e of ents.values()) {
-    if (e.anim !== Anim.sit || e.id === l?.leader || e.id === l?.follower || Math.abs(e.pos.y - hill(b.x) - (b.y ?? 0) - 0.42) > 0.25) continue
+    if (e.anim !== Anim.sit || e.id === l?.leader || e.id === l?.follower || Math.abs(e.pos.y - hill(b.x, b.z) - (b.y ?? 0) - 0.42) > 0.25) continue
     const dx = e.pos.x - b.x
     const dz = e.pos.z - b.z
     const along = dx * Math.cos(b.ry) - dz * Math.sin(b.ry)

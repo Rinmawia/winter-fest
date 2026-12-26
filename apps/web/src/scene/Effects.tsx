@@ -6,6 +6,7 @@ import { spare } from './spareLamp.ts'
 import { burstAt } from '../lib/audio.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { GFX } from '../lib/gfx.ts'
+import { wild } from '../lib/wild.ts'
 import { sky } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
@@ -240,7 +241,7 @@ export function Snow() {
   useFrame(({ clock, camera }) => {
     const u = (pts.material as THREE.ShaderMaterial).uniforms
     u.t.value = clock.elapsedTime
-    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow * (1 - Math.min(1, sky.rain * 5))) / 100))
+    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow * (1 - Math.min(1, sky.rain * 5)) * (1 - wild(camera.position))) / 100))
     ;(u.eye.value as THREE.Vector3).copy(camera.position)
   })
   return <primitive object={pts} />

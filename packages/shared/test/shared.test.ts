@@ -92,7 +92,7 @@ test('you can walk up the ramp but not through the stage', () => {
 })
 test('nobody ends up inside a box', () => {
   for (const b of BOXES) {
-    const ground = hill((b.x0 + b.x1) / 2)
+    const ground = hill((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
     // Low decks are there to step onto, and raised things like the high stats board have room to walk under
     if (b.top - ground <= 0.35 || (b.bottom ?? 0) > ground + PLAYER_H) continue
     const p = { x: (b.x0 + b.x1) / 2, y: ground, z: (b.z0 + b.z1) / 2 }
@@ -154,7 +154,7 @@ test('positions, throws and looks survive the trip', () => {
   for (const p of [[0, 0, 0, 0, 0], [-70.5, 0, 70.5, 3.1, 8], [12.34, 5.5, -48.2, -1.57, 3], [1, 29, 2, 9.42, 1], [20, 0, -101.5, 0, 1], [-150.2, 2, 40, 0, 0], [3, 0.5, 3, -2.2, 23], [4, 10.9, 4, 0.5, 63], [5, 18.3, 5, 0.5, 40]] as Pos[]) {
     packPos(v, 3, p)
     const q = unpackPos(v, 3)
-    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= (p[1] < 11 ? 0.02 : 0.09) && Math.abs(p[2] - q[2]) <= 0.012, `${p} ${q}`)
+    assert.ok(Math.abs(p[0] - q[0]) <= 0.011 && Math.abs(p[1] - q[1]) <= (p[1] < 11 ? 0.02 : 0.09) && Math.abs(p[2] - q[2]) <= 0.021, `${p} ${q}`)
     // 128 headings round the circle
     assert.ok(Math.abs(Math.sin((p[3] - q[3]) / 2)) < 0.013)
     assert.equal(q[4], p[4])
@@ -312,7 +312,7 @@ test('Ramhlun North is entered from the back yard only, and every store there ca
   assert.deepEqual([stallOk(29), stallOk(30), stallOk(31), stallOk(PLOTS.length), stallOk(PLOTS.length + 1)], [true, false, true, true, false])
   assert.deepEqual([plotName(28), plotName(30), isStore(28), isStore(30)], ['Stall 29', 'Store 1', false, true])
   assert.equal(stallFee(31), RN_FEES[0])
-  assert.equal(BENCHES.filter((b) => !b.rn && !b.ruai).length, 9)
+  assert.equal(BENCHES.filter((b) => !b.rn && !b.ruai && !b.tlang).length, 9)
 })
 test('loadouts only keep what the wallet owns', async () => {
   const { cleanLoadout, magOf, BLASTERS, DEFAULT_LOADOUT, kitOf } = await import('../src/index.ts')

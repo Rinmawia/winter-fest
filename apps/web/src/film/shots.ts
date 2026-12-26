@@ -86,7 +86,7 @@ export function planOf(m: MomentFilm, want?: Style): Plan | null {
   const times = Array.from({ length: Math.floor(m.info.ms / 1000 / STEP) + 1 }, (_, i) => i * STEP)
   const [a, z] = [star.at(from), star.at(from + secs)]
   const travel = Math.hypot(z[0] - a[0], z[2] - a[2])
-  const high = times.some((t) => { const p = star.at(t); return p[1] - Math.max(0, hill(p[0])) > 3 })
+  const high = times.some((t) => { const p = star.at(t); return p[1] - Math.max(0, hill(p[0], p[2])) > 3 })
   // Every third one is a portrait, unless there is too much going on for a long lens
   const calm = travel < 4 && !high && kind !== 'war' && kind !== 'magic' && kind !== 'ride'
   const style: Style = want ?? (id % 3 === 0 && calm ? 'portrait' : 'regular')
@@ -135,7 +135,7 @@ export function planOf(m: MomentFilm, want?: Style): Plan | null {
         const a = side + move.turn(u)
         const d = dist * move.near(u)
         const eye: V3 = [h[0] + Math.sin(a) * d, h[1] + height + move.up(u) * (look === 'portrait' ? 1 : star.tall), h[2] + Math.cos(a) * d]
-        eye[1] = Math.max(eye[1], hill(eye[0]) + 0.5)
+        eye[1] = Math.max(eye[1], hill(eye[0], eye[2]) + 0.5)
         return { eye, at: [p[0], p[1] + height + over, p[2]], fov }
       },
     }

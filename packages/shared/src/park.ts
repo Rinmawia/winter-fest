@@ -4,16 +4,21 @@
  * metres like world.ts, and the rides run on server time, so everybody sees the same cabin at the
  * same height.
  */
+import { tlangGround } from './tlang.ts'
 import type { Rect } from './world.ts'
 
 export const PARK: Rect = { x0: -104, x1: -58, z0: -8.5, z1: 81 }
 /**
  * The land rises gently through the park, so the carnival sits on a rise that the festival can see.
- * Height only depends on x: flat in the festival, a smooth climb across the park, flat again on top.
+ * At the fest height only depends on x: flat in the festival, a smooth climb across the park, flat again on
+ * top. South of it is Sakawrhmuituai Tlang, so whatever can be there needs `z` as well, see tlang.ts.
  */
 export const HILL = 4
 const RISE = { from: -62, to: -100 }
-export function hill(x: number): number {
+export function hill(x: number, z = 0): number {
+  return z > PARK.z1 + 1 || x < -186 || x > 100 ? tlangGround(x, z, slope(x)) : slope(x)
+}
+function slope(x: number): number {
   if (x >= RISE.from) return 0
   if (x <= RISE.to) return HILL
   const t = (RISE.from - x) / (RISE.from - RISE.to)
@@ -145,7 +150,7 @@ export const PARK_TREES: ParkTree[] = (() => {
 export const TRUNK_R = 0.4
 
 /** `ry` faces the way you look while sitting. `y` is how high the floor under it stands above the ground, and `rn` marks the ones in Ramhlun North, which are not drawn as park benches. */
-export interface SeatSpot { x: number; z: number; ry: number; y?: number; rn?: boolean; /** At a table of Krismas Ruai, only there on its day, see ruai.ts. */ ruai?: boolean }
+export interface SeatSpot { x: number; z: number; ry: number; y?: number; rn?: boolean; /** On Sakawrhmuituai Tlang, with a bench of its own look. */ tlang?: boolean; /** At a table of Krismas Ruai, only there on its day, see ruai.ts. */ ruai?: boolean }
 export const PARK_BENCHES: SeatSpot[] = [
   { x: -90, z: 4.6, ry: 0 }, { x: -95.4, z: 10, ry: Math.PI / 2 }, { x: -84.6, z: 10, ry: -Math.PI / 2 },
   { x: -74, z: 63.6, ry: 0 }, { x: -68.2, z: 69.5, ry: -Math.PI / 2 }, { x: -79.8, z: 69.5, ry: Math.PI / 2 }, { x: -74, z: 75.4, ry: Math.PI },

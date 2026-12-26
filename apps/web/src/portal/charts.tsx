@@ -1,4 +1,4 @@
-import { AREAS, HEAT, PLACES, RN, RN_WEST, CARNIVAL, PARK, BACKYARD, FEST, type Rect, areaAt } from '@winter-fest/shared'
+import { TLANG, AREAS, HEAT, PLACES, RN, RN_WEST, CARNIVAL, PARK, BACKYARD, FEST, type Rect, areaAt } from '@winter-fest/shared'
 import { useState } from 'react'
 
 export const num = (n: number) => n.toLocaleString('en-IN')
@@ -61,8 +61,8 @@ export function Week({ rows }: { rows: number[][] }) {
   )
 }
 
-const NAMED = [['Stage', PLACES.stage], ['Arcade', PLACES.arcade], ['Photos', PLACES.photo], ['Park', { x: -81, z: 20 }], ['Carnival', { x: -130, z: 38 }], ['Ramhlun North', { x: -20, z: -36 }], ['Cosmos garden', { x: 12, z: -13 }]] as const
-const LAND: Rect[] = [RN, RN_WEST, CARNIVAL, PARK, BACKYARD, FEST]
+const NAMED = [['Stage', PLACES.stage], ['Arcade', PLACES.arcade], ['Photos', PLACES.photo], ['Park', { x: -81, z: 20 }], ['Carnival', { x: -130, z: 38 }], ['Ramhlun North', { x: -20, z: -36 }], ['Cosmos garden', { x: 12, z: -13 }], ['Sakawrhmuituai Tlang', { x: -88, z: 178 }]] as const
+const LAND: Rect[] = [RN, RN_WEST, CARNIVAL, PARK, BACKYARD, FEST, TLANG]
 /** The fest from above, brighter where people spent more time. The stage is at the top of the fest ground. */
 export function HeatMap({ cells }: { cells: [number, number][] }) {
   const [at, setAt] = useState<number | null>(null)

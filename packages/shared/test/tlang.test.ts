@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { BENCHES, HOUR, POS_BYTES, TLANG, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_PEAK, TLANG_TIMES, TRAIL, collide, hill, inWorld, istDay, onTlang, packPos, tlangGate, tlangLeft, tlangOpen, tlangShut, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
+
+/** Walks in a straight line in steps like the page's own. */
+function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
+  for (let i = 0; i < 400; i++) {
+    const d = Math.hypot(to.x - p.x, to.z - p.z)
+    if (d < 0.3) return true
+    p.x += ((to.x - p.x) / d) * 0.1
+    p.z += ((to.z - p.z) / d) * 0.1
+    collide(p, 0.3)
+  }
+  return false
+}
+const at = (h: number) => istDay(1_798_270_000_000) + h * HOUR
+
+test('Sakawrhmuituai Tlang is open from 5 AM to 9 PM in India', () => {
+  assert.equal(TLANG_TIMES, '5 AM to 9 PM')
+  assert.deepEqual([4.99, 5, 12, 20.99, 21, 23.9, 0].map((h) => tlangOpen(at(h))), [false, true, true, true, false, false, false])
+  assert.equal(Math.round(tlangLeft(at(20.75)) / 60_000), 15)
+  // A few seconds to get down, and nobody in the park is ever meant
+  assert.equal(tlangShut(150, at(21) + 5000), false)
+  assert.equal(tlangShut(150, at(21) + 9000), true)
+  assert.equal(tlangShut(TLANG_FOOT.z, at(23)), false)
+})
+test('the trail leads from the park to the top, and nowhere off it', () => {
+  const p = { ...TLANG_FOOT, y: 0 }
+  for (const t of TRAIL.filter((_, i) => i % 4 === 0)) if (t.z > TLANG_FOOT.z) assert.ok(walk(p, t), `stuck at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`)
+  assert.ok(walk(p, TLANG_PEAK))
+  assert.equal(zoneAt(p.x, p.z), 'tlang')
+  // Over the cliff in the west and into the woods in the east
+  for (const x of [-160, -20]) {
+    const q = { x: -96.5, y: 0, z: 160 }
+    walk(q, { x, z: 160 })
+    assert.ok(onTlang(q.x, q.z, 0.1) && inWorld(q.x, q.z), `${q.x}`)
+  }
+  let steep = 0
+  for (let i = 1; i < TRAIL.length; i++) steep = Math.max(steep, Math.abs(hill(TRAIL[i].x, TRAIL[i].z) - hill(TRAIL[i - 1].x, TRAIL[i - 1].z)) / Math.max(0.1, TRAIL[i].s - TRAIL[i - 1].s))
+  assert.ok(steep < 0.9, `${steep}`)
+})
+test('only the gate leads up, and at night not even that', () => {
+  const beside = { x: TLANG_GATE.x + 8, y: 0, z: 79 }
+  assert.equal(walk(beside, { x: TLANG_GATE.x + 8, z: 95 }), false)
+  tlangGate.open = false
+  const p = { ...TLANG_FOOT, y: 0 }
+  assert.equal(walk(p, { x: TLANG_GATE.x, z: 95 }), false)
+  assert.ok(p.z < TLANG.z0 + 1, `${p.z}`)
+  tlangGate.open = true
+})
+test('the cliff is in the west, and the benches look over it', () => {
+  for (const z of [145, 155, 165, 180, 195]) {
+    const t = toTrail(TRAIL.find((q) => q.z >= z)!.x, z)
+    assert.ok(hill(t.x, z) - hill(t.x - t.half - 10, z) > 8, `z ${z}`)
+  }
+  assert.equal(BENCHES.filter((b) => b.tlang).length, TLANG_BENCHES.length)
+  for (const b of TLANG_BENCHES) assert.ok(onTlang(b.x, b.z) && Math.sin(b.ry) < -0.99)
+})
+test('places on the hill survive the trip', () => {
+  const v = new DataView(new ArrayBuffer(POS_BYTES))
+  for (const t of TRAIL) {
+    const p: Pos = [t.x, hill(t.x, t.z) + 0.5, t.z, 1, 0]
+    packPos(v, 0, p)
+    const q = unpackPos(v, 0)
+    assert.ok(Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.04 && Math.abs(p[1] - q[1]) < 0.12, `${p} ${q}`)
+  }
+})

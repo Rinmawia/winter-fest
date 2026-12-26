@@ -226,7 +226,7 @@ function rigGoal() {
   const c = Math.cos(rig.pitch)
   const d = rig.dist * rig.near
   want.set(goal.x + Math.sin(rig.yaw) * c * d, goal.y + Math.sin(rig.pitch) * d, goal.z + Math.cos(rig.yaw) * c * d)
-  want.y = Math.max(want.y, hill(want.x) + DRONE.floor)
+  want.y = Math.max(want.y, hill(want.x, want.z) + DRONE.floor)
 }
 /** How much of the way out from somebody is free of tents and walls, so those never come between them and the camera. */
 function clear() {
@@ -346,7 +346,7 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
   } else free(x, z, y, dt, quick)
   p.x = clamp(p.x, -DRONE.reach, DRONE.reach)
   p.z = clamp(p.z, -DRONE.reach, DRONE.reach)
-  p.y = clamp(p.y, hill(p.x) + DRONE.floor, DRONE.top)
+  p.y = clamp(p.y, hill(p.x, p.z) + DRONE.floor, DRONE.top)
 
   if (drone.target) {
     const flat = Math.hypot(p.x - goal.x, p.z - goal.z)

@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { sky } from '../lib/sky.ts'
+import { wild } from '../lib/wild.ts'
+import { useLook } from './Areas.tsx'
 import { FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
 
 /**
@@ -238,12 +240,12 @@ export function Skyline() {
       uniforms: {
         tDay: { value: tex(paintDay()) }, tLights: { value: tex(paintLights()) }, tCrests: { value: crests }, tNoise: { value: noiseTex() },
         low: { value: c.low }, mid: { value: c.mid }, glow: { value: c.glow }, fog: { value: c.fog }, lit: { value: c.cloudLit }, sun: { value: sky.sun },
-        day: { value: 0 }, dark: { value: 1 }, sunny: { value: 0 }, mist: { value: 0 }, valley: { value: 0 }, rain: { value: 0 }, alt: { value: 0 }, t: { value: 0 },
+        day: { value: 0 }, dark: { value: 1 }, sunny: { value: 0 }, mist: { value: 0 }, valley: { value: 0 }, rain: { value: 0 }, alt: { value: 0 }, t: { value: 0 }, k: { value: 1 },
       },
       vertexShader: `varying vec2 at; varying vec3 way;\n${FAR_AWAY}void main() { at = uv; way = position; gl_Position = farAway(position); }`,
       fragmentShader: `
         varying vec2 at; varying vec3 way;
-        uniform sampler2D tDay, tLights, tCrests, tNoise; uniform vec3 low, mid, glow, fog, lit, sun; uniform float day, dark, sunny, mist, valley, rain, alt, t;
+        uniform sampler2D tDay, tLights, tCrests, tNoise; uniform vec3 low, mid, glow, fog, lit, sun; uniform float day, dark, sunny, mist, valley, rain, alt, t, k;
         void main() {
           // Two turns of the same panorama make the band
           vec2 uv = vec2(at.x * 2., at.y);
@@ -273,7 +275,7 @@ export function Skyline() {
 
           c += texture2D(tLights, uv).rgb * .55 * dark * (1. - .8 * sea) * (1. - .6 * mist);
           c = mix(c, fog, max(mist * (.55 + .35 * isFar), smoothstep(${((HORIZON + 20) / H).toFixed(4)}, 1., y)));
-          gl_FragColor = vec4(c, hill.a);
+          gl_FragColor = vec4(c, hill.a * k);
           ${TO_SCREEN}
         }`,
     })
@@ -287,5 +289,7 @@ export function Skyline() {
     for (const k of ['day', 'dark', 'sunny', 'mist', 'valley', 'rain', 'alt'] as const) u[k].value = sky[k]
     u.t.value = clock.elapsedTime
   })
+  // On Sakawrhmuituai Tlang the wide land of Ranges.tsx takes its place
+  useLook((eye) => { const k = 1 - wild(eye); mesh.visible = k > 0; mesh.material.uniforms.k.value = k })
   return <primitive object={mesh} />
 }
