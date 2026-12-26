@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { solidAt, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
-import { aiming, areKissing, fire, follow, inMatch, letGo } from '../lib/actions.ts'
+import { aiming, areKissing, endKiss, fire, follow, inKiss, inMatch, letGo, pointing } from '../lib/actions.ts'
 import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { keepOut } from '../lib/jobs.ts'
@@ -153,7 +153,10 @@ function stepMe(dt: number) {
     // A selfie camera looks back at you, so the controls turn round with it
     if (cam.photo && cam.selfie) dir += Math.PI
     if (scoot) jumpHint()
-    else emote.until = 0
+    else {
+      if (emote.code === Anim.kiss && now < emote.until) endKiss()
+      emote.until = 0
+    }
     if (s.following) follow(null)
   } else if (s.following) {
     const t = ents.get(s.following)
@@ -270,6 +273,7 @@ function stepMe(dt: number) {
     grounded = false
     pressAt = 0
     groundAt_ = 0
+    if (inKiss()) endKiss()
     emote.until = 0
     blip('jump')
   }
@@ -312,6 +316,7 @@ function stepMe(dt: number) {
     }
   } else grounded = false
   me.anim = top ? Anim.ride : !grounded ? Anim.jump : performance.now() < emote.until ? emote.code : moving ? (run && !top ? Anim.run : Anim.walk) : Anim.idle
+  if (me.anim === Anim.lie && pointing.on) me.anim = Anim.point
   // Leading a dance: standing still is swaying with your partner
   if (me.anim === Anim.idle && s.links.some((l) => l.kind === 'dance' && l.leader === me.id)) me.anim = Anim.duet
 }
@@ -404,6 +409,9 @@ function Simulation() {
       e.pose.link = null
       e.pose.grip = null
       e.pose.kissTo = null
+      // A phone put away in the middle of a kiss sends nothing more, and the kiss still has to end
+      if (e.anim !== Anim.kiss) e.pose.kissAt = undefined
+      else if (now - (e.pose.kissAt ??= now) > KISS_MS) e.anim = Anim.idle
     }
     me.pose.link = null
     me.pose.grip = null
@@ -456,7 +464,8 @@ function Simulation() {
         // Close enough that the two hands meet between them. The follower walks on the leader's left,
         // unless only the follower is taking a selfie: then sides swap, so their right hand is free for it
         // Kissing, they step in close: each turns to the other and leans in
-        const kissing = a.anim === Anim.kiss || b.anim === Anim.kiss
+        // Only the leader counts: if each took it from the other, neither could ever stop
+        const kissing = a.anim === Anim.kiss
         // Different heights: the taller one bows at the waist and the shorter one lifts the chin, so the lips meet.
         // Bowing also brings the face forward, so they stand that much further apart
         const kb0 = sizeOf(tallOf(players[b.id]?.look))
@@ -476,14 +485,16 @@ function Simulation() {
         const kb = sizeOf(tallOf(players[b.id]?.look))
         const share = k / (k + kb)
         a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, gap * swap * share, (a.anim === Anim.sit ? 0.2 : 0.72) * Math.min(k, kb) + 0.08 * Math.abs(k - kb) - (a.flat ? Math.max(0, out) / 2 : 0), 0.1)
-        // The follower copies the leader's moves, except a kiss: either one starting it is enough
-        if (b.anim === Anim.kiss || a.anim === Anim.kiss) a.anim = b.anim = Anim.kiss
-        else if (!posing) b.anim = a.anim
+        // The follower copies the leader's moves. Pointing at the sky is up to each of them
+        const point = b.id === myId ? pointing.on : b.anim === Anim.point
+        if (kissing || !posing) b.anim = a.anim === Anim.lie || a.anim === Anim.point ? (point ? Anim.point : Anim.lie) : a.anim
         b.flat = a.flat
         if (RESTING.has(a.anim) && areKissing(a.id, b.id)) { b.ry = a.ry; kissThere(a, b, k, kb) }
       }
       b.ry = a.ry
     }
+    // Up again, the arm is down again
+    if (me.anim !== Anim.lie && me.anim !== Anim.point) pointing.on = false
     const clock = serverNow()
     dancers.clear()
     for (const e of [me, ...ents.values()]) {
@@ -497,7 +508,7 @@ function Simulation() {
       const went = Math.hypot(e.pos.x - (e.pose.lastX ?? e.pos.x), e.pos.z - (e.pose.lastZ ?? e.pos.z)) / Math.max(dt, 0.001)
       e.pose.lastX = e.pos.x
       e.pose.lastZ = e.pos.z
-      const push = (e.anim === Anim.sit || e.anim === Anim.lie) && went > 0.25 && went < 6 ? 1 : 0
+      const push = (e.anim === Anim.sit || e.anim === Anim.lie || e.anim === Anim.point) && went > 0.25 && went < 6 ? 1 : 0
       e.pose.scoot = (e.pose.scoot ?? 0) + (push - (e.pose.scoot ?? 0)) * (1 - Math.exp(-7 * dt))
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
@@ -679,7 +690,7 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
 }
 
 /** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
-const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.sleep]: 0.5 }
+const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.point]: 0.5, [Anim.sleep]: 0.5 }
 
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {

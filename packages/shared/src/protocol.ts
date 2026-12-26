@@ -46,17 +46,19 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** The dance floor's own moves, see floor.ts. */
   cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56,
   /** Flat on the back in a tent, see camp.ts, and out in the open, looking at the sky. */
-  sleep: 57, lie: 58 } as const
+  sleep: 57, lie: 58,
+  /** Lying as in `lie`, with one arm up at a star. */
+  point: 59 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.lie
+export const ANIM_MAX = Anim.point
 /** Flat on the back. */
-export const LYING: ReadonlySet<number> = new Set([Anim.sleep, Anim.lie])
+export const LYING: ReadonlySet<number> = new Set([Anim.sleep, Anim.lie, Anim.point])
 /** Sitting or lying: a kiss goes on top of these, and does not change them. */
 export const RESTING: ReadonlySet<number> = new Set([Anim.sit, Anim.seat, Anim.swing, ...LYING])
-/** How long a kiss lasts. */
-export const KISS_MS = 7000
+/** The longest a kiss lasts. Either of the two can end it sooner. */
+export const KISS_MS = 30_000
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -132,7 +134,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 24
+export const PROTOCOL = 25
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -236,6 +238,8 @@ export type ClientMsg =
   | { t: 'podInvite'; to: string }
   | { t: 'podJoin'; from: string }
   | { t: 'kissAnswer'; from: string; ok: boolean }
+  /** Enough kissing, for both. */
+  | { t: 'kissEnd' }
   | { t: 'answer'; from: string; ok: boolean }
   | { t: 'unlink' }
   /** Sit on a side of a pod, or leave the pods or the match. See POD_SIZES and war.ts. */
@@ -372,7 +376,7 @@ export type ServerMsg =
   /** Sent to both: they kiss now. */
   | { t: 'kiss'; with: string }
   /** Sent to everyone: these two kiss now, whatever they sit, lie or ride on. */
-  | { t: 'kissing'; a: string; b: string }
+  | { t: 'kissing'; a: string; b: string; /** It is over, before its time. */ end?: true }
   /** The person whose hand you hold boarded a ride: board beside them. */
   | ({ t: 'rideWith'; from: string } & RideWith)
   | { t: 'link'; link: Link }

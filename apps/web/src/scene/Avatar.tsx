@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
 import { floorPose } from './floorDance.ts'
 import { otbPose } from './otbDance.ts'
+import { starNow } from '../lib/stars.ts'
 import { useStore } from '../lib/store.ts'
 import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
@@ -55,6 +56,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
   const wheels = useRef<THREE.Group>(null)
   const peace = useRef<THREE.Group>(null!)
   const fheart = useRef<THREE.Group>(null!)
+  /** The pointing finger of either hand. */
+  const finger = useRef<(THREE.Mesh | null)[]>([])
   const bar = useRef<THREE.Group>(null!)
   const strap = useRef<THREE.Group>(null)
   const skates = useRef<(THREE.Group | null)[]>([])
@@ -177,7 +180,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const chin = dip < 0 ? Math.min(0.5, -dip * 3.2) : kissBend(dip, sizeOf(look.tall)) * 0.95
       p = [0.05, 0.05, 0.06, -0.06, 0, 0, 0, turn, 0.16 - chin, turn * 0.22, 0.2, 0, dip > 0 ? 0.02 : 0.12]
     }
-    else if (a === Anim.lie) {
+    else if (a === Anim.lie || a === Anim.point) {
       const b = s(t * 1.3)
       // Hand in hand: flat, with the arms along the body. Alone: both hands under the head and the ankles crossed, watching the sky
       p = pose.link === 'handL' || pose.link === 'handR' ? [0.02, 0.02, 0.2, -0.2, 0, 0, b * 0.006, 0, b * 0.02, 0, 0, 0.05, 0]
@@ -218,7 +221,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     else if (a === Anim.sleep) p = [-0.5, -0.5, -0.5, 0.5, 0.03, -0.03, s(t * 1.4) * 0.008, 0, -0.08 + s(t * 1.4) * 0.02, 0.12, 0, 0, 0]
     else if (a >= Anim.cheraw && a <= Anim.dab) p = floorPose(a, t, p)
     // Scooting along: heels and hands push in turn
-    if (pose.scoot && (a === Anim.sit || a === Anim.lie)) {
+    if (pose.scoot && (a === Anim.sit || a === Anim.lie || a === Anim.point)) {
       const w = s(t * 8) * pose.scoot
       const far = a === Anim.sit ? 0.16 : 0.22
       p[4] += w * far; p[5] -= w * far
@@ -275,7 +278,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
         p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
       } else if (ph === PhoneBit.shoot) { p[0] = p[1] = -1.62; p[2] = -0.42; p[3] = 0.42; p[8] = 0 }
-      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free || a === Anim.lie) { p[0] = -1.05; p[2] = -0.42 } }
+      else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free || a === Anim.lie || a === Anim.point) { p[0] = -1.05; p[2] = -0.42 } }
       else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
       else if (light && free) { p[1] = -1.35; p[3] = -0.05 }
     } else if (pose.hold && !riding && !busy && (free || DANCE_SET.has(a))) {
@@ -341,6 +344,20 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       } else if (left) { p[0] = -0.18; p[2] = 0.42 }
       else { p[1] = -0.18; p[3] = -0.42 }
     }
+    // Pointing at a star, with a hand that is free
+    const points = a !== Anim.point ? null : pose.link !== 'handR' && !inHand ? 'R' : pose.link !== 'handL' ? 'L' : null
+    if (points) {
+      const arm = points === 'L' ? armL.current : armR.current
+      const [x, y, z] = starNow()
+      arm.parent!.updateWorldMatrix(true, false)
+      arm.getWorldPosition(grip)
+      grip.set(grip.x + x * 50, grip.y + y * 50, grip.z + z * 50)
+      arm.parent!.worldToLocal(grip).sub(arm.position).normalize()
+      p[points === 'L' ? 0 : 1] = Math.atan2(-grip.z, -grip.y)
+      p[points === 'L' ? 2 : 3] = Math.asin(Math.max(-1, Math.min(1, grip.x)))
+      p[9] = Math.max(-0.35, Math.min(0.35, grip.x * 0.6)); p[10] = 0
+    }
+    finger.current.forEach((f, i) => { if (f) f.visible = points === (i ? 'R' : 'L') })
     const since = performance.now() - pose.kick
     // A melee swing: wind up over the right shoulder, chop down and across the body, then recover
     const melee = isMelee(pose.hold) && since < SWING_MS
@@ -468,7 +485,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const k = sizeOf(look.tall)
       dish.current.position.set(0, (RUAI_TABLE.h - SEAT_H) / k, (RUAI_TABLE.bench - RUAI_TABLE.w / 2 + 0.24) / k)
     }
-    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && a !== Anim.lie && pose.hold !== 'guitar'
+    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && a !== Anim.lie && a !== Anim.point && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
@@ -507,6 +524,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
           <group ref={mag} visible={false} position={[0, JOINT.hand - 0.06, 0.04]} scale={[1.1, 0.95, 1.1]}>
             <Bake k="mag"><Box s={[0.07, 0.16, 0.1]} at={[0, 0, 0]} c="#2a303b" /><Box s={[0.074, 0.03, 0.104]} at={[0, 0.07, 0]} c="#5fe9ff" glow={0.6} /></Bake>
           </group>
+          <mesh ref={(m) => { finger.current[0] = m }} visible={false} geometry={INDEX} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0, JOINT.hand - 0.075, 0.01]} />
           <group ref={peace} visible={false} position={[0, JOINT.hand - 0.03, 0]}>
             {[1, -1].map((s) => <mesh key={s} geometry={FINGER} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0.017 * s, -0.035, 0.01]} rotation-z={0.24 * s} />)}
           </group>
@@ -521,6 +539,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
           </group>
         )}
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
+          <mesh ref={(m) => { finger.current[1] = m }} visible={false} geometry={INDEX} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0, JOINT.hand - 0.075, 0.01]} />
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
             {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} /></group>}
             {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
@@ -591,6 +610,7 @@ function Skate() {
 /** The fingers of a V are the color of the glove. */
 const GLOVED = new Set(['mittens', 'gloves', 'opera'])
 const FINGER = new THREE.CapsuleGeometry(0.0115, 0.05, 3, 8)
+const INDEX = new THREE.CapsuleGeometry(0.014, 0.075, 3, 8)
 const skins = new Map<string, THREE.Material>()
 const skinMat = (c: string) => skins.get(c) ?? skins.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c)!
 
