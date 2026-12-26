@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { ahead, floorAt, guide, marker, stepGuide } from '../lib/jobs.ts'
 import { cam, me } from '../lib/runtime.ts'
-import { useStore } from '../lib/store.ts'
+import { isBare, useStore } from '../lib/store.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 
 const TONES = { you: { bg: '#ffffff', fg: '#0c211c' }, work: { bg: '#ffc400', fg: '#231a00' } }
@@ -144,5 +144,6 @@ const WHITE = new THREE.Color('#ffffff')
 export function JobGuide() {
   const role = useStore((s) => s.job?.role)
   const goal = useStore((s) => s.goal !== null)
-  return role || goal ? <><Marker />{(role === 'rider' || goal) && <Lead />}</> : null
+  const bare = useStore(isBare)
+  return !bare && (role || goal) ? <><Marker />{(role === 'rider' || goal) && <Lead />}</> : null
 }

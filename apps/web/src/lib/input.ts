@@ -10,7 +10,7 @@ import { leavePod, onPod } from './pods.ts'
 import { portrait } from './portrait.ts'
 import { setLens } from './lens.ts'
 import { cam, input } from './runtime.ts'
-import { get, set, toggleMouseLook, uiBusy } from './store.ts'
+import { get, isBare, set, setBare, toggleMouseLook, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
 
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'])
@@ -103,8 +103,10 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         return
       }
       if (e.key === 'Escape') {
+        const wrote = typing(e.target)
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         const s = get()
+        if (isBare(s) && !s.modal && !wrote) return setBare(false)
         // With nothing open, Esc steps off a Gel Blaster pod, or a locked ride seat
         if (!s.modal && !s.phone && !s.bag && seat.on && (seat.on.lock || EXIT_RIDES.includes(seat.on.kind))) {
           if (onPod()) return leavePod()
@@ -157,6 +159,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       // X: arm mode on and off. A weapon takes the place of anything from the bag in hand
       else if (e.code === 'KeyX') { if (!inMatch(s)) toggleArms() }
       else if (e.code === 'KeyU') { if (!inMatch(s)) toggleMouseLook() }
+      else if (e.code === 'KeyI') { if (!inMatch(s)) setBare(!s.hideUi) }
       // Lalruanga: Y flies, J opens the spells and the digits pick one. For the other legends J is their power
       else if (e.code === 'KeyY' && isMagician(s)) toggleFly()
       else if (e.code === 'KeyJ' && isMagician(s)) { if (!inMatch(s)) set({ spells: !s.spells, wand: null }) }
@@ -192,6 +195,8 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     let press = 0
     let travel = 0
     let pinched = false
+    // The last tap on the world, to know a double tap
+    let tap = { at: -Infinity, x: 0, y: 0 }
     const pd = (e: PointerEvent) => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -267,6 +272,12 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       if (drone.on && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 6 && !uiBusy()) {
         track(drone.pick?.(e.clientX, e.clientY) ?? null)
         set({ droneList: false })
+      }
+      // With the buttons hidden, a double tap or double click brings them back. With a mouse on the trigger, clicks are shots
+      if (isBare() && !drone.on && !get().wand && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 10 && !(aiming() && e.pointerType === 'mouse')) {
+        const twice = e.timeStamp - tap.at < 400 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 48
+        tap = { at: twice ? -Infinity : e.timeStamp, x: e.clientX, y: e.clientY }
+        if (twice) setBare(false)
       }
       // Portrait mode: a tap says what should be sharp
       if (portrait.on && cam.photo && ours && !pinched && e.button === 0 && e.type === 'pointerup' && travel < 10) portrait.tapped?.(e.clientX, e.clientY)

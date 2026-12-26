@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { inMatch } from '../lib/actions.ts'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { chatSent, noteChatTyping, send } from '../lib/net.ts'
-import { type ChatLine, set, useStore } from '../lib/store.ts'
+import { type ChatLine, isBare, set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
 
 const HUES = ['#ff8f8f', '#ffc27a', '#ffe08a', '#8ff0c4', '#8fd6ff', '#b7b0ff', '#ff9fd6']
@@ -78,6 +78,7 @@ export function Chat({ open: always }: { open?: boolean } = {}) {
   const touch = useStore((s) => s.touch)
   const overlay = useStore((s) => s.chatOverlay)
   const war = useStore((s) => inMatch(s))
+  const bare = useStore(isBare)
   const list = useRef<HTMLUListElement>(null)
   const stick = useRef(true)
   const latest = shown.at(-1)?.key
@@ -94,7 +95,8 @@ export function Chat({ open: always }: { open?: boolean } = {}) {
   if (touch) return overlay ? <><PinBar peek /><ul className={war ? 'chat-peek war-peek' : 'chat-peek'} aria-live="polite">{shown.slice(war ? -4 : -7).map((l) => <ChatLineView key={l.key} l={l} />)}</ul></> : null
   if (!open) return <><PinBar peek /><ul className="chat-peek desk" aria-live="polite">{shown.slice(-12).map((l) => <ChatLineView key={l.key} l={l} />)}</ul></>
   return (
-    <section className="chat panel" aria-label="Chat">
+    // With the buttons hidden the box is only there while you write
+    <section className="chat panel" aria-label="Chat" onBlur={(e) => bare && !always && !e.currentTarget.contains(e.relatedTarget) && set({ chatOpen: false })}>
       <PinBar />
       <ul ref={list} onScroll={(e) => { const t = e.currentTarget; stick.current = t.scrollHeight - t.scrollTop - t.clientHeight < 30 }}>
         {shown.length ? shown.map((l) => <ChatLineView key={l.key} l={l} pinnable />) : <li className="sys">Say hi to everyone at the fest. Private chats are in the Messages app on your phone.</li>}

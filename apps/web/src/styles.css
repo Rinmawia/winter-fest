@@ -205,6 +205,11 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 /* HUD: only its children take pointers */
 .hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
 .hud > *, .top-left > *, .bottom > * { pointer-events: auto; }
+/* All buttons hidden: the chat stays, the stick works unseen, and so does a lost connection's notice */
+.hud.bare > :not(.top-left, .stick, .scrim, .conn), .hud.bare .top-row { display: none !important; }
+.hud.bare > .stick { opacity: 0; }
+/* The note on how to bring them back stays off the chat */
+.hud.bare ~ .toasts { top: auto; bottom: calc(90px + var(--b)); }
 .top-left, .asks, .toasts, .bottom { pointer-events: none !important; }
 .top-left { position: absolute; top: calc(14px + var(--t)); left: calc(14px + var(--l)); width: min(320px, calc(var(--vw) - 28px)); display: grid; gap: 10px; }
 .top-row { display: flex; align-items: center; gap: 10px; justify-self: start; }

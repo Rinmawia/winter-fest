@@ -21,7 +21,7 @@ import { stepFloor } from '../lib/floor.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
-import { get, hueOf, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
+import { get, hueOf, isBare, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { canFly, PUSH_FADE, force, stepAuras, wanding } from '../lib/magic.ts'
 import { CREATURE_TOP, Creature, Magic, stepLegends } from './Magic.tsx'
 import { Pets } from './Pets.tsx'
@@ -566,11 +566,12 @@ function solidLabels() {
   labels.forEach((l) => fix(l.material))
   dots?.forEach(fix)
 }
-/** Called each frame: labels go while the booth camera is looking. */
+/** Called each frame: labels go while the booth camera is looking, and with the buttons hidden. */
 function hideLabels() {
   solidLabels()
-  if (labelsHidden === cam.booth) return
-  labelsHidden = cam.booth
+  const hide = cam.booth || isBare()
+  if (labelsHidden === hide) return
+  labelsHidden = hide
   labels.forEach((l) => { l.visible = !labelsHidden })
 }
 /** The longest ordinary message takes about seven lines. */
@@ -637,7 +638,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed }:
   useEffect(() => () => tex.dispose(), [tex])
   const k = 0.0058
   const ref = useRef<THREE.Sprite>(null)
-  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
+  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !labelsHidden; return () => void labels.delete(l) }, [])
   // Films have the players' names, and none of the other floating words
   if (filming.on && !filmed) return null
   return (
@@ -672,7 +673,7 @@ const dotFrames = () => (dots ??= Array.from({ length: DOTS.frames }, (_, f) => 
 function TypingDots({ y }: { y: number }) {
   const { w, h, k } = DOTS
   const ref = useRef<THREE.Sprite>(null)
-  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !cam.booth; return () => void labels.delete(l) }, [])
+  useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); l.visible = !labelsHidden; return () => void labels.delete(l) }, [])
   useFrame(() => { if (ref.current && !calm.matches) ref.current.material = dotFrames()[Math.floor(performance.now() / DOTS.ms * DOTS.frames) % DOTS.frames] })
   return <sprite ref={ref} material={dotFrames()[3]} position={[0, y + (h * k) / 2, 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null} />
 }

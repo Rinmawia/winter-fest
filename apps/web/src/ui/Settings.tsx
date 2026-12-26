@@ -7,7 +7,7 @@ import { block, tagOf } from '../lib/dm.ts'
 import { GFX, LEVELS, canReal, type Level } from '../lib/gfx.ts'
 import { send } from '../lib/net.ts'
 import { SCENE, type SceneLook, setScene } from '../lib/scene.ts'
-import { type SettingsPage, UI_SIZES, type UiSize, get, set, setPopups, useStore } from '../lib/store.ts'
+import { type SettingsPage, UI_SIZES, type UiSize, get, set, setBare, setPopups, useStore } from '../lib/store.ts'
 import { stageSound, turnOnStageSound } from '../scene/MainScreen.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { startTour } from './Tour.tsx'
@@ -59,7 +59,7 @@ function List() {
       </div>
       <div>
         <Line n="lock" name={login ? 'Your account' : 'Create ID or sign in'} onClick={() => set({ modal: { k: 'account' }, phone: null })} />
-        <Line n="eye" name="Show the tour again" onClick={() => { set({ phone: null }); startTour() }} />
+        <Line n="eye" name="Show the tour again" onClick={() => { set({ phone: null }); setBare(false); startTour() }} />
         {/* Only on a device that has signed in to Admin once (the /admin page sets this) */}
         {loadLocal('admin', false) && <Line n="shield" name="Admin" onClick={() => set({ phone: 'admin' })} />}
       </div>

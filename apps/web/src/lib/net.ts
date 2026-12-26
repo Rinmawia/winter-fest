@@ -242,7 +242,7 @@ function handle(m: ServerMsg) {
       const text = 'Join the Winter Fest Discord! Chat with everyone, hear about events first and find friends to play with.'
       addLine({ id: '', name: '', text, system: true, tone: 'invite' })
       if (!useBiz.getState().discord) return
-      if (s.popups && !s.modal && !s.phone && s.phase === 'play' && !inMatch()) { blip('ping'); return set({ modal: { k: 'social', kind: 'discord' } }) }
+      if (s.popups && !s.hideUi && !s.modal && !s.phone && s.phase === 'play' && !inMatch()) { blip('ping'); return set({ modal: { k: 'social', kind: 'discord' } }) }
       return announce(text, 'invite', undefined, true)
     }
     case 'announce':

@@ -26,7 +26,7 @@ const PATIENCE_MS = 8000
 export function Festive() {
   const due = useStore((s) => s.festive)
   const card = useStore((s) => s.card)
-  const free = useStore((s) => s.phase === 'play' && !s.loading && s.conn === 'online' && !s.editing && !s.modal && !s.phone && !s.drone && !s.touring && !s.reveals.length && teamOf(s.war, s.myId) < 0)
+  const free = useStore((s) => s.phase === 'play' && !s.loading && s.conn === 'online' && !s.editing && !s.hideUi && !s.modal && !s.phone && !s.drone && !s.touring && !s.reveals.length && teamOf(s.war, s.myId) < 0)
   useEffect(() => {
     if (!due || card || !free) return
     const t = setTimeout(() => set({ card: due }), SETTLE_MS)

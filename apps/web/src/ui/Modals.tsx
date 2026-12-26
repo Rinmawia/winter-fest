@@ -80,7 +80,7 @@ export function Modals() {
 }
 
 const KEYS: [string, string][] = [
-  ['W A S D or arrows', 'Walk'], ['Mouse', 'Look around. Rest it at the left or right side to keep turning'], ['U', 'Mouse look on or off. Off, drag to look around'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold for higher'], ['E', 'Interact with what is near'], ['F or click', 'Use what you hold'], ['1 to 9', 'Hold an item (in arm mode: 1 primary, 2 melee)'], ['X', 'Arm mode on or off'], ['Y', 'Fly or land, as Lalruanga. Hold Space to rise'], ['J', 'Your skin\'s power. As Lalruanga, the spells: 1 to 6 to pick one, then click a player'], ['Q', 'Switch primary and melee'], ['R', 'Reload, or turn what you are moving at your camp'],
+  ['W A S D or arrows', 'Walk'], ['Mouse', 'Look around. Rest it at the left or right side to keep turning'], ['U', 'Mouse look on or off. Off, drag to look around'], ['I', 'Hide all buttons, or bring them back. The chat stays'], ['Shift', 'Sprint'], ['Space', 'Jump. Hold for higher'], ['E', 'Interact with what is near'], ['F or click', 'Use what you hold'], ['1 to 9', 'Hold an item (in arm mode: 1 primary, 2 melee)'], ['X', 'Arm mode on or off'], ['Y', 'Fly or land, as Lalruanga. Hold Space to rise'], ['J', 'Your skin\'s power. As Lalruanga, the spells: 1 to 6 to pick one, then click a player'], ['Q', 'Switch primary and melee'], ['R', 'Reload, or turn what you are moving at your camp'],
   ['Z or right click', 'Scope with a blaster'], ['B', 'Bag'], ['G', 'Emotes'], ['P', 'Phone'], ['C', 'Camera'], ['M', 'Map'], ['N', 'Messages'], ['K', 'Contacts'], ['O', 'Saved looks'], ['V', 'Edit avatar'], ['Tab', 'Player list'],
   ['L', 'Phone flash'], ['Enter, T or /', 'Chat'], ['Esc', 'Close'], ['H', 'This list'],
 ]
