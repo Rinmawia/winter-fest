@@ -31,7 +31,7 @@
     "trial": {
       "routes": [],
       "durable_objects": { "bindings": [{ "name": "Festival", "class_name": "Festival" }, { "name": "Shard", "class_name": "Shard" }, { "name": "Studio", "class_name": "Studio" }] },
-      "vars": { "SHARD_COUNT": "2", "SHARD_SIZE": "100", "SHARD_REGION": "apac" },
+      "vars": { "SHARD_COUNT": "2", "SHARD_SIZE": "100", "SHARD_REGION": "apac", "SITE_URL": "https://winter-fest-trial.winterfest.workers.dev" },
       "d1_databases": [{ "binding": "DB", "database_name": "winter-fest-trial", "database_id": "cb123b83-8090-44d2-8d3e-08959b9d1497", "migrations_dir": "migrations" }],
       "r2_buckets": [{ "binding": "PICS", "bucket_name": "winter-fest-pics-trial" }],
       "secrets": { "required": ["AUTH_SECRET", "BREVO_KEY"] }
