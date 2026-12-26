@@ -15,6 +15,7 @@ import { DRUNK_MS, passOut } from './tipsy.ts'
 const sober = new Map<string, ReturnType<typeof setTimeout>>()
 import { authToken, shownFor } from './account.ts'
 import { cameFrom, wentIn } from './visit.ts'
+import { tellApp, watchApps } from './apps.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
@@ -69,6 +70,7 @@ function askAgain() {
 let opens = 0
 export function connect() {
   if (ws) return
+  watchApps()
   useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light) syncHands() })
   ws = new PartySocket({ host: import.meta.env.VITE_PARTY_HOST || location.host, party: PARTY, room: ROOM, maxEnqueuedMessages: 0 })
   ws.binaryType = 'arraybuffer'
@@ -185,6 +187,7 @@ function handle(m: ServerMsg) {
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
         camps: m.camps ?? [], bare: m.bare ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
+      tellApp(true)
       setThleng(m.thleng ?? { phase: null, left: [0, 0] })
       setRuai(m.ruai ?? null)
       gotPlate(m.id, mine.plate ?? 0)
@@ -479,6 +482,9 @@ function handle(m: ServerMsg) {
     case 'snapLikes':
       set({ snaps: s.snaps.map((x) => (x.id === m.id ? { ...x, likes: m.likes, ...(m.liked !== undefined && { liked: m.liked }) } : x)) })
       if (m.by) { notify(`❤ ${m.by} liked your snap`); blip('ping') }
+      return
+    case 'wellbeing':
+      set({ well: m.well })
       return
     case 'snapWho':
       set({ snapWho: { id: m.id, views: m.views, likes: m.likes } })

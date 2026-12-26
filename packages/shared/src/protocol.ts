@@ -1,4 +1,4 @@
-import type { CameFrom } from './visits.ts'
+import type { AppId, CameFrom, Wellbeing } from './visits.ts'
 import type { AvatarLook } from './avatar.ts'
 import type { Entry } from './crowd.ts'
 import type { FestiveId, PackId, ShopMode, TopUp } from './coins.ts'
@@ -268,6 +268,10 @@ export type ClientMsg =
   | { t: 'unsnap'; id: number }
   /** Heart someone's snap, or take the heart back. */
   | { t: 'snapLike'; id: number; on: boolean }
+  /** My own screen time and what I did, for Settings, Wellbeing. */
+  | { t: 'wellbeing' }
+  /** The app I have open on my phone now, or none. */
+  | { t: 'app'; app: AppId | null }
   /** Who opened and who hearted your own snap. */
   | { t: 'snapWho'; id: number }
   /** Hang a booth photo on the photobooth wall, and fetch one that is up there. */
@@ -359,6 +363,7 @@ export type ServerMsg =
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }
   | { t: 'snapLikes'; id: number; likes: number; liked?: boolean; /** To the owner: who just liked it. */ by?: string }
+  | { t: 'wellbeing'; well: Wellbeing }
   /** Newest first. Hearted ones are in both lists. */
   | { t: 'snapWho'; id: number; views: string[]; likes: string[] }
   | { t: 'wall'; items: WallPhoto[] }

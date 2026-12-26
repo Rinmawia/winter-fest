@@ -642,6 +642,14 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .lines b { font-weight: 600; font-size: 15px; line-height: 1.25; }
 .lines small { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lines button > svg { flex: none; rotate: 180deg; opacity: .5; }
+.well-time { display: grid; gap: 2px; padding: 14px 16px; border-radius: 18px; background: var(--raise); } .well-time span, .well-time small { font-size: 13.5px; color: var(--dim); } .well-time b { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.well-days { display: flex; min-width: 0; } .well-days button { flex: 1; min-width: 0; padding: 0 1px; }
+.well-days span { display: flex; align-items: flex-end; justify-content: center; height: 110px; border-radius: 6px 6px 0 0; } .well-days span i { width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: #3987e5; }
+.well-days button[aria-pressed='true'] span { background: #f6f5f51f; } .well-days:has([aria-pressed='true']) button:not([aria-pressed='true']) i { opacity: .5; }
+.well-days small { display: flex; justify-content: flex-end; height: 22px; border-top: 1px solid #f6f5f52e; font-size: 12px; line-height: 22px; color: var(--dim); white-space: nowrap; } .well-days:not(:has(button:nth-child(8))) small { justify-content: center; }
+.settings .ranks { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; } .settings .ranks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; font-size: 14.5px; }
+.settings .ranks b { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; } .settings .ranks li > i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #3987e52e; overflow: hidden; } .settings .ranks li > i i { display: block; height: 100%; border-radius: 3px; background: #3987e5; }
+.settings > .small { margin: 0; font-size: 13.5px; color: var(--dim); }
 .face { border-radius: 34%; flex: none !important; display: grid; place-items: center; overflow: hidden; font-weight: 700; color: #fff; } .face canvas { width: 100%; height: 100%; }
 .rows li > button > span { flex: 1; }
 /* On a narrow screen notices move up beside the close button, off the phone's own screen */

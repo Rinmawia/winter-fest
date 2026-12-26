@@ -11,17 +11,18 @@ import { type SettingsPage, UI_SIZES, type UiSize, get, set, setPopups, useStore
 import { stageSound, turnOnStageSound } from '../scene/MainScreen.tsx'
 import { Icon, type IconName } from './Icon.tsx'
 import { startTour } from './Tour.tsx'
+import { Wellbeing } from './Wellbeing.tsx'
 
 type BarOf = (p: { title: string; back?: () => void }) => ReactNode
 
-const TITLES: Record<SettingsPage, string> = { you: 'You', sound: 'Sound', graphics: 'Graphics', scene: 'Scene', controls: 'Display and controls', alerts: 'Names and alerts', privacy: 'Privacy' }
+const TITLES: Record<SettingsPage, string> = { you: 'You', sound: 'Sound', graphics: 'Graphics', scene: 'Scene', controls: 'Display and controls', alerts: 'Names and alerts', privacy: 'Privacy', wellbeing: 'Wellbeing' }
 const open = (settings: SettingsPage | null) => set({ settings })
 const sizeName = (v: UiSize) => (v === 'xsmall' ? 'Extra small' : v[0].toUpperCase() + v.slice(1))
 
 /** A short list first, so a setting is found by what it is about. Each line opens a page of its own. */
 export function SettingsApp({ Bar }: { Bar: BarOf }) {
   const page = useStore((s) => s.settings)
-  const Page = page && { you: You, sound: Sound, graphics: Graphics, scene: SceneLooks, controls: Controls, alerts: Alerts, privacy: Privacy }[page]
+  const Page = page && { you: You, sound: Sound, graphics: Graphics, scene: SceneLooks, controls: Controls, alerts: Alerts, privacy: Privacy, wellbeing: Wellbeing }[page]
   if (!Page) return <><Bar title="Settings" /><List /></>
   return <><Bar title={TITLES[page]} back={() => open(null)} /><div className="settings" key={page}><Page /></div></>
 }
@@ -54,6 +55,7 @@ function List() {
         <Line n={touch ? 'text' : 'mouse'} name={TITLES.controls} now={`${sizeName(ui)} buttons and text`} onClick={() => open('controls')} />
         <Line n="bell" name={TITLES.alerts} now={popups ? 'Pop-ups on' : 'Pop-ups off'} onClick={() => open('alerts')} />
         <Line n="shield" name={TITLES.privacy} now={moments ? 'In daily moments' : 'Not in daily moments'} onClick={() => open('privacy')} />
+        <Line n="clock" name={TITLES.wellbeing} now="Screen time and app usage" onClick={() => open('wellbeing')} />
       </div>
       <div>
         <Line n="lock" name={login ? 'Your account' : 'Create ID or sign in'} onClick={() => set({ modal: { k: 'account' }, phone: null })} />
