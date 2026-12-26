@@ -6,30 +6,19 @@
  * The top is a long crest in two humps with a dip between them, as from 23.859968, 92.739414 to 23.858609, 92.740106.
  * It has that direction, south-southeast and so square to where the sun sets in December, but is drawn out: about
  * 120 m to walk, where the scale of the rest would make it 64 (Rin).
- * People stay on the trail and the meadows along it, see TRAIL.
+ * People stay on the trail and the meadows along it, see TRAIL. East of the crest lies camping ground among the bushes,
+ * see `eastward`. The hill is open day and night (Rin; until then it closed at 9 PM).
  */
-import { HOUR, istHour } from './sky.ts'
 import { GROUND_MAP } from './tlangMap.ts'
 import type { SeatSpot } from './park.ts'
+import { dice } from './sky.ts'
 import type { Box, Disc, Rect } from './world.ts'
-
-/** The hill is open from `open` until `close`, India time. At closing time everybody still up there is brought down. */
-export const TLANG_HOURS = { open: 4, close: 21 } as const
-export const tlangOpen = (now: number) => { const h = istHour(now); return h >= TLANG_HOURS.open && h < TLANG_HOURS.close }
-/** How long until it closes, in ms. Only while it is open. */
-export const tlangLeft = (now: number) => (TLANG_HOURS.close - istHour(now)) * HOUR
-const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`
-export const TLANG_TIMES = `${clock(TLANG_HOURS.open)} to ${clock(TLANG_HOURS.close)}`
-export const TLANG_OPENS = clock(TLANG_HOURS.open)
-export const TLANG_CLOSES = clock(TLANG_HOURS.close)
-/** Whether the gate lets people through right now. The page keeps it up to date, see lib/tlang.ts there. */
-export const tlangGate = { open: true }
 
 /** Everything of the hill that can be walked on lies in here. */
 export const TLANG: Rect = { x0: -112, x1: -42, z0: 81, z1: 291 }
 /** The gate in the park's south fence, beside the zip line tower. */
 export const TLANG_GATE = { x: -72, z: 82.2, half: 2.6 }
-/** In the park before the gate, where people are put down at closing time. */
+/** In the park before the gate. */
 export const TLANG_FOOT = { x: -72, z: 78.6 }
 export const TLANG_PEAK = { x: -92.5, z: 197.7 }
 /** Where the crest begins and ends. */
@@ -69,9 +58,16 @@ export const TRAIL: TrailPoint[] = (() => {
 /** From here on the trail runs along the ridge, with the cliff to the west. */
 export const RIDGE_Z = 138
 
-export interface OnTrail { /** Metres outside the part one can walk on, below zero inside. */ out: number; /** From the middle of the trail. */ d: number; /** The nearest point of its middle, how high that is, and how far along. */ x: number; z: number; y: number; half: number; s: number }
+/** Metres of camping ground on the crest's east side, beyond the trail, so many metres along the crest. */
+const EAST = 13
+const eastward = (x: number, z: number) => {
+  const s = 0.424 * (x - CREST.x0) + 0.906 * (z - CREST.z0)
+  return EAST * smooth(s, 4, 32) * (1 - smooth(s, 86, 112))
+}
+export interface OnTrail { /** How far into the camping ground, 0 on the trail and everywhere else. */ east: number; /** Metres outside the part one can walk on, below zero inside. */ out: number; /** From the middle of the trail. */ d: number; /** The nearest point of its middle, how high that is, and how far along. */ x: number; z: number; y: number; half: number; s: number }
 export function toTrail(x: number, z: number): OnTrail {
   let best: OnTrail | null = null
+  let near: OnTrail | null = null
   for (let i = 1; i < TRAIL.length; i++) {
     const a = TRAIL[i - 1]
     const b = TRAIL[i]
@@ -82,15 +78,20 @@ export function toTrail(x: number, z: number): OnTrail {
     const pz = a.z + vz * t
     const d = Math.hypot(x - px, z - pz)
     const half = a.half + (b.half - a.half) * t
-    if (!best || d - half < best.out) best = { out: d - half, d, x: px, z: pz, y: a.y + (b.y - a.y) * t, half, s: a.s + (b.s - a.s) * t }
+    if ((!best || d - half < best.out) || d < near!.d) {
+      const p = { out: d - half, d, x: px, z: pz, y: a.y + (b.y - a.y) * t, half, s: a.s + (b.s - a.s) * t, east: 0 }
+      if (!best || p.out < best.out) best = p
+      if (!near || d < near.d) near = p
+    }
   }
-  return best!
+  if (z < CREST.z0 - 8 || 0.906 * (x - near!.x) - 0.424 * (z - near!.z) <= 0) return best!
+  const wide = eastward(near!.x, near!.z)
+  if (wide < 0.05) return best!
+  const beyond = near!.d - near!.half
+  return { ...near!, out: beyond - wide, east: Math.max(0, Math.min(beyond, wide)) }
 }
 /** Can somebody be here? `slack` allows for what is lost when positions travel. */
 export const onTlang = (x: number, z: number, slack = 0) => z > TLANG.z0 && z < TLANG.z1 && x > TLANG.x0 && x < TLANG.x1 && toTrail(x, z).out < slack
-
-/** Up there although it is closed. The gate gives everybody's page a few seconds to bring its player down. */
-export const tlangShut = (z: number, now = Date.now()) => z > TLANG.z0 + 1.5 && !tlangOpen(now) && !tlangOpen(now - 8000)
 
 // ---- The ground ----
 
@@ -142,16 +143,18 @@ export function tlangGround(x: number, z: number, flat: number): number {
   y = mix(flat, y, away)
   if (x < TLANG.x0 - 30 || x > TLANG.x1 + 30 || z > TLANG.z1 + 30) return y
   const t = toTrail(x, z)
-  if (t.out <= 0) return t.y
+  // The camping ground falls away gently
+  const own = t.y - 0.09 * t.east
+  if (t.out <= 0) return own
   // The height data is too coarse for the edge itself: west of the ridge it breaks off right beside the trail
   const west = smooth((t.x - x) / (t.d || 1), -0.1, 0.45) * smooth(z, RIDGE_Z - 10, RIDGE_Z + 4)
   if (west) y -= west * 17 * smooth(t.out, 0.4, 9)
-  return mix(t.y, y, smooth(t.out, 0, mix(7, 4.5, west)))
+  return mix(own, y, smooth(t.out, 0, mix(7, 4.5, west)))
 }
 
 /** Keeps a body on the trail. False where the hill has no say, as it is not on it. */
 export function keepOnTrail(p: { x: number; z: number }, r: number): boolean {
-  if (!tlangGate.open || p.z <= TLANG.z0 - r) return false
+  if (p.z <= TLANG.z0 - r) return false
   const t = toTrail(p.x, p.z)
   // Only the gate leads up, not the fence beside it
   if (p.z < TLANG.z0 + 2 && t.out > 0.6) return false
@@ -172,6 +175,8 @@ export function keepOnTrail(p: { x: number; z: number }, r: number): boolean {
  */
 export const TLANG_POLE = { x: crest(87, -1.5)[0], z: crest(87, -1.5)[1], ry: Math.atan2(0.424, 0.906), h: 3.7 }
 export const TLANG_LADDER: SeatSpot = { x: crest(87.3, -3.1)[0], z: crest(87.3, -3.1)[1], ry: TLANG_POLE.ry, y: 0.9, tlang: true, one: true }
+/** Two trees behind the signpost, as at the real one. */
+export const TLANG_TREES = [[2.6, -1.5, 5.4], [3.6, 0.6, 4.4]].map(([r, u, h]) => ({ x: TLANG_LADDER.x + 0.906 * r + 0.424 * u, z: TLANG_LADDER.z - 0.424 * r + 0.906 * u, h }))
 /** Benches that look west over the cliff: on the meadow halfway along the ridge, and all along the crest. */
 export const TLANG_BENCHES = [
   { x: -99, z: 151.5, ry: -Math.PI / 2 }, { x: -98.9, z: 156, ry: -Math.PI / 2 }, { x: -98.2, z: 160.5, ry: -Math.PI / 2 },
@@ -189,11 +194,46 @@ export const TLANG_MAST = { x: -87.6, z: 195.4, h: 15, half: 0.8 }
 export const TLANG_SHELTER = { x: -93.2, z: 144.4, w: 3.4, d: 4.6, h: 2.5 }
 const S = TLANG_SHELTER
 export const TLANG_POSTS = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: S.x + (a * S.w) / 2, z: S.z + (b * S.d) / 2 })))
+/** Points along the trail, moved to one side of it. `side` 1 is on the right on the way up, where the cliff is. */
+export function beside(z0: number, z1: number, side: 1 | -1, more: number, every: number): [x: number, z: number][] {
+  const out: [number, number][] = []
+  let last: [number, number] | null = null
+  for (let i = 1; i < TRAIL.length - 1; i++) {
+    const [a, p, b] = [TRAIL[i - 1], TRAIL[i], TRAIL[i + 1]]
+    if (p.z < z0 || p.z > z1) continue
+    const l = Math.hypot(b.x - a.x, b.z - a.z)
+    const off = side * (p.half + more)
+    const x = p.x - ((b.z - a.z) / l) * off
+    const z = p.z + ((b.x - a.x) / l) * off
+    if (last && Math.hypot(x - last[0], z - last[1]) < every) continue
+    out.push((last = [x, z]))
+  }
+  return out
+}
+
+/** Lanterns on posts along the ridge, between the trail and the camping ground on the crest. */
+export const TLANG_LANTERNS = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 282, -1, 0.3, 9)].filter((p) => { const t = toTrail(p[0], p[1]); return t.d - t.half > -0.6 })
+/** Trees all over the camping ground (Rin, 2026-12-26), far enough apart for a tent and its fire between any two. */
+export const TLANG_GROVE = (() => {
+  const out: { x: number; z: number; h: number }[] = []
+  const crest = TRAIL.filter((p) => p.z > CREST.z0 + 3)
+  for (let i = 0; i < 900 && out.length < 18; i++) {
+    const p = crest[Math.floor(dice(i, 430) * crest.length)]
+    const off = p.half + 2.2 + dice(i, 431) * EAST
+    const [x, z] = [p.x + 0.906 * off, p.z - 0.424 * off]
+    const t = toTrail(x, z)
+    if (t.east < 2 || t.out > -0.7) continue
+    if ([...TLANG_TREES, TLANG_LADDER, TLANG_MAST, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < 6.4) || TLANG_LANTERNS.some((l) => Math.hypot(l[0] - x, l[1] - z) < 2.5)) continue
+    out.push({ x, z, h: 5.2 + dice(i, 432) * 1.8 })
+  }
+  return out
+})()
 /** Heights count from the ground, see world.ts. */
 export const TLANG_BOXES: Box[] = [{ x0: TLANG_MAST.x - 1, x1: TLANG_MAST.x + 1, z0: TLANG_MAST.z - 1, z1: TLANG_MAST.z + 1, top: TLANG_MAST.h }]
 export const TLANG_DISCS: Disc[] = [
   ...TLANG_POSTS.map((p) => ({ ...p, r: 0.12, top: 2.5 })),
   { x: TLANG_POLE.x, z: TLANG_POLE.z, r: 0.1, top: TLANG_POLE.h },
+  ...[...TLANG_TREES, ...TLANG_GROVE].map((p) => ({ x: p.x, z: p.z, r: 0.18, top: 3 })),
   // The pillars of the gate
   ...[-1, 1].map((k) => ({ x: TLANG_GATE.x + k * TLANG_GATE.half, z: TLANG_GATE.z, r: 0.45, top: 4 })),
 ]

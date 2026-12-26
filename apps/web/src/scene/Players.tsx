@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
@@ -15,9 +15,9 @@ import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
+import { roundCamps, stepCamps } from '../lib/camp.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
-import { stepTlang } from '../lib/tlang.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
@@ -92,7 +92,7 @@ function stepMe(dt: number) {
   }
   const led = s.links.find((l) => l.follower === me.id)
   // Someone took your hand on a bench: from now on you sit where they do
-  if (led && seat.on?.kind === 'bench') seat.on = null
+  if (led && (seat.on?.kind === 'bench' || seat.on?.kind === 'bed')) seat.on = null
   // Riding beside your partner, the ride holds you, not their hand
   if (led && !(seat.on && led.kind !== 'dance')) {
     force.x = force.z = force.kick = 0
@@ -252,6 +252,7 @@ function stepMe(dt: number) {
   const wantZ = me.pos.z
   collide(me.pos, PLAYER_R, true)
   roundPile(me.pos)
+  roundCamps(me.pos)
   stepFloor(moving)
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
@@ -310,15 +311,15 @@ function turnOf(e: Ent) {
   const flat = e.flat ?? 0
   if (!flat) return turned.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0))
   // The slope under the back. Past an edge there is nothing to lie on, so it stays level there
-  const rise = groundAt(e.pos.x - Math.sin(e.ry) * 1.5, e.pos.z - Math.cos(e.ry) * 1.5, e.pos.y) - e.pos.y
+  const rise = groundAt(e.pos.x - Math.sin(e.ry) * 1.5, e.pos.z - Math.cos(e.ry) * 1.5, e.pos.y) - groundAt(e.pos.x, e.pos.z, e.pos.y)
   return turned.set(flat * (Math.atan(Math.abs(rise) > 0.8 ? 0 : rise / 1.5) - Math.PI / 2), e.ry, 0)
 }
 /** Off the ground by half a body's depth when lying. */
-const LIE_UP = 0.16
+const lieUp = (e: Ent) => (e.anim === Anim.sleep ? 0.1 : 0.16)
 /** Where two hands meet, from `e`: so far to the left, up and forward along their own body. */
 function meetAt(g: THREE.Vector3, e: Ent, x: number, y: number, z: number) {
   g.set(x, y, z).applyEuler(turnOf(e)).add(e.pos)
-  g.y += LIE_UP * (e.flat ?? 0)
+  g.y += lieUp(e) * (e.flat ?? 0)
   return g
 }
 /** How far `b` is to the left of `a`, in metres. */
@@ -327,7 +328,7 @@ const besides = (a: Ent, b: Ent) => (b.pos.x - a.pos.x) * Math.cos(a.ry) - (b.po
 const bearing = (e: Ent, o: Ent) => angleTo(e.ry, Math.atan2(o.pos.x - e.pos.x, o.pos.z - e.pos.z))
 /** Kissing where they sit or lie: the hips stay, the upper bodies turn and lean. */
 function kissThere(a: Ent, b: Ent, k: number, kb: number) {
-  const lying = a.anim === Anim.lie
+  const lying = LYING.has(a.anim)
   const left = besides(a, b)
   // Sitting, both hips are nearly level. Lying, the faces are side by side, so the hips are not
   const up = JOINT.hip + RAISE - (lying ? MOUTH : SEATED[a.anim] ?? 0)
@@ -363,8 +364,8 @@ function Simulation() {
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
     keepOut()
-    stepTlang()
     comeRound()
+    stepCamps()
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250
       pickNear(camera)
@@ -385,7 +386,7 @@ function Simulation() {
     const byId = (id: string): Ent | undefined => (id === myId ? me : ents.get(id))
     // Down on the back and up again, not in one frame
     for (const e of [me, ...ents.values()]) {
-      const to = e.anim === Anim.lie ? 1 : 0
+      const to = LYING.has(e.anim) ? 1 : 0
       if (e.flat || to) e.flat = Math.abs(to - (e.flat ?? 0)) < 0.01 ? to : (e.flat ?? 0) + (to - (e.flat ?? 0)) * (1 - Math.exp(-9 * dt))
     }
     for (const l of links) {
@@ -479,7 +480,7 @@ function Simulation() {
       if ((e.pose.outUntil ?? 0) > performance.now()) { e.obj.rotation.set(-Math.PI / 2, e.ry, 0, 'YXZ'); e.obj.position.y += 0.16 }
       else {
         e.obj.rotation.copy(turnOf(e))
-        e.obj.position.y += LIE_UP * (e.flat ?? 0)
+        e.obj.position.y += lieUp(e) * (e.flat ?? 0)
       }
       if (e.shadow) {
         // The shadow stays on whatever is under the feet, and fades the higher they are
@@ -647,7 +648,7 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
 }
 
 /** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
-const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5 }
+const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.sleep]: 0.5 }
 
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
@@ -692,7 +693,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     low.current = low.current === null ? to : low.current + (to - low.current) * (1 - Math.exp(-16 * dt))
     over.current.position.y = low.current
     // Lying down, up is where the face looks
-    over.current.position.z = ent.anim === Anim.lie ? 0.75 : 0
+    over.current.position.z = LYING.has(ent.anim) ? 0.75 : 0
   })
   if (!info || !ent) return null
   const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))

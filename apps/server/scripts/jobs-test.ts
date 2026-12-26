@@ -1,6 +1,6 @@
 /** Rider jobs: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev, on a fresh state. SLOW=1 also waits for the timeouts. */
 import assert from 'node:assert/strict'
-import { isLate, nightBonus, KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, TLANG_FOOT, TLANG_PEAK, fareFor, hill, routeMetres, tlangLeft, tlangOpen } from '@winter-fest/shared'
+import { isLate, nightBonus, KAWNCHEI_GATES, PLOTS, STALL_HALF, before, gateFor, type RiderTrip, type RidersReport, JOBS, KITCHEN, PLACES, STOCK, TLANG_FOOT, TLANG_PEAK, fareFor, hill, routeMetres } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const HOST = process.env.HOST ?? '127.0.0.1:8790'
@@ -213,7 +213,7 @@ r1.log = r1.log.filter((m) => m.t !== 'job')
 c.move([TLANG_FOOT.x, hill(TLANG_FOOT.x), TLANG_FOOT.z, 0, 0])
 await wait(300)
 c.send({ t: 'jobAsk', kind: 'ride', to: 'place:peak' })
-if (tlangOpen(Date.now()) && tlangLeft(Date.now()) > JOBS.hillMs) {
+{
   const up = (await c.wait('job', (m) => m.job?.kind === 'ride')).job!
   assert.equal(up.to.name, 'Sakawrhmuituai Tlang peak')
   assert.equal(up.fare, fareFor(routeMetres(TLANG_FOOT, TLANG_PEAK)))
@@ -227,9 +227,6 @@ if (tlangOpen(Date.now()) && tlangLeft(Date.now()) > JOBS.hillMs) {
   await c.wait('jobDone', (m) => m.id === up.id, 20_000)
   climbs++
   ok(`a ride goes up the hill to the peak for ${up.fare}`)
-} else {
-  await c.wait('notice', (m) => /opens at/.test(m.text))
-  ok('no ride goes up the hill while it is closed')
 }
 r1.move([20, 0, 48, 0, 0])
 await wait(3000)

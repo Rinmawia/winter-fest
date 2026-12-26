@@ -36,7 +36,7 @@ const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide])
 /** The owner is dancing or cheering: the pets bounce along. */
 const PARTY: ReadonlySet<number> = new Set([...DANCES, Anim.cheer, Anim.wave])
 const away = (o: Ent, mine: boolean) =>
-  inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
+  inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'bed' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
 
 // ---- Sparkles, snowflakes, leaves and wisps: one pool of soft dots shared by every pet and legend ----
 
