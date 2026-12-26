@@ -1,7 +1,7 @@
-import { STARTER_ITEMS } from '@winter-fest/shared'
-import { dropToken, saveLocal } from './cookies.ts'
+import { type AvatarLook, STARTER_ITEMS, cleanText, NAME_MAX, sanitizeLook } from '@winter-fest/shared'
+import { dropToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { reconnect } from './net.ts'
-import { arrived, getSession, onSession, signOut as leave } from './login.ts'
+import { type Session, arrived, getSession, onSession, signOut as leave } from './login.ts'
 import { get, set, toast } from './store.ts'
 
 /** Keeps the fest in step with the login, wherever on the page it changes. */
@@ -17,9 +17,28 @@ onSession((s) => {
     reconnect()
   }
   was = now
+  if (s) void dress(s)
 })
+/** The account whose saved name and avatar went up on the homepage. */
+let shown = ''
+export const shownFor = () => shown || undefined
+/** On the homepage, someone who signs in sees the name and avatar they left with. This browser may know neither. */
+async function dress(s: Session) {
+  if (get().phase !== 'create' || loadLocal('known', '') === s.user.id || shown === s.user.id) return
+  const before = get().draft
+  const got = await fetch('/api/me', { headers: { authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(8000) })
+    .then((r) => (r.ok ? r.json() : null), () => null).catch(() => null) as { name: string; look: AvatarLook; owned: string[] } | null
+  const name = cleanText(got?.name ?? '', NAME_MAX)
+  // Not over something they changed meanwhile, nor for someone who left. The game then restores it as they enter
+  if (!got || !name || get().phase !== 'create' || get().draft !== before || was !== s.user.id) return
+  shown = s.user.id
+  const me = { name, look: sanitizeLook(got.look) }
+  saveCharacter(me)
+  set({ draft: me, owned: got.owned })
+}
 /** The wallet behind this browser may be the account's own, so a guest starts over with a new one. */
 function forget() {
+  shown = ''
   dropToken()
   saveLocal('known', '')
   saveLocal('owned', [])

@@ -12,7 +12,7 @@ import { blip, burstAt } from './audio.ts'
 import { DRUNK_MS, passOut } from './tipsy.ts'
 
 const sober = new Map<string, ReturnType<typeof setTimeout>>()
-import { authToken } from './account.ts'
+import { authToken, shownFor } from './account.ts'
 import { cameFrom, wentIn } from './visit.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
@@ -80,7 +80,7 @@ export function connect() {
     const auth = await authToken()
     if (opened !== opens || on.readyState !== WebSocket.OPEN) return
     const { me: who, items } = get()
-    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', ''), from: cameFrom() } satisfies ClientMsg))
+    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', ''), shown: shownFor(), from: cameFrom() } satisfies ClientMsg))
   })
   ws.addEventListener('close', () => {
     if (!['full', 'newer', 'older', 'removed', 'away', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))

@@ -147,7 +147,7 @@ export interface RideWith { ride: 'ferris' | 'coaster' | 'carousel' | 'bench'; p
 
 export type ClientMsg =
   /** `auth` is the access token of a signed-in player. `known` is the account this browser already took its avatar from. */
-  | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos; items?: ItemId[]; auth?: string; known?: string; /** For the visit numbers, see visits.ts. */ from?: CameFrom }
+  | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos; items?: ItemId[]; auth?: string; known?: string; /** The account whose saved name and avatar the homepage showed, so what was changed there counts. */ shown?: string; /** For the visit numbers, see visits.ts. */ from?: CameFrom }
   /** What is in the bag, so it is there on another device too. */
   | { t: 'bag'; items: ItemId[] }
   | { t: 'daily' }

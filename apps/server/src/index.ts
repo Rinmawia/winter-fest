@@ -459,6 +459,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     }
     return Response.json({ ok: true })
   }
+  /** Called by the worker for /api/me: how an account looked when it was last here. Null when it never was. */
+  profile(sub: string): string | null {
+    const row = this.sql<{ uid: string; name: string; look: string }>`SELECT p.uid, p.name, p.look FROM accounts a JOIN people p ON p.uid = a.uid WHERE a.sub = ${sub}`[0]
+    if (!row) return null
+    const owned = this.owned(row.uid)
+    return JSON.stringify({ name: row.name, look: wearable(sanitizeLook(JSON.parse(row.look)), owned), owned })
+  }
   /** The avatar each booked stall's owner keeps, when they have a game account. */
   stallOwners(): Record<number, StallOwner> {
     const out: Record<number, StallOwner> = {}
@@ -1672,6 +1679,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (this.humans >= this.limit()) return no({ t: 'full' })
     // Someone who signs in on a new device gets the avatar, name and items they left with
     const saved = who && uid !== device && m.known !== who.id ? this.sql<{ name: string; look: string; items: string; status: string | null }>`SELECT name, look, items, status FROM people WHERE uid = ${uid}`[0] : undefined
+    // Unless the homepage already showed them: then what it sends is that, with any changes made there
+    const kept = saved && m.shown !== who!.id ? saved : undefined
     const items = bagOf(saved ? JSON.parse(saved.items) : m.items)
     const tag = (await hash(`tag:${uid}`)).slice(0, 12)
     if (!this.here.has(id) || !this.shards.has(c.id)) return void this.here.delete(id)
@@ -1679,7 +1688,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const firstJoin = !this.sql`SELECT 1 AS x FROM people WHERE uid = ${uid}`.length
     const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
-      id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(saved?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(saved ? JSON.parse(saved.look) : m.look), owned), hold: null, phone: 0, plate: this.ruaiPlates.get(uid) ?? 0,
+      id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(kept?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(kept ? JSON.parse(kept.look) : m.look), owned), hold: null, phone: 0, plate: this.ruaiPlates.get(uid) ?? 0,
       hasId: who !== null, status: cleanAndCensor(saved?.status ?? '', STATUS_MAX),
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, active: Date.now(), budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
@@ -2945,6 +2954,17 @@ async function still(url: URL): Promise<Response> {
 /** Country, region and town from the visitor's address, which Cloudflare works out. The address itself is not kept. */
 const placeOf = ({ cf }: Request) => [cf?.country, cf?.region, cf?.city].map((x) => encodeURIComponent(typeof x === 'string' ? x : '').replace(/,/g, '%2C')).join('/')
 
+/** Your own name and avatar, for the homepage. Only for whoever holds the session. */
+async function mine(request: Request, env: Env): Promise<Response> {
+  const say = (v: string, status = 200) => new Response(v, { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+  const token = request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1] ?? ''
+  const who = isSession(token) ? await whoIs(env, token) : null
+  if (who === 'down') return say('null', 503)
+  if (!who?.verified) return say('null', 401)
+  const hub = await getServerByName(env.Festival as never, ROOM) as unknown as DurableObjectStub<Festival>
+  return say((await hub.profile(who.id)) ?? 'null')
+}
+
 /** A browser tab opened the page. Says nothing about who. */
 async function pageOpened(request: Request, env: Env): Promise<Response> {
   const text = request.method === 'POST' && request.headers.get('origin') === new URL(request.url).origin ? await request.text() : ''
@@ -3004,6 +3024,7 @@ export default {
       return room.fetch(new Request(new URL(`/parties/festival/${ROOM}/razorpay`, request.url), request))
     }
     if (pathname.startsWith('/api/studio/')) return studioOf(env).fetch(request)
+    if (pathname === '/api/me') return mine(request, env)
     if (pathname === '/api/open') return pageOpened(request, env)
     if (pathname === '/api/still') return still(new URL(request.url))
     if (pathname === '/api/sponsor') return sponsorLogo(new URL(request.url), env)
