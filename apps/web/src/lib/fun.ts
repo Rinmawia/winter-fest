@@ -58,7 +58,8 @@ export function sitBench(i: number) {
   // Two people fit, one on each half. Take the free one, or the nearer one if both are
   const taken = benchHalves(b)
   const pair = mine?.kind === 'hands'
-  if (pair ? taken[0] || taken[1] : taken[0] && taken[1]) return toast(pair ? 'There is no room for two on this bench' : 'This bench is full')
+  const whole = pair || b.one
+  if (whole ? taken[0] || taken[1] : taken[0] && taken[1]) return toast(b.one ? 'Someone is sitting up there, wait your turn' : pair ? 'There is no room for two on this bench' : 'This bench is full')
   let half: 0 | 1 = taken[0] ? 1 : taken[1] ? 0 : (me.pos.x - b.x) * Math.cos(b.ry) - (me.pos.z - b.z) * Math.sin(b.ry) > 0 ? 1 : 0
   let clash = 0
   take({
@@ -72,15 +73,16 @@ export function sitBench(i: number) {
       // Two who sat down at the same moment can land on the same half: one of them moves over, or gets up
       const at = benchHalves(b)
       const over = (h: 0 | 1) => { const o = at[h]; return !!o && benchRank(o) < benchRank(get().myId) }
-      if (!(two ? over(0) || over(1) : over(half))) clash = 0
+      const all = two || b.one
+      if (!(all ? over(0) || over(1) : over(half))) clash = 0
       else if (!clash) clash = now
       else if (now - clash > 700) {
         clash = 0
-        if (two || at[half ? 0 : 1]) { toast('Someone else is sitting there'); return null }
+        if (all || at[half ? 0 : 1]) { toast('Someone else is sitting there'); return null }
         half = half ? 0 : 1
       }
       // Hand in hand, the other one is placed beside you, so the two of you share the middle
-      const side = two ? -(handGap(l) / 2) * handSwap(l) : half ? 0.45 : -0.45
+      const side = two ? -(handGap(l) / 2) * handSwap(l) : b.one ? 0 : half ? 0.45 : -0.45
       return { x: b.x + Math.cos(b.ry) * side, y: hill(b.x, b.z) + (b.y ?? 0) + 0.42, z: b.z - Math.sin(b.ry) * side, ry: b.ry, anim: Anim.sit }
     },
   })

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CREST, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_MAST, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
+  BENCHES, CREST, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_LADDER, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TIMES, TRAIL, dice, hill, tlangGate, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -11,7 +11,7 @@ import { wild } from '../lib/wild.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Kit } from './kit.ts'
-import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
+import { Sign, bakedMat, fitText, glowDot, makeCanvas, useLite } from './prims.tsx'
 import { showStretch, stretched } from './inView.ts'
 import { GREEN } from './Ranges.tsx'
 import { birdFlock, noiseTex } from './Sky.tsx'
@@ -26,7 +26,7 @@ const { smoothstep, lerp } = THREE.MathUtils
 
 export function tlangOffers(offer: Offer, x: number, z: number) {
   if (z < TLANG.z0 || seat.on) return
-  BENCHES.forEach((b, i) => { if (b.tlang) offer(b.x, b.z, 1.9, `bench${i}`, 'Sit and watch the view', () => sitBench(i), hill(b.x, b.z) + 1.9) })
+  BENCHES.forEach((b, i) => { if (b.tlang) offer(b.x, b.z, 1.9, `bench${i}`, b.one ? 'Climb up and sit' : 'Sit and watch the view', () => sitBench(i), hill(b.x, b.z) + 1.9 + (b.y ?? 0) * 0.5) })
 }
 
 /**
@@ -380,6 +380,12 @@ function grow() {
     const golden = z > 166 + dice(i, 326) * 10
     ;(golden ? old[z < 230 ? 0 : 1] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
   }
+  // The one behind the signpost
+  for (const [r, u, h] of [[2.6, -1.5, 5.4], [3.6, 0.6, 4.4]]) {
+    const [s, c] = [Math.sin(TLANG_LADDER.ry), Math.cos(TLANG_LADDER.ry)]
+    const [x, z] = [TLANG_LADDER.x + c * r + s * u, TLANG_LADDER.z - s * r + c * u]
+    old[1].push({ x, z, y: hill(x, z) - 0.15, w: h * 0.9, h, ry: r, c: DRIED[1] })
+  }
   // The woods below, thinner on the steep grass right under the cliff
   for (let i = 0; i < 6500 && wood[0].length + wood[1].length + wood[2].length < 1450; i++) {
     const a = dice(i, 330) * Math.PI * 2
@@ -556,9 +562,116 @@ function built(): THREE.BufferGeometry {
     kit.box([3, 0.95, 0.09], [0, 1.4, -0.06], '#6b4b33')
     for (let i = 0; i < 7; i++) kit.put('lump', [0.5 + dice(i, 360) * 0.4, 0.34, 0.45], [-1.5 + i * 0.5, 0.1, 0.1], '#98907c')
   })
+  // The signpost: an iron pipe that has been painted over many times
+  const p = TLANG_POLE
+  kit.frame.place(p.x, hill(p.x, p.z), p.z, p.ry, () => {
+    const COATS = ['#8a5a2c', '#c99a35', '#8c4a2b', '#2f6a5c', '#c9a13c', '#d9d8cc', '#2c6677', '#7a3d28', '#2f6a5c', '#cfae48', '#35689a', '#d0ab44', '#2f5f8c', '#3c7f86']
+    const l = p.h / COATS.length
+    COATS.forEach((c, i) => kit.put('cyl', [0.1, l, 0.1], [0, (i + 0.5) * l, 0], c))
+    BOARDS.forEach((b) => { if (b.side) kit.box([0.17, 0.07, 0.025], [b.side * 0.12, b.y, 0], '#a4664a') })
+    kit.put('lump', [0.62, 0.34, 0.5], [-0.14, 0.06, 0.08], '#a59a84', 0, { ry: 0.5 })
+  })
+  // The iron ladder with its seat, on lumps of concrete
+  const d = TLANG_LADDER
+  kit.frame.place(d.x, hill(d.x, d.z), d.z, d.ry, () => {
+    const [IRON, WORN] = ['#667b8e', '#8a7a6c']
+    const seatY = 1.28
+    for (const k of [-1, 1]) {
+      kit.bar([k * 0.64, 0, 0.52], [k * 0.52, seatY, 0.24], 0.055, IRON)
+      kit.bar([k * 0.58, 0, -0.42], [k * 0.52, seatY, -0.24], 0.055, IRON)
+      kit.bar([k * 0.52, seatY, 0.24], [k * 0.52, seatY, -0.24], 0.055, IRON)
+      kit.bar([k * 0.52, seatY, -0.24], [k * 0.49, 1.8, -0.36], 0.055, IRON)
+      kit.bar([k * 0.52, seatY, 0.24], [k * 0.49, 1.8, -0.36], 0.045, IRON)
+      for (const z of [0.52, -0.42]) kit.put('lump', [0.26, 0.24, 0.26], [k * (z > 0 ? 0.64 : 0.58), 0.04, z], '#a08f7c', 0, { ry: z + k })
+    }
+    for (const y of [0.32, 0.64, 0.96]) { const t = y / seatY; kit.bar([-0.64 + 0.12 * t, y, 0.52 - 0.28 * t], [0.64 - 0.12 * t, y, 0.52 - 0.28 * t], 0.045, y < 0.5 ? WORN : IRON) }
+    for (const z of [0.24, 0.08, -0.08, -0.24]) kit.bar([-0.52, seatY, z], [0.52, seatY, z], 0.05, z === 0.24 ? WORN : IRON)
+    for (const [y, z] of [[1.56, -0.305], [1.8, -0.36]]) kit.bar([-0.5, y, z], [0.5, y, z], 0.045, IRON)
+  })
   // Lanterns along the way
   for (const p of LANTERNS) { kit.box([0.08, 1.2, 0.08], [p[0], p[1] + 0.6, p[2]], '#4a3a2c'); kit.box([0.2, 0.26, 0.2], [p[0], p[1] + 1.3, p[2]], '#ffdf9e', 0.55); kit.put('cone', [0.36, 0.16, 0.36], [p[0], p[1] + 1.5, p[2]], '#3a2e24') }
   return kit.done()
+}
+/** The signs on the pole, from the top down, with their paint. `side` is where each points, and the one on top is bent round the pole. */
+const BOARDS: { text: string; side: -1 | 0 | 1; y: number; bg: string; fg: string }[] = [
+  { text: 'SIHPHIR', side: 0, y: 3.66, bg: '#dcb52c', fg: '#26282b' },
+  { text: 'TOKYO', side: -1, y: 3.33, bg: '#c9ccd0', fg: '#b8688c' },
+  { text: 'NEW YORK', side: 1, y: 3.1, bg: '#1f2d6e', fg: '#f3f3ee' },
+  { text: 'LUNGLEI', side: -1, y: 2.84, bg: '#6d2138', fg: '#e6e2e0' },
+  { text: 'AIZAWL', side: 1, y: 2.6, bg: '#e2b04e', fg: '#5f94c9' },
+  { text: 'LONDON', side: -1, y: 2.34, bg: '#d5d6d3', fg: '#2a2f4a' },
+  { text: 'PARIS', side: 1, y: 2.1, bg: '#1f7a86', fg: '#f3f1e4' },
+]
+const BOARD = { w: 1.1, h: 0.25, top: 0.98, px: 512, py: 116 }
+/** All of them in one mesh with one picture: a row for each, with its front on the left and its back on the right. */
+function boards() {
+  const { px, py } = BOARD
+  const { g, tex } = makeCanvas(px * 2, py * BOARDS.length)
+  const [pos, uv, idx]: number[][] = [[], [], []]
+  const quad = (a: V3, b: V3, y: number, u0: number, u1: number, row: number) => {
+    const n = pos.length / 3
+    const h = BOARD.h / 2
+    pos.push(a[0], y - h, a[2], b[0], y - h, b[2], b[0], y + h, b[2], a[0], y + h, a[2])
+    const [v0, v1] = [1 - (row + 1) / BOARDS.length, 1 - row / BOARDS.length]
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1)
+    idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
+  }
+  BOARDS.forEach((b, row) => {
+    for (const back of [0, 1]) {
+      const way = back ? -b.side : b.side
+      const tip = way ? py * 0.6 : 0
+      g.save()
+      g.translate(back * px, row * py)
+      g.beginPath()
+      g.moveTo(way < 0 ? tip : 0, 2)
+      g.lineTo(px - (way > 0 ? tip : 0), 2)
+      if (way > 0) g.lineTo(px, py / 2)
+      g.lineTo(px - (way > 0 ? tip : 0), py - 2)
+      g.lineTo(way < 0 ? tip : 0, py - 2)
+      if (way < 0) g.lineTo(0, py / 2)
+      g.closePath()
+      g.clip()
+      g.fillStyle = b.bg
+      g.fillRect(0, 0, px, py)
+      g.fillStyle = b.fg
+      fitText(g, b.text, px / 2 - way * 14, py * 0.54, px * 0.72, py, py * 0.68, 900)
+      // Rust along the edges and where the paint has come off
+      for (let i = 0; i < 26; i++) {
+        const [x, y] = [dice(i, 370 + row) * px, dice(i, 380 + row)]
+        g.fillStyle = i % 3 ? '#7c4028b0' : '#f0ebdc90'
+        g.beginPath()
+        g.ellipse(x, (y < 0.5 ? y * 0.16 : 1 - (1 - y) * 0.16) * py, 3 + dice(i, 390 + row) * 13, 2 + dice(i, 400 + row) * 5, 0, 0, 7)
+        g.fill()
+      }
+      g.restore()
+    }
+    const [f, r] = [0.022, -0.022]
+    if (b.side) {
+      const [x0, x1] = b.side < 0 ? [-0.16 - BOARD.w, -0.16] : [0.16, 0.16 + BOARD.w]
+      quad([x0, 0, f], [x1, 0, f], b.y, 0, 0.5, row)
+      quad([x1, 0, r], [x0, 0, r], b.y, 0.5, 1, row)
+    } else {
+      // Bent in the middle, so it stands off the pole there
+      const [w, z] = [BOARD.top / 2, 0.14]
+      quad([-w, 0, 0], [0, 0, z], b.y, 0, 0.25, row)
+      quad([0, 0, z], [w, 0, 0], b.y, 0.25, 0.5, row)
+      quad([w, 0, -0.005], [0, 0, z - 0.005], b.y, 0.5, 0.75, row)
+      quad([0, 0, z - 0.005], [-w, 0, -0.005], b.y, 0.75, 1, row)
+    }
+  })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setIndex(idx)
+  tex.anisotropy = 8
+  return new THREE.Mesh(geo, inClearAir(new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5 })))
+}
+function Boards() {
+  const mesh = useMemo(boards, [])
+  useEffect(() => () => { mesh.geometry.dispose(); mesh.material.map!.dispose(); mesh.material.dispose() }, [mesh])
+  useFrame(() => { mesh.material.color.setScalar(1 - 0.35 * sky.dark) })
+  const p = TLANG_POLE
+  return <primitive object={mesh} position={[p.x, hill(p.x, p.z), p.z]} rotation-y={p.ry} />
 }
 const PEAK_SIGN = { x: -93.2, z: 184.2, ry: Math.PI }
 const LANTERNS: V3[] = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 282, -1, 0.3, 9)].filter((p) => toTrail(p[0], p[2]).out > -0.6) as V3[]
@@ -694,6 +807,7 @@ export function Tlang() {
         <Bars />
         <SunsetBirds />
         <Glow />
+        <Boards />
         {[-1, 1].map((k) => <Sign key={k} text="Sakawrhmuituai Tlang" sub="Mini Biodiversity Park, Sihphir" w={g.half * 2} h={1.36} bg="#f3f4ee" fg="#1d5c46" ink="#2f6f8a" at={[g.x, gy + 4.42, g.z + k * 0.08]} ry={k > 0 ? 0 : Math.PI} />)}
         <Sign text={`Open ${TLANG_TIMES}`} sub="Everybody comes down at closing time" w={1.5} h={0.9} bg="#1d5c46" fg="#ffffff" at={[g.x + 3.9, gy + 1.62, 80.36]} ry={Math.PI} />
         <Sign text="Sakawrhmuituai Tlang" sub="Sihphir, Mizoram" w={2.8} h={0.82} bg="#6b4b33" fg="#fff3d6" at={[n.x, hill(n.x, n.z) + 1.4, n.z - 0.02]} ry={n.ry} />

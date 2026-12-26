@@ -6,7 +6,7 @@
  */
 import { ARENA, arenaCovers } from './arena.ts'
 import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_GRILL, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
-import { TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, TLANG_PEAK, keepOnTrail, onTlang } from './tlang.ts'
+import { TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, TLANG_LADDER, TLANG_PEAK, keepOnTrail, onTlang } from './tlang.ts'
 import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, BONFIRES, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -159,7 +159,7 @@ export function streamGain(x: number, z: number): number {
 }
 
 /** Every seat for two, park first. Their order is their number, which partners send each other. */
-export const BENCHES: SeatSpot[] = [...PARK_BENCHES, ...RN_BENCHES, ...TLANG_BENCHES]
+export const BENCHES: SeatSpot[] = [...PARK_BENCHES, ...RN_BENCHES, ...TLANG_BENCHES, TLANG_LADDER]
 
 export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number }
 export interface Disc { x: number; z: number; r: number; top: number }
@@ -197,7 +197,7 @@ export const BOXES: Box[] = [
   { x0: ARCADE.x0, x1: ARCADE.x1, z0: 77.4, z1: ARCADE.z1, top: 5.5 },
   // A hedge between the festival and the park, and another before the carnival, each with gates
   ...hedge(FEST.x0, GATES.fest), ...hedge(PARK.x0, GATES.carnival),
-  ...BENCHES.map((b) => around(b.x, b.z, b.ry, 1.1, 0.35, 0.9)),
+  ...BENCHES.map((b) => (b.one ? around(b.x, b.z, b.ry, 1.2, 0.9, 1.9) : around(b.x, b.z, b.ry, 1.1, 0.35, 0.9))),
   ...GYM.filter((g) => g.kind !== 'mat').map((g) => around(g.x, g.z, g.ry, g.kind === 'bar' ? 1.2 : 1.1, 0.3, 2.4)),
   ...GAME_BOOTHS.map((b) => ({ x0: b.x - BOOTH_HALF.x, x1: b.x + BOOTH_HALF.x, z0: b.z - BOOTH_HALF.z, z1: b.z + BOOTH_HALF.z, top: 4 })),
   { ...SHOPS, top: 6 },

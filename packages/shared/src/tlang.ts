@@ -10,6 +10,7 @@
  */
 import { HOUR, istHour } from './sky.ts'
 import { GROUND_MAP } from './tlangMap.ts'
+import type { SeatSpot } from './park.ts'
 import type { Box, Disc, Rect } from './world.ts'
 
 /** The hill is open from `open` until `close`, India time. At closing time everybody still up there is brought down. */
@@ -164,6 +165,13 @@ export function keepOnTrail(p: { x: number; z: number }, r: number): boolean {
 
 // ---- What stands there ----
 
+/**
+ * The painted signpost everybody has a picture with, and the iron ladder with a seat on top beside it (Rin's photos,
+ * 2026-12-26). They stand on the second hump and face south along the crest, so that whoever takes the picture has
+ * the first hump with its cliff and the trail behind them, as at the real one.
+ */
+export const TLANG_POLE = { x: crest(87, -1.5)[0], z: crest(87, -1.5)[1], ry: Math.atan2(0.424, 0.906), h: 3.7 }
+export const TLANG_LADDER: SeatSpot = { x: crest(87.3, -3.1)[0], z: crest(87.3, -3.1)[1], ry: TLANG_POLE.ry, y: 0.9, tlang: true, one: true }
 /** Benches that look west over the cliff: on the meadow halfway along the ridge, and all along the crest. */
 export const TLANG_BENCHES = [
   { x: -99, z: 151.5, ry: -Math.PI / 2 }, { x: -98.9, z: 156, ry: -Math.PI / 2 }, { x: -98.2, z: 160.5, ry: -Math.PI / 2 },
@@ -185,6 +193,7 @@ export const TLANG_POSTS = [-1, 1].flatMap((a) => [-1, 1].map((b) => ({ x: S.x +
 export const TLANG_BOXES: Box[] = [{ x0: TLANG_MAST.x - 1, x1: TLANG_MAST.x + 1, z0: TLANG_MAST.z - 1, z1: TLANG_MAST.z + 1, top: TLANG_MAST.h }]
 export const TLANG_DISCS: Disc[] = [
   ...TLANG_POSTS.map((p) => ({ ...p, r: 0.12, top: 2.5 })),
+  { x: TLANG_POLE.x, z: TLANG_POLE.z, r: 0.1, top: TLANG_POLE.h },
   // The pillars of the gate
   ...[-1, 1].map((k) => ({ x: TLANG_GATE.x + k * TLANG_GATE.half, z: TLANG_GATE.z, r: 0.45, top: 4 })),
 ]

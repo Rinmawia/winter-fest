@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BENCHES, CREST, DIP, HOUR, POS_BYTES, TLANG, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_PEAK, TLANG_TIMES, TRAIL, collide, hill, inWorld, istDay, onTlang, packPos, tlangGate, tlangLeft, tlangOpen, tlangShut, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
+import { BENCHES, CREST, DIP, HOUR, POS_BYTES, TLANG, TLANG_BENCHES, TLANG_FOOT, TLANG_GATE, TLANG_LADDER, TLANG_PEAK, TLANG_POLE, TLANG_TIMES, TRAIL, collide, hill, inWorld, istDay, onTlang, packPos, tlangGate, tlangLeft, tlangOpen, tlangShut, toTrail, unpackPos, zoneAt, type Pos } from '../src/index.ts'
 
 /** Walks in a straight line in steps like the page's own. */
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -13,6 +13,7 @@ function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number
   }
   return false
 }
+const CREST_END = { x: CREST.x1, z: CREST.z1 }
 const at = (h: number) => istDay(1_798_270_000_000) + h * HOUR
 
 test('Sakawrhmuituai Tlang is open from 4 AM to 9 PM in India', () => {
@@ -63,8 +64,20 @@ test('the cliff is in the west, and the benches look over it', () => {
     const t = toTrail(TRAIL.find((q) => q.z >= z)!.x, z)
     assert.ok(hill(t.x, z) - hill(t.x - t.half - 10, z) > 8, `z ${z}`)
   }
-  assert.equal(BENCHES.filter((b) => b.tlang).length, TLANG_BENCHES.length)
+  assert.equal(BENCHES.filter((b) => b.tlang && !b.one).length, TLANG_BENCHES.length)
   for (const b of TLANG_BENCHES) assert.ok(onTlang(b.x, b.z) && Math.sin(b.ry) < -0.8)
+})
+test('the signpost and its ladder stand on the second hump, with the way past them free', () => {
+  assert.ok(BENCHES.includes(TLANG_LADDER))
+  for (const p of [TLANG_POLE, TLANG_LADDER]) {
+    assert.ok(onTlang(p.x, p.z) && p.z > DIP.z + 15)
+    assert.ok(toTrail(p.x, p.z).d > 2.5)
+  }
+  // Getting down puts you beside it, not in it
+  const p = { x: TLANG_LADDER.x + Math.sin(TLANG_LADDER.ry) * 1.1, y: 0, z: TLANG_LADDER.z + Math.cos(TLANG_LADDER.ry) * 1.1 }
+  collide(p, 0.3)
+  assert.ok(onTlang(p.x, p.z) && p.y < 0.1, `${p.y}`)
+  assert.ok(walk(p, CREST_END))
 })
 test('places on the hill survive the trip', () => {
   const v = new DataView(new ArrayBuffer(POS_BYTES))
