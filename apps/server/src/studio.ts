@@ -17,8 +17,9 @@ const SILENT_MS = 8 * MIN
 const TRIES = 3
 /** What the hourly look chooses from. More than an hour, for when one was missed. */
 const FRESH_MS = 130 * MIN
-/** Browser time costs money past what the plan has, so no job goes on longer than this. */
+/** Browser time costs money past what the plan has, so no job goes on longer than this, or than so much for each clip when there are many. */
 const LONGEST_MS = 75 * MIN
+const CLIP_MS = 5 * MIN
 const FILE = /^[0-9a-f-]{36}$/
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg' } as const
 
@@ -129,7 +130,7 @@ export class Studio extends DurableObject<Env> {
       case 'job': {
         if (job?.state === 'running') return no('A film is being made already. Wait for it to finish.', 409)
         if (!this.env.BROWSER) return no('This server has no browser to film with.')
-        let ids = Array.isArray(body.ids) ? [...new Set(body.ids.map(Number).filter((n) => n > 0))].slice(0, REEL.most) : []
+        let ids = Array.isArray(body.ids) ? [...new Set(body.ids.map(Number).filter((n) => n > 0))].slice(0, body.reel === true ? REEL.most : REEL.batch) : []
         const { moments } = await (await this.hub()).momentList()
         const today = dayOf(Date.now())
         // Nothing picked: the best of today so far
@@ -286,7 +287,7 @@ export class Studio extends DurableObject<Env> {
   /** Starts the browser, or tells it that somebody still wants it. */
   private async look(job: Job, now: number) {
     await this.ctx.storage.setAlarm(now + LOOK_MS)
-    if (now - job.startedAt > LONGEST_MS) return this.end(job, 'It took too long. What was filmed is kept, so try again to go on from there.')
+    if (now - job.startedAt > Math.max(LONGEST_MS, job.ids.length * CLIP_MS)) return this.end(job, 'It took too long. What was filmed is kept, so try again to go on from there.')
     if (job.session && now - job.beat < SILENT_MS) {
       try {
         const b = await puppeteer.connect(this.browsers(), job.session)

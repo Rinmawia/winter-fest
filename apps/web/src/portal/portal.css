@@ -103,6 +103,7 @@
 .work .mo-play { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 8px; background: #05120ecc; font-style: normal; font-size: 12px; font-weight: 600; }
 .work .mo-n { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: #05120e99; font-style: normal; font-weight: 700; font-size: 14px; } .work .mo-n.on { background: var(--lamp); color: var(--night); border-color: var(--lamp); }
 .work .mo-grid .mo-raw { aspect-ratio: auto; min-height: 124px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.25; } .work .mo-raw em { margin-top: auto; font-style: normal; font-weight: 600; font-size: 13px; color: var(--lamp); } .work .mo-raw b { padding-right: 24px; }
+.work .mo-bar { position: sticky; top: 0; z-index: 2; display: grid; gap: 8px; margin: 0 -14px; padding: 10px 14px; background: #1b4137; }
 .work .mo-open img, .work .mo-open video { display: block; margin: 0 auto; width: auto; max-width: 100%; height: min(68vh, 720px); aspect-ratio: 9 / 16; object-fit: contain; border-radius: 16px; background: #000; } .work .mo-open .row { justify-content: flex-start; } .work .mo-open small { display: block; }
 .work .mo-job { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; } .work .mo-job p { grid-column: 1 / -1; } .work .mo-job progress { width: 100%; accent-color: var(--lamp); }
 /* The film page is always 360 by 640 inside; here it is shown at half that */

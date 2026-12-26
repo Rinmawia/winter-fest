@@ -26,6 +26,8 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
   const [open, setOpen] = useState<Tile | null>(null)
   /** Moments picked for a reel, in its order. */
   const [picks, setPicks] = useState<number[] | null>(null)
+  /** Unfilmed moments picked to be filmed together. */
+  const [batch, setBatch] = useState<number[] | null>(null)
   /** What is being filmed in this window. */
   const [here, setHere] = useState<{ src: string; part: number; note: string } | null>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -51,6 +53,8 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
 
   const clipOf = new Map(s.filmed.flatMap((f) => (f.kind === 'clip' && f.moment ? [[f.moment.id, f] as const] : [])))
   const raw = s.moments.filter((m) => !clipOf.has(m.id))
+  // Some may have been filmed, or have gone, since they were picked
+  const chosen = (batch ?? []).filter((id) => raw.some((m) => m.id === id))
   const working = s.job?.state === 'running' ? s.job : null
   /** What the last job was about and is still there. */
   const again = (s.job?.ids ?? []).filter((id) => clipOf.has(id) || s.moments.some((m) => m.id === id))
@@ -60,6 +64,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
       await tell('job', { ids, reel }, call)
       await load()
       setPicks(null)
+      setBatch(null)
       return 'The server is on it. You can close this and come back.'
     }
     // Asks for a new key first if this one ran out
@@ -75,6 +80,8 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
   })
   const post = (what: string, body: object, done?: string) => void run(async () => { await tell(what, body, call); await load(); return done })
   const pick = (id: number) => setPicks((p) => p && (p.includes(id) ? p.filter((x) => x !== id) : p.length < REEL.most ? [...p, id] : p))
+
+  const choose = (id: number) => setBatch((b) => { const now = (b ?? []).filter((x) => raw.some((m) => m.id === x)); return now.includes(id) ? now.filter((x) => x !== id) : now.length < REEL.batch ? [...now, id] : now })
 
   const tiles: Tile[] = s.filmed.flatMap((f): Tile[] => {
     const video = { f, photo: false }
@@ -113,8 +120,8 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
   const today = s.moments.filter((m) => dayOf(m.ts) === dayOf(Date.now()))
   const number = (id: number) => { const n = picks!.indexOf(id); return <i className={n < 0 ? 'mo-n' : 'mo-n on'}>{n < 0 ? '' : n + 1}</i> }
   const unfilmed = (m: MomentInfo) => (
-    <button key={m.id} className="mo-raw" aria-pressed={picks ? picks.includes(m.id) : undefined} disabled={!picks && !!(here || working)} onClick={() => (picks ? pick(m.id) : film([m.id], false))}>
-      {picks && number(m.id)}<b>{MOMENT_NAMES[m.kind]}</b><small>{AREAS[m.area]}<br />{at(m.ts)}</small>{!picks && <em>Film it</em>}
+    <button key={m.id} className="mo-raw" aria-pressed={batch ? chosen.includes(m.id) : picks ? picks.includes(m.id) : undefined} disabled={!picks && !batch && !!(here || working)} onClick={() => (batch ? choose(m.id) : picks ? pick(m.id) : film([m.id], false))}>
+      {batch ? <i className={chosen.includes(m.id) ? 'mo-n on' : 'mo-n'}>{chosen.includes(m.id) && '✓'}</i> : picks && number(m.id)}<b>{MOMENT_NAMES[m.kind]}</b><small>{AREAS[m.area]}<br />{at(m.ts)}</small>{!picks && !batch && <em>Film it</em>}
     </button>
   )
   return (
@@ -140,7 +147,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
           </>
         ) : (
           <div className="acts">
-            <button className="btn primary" disabled={!!here || raw.length + clipOf.size < REEL.least} onClick={() => setPicks([])}>Make a reel</button>
+            <button className="btn primary" disabled={!!here || raw.length + clipOf.size < REEL.least} onClick={() => { setBatch(null); setPicks([]) }}>Make a reel</button>
             <button className="btn" disabled={!!here || !!working || busy || today.length < REEL.least} onClick={() => post('job', {}, 'The server is on it. You can close this and come back.')}>Best of today, on the server</button>
           </div>
         )}
@@ -158,7 +165,16 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
       </section>
       {raw.length > 0 && (
         <section className="card">
-          <div className="row"><h2>Not filmed yet ({raw.length})</h2>{!picks && raw.length > 1 && <button className="btn" disabled={!!here || !!working || busy} onClick={() => film(raw.slice(0, REEL.most).map((m) => m.id), false)}>Film the newest {Math.min(raw.length, REEL.most)}</button>}</div>
+          <div className="row"><h2>Not filmed yet ({raw.length})</h2>{!picks && raw.length > 1 && <button className="btn" disabled={!!here} onClick={() => setBatch(batch ? null : [])}>{batch ? 'Cancel' : 'Select'}</button>}</div>
+          {batch && (
+            <div className="mo-bar">
+              <p className="small">{working ? 'The server is filming. You can select now, and start when it is done.' : `Tap the ones to film, up to ${REEL.batch} at once.`}</p>
+              <div className="acts">
+                {chosen.length ? <button className="btn" onClick={() => setBatch([])}>Clear</button> : <button className="btn" onClick={() => setBatch(raw.slice(0, REEL.batch).map((m) => m.id))}>{raw.length > REEL.batch ? `Select the newest ${REEL.batch}` : 'Select all'}</button>}
+                <button className="btn primary" disabled={!!here || !!working || busy || !chosen.length} onClick={() => film(chosen, false)}>Film {chosen.length || ''} {chosen.length === 1 ? 'clip' : 'clips'}</button>
+              </div>
+            </div>
+          )}
           <div className="mo-grid">{raw.slice(0, most).map(unfilmed)}</div>
           {raw.length > most && tiles.length <= most && <button className="btn" onClick={() => setMost(most + MORE)}>Show more</button>}
         </section>

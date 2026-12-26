@@ -7,6 +7,8 @@ import type { MomentInfo, MomentKind } from './moments.ts'
 export const REEL = {
   /** How many clips one takes, and how many the nightly one is made of when there are enough. */
   least: 5, most: 12, night: 8,
+  /** How many clips an admin can have filmed in one go. */
+  batch: 30,
   /** Seconds of each clip. Clips themselves are `clip` long, and the whole at least `whole`. */
   short: 5, clip: 7, whole: 30,
   /** Just after midnight in India, minutes into the day: the day that ended has all its moments. */
