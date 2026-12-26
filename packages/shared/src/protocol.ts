@@ -20,6 +20,7 @@ import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 import type { PileThing } from './pile.ts'
 import type { FloorTurn } from './floor.ts'
+import type { Speaker, SpeakerDo, SpeakerMsg, SpeakerRoom } from './speaker.ts'
 import type { Camp, Sleepers } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -125,7 +126,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 21
+export const PROTOCOL = 22
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -281,6 +282,8 @@ export type ClientMsg =
   | { t: 'super'; text: string; tier: TierId; img?: string }
   /** Pay for a YouTube video on the main screen: a link or a bare id. */
   | { t: 'music'; url: string }
+  /** Your Bluetooth speaker, or one you were invited to. */
+  | ({ t: 'speaker' } & SpeakerDo)
   /** Admins only: pin a line at the top of everyone's chat, or null to take it down. */
   | { t: 'pin'; text: string | null; name?: string }
   /** Sign up as a rider at Hnaruak, or stop. Then whether requests may come in now. */
@@ -301,7 +304,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
-      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
+      contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
   /** The pinned chat message changed, or null when an admin took it down. */
@@ -403,6 +406,7 @@ export type ServerMsg =
   | { t: 'floorGift'; to: string; from: string; name: string; coins: number; got: number }
   /** The music requests: what plays now and what waits. */
   | ({ t: 'music' } & MusicState)
+  | SpeakerMsg
   | { t: 'stage'; stage: Stage }
   /** Videos an admin scheduled for the main screen, the one on now included. */
   | { t: 'shows'; shows: Show[] }

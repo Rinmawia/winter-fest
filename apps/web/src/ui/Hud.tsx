@@ -1,4 +1,4 @@
-import { RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, isCampItem, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { SPEAKER, RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, isWeapon, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, isCampItem, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -18,6 +18,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
+import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
@@ -152,6 +153,7 @@ export function Hud() {
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
       <Asks />
+      {!needsTap && !photo && <SpeakerSound />}
       {needsTap && !photo && <button className="btn primary tap-sound" data-sound onClick={turnOnStageSound}>Turn on stage sound</button>}
       {bag && <Bag />}
       <Phone />
@@ -442,6 +444,8 @@ export function BagItems({ onClose, title }: { onClose: () => void; title?: bool
   const found = items.filter((i) => i !== WORK_ITEM && i !== RUAI_PLATE).length
   const use = (id: ItemId) => {
     if (get().hold !== id) equip(id)
+    // Planted already, so its app opened. Fresh out of the bag it is held first: it goes down where you choose
+    if (id === SPEAKER.item) return get().hold === id ? onClose() : undefined
     // A blaster is aimed and fired from the world, and a gift is shown off in the hand
     if (!isBlaster(id) && id !== 'gift' && !isPlanted(id) && !isCampItem(id)) {
       if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()
@@ -506,6 +510,7 @@ export function Asks() {
       <GiftAsks />
       <WarInvites />
       <InvAsks />
+      <SpeakerAsks />
       {offers.map((a) => (
         <div key={`o${a.from}`} className="panel" role="alertdialog" aria-label="Gift">
           <p className="offer"><ItemIcon item={a.item} size={44} /><span><b>{players[a.from]?.name}</b> wants to give you a {ITEMS[a.item].name.toLowerCase()}.</span></p>

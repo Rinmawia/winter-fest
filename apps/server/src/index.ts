@@ -7,7 +7,7 @@ import {
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
-  MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
+  SPEAKER, MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
@@ -23,6 +23,7 @@ import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
 import { Camps } from './camps.ts'
 import { Floor } from './floor.ts'
+import { Speakers } from './speakers.ts'
 import { Crews } from './crews.ts'
 import { Dms } from './dms.ts'
 import { Visits } from './visits.ts'
@@ -110,7 +111,7 @@ const LIMITS = {
   app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -224,6 +225,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   jobs = new Jobs(this)
   /** The dance floor in Ramhlun North: floor.ts. */
   floor = new Floor(this)
+  /** Planted Bluetooth speakers and their queues: speakers.ts. */
+  speakers = new Speakers(this)
+  video = (id: string) => videoInfo(this.env, id)
   camps = new Camps(this)
   /** Private chats: dms.ts. */
   dms = new Dms(this)
@@ -550,6 +554,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.unlink(id)
     if (!p.bot) { this.jobs.leave(p); this.visits.left(p); this.camps.left(p) }
     this.floor.leave(id)
+    this.speakers.left(p.uid)
     this.all({ t: 'leave', id })
     this.quitWar(id)
     if (!this.humans && this.timer) {
@@ -582,6 +587,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.biz.tick()
     this.jobs.tick()
     this.floor.tick()
+    this.speakers.tick()
     this.camps.tick()
     this.visits.tick()
     this.checkAway()
@@ -1161,6 +1167,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.sendTo(me.id, { t: 'wallImg', id: Number(m.id) || 0, img: this.sql<{ img: string }>`SELECT img FROM wall WHERE id = ${Number(m.id) || 0}`[0]?.img ?? null })
       case 'music':
         return this.requestMusic(me, String(m.url ?? '').slice(0, 300))
+      case 'speaker':
+        // Each song is a question to YouTube, which has a daily limit
+        if (m.do === 'add' && !this.allow(me, 'speakerAdd')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
+        return this.speakers.onMessage(me, m)
       case 'super': {
         const text = cleanAndCensor(m.text, SUPER_MAX)
         const tier = SUPER_TIERS.find((t) => t.id === m.tier)
@@ -1414,6 +1424,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sql`INSERT INTO owned (uid, item, ts) VALUES (${me.uid}, ${key}, ${Date.now()}) ON CONFLICT DO NOTHING`
     this.sql`INSERT INTO gifts (from_uid, to_uid, item, ts) VALUES (${from.uid}, ${me.uid}, ${key}, ${Date.now()})`
     const left = this.owned(from.uid)
+    if (key === SPEAKER.item) this.speakers.off(from.uid)
     // Whatever the giver had on or out goes back to what they still own, on every tab they have open
     for (const p of this.players.values()) {
       if (p.uid !== from.uid) continue
@@ -1737,12 +1748,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), ruai: this.ruai, topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
-      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), shows: this.shows, pin: this.pinned(),
+      biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), speakers: this.speakers.list(), speakerRooms: this.speakers.rooms(uid), shows: this.shows, pin: this.pinned(),
       rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),
       dms: this.dms.chats(uid), noMoments: this.moments.isOut(me),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.jobs.came(uid)
+    this.speakers.came(uid)
     this.sendTo(me.id, { t: 'rich', list: JSON.parse(this.rich.json) as [string, number][] })
     // Show the newcomer in everyone's list soon
     this.rich.at = Math.min(this.rich.at, Date.now() - RICH_MS + 1000)
@@ -2679,6 +2691,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   /** Sends every tab of one browser out, and keeps it out if banned. */
   remove(uid: string, name: string, banned: boolean) {
+    this.speakers.off(uid)
     if (banned) this.sql`INSERT INTO bans (uid, kind, name, ts) VALUES (${uid}, 'ban', ${name}, ${Date.now()}) ON CONFLICT DO NOTHING`
     for (const p of [...this.players.values()]) {
       if (p.uid !== uid) continue

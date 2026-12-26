@@ -21,6 +21,7 @@ import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SponsorBanners } from './Sponsor.tsx'
 import { Thleng } from './Thleng.tsx'
+import { Speakers } from './Speakers.tsx'
 import { Ruai } from './Ruai.tsx'
 import { SideScreens } from './SideScreens.tsx'
 import { Snowballs } from './Snowballs.tsx'
@@ -134,6 +135,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Tlang />
+      <Speakers />
       <Camps />
       <Ramhlun />
       <Grill />

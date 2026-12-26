@@ -10,6 +10,7 @@ import { type P3, shade, shape, skull } from './clay.ts'
 import { OPEN, SHUT, SPIRAL_GEO, eyeSpot, faceOf, spiralMat_ } from './face.ts'
 import { RuaiPlate } from './ruaiPlate.tsx'
 import { Bake, Ball, Box, Cone, Cyl, Live, makeCanvas } from './prims.tsx'
+import { SpeakerBody } from './SpeakerBody.tsx'
 import { HELMET, JOINT, LIMBS, dressed } from './wardrobe.ts'
 import { useJointed } from './jointed.tsx'
 import { BODY, MOUTH, RAISE, kissBend, sizeOf } from './body.ts'
@@ -817,6 +818,7 @@ function Thing({ item }: { item: ItemId }) {
     case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
     case 'sticks': return <>{[[0, 0, 0.1], [0.05, 0.04, -0.12], [-0.05, 0.03, 0.04], [0.01, 0.08, -0.05]].map(([x, y, r], k) => <Cyl key={k} s={[0.05, 0.62, 0.05]} at={[x, y, 0]} rotation={[Math.PI / 2, 0, r]} c={k % 2 ? '#7a5636' : '#5f412a'} />)}<Cyl s={[0.17, 0.04, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#d9b77a" /></>
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
+    case 'speaker': return <group scale={0.62} position={[0, -0.16, 0.06]}><SpeakerBody /></group>
     case 'proCamera': return <group position={[0.07, 0.05, 0.02]}>
       <Box s={[0.21, 0.13, 0.08]} c="#1d2330" /><Box s={[0.08, 0.05, 0.08]} at={[0, 0.08, 0]} c="#1d2330" /><Box s={[0.05, 0.14, 0.05]} at={[-0.085, -0.005, 0.045]} c="#0f141c" />
       <Cyl s={[0.02, 0.015, 0.02]} at={[-0.08, 0.072, 0.02]} c="#c83313" /><Box s={[0.13, 0.085, 0.01]} at={[0, -0.005, -0.042]} c="#2f5a7a" glow={0.3} />
