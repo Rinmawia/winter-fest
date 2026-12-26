@@ -1,12 +1,12 @@
-import { SPEAKER, RUAI_PLATE, WORK_ITEM, AFK_MS, ARENA_MAPS, Anim, ITEMS, ITEM_PRICE, type ItemId, RIDES, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, isBlaster, isStock, isCampItem, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
-import { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
-import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, isPlanted, letGo, playEmote, useHeld, waveLight } from '../lib/actions.ts'
+import { AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { DANCE_MOVES, askKiss, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
-import { cam, marks, me, ride, serverNow } from '../lib/runtime.ts'
+import { cam, marks, me, serverNow } from '../lib/runtime.ts'
 import { collect, get, set, setPopups, useStore, toggleMouseLook } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
 import { turnOnStageSound } from '../scene/MainScreen.tsx'
@@ -20,7 +20,7 @@ import { PhoneButton, ScopeButton, TouchControls } from './Joysticks.tsx'
 import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
-import { bagFill, bagSlots, canLeave, carried, outside, pack } from '../lib/bag.ts'
+import { Bag, useCarried } from './Bag.tsx'
 import { placeMove, turnMove } from '../lib/camp.ts'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { InvAsks } from './InvadersGame.tsx'
@@ -124,7 +124,7 @@ export function Hud() {
           </div>
           <nav className="top-right" aria-label="Menu">
             <Fps />
-            {!touch && !war && <button className="icon-btn" data-tour="bag" aria-label="Bag" title="Bag (B)" aria-pressed={bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
+            {!touch && !war && <button className="icon-btn" data-tour="bag" aria-label="Bag" title="Bag (B)" aria-pressed={!!bag} onClick={() => set({ bag: !bag, phone: null })}><Icon n="bag" /><kbd className="k">B</kbd></button>}
             {!touch && !war && <button className="icon-btn" data-tour="emotes" aria-label="Emotes" title="Emotes (G)" aria-pressed={emotes} onClick={() => setEmotes(!emotes)}><Icon n="smile" /><kbd className="k">G</kbd></button>}
             {/* A mouse click gives the keyboard back at once, so Space jumps instead of pressing this again */}
             {!touch && !war && <button className="icon-btn" aria-label="Mouse look" title={mouseLook ? 'Mouse look on (U)' : 'Mouse look off (U)'} aria-pressed={mouseLook} onClick={(e) => { toggleMouseLook(); if (e.detail) e.currentTarget.blur() }}><Icon n={mouseLook ? 'mouse' : 'mouseOff'} /><kbd className="k">U</kbd></button>}
@@ -428,12 +428,6 @@ function DanceMoves() {
   )
 }
 
-const useCarried = () => {
-  const items = useStore((s) => s.items)
-  const left = useStore((s) => s.left)
-  const owned = useStore((s) => s.owned)
-  return useMemo(() => carried({ items, left, owned }), [items, left, owned])
-}
 /** While you put your tent, a chair or a lantern somewhere else: turn it, set it down, or leave it where it was. */
 function MovePill({ touch }: { touch: boolean }) {
   const m = useStore((s) => s.moving)
@@ -448,63 +442,6 @@ function MovePill({ touch }: { touch: boolean }) {
         <button className="btn" onClick={() => set({ moving: null })}>Cancel</button>
       </div>
     </div>
-  )
-}
-
-function Bag() {
-  return (
-    <section className="bag panel" aria-label="Bag">
-      <BagItems onClose={() => set({ bag: false })} />
-    </section>
-  )
-}
-/** What you chose to carry. One tap holds the item and uses it, and closes the bag. On a computer, drag to reorder. */
-function BagItems({ onClose }: { onClose: () => void }) {
-  const items = useCarried()
-  const slots = useStore(bagSlots)
-  const full = useStore(bagFill)
-  const more = useStore(outside)
-  const [out, setOut] = useState(false)
-  const stock = useStore((s) => s.stock)
-  const hold = useStore((s) => s.hold)
-  const touch = useStore((s) => s.touch)
-  const [drag, setDrag] = useState<ItemId | null>(null)
-  const [over, setOver] = useState<ItemId | null>(null)
-  const use = (id: ItemId) => {
-    if (get().hold !== id) equip(id)
-    // Planted already, so its app opened. Fresh out of the bag it is held first: it goes down where you choose
-    if (id === SPEAKER.item) return get().hold === id ? onClose() : undefined
-    // A blaster is aimed and fired from the world, and a gift is shown off in the hand
-    if (!isBlaster(id) && id !== 'gift' && !isPlanted(id) && !isCampItem(id)) {
-      if (RIDES[id]) { if (!ride.on) useHeld() } else useHeld()
-    }
-    onClose()
-  }
-  const drop = (to: ItemId) => {
-    if (!drag || drag === to) return
-    const next = get().items.filter((i) => i !== drag)
-    next.splice(next.indexOf(to), 0, drag)
-    set({ items: next })
-    setDrag(null)
-    setOver(null)
-  }
-  return (
-    <>
-      <header><h2>Bag</h2><span>{full} of {slots}</span><button className="icon-btn" aria-label="Close bag" onClick={onClose}><Icon n="close" /></button></header>
-      <div className="bag-row"><button className="btn" aria-pressed={out} onClick={() => setOut(!out)}>{out ? 'Done' : 'Take things out'}</button><button className="btn" onClick={() => { onClose(); set({ phone: 'bag' }) }}>{more ? `Inventory · ${more} more` : 'Inventory'}</button></div>
-      <ul>{items.map((id, i) => (
-        <li key={id} draggable={!touch} className={[drag === id && 'dragging', over === id && drag !== id && 'over'].filter(Boolean).join(' ') || undefined}
-          onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDrag(null); setOver(null) }}
-          onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(id) } }} onDrop={(e) => { e.preventDefault(); drop(id) }}>
-          <button aria-pressed={hold === id} disabled={out && !canLeave(id)} title={out ? `Take ${ITEMS[id].name.toLowerCase()} out of the bag` : `${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => (out ? pack(id, false) : use(id))}>
-            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{out ? (canLeave(id) ? 'Take out' : 'Always with you') : isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
-          </button>
-          {!out && !ITEM_PRICE[id] && id !== WORK_ITEM && id !== RUAI_PLATE && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { onClose(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
-        </li>
-      ))}</ul>
-      {hold ? <footer><button className="btn grow" onClick={() => { equip(hold); onClose() }}>Put away the {ITEMS[hold].name.toLowerCase()}</button></footer>
-        : <p className="hint">Tap something to use it. {!touch && 'Drag items to reorder; the first nine are on keys 1 to 9. '}What you take out stays in your inventory.</p>}
-    </>
   )
 }
 

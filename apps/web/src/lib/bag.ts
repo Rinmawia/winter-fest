@@ -22,19 +22,23 @@ export const bagFill = (s: Has) => carried(s).filter((i) => !loose(i)).length
 export const canLeave = (i: ItemId) => !isWeapon(i) && !loose(i)
 /** How many things are only in the inventory. */
 export const outside = (s: Has) => s.items.filter(canLeave).length - bagFill(s)
-/** Into the bag, or out of it and only in the inventory from then on. */
-export function pack(item: ItemId, on: boolean) {
+/** Everything in `keep` is in the bag from now on, and all the rest only in the inventory. */
+function choose(keep: ItemId[]) {
   const s = get()
-  const now = carried(s)
-  if (now.includes(item) === on) return
-  if (on && bagFill(s) >= bagSlots(s)) return toast(`Your bag is full. Take something out first${s.owned.includes(HIKE_BAG) ? '' : ', or get a hiking bag at the Store'}.`)
-  const keep = on ? [...now, item] : now.filter((i) => i !== item)
-  // All else that did not fit stays out too, or it would slip into the free slot
-  const left = [...new Set([...s.left.filter((i) => i !== item), ...s.items.filter((i) => canLeave(i) && !keep.includes(i))])]
-  set({ left, ...(!on && s.hold === item && { hold: null }) })
+  const left = s.items.filter((i) => canLeave(i) && !keep.includes(i))
+  set({ left, swap: null, ...(s.hold && left.includes(s.hold) && { hold: null }) })
   saveLocal('left', left)
   blip('tap')
 }
+/** Into the bag, or out of it. A full bag opens its packing screen, to choose what comes out instead, unless `instead` says so. */
+export function pack(item: ItemId, on: boolean, instead?: ItemId) {
+  const s = get()
+  const now = carried(s).filter((i) => i !== instead)
+  if (now.includes(item) === on) return
+  if (on && now.filter(canLeave).length >= bagSlots(s)) return set({ swap: item, phone: null, bag: 'pack' })
+  choose(on ? [...now, item] : now.filter((i) => i !== item))
+}
+export const emptyBag = () => choose([])
 useStore.subscribe((s, was) => {
   // One new thing at a time: more than that is the whole list coming in after a login
   if (s.items === was.items || s.phase !== 'play' || s.items.length !== was.items.length + 1) return

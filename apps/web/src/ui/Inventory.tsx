@@ -110,7 +110,7 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
           {(Object.keys(TABS) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{TABS[t]} <small>{of(t).length}</small></button>)}
         </div>
         {all.length > 8 && <input className="find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your things" aria-label="Search your things" />}
-        {(tab === 'all' || tab === 'toys') && <p className="bag-count"><Icon n="bag" size={20} /><span><b>Your bag: {bagFill(has)} of {bagSlots(has)}</b><small>Choose what to carry. All the rest stays here for you.</small></span></p>}
+        {(tab === 'all' || tab === 'toys') && <p className="bag-count"><Icon n="bag" size={20} /><span><b>Your bag: {bagFill(has)} of {bagSlots(has)}</b><small>All the rest stays here for you.</small></span><button className="btn primary" onClick={() => set({ phone: null, bag: 'pack' })}>Pack bag</button></p>}
         <ul className="inv">
           {!shown.length && <li className="empty">{want ? 'Nothing with that name.' : tab === 'clothes' ? 'Clothes you buy or win show up here.' : tab === 'pets' ? 'Pets from the pet shop and the carnival live here.' : 'Nothing here yet.'}</li>}
           {shown.map((t) => {
