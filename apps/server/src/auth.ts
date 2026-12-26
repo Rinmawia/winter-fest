@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs'
 import { betterAuth } from 'better-auth'
-import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthEndpoint, createAuthMiddleware, createEmailVerificationToken } from 'better-auth/api'
 import { setSessionCookie } from 'better-auth/cookies'
+import { verifyJWT } from 'better-auth/crypto'
 import * as z from 'zod'
 import type { AccountEnv } from './accounts.ts'
 import { sendMail } from './mail.ts'
@@ -74,6 +75,7 @@ function login(env: AccountEnv, secret: string, failed: () => void) {
       // Signing up again before confirming starts over, so the last password typed is the one that counts,
       // and an ID somebody else made with your address goes away when you make yours. It cannot own anything yet.
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/verify-email') return anyLink(ctx.query?.token, secret)
         const { email, password } = (ctx.body ?? {}) as { email?: unknown; password?: unknown }
         if (ctx.path !== '/sign-up/email' || typeof email !== 'string' || typeof password !== 'string' || password.length < 8 || password.length > 72) return
         await env.DB.prepare(`DELETE FROM "user" WHERE email = ? AND emailVerified = 0 AND NOT EXISTS (SELECT 1 FROM businesses WHERE owner = "user".id)`).bind(email.toLowerCase()).run()
@@ -81,6 +83,18 @@ function login(env: AccountEnv, secret: string, failed: () => void) {
     },
     plugins: [{ id: 'carry', endpoints: { carry: carry(env) } }],
   })
+}
+
+/**
+ * Better Auth ties a confirmation link to one sign-up. Signing up again starts over, so every link sent before stopped
+ * working, even when the second email was held back and the first was all they had. A link shows who has the mailbox,
+ * so for its day it confirms whichever sign-up that address has now.
+ */
+async function anyLink(token: unknown, secret: string) {
+  const from = typeof token === 'string' ? await verifyJWT<{ email?: unknown; updateTo?: unknown; exp?: number }>(token, secret) : null
+  if (typeof from?.email !== 'string' || from.updateTo || !from.exp) return
+  const left = from.exp - Math.floor(Date.now() / 1000)
+  if (left > 0) return { context: { query: { token: await createEmailVerificationToken(secret, from.email, undefined, left) } } }
 }
 
 /**

@@ -70,13 +70,18 @@ r = await ada.signIn('ada@example.com', 'first password')
 assert.deepEqual([r.status, r.body.code, mails.length], [403, 'EMAIL_NOT_VERIFIED', 1])
 ok('a new ID gets one email and cannot sign in before it is confirmed')
 
-later()
+// Within the minute, so the second email is held back and the first link has to do
 await ada.signUp('ada@example.com', 'second password', claim)
-assert.equal(mails.length, 2)
-r = await ada.go(link(mails[0]))
-assert.match(r.to, /\?confirmed&error=/)
+assert.equal(mails.length, 1)
+const good = new URL(link(mails[0]))
+const [head, payload, sign] = good.searchParams.get('token')!.split('.')
+for (const bad of [`${head}.${payload}.${sign[0] === 'A' ? 'B' : 'A'}${sign.slice(1)}`, 'nonsense']) {
+  const forged = new URL(good)
+  forged.searchParams.set('token', bad)
+  assert.match((await ada.go(forged.href)).to, /\?confirmed&error=/)
+}
 assert.equal(await ada.session(), null)
-r = await ada.go(link(mails[1]))
+r = await ada.go(good.href)
 assert.equal(r.to, '/?confirmed')
 assert.ok(r.cookies.some((c) => /HttpOnly/i.test(c) && /SameSite=Lax/i.test(c)))
 const me = (await ada.session())!
@@ -85,7 +90,22 @@ assert.match(me.user.id, /^[0-9a-f-]{36}$/)
 assert.match(me.session.token, /^[A-Za-z0-9]{32}$/)
 assert.notEqual((await new Browser().signIn('ada@example.com', 'first password')).status, 200)
 assert.equal((await new Browser().signIn('ADA@example.com', 'second password')).status, 200)
+assert.equal((await new Browser().go(good.href)).to, '/?confirmed')
 ok('signing up again before confirming starts over, and the link signs you in')
+
+later()
+const twice = new Browser()
+await twice.signUp('twice@example.com', 'first password')
+later()
+await twice.signUp('twice@example.com', 'second password')
+assert.equal(mails.length, 3)
+assert.equal((await twice.go(link(mails[1]))).to, '/?confirmed')
+assert.equal((await twice.session())!.user.email, 'twice@example.com')
+assert.equal((await new Browser().go(link(mails[2]))).to, '/?confirmed')
+assert.notEqual((await new Browser().signIn('twice@example.com', 'first password')).status, 200)
+assert.equal((await new Browser().signIn('twice@example.com', 'second password')).status, 200)
+mails.length = 2
+ok('with two emails, the link in either one works')
 
 const p = new TestPlayer('Ada', [0, 0, 40, 0, 0], 'a'.repeat(32), { auth: me.session.token })
 await p.ready
