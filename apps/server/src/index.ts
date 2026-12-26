@@ -1,11 +1,11 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
   Anim, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
-  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, tlangShut, type Wish,
+  SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  API, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
@@ -21,6 +21,7 @@ import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
 import { type WeatherEnv, WeatherDesk } from './weather.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
+import { Camps } from './camps.ts'
 import { Floor } from './floor.ts'
 import { Crews } from './crews.ts'
 import { Dms } from './dms.ts'
@@ -106,9 +107,10 @@ const festiveRef = (uid: string, card: FestiveCard) => `${uid}:${card.id}:${card
 
 /** [burst, refill seconds per action] */
 const LIMITS = {
+  app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -222,6 +224,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   jobs = new Jobs(this)
   /** The dance floor in Ramhlun North: floor.ts. */
   floor = new Floor(this)
+  camps = new Camps(this)
   /** Private chats: dms.ts. */
   dms = new Dms(this)
   /** Who came, for how long and what they did, for the admin page: visits.ts. */
@@ -275,6 +278,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     setRuaiTables(this.ruai !== null)
     Biz.tables(sql)
     Jobs.tables(sql)
+    Camps.tables(sql)
     Dms.tables(sql)
     Visits.tables(sql)
     Moments.tables(sql)
@@ -285,6 +289,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.ctx.waitUntil(this.tagPeople())
     this.jobs.zone = this.kv('noVehicles') === 'true'
     this.jobs.start()
+    this.camps.start()
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
     // Guests who never had coins are forgotten after a while
@@ -543,7 +548,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       other.gifts.delete(id)
     }
     this.unlink(id)
-    if (!p.bot) { this.jobs.leave(p); this.visits.left(p) }
+    if (!p.bot) { this.jobs.leave(p); this.visits.left(p); this.camps.left(p) }
     this.floor.leave(id)
     this.all({ t: 'leave', id })
     this.quitWar(id)
@@ -577,6 +582,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.biz.tick()
     this.jobs.tick()
     this.floor.tick()
+    this.camps.tick()
     this.visits.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
@@ -902,7 +908,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     // A burst after a hiccup is nothing to scold about: the hits are sent again
     else if (m.t === 'inv') { if (!this.allow(me, 'inv')) return }
     // Reading and typing go by themselves, so they are dropped quietly too
-    else if (m.t === 'typing' || m.t === 'dmType' || m.t === 'dmRead' || m.t === 'dmImg') { if (!this.allow(me, m.t)) return }
+    else if (m.t === 'typing' || m.t === 'dmType' || m.t === 'dmRead' || m.t === 'dmImg' || m.t === 'app') { if (!this.allow(me, m.t)) return }
     else if (m.t === 'dm' && !this.allow(me, 'dm')) {
       this.sendTo(me.id, { t: 'dmNo', k: String(m.k ?? '') })
       return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
@@ -942,8 +948,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (m.item === WORK_ITEM) return
         if (m.item === RUAI_PLATE) return this.sendTo(me.id, { t: 'notice', text: 'Everyone gets their own plate at the counter.' })
         if (ITEM_PRICE[m.item]) return this.sendTo(me.id, { t: 'notice', text: 'Bought items stay with you.' })
-        // Food is a count on the server: you need one to hand over
-        if (isFood(m.item) && this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
+        // Food and camping things are counts on the server: you need one to hand over
+        if (isCounted(m.item) && this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
         if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > ASK_RANGE) return this.sendTo(me.id, { t: 'notice', text: `Get closer to ${to.name} first.` })
         to.offers.set(me.id, { item: m.item, at: Date.now() })
         if (to.bot) {
@@ -1123,6 +1129,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         }
         return
       }
+      case 'app': return this.visits.using(me, m.app)
+      case 'wellbeing': return this.sendTo(me.id, { t: 'wellbeing', well: this.visits.mine(me.uid) })
       case 'snapWho': {
         const id = Number(m.id) || 0
         if (!this.sql`SELECT id FROM snaps WHERE id = ${id} AND uid = ${me.uid}`.length) return
@@ -1220,6 +1228,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.pile(me)
       case 'floor':
         return m.on === true ? this.floor.step(me, this.jobs.zone) : this.floor.leave(me.id)
+      case 'pitch':
+        return this.camps.pitch(me, m)
+      case 'camp':
+        return this.camps.act(me, m)
+      case 'feed':
+        return this.camps.feed(me, m.id, m.n)
+      case 'twig':
+        return this.camps.twig(me, m.i)
       case 'floorGive':
         return this.floor.give(me, String(m.to), m.coins)
       case 'pileBuy':
@@ -1292,7 +1308,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.all({ t: 'kit', id: me.id, kit })
       }
       case 'buyStock': {
-        if (!isStock(m.item)) return
+        if (!isStock(m.item) || !STOCK[m.item].price) return
         const item = m.item
         const name = ITEMS[item].name.toLowerCase()
         // Food is sold at the counter; anywhere else a rider brings it (Rin, 2026-12-24)
@@ -1420,7 +1436,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const offer = me.offers.get(fromId)
     me.offers.delete(fromId)
     if (!from || !offer || Date.now() - offer.at > ASK_TTL) return
-    if (ok && isFood(offer.item)) {
+    if (ok && isCounted(offer.item)) {
       // One moves from their stock to yours
       if (this.stockOf(from.uid, offer.item) < 1) return this.sendTo(me.id, { t: 'notice', text: `${from.name} has none left to give.` })
       this.addStock(from.uid, offer.item, -1)
@@ -1717,7 +1733,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
-      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(),
+      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(), nap: this.camps.napOf(uid), camps: this.camps.list(), bare: this.camps.bare(),
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), ruai: this.ruai, topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
@@ -1741,7 +1757,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const now = Date.now()
     return {
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' AND uid NOT IN (SELECT uid FROM no_moments) ORDER BY start_at DESC LIMIT 5`.map(toSuper).filter((x) => now < x.startAt + x.seconds * 1000),
-      stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(),
+      stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(), camps: this.camps.list(), bare: this.camps.bare(),
       thleng: this.thleng, ruai: this.ruai, war: this.war, music: this.musicState(), shows: this.shows, weather: this.desk.now(),
     }
   }
@@ -2928,7 +2944,7 @@ function cleanPos(p: unknown): Pos | null {
   if (!Array.isArray(p) || p.length !== 5 || !p.every((n) => Number.isFinite(n))) return null
   const [x, y, z, r, a] = p as Pos
   const up = z > TLANG.z0 + 1 ? y - hill(x, z) : y
-  if (!inWorld(x, z) || tlangShut(z) || up < -1 || up > 30) return null
+  if (!inWorld(x, z) || up < -1 || up > 30) return null
   return [r2(x), r2(y), r2(z), r2(r), a >= 0 && a <= ANIM_MAX ? Math.floor(a) : 0]
 }
 

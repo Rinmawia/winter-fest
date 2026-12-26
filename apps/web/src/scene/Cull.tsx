@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { wild } from '../lib/wild.ts'
 import { cam } from '../lib/runtime.ts'
 
 /** Meshes too small or too far to matter wait on this layer. The stage cam and photos see it, your own view does not. */
@@ -18,17 +19,33 @@ const middle = new THREE.Vector3()
  * out is a draw call saved, and those are what a weak phone's processor spends most of a frame on.
  * A group with `userData.whole`, its radius in metres, comes and goes in one piece, like a person.
  */
-export function Cull({ fog }: { fog: number }) {
+const near = (scene: THREE.Object3D) => scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.layers.set(0) })
+/** Seen from the hill, whatever is further away than this and smaller than so much of its distance is left out. */
+const BELOW = 90
+const SPECK = 0.024
+/** Everywhere on Low. On the other levels, without `always`, only from up on Sakawrhmuituai Tlang, for the fest far below. */
+export function Cull({ fog, always = true }: { fog: number; always?: boolean }) {
   const scene = useThree((s) => s.scene)
   const last = useRef(0)
+  const on = useRef(false)
   useFrame(({ camera }) => {
     const now = performance.now()
     if (now - last.current < EVERY_MS) return
     last.current = now
-    const tiny = TINY / (cam.photo ? Math.max(1, cam.focal) : 1)
+    const hill = camera.position.z > 150 && wild(camera.position) > 0.9
+    if (!always && !hill) {
+      if (on.current) near(scene)
+      on.current = false
+      return
+    }
+    on.current = true
+    const zoom = cam.photo ? Math.max(1, cam.focal) : 1
+    const tiny = TINY / zoom
     const far = (d: number, r: number, foggy: boolean, away: boolean) => {
       // Coming back takes getting a little closer than leaving did, so nothing flickers at the edge
       const slack = away ? 0.92 : 1
+      if (hill && d > BELOW * slack && r < (d * SPECK) / zoom / slack) return true
+      if (!always) return false
       return d > NEAR * slack && (r < (d * tiny) / slack || (foggy && d > fog * slack))
     }
     const visit = (o: THREE.Object3D, whole?: boolean) => {
@@ -54,6 +71,6 @@ export function Cull({ fog }: { fog: number }) {
     }
     visit(scene)
   }, -1)
-  useEffect(() => () => scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.layers.set(0) }), [scene])
+  useEffect(() => () => near(scene), [scene])
   return null
 }

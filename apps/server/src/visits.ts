@@ -1,6 +1,6 @@
 import {
-  type Area, type CameFrom, type ClientMsg, type CoinKind, type Deed, HEAT, type Pos, VISIT_GAP_MS, VISIT_KEEP_DAYS, VISIT_LENGTHS, type VisitDay, type VisitLog, type VisitReport, type VisitRow, type VisitSum,
-  areaAt, cleanFrom, heatCell, indiaDay, plotFull,
+  APPS, type AppId, type Area, type CameFrom, type ClientMsg, type CoinKind, type Deed, HEAT, type Pos, VISIT_GAP_MS, VISIT_KEEP_DAYS, VISIT_LENGTHS, type VisitDay, type VisitLog, type VisitReport, type VisitRow, type VisitSum, WELL_DAYS, type WellDay, type Wellbeing,
+  areaAt, cleanFrom, dayShares, heatCell, indiaDay, indiaDayStart, plotFull,
 } from '@winter-fest/shared'
 import { WALLET_LEN, walletId } from './biz.ts'
 import { bizAt, owners } from './stalls.ts'
@@ -15,7 +15,7 @@ interface Host {
   stalls(): { n: number; name: string }[]
 }
 /** A visit that is going on. */
-interface Open { id: number; at: number; end: number; ms: number; areas: Record<string, number>; deeds: Record<string, number>; adm: boolean; acct: boolean; dirty: boolean }
+interface Open { id: number; at: number; end: number; ms: number; areas: Record<string, number>; deeds: Record<string, number>; apps: Record<string, number>; adm: boolean; acct: boolean; dirty: boolean; /** The phone app that is open, and since when it is not counted yet. */ app: AppId | null; appAt: number }
 
 const STEP_MS = 5000
 /** What is counted in memory is written this often, and when somebody leaves. */
@@ -32,7 +32,7 @@ const NEW_MS = 15_000
 
 const clean = (s: string) => { try { return decodeURIComponent(s).replace(/[\u0000-\u001f<>]/g, '').slice(0, 60) } catch { return '' } }
 const sorted = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1])
-const startOf = (day: number) => day * DAY_MS - INDIA_MS
+const startOf = indiaDayStart
 
 /** What a message says about the visit. Counted when they try, also if it is then refused. */
 function deedOf(m: ClientMsg): Deed | null {
@@ -74,6 +74,7 @@ export class Visits {
   static tables(sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS visits (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, day INTEGER NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, ms INTEGER NOT NULL DEFAULT 0, first INTEGER NOT NULL, acct INTEGER NOT NULL, adm INTEGER NOT NULL DEFAULT 0,
       src TEXT NOT NULL, dev TEXT NOT NULL, os TEXT NOT NULL, br TEXT NOT NULL, app INTEGER NOT NULL, country TEXT NOT NULL, region TEXT NOT NULL, town TEXT NOT NULL, areas TEXT NOT NULL DEFAULT '{}', deeds TEXT NOT NULL DEFAULT '{}')`)
+    if (!sql.exec(`PRAGMA table_info(visits)`).toArray().some((c) => c.name === 'apps')) sql.exec(`ALTER TABLE visits ADD COLUMN apps TEXT NOT NULL DEFAULT '{}'`)
     sql.exec(`CREATE INDEX IF NOT EXISTS visits_day ON visits (day)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS visits_uid ON visits (uid, id)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS page_opens (day INTEGER NOT NULL, src TEXT NOT NULL, opens INTEGER NOT NULL, went INTEGER NOT NULL, PRIMARY KEY (day, src))`)
@@ -83,6 +84,7 @@ export class Visits {
   }
   start() {
     if (!this.h.kv('visitsSince')) this.h.put('visitsSince', String(Date.now()))
+    if (!this.h.kv('appsSince')) this.h.put('appsSince', String(Date.now()))
     this.forget()
   }
   private forget() {
@@ -114,22 +116,24 @@ export class Visits {
     if (from?.first) this.count(from, 'went')
     if (this.open.has(me.uid)) return
     // Back after a dropped connection or a server update: the same visit goes on
-    const last = this.h.sql<{ id: number; end: number; ms: number; areas: string; deeds: string; adm: number }>`SELECT id, end, ms, areas, deeds, adm FROM visits WHERE uid = ${me.uid} ORDER BY id DESC LIMIT 1`[0]
+    const last = this.h.sql<{ id: number; end: number; ms: number; areas: string; deeds: string; apps: string; adm: number }>`SELECT id, end, ms, areas, deeds, apps, adm FROM visits WHERE uid = ${me.uid} ORDER BY id DESC LIMIT 1`[0]
     if (last && now - last.end < VISIT_GAP_MS) {
-      this.open.set(me.uid, { id: last.id, at: now, end: now, ms: last.ms, areas: JSON.parse(last.areas), deeds: JSON.parse(last.deeds), adm: last.adm === 1, acct: me.account !== null, dirty: true })
+      this.open.set(me.uid, { id: last.id, at: now, end: now, ms: last.ms, areas: JSON.parse(last.areas), deeds: JSON.parse(last.deeds), apps: JSON.parse(last.apps), app: null, appAt: now, adm: last.adm === 1, acct: me.account !== null, dirty: true })
       return
     }
     const [country = '', region = '', town = ''] = geo.split('/').map(clean)
     const f = from ?? { src: 'Direct', dev: '', os: '', br: '', app: false }
     const id = this.h.sql<{ id: number }>`INSERT INTO visits (uid, day, start, end, first, acct, src, dev, os, br, app, country, region, town)
       VALUES (${me.uid}, ${indiaDay(now)}, ${now}, ${now}, ${first ? 1 : 0}, ${me.account ? 1 : 0}, ${f.src}, ${f.dev}, ${f.os}, ${f.br}, ${f.app ? 1 : 0}, ${country}, ${region}, ${town}) RETURNING id`[0].id
-    this.open.set(me.uid, { id, at: now, end: now, ms: 0, areas: {}, deeds: {}, adm: false, acct: me.account !== null, dirty: false })
+    this.open.set(me.uid, { id, at: now, end: now, ms: 0, areas: {}, deeds: {}, apps: {}, app: null, appAt: now, adm: false, acct: me.account !== null, dirty: false })
   }
   /** Called once they are off the list of players. */
   left(me: Who) {
     const v = this.open.get(me.uid)
     if (!v) return
     this.spend(v, me)
+    // Another tab of theirs may stay, but this one's phone is gone
+    v.app = null
     for (const p of this.h.players.values()) if (p.uid === me.uid && !p.bot) return
     this.save(v)
     this.open.delete(me.uid)
@@ -149,11 +153,27 @@ export class Visits {
     v.dirty = true
   }
 
+  /** They opened another app on their phone, or put it away. */
+  using(me: Who, app: unknown) {
+    const v = this.open.get(me.uid)
+    if (!v) return
+    this.inApp(v, Date.now())
+    v.app = typeof app === 'string' && Object.hasOwn(APPS, app) ? app as AppId : null
+  }
+  private inApp(v: Open, now: number) {
+    if (v.app) {
+      v.apps[v.app] = (v.apps[v.app] ?? 0) + now - v.appAt
+      v.dirty = true
+    }
+    v.appAt = now
+  }
+
   /** Adds the time since the last look to where they are. */
   private spend(v: Open, p: Who) {
     const now = Date.now()
     const ms = Math.min(now - v.at, STEP_MS * 3)
     v.at = v.end = now
+    this.inApp(v, now)
     if (ms <= 0) return
     const [x, y, z] = p.p
     const a = areaAt(x, y, z)
@@ -193,7 +213,7 @@ export class Visits {
   }
   private save(v: Open) {
     v.dirty = false
-    this.h.sql`UPDATE visits SET end = ${v.end}, ms = ${v.ms}, acct = MAX(acct, ${v.acct ? 1 : 0}), areas = ${JSON.stringify(v.areas)}, deeds = ${JSON.stringify(v.deeds)} WHERE id = ${v.id}`
+    this.h.sql`UPDATE visits SET end = ${v.end}, ms = ${v.ms}, acct = MAX(acct, ${v.acct ? 1 : 0}), areas = ${JSON.stringify(v.areas)}, deeds = ${JSON.stringify(v.deeds)}, apps = ${JSON.stringify(v.apps)} WHERE id = ${v.id}`
   }
   private saveRest() {
     const { ts, most, ms } = this.slot
@@ -282,6 +302,32 @@ export class Visits {
   private joins(from: number, days: number) {
     const by = new Map(this.h.sql<{ day: number; n: number }>`SELECT CAST((ts + ${INDIA_MS}) / ${DAY_MS} AS INTEGER) AS day, COUNT(*) AS n FROM ledger WHERE ts >= ${startOf(from)} AND kind = 'join' GROUP BY 1`.map((r) => [r.day, r.n]))
     return Array.from({ length: days }, (_, i) => ({ day: from + i, people: by.get(from + i) ?? 0 }))
+  }
+
+  /** One player's own days, for Settings, Wellbeing. Admins can see theirs too. */
+  mine(uid: string): Wellbeing {
+    const now = Date.now()
+    const v = this.open.get(uid)
+    if (v) { this.inApp(v, now); this.save(v) }
+    const from = indiaDay(now) - WELL_DAYS + 1
+    const days = Array.from({ length: WELL_DAYS }, (_, i) => ({ day: from + i, ms: 0, visits: 0, areas: {} as Record<string, number>, deeds: {} as Record<string, number>, apps: {} as Record<string, number> }))
+    const add = (to: Record<string, number>, more: Record<string, number>, part = 1) => { for (const [k, n] of Object.entries(more)) to[k] = (to[k] ?? 0) + n * part }
+    for (const r of this.h.sql<{ start: number; end: number; ms: number; areas: string; deeds: string; apps: string }>`SELECT start, end, ms, areas, deeds, apps FROM visits WHERE uid = ${uid} AND end >= ${startOf(from)}`) {
+      const shares = dayShares(r.start, r.end)
+      for (const { day, share } of shares) {
+        const d = days[day - from]
+        if (!d) continue
+        d.ms += r.ms * share
+        d.visits++
+        add(d.areas, JSON.parse(r.areas), share)
+        add(d.apps, JSON.parse(r.apps), share)
+      }
+      // When in the visit they did something is not kept, so it goes to the day with most of it
+      const most = days[shares.reduce((a, b) => (b.share > a.share ? b : a)).day - from]
+      if (most) add(most.deeds, JSON.parse(r.deeds))
+    }
+    const whole = (o: Record<string, number>) => sorted(o).map(([k, n]) => [k, Math.round(n)])
+    return { since: Number(this.h.kv('visitsSince')) || now, appsSince: Number(this.h.kv('appsSince')) || now, days: days.map((d): WellDay => ({ ...d, ms: Math.round(d.ms), areas: whole(d.areas) as [Area, number][], deeds: whole(d.deeds) as [Deed, number][], apps: whole(d.apps) as [AppId, number][] })) }
   }
 
   /** Single visits, newest first. `q` is part of a name or email, or a wallet. */

@@ -54,6 +54,8 @@ export const SPIN_PRIZES = [
 ] as const
 export type SpinPrize = (typeof SPIN_PRIZES)[number]
 export const indiaDay = (now: number) => Math.floor((now + 5.5 * 3_600_000) / 86_400_000)
+/** When that day begins, in ms. */
+export const indiaDayStart = (day: number) => day * 86_400_000 - 5.5 * 3_600_000
 
 /** A card and coins from the tlangmi.co team, once for each player who comes by on the day (Rin, 2026-12-24). */
 export type FestiveId = 'christmas' | 'newYear'

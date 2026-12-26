@@ -1,4 +1,4 @@
-import type { CameFrom } from './visits.ts'
+import type { AppId, CameFrom, Wellbeing } from './visits.ts'
 import type { AvatarLook } from './avatar.ts'
 import type { Entry } from './crowd.ts'
 import type { FestiveId, PackId, ShopMode, TopUp } from './coins.ts'
@@ -20,6 +20,7 @@ import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 import type { PileThing } from './pile.ts'
 import type { FloorTurn } from './floor.ts'
+import type { Camp, Sleepers } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -42,11 +43,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** The other legends' powers: bowing to a chief, cowering from a roar, the roar, the chief's or the pasaltha's call, and hanging in the air under Lalruanga's spell. */
   bow: 42, cower: 43, roar: 44, call: 45, lifted: 46,
   /** The dance floor's own moves, see floor.ts. */
-  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56 } as const
+  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56,
+  /** Flat on the back in a tent, see camp.ts. */
+  sleep: 57 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.dab
+export const ANIM_MAX = Anim.sleep
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -122,7 +125,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 20
+export const PROTOCOL = 21
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -166,6 +169,13 @@ export type ClientMsg =
   /** Stepping onto the dance floor and off it, and giving coins to somebody who dances there. See floor.ts. */
   | { t: 'floor'; on: boolean }
   | { t: 'floorGive'; to: string; coins: number }
+  /** Camping on the hill, see camp.ts: set the tent up where one stands and looks, or take it down again. */
+  | { t: 'pitch'; size: Sleepers; x: number; z: number; ry: number }
+  | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' }
+  /** Feed so many sticks to a fire. */
+  | { t: 'feed'; id: number; n: number }
+  /** Pick up the twigs at this place in STICKS. */
+  | { t: 'twig'; i: number }
   | { t: 'topup'; pack: PackId }
   | { t: 'look'; name: string; look: AvatarLook }
   /** A short status line shown under the name tag. */
@@ -258,6 +268,10 @@ export type ClientMsg =
   | { t: 'unsnap'; id: number }
   /** Heart someone's snap, or take the heart back. */
   | { t: 'snapLike'; id: number; on: boolean }
+  /** My own screen time and what I did, for Settings, Wellbeing. */
+  | { t: 'wellbeing' }
+  /** The app I have open on my phone now, or none. */
+  | { t: 'app'; app: AppId | null }
   /** Who opened and who hearted your own snap. */
   | { t: 'snapWho'; id: number }
   /** Hang a booth photo on the photobooth wall, and fetch one that is up there. */
@@ -285,7 +299,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -349,6 +363,7 @@ export type ServerMsg =
   | { t: 'unsnap'; id: number }
   | { t: 'snapViews'; id: number; views: number }
   | { t: 'snapLikes'; id: number; likes: number; liked?: boolean; /** To the owner: who just liked it. */ by?: string }
+  | { t: 'wellbeing'; well: Wellbeing }
   /** Newest first. Hearted ones are in both lists. */
   | { t: 'snapWho'; id: number; views: string[]; likes: string[] }
   | { t: 'wall'; items: WallPhoto[] }
@@ -379,6 +394,11 @@ export type ServerMsg =
   /** Everybody whose turn it is on the dance floor. */
   | { t: 'floor'; on: FloorTurn[] }
   /** Your turn is over, or cannot begin yet. `got` coins were given in it, and from `again` on you can go back. */
+  /** A camp is new or has changed, or is gone. */
+  | { t: 'camp'; camp: Camp }
+  | { t: 'campGone'; id: number }
+  /** Twigs were picked up, or lie there again. */
+  | { t: 'twig'; i: number; up: boolean }
   | { t: 'floorOver'; got: number; again: number; text: string }
   | { t: 'floorGift'; to: string; from: string; name: string; coins: number; got: number }
   /** The music requests: what plays now and what waits. */

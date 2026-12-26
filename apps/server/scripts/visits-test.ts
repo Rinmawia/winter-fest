@@ -4,7 +4,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type CameFrom, PARTY, type Pos, ROOM, SPAWN, TREE, type VisitLog, type VisitReport } from '@winter-fest/shared'
+import { type CameFrom, PARTY, type Pos, ROOM, SPAWN, TREE, type VisitLog, type VisitReport, WELL_DAYS } from '@winter-fest/shared'
 
 const PORT = 8797
 process.env.HOST = `localhost:${PORT}`
@@ -94,6 +94,23 @@ assert.equal(rows[0].deeds.length, 2, 'what they did before is still there')
 assert.equal((await log(rows[0].wallet)).rows.length, 1)
 assert.equal((await log('%')).rows.length, 0)
 ok('a dropped connection carries the visit on, and visits can be searched')
+a.send({ t: 'app', app: 'music' })
+await wait(2000)
+a.send({ t: 'app', app: 'map' })
+await wait(1000)
+a.send({ t: 'app', app: 'constructor' as 'map' })
+await wait(500)
+a.send({ t: 'wellbeing' })
+const { days } = (await a.wait('wellbeing')).well
+const mine = days.at(-1)!
+assert.equal(days.length, WELL_DAYS)
+assert.ok(mine.visits === 1 && Math.abs(mine.ms - rows[0].ms) < 6000, `the same time as Admin shows: ${mine.ms} and ${rows[0].ms}`)
+assert.ok(mine.areas.length === 1 && mine.areas[0][0] === 'christmas', 'only their own places')
+assert.deepEqual(mine.deeds.map(([k]) => k).sort(), ['arcade', 'wish'])
+assert.ok(days.slice(0, -1).every((d) => !d.ms))
+assert.deepEqual(mine.apps.map(([k]) => k), ['music', 'map'], 'only apps that exist')
+assert.ok(Math.abs(mine.apps[0][1] - 2000) < 400 && Math.abs(mine.apps[1][1] - 1000) < 400, `time in apps: ${JSON.stringify(mine.apps)}`)
+ok('players can read their own time and activities')
 a.ws.close()
 console.log('all good')
 process.exit(0)

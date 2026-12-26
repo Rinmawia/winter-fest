@@ -1,7 +1,8 @@
 import { crewNews } from './crew.ts'
 import { Anim, BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
-import { NO_CARD, STOCK_ITEMS, type StockItem, kitOf, isFood } from '@winter-fest/shared'
+import { NO_CARD, CAMP, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
+import { campGone, gotCamp, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
@@ -14,6 +15,7 @@ import { DRUNK_MS, passOut } from './tipsy.ts'
 const sober = new Map<string, ReturnType<typeof setTimeout>>()
 import { authToken, shownFor } from './account.ts'
 import { cameFrom, wentIn } from './visit.ts'
+import { tellApp, watchApps } from './apps.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
@@ -68,6 +70,7 @@ function askAgain() {
 let opens = 0
 export function connect() {
   if (ws) return
+  watchApps()
   useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light) syncHands() })
   ws = new PartySocket({ host: import.meta.env.VITE_PARTY_HOST || location.host, party: PARTY, room: ROOM, maxEnqueuedMessages: 0 })
   ws.binaryType = 'arraybuffer'
@@ -182,8 +185,9 @@ function handle(m: ServerMsg) {
         floor: m.floor, conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, shows: m.shows ?? [], stage: m.stage, otbPaused: m.otbPaused ?? false, noVehicles: m.noVehicles ?? false, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
-        moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
+        camps: m.camps ?? [], bare: m.bare ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
       })
+      tellApp(true)
       setThleng(m.thleng ?? { phase: null, left: [0, 0] })
       setRuai(m.ruai ?? null)
       gotPlate(m.id, mine.plate ?? 0)
@@ -200,6 +204,7 @@ function handle(m: ServerMsg) {
       saveLocal('items', get().items)
       // Guests without the pieces they tried on, and people who came from another device, look different now
       if (packLook(mine.look) !== packLook(s.me!.look) || mine.name !== s.me!.name) saveCharacter(get().me!)
+      if (m.nap) wakeIn(m.nap)
       backInside()
       syncHands()
       void adminHello()
@@ -289,6 +294,7 @@ function handle(m: ServerMsg) {
     case 'firework':
       return launch(m)
     case 'stock':
+      if (m.item === 'sticks' && m.n > s.stock.sticks) { blip('tap'); toast(`Firewood: ${m.n} of ${CAMP.carry}`, true) }
       set({ stock: { ...s.stock, [m.item]: m.n } })
       return haveStock(m.item, m.n)
     case 'planted':
@@ -348,7 +354,7 @@ function handle(m: ServerMsg) {
       return won(m)
     case 'offer':
       if (s.blocked.includes(m.from)) return send({ t: 'take', from: m.from, ok: false })
-      if (s.items.includes(m.item) && !isFood(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
+      if (s.items.includes(m.item) && !isCounted(m.item)) return send({ t: 'take', from: m.from, ok: false, has: true })
       blip('ping')
       set({ offers: [...s.offers.filter((a) => a.from !== m.from), { from: m.from, item: m.item, until: Date.now() + 18000 }].slice(-3) })
       return
@@ -370,8 +376,8 @@ function handle(m: ServerMsg) {
     case 'gave':
       blip('good')
       toast(`${s.players[m.to]?.name ?? 'They'} took your ${ITEMS[m.item].name.toLowerCase()}`)
-      // Food counts come from the server, which already took one off
-      if (!keepsCopy(m.item) && !isFood(m.item)) {
+      // Counts come from the server, which already took one off
+      if (!keepsCopy(m.item) && !isCounted(m.item)) {
         if (s.hold === m.item) hopOff()
         dropItem(m.item)
       }
@@ -477,6 +483,9 @@ function handle(m: ServerMsg) {
       set({ snaps: s.snaps.map((x) => (x.id === m.id ? { ...x, likes: m.likes, ...(m.liked !== undefined && { liked: m.liked }) } : x)) })
       if (m.by) { notify(`❤ ${m.by} liked your snap`); blip('ping') }
       return
+    case 'wellbeing':
+      set({ well: m.well })
+      return
     case 'snapWho':
       set({ snapWho: { id: m.id, views: m.views, likes: m.likes } })
       return
@@ -560,6 +569,9 @@ function handle(m: ServerMsg) {
     case 'floor': return gotFloor(m.on)
     case 'floorOver': return gotFloorOver(m)
     case 'floorGift': return gotFloorGift(m)
+    case 'camp': return gotCamp(m.camp)
+    case 'campGone': return campGone(m.id)
+    case 'twig': return gotTwig(m.i, m.up)
     case 'pile':
       set({ pile: { things: m.things, at: m.at, next: m.next } })
       return

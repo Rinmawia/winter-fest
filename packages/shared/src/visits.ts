@@ -2,6 +2,7 @@
  * Visits, for the admin page (Rin, 2026-12-24): who came, for how long, from where, on what, which
  * parts of the fest they spent time in and what they did there. The game server counts them, see its visits.ts.
  */
+import { indiaDay, indiaDayStart } from './coins.ts'
 import type { CoinKind } from './protocol.ts'
 import { floorFar } from './floor.ts'
 import { CARNIVAL, CAROUSEL, FERRIS, GAME_BOOTHS, GYM, KIDS, SHOPS, ZIP } from './park.ts'
@@ -168,5 +169,28 @@ export interface VisitRow {
   /** Longest first, and most often first. */
   areas: [Area, number][]
   deeds: [Deed, number][]
+}
+/** Apps on the in-game phone, by the names on its home screen. Time in them is counted for Settings, Wellbeing. */
+export const APPS = {
+  home: 'Home screen', map: 'Map', super: 'Super chat', coins: 'Coins', avatar: 'Avatar', taxi: 'Taxi & food', work: 'Hnaruak', store: 'Store', contacts: 'Contacts', pets: 'Pets', arms: 'Weapons', account: 'Account', settings: 'Settings', bag: 'Inventory',
+  gallery: 'Gallery', drone: 'Drone', weather: 'Weather', music: 'Music', poses: 'Poses', shop: 'My stall', admin: 'Admin', camera: 'Camera', snaps: 'Snaps', messages: 'Messages',
+} as const
+export type AppId = keyof typeof APPS
+
+/** How many days back the Wellbeing page in Settings goes, today included. */
+export const WELL_DAYS = 30
+/** One day of one player's own time inside, for Settings, Wellbeing. Longest and most often first. */
+export interface WellDay { day: number; ms: number; visits: number; areas: [Area, number][]; deeds: [Deed, number][]; apps: [AppId, number][] }
+/** Oldest day first and always WELL_DAYS of them. `since` is when counting began, and `appsSince` when time in apps was added. */
+export interface Wellbeing { since: number; appsSince: number; days: WellDay[] }
+/** Shares a visit out over the days in India it went on for, so a night past twelve is not all put on the evening before. Shares add up to 1. */
+export function dayShares(start: number, end: number): { day: number; share: number }[] {
+  const a = indiaDay(start)
+  const b = Math.max(a, indiaDay(end))
+  if (a === b) return [{ day: a, share: 1 }]
+  return Array.from({ length: b - a + 1 }, (_, i) => {
+    const from = indiaDayStart(a + i)
+    return { day: a + i, share: (Math.min(end, from + 86_400_000) - Math.max(start, from)) / (end - start) }
+  })
 }
 export interface VisitLog { rows: VisitRow[]; more: boolean }

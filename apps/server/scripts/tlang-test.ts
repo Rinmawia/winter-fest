@@ -1,7 +1,6 @@
-/** Sakawrhmuituai Tlang from the server's side: who may be up there, and closing time. Needs `npm run dev` running.
- * It checks what the hour allows. To watch the closing itself, set TLANG_HOURS.close a minute or two ahead (20.5 is half past eight). */
+/** Sakawrhmuituai Tlang from the server's side: who may be up there, at any hour. Needs `npm run dev` running. */
 import assert from 'node:assert/strict'
-import { type Pos, TLANG, TLANG_FOOT, TLANG_PEAK, hill, tlangLeft, tlangOpen } from '@winter-fest/shared'
+import { type Pos, TLANG_FOOT, TLANG_PEAK, hill } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -18,15 +17,6 @@ await wait(300)
 climber.move(PEAK)
 await wait(700)
 
-if (!tlangOpen(Date.now())) {
-  assert.ok(near(friend.at.get(climber.n), FOOT), `${friend.at.get(climber.n)}`)
-  ok('nobody gets up while it is closed')
-  const late = await join('Late', PEAK)
-  await wait(400)
-  assert.ok(late.at.get(late.n)![2] < TLANG.z0)
-  ok('and nobody arrives up there')
-  process.exit(0)
-}
 assert.ok(near(friend.at.get(climber.n), PEAK), `${friend.at.get(climber.n)}`)
 ok('others see you on the top, at the right height')
 climber.move([PEAK[0] - 25, PEAK[1], PEAK[2], 0, 0])
@@ -38,18 +28,4 @@ await wait(400)
 assert.ok(near(friend.at.get(sleeper.n), PEAK))
 ok('one can arrive up there')
 
-const left = tlangLeft(Date.now())
-if (left < 150_000) {
-  console.log(`   closes in ${Math.round(left / 1000)} s`)
-  await wait(left + 12_000)
-  for (const p of [climber, sleeper]) {
-    const at = friend.at.get(p.n)!
-    assert.ok(at[2] < TLANG.z0 && Math.hypot(at[0] - TLANG_FOOT.x, at[2] - TLANG_FOOT.z) < 4, `${at}`)
-  }
-  ok('at closing time whoever is left is down at the gate, asleep or not')
-  climber.move(PEAK)
-  await wait(700)
-  assert.ok(friend.at.get(climber.n)![2] < TLANG.z0)
-  ok('and cannot go back up')
-}
 process.exit(0)

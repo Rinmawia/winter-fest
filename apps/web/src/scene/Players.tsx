@@ -15,9 +15,9 @@ import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
+import { roundCamps, stepCamps } from '../lib/camp.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
-import { stepTlang } from '../lib/tlang.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
@@ -91,7 +91,7 @@ function stepMe(dt: number) {
   }
   const led = s.links.find((l) => l.follower === me.id)
   // Someone took your hand on a bench: from now on you sit where they do
-  if (led && seat.on?.kind === 'bench') seat.on = null
+  if (led && (seat.on?.kind === 'bench' || seat.on?.kind === 'bed')) seat.on = null
   // Riding beside your partner, the ride holds you, not their hand
   if (led && !(seat.on && led.kind !== 'dance')) {
     force.x = force.z = force.kick = 0
@@ -251,6 +251,7 @@ function stepMe(dt: number) {
   const wantZ = me.pos.z
   collide(me.pos, PLAYER_R, true)
   roundPile(me.pos)
+  roundCamps(me.pos)
   stepFloor(moving)
   // Running into something kills the speed
   if (top) ride.v = Math.max(0, ride.v - Math.hypot(me.pos.x - wantX, me.pos.z - wantZ) / Math.max(dt, 0.001))
@@ -314,8 +315,8 @@ function Simulation() {
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
     keepOut()
-    stepTlang()
     comeRound()
+    stepCamps()
     if (performance.now() > pickAt.current) {
       pickAt.current = performance.now() + 250
       pickNear(camera)
@@ -418,12 +419,17 @@ function Simulation() {
       // Upright, unless a ride tilts them: heading first, then the slope, then the bank
       // Passed out from rice beer: flat on their back, face up
       if ((e.pose.outUntil ?? 0) > performance.now()) { e.obj.rotation.set(-Math.PI / 2, e.ry, 0, 'YXZ'); e.obj.position.y += 0.16 }
-      else e.obj.rotation.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0), 'YXZ')
+      else if (e.anim === Anim.sleep) {
+        // On a mat in a tent, which lies as the ground does
+        const rise = hill(e.pos.x - Math.sin(e.ry) * 1.7, e.pos.z - Math.cos(e.ry) * 1.7) - hill(e.pos.x, e.pos.z)
+        e.obj.rotation.set(Math.atan(rise / 1.7) - Math.PI / 2, e.ry, 0, 'YXZ')
+        e.obj.position.y += 0.1
+      } else e.obj.rotation.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0), 'YXZ')
       if (e.shadow) {
         // The shadow stays on whatever is under the feet, and fades the higher they are
         const up = e.pos.y - groundAt(e.pos.x, e.pos.z, e.pos.y + 0.05)
         e.shadow.position.y = 0.03 - up
-        e.shadow.scale.setScalar(up > 6 ? 0 : 1.3 * Math.max(0.45, 1 - up * 0.22))
+        e.shadow.scale.setScalar(up > 6 || e.anim === Anim.sleep ? 0 : 1.3 * Math.max(0.45, 1 - up * 0.22))
       }
       // Anyone pressed up against the lens is hidden, so a crowd never blocks the view
       const lens = Math.hypot(camera.position.x - e.pos.x, camera.position.y - e.pos.y - 1.2, camera.position.z - e.pos.z)
@@ -583,7 +589,7 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
 }
 
 /** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
-const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4 }
+const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.sleep]: 0.5 }
 
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
@@ -627,6 +633,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     // As quickly as the body itself
     low.current = low.current === null ? to : low.current + (to - low.current) * (1 - Math.exp(-16 * dt))
     over.current.position.y = low.current
+    // Lying down, up is where the face looks
+    over.current.position.z = ent.anim === Anim.sleep ? 0.75 : 0
   })
   if (!info || !ent) return null
   const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))
