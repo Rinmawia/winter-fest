@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, STICKS, TLANG, burning, dice, fireOf, hill, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, STICKS, type Sleepers, TENTS, TLANG, burning, dice, fireOf, hill, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { isMine, light } from '../lib/camp.ts'
+import { freeBeds, isMine, light, sleepIn } from '../lib/camp.ts'
 import { send } from '../lib/net.ts'
 import { me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
@@ -28,7 +28,9 @@ export function campOffers(offer: Offer, x: number, z: number) {
     if (Math.hypot(c.x - x, c.z - z) > 8) continue
     const mine = isMine(c)
     const f = fireOf(c)
-    if (mine) offer(c.x, c.z, 2.6, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + 2.1)
+    const { w, h } = TENTS[c.size]
+    if (mine) offer(c.x, c.z, w + 1.6, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
+    else if (freeBeds(c).length) offer(c.x, c.z, w + 1.6, `tent${c.id}`, `Lie down in ${c.name}'s tent`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
     if (mine && s.stock.sticks && c.wood < CAMP.stack) {
       const p = pileOf(c)
       offer(p.x, p.z, 1.5, `pile${c.id}`, 'Stack your firewood here', () => send({ t: 'camp', id: c.id, do: 'stack' }), hill(p.x, p.z) + 1.1)
@@ -67,10 +69,12 @@ const once = (key: string, make: (kit: Kit) => void) => {
   return g
 }
 const TINTS = [['#e0692e', '#f3a45c'], ['#2f7f86', '#7cc0bd'], ['#d9a62e', '#f4d37c'], ['#a8443c', '#dd8a72'], ['#5a7d3a', '#a3c072'], ['#5566a8', '#9fb0e0']]
-/** A ridge tent: two slopes of canvas, open at the front with its flaps tied back, a mat and a lantern inside. */
-const tentShape = (tint: number) => once(`tent${tint}`, (kit) => {
+/** A ridge tent: two slopes of canvas, open at the front with its flaps tied back, mats and a lantern inside. The biggest has upright walls. */
+const tentShape = (tint: number, size: Sleepers) => once(`tent${tint}:${size}`, (kit) => {
   const [a, b] = TINTS[tint]
-  const [w, h, l] = [1.05, 1.55, 1.3]
+  const { w, h, l, wall, beds } = TENTS[size]
+  /** How high the canvas is that far from the middle. */
+  const roof = (x: number) => h - ((h - wall) * Math.abs(x)) / w
   const tri = (p: V3, q: V3, r: V3, c: string) => {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute([...p, ...q, ...r], 3))
@@ -80,25 +84,42 @@ const tentShape = (tint: number) => once(`tent${tint}`, (kit) => {
   const quad = (p: V3, q: V3, r: V3, s: V3, c: string) => { tri(p, q, r, c); tri(p, r, s, c) }
   for (const k of [-1, 1]) {
     // The slopes sag a little, and reach out over the door
-    const mid: V3[] = [-l, l + 0.22].map((z) => [k * w * 0.47, h * 0.49, z])
-    const [top, low] = [[-l, l + 0.22].map((z): V3 => [0, h, z]), [-l, l + 0.05].map((z): V3 => [k * w, 0.04, z])]
+    const [top, mid, low] = [[-l, l + 0.22].map((z): V3 => [0, h, z]), [-l, l + 0.22].map((z): V3 => [k * w * 0.47, roof(w * 0.47) - 0.03, z]), [-l, l + 0.05].map((z): V3 => [k * w, wall, z])]
     const face = (p: V3, q: V3, r: V3, s: V3, c: string) => (k > 0 ? quad(p, q, r, s, c) : quad(p, s, r, q, c))
     face(top[0], top[1], mid[1], mid[0], a)
     face(mid[0], mid[1], low[1], low[0], a)
     kit.bar([k * w, 0.05, -l], [k * w, 0.05, l], 0.07, b)
-    // The flap, tied back to its side
-    face([0, h - 0.04, l], [k * 0.34, h * 0.4, l + 0.1], [k * w * 0.98, 0.05, l], [k * w * 0.5, h * 0.5, l - 0.02], b)
-    kit.bar([k * 0.42, h * 0.38, l + 0.06], [k * 0.62, h * 0.4, l], 0.05, '#f6ead0')
+    if (size === 4) {
+      // Upright walls with a window, and the front closed but for the door
+      const door = 0.85
+      face([k * w, wall, -l], [k * w, wall, l], [k * w, 0.04, l], [k * w, 0.04, -l], b)
+      kit.box([0.03, 0.34, 0.8], [k * w, 0.34, 0], '#3a3f47')
+      kit.bar([k * w, wall, -l], [k * w, wall, l + 0.05], 0.05, a)
+      face([k * door, roof(door), l], [k * w, wall, l], [k * w, 0.04, l], [k * door, 0.04, l], a)
+      kit.bar([k * door, 0.04, l], [k * door, roof(door), l], 0.05, b)
+      face([k * 0.1, roof(0.1) - 0.04, l + 0.01], [k * door, roof(door) - 0.02, l + 0.01], [k * door, 0.05, l + 0.02], [k * (door - 0.2), h * 0.42, l + 0.08], b)
+      kit.bar([k * (door - 0.22), h * 0.42, l + 0.1], [k * (door + 0.03), h * 0.42, l + 0.03], 0.05, '#f6ead0')
+    } else {
+      // The flap, tied back to its side
+      face([0, h - 0.04, l], [k * 0.34, h * 0.4, l + 0.1], [k * w * 0.98, 0.05, l], [k * w * 0.5, h * 0.5, l - 0.02], b)
+      kit.bar([k * 0.42, h * 0.38, l + 0.06], [k * 0.62, h * 0.4, l], 0.05, '#f6ead0')
+    }
     // Ropes and pegs
-    for (const z of [-l, l]) { kit.bar([k * w * 0.5, h * 0.5, z], [k * (w + 0.55), 0, z * 1.18], 0.016, '#f2ead8'); kit.bar([k * (w + 0.55), -0.1, z * 1.18], [k * (w + 0.62), 0.16, z * 1.2], 0.04, '#8d95a0') }
+    const [rx, ry] = size === 4 ? [w, wall] : [w * 0.5, h * 0.5]
+    for (const z of [-l, l]) { kit.bar([k * rx, ry, z], [k * (w + 0.55), 0, z * 1.18], 0.016, '#f2ead8'); kit.bar([k * (w + 0.55), -0.1, z * 1.18], [k * (w + 0.62), 0.16, z * 1.2], 0.04, '#8d95a0') }
+    // The back
+    if (k > 0) quad([0, h, -l], [w, wall, -l], [w, 0.04, -l], [0, 0.04, -l], a)
+    else quad([0, h, -l], [0, 0.04, -l], [-w, 0.04, -l], [-w, wall, -l], a)
   }
-  tri([0, h, -l], [w, 0.04, -l], [-w, 0.04, -l], a)
   kit.bar([0, h, -l], [0, h, l + 0.22], 0.06, b)
-  for (const z of [-l + 0.03, l - 0.03]) kit.bar([0, 0, z], [0, h, z], 0.05, '#8a6a4a')
-  // Its floor, a sleeping mat with a pillow, and a lantern that hangs from the ridge
+  // No pole in the door, for whoever crawls in
+  kit.bar([0, 0, -l + 0.03], [0, h, -l + 0.03], 0.05, '#8a6a4a')
+  // Its floor, a mat with a pillow for everybody, and a lantern that hangs from the ridge
   kit.box([w * 2, 0.09, l * 2], [0, 0, 0], '#4a4036')
-  kit.box([0.62, 0.09, 1.8], [-0.36, 0.08, -0.2], '#3f6d9a')
-  kit.box([0.5, 0.13, 0.32], [-0.36, 0.14, -0.86], '#f4f2ec')
+  beds.forEach((x, i) => {
+    kit.box([size === 1 ? 0.7 : 0.78, 0.07, l * 2 - 0.3], [x, 0.07, 0], ['#3f6d9a', '#9a4a3f', '#4d7d4a', '#8a6a3a'][i])
+    kit.box([0.5, 0.1, 0.32], [x, 0.13, -l + 0.36], '#f4f2ec')
+  })
   kit.box([0.14, 0.2, 0.14], [0, h - 0.34, 0.35], '#ffdf9a', 1)
   kit.box([0.17, 0.04, 0.17], [0, h - 0.22, 0.35], '#3a3f47')
 })
@@ -258,9 +279,9 @@ function OneCamp({ c }: { c: Camp }) {
   return (
     <group ref={root}>
       <group {...tent}>
-        <mesh geometry={tentShape(c.id % TINTS.length)} material={bakedMat} castShadow receiveShadow />
+        <mesh geometry={tentShape(c.id % TINTS.length, c.size)} material={bakedMat} castShadow receiveShadow />
       </group>
-      <group ref={name} position={[c.x, hill(c.x, c.z) + 1.15, c.z]}><Label text={isMine(c) ? 'Your tent' : `${c.name}'s tent`} y={0.95} /></group>
+      <group ref={name} position={[c.x, hill(c.x, c.z) + TENTS[c.size].h - 0.4, c.z]}><Label text={isMine(c) ? 'Your tent' : `${c.name}'s tent`} y={0.95} /></group>
       {c.wood > 0 && <mesh {...pileAt} geometry={pileShape(c.wood)} material={bakedMat} castShadow />}
       {c.ends > 0 && <group {...hearthAt}>
         <mesh ref={stones} geometry={hearth(false)} material={bakedMat} castShadow />

@@ -20,7 +20,7 @@ import type { InvCrew, InvShip } from './invaders.ts'
 import type { DmChat, DmClientMsg, DmServerMsg } from './dm.ts'
 import type { PileThing } from './pile.ts'
 import type { FloorTurn } from './floor.ts'
-import type { Camp } from './camp.ts'
+import type { Camp, Sleepers } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
 export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, sit: 6, ride: 7, sip: 8, pullup: 9, lift: 10, swing: 11, seat: 12, slide: 13, run: 14, pushup: 15,
@@ -43,11 +43,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** The other legends' powers: bowing to a chief, cowering from a roar, the roar, the chief's or the pasaltha's call, and hanging in the air under Lalruanga's spell. */
   bow: 42, cower: 43, roar: 44, call: 45, lifted: 46,
   /** The dance floor's own moves, see floor.ts. */
-  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56 } as const
+  cheraw: 47, running: 48, moonwalk: 49, twist: 50, armWave: 51, vogue: 52, bodyRoll: 53, kicks: 54, headspin: 55, dab: 56,
+  /** Flat on the back in a tent, see camp.ts. */
+  sleep: 57 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.dab
+export const ANIM_MAX = Anim.sleep
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
 export const POSES: readonly { code: number; name: string }[] = [
@@ -168,7 +170,7 @@ export type ClientMsg =
   | { t: 'floor'; on: boolean }
   | { t: 'floorGive'; to: string; coins: number }
   /** Camping on the hill, see camp.ts: set the tent up where one stands and looks, or take it down again. */
-  | { t: 'pitch'; x: number; z: number; ry: number }
+  | { t: 'pitch'; size: Sleepers; x: number; z: number; ry: number }
   | { t: 'camp'; id: number; do: 'pack' | 'light' | 'out' | 'stack' | 'unstack' | 'cook' | 'serve' }
   /** Feed so many sticks to a fire. */
   | { t: 'feed'; id: number; n: number }

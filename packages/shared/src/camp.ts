@@ -4,18 +4,16 @@
  * them to the fire, and roast a whole chicken over it. The server keeps the camps, see camps.ts there.
  */
 import { dice } from './sky.ts'
-import { CREST, RIDGE_Z, TLANG_BENCHES, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toTrail } from './tlang.ts'
+import { CREST, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toTrail } from './tlang.ts'
 
 const MIN = 60_000
 export const CAMP = {
-  /** Tents on the hill at once, and how far they stand apart. */
-  most: 40, apart: 5.5,
-  /** From the tent's middle to the fire before its door, and to the firewood beside it. */
-  fire: 2.7, pile: 1.75,
+  /** Tents on the hill at once, and the room between two of them. */
+  most: 40, apart: 2.9,
   /** How near one has to be to do anything there. */
   reach: 3,
-  /** The tent and the ring of stones round the fire are solid. */
-  tentR: 1.15, fireR: 0.6,
+  /** The ring of stones round the fire is solid, like the tent. */
+  fireR: 0.6,
   /** What the starter alone burns, what each stick adds, and the biggest fire there is. */
   startMs: 3 * MIN, stickMs: MIN, fireMs: 20 * MIN,
   /** Sticks one can carry, and stack beside the tent. */
@@ -28,12 +26,28 @@ export const CAMP = {
   regrowMs: 75_000,
 } as const
 
+/** How many can sleep in a tent. */
+export type Sleepers = 1 | 2 | 4
+export type TentItem = 'tent' | 'tent2' | 'tent4'
+/**
+ * The three tents (Rin, 2026-12-26): half as wide and as long as they are, how high, and the height of their upright
+ * walls. `r` is the room they take up. `beds` says where each sleeping mat lies, across the tent. The first is the owner's.
+ */
+export const TENTS: Record<Sleepers, { item: TentItem; w: number; l: number; h: number; wall: number; r: number; beds: number[] }> = {
+  1: { item: 'tent', w: 0.78, l: 1.25, h: 1.25, wall: 0.04, r: 1.1, beds: [0] },
+  2: { item: 'tent2', w: 1.25, l: 1.3, h: 1.65, wall: 0.04, r: 1.35, beds: [-0.46, 0.46] },
+  4: { item: 'tent4', w: 2.05, l: 1.4, h: 2.25, wall: 0.85, r: 2, beds: [-0.5, 0.5, -1.48, 1.48] },
+}
+export const SLEEPERS = [1, 2, 4] as const satisfies readonly Sleepers[]
+export const sleepersOf = (item: unknown): Sleepers | undefined => SLEEPERS.find((n) => TENTS[n].item === item)
+
 export interface Chicken { /** Whose it is, as in PlayerInfo.tag. */ by: string; /** Time over the flames until `at`, from when it roasts on for as long as the fire burns. */ had: number; at: number }
 export interface Camp {
   id: number
   /** Whose it is, as in PlayerInfo.tag, and their name. */
   by: string
   name: string
+  size: Sleepers
   x: number; z: number
   /** The way its door faces. */
   ry: number
@@ -43,10 +57,13 @@ export interface Camp {
   ends: number
   chicken: Chicken | null
 }
-type Spot = { x: number; z: number; ry: number }
-export const fireOf = (c: Spot) => ({ x: c.x + Math.sin(c.ry) * CAMP.fire, z: c.z + Math.cos(c.ry) * CAMP.fire })
-/** On the left of whoever looks out of the door. */
-export const pileOf = (c: Spot) => ({ x: c.x + Math.cos(c.ry) * CAMP.pile, z: c.z - Math.sin(c.ry) * CAMP.pile })
+type Spot = { size: Sleepers; x: number; z: number; ry: number }
+/** A place in a tent's own frame: `across`, to the left of whoever looks out of the door, and `ahead` of it. */
+export const inTent = (c: Spot, across: number, ahead: number) => ({ x: c.x + Math.cos(c.ry) * across + Math.sin(c.ry) * ahead, z: c.z - Math.sin(c.ry) * across + Math.cos(c.ry) * ahead })
+export const fireOf = (c: Spot) => inTent(c, 0, TENTS[c.size].l + 1.4)
+export const pileOf = (c: Spot) => inTent(c, TENTS[c.size].w + 0.7, 0)
+/** Where the feet of whoever sleeps on this mat are. Their head is at the back. */
+export const bedOf = (c: Spot, bed: number) => inTent(c, TENTS[c.size].beds[bed], TENTS[c.size].l - 0.42)
 export const burning = (c: Pick<Camp, 'ends'>, now: number) => c.ends > now
 /** How long the chicken has been over the flames. */
 export const roasted = (c: Pick<Camp, 'ends' | 'chicken'>, now: number) => (c.chicken ? c.chicken.had + Math.max(0, Math.min(now, c.ends) - c.chicken.at) : 0)
@@ -60,30 +77,32 @@ const TAKEN: { x: number; z: number; r: number }[] = [
   { ...TLANG_POLE, r: 2.6 }, { ...TLANG_LADDER, r: 2.6 }, { ...TLANG_MAST, r: 2.4 }, { ...TLANG_SHELTER, r: 3.6 },
   // The sign on the top
   { x: -93.2, z: 184.2, r: 2.4 },
-  ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })),
+  ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })), ...TLANG_GROVE.map((p) => ({ ...p, r: 1.2 })),
   ...TLANG_LANTERNS.map(([x, z]) => ({ x, z, r: 1.3 })),
 ]
 /** Whether a tent can stand here, with room for its fire, and with the trail left free. */
 export function campFits(at: Spot, camps: readonly Spot[]): boolean {
   if (at.z < RIDGE_Z + 2) return false
   const t = toTrail(at.x, at.z)
-  if (t.d < CAMP.tentR + 1.1 || t.out > -CAMP.tentR) return false
+  const { r } = TENTS[at.size]
+  if (t.d < r + 1.1 || t.out > -r) return false
   const f = fireOf(at)
   const p = pileOf(at)
   if (!onTlang(f.x, f.z, -0.7) || !onTlang(p.x, p.z, -0.3)) return false
-  if (TAKEN.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < o.r + CAMP.tentR - 0.4 || Math.hypot(o.x - f.x, o.z - f.z) < o.r)) return false
+  if (TAKEN.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < o.r + r - 0.4 || Math.hypot(o.x - f.x, o.z - f.z) < o.r)) return false
   return camps.every((c) => {
     const g = fireOf(c)
-    return Math.hypot(c.x - at.x, c.z - at.z) >= CAMP.apart && Math.hypot(g.x - at.x, g.z - at.z) > 2.6 && Math.hypot(g.x - f.x, g.z - f.z) > 2.4 && Math.hypot(c.x - f.x, c.z - f.z) > 2.6
+    const q = TENTS[c.size].r
+    return Math.hypot(c.x - at.x, c.z - at.z) >= r + q + CAMP.apart && Math.hypot(g.x - at.x, g.z - at.z) > r + 1.45 && Math.hypot(g.x - f.x, g.z - f.z) > 2.4 && Math.hypot(c.x - f.x, c.z - f.z) > q + 1.45
   })
 }
 /** The best place for a tent before somebody who looks towards `ry`, its door towards them, or null when there is none near. */
-export function campSpot(x: number, z: number, ry: number, camps: readonly Spot[]): Spot | null {
-  for (const far of [3.6, 2.6, 4.8, 6])
+export function campSpot(size: Sleepers, x: number, z: number, ry: number, camps: readonly Spot[]): Spot | null {
+  for (const far of [3.6, 2.6, 4.8, 6, 7.4, 8.6])
     for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, 3.1])
       for (const face of [0, 0.7, -0.7, 1.5, -1.5]) {
         const a = ry + turn
-        const at = { x: x + Math.sin(a) * far, z: z + Math.cos(a) * far, ry: a + Math.PI + face }
+        const at = { size, x: x + Math.sin(a) * far, z: z + Math.cos(a) * far, ry: a + Math.PI + face }
         if (campFits(at, camps)) return at
       }
   return null

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CREST, RIDGE_Z, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toTrail,
+  BENCHES, CREST, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -227,19 +227,21 @@ function leaves(detail: number, seed: number) {
 /** One metre tall and as wide. A broad tree of the ridge, and a slim one for the woods. */
 const TREES = () => {
   const trunk = new THREE.CylinderGeometry(0.018, 0.034, 0.5, 5)
-  const crown = (c: string[]) => mergeGeometries([
+  const crown = (c: string[], fine = 1) => mergeGeometries([
     tinted(trunk, '#5b4634', put(0, 0.25, 0, 1)),
-    tinted(leaves(1, 1), c[0], put(0.04, 0.62, 0.02, 0.62, 0.4, 0.6)), tinted(leaves(1, 2), c[1], put(-0.17, 0.74, -0.06, 0.42, 0.32, 0.42)),
-    tinted(leaves(1, 3), c[2], put(0.12, 0.84, 0.05, 0.4, 0.3, 0.4)), tinted(leaves(1, 6), c[1], put(0.24, 0.66, -0.12, 0.34, 0.26, 0.34)),
-    tinted(leaves(1, 7), c[2], put(-0.08, 0.9, 0.08, 0.3, 0.2, 0.3)), tinted(leaves(1, 8), c[0], put(-0.2, 0.56, 0.16, 0.32, 0.24, 0.32)),
+    tinted(leaves(fine, 1), c[0], put(0.04, 0.62, 0.02, 0.62, 0.4, 0.6)), tinted(leaves(fine, 2), c[1], put(-0.17, 0.74, -0.06, 0.42, 0.32, 0.42)),
+    tinted(leaves(fine, 3), c[2], put(0.12, 0.84, 0.05, 0.4, 0.3, 0.4)), tinted(leaves(fine, 6), c[1], put(0.24, 0.66, -0.12, 0.34, 0.26, 0.34)),
+    tinted(leaves(fine, 7), c[2], put(-0.08, 0.9, 0.08, 0.3, 0.2, 0.3)), tinted(leaves(fine, 8), c[0], put(-0.2, 0.56, 0.16, 0.32, 0.24, 0.32)),
   ])
   const broad = crown(['#4c7a3a', '#5d8c42', '#6b9a48'])
   /** The same on the crest, turned by the dry winter. */
-  const turned = crown(['#a5934a', '#bba75a', '#d3bf74'])
+  const DRY = ['#a5934a', '#bba75a', '#d3bf74']
+  const turned = crown(DRY)
+  const turnedFar = crown(DRY, 0)
   const slim = mergeGeometries([tinted(leaves(0, 4), '#3f6b36', put(0, 0.45, 0, 0.62, 0.66, 0.62)), tinted(leaves(0, 5), '#588544', put(0.05, 0.76, 0.03, 0.42, 0.44, 0.42))])
   // A dry bush, low and brown
   const bush = mergeGeometries([tinted(leaves(1, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(0, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
-  return { broad, turned, slim, bush }
+  return { broad, turned, turnedFar, slim, bush }
 }
 /** A fresh wind out of the west: gusts that travel over the hill, so that neighbours bend one after the other. */
 const breeze = { value: 0 }
@@ -273,7 +275,7 @@ const bushMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), SWA
 const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SWAY.blade)
 /** Their shadows, for Realistic. */
 const depths = new Map<THREE.Material, THREE.Material>([[treeMat, sways(new THREE.MeshDepthMaterial(), SWAY.tree)], [bushMat, sways(new THREE.MeshDepthMaterial(), SWAY.bush)], [bladeMat, sways(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), SWAY.blade)]])
-interface Plant { x: number; z: number; y: number; w: number; h: number; ry: number; c: string }
+interface Plant { x: number; z: number; y: number; w: number; h: number; ry: number; c: string; /** One can walk into it, so it is there on every graphics level. */ solid?: true }
 function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[]) {
   const m = new THREE.InstancedMesh(shape, mat, items.length)
   if (depths.has(mat)) m.customDepthMaterial = depths.get(mat)
@@ -365,13 +367,15 @@ const STRETCHES = 10
 const GROWS = 290
 function grow() {
   const near: Plant[][] = [[], [], [], []]
-  const old: Plant[][] = [[], []]
+  // First those further down the slope, where nobody gets close, then those on and beside the camping ground
+  const old: Plant[][] = [[], [], [], [], []]
   const wood: Plant[][] = [[], [], []]
   const [grass, flowers, golden] = [0, 1, 2].map(() => Array.from({ length: STRETCHES }, (): Plant[] => []))
   const bushes: Plant[][] = [[], [], []]
   const part = (z: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(((z - 82) / (GROWS - 82)) * n)))
   const DRIED = ['#ffe9b0', '#f3cf86', '#ffdf9a', '#e8c07a', '#fff0c8']
   const LEAF = ['#ffffff', '#e8f0c8', '#cfe0b8', '#f4e6b0', '#dff0d8']
+  const stretch = (z: number) => (z < 212 ? 2 : z < 238 ? 3 : 4)
   // Big trees beside the trail, on the side away from the cliff. The top stays open
   for (let i = 0; i < 2900; i++) {
     const x = -122 + dice(i, 320) * 90
@@ -382,10 +386,10 @@ function grow() {
     const h = 4 + dice(i, 323) * 4.5
     // Those in front of the zip line tower stay low
     const golden = z > 166 + dice(i, 326) * 10
-    ;(golden ? old[z < 230 ? 0 : 1] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
+    ;(golden ? old[t.out > 9 ? (z < 230 ? 0 : 1) : stretch(z)] : near[part(z, 4)]).push({ x, z, y: hill(x, z) - 0.15, w: h * (0.75 + dice(i, 324) * 0.35), h, ry: dice(i, 325) * 6.3, c: golden ? DRIED[i % 5] : LEAF[i % 5] })
   }
-  // The two behind the signpost
-  for (const { x, z, h } of TLANG_TREES) old[1].push({ x, z, y: hill(x, z) - 0.15, w: h * 0.9, h, ry: h, c: DRIED[1] })
+  // The two behind the signpost, and those on the camping ground
+  for (const { x, z, h } of [...TLANG_TREES, ...TLANG_GROVE]) old[stretch(z)].push({ x, z, y: hill(x, z) - 0.15, w: Math.min(h * 0.9, 4.6), h, ry: h * 7, c: DRIED[Math.floor(h * 10) % 5], solid: true })
   // The woods below, thinner on the steep grass right under the cliff
   for (let i = 0; i < 6500 && wood[0].length + wood[1].length + wood[2].length < 1450; i++) {
     const a = dice(i, 330) * Math.PI * 2
@@ -748,12 +752,12 @@ export function Tlang() {
   const kit = useMemo(() => stretched(built(), 'z', 24), [])
   const plants = useMemo(() => {
     const { near, old, wood, grass, flowers, golden, bushes } = grow()
-    const { broad, turned, slim, bush } = TREES()
+    const { broad, turned, turnedFar, slim, bush } = TREES()
     const [t, b, s, d] = [tuft(), bloom(), stem(), straw()]
     // On Low every third plant is enough
-    const some = (l: Plant[], n: number) => (lite ? l.filter((_, i) => i % n === 0) : l)
+    const some = (l: Plant[], n: number) => (lite ? l.filter((p, i) => p.solid || i % n === 0) : l)
     return {
-      trees: [...near.map((l) => planted(lite ? slim : broad, treeMat, some(l, 2))), ...old.map((l) => planted(turned, treeMat, some(l, 3)))],
+      trees: [...near.map((l) => planted(lite ? slim : broad, treeMat, some(l, 2))), ...old.map((l, i) => planted(i < 2 ? turnedFar : turned, treeMat, some(l, 3)))],
       wood: [...wood.map((l) => planted(slim, plantMat, some(l, 3))), ...bushes.map((l) => planted(bush, bushMat, some(l, 2)))],
       small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / STRETCHES) * (GROWS - 82), get x() { return this.z < CREST.z0 ? -88 : lerp(CREST.x0, CREST.x1, (this.z - CREST.z0) / (CREST.z1 - CREST.z0)) }, all: [planted(d, bladeMat, some(golden[i], 3)), planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
     }
@@ -772,7 +776,7 @@ export function Tlang() {
   const camps = useStore((s) => s.camps)
   const ground = useMemo(() => camps.map((c) => `${c.x},${c.z},${c.ry}`).join(' '), [camps])
   useEffect(() => {
-    const spots = useStore.getState().camps.flatMap((c) => [{ x: c.x, z: c.z, r: 2 }, { ...fireOf(c), r: 1.5 }, { ...pileOf(c), r: 0.9 }])
+    const spots = useStore.getState().camps.flatMap((c) => [{ x: c.x, z: c.z, r: TENTS[c.size].r + 0.85 }, { ...fireOf(c), r: 1.5 }, { ...pileOf(c), r: 0.9 }])
     const o = new THREE.Matrix4()
     for (const m of [...plants.wood, ...plants.small.flatMap((s) => s.all)]) {
       const was = (m.userData.hidden ?? []) as [number, number[]][]

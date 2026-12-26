@@ -240,6 +240,8 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   firework: 'Bursts in a random colour and shape.',
   fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
   tent: 'Yours to use again and again.',
+  tent2: 'Yours to use again and again.',
+  tent4: 'Yours to use again and again.',
   fireStarter: 'Good for three minutes. After that it lives on firewood from the hill.',
   rawChicken: 'Done after two minutes over the flames.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',

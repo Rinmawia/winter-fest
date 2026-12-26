@@ -25,14 +25,16 @@ for (const i of ['tent', 'fireStarter', 'rawChicken'] as const) assert.equal(awa
 assert.ok(coins >= STOCK.tent.price + STOCK.fireStarter.price + STOCK.rawChicken.price)
 ok('the store sells the tent, the starter and the raw chicken anywhere')
 
-const spot = campSpot(TLANG_PEAK.x, TLANG_PEAK.z, 1.9, [])!
-me.send({ t: 'pitch', x: TLANG_PEAK.x, z: TLANG_PEAK.z, ry: 0 })
+const spot = campSpot(1, TLANG_PEAK.x, TLANG_PEAK.z, 1.9, [])!
+me.send({ t: 'pitch', size: 1, x: TLANG_PEAK.x, z: TLANG_PEAK.z, ry: 0 })
 await notice(me, /No room/)
+me.send({ t: 'pitch', ...spot, size: 4 })
+assert.equal((await me.wait('stock', (m) => m.item === 'tent4')).n, 0)
 me.send({ t: 'pitch', ...spot })
 let c = await camp(pal, () => true)
 assert.equal((await me.wait('stock', (m) => m.item === 'tent')).n, 0)
-assert.deepEqual([c.name, c.by, c.wood, c.ends], ['Camper', me.tag, 0, 0])
-ok('a tent goes up for everybody to see, but not on the trail')
+assert.deepEqual([c.name, c.by, c.size, c.wood, c.ends], ['Camper', me.tag, 1, 0, 0])
+ok('a tent goes up for everybody to see, but not on the trail, nor one that was not bought')
 
 const near = STICKS.map((s, i) => ({ ...s, i })).sort((a, b) => Math.hypot(a.x - spot.x, a.z - spot.z) - Math.hypot(b.x - spot.x, b.z - spot.z))
 me.send({ t: 'twig', i: near[near.length - 1].i })

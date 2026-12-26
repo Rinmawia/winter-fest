@@ -11,6 +11,7 @@
  */
 import { GROUND_MAP } from './tlangMap.ts'
 import type { SeatSpot } from './park.ts'
+import { dice } from './sky.ts'
 import type { Box, Disc, Rect } from './world.ts'
 
 /** Everything of the hill that can be walked on lies in here. */
@@ -212,12 +213,27 @@ export function beside(z0: number, z1: number, side: 1 | -1, more: number, every
 
 /** Lanterns on posts along the ridge, between the trail and the camping ground on the crest. */
 export const TLANG_LANTERNS = [...beside(88, RIDGE_Z, -1, 0.35, 8), ...beside(RIDGE_Z, 282, -1, 0.3, 9)].filter((p) => { const t = toTrail(p[0], p[1]); return t.d - t.half > -0.6 })
+/** Trees all over the camping ground (Rin, 2026-12-26), far enough apart for a tent and its fire between any two. */
+export const TLANG_GROVE = (() => {
+  const out: { x: number; z: number; h: number }[] = []
+  const crest = TRAIL.filter((p) => p.z > CREST.z0 + 3)
+  for (let i = 0; i < 900 && out.length < 18; i++) {
+    const p = crest[Math.floor(dice(i, 430) * crest.length)]
+    const off = p.half + 2.2 + dice(i, 431) * EAST
+    const [x, z] = [p.x + 0.906 * off, p.z - 0.424 * off]
+    const t = toTrail(x, z)
+    if (t.east < 2 || t.out > -0.7) continue
+    if ([...TLANG_TREES, TLANG_LADDER, TLANG_MAST, ...out].some((o) => Math.hypot(o.x - x, o.z - z) < 6.4) || TLANG_LANTERNS.some((l) => Math.hypot(l[0] - x, l[1] - z) < 2.5)) continue
+    out.push({ x, z, h: 5.2 + dice(i, 432) * 1.8 })
+  }
+  return out
+})()
 /** Heights count from the ground, see world.ts. */
 export const TLANG_BOXES: Box[] = [{ x0: TLANG_MAST.x - 1, x1: TLANG_MAST.x + 1, z0: TLANG_MAST.z - 1, z1: TLANG_MAST.z + 1, top: TLANG_MAST.h }]
 export const TLANG_DISCS: Disc[] = [
   ...TLANG_POSTS.map((p) => ({ ...p, r: 0.12, top: 2.5 })),
   { x: TLANG_POLE.x, z: TLANG_POLE.z, r: 0.1, top: TLANG_POLE.h },
-  ...TLANG_TREES.map((p) => ({ x: p.x, z: p.z, r: 0.18, top: 3 })),
+  ...[...TLANG_TREES, ...TLANG_GROVE].map((p) => ({ x: p.x, z: p.z, r: 0.18, top: 3 })),
   // The pillars of the gate
   ...[-1, 1].map((k) => ({ x: TLANG_GATE.x + k * TLANG_GATE.half, z: TLANG_GATE.z, r: 0.45, top: 4 })),
 ]

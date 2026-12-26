@@ -45,7 +45,7 @@ test('only the gate leads up', () => {
   assert.equal(walk(beside, { x: TLANG_GATE.x + 8, z: 95 }), false)
 })
 test('east of the crest there is room to camp, on ground that falls away gently', () => {
-  for (const z of [215, 225, 235, 245, 255]) {
+  for (const z of [215, 225, 235, 245, 258]) {
     const t = TRAIL.find((q) => q.z >= z)!
     const p = { x: t.x, y: 0, z: t.z }
     assert.ok(walk(p, { x: t.x + 0.906 * (t.half + 11), z: t.z - 0.424 * (t.half + 11) }), `z ${z}`)

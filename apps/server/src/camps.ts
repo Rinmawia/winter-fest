@@ -1,4 +1,4 @@
-import { CAMP, type Camp, type ClientMsg, type Pos, STICKS, type ServerMsg, type StockItem, burning, campFits, fireOf, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, type Camp, type ClientMsg, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, burning, campFits, fireOf, pileOf, roastOf, roasted, roomFor } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -28,7 +28,7 @@ export class Camps {
     for (const { data } of this.h.sql<{ data: string }>`SELECT data FROM camps`) {
       const c = JSON.parse(data) as Kept
       // Everybody has to come back first
-      this.camps.set(c.uid, { ...c, gone: c.gone || Date.now() })
+      this.camps.set(c.uid, { ...c, size: c.size ?? 1, gone: c.gone || Date.now() })
       this.next = Math.max(this.next, c.id)
     }
   }
@@ -47,7 +47,7 @@ export class Camps {
   private clear(c: Kept) {
     this.camps.delete(c.uid)
     this.h.sql`DELETE FROM camps WHERE uid = ${c.uid}`
-    this.h.addStock(c.uid, 'tent', 1)
+    this.h.addStock(c.uid, TENTS[c.size].item, 1)
     const more = Math.min(c.wood, CAMP.carry - this.h.stockOf(c.uid, 'sticks'))
     if (more > 0) this.h.addStock(c.uid, 'sticks', more)
     this.unhang(c)
@@ -65,14 +65,15 @@ export class Camps {
 
   pitch(me: Who, m: Extract<ClientMsg, { t: 'pitch' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
-    if (![m.x, m.z, m.ry].every((n) => typeof n === 'number' && Number.isFinite(n)) || Math.hypot(m.x - me.p[0], m.z - me.p[2]) > 9) return
-    if (this.h.stockOf(me.uid, 'tent') < 1) return this.h.sendTo(me.id, { t: 'stock', item: 'tent', n: 0 })
+    if (![m.x, m.z, m.ry].every((n) => typeof n === 'number' && Number.isFinite(n)) || Math.hypot(m.x - me.p[0], m.z - me.p[2]) > 9 || !SLEEPERS.includes(m.size)) return
+    const { item } = TENTS[m.size]
+    if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
     if (this.camps.has(me.uid)) return no('Your tent is already up. Pack it up first to move it.')
     if (this.camps.size >= CAMP.most) return no('The hill is full of tents right now. Try again a little later.')
     const r = (n: number) => Math.round(n * 100) / 100
-    const at = { x: r(m.x), z: r(m.z), ry: r(m.ry) }
+    const at = { size: m.size, x: r(m.x), z: r(m.z), ry: r(m.ry) }
     if (!campFits(at, this.list())) return no('No room for a tent there. Try a few steps further.')
-    this.h.addStock(me.uid, 'tent', -1)
+    this.h.addStock(me.uid, item, -1)
     const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', gone: 0 }
     this.camps.set(me.uid, c)
     this.changed(c)

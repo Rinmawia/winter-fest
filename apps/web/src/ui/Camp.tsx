@@ -1,7 +1,7 @@
-import { CAMP, type Camp, burning, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, type Camp, TENTS, burning, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { isMine, light } from '../lib/camp.ts'
+import { freeBeds, isMine, light, sleepIn } from '../lib/camp.ts'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
@@ -25,8 +25,13 @@ export function TentMenu({ id }: { id: number }) {
   const starters = useStore((s) => s.stock.fireStarter)
   if (!c) return null
   const on = burning(c, serverNow())
+  const free = freeBeds(c).length
   return (
     <div className="camp">
+      <section>
+        <header><ItemIcon item={TENTS[c.size].item} size={44} /><div><b>{c.size} sleeper tent</b><small>{c.size === 1 ? 'Room for you alone.' : `Room for you and ${c.size === 2 ? 'a friend' : 'three friends'}. They tap the tent to lie down too.`}</small></div></header>
+        <div className="camp-row"><button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button></div>
+      </section>
       <section>
         <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside your tent</b><small>{wood(c.wood)} of {CAMP.stack}. You carry {sticks} of {CAMP.carry}.</small></div></header>
         <div className="camp-row">

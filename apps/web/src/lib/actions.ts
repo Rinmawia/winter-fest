@@ -1,4 +1,4 @@
-import { RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
+import { sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, SMOKES } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { tipsy } from './tipsy.ts'
 /** A fountain cracker or bomb: set down, not aimed. */
@@ -106,7 +106,7 @@ export function equip(item: ItemId | null) {
   }
   if (next && isCampItem(next)) {
     const press = matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'
-    toast(next === 'tent' ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : `${press} beside a burning bonfire to add wood.`)
+    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang.` : next === 'fireStarter' ? `${press} to light the bonfire in front of your tent.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : `${press} beside a burning bonfire to add wood.`)
   }
   blip('tap')
 }
