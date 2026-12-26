@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { capture, detail, me, serverNow } from '../lib/runtime.ts'
+import { wild } from '../lib/wild.ts'
 import { ears, otbStageMusic } from '../lib/audio.ts'
 import { duck } from '../lib/stallMusic.ts'
 import { otbShow } from '../lib/otb.ts'
@@ -661,7 +662,9 @@ export function RenderLoop() {
   }, [gl, scene, camera, size])
   useFrame(() => {
     const now = serverNow()
-    if (area.fest && camera.position.z > MAIN_SCREEN.z && otbOnScreen(now) && performance.now() - otbTv.last > Math.min(150, Math.max(50, GFX[get().quality].feedMs * 0.5))) {
+    // From up on the hill the screens are only specks, so nothing is filmed for them
+    const seen = wild(camera.position) < 0.9
+    if (seen && area.fest && camera.position.z > MAIN_SCREEN.z && otbOnScreen(now) && performance.now() - otbTv.last > Math.min(150, Math.max(50, GFX[get().quality].feedMs * 0.5))) {
       otbTv.last = performance.now()
       aimOtb(now)
       // The screen must not show up in its own picture
@@ -673,7 +676,7 @@ export function RenderLoop() {
       gl.setRenderTarget(null)
       if (hole && m) hole.material = m
     }
-    if (updateFeed()) {
+    if (seen && updateFeed()) {
       withStill(() => {
         feed.hide.forEach((o) => { o.visible = false })
         // The stage cam sees you even while your own camera leaves you out, as in a phone photo
