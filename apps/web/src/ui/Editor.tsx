@@ -16,9 +16,9 @@ type Part = Slot | 'skin' | 'shape' | 'size' | 'saved' | 'ready' | 'skins'
 const TABS: { name: string; parts: [Part, string][] }[] = [
   { name: 'Head', parts: [['face', 'Face'], ['hair', 'Hair'], ['beard', 'Beard'], ['eyes', 'Eye'], ['brows', 'Brows'], ['lips', 'Lips']] },
   { name: 'Body', parts: [['skin', 'Skin'], ['shape', 'Head shape'], ['size', 'Body and size']] },
+  { name: 'Outfits', parts: [['ready', 'Ready-made'], ['saved', 'Saved looks']] },
   { name: 'Clothes', parts: [['top', 'Tops'], ['outer', 'Jackets'], ['bottom', 'Bottoms'], ['legs', 'Socks'], ['shoes', 'Shoes']] },
   { name: 'Accessories', parts: [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['ears', 'Ears'], ['hands', 'Hands'], ['bag', 'Bags'], ['back', 'Back']] },
-  { name: 'Outfits', parts: [['ready', 'Ready-made'], ['saved', 'Saved looks']] },
   { name: 'Skins', parts: [['skins', 'Skins']] },
 ]
 const SIZES: ['tall' | 'wide' | 'headSize' | 'feet', string, string[]][] = [
@@ -35,7 +35,7 @@ export const LEGEND_LOOKS = Object.fromEntries(LEGEND_IDS.map((legend) => [legen
 
 /** Where to open: a piece somebody wants to try on. */
 let start: string | null = null
-/** Opens the editor on the saved looks. */
+/** The O key: straight to the saved looks in the Avatar app. */
 export function openOutfits() {
   start = 'saved'
   set({ editing: true, phone: null, modal: null })

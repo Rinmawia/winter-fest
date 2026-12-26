@@ -16,7 +16,7 @@ const STEPS: Step[] = [
   { topic: 'phone', target: 'phone', title: 'Your phone', before: () => set({ phone: null, bag: false, emotes: false }), text: (t) => `${TAP(t)} here to open your phone. Every app lives in it: map, camera, snaps, messages and more.` },
   { topic: 'phone', target: 'Settings', title: 'Settings', before: () => set({ phone: 'home' }), text: () => 'Sound, graphics, snow and light, name tags and the size of text: each has its own page in here.' },
   { topic: 'phone', target: 'graphics', title: 'Graphics', before: () => set({ phone: 'settings', settings: 'graphics' }), text: () => 'You can change graphics here. Auto picks what suits this device. Go lower if things feel choppy.' },
-  { topic: 'phone', target: 'Avatar', title: 'Your avatar', before: () => set({ phone: 'home' }), text: () => 'You can edit your avatar here: face, hair and clothes. Outfits keeps looks you can switch to in one tap.' },
+  { topic: 'phone', target: 'Avatar', title: 'Your avatar', before: () => set({ phone: 'home' }), text: () => 'You can edit your avatar here: face, hair and clothes. The Outfits tab has ready-made sets and your saved looks.' },
   { topic: 'phone', target: 'Camera', title: 'Camera and snaps', before: () => set({ phone: 'home' }), text: () => 'Take photos and selfies with the camera. Post them to Snaps for everyone at the fest to see.' },
   { topic: 'bag', target: 'bag', title: 'Your inventory', before: () => set({ phone: null }), text: (t) => `This is your inventory. Things you buy or win are kept here. ${TAP(t)} one to hold it or use it.` },
   { topic: 'emotes', target: 'emotes', title: 'Emotes', before: () => set({ phone: null, bag: false }), text: () => 'Wave, dance and pose here. You can find more emotes in the store.' },

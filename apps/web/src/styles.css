@@ -945,7 +945,7 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .outfit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .outfit-grid li { display: grid; justify-items: center; gap: 6px; padding: 10px; border-radius: 16px; background: var(--raise); }
 .outfit-grid b { font-size: 14px; text-align: center; overflow-wrap: anywhere; }
-.outfit-grid .show { border-radius: 50%; }
+.outfit-grid .show { width: 64px; border-radius: 50%; }
 .outfit-grid .two { width: 100%; align-items: center; }
 .outfit-grid .icon-btn { flex: none; width: 34px; height: 34px; background: var(--raise); }
 
@@ -985,8 +985,8 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .pet-own b { font-size: 13px; }
 .pet-own small { font-size: 11.5px; color: var(--dim); }
 .more-h { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 4px 2px; }
-.saved { display: grid; gap: 12px; align-content: start; }
-.saved .save-row .btn { display: inline-flex; align-items: center; gap: 6px; }
+.saved { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.saved .save-row .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .outfit-grid li.empty { min-height: 140px; border: 1px dashed #ffffff26; background: none; }
 .skin-picker { display: grid; gap: 12px; align-content: start; }
 .skin-picker > .btn { justify-self: start; }
