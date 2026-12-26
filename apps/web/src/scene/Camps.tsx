@@ -29,6 +29,14 @@ export function campOffers(offer: Offer, x: number, z: number) {
     if (at) offer(at.x, at.z, 9, `move${at.ok}`, at.ok ? 'Put it here' : 'No room here', placeMove, hill(at.x, at.z) + (s.moving.kind === 'tent' ? 2.6 : 1.4))
     return
   }
+  if (seat.on?.kind === 'bed') {
+    // Lying down you still look after your own tent, or as a guest after the fire in front of it
+    const c = s.camps.find(inside)
+    if (!c) return
+    if (isMine(c)) offer(x, z, 1, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + TENTS[c.size].h + 0.55)
+    else if (c.ends) offer(x, z, 1, `fire${c.id}`, `${c.name}'s bonfire${burning(c, serverNow()) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(fireOf(c).x, fireOf(c).z) + 2)
+    return
+  }
   if (seat.on) {
     // Offered from a little behind, so that a fire or a friend in front of you goes first
     const g = s.gear.find((k) => k.kind === 'campChair' && isMine(k) && Math.hypot(k.x - x, k.z - z) < 0.3)

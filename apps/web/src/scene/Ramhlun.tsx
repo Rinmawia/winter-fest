@@ -9,6 +9,7 @@ import { useBiz } from '../lib/biz.ts'
 import { seat, sitBench } from '../lib/fun.ts'
 import { PILE_Y, openPile } from '../lib/pile.ts'
 import { get, set, useStore } from '../lib/store.ts'
+import { wild } from '../lib/wild.ts'
 import { STREET_END, lapped, show, useLook } from './Areas.tsx'
 import { Decor, ProductDisplay, drawLogo, loadLogo, shade } from './BizScene.tsx'
 import { Footpath, OUTSIDE } from './Kawnchei.tsx'
@@ -1036,8 +1037,9 @@ export function Ramhlun() {
   const near = useRef<(THREE.Group | null)[]>([])
   const far = useRef<(THREE.Group | null)[]>([])
   useLook((eye, street) => {
-    // Nobody in the arena sees it, and on Low it goes while the stage or the stalls hide nearly all of it
-    const none = inArena(eye.z) || (lite && eye.z > 18 && eye.y < 12 && Math.abs(eye.x) < 36)
+    // Nobody in the arena sees it, on Low it goes while the stage or the stalls hide nearly all of it,
+    // and up on the hill the town gives way to mountains
+    const none = inArena(eye.z) || wild(eye) > 0.6 || (lite && eye.z > 18 && eye.y < 12 && Math.abs(eye.x) < 36)
     const out = Math.max(0, eye.z - RN.z1)
     let moved = false
     PARTS.forEach((p, i) => {

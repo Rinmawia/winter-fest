@@ -1,4 +1,4 @@
-import { hill, solidAt, teamOf } from '@winter-fest/shared'
+import { CREST, hill, solidAt, teamOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { loadLocal } from './cookies.ts'
 import { capture, cam, input, me } from './runtime.ts'
@@ -6,6 +6,7 @@ import { saveFile } from './save.ts'
 import { get, set, toast } from './store.ts'
 import { type Target, player, where } from './track.ts'
 import { type Film, film, loadMuxer } from './video.ts'
+import { wild } from './wild.ts'
 
 /**
  * The drone, an app on everybody's phone: a camera that flies anywhere over the fest while the avatar stays
@@ -34,8 +35,9 @@ export const drone = {
   pick: null as ((x: number, y: number) => Target | null) | null,
 }
 export type TrackMode = 'aim' | 'follow' | 'orbit'
-/** Speeds in metres a second, and how far it may go: well past the fest, the park and the carnival, and up to a bird's-eye view. */
-export const DRONE = { slow: 2.5, fast: 9, up: 1.8, upFast: 5, top: 140, floor: 0.6, reach: 260 }
+/** Speeds in metres a second, and how far it may go: well past the fest, the park and the carnival, and up to a bird's-eye view.
+ * `round`: how far from the crest of Sakawrhmuituai Tlang, on every side. `topHill`: how high it goes up there. */
+export const DRONE = { slow: 2.5, fast: 9, up: 1.8, upFast: 5, top: 140, topHill: 250, floor: 0.6, reach: 260, round: 215 }
 /** Film feel. `ease` and `look`: how quickly flying and turning follow the controls, lower is softer. `turn`: share of the usual
  * turning. `lean`: the most it tips into a turn or a sideways move (radians). `sway`: how far it floats about (metres).
  * `fov`: a longer lens than the game's, wide and upright screens. `zoom`: how far the lens goes, out and in.
@@ -289,6 +291,21 @@ export const zoomDrone = (f: number) => {
   drone.zoom = clamp(drone.zoom / f, FILM.zoom[0], FILM.zoom[1])
 }
 
+/** Holds it over the fest or round the hill, whichever is nearer. */
+function keepNear(p: THREE.Vector3) {
+  const [x, z] = [clamp(p.x, -DRONE.reach, DRONE.reach), clamp(p.z, -DRONE.reach, DRONE.reach)]
+  const out = Math.hypot(p.x - x, p.z - z)
+  if (!out) return
+  const [lx, lz] = [CREST.x1 - CREST.x0, CREST.z1 - CREST.z0]
+  const t = clamp(((p.x - CREST.x0) * lx + (p.z - CREST.z0) * lz) / (lx * lx + lz * lz), 0, 1)
+  const [cx, cz] = [CREST.x0 + lx * t, CREST.z0 + lz * t]
+  const d = Math.hypot(p.x - cx, p.z - cz)
+  if (d <= DRONE.round) return
+  if (d - DRONE.round > out) return void (p.x = x, p.z = z)
+  p.x = cx + ((p.x - cx) / d) * DRONE.round
+  p.z = cz + ((p.z - cz) / d) * DRONE.round
+}
+
 /** Flying by hand. Forward is where the camera looks, along the ground; same turn as walking. Diagonals are no faster. */
 function free(x: number, z: number, y: number, dt: number, quick: boolean) {
   const sin = Math.sin(drone.yaw)
@@ -344,9 +361,8 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
     posTo.forEach((c, i) => p.setComponent(i, c.step(p.getComponent(i), want.getComponent(i), FILM.look, dt, share)))
     vel.set(posTo[0].v, posTo[1].v, posTo[2].v)
   } else free(x, z, y, dt, quick)
-  p.x = clamp(p.x, -DRONE.reach, DRONE.reach)
-  p.z = clamp(p.z, -DRONE.reach, DRONE.reach)
-  p.y = clamp(p.y, hill(p.x, p.z) + DRONE.floor, DRONE.top)
+  keepNear(p)
+  p.y = clamp(p.y, hill(p.x, p.z) + DRONE.floor, DRONE.top + (DRONE.topHill - DRONE.top) * wild(p))
 
   if (drone.target) {
     const flat = Math.hypot(p.x - goal.x, p.z - goal.z)

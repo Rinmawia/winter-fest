@@ -1,7 +1,8 @@
 import { CAMP, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { brew, freeBeds, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
+import { brew, freeBeds, inside, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
+import { leaveSeat } from '../lib/fun.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -39,7 +40,7 @@ export function TentMenu({ id }: { id: number }) {
     <div className="camp">
       <section>
         <header><ItemIcon item={TENTS[c.size].item} size={44} /><div><b>{c.size} sleeper tent</b><small>{c.shut ? 'The tent is closed. Nobody can ask to come in.' : c.size === 1 ? 'The tent is open. Room for you alone.' : `The tent is open. Room for you and ${c.size === 2 ? 'a friend, who asks' : 'three friends, who ask'} you first.`}</small></div></header>
-        <div className="camp-row"><button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button><button className="btn" onClick={() => act(c, c.shut ? 'open' : 'shut')}>{c.shut ? 'Open the tent' : 'Close the tent'}</button></div>
+        <div className="camp-row">{inside(c) ? <button className="btn primary" onClick={() => { leaveSeat(true); set({ modal: null }) }}>Get up</button> : <button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button>}<button className="btn" onClick={() => act(c, c.shut ? 'open' : 'shut')}>{c.shut ? 'Open the tent' : 'Close the tent'}</button></div>
         {c.guests.length > 0 && <>
           <p className="hint">You let these people in. They may come back until you change your mind{c.shut ? ', also while it is closed' : ''}.</p>
           <ul className="camp-guests">{c.guests.map((g) => <li key={g.tag}><span>{g.name}</span><button className="btn" aria-label={`Do not let ${g.name} in any more`} onClick={() => { send({ t: 'tentOut', tag: g.tag }); blip('tap') }}>Remove</button></li>)}</ul>

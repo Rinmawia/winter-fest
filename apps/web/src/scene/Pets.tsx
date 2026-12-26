@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DANCES, groundAt, inArena, PETS, RN, RN_LAP, RN_RISE, lapsTo, type PetId, type PetKind } from '@winter-fest/shared'
+import { Anim, DANCES, TENTS, bedOf, groundAt, hill, inArena, inTent, PETS, RN, RN_LAP, RN_RISE, lapsTo, type PetId, type PetKind } from '@winter-fest/shared'
 import { memo, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { spare } from './spareLamp.ts'
@@ -7,7 +7,7 @@ import { seat } from '../lib/fun.ts'
 import type { Quality } from '../lib/gfx.ts'
 import { outOfShot } from '../lib/pod.ts'
 import { type Ent, ents, me } from '../lib/runtime.ts'
-import { useStore } from '../lib/store.ts'
+import { get, useStore } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, blobs, glowDot } from './prims.tsx'
 
 const shadeMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false })
@@ -37,6 +37,19 @@ const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide])
 const PARTY: ReadonlySet<number> = new Set([...DANCES, Anim.cheer, Anim.wave])
 const away = (o: Ent, mine: boolean) =>
   inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'bed' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
+
+/** Where a pet waits while its owner lies in a tent: outside, on the side without the firewood, those of a second owner further out. */
+function byTent(o: Ent, slot: number) {
+  for (const c of get().camps) {
+    const { w, l, beds, r } = TENTS[c.size]
+    if (Math.hypot(c.x - o.pos.x, c.z - o.pos.z) > r + 1) continue
+    const bed = beds.findIndex((_, i) => { const b = bedOf(c, i); return Math.hypot(b.x - o.pos.x, b.z - o.pos.z) < 0.4 })
+    if (bed < 0) continue
+    const at = inTent(c, -(w + 0.6 + 0.7 * bed + (slot > 2 ? 0.45 : 0)), l - 0.3 - (slot % 3) * 0.75 - (slot > 2 ? 0.35 : 0))
+    return { ...at, y: hill(at.x, at.z) }
+  }
+  return null
+}
 
 // ---- Sparkles, snowflakes, leaves and wisps: one pool of soft dots shared by every pet and legend ----
 
@@ -213,9 +226,11 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
     const sz = THREE.MathUtils.lerp(SLOTS[slot % SLOTS.length][1], az, up)
     const c = Math.cos(o.ry)
     const s = Math.sin(o.ry)
-    const tx = o.pos.x + c * sx + s * sz
-    const tz = o.pos.z - s * sx + c * sz
-    const ty = THREE.MathUtils.lerp(kind.fly ? o.pos.y + 1.75 + (slot % 3) * 0.25 : o.pos.y, o.pos.y + ay + (kind.fly ? 0.3 : 0), up)
+    const wait = o.anim === Anim.sleep ? byTent(o, slot) : null
+    const tx = wait ? wait.x : o.pos.x + c * sx + s * sz
+    const tz = wait ? wait.z : o.pos.z - s * sx + c * sz
+    const foot = wait ? wait.y : o.pos.y
+    const ty = THREE.MathUtils.lerp(kind.fly ? foot + (wait ? 0.7 : 1.75) + (slot % 3) * 0.25 : foot, o.pos.y + ay + (kind.fly ? 0.3 : 0), up)
     const p = g.position
     // The owner went over an end of Ramhlun North, and so do they
     const laps = tz < RN.z1 ? lapsTo(p.x, tx) : 0
@@ -245,7 +260,7 @@ const Pet = memo(function Pet({ owner, pet, slot, mine }: { owner: string; pet: 
       S.bank += (THREE.MathUtils.clamp(-turn * 0.28, -0.7, 0.7) - S.bank) * (1 - Math.exp(-5 * dt))
     }
     if (shade.current) {
-      shade.current.position.y = ground - p.y + 0.02 + (p.y - o.pos.y) * (1 - up)
+      shade.current.position.y = (wait ? foot : ground) - p.y + 0.02 + (p.y - foot) * (1 - up)
       shade.current.scale.setScalar(1 - 0.45 * up)
     }
     S.t += dt * (2 + S.v * 1.6)

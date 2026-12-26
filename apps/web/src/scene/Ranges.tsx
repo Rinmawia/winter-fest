@@ -10,7 +10,7 @@ import { FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
 import MAP from './ranges.bin?url'
 
 /**
- * What one sees from Sakawrhmuituai Tlang: ridge behind ridge to the horizon, with hardly a house. This is
+ * What one sees from Sakawrhmuituai Tlang: ridge behind ridge to the horizon, without a house or a light. This is
  * the real land from 1 to 42 km round the top, every spur and gully of it (tools/ranges.mjs gets the
  * heights). It is seen from the peak only, so whatever is hidden from there is left out, and it stands as
  * far away as the sky. The graphics card adds the green, the haze that gets deeper with distance and the
@@ -159,13 +159,6 @@ export function Ranges() {
           float top = mix(.1, .64, valley) + (w - .5) * .28;
           float level = (1. - smoothstep(top - .05, top + .05, high)) * smoothstep(0., .3, valley);
           c = mix(c, mix(mix(fog, vec3(1.), .35 * day), lit, .5 * day) * (.82 + .2 * w), level * .94);
-
-          // A village here and there on a crest, small and far away
-          vec2 cell = floor(at.xy * 16.);
-          float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-          vec2 in1 = fract(at.xy * 16.) - .5;
-          float town = smoothstep(.70, .82, noise(at.xy * .043 + .2)) * smoothstep(.12, .4, ridge) * smoothstep(2.5, 4., km);
-          c += vec3(1., .78, .45) * step(.72, r) * smoothstep(.32, .1, length(in1)) * town * dark * (.35 + .5 * fract(r * 91.)) * (1. - level) * (1. - mist);
 
           c = mix(c, fog, mist * (.45 + .45 * smoothstep(0., 9., km)));
           // Down where the hill's own slopes end, both are lost in the same air
