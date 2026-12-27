@@ -9,6 +9,7 @@ import { serverNow } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { Fish } from './River.tsx'
+import { ShelterMenu } from './Shelter.tsx'
 
 function useTick() {
   const [, tick] = useState(0)
@@ -76,6 +77,7 @@ export function TentMenu({ id }: { id: number }) {
   const starters = useStore((s) => s.stock.fireStarter)
   const carry = useStore((s) => carryOf(s.owned))
   if (!c) return null
+  if (c.shelter) return <ShelterMenu c={c} />
   const on = burning(c, serverNow())
   const free = freeBeds(c).length
   return (
@@ -85,7 +87,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{inside(c) ? <button className="btn primary" onClick={() => { leaveSeat(true); set({ modal: null }) }}>Get up</button> : <button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button>}<button className="btn" onClick={() => act(c, c.shut ? 'open' : 'shut')}>{c.shut ? 'Open the tent' : 'Close the tent'}</button></div>
         {c.guests.length > 0 && <>
           <p className="hint">You let these people in. They may come back until you change your mind{c.shut ? ', also while it is closed' : ''}.</p>
-          <ul className="camp-guests">{c.guests.map((g) => <li key={g.tag}><span>{g.name}</span><button className="btn" aria-label={`Do not let ${g.name} in any more`} onClick={() => { send({ t: 'tentOut', tag: g.tag }); blip('tap') }}>Remove</button></li>)}</ul>
+          <ul className="camp-guests">{c.guests.map((g) => <li key={g.tag}><span>{g.name}</span><button className="btn" aria-label={`Do not let ${g.name} in any more`} onClick={() => { send({ t: 'tentOut', id: c.id, tag: g.tag }); blip('tap') }}>Remove</button></li>)}</ul>
         </>}
       </section>
       <Cosy c={c} />
@@ -102,7 +104,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(c); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <div className="camp-row"><button className="btn" onClick={() => startMove('tent', c.id)}>Move the tent</button><button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button></div>
-      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns, buckets and pots and up to {carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
+      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns, buckets and pots and up to {carry} sticks go back into your bag. Come by your tent at least every {CAMP.checkMs / 3600_000} hours, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
     </div>
   )
 }

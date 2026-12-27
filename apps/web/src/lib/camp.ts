@@ -1,4 +1,4 @@
-import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, POTS, isTent, pileOf, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, POTS, isTent, pileOf, sleepersOf, type isCampItem, type Material, BUILD, SHELTER, canAdd, isBuilt, isMaterial, livable } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -11,12 +11,14 @@ import { type State, get, set, toast } from './store.ts'
 export const myTag = () => get().players[get().myId]?.tag ?? ''
 export const isMine = (c: Camp | Gear) => c.by === myTag()
 /** For useStore: whether you have a tent of this size, in the bag or standing. One of each is all a player can have. */
-export const hasTent = (item: string) => (s: State) => isTent(item) && (s.stock[item] > 0 || s.camps.some((c) => isMine(c) && TENTS[c.size].item === item))
+export const hasTent = (item: string) => (s: State) => isTent(item) && (s.stock[item] > 0 || s.camps.some((c) => isMine(c) && !c.shelter && TENTS[c.size].item === item))
 /** Whether you may lie down in this tent: it is yours, or its owner said yes. */
-export const mayEnter = (c: Camp) => isMine(c) || c.guests.some((g) => g.tag === myTag())
+export const mayEnter = (c: Camp) => livable(c) && (isMine(c) || c.guests.some((g) => g.tag === myTag()))
 /** Lying in this tent right now. */
 export const inside = (c: Camp) => seat.on?.kind === 'bed' && far(c) < 3
-export const myCamp = () => get().camps.find(isMine)
+export const myCamp = () => get().camps.find((c) => isMine(c) && !c.shelter)
+/** The one you built by hand, or are building, see shared/shelter.ts. */
+export const myShelter = () => get().camps.find((c) => isMine(c) && c.shelter)
 const far = (p: { x: number; z: number }) => Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
 /** Sitting somewhere one can camp, on a chair, a bench or the ground. */
 export const sitting = () => me.anim === Anim.sit && me.pos.z >= TLANG.z0
@@ -31,15 +33,49 @@ export function offFire(c: Camp) {
   return true
 }
 /** The camps whose fire is within reach, the nearest first. */
-const fires = () => get().camps.filter((c) => far(fireOf(c)) < (sitting() ? SAT_REACH : CAMP.reach)).sort((a, b) => far(fireOf(a)) - far(fireOf(b)))
+const fires = () => get().camps.filter((c) => livable(c) && far(fireOf(c)) < (sitting() ? SAT_REACH : CAMP.reach)).sort((a, b) => far(fireOf(a)) - far(fireOf(b)))
 const fireBy = () => fires()[0]
 
 export function gotCamp(camp: Camp) {
   const { camps } = get()
   const old = camps.find((c) => c.id === camp.id)
   set({ camps: old ? camps.map((c) => (c === old ? camp : c)) : [...camps, camp] })
-  if (!old && isMine(camp)) { blip('good'); toast('Your camp is up. Tap the tent for firewood, sleeping, moving it and packing up, or light a bonfire in front of it.') }
+  if (camp.shelter) builtOn(camp, old)
+  else if (!old && isMine(camp)) { blip('good'); toast('Your camp is up. Tap the tent for firewood, sleeping, moving it and packing up, or light a bonfire in front of it.') }
   if (old && !burning(old, serverNow()) && burning(camp, serverNow()) && far(camp) < 20) blip('fuse')
+}
+/** Somebody marked a shelter out, added to it, or finished a step of it. */
+function builtOn(c: Camp, old?: Camp) {
+  const s = c.shelter!
+  const was = old?.shelter
+  if (!was) { if (isMine(c)) { blip('good'); if (!s.step) toast('Your place is marked out. Bring more bamboo to put up the frame.') } }
+  if (far(c) > 20 || (was && s.step === was.step)) return
+  if (was) blip(isBuilt(s) ? 'tada' : 'good')
+  if (isBuilt(s)) return toast(isMine(c) ? `Your shelter is finished! It stands for ${SHELTER.days} days. Light a bonfire in front of it, or lie down inside.` : `${c.name}'s shelter is finished!`)
+  if (s.step && far(c) < 8) toast(`${BUILD[s.step - 1].name}: done. Next: ${BUILD[s.step].name.toLowerCase()}.`)
+}
+/** Marks out a shelter before you. */
+export function markOut() {
+  if (myShelter()) return toast('You have a shelter already. Each player can have one at a time.')
+  if (me.pos.z < TLANG.z0) return toast('Camping is up on Sakawrhmuituai Tlang and down at the Riverside. The gate is in the park, by the zip line.')
+  if (!get().stock.bamboo) return toast('A shelter starts with bamboo. Cut some first.')
+  const at = campSpot(SHELTER.size, me.pos.x, me.pos.z, me.ry, get().camps, get().gear)
+  if (!at) return toast('No room for a shelter here. Try an open spot on the peak, at the camp site on the way up or by the river.')
+  set({ modal: null, hold: null })
+  send({ t: 'shelter', x: at.x, z: at.z, ry: at.ry })
+}
+/** What you carry goes into the step a shelter is at, yours or a friend's. */
+export function addTo(c: Camp) {
+  if (toCamp(c) > CAMP.reach + 1.3) return toast('Go closer to the shelter.')
+  send({ t: 'build', id: c.id })
+}
+/** Whether you have something with you that this shelter needs now. */
+export const canBuild = (c: Camp) => !!c.shelter && !isBuilt(c.shelter) && Object.keys(canAdd(c.shelter, (m) => get().stock[m])).length > 0
+export const gotCut = (i: number, up: boolean) => set({ cut: up ? get().cut.filter((k) => k !== i) : [...get().cut, i] })
+const useMaterial = (_: Material) => {
+  const site = get().camps.filter((c) => c.shelter && !isBuilt(c.shelter) && toCamp(c) < CAMP.reach + 1).sort((a, b) => toCamp(a) - toCamp(b))[0]
+  if (site && canBuild(site)) return addTo(site)
+  set({ modal: site ? { k: 'tent', id: site.id } : { k: 'shelter' }, phone: null, bag: false })
 }
 export function campGone(id: number) {
   const { modal, camps } = get()
@@ -64,6 +100,7 @@ export function useCampItem(item: CampItem) {
   const now = performance.now()
   if (now - last < 700) return
   last = now
+  if (isMaterial(item)) return useMaterial(item)
   const size = sleepersOf(item)
   if (item === 'lantern' && me.pos.z < TLANG.z0) return toast('Carry it around as you like. You can stand it on the ground up on Sakawrhmuituai Tlang or down at the Riverside.')
   if (me.pos.z < TLANG.z0) return toast(size ? 'Camping is up on Sakawrhmuituai Tlang and down at the Riverside. The gate is in the park, by the zip line.' : 'That is for camping, up on Sakawrhmuituai Tlang or down at the Riverside.')
@@ -232,9 +269,8 @@ export function nearSeat(): Near[] {
   const pick = <T,>(all: T[], at: (t: T) => { x: number; z: number }) => all.filter((t) => far(at(t)) < SAT_REACH).sort((a, b) => off(at(a)) - off(at(b)))[0] as T | undefined
   const own = (kind: GearKind) => pick(gear.filter((g) => g.kind === kind && isMine(g)), (g) => g)
   const out: Near[] = []
-  const tent = camps.find((c) => isMine(c) && toCamp(c) < SAT_REACH)
-  if (tent) out.push({ key: `tent${tent.id}`, item: TENTS[tent.size].item, label: 'Tent', run: () => set({ modal: { k: 'tent', id: tent.id } }) })
-  const fire = pick(camps.filter((c) => c.ends || isMine(c) || get().stock.fireStarter), fireOf)
+  for (const tent of camps.filter((c) => isMine(c) && toCamp(c) < SAT_REACH)) out.push({ key: `tent${tent.id}`, item: tent.shelter ? 'bamboo' : TENTS[tent.size].item, label: tent.shelter ? 'Shelter' : 'Tent', run: () => set({ modal: { k: 'tent', id: tent.id } }) })
+  const fire = pick(camps.filter((c) => livable(c) && (c.ends || isMine(c) || get().stock.fireStarter)), fireOf)
   if (fire) out.push({ key: `fire${fire.id}`, item: 'fireStarter', label: isMine(fire) ? 'Bonfire' : `${fire.name}'s bonfire`, run: () => set({ modal: { k: 'bonfire', id: fire.id } }) })
   // Both sizes may stand side by side, so all of these
   for (const g of gear.filter(isPotGear).filter((g) => far(g) < SAT_REACH).sort((a, b) => far(a) - far(b)).slice(0, 3)) out.push({ key: `pot${g.id}`, item: g.kind, label: isMine(g) ? `Zupui ${POTS[g.kind].litres} L` : `${g.name}'s Zupui`, run: () => openPot(g.id) })
@@ -299,7 +335,7 @@ export function gotIn(id: number, ok: boolean) {
     return toast(`${c.name} lets you in. You can lie down there whenever you like.`)
   }
   if (inside(c)) leaveSeat(true)
-  toast(`${c.name} would rather not have company in the tent right now.`)
+  toast(`${c.name} would rather not have company in the ${c.shelter ? 'shelter' : 'tent'} right now.`)
 }
 
 /** The mats in a tent where nobody lies. In a bigger tent the first one is kept for whose tent it is. */
@@ -315,6 +351,8 @@ function sleeperIn(c: Camp, bed: number): string | undefined {
 /** Lying in a tent: whether you are asleep, and whether you look at it from inside. */
 export const rest = { asleep: false, within: false }
 export const inBed = () => seat.on?.kind === 'bed'
+/** What you are lying in. */
+export const bedKind = () => (get().camps.find(inside)?.shelter ? 'shelter' : 'tent')
 export function dozeOff(on: boolean) {
   if (!inBed()) return
   rest.asleep = on
@@ -336,11 +374,12 @@ export function dozing(c: Camp) {
 }
 /** Lies down in a tent until you jump, or the tent is packed up. */
 export function sleepIn(c: Camp, mat?: number) {
+  if (!livable(c)) return toast('The shelter is not finished yet.')
   if (!mayEnter(c)) return askIn(c)
   if (held()) return toast('Let go of each other first, then lie down side by side.')
   const free = freeBeds(c)
   let bed = mat !== undefined && free.includes(mat) ? mat : free[0]
-  if (bed === undefined) return toast('Every place in this tent is taken.')
+  if (bed === undefined) return toast(`Every place in this ${c.shelter ? 'shelter' : 'tent'} is taken.`)
   let clash = 0
   set({ modal: null, hold: null })
   rest.asleep = rest.within = false
@@ -374,7 +413,7 @@ export function wakeIn({ id, bed }: { id: number; bed: number }) {
   const by = inTent(c, 0.95, TENTS[c.size].l + 0.55)
   me.pos.set(by.x, hill(by.x, by.z), by.z)
   sleepIn(c, bed)
-  if (seat.on) toast(`You are still in ${isMine(c) ? 'your' : `${c.name}'s`} tent, right where you fell asleep.`)
+  if (seat.on) toast(`You are still in ${isMine(c) ? 'your' : `${c.name}'s`} ${c.shelter ? 'shelter' : 'tent'}, right where you fell asleep.`)
 }
 
 /** Keeps you from walking through tents and fires. */
@@ -404,7 +443,7 @@ export function roundCamps(p: { x: number; z: number }) {
 export const CAMP_LOW = 2 * 60_000
 let at = 0
 /** What has been said already: by camp, for its fire and its chicken as they were then. */
-const told = { low: '', out: '', done: '', burnt: '', check: '', tea: '' }
+const told = { low: '', out: '', done: '', burnt: '', check: '', tea: '', old: '' }
 /** Now and then: tells you when your fire burns low, and when your chicken is done. */
 export function stepCamps() {
   const real = performance.now()
@@ -416,7 +455,9 @@ export function stepCamps() {
   const say = (what: keyof typeof told, key: string, text: string) => { if (told[what] !== key) { told[what] = key; blip('ping'); toast(text) } }
   for (const c of get().camps) {
     const fire = `${c.id}:${c.ends}`
-    if (isMine(c) && now - c.seen > CAMP.checkMs - 3 * 3600_000) say('check', `${c.id}:${c.seen}`, 'Check on your tent soon. Nobody was there for almost a day, and after a day it is packed up.')
+    const hours = CAMP.checkMs / 3600_000
+    if (isMine(c) && !(c.shelter && isBuilt(c.shelter)) && now - c.seen > CAMP.checkMs - 3 * 3600_000) say('check', `${c.id}:${c.seen}`, `Check on your ${c.shelter ? 'unfinished shelter' : 'tent'} soon. After ${hours} hours without you it is packed up.`)
+    if (isMine(c) && c.shelter?.until && c.shelter.until - now < 24 * 3600_000) say('old', `${c.id}`, 'Your shelter is on its last day. Soon it will fall apart.')
     if (isMine(c) && c.ends) {
       const left = c.ends - now
       if (left > 0 && left < CAMP_LOW) say('low', fire, 'Your bonfire is burning low. Add some wood.')

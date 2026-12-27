@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, POTS, type Pot, type PotItem, isPotGear, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, POTS, type Pot, type PotItem, isPotGear, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted, GROWS, isBuilt, livable, materialCarry } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { farSight, reach } from '../lib/farSight.ts'
-import { askIn, mayDrink, openPot, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
+import { addTo, askIn, canBuild, mayDrink, openPot, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { openBucket } from '../lib/river.ts'
@@ -14,6 +14,7 @@ import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Label } from './Players.tsx'
 import { fishMat, fishShape } from './River.tsx'
+import { Growing, shelterShape, shelterTop, stepName } from './Shelter.tsx'
 import { Zzz } from './Zzz.tsx'
 import { Kit } from './kit.ts'
 import { bakedMat, glowDot } from './prims.tsx'
@@ -26,6 +27,8 @@ import { bakedMat, glowDot } from './prims.tsx'
 type V3 = [number, number, number]
 const { smoothstep } = THREE.MathUtils
 
+const wordFor = (c: Camp) => (c.shelter ? 'shelter' : 'tent')
+const CUT = { bamboo: 'Cut bamboo', leaves: 'Cut broad leaves', vine: 'Pull down a vine' } as const
 /** The pots of Zupui around, also for whoever sits in a chair. */
 function potOffers(offer: Offer, x: number, z: number) {
   // On a phone they are in the bar with all that is near your seat, see NearBar
@@ -47,7 +50,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
     // Lying down you still look after your own tent, or as a guest after the fire in front of it
     const c = s.camps.find(inside)
     if (!c) return
-    if (isMine(c)) offer(x, z, 1, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + TENTS[c.size].h + 0.55)
+    if (isMine(c)) offer(x, z, 1, `tent${c.id}`, `Your ${wordFor(c)}`, () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + TENTS[c.size].h + 0.55)
     else if (c.ends) offer(x, z, 1, `fire${c.id}`, `${c.name}'s bonfire${burning(c, serverNow()) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(fireOf(c).x, fireOf(c).z) + 2)
     return
   }
@@ -55,11 +58,11 @@ export function campOffers(offer: Offer, x: number, z: number) {
   if (seat.on) {
     // One cannot step closer from a chair, so the tent and the fires are on offer from further away, for the E key.
     // On a phone these labels would lie under the bar with all of it, see NearBar
-    if (sitting() && !matchMedia('(pointer: coarse)').matches) for (const c of s.camps) {
+    if (sitting() && !matchMedia('(pointer: coarse)').matches) for (const c of s.camps.filter(livable)) {
       const f = fireOf(c)
       if (c.ends) offer(f.x, f.z, SAT_REACH, `fire${c.id}`, `${isMine(c) ? 'Your' : `${c.name}'s`} bonfire${burning(c, serverNow()) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(f.x, f.z) + 2)
       else if (isMine(c)) offer(f.x, f.z, SAT_REACH, `fire${c.id}`, 'Light a bonfire here', () => light(c), hill(f.x, f.z) + 1.4)
-      if (isMine(c)) offer(c.x, c.z, SAT_REACH, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + TENTS[c.size].h + 0.55)
+      if (isMine(c)) offer(c.x, c.z, SAT_REACH, `tent${c.id}`, `Your ${wordFor(c)}`, () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + TENTS[c.size].h + 0.55)
     }
     return
   }
@@ -71,9 +74,15 @@ export function campOffers(offer: Offer, x: number, z: number) {
     const { w, h, l } = TENTS[c.size]
     // From the nearest point along the tent, so that whoever lies in it does not go first
     const t = inTent(c, 0, Math.max(-l, Math.min(l, (x - c.x) * Math.sin(c.ry) + (z - c.z) * Math.cos(c.ry))))
-    if (mine) offer(t.x, t.z, w + 1.2, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
-    else if (!mayEnter(c)) offer(t.x, t.z, w + 1.2, `tent${c.id}`, c.shut ? `${c.name}'s tent is closed` : `Ask ${c.name} to let you in`, () => askIn(c), hill(c.x, c.z) + h + 0.55)
-    else if (freeBeds(c).length) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `Lie down in ${c.name}'s tent`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
+    if (c.shelter && !isBuilt(c.shelter)) {
+      const y = hill(c.x, c.z) + shelterTop(c.shelter) + 0.55
+      if (canBuild(c)) offer(t.x, t.z, w + 1.4, `build${c.id}`, `Build: ${stepName(c.shelter).toLowerCase()}`, () => addTo(c), y)
+      else offer(t.x, t.z, w + 1.4, `site${c.id}`, `See what ${mine ? 'your' : `${c.name}'s`} shelter needs`, () => set({ modal: { k: 'tent', id: c.id } }), y)
+      continue
+    }
+    if (mine) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `Your ${wordFor(c)}`, () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
+    else if (!mayEnter(c)) offer(t.x, t.z, w + 1.2, `tent${c.id}`, c.shut ? `${c.name}'s ${wordFor(c)} is closed` : `Ask ${c.name} to let you in`, () => askIn(c), hill(c.x, c.z) + h + 0.55)
+    else if (freeBeds(c).length) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `Lie down in ${c.name}'s ${wordFor(c)}`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
     if (mine && s.stock.sticks && c.wood < CAMP.stack) {
       const p = pileOf(c)
       offer(p.x, p.z, 1.5, `pile${c.id}`, 'Stack your firewood here', () => send({ t: 'camp', id: c.id, do: 'stack' }), hill(p.x, p.z) + 1.1)
@@ -91,6 +100,10 @@ export function campOffers(offer: Offer, x: number, z: number) {
     else if (mine && (x - g.x) * Math.sin(g.ry) + (z - g.z) * Math.cos(g.ry) < -0.15) offer(g.x, g.z, 1.5, `gear${g.id}move`, 'Move or fold up your chair', () => startMove(g.kind, g.id), y + 1.35)
     else if (!sitterOn(g)) offer(g.x, g.z, 1.5, `gear${g.id}`, mine ? 'Sit on your camping chair' : `Sit on ${g.name}'s camping chair`, () => sitChair(g), y + 1.35)
   }
+  GROWS.forEach((g, i) => {
+    if (Math.abs(g.z - z) > 3 || s.cut.includes(i) || s.stock[g.kind] >= materialCarry(s.owned, g.kind)) return
+    offer(g.x, g.z, g.kind === 'vine' ? 1.6 : 2.7, `grow${i}`, CUT[g.kind], () => send({ t: 'cut', i }), Math.max(hill(g.x, g.z), hill(x, z)) + 1.3)
+  })
   if (s.stock.sticks < carryOf(s.owned)) STICKS.forEach((t, i) => {
     if (Math.abs(t.z - z) < 2 && !s.bare.includes(i)) offer(t.x, t.z, 1.7, `twig${i}`, t.n > 1 ? 'Pick up branches' : 'Pick up twigs', () => send({ t: 'twig', i }), hill(t.x, t.z) + 0.9)
   })
@@ -466,9 +479,11 @@ function OneCamp({ c }: { c: Camp }) {
     show(root.current, d < reach(FAR))
     show(name.current, d < 16)
   })
+  const high = c.shelter ? shelterTop(c.shelter) : TENTS[c.size].h
   useFrame(() => {
     if (!root.current.visible) return
     const now = serverNow()
+    if (c.shelter) canvas.current.geometry = shelterShape(c.shelter, now)
     const k = sizeOf(c, now)
     if (fire.current) { fire.current.visible = k > 0; fire.current.scale.set(0.6 + 0.4 * k, 0.45 + 0.65 * k, 0.6 + 0.4 * k) }
     if (stones.current) stones.current.geometry = hearth(k > 0)
@@ -483,12 +498,12 @@ function OneCamp({ c }: { c: Camp }) {
   return (
     <group ref={root}>
       <group {...tent}>
-        <mesh ref={canvas} geometry={tentShape(c.id % TINTS.length, c.size, c.shut)} material={bakedMat} castShadow receiveShadow />
+        <mesh ref={canvas} geometry={c.shelter ? shelterShape(c.shelter, serverNow()) : tentShape(c.id % TINTS.length, c.size, c.shut)} material={bakedMat} castShadow receiveShadow />
         {c.deco.length > 0 && <mesh geometry={decoShape(c.size, c.deco)} material={bakedMat} castShadow />}
         {c.bags > 0 && <Bags c={c} />}
       </group>
       <group position={[c.x, hill(c.x, c.z) + TENTS[c.size].h + 0.25, c.z]}><Zzz on={() => dozing(c)} size={1.5} /></group>
-      <group ref={name} position={[c.x, hill(c.x, c.z) + TENTS[c.size].h - 0.4, c.z]}><Label text={isMine(c) ? 'Your tent' : `${c.name}'s tent`} y={0.95} /></group>
+      <group ref={name} position={[c.x, hill(c.x, c.z) + high - 0.4, c.z]}><Label text={`${isMine(c) ? 'Your' : `${c.name}'s`} ${wordFor(c)}`} y={0.95} /></group>
       {c.wood > 0 && <mesh {...pileAt} geometry={pileShape(c.wood)} material={bakedMat} castShadow />}
       {c.ends > 0 && <group {...hearthAt}>
         <mesh ref={stones} geometry={hearth(false)} material={bakedMat} castShadow />
@@ -718,5 +733,5 @@ export function Camps() {
     poolMat.opacity = 0.26 * sky.dark
     lampPool.opacity = 0.2 * sky.dark
   })
-  return <><Twigs /><Stood /><Ghost />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
+  return <><Twigs /><Growing /><Stood /><Ghost />{camps.map((c) => <OneCamp key={c.id} c={c} />)}</>
 }

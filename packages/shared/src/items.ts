@@ -74,6 +74,10 @@ export const ITEMS = {
   divingGear: { name: 'Diving gear', use: 'Dive', hint: 'Mask, fins and a gas tank: up to three minutes under water, and you swim faster.' },
   gasTank: { name: 'Gas tank', use: 'Dive', hint: 'Three minutes of air for your diving gear. Once it is used up you need a new one.' },
   sticks: { name: 'Firewood', use: 'Add', hint: 'Twigs and branches from the hill. They keep a bonfire burning.' },
+  // For a shelter built by hand, see shelter.ts (Rin, 2026-12-27)
+  bamboo: { name: 'Bamboo', use: 'Build', hint: 'Cut on the hill and by the river. For the frame of a shelter.' },
+  leaves: { name: 'Broad leaves', use: 'Build', hint: 'Cut on the hill and by the river. For the roof of a shelter.' },
+  vine: { name: 'Vines', use: 'Build', hint: 'From the trees where people camp. They tie a shelter together.' },
   // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
   chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
   thingpui: { name: 'Thingpui', use: 'Sip', hint: 'A hot cup of Mizo tea.' },
@@ -305,6 +309,9 @@ export const STOCK = {
   gasTank: { price: 60, fuse: 0, burn: 0, odds: 0 },
   // Only picked up, never sold
   sticks: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  bamboo: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  leaves: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  vine: { price: 0, fuse: 0, burn: 0, odds: 0 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
   thingpui: { price: 5, fuse: 0, burn: 0, odds: 0 },
   aluPapawr: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -358,7 +365,10 @@ export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
 export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'zupui5', 'zupui10', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
-export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
+/** What one picks up or cuts while camping. Never sold, and it takes no room in the bag. */
+export const FOUND = ['sticks', 'bamboo', 'leaves', 'vine'] as const satisfies readonly StockItem[]
+export const isFound = (x: unknown): x is (typeof FOUND)[number] => (FOUND as readonly unknown[]).includes(x)
+export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | (typeof FOUND)[number] => isFound(x) || (CAMP_ITEMS as readonly unknown[]).includes(x)
 /** For the riverside: rods, the bucket, the life jacket, what one dives with, and kayaks. Only gas tanks are used up. */
 export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'scoopNet', 'bucket', 'lifeJacket', 'snorkel', 'divingGear', 'gasTank', 'kayak', 'kayak2'] as const satisfies readonly StockItem[]
 export const isRiverItem = (x: unknown): x is (typeof RIVER_ITEMS)[number] => (RIVER_ITEMS as readonly unknown[]).includes(x)

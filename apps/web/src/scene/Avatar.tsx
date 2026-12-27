@@ -1070,6 +1070,9 @@ function Thing({ item }: { item: ItemId }) {
       {[-0.085, 0.085].map((x) => <group key={x}><Cyl s={[0.014, 0.2, 0.014]} at={[x, 0.13, 0]} c="#2f3a46" /><Cyl s={[0.012, 0.16, 0.012]} at={[x * 0.55, 0.32, 0]} rotation-z={x * 6.5} c="#9aa6b2" /></group>)}
     </group>
     case 'sticks': return <>{[[0, 0, 0.1], [0.05, 0.04, -0.12], [-0.05, 0.03, 0.04], [0.01, 0.08, -0.05]].map(([x, y, r], k) => <Cyl key={k} s={[0.05, 0.62, 0.05]} at={[x, y, 0]} rotation={[Math.PI / 2, 0, r]} c={k % 2 ? '#7a5636' : '#5f412a'} />)}<Cyl s={[0.17, 0.04, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#d9b77a" /></>
+    case 'bamboo': return <>{[[0, 0], [0.07, 0.03], [-0.06, 0.04], [0.01, 0.09]].map(([x, y], k) => <Cyl key={k} s={[0.06, 1.1, 0.06]} at={[x, y, 0.05]} rotation={[Math.PI / 2, 0, (k - 1.5) * 0.03]} c={k % 2 ? '#7f9f45' : '#a9a552'} />)}<Cyl s={[0.2, 0.05, 0.2]} at={[0, 0.04, 0.05]} rotation-x={Math.PI / 2} c="#4f7a30" /></>
+    case 'leaves': return <>{[-0.5, -0.2, 0.1, 0.4].map((r, k) => <Ball key={k} s={[0.2, 0.03, 0.62]} at={[r * 0.12, 0.03 + k * 0.03, 0.14]} rotation-y={r} c={k % 2 ? '#3f8a35' : '#5fa53f'} />)}</>
+    case 'vine': return <>{[0, 1, 2].map((k) => <mesh key={k} position={[0, 0.02 + k * 0.035, 0]} rotation-x={Math.PI / 2} scale={1 - k * 0.12}><torusGeometry args={[0.14, 0.022, 5, 14]} /><meshLambertMaterial color={k % 2 ? '#6a8f3c' : '#4f7a30'} /></mesh>)}</>
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
     case 'kite': return <><Cyl s={[0.05, 0.22, 0.05]} at={[0, 0, 0]} rotation-z={Math.PI / 2} c="#8a5f3c" /><Cyl s={[0.12, 0.1, 0.12]} at={[0, 0, 0]} rotation-z={Math.PI / 2} c="#f4f2ec" />{[-0.055, 0.055].map((x) => <Cyl key={x} s={[0.15, 0.015, 0.15]} at={[x, 0, 0]} rotation-z={Math.PI / 2} c="#c83313" />)}</>
     case 'projector': return <group scale={0.7} position={[0, -0.12, 0.06]}><ProjectorBody /></group>

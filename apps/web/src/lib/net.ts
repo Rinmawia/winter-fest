@@ -1,6 +1,6 @@
 import { crewNews } from './crew.ts'
 import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
-import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
+import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCounted, isMaterial, materialCarry } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { kiteOff } from './kite.ts'
 import { gotFetch } from './clover.ts'
@@ -8,7 +8,7 @@ import { gotDrone } from './flyers.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { gotDive } from './dive.ts'
 import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome } from './river.ts'
-import { campGone, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
+import { campGone, gotCut, myShelter, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
@@ -192,7 +192,7 @@ function handle(m: ServerMsg) {
         floor: m.floor, conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, shows: m.shows ?? [], stage: m.stage, otbPaused: m.otbPaused ?? false, noVehicles: m.noVehicles ?? false, skyPick: m.skyPick ?? null, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
-        camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, wilts: m.wilts ?? {}, fwSpots: m.fireworkSpots ?? [], kiteNo: m.kiteNo ?? 0, fetch: null,
+        camps: m.camps ?? [], bare: m.bare ?? [], cut: m.cut ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, wilts: m.wilts ?? {}, fwSpots: m.fireworkSpots ?? [], kiteNo: m.kiteNo ?? 0, fetch: null,
       })
       riverWelcome(m)
       gotFetch(m.fetch ?? null, true)
@@ -302,6 +302,7 @@ function handle(m: ServerMsg) {
       return launch(m)
     case 'stock':
       if (m.item === 'sticks' && m.n > s.stock.sticks) { blip('tap'); toast(`Firewood: ${m.n} of ${carryOf(s.owned)}`, true) }
+      if (isMaterial(m.item) && m.n > s.stock[m.item]) { blip('rustle'); toast(`${ITEMS[m.item].name}: ${m.n} of ${materialCarry(s.owned, m.item)}${myShelter() ? '' : '. Use it from your bag to build a shelter.'}`, true) }
       set({ stock: { ...s.stock, [m.item]: m.n }, ...(m.wilts && { wilts: { ...s.wilts, [m.item]: m.wilts } }) })
       haveStock(m.item, m.n)
       // Freshly poured tea or Zupui goes right into the hand
@@ -632,6 +633,7 @@ function handle(m: ServerMsg) {
     case 'gearGone': return gearGone(m.ids)
     case 'campGone': return campGone(m.id)
     case 'twig': return gotTwig(m.i, m.up)
+    case 'cut': return gotCut(m.i, m.up)
     case 'pile':
       set({ pile: { things: m.things, at: m.at, next: m.next } })
       return

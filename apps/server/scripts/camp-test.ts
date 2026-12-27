@@ -170,7 +170,7 @@ pal.log = []
 pal.move(lie())
 await wait(1500)
 assert.ok(!pal.log.some((m) => m.t === 'tentIn'))
-me.send({ t: 'tentOut', tag: pal.tag })
+me.send({ t: 'tentOut', id: c.id, tag: pal.tag })
 await pal.wait('tentIn', (m) => !m.ok)
 pal.move(door())
 ok('others come into a tent only when its owner says yes, and nobody asks at a closed one')

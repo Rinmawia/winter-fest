@@ -23,7 +23,7 @@ import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
 import { Bag, useCarried } from './Bag.tsx'
-import { dozeOff, inBed, lookWithin, placeMove, rest, sitting, turnMove } from '../lib/camp.ts'
+import { bedKind, dozeOff, inBed, lookWithin, placeMove, rest, sitting, turnMove } from '../lib/camp.ts'
 import { NearBar } from './Camp.tsx'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { DivePill, RiverPill } from './River.tsx'
@@ -338,7 +338,7 @@ function InTent() {
   const does = (f: () => void) => () => { f(); tick((n) => n + 1) }
   return (
     <div className="ride-seat in-tent">
-      <span>{rest.asleep ? 'Sleeping' : 'In the tent'}</span>
+      <span>{rest.asleep ? 'Sleeping' : `In the ${bedKind()}`}</span>
       <button className="btn primary" onClick={does(() => dozeOff(!rest.asleep))}>{rest.asleep ? 'Wake up' : 'Sleep'}</button>
       <button className="btn" onClick={does(() => lookWithin(!rest.within))}>{rest.within ? 'Look outside' : 'Look inside'}</button>
     </div>

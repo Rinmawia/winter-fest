@@ -153,7 +153,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 38
+export const PROTOCOL = 39
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -210,7 +210,7 @@ export type ClientMsg =
   /** Ask to come into somebody's tent, the owner's answer to that, and the owner taking a yes back. */
   | { t: 'tentAsk'; id: number }
   | { t: 'tentLet'; from: string; ok: boolean }
-  | { t: 'tentOut'; tag: string }
+  | { t: 'tentOut'; id: number; tag: string }
   /** Set a camping chair or a lantern down on the hill, and take it back. */
   | { t: 'gear'; kind: GearKind; x: number; z: number; ry: number }
   | { t: 'gearUp'; id: number }
@@ -226,6 +226,10 @@ export type ClientMsg =
   | { t: 'feed'; id: number; n: number }
   /** Pick up the twigs at this place in STICKS. */
   | { t: 'twig'; i: number }
+  /** A shelter of your own, see shelter.ts: cut what grows at this place in GROWS, mark out where it goes, and add what you carry to anybody's. */
+  | { t: 'cut'; i: number }
+  | { t: 'shelter'; x: number; z: number; ry: number }
+  | { t: 'build'; id: number }
   | { t: 'topup'; pack: PackId }
   | { t: 'look'; name: string; look: AvatarLook }
   /** A short status line shown under the name tag. */
@@ -373,7 +377,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; bucket?: Caught[]; fishPaid?: FishPaid; /** Who is under water, and the seconds left in the gas tank you opened. */ dives?: Record<string, Dive>; tank?: number; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; /** When each of your flowers wilts, soonest first. */ wilts?: Wilts; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; bucket?: Caught[]; fishPaid?: FishPaid; /** Who is under water, and the seconds left in the gas tank you opened. */ dives?: Record<string, Dive>; tank?: number; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; /** When each of your flowers wilts, soonest first. */ wilts?: Wilts; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; /** Places in GROWS that were cut. */ cut?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -502,6 +506,8 @@ export type ServerMsg =
   | { t: 'gearGone'; ids: number[] }
   /** Twigs were picked up, or lie there again. */
   | { t: 'twig'; i: number; up: boolean }
+  /** The same for a place in GROWS. */
+  | { t: 'cut'; i: number; up: boolean }
   | { t: 'floorOver'; got: number; again: number; text: string }
   | { t: 'floorGift'; to: string; from: string; name: string; coins: number; got: number }
   /** The music requests: what plays now and what waits. */

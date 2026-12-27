@@ -27,6 +27,7 @@ import { RuaiCounter } from './Ruai.tsx'
 import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { PotMenu, BonfireMenu, TentMenu } from './Camp.tsx'
+import { ShelterPlan } from './Shelter.tsx'
 import { Bucket } from './River.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { PileGame } from './Pile.tsx'
@@ -68,7 +69,8 @@ export function Modals() {
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'jobs': return <Sheet title="Hnaruak"><Hnaruak /></Sheet>
-    case 'tent': return <Sheet title="Your camp"><TentMenu id={modal.id} /></Sheet>
+    case 'tent': return <Sheet title={modal.k === 'tent' && useStore.getState().camps.find((c) => c.id === modal.id)?.shelter ? 'Shelter' : 'Your camp'}><TentMenu id={modal.id} /></Sheet>
+    case 'shelter': return <Sheet title="Your shelter"><ShelterPlan /></Sheet>
     case 'bucket': return <Sheet title="Fish bucket"><Bucket id={modal.id} /></Sheet>
     case 'pot': return <Sheet title="Zupui"><PotMenu id={modal.id} /></Sheet>
     case 'bonfire': return <Sheet title="Bonfire"><BonfireMenu id={modal.id} /></Sheet>

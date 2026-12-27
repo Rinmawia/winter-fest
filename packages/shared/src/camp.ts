@@ -7,6 +7,7 @@ import { type Caught, FISHING, type FishId } from './fishing.ts'
 import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
 import { hill } from './park.ts'
+import type { Shelter } from './shelter.ts'
 import { POT, type PotItem, isPot } from './zupui.ts'
 import { BOULDERS, BRIDGE, JETTY, JETTY_SIGN, RIVER, RIVER_SIGN, RIVER_TREES, WATER, inValley, toRiverPath } from './river.ts'
 import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toGlade, toTrail } from './tlang.ts'
@@ -28,10 +29,10 @@ export const CAMP = {
   /** Over the flames a chicken takes this long to be done, and this much longer to burn. */
   cookMs: 2 * MIN, burntMs: 2 * MIN,
   /**
-   * Whoever does not check on their camp for this long loses their place (Rin, 2026-12-26): the tent and all they set up
-   * go back into their bag. Coming this near counts as checking.
+   * Whoever does not check on their camp for this long loses their place (Rin, 2026-12-26; 12 hours instead of 24 since
+   * 2026-12-28): the tent and all they set up go back into their bag. Coming this near counts as checking.
    */
-  checkMs: 24 * 60 * MIN, checkR: 7,
+  checkMs: 12 * 60 * MIN, checkR: 7,
   /** When the hill, or the riverside, is full, the camp there nobody checked the longest makes room, but none that was checked within this time. */
   roomMs: 6 * 60 * MIN,
   /** Chairs, and lanterns, one can have standing around, also with a hiking bag, and all of them on the hill, or by the river. */
@@ -95,6 +96,8 @@ export interface Camp {
   bags: number
   /** When its owner last checked on it. */
   seen: number
+  /** Built by hand rather than a tent out of the bag, see shelter.ts. */
+  shelter?: Shelter
 }
 export const GEAR_KINDS = ['campChair', 'lantern', 'bucket', 'zupui5', 'zupui10'] as const
 export type GearKind = (typeof GEAR_KINDS)[number]
@@ -137,6 +140,8 @@ const TAKEN: { x: number; z: number; r: number }[] = [
   ...BOULDERS.map((b) => ({ x: b.x, z: b.z, r: b.r + 0.5 })), ...RIVER_TREES.map((p) => ({ ...p, r: 1.2 })), { ...RIVER_SIGN, r: 1.6 }, { ...JETTY_SIGN, r: 1.8 },
   { x: JETTY.x0, z: JETTY.z, r: 2.6 }, { x: BRIDGE.ax, z: BRIDGE.az, r: 2.6 }, { x: BRIDGE.bx, z: BRIDGE.bz, r: 2.6 },
 ]
+/** Clear of benches, trees, signs and all else that stands there. */
+export const clearOfThings = (x: number, z: number, r: number) => TAKEN.every((o) => Math.hypot(o.x - x, o.z - z) >= Math.max(r, o.r))
 /** Dry ground by the river, with the way down left free. */
 const onBank = (x: number, z: number, slack: number) => inValley(x, z, slack) && hill(x, z) > WATER + 0.22 && toRiverPath(x, z).out > 0.4
 /** The hill and the riverside have room for so many each: one that is full leaves the other open (Rin, 2026-12-27). */

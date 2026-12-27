@@ -1,4 +1,4 @@
-import { BAG, HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, RUAI_PLATE, WORK_ITEM, isStock, isWeapon } from '@winter-fest/shared'
+import { BAG, HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, RUAI_PLATE, WORK_ITEM, isFound, isStock, isWeapon } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { saveLocal } from './cookies.ts'
 import { type State, get, set, toast, useStore } from './store.ts'
@@ -10,7 +10,7 @@ import { type State, get, set, toast, useStore } from './store.ts'
  */
 type Has = Pick<State, 'items' | 'left' | 'owned'>
 /** Always with you and never in the way: weapons have their own slots, and these come and go by themselves. */
-const loose = (i: ItemId) => i === 'sticks' || i === WORK_ITEM || i === RUAI_PLATE
+const loose = (i: ItemId) => isFound(i) || i === WORK_ITEM || i === RUAI_PLATE
 export const bagSlots = (s: Pick<State, 'owned'>) => (s.owned.includes(HIKE_BAG) ? BAG.hiking : BAG.slots)
 export function carried(s: Has): ItemId[] {
   const wanted = s.items.filter((i) => canLeave(i) && !s.left.includes(i))
