@@ -1,11 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Anim, BOOTH_CAM, BOOTH_SPOT, TENTS, WATER, ZIP, hill, inTent, onRiverside, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
-import { farSight } from '../lib/farSight.ts'
 import { inBed, inside, rest } from '../lib/camp.ts'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
-import { FILM, drone } from '../lib/drone.ts'
+import { aimDrone } from './droneCam.ts'
+import { drone } from '../lib/drone.ts'
 import { isUnder } from '../lib/dive.ts'
 import { filming } from '../lib/filming.ts'
 import { seat } from '../lib/fun.ts'
@@ -14,7 +14,7 @@ import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
 import { kiteView, kites } from '../lib/kite.ts'
 import { wild } from '../lib/wild.ts'
-import { pickAt, stage, where } from '../lib/track.ts'
+import { pickAt, stage } from '../lib/track.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
@@ -104,7 +104,7 @@ export function CameraRig() {
     if (filming.on) return filming.camera?.(camera)
     // Keep a useful horizontal view on tall phones
     const tall = size.width < size.height
-    const base = drone.on ? (tall ? FILM.fovTall : FILM.fov) : tall ? 72 : 58
+    const base = tall ? 72 : 58
     const to = scoped() && !cam.photo ? 1 : 0
     scope.current += (to - scope.current) * (1 - Math.exp(-18 * dt))
     if (Math.abs(to - scope.current) < 0.004) scope.current = to
@@ -131,35 +131,19 @@ export function CameraRig() {
     lens.current = cam.photo ? lens.current + (cam.lens - lens.current) * (1 - Math.exp(-14 * dt)) : 1
     if (Math.abs(lens.current - cam.lens) < 0.002) lens.current = cam.lens
     if (!cam.photo || !cam.selfie) cam.focal = lens.current
-    const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : cam.kite ? (tall ? KITE_CAM.tall : KITE_CAM.wide) : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
+    if (drone.on) return aimDrone(camera, tall)
+    const fov = cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : cam.kite ? (tall ? KITE_CAM.tall : KITE_CAM.wide) : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     // From Sakawrhmuituai Tlang one sees down into the valleys
-    const far = farSight() ? 1200 : 400 + 800 * Math.ceil(wild(camera.position))
+    const far = 400 + 800 * Math.ceil(wild(camera.position))
     if (camera.fov !== fov || camera.near !== 0.1 || camera.far !== far) {
       camera.fov = fov
       camera.near = 0.1
       camera.far = far
       camera.updateProjectionMatrix()
     }
-    const yaw = drone.on ? drone.yaw : cam.yaw
-    const pitch = drone.on ? drone.pitch : cam.pitch
+    const { yaw, pitch } = cam
     const cp = Math.cos(pitch)
     dir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp)
-    if (drone.on) {
-      // The drone is the camera: it looks the way the drag points, from wherever it has flown
-      camera.position.copy(drone.eye)
-      camera.lookAt(at.copy(drone.eye).sub(dir))
-      camera.rotateZ(-drone.roll - drone.bank)
-      const m = drone.mark
-      m.on = !!drone.target && where(drone.target, at)
-      if (m.on) {
-        camera.updateMatrixWorld()
-        at.project(camera)
-        m.x = (at.x + 1) / 2
-        m.y = (1 - at.y) / 2
-        m.on = at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1
-      }
-      return
-    }
     // Khuavang is tiny, so its camera comes down with it
     const body = sizeOf(tallOf(get().players[me.id]?.look))
     const small = body < 0.6 ? body / 0.6 : 1

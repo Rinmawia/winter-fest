@@ -7,7 +7,7 @@ import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } fro
 import { diving, goUnder, swimming } from './dive.ts'
 import { craftOff } from './river.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
-import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setRealistic } from './drone.ts'
+import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setRealistic, minimizeDrone, openDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { portrait } from './portrait.ts'
 import { setLens } from './lens.ts'
@@ -94,6 +94,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
           set({ chatOverlay: true })
           return focusChat()
         }
+        if (e.code === 'KeyM') return minimizeDrone()
         if (e.code === 'KeyF') return void droneSnapshot()
         if (e.code === 'KeyR') return toggleRecording()
         if (e.code === 'KeyG') { e.preventDefault(); return set({ droneList: !get().droneList }) }
@@ -180,6 +181,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       else if (s.spells && isMagician(s) && /^Digit[1-6]$/.test(e.code)) chooseSpell(SPELL_IDS[Number(e.code[5]) - 1])
       else if (e.code === 'KeyR') { if (s.moving) turnMove(); else reload() }
       else if (e.code === 'KeyV') set({ editing: true, phone: null, bag: false })
+      else if (e.code === 'Digit0' && drone.mini) openDrone()
       else if (e.code === 'KeyH') set({ modal: { k: 'keys' } })
       // In arm mode (always, in a match) 1 and 2 are the primary and the melee weapon; otherwise they are the bag's first nine
       else if ((s.armed || inMatch(s)) && (e.code === 'Digit1' || e.code === 'Digit2')) armWith(e.code === 'Digit1' ? 'primary' : 'secondary')

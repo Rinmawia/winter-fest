@@ -1,7 +1,7 @@
 import { sizeOf, tallOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
-import { drone } from '../lib/drone.ts'
+import { drone, inAir } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { portrait } from '../lib/portrait.ts'
@@ -179,7 +179,11 @@ type Kit = ReturnType<typeof build>
 let kit: Kit | null = null
 
 const flying = () => drone.on && drone.soft
-export const portraitOn = () => flying() || (portrait.on && cam.photo && !cam.booth)
+const phoned = () => portrait.on && cam.photo && !cam.booth
+/** For the picture being drawn now: a minimized drone's and your own are asked about in turn, see droneCam.ts. */
+export const portraitOn = () => (drone.on ? drone.soft : phoned())
+/** Either of the two needs it, so it has to stay. */
+export const lensWanted = () => (inAir() && drone.soft) || phoned()
 const WHOLE = { x0: 0, y0: 0, x1: 1, y1: 1 }
 /** The part of the page that is worked on: the drone's picture is all of it. */
 export const lensFrame = () => (flying() ? WHOLE : portrait.frame)
@@ -212,23 +216,26 @@ export function closeLens() {
 
 /** Somebody, who is followed as they move, or a place. */
 type Focus = { who: Ent } | { at: THREE.Vector3 }
-const aim = {
+const newAim = () => ({
   on: null as Focus | null,
   /** In focus now: how far, and how much before and behind it stays sharp. */
   far: 2, slack: 0.4,
   /** Which question is the latest, and when it was asked. */
   n: 0, asked: 0, last: 0,
-}
+})
+/** The drone and your own camera each have their focus. */
+const aims = { drone: newAim(), own: newAim() }
+let aim = aims.own
 const v = new THREE.Vector3()
 const bodySize = (e: Ent) => sizeOf(tallOf(get().players[e.id]?.look))
 const face = (e: Ent, out: THREE.Vector3, up = 1.5) => out.set(e.pos.x, e.pos.y + up * bodySize(e), e.pos.z)
 const inFrame = (x: number, y: number, by = 0) => { const f = lensFrame(); return x > f.x0 - by && x < f.x1 + by && y > f.y0 - by && y < f.y1 + by }
 /** Whose body this point is on. */
-function whose(p: THREE.Vector3): Ent | null {
+function whose(p: THREE.Vector3, flown: boolean): Ent | null {
   let best: Ent | null = null
   let score = 0.8
   for (const e of [me, ...ents.values()]) {
-    if (e === me && !cam.selfie && !cam.kite && !drone.on) continue
+    if (e === me && !cam.selfie && !cam.kite && !flown) continue
     const s = bodySize(e)
     const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z) / s
     if (d < score && p.y > e.pos.y - 0.2 && p.y < e.pos.y + 2.4 * s) { best = e; score = d }
@@ -238,7 +245,10 @@ function whose(p: THREE.Vector3): Ent | null {
 
 /** Asks the graphics card what is at a point of the picture. The answer comes a few frames later, so nothing waits for it. */
 function ask(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamera, x: number, y: number, tap: boolean) {
-  const n = ++aim.n
+  // Which of the two asked, as the answer comes when neither is being drawn
+  const mine = aim
+  const flown = drone.on
+  const n = ++mine.n
   const pts = k.pickMat.uniforms.pts.value as THREE.Vector2[]
   // About a fingertip
   const f = lensFrame()
@@ -268,16 +278,16 @@ function ask(gl: THREE.WebGLRenderer, k: Kit, camera: THREE.PerspectiveCamera, x
   const back = camera.projectionMatrixInverse.clone().premultiply(camera.matrixWorld)
   const eye = camera.matrixWorldInverse.clone()
   void gl.readRenderTargetPixelsAsync(k.picks, 0, 0, POINTS, 1, new Uint8Array(POINTS * 4)).then((b) => {
-    if (n !== aim.n || !portraitOn() || (!drone.on && (tap ? portrait.auto : !portrait.auto))) return
+    if (n !== mine.n || (flown ? !inAir() || !drone.soft : !phoned()) || (!flown && (tap ? portrait.auto : !portrait.auto))) return
     const depth = (i: number) => (b[i * 4] + b[i * 4 + 1] / 255 + b[i * 4 + 2] / 65025) / 255
     const place = (px: number, py: number, d: number) => new THREE.Vector3(px * 2 - 1, py * 2 - 1, d * 2 - 1).applyMatrix4(back)
     const seen = people.find((p, i) => Math.abs(-place(p.x, p.y, depth(9 + i)).applyMatrix4(eye).z - p.d) < 0.9)
-    if (seen) return void (aim.on = { who: seen.e })
+    if (seen) return void (mine.on = { who: seen.e })
     let d = 1
     for (let i = 0; i < 9; i++) d = Math.min(d, depth(i))
     const at = place(x, y, Math.min(d, 0.99999))
-    const who = whose(at)
-    aim.on = who ? { who } : { at }
+    const who = whose(at, flown)
+    mine.on = who ? { who } : { at }
   }).catch(() => { /* the next one may work */ })
 }
 
@@ -348,6 +358,7 @@ const opening = () => Math.min(most(), OPEN * depth() * focal * Math.min(1, Math
 /** From the sharp picture and its distances to the canvas. */
 export function throughLens(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, color: THREE.Texture, depth: THREE.Texture, shot: boolean) {
   const k = kit!
+  aim = drone.on ? aims.drone : aims.own
   const s = k.see
   s.tWorld.value = color
   s.tDepth.value = depth

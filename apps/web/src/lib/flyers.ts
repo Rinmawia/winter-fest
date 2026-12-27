@@ -22,6 +22,8 @@ export interface Flyer {
   out: number
 }
 export const flyers = new Map<string, Flyer>()
+/** Your own minimized drone. It is left out of its own picture. Filled in by scene/Flyers.tsx. */
+export const ownDrone: { show: (on: boolean) => void } = { show: () => {} }
 
 export function gotDrone(id: string, p: DroneAt | null) {
   const now = performance.now()

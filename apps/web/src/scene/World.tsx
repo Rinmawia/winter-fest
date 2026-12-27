@@ -63,7 +63,7 @@ import { Arcade, Arena, Booths, Cafe, Christmas, Ground, NearLamp, Photobooth, P
 const NIGHT = '#081a1c'
 
 function TooSlow() {
-  useTooSlow(() => toast(get().drone && get().level !== 'ultra' ? 'Realistic graphics is a lot for this device. Switch it off in the drone\'s buttons for a smoother picture.' : 'Realistic graphics is a lot for this device. Pick Super or High in Settings for a smoother picture.'))
+  useTooSlow(() => toast((get().drone || get().droneMini) && get().level !== 'ultra' ? 'Realistic graphics is a lot for this device. Switch it off in the drone\'s buttons for a smoother picture.' : 'Realistic graphics is a lot for this device. Pick Super or High in Settings for a smoother picture.'))
   return null
 }
 

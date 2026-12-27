@@ -7,7 +7,7 @@ import { World } from './scene/World.tsx'
 import { cssLayer } from './scene/MainScreen.tsx'
 import { Editor } from './ui/Editor.tsx'
 import { Home } from './ui/Home.tsx'
-import { DroneHud } from './ui/DroneHud.tsx'
+import { DroneHud, DroneLink } from './ui/DroneHud.tsx'
 import { Festive } from './ui/Festive.tsx'
 import { RuaiNews } from './ui/Ruai.tsx'
 import { ThlengNews } from './ui/Thleng.tsx'
@@ -21,6 +21,7 @@ export function App() {
   const phase = useStore((s) => s.phase)
   const editing = useStore((s) => s.editing)
   const drone = useStore((s) => s.drone)
+  const flying = useStore((s) => s.drone || s.droneMini)
   const ui = useStore((s) => s.ui)
   const quality = useStore((s) => s.quality)
   // The world is built once the loading screen covers it
@@ -39,6 +40,7 @@ export function App() {
       {/* The world stays up while the avatar is being edited */}
       {entered && <World />}
       {phase === 'play' ? entered && !editing && (drone ? <DroneHud /> : <Hud />) : <Home />}
+      {phase === 'play' && flying && <DroneLink />}
       {editing && <Editor />}
       <Modals />
       {phase === 'play' && !editing && !drone && <Tour />}

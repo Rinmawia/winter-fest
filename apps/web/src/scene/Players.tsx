@@ -16,7 +16,7 @@ import { leaveSeat, seat } from '../lib/fun.ts'
 import { handGap, handSwap } from '../lib/bench.ts'
 import { heldInPod, outOfShot } from '../lib/pod.ts'
 import { lockedHint } from '../lib/pods.ts'
-import { drone, flyDrone } from '../lib/drone.ts'
+import { drone, flyDrone, carryDrone } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundCamps, stepCamps } from '../lib/camp.ts'
@@ -109,7 +109,7 @@ function stepMe(dt: number) {
     const boost = k.has('ShiftLeft') || k.has('ShiftRight') || input.sprint
     flyDrone(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, z)), Math.max(-1, Math.min(1, y)), dt, boost)
     x = z = 0
-  }
+  } else if (drone.mini) flyDrone(0, 0, 0, dt)
   // Either of the two moving is the end of a kiss or a hug, also while sitting, lying or on a ride
   if (Math.hypot(x, z) > 0.2 && inKiss()) endKiss()
   const led = s.links.find((l) => l.follower === me.id)
@@ -351,7 +351,11 @@ const behindYard = (e: Ent) => e.pos.z < RN.z1 && !inArena(e.pos.z)
 const byLaps = (e: Ent, k: number) => { e.pos.x += k * RN_LAP; e.pos.y -= k * RN_RISE }
 /** Over an end of Ramhlun North you come in at the other one, which looks just the same from there. */
 function comeRound() {
-  if (behindYard(me)) byLaps(me, me.pos.x < RN.x0 ? 1 : me.pos.x > RN.x1 ? -1 : 0)
+  const lap = !behindYard(me) ? 0 : me.pos.x < RN.x0 ? 1 : me.pos.x > RN.x1 ? -1 : 0
+  if (lap) {
+    byLaps(me, lap)
+    carryDrone(lap * RN_LAP, -lap * RN_RISE)
+  }
 }
 /** Somebody just past the end of the street is next to you, not a whole street away. */
 function nearMe(e: Ent) {
@@ -620,7 +624,7 @@ let labelsHidden = ''
 let labelsSolid = false
 /** Portrait mode softens by distance, and a label has none of its own: it would go soft with whatever is behind it. So there it counts as standing over its player's head. */
 function solidLabels() {
-  const on = portraitOn()
+  const on = portraitOn() || (drone.mini && drone.soft)
   if (!on && !labelsSolid) return
   labelsSolid = on
   const fix = (m: THREE.SpriteMaterial) => {

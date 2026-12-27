@@ -12,10 +12,14 @@ import { wild } from './wild.ts'
 /**
  * The drone, an app on everybody's phone: a camera that flies anywhere over the fest while the avatar stays
  * where it was, still dancing or riding. Others see and hear it fly, see lib/flyers.ts. Snapshots save a still of the view;
- * recording saves the canvas as a video.
+ * recording saves the canvas as a video. Minimized, it goes on by itself while you play, and what it sees is in a small window.
  */
 export const drone = {
-  on: false, pos: new THREE.Vector3(), fast: false,
+  /** You are flying it: the whole screen is its picture, and the keys and the stick are its controls. */
+  on: false,
+  /** It is in the air by itself, and you play as usual. Never together with `on`. */
+  mini: false,
+  pos: new THREE.Vector3(), fast: false,
   /** How fast it flies now, in metres a second, for the sound of its motors. */
   speed: 0,
   /** What the camera shows: where it is, which way it looks and how far it leans, all eased after the controls. */
@@ -37,6 +41,13 @@ export const drone = {
   /** Filled in by the camera: what is at this point of the window. */
   pick: null as ((x: number, y: number) => Target | null) | null,
 }
+/** Runs something as if the drone were on the whole screen, for making its picture while it is minimized. */
+export function asDrone(fn: () => void) {
+  const was = drone.on
+  drone.on = true
+  try { fn() } finally { drone.on = was }
+}
+export const inAir = () => drone.on || drone.mini
 export type TrackMode = 'aim' | 'follow' | 'orbit'
 /** Speeds in metres a second, and how far it may go: well past the fest, the park and the carnival, and up to a bird's-eye view.
  * `round`: how far from the crest of Sakawrhmuituai Tlang, on every side. `topHill`: how high it goes up there. */
@@ -109,6 +120,12 @@ export function setRealistic(on: boolean) {
 }
 /** `film` starts with a slow circle round your own avatar. */
 export function startDrone(film?: 'me') {
+  if (drone.mini) {
+    openDrone()
+    if (!film) return
+    drone.mode = 'orbit'
+    return track(player(me.id))
+  }
   const { war, myId } = get()
   // It would see round every corner
   if (war.phase === 'play' && teamOf(war, myId) >= 0) return toast('No drone during a Gel Blaster War match.')
@@ -137,10 +154,59 @@ export function stopDrone() {
   if (rec) stopRecording()
   if (usual) set({ quality: usual })
   usual = null
-  drone.on = false
+  // Minimized, the view and the chat are the player's own already
+  if (drone.on) Object.assign(cam, saved)
+  set({ drone: false, droneMini: false, droneTrack: null, droneList: false, ...(drone.on && { typing: false }) })
+  drone.on = drone.mini = false
   drone.target = null
+}
+/** Nothing held down goes on in the other view. */
+function letGoKeys() {
+  input.keys.clear()
+  input.droneY = input.droneRoll = 0
+  input.jump = input.jumpHeld = false
+}
+/** Gives the player their own view and controls back. The drone stays up, keeps recording, and films them unless it has something else to follow. */
+export function minimizeDrone() {
+  if (!drone.on) return
   Object.assign(cam, saved)
-  set({ drone: false, typing: false, droneTrack: null, droneList: false })
+  letGoKeys()
+  drone.on = false
+  drone.mini = true
+  set({ drone: false, droneMini: true, typing: false, droneList: false })
+  if (!drone.target) followMe()
+}
+/** The whole screen for the drone again, from right where it is. */
+export function openDrone() {
+  if (!drone.mini) return
+  saved = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }
+  letGoKeys()
+  Object.assign(cam, { yaw: drone.yaw, pitch: drone.pitch })
+  drone.mini = false
+  drone.on = true
+  set({ drone: true, droneMini: false, modal: null, phone: null, bag: false, emotes: false, roster: false, typing: false, droneList: false })
+}
+export function followMe() {
+  if (drone.mode === 'aim') drone.mode = 'follow'
+  track(player(me.id))
+}
+/** You came out at another end of Ramhlun North: the drone comes along, so its picture does not jump. */
+export function carryDrone(dx: number, dy: number) {
+  if (!drone.mini || !drone.target) return
+  drone.pos.x += dx
+  drone.pos.y += dy
+}
+/** How far you may get from a minimized drone that goes with you, by taxi for example, before it is simply set down beside you (metres). */
+const LEFT_BEHIND = 60
+function catchUp() {
+  const t = drone.target
+  if (!drone.mini || drone.mode === 'aim' || t?.kind !== 'player' || t.id !== me.id || drone.pos.distanceTo(goal) < LEFT_BEHIND) return
+  drone.pos.set(goal.x + Math.sin(cam.yaw) * 6, goal.y + 2.5, goal.z + Math.cos(cam.yaw) * 6)
+  vel.set(0, 0, 0)
+  drone.yaw = aimYaw()
+  drone.pitch = Math.atan2(2.5, 6)
+  yawV = pitchV = 0
+  track(t)
 }
 
 /** Lets the drone go of what it follows, wherever it is, and hands the view back to the controls without a jump. */
@@ -148,8 +214,7 @@ export function untrack() {
   if (!drone.target) return
   endDolly()
   drone.target = null
-  cam.yaw = drone.yaw
-  cam.pitch = drone.pitch
+  if (drone.on) Object.assign(cam, { yaw: drone.yaw, pitch: drone.pitch })
   aim.copy(vel)
   set({ droneTrack: null })
 }
@@ -340,7 +405,10 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
   if (drone.target && !where(drone.target, goal)) {
     toast(`Lost ${drone.target.name}.`)
     untrack()
+    // Nobody is at the controls, so it comes back to you
+    if (drone.mini) followMe()
   }
+  catchUp()
   const p = drone.pos
   if (drone.target && (drone.mode !== 'aim' || drone.dolly)) {
     const speed = quick ? DRONE.fast : DRONE.slow
@@ -411,7 +479,7 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
 
 /** Rolling by hand: gathers speed, and comes to rest at the angle it has. */
 function rollOver(dt: number, quick: boolean) {
-  const way = clamp(input.droneRoll + (input.keys.has('KeyV') ? 1 : 0) - (input.keys.has('KeyZ') ? 1 : 0), -1, 1)
+  const way = drone.mini ? 0 : clamp(input.droneRoll + (input.keys.has('KeyV') ? 1 : 0) - (input.keys.has('KeyZ') ? 1 : 0), -1, 1)
   if (way) leveling = false
   if (leveling) {
     const to = Math.round(drone.bank / (2 * Math.PI)) * 2 * Math.PI
@@ -441,7 +509,7 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
 export async function droneSnapshot() {
   const canvas = document.querySelector('canvas')
   if (!capture.take || !canvas) return toast('The view is not ready yet.')
-  const shot = capture.take(canvas.getBoundingClientRect())
+  const shot = capture.take(canvas.getBoundingClientRect(), drone.mini)
   const blob = await new Promise<Blob | null>((r) => shot.toBlob(r, 'image/jpeg', 0.93))
   if (!blob) return toast('That snapshot did not work. Try again.')
   await saveFile(new File([blob], `winter-fest-drone-${stamp()}.jpg`, { type: 'image/jpeg' }))
@@ -468,7 +536,7 @@ export async function startRecording() {
   rec = made
   set({ droneRec: true })
   // Landed meanwhile
-  if (!drone.on) stopRecording()
+  if (!inAir()) stopRecording()
 }
 export function stopRecording() {
   if (!rec) return

@@ -170,9 +170,11 @@ export const balls: Ball[] = []
 /** When one of my gel shots last hit somebody, for the crosshair. */
 export const marks = { hit: 0 }
 
-/** Filled in by the renderer; draws what is inside this part of the window at photo size. */
+/** Filled in by the renderer; draws what is inside this part of the window at photo size, or what a minimized drone sees. */
 export const capture: {
-  take: ((r: DOMRect) => HTMLCanvasElement) | null
+  take: ((r: DOMRect, byDrone?: boolean) => HTMLCanvasElement) | null
   /** Set while a video is filmed: called right after the view is drawn, while the canvas can still be read. */
   frame: (() => void) | null
-} = { take: null, frame: null }
+  /** The small window that shows what a minimized drone sees. */
+  mini: HTMLCanvasElement | null
+} = { take: null, frame: null, mini: null }
