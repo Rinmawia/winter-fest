@@ -1,5 +1,6 @@
 // First, as it reads what an email link brought before the address bar is tidied below
 import './login.ts'
+import type { Close } from '@winter-fest/shared'
 import type { Saving } from './save.ts'
 import {
   type Caught, type Craft, Anim, REEL_START, teamOf, type Camp, type Gear, type GearKind, type FloorTurn, type JobKind, type JobOffer, type MyJob, NO_CARD, type RiderCard, type ToRate,
@@ -173,7 +174,7 @@ export interface State {
   reveals: Reveal[]
   /** A photo or video on its way to the device, with the sheet that helps when a phone blocks it. */
   saving: Saving | null
-  asks: { from: string; kind: LinkKind | 'kiss' | 'booth' | 'tent'; until: number }[]
+  asks: { from: string; kind: LinkKind | Close | 'booth' | 'tent'; until: number }[]
   /** The photobooth pod, as the server keeps it. */
   pod: BoothPod | null
   /** Your Frost Invaders crew, as the server keeps it, and asks to join someone's. */

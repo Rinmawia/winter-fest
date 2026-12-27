@@ -65,7 +65,7 @@ export const IN_TENT: ReadonlySet<number> = new Set([Anim.sleep, Anim.doze])
 export const LYING: ReadonlySet<number> = new Set([...IN_TENT, Anim.lie, Anim.point])
 /** Sitting or lying: a kiss goes on top of these, and does not change them. */
 export const RESTING: ReadonlySet<number> = new Set([Anim.sit, Anim.seat, Anim.swing, ...LYING])
-/** The longest a kiss lasts. Either of the two can end it sooner. */
+/** The longest a kiss or a hug lasts. Either of the two can end it sooner. */
 export const KISS_MS = 30_000
 /** Emotes that keep going until you walk. */
 /** The selfie pose buttons, in order. */
@@ -111,7 +111,9 @@ export type LinkKind = 'carry' | 'hands' | 'dance' | 'ride'
 /** What one player can ask another for. */
 export const LINK_KINDS: readonly LinkKind[] = ['carry', 'hands', 'dance']
 /** The follower's position is derived from the leader's on every client. */
-export interface Link { kind: LinkKind; leader: string; follower: string }
+export interface Link { kind: LinkKind; leader: string; follower: string; /** Hand in hand: who of the two rests their head on the other. */ lean?: string }
+/** A kiss or a hug: both have to agree, and moving ends it. */
+export type Close = 'kiss' | 'hug'
 
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
@@ -142,7 +144,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 30
+export const PROTOCOL = 31
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -237,8 +239,8 @@ export type ClientMsg =
   | { t: 'carnival'; game: CarnivalGame }
   | { t: 'carnivalWin'; game: CarnivalGame }
   | { t: 'ask'; kind: LinkKind; to: string }
-  /** Ask the person whose hand you hold for a kiss in your selfie, and answer such a request. */
-  | { t: 'kiss'; to: string }
+  /** Ask the person whose hand you hold for a kiss or a hug, and answer such a request. */
+  | { t: 'kiss'; to: string; how: Close }
   /** You just boarded a ride: the person whose hand you hold boards beside you. See RideWith. */
   | ({ t: 'rideWith'; to: string } & RideWith)
   /** The photobooth pod: step in or out, start the shoot, pick the print and frame for everyone inside. */
@@ -248,8 +250,10 @@ export type ClientMsg =
   | { t: 'podInvite'; to: string }
   | { t: 'podJoin'; from: string }
   | { t: 'kissAnswer'; from: string; ok: boolean }
-  /** Enough kissing, for both. */
+  /** Enough kissing or hugging, for both. */
   | { t: 'kissEnd' }
+  /** Rest your head on the one whose hand you hold, or nobody rests on anybody any more. */
+  | { t: 'lean'; on: boolean }
   /** A stick thrown for Clover, see clover.ts, and enough of it for now. */
   /** Fishing at the river, see fishing.ts: throw the line out, pull it in, and let a fish out of the bucket go. */
   | { t: 'cast'; x: number; z: number }
@@ -384,7 +388,7 @@ export type ServerMsg =
   | { t: 'spun'; prize: number; coins?: number; item?: ItemId; pet?: PetId; piece?: string; next: number }
   | { t: 'prize'; game: CarnivalGame; item?: ItemId; pet?: PetId }
   | { t: 'ask'; from: string; kind: LinkKind }
-  | { t: 'kissAsk'; from: string }
+  | { t: 'kissAsk'; from: string; how: Close }
   /** The photobooth pod as it is now, to everyone. Null when it is empty. */
   | { t: 'pod'; pod: BoothPod | null }
   /** To its members: your Frost Invaders crew. Sent when someone comes or goes and for every wave. Null when you are out of it. */
@@ -393,10 +397,12 @@ export type ServerMsg =
   /** The crew's ships, and invaders whose health changed as [invader, left]. `all` is everyone's health, now and then. `now` is the server's clock. */
   | { t: 'inv'; now: number; w: number; ships: InvShip[]; hp?: [number, number][]; all?: number[] }
   | { t: 'podInvite'; from: string }
-  /** Sent to both: they kiss now. */
-  | { t: 'kiss'; with: string }
-  /** Sent to everyone: these two kiss now, whatever they sit, lie or ride on. */
-  | { t: 'kissing'; a: string; b: string; /** It is over, before its time. */ end?: true }
+  /** Sent to both: they kiss or hug now. */
+  | { t: 'kiss'; with: string; how: Close }
+  /** Sent to everyone: these two kiss or hug now, whatever they sit, lie or ride on. */
+  | { t: 'kissing'; a: string; b: string; how: Close; /** It is over, before its time. */ end?: true }
+  /** `lean` of these two rests their head on the other, or nobody does. */
+  | { t: 'lean'; leader: string; follower: string; lean?: string }
   /** The person whose hand you hold boarded a ride: board beside them. */
   | ({ t: 'rideWith'; from: string } & RideWith)
   | { t: 'link'; link: Link }

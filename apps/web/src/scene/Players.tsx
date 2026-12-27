@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber'
+import type { Close, Link } from '@winter-fest/shared'
 import { kiteUp } from '@winter-fest/shared'
 import { kites } from '../lib/kite.ts'
 import { IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
-import { aiming, areKissing, endKiss, fire, follow, hopOff, inKiss, inMatch, letGo, pointing } from '../lib/actions.ts'
+import { aiming, closeNow, endKiss, fire, follow, hopOff, inKiss, inMatch, letGo, pointing } from '../lib/actions.ts'
 import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { keepOut } from '../lib/jobs.ts'
@@ -108,6 +109,8 @@ function stepMe(dt: number) {
     flyDrone(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, z)), Math.max(-1, Math.min(1, y)), dt, boost)
     x = z = 0
   }
+  // Either of the two moving is the end of a kiss or a hug, also while sitting, lying or on a ride
+  if (Math.hypot(x, z) > 0.2 && inKiss()) endKiss()
   const led = s.links.find((l) => l.follower === me.id)
   // Someone took your hand on a bench: from now on you sit where they do
   if (led && (seat.on?.kind === 'bench' || seat.on?.kind === 'bed')) seat.on = null
@@ -161,10 +164,7 @@ function stepMe(dt: number) {
     // A selfie camera looks back at you, so the controls turn round with it
     if (cam.photo && cam.selfie) dir += Math.PI
     if (scoot) jumpHint()
-    else {
-      if (emote.code === Anim.kiss && now < emote.until) endKiss()
-      emote.until = 0
-    }
+    else emote.until = 0
     if (s.following) follow(null)
   } else if (s.following) {
     const t = ents.get(s.following)
@@ -376,8 +376,8 @@ function meetAt(g: THREE.Vector3, e: Ent, x: number, y: number, z: number) {
 const besides = (a: Ent, b: Ent) => (b.pos.x - a.pos.x) * Math.cos(a.ry) - (b.pos.z - a.pos.z) * Math.sin(a.ry)
 /** The way to `o` from the nose of `e`, to the left. */
 const bearing = (e: Ent, o: Ent) => angleTo(e.ry, Math.atan2(o.pos.x - e.pos.x, o.pos.z - e.pos.z))
-/** Kissing where they sit or lie: the hips stay, the upper bodies turn and lean. */
-function kissThere(a: Ent, b: Ent, k: number, kb: number) {
+/** Kissing or hugging where they sit or lie: the hips stay, the upper bodies turn and lean. */
+function closeThere(a: Ent, b: Ent, k: number, kb: number, how: Close) {
   const lying = LYING.has(a.anim)
   const left = besides(a, b)
   // Sitting, both hips are nearly level. Lying, the faces are side by side, so the hips are not
@@ -386,9 +386,10 @@ function kissThere(a: Ent, b: Ent, k: number, kb: number) {
   const side = Math.sign(left) * (Math.PI / 2)
   a.pose.kissTo = { turn: lying ? side : bearing(a, b), lean: la }
   b.pose.kissTo = { turn: lying ? -side : bearing(b, a), lean: lb }
+  if (how === 'hug') { a.pose.hug = Math.sign(left) || 1; b.pose.hug = -a.pose.hug }
 }
 /** Hand in hand on a ride, each in a seat of their own: they hold on if the other one is near enough. */
-function besideOnRide(a: Ent, b: Ent, k: number, kb: number) {
+function besideOnRide(l: Link, a: Ent, b: Ent, k: number, kb: number) {
   const left = besides(a, b)
   const ahead = (b.pos.x - a.pos.x) * Math.sin(a.ry) + (b.pos.z - a.pos.z) * Math.cos(a.ry)
   if (Math.abs(left) < 1.2 && Math.abs(ahead) < 0.4 && Math.abs(b.pos.y - a.pos.y) < 0.6) {
@@ -396,7 +397,15 @@ function besideOnRide(a: Ent, b: Ent, k: number, kb: number) {
     b.pose.link = left > 0 ? 'handR' : 'handL'
     a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, (left * k) / (k + kb), 0.3 * Math.min(k, kb), 0.2)
   }
-  if (areKissing(a.id, b.id)) kissThere(a, b, k, kb)
+  const how = closeNow(a.id, b.id)
+  if (how) closeThere(a, b, k, kb, how)
+  else if (Math.abs(left) < 1.2) resting(l, a, b, Math.sign(left) || 1)
+}
+/** One of the two rests their head on the other, `b` being on this side of `a` (1 left, -1 right). */
+function resting(l: Link, a: Ent, b: Ent, side: number) {
+  if (l.lean !== a.id && l.lean !== b.id) return
+  a.pose.rest = { side, on: l.lean === a.id }
+  b.pose.rest = { side: -side, on: l.lean === b.id }
 }
 function gripOf(id: string) {
   let g = grips.get(id)
@@ -429,15 +438,17 @@ function Simulation() {
       e.pose.link = null
       e.pose.aboard = null
       e.pose.grip = null
-      e.pose.kissTo = null
+      e.pose.kissTo = e.pose.rest = null
+      e.pose.hug = 0
       // A phone put away in the middle of a kiss sends nothing more, and the kiss still has to end
-      if (e.anim !== Anim.kiss) e.pose.kissAt = undefined
+      if (e.anim !== Anim.kiss && e.anim !== Anim.hug) e.pose.kissAt = undefined
       else if (now - (e.pose.kissAt ??= now) > KISS_MS) e.anim = Anim.idle
     }
     me.pose.link = null
     me.pose.aboard = null
     me.pose.grip = null
-    me.pose.kissTo = null
+    me.pose.kissTo = me.pose.rest = null
+    me.pose.hug = 0
     const byId = (id: string): Ent | undefined => (id === myId ? me : ents.get(id))
     stickToCraft(byId)
     stepRiver()
@@ -453,7 +464,7 @@ function Simulation() {
       // Together on a ride, each sits in their own seat
       if (a.anim === Anim.paddle || b.anim === Anim.paddle) continue
       if (l.kind !== 'dance' && (a.anim === Anim.seat || b.anim === Anim.seat)) {
-        if (l.kind === 'hands' && a.anim === b.anim) besideOnRide(a, b, sizeOf(tallOf(players[a.id]?.look)), sizeOf(tallOf(players[b.id]?.look)))
+        if (l.kind === 'hands' && a.anim === b.anim) besideOnRide(l, a, b, sizeOf(tallOf(players[a.id]?.look)), sizeOf(tallOf(players[b.id]?.look)))
         continue
       }
       // In the photobooth they hold on, and each keeps their own pose
@@ -491,6 +502,8 @@ function Simulation() {
         // Kissing, they step in close: each turns to the other and leans in
         // Only the leader counts: if each took it from the other, neither could ever stop
         const kissing = a.anim === Anim.kiss
+        const how = closeNow(a.id, b.id)
+        const hugging = a.anim === Anim.hug && how === 'hug'
         // Different heights: the taller one bows at the waist and the shorter one lifts the chin, so the lips meet.
         // Bowing also brings the face forward, so they stand that much further apart
         const kb0 = sizeOf(tallOf(players[b.id]?.look))
@@ -499,7 +512,7 @@ function Simulation() {
         a.pose.kissDip = dh > 0 ? dh - chin * 0.4 : -chin
         b.pose.kissDip = dh < 0 ? -dh - chin * 0.4 : -chin
         const reach = (dip: number, size: number) => MOUTH_HIP * size * Math.sin(kissBend(dip, size)) * 0.35
-        const gap = kissing ? 0.56 * (k + kb0) / 2 + reach(a.pose.kissDip, k) + reach(b.pose.kissDip, kb0) : handGap(l)
+        const gap = kissing ? 0.56 * (k + kb0) / 2 + reach(a.pose.kissDip, k) + reach(b.pose.kissDip, kb0) : hugging ? 0.4 * (k + kb0) / 2 : l.lean && !RESTING.has(a.anim) ? handGap(l) * 0.94 : handGap(l)
         const swap = handSwap(l)
         // Lying down their faces are next to each other, so the feet of the taller one are further out
         const out = (a.flat ?? 0) * MOUTH * (kb0 - k)
@@ -512,9 +525,11 @@ function Simulation() {
         a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, gap * swap * share, (a.anim === Anim.sit ? 0.2 : 0.72) * Math.min(k, kb) + 0.08 * Math.abs(k - kb) - (a.flat ? Math.max(0, out) / 2 : 0), 0.1)
         // The follower copies the leader's moves. Pointing at the sky is up to each of them
         const point = b.id === myId ? pointing.on : b.anim === Anim.point
-        if (kissing || !posing) b.anim = a.anim === Anim.lie || a.anim === Anim.point ? (point ? Anim.point : Anim.lie) : a.anim
+        if (kissing || hugging || !posing) b.anim = a.anim === Anim.lie || a.anim === Anim.point ? (point ? Anim.point : Anim.lie) : a.anim
         b.flat = a.flat
-        if (RESTING.has(a.anim) && areKissing(a.id, b.id)) { b.ry = a.ry; kissThere(a, b, k, kb) }
+        if (hugging) { a.pose.hug = swap; b.pose.hug = -swap }
+        else if (RESTING.has(a.anim) && how) { b.ry = a.ry; closeThere(a, b, k, kb, how) }
+        else if (!kissing) resting(l, a, b, swap)
       }
       b.ry = a.ry
     }

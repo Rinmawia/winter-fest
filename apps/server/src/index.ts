@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, type Close, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -81,8 +81,8 @@ export interface Player extends PlayerInfo {
   at?: Connection
   budget: Map<string, { n: number; at: number }>
   asks: Map<string, { kind: Link['kind']; at: number }>
-  /** Who asked them for a kiss, and when. */
-  kissAsks?: Map<string, number>
+  /** Who asked them for a kiss or a hug, and when. */
+  kissAsks?: Map<string, { at: number; how: Close }>
   /** Who asked them into the photobooth pod, and when. */
   podInvites?: Map<string, number>
   /** Who asked them into a Frost Invaders crew, and when. */
@@ -115,7 +115,7 @@ const LIMITS = {
   app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -1056,9 +1056,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'kiss': {
         const to = this.players.get(String(m.to))
         if (!to || !this.holding(me.id, to.id)) return this.sendTo(me.id, { t: 'notice', text: 'Hold hands first.' })
-        ;(to.kissAsks ??= new Map()).set(me.id, Date.now())
+        ;(to.kissAsks ??= new Map()).set(me.id, { at: Date.now(), how: m.how === 'hug' ? 'hug' : 'kiss' })
         if (to.bot) return void setTimeout(() => this.kissAnswer(to, me.id, true), 900)
-        return this.sendTo(to.id, { t: 'kissAsk', from: me.id })
+        return this.sendTo(to.id, { t: 'kissAsk', from: me.id, how: m.how === 'hug' ? 'hug' : 'kiss' })
       }
       case 'rideWith': {
         const to = this.players.get(String(m.to))
@@ -1073,7 +1073,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.kissAnswer(me, String(m.from), m.ok === true)
       case 'kissEnd': {
         const l = this.links.find((l) => l.kind === 'hands' && (l.leader === me.id || l.follower === me.id))
-        return l && this.all({ t: 'kissing', a: l.leader, b: l.follower, end: true })
+        return l && this.all({ t: 'kissing', a: l.leader, b: l.follower, how: 'kiss', end: true })
+      }
+      case 'lean': {
+        const l = this.links.find((l) => l.kind === 'hands' && (l.leader === me.id || l.follower === me.id))
+        if (!l) return this.sendTo(me.id, { t: 'notice', text: 'Hold hands first.' })
+        l.lean = m.on === true ? me.id : undefined
+        return this.all({ t: 'lean', leader: l.leader, follower: l.follower, lean: l.lean })
       }
       case 'fetch': {
         const now = Date.now()
@@ -2424,16 +2430,17 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return this.links.some((l) => l.kind === 'hands' && ((l.leader === a && l.follower === b) || (l.leader === b && l.follower === a)))
   }
 
-  /** A kiss asked for in the last 20 seconds, between two people still holding hands. */
+  /** A kiss or a hug asked for in the last 20 seconds, between two people still holding hands. */
   kissAnswer(me: Player, from: string, ok: boolean) {
-    const at = me.kissAsks?.get(from)
+    const asked = me.kissAsks?.get(from)
     me.kissAsks?.delete(from)
     const them = this.players.get(from)
-    if (!at || !them || Date.now() - at > 20_000) return
+    if (!asked || !them || Date.now() - asked.at > 20_000) return
+    const { how } = asked
     if (!ok) return this.sendTo(them.id, { t: 'notice', text: `${me.name} said not now.` })
     if (!this.holding(me.id, from)) return
-    this.all({ t: 'kissing', a: from, b: me.id })
-    for (const p of [me, them]) if (!p.bot) this.sendTo(p.id, { t: 'kiss', with: p === me ? from : me.id })
+    this.all({ t: 'kissing', a: from, b: me.id, how })
+    for (const p of [me, them]) if (!p.bot) this.sendTo(p.id, { t: 'kiss', with: p === me ? from : me.id, how })
   }
 
   /** Counts each person once and tells the sender. */

@@ -1,6 +1,6 @@
 import { REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DANCE_MOVES, askKiss, endKiss, inKiss, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, askKiss, endKiss, inKiss, leanOn, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -365,9 +365,18 @@ function usePoll<T>(read: () => T) {
   useEffect(() => { const t = setInterval(() => set(() => read()), 200); return () => clearInterval(t) }, [])
   return v
 }
-function KissPill() {
+/** Hand in hand: a kiss, a hug, or a head on their shoulder. */
+function CloseBar() {
   const on = usePoll(inKiss)
-  return <button className="status kiss" onClick={on ? endKiss : askKiss}><Icon n="heart" size={18} />{on ? 'Stop kissing' : 'Kiss'}</button>
+  const leaning = useStore((s) => s.links.some((l) => l.lean === s.myId))
+  if (on) return <button className="status kiss" onClick={endKiss}><Icon n="heart" size={18} />{on === 'hug' ? 'Stop hugging' : 'Stop kissing'}</button>
+  return (
+    <div className="close-bar" role="group" aria-label="Hand in hand">
+      <button className="status kiss" onClick={() => askKiss()}><Icon n="heart" size={18} />Kiss</button>
+      <button className="status kiss" onClick={() => askKiss('hug')}>Hug</button>
+      <button className="status kiss" aria-pressed={leaning} onClick={() => leanOn(!leaning)}>{leaning ? 'Stop leaning' : 'Lean on'}</button>
+    </div>
+  )
 }
 /** Lying under the sky: an arm up at a star, or down again. */
 function SkyPill() {
@@ -389,7 +398,7 @@ function Bottom({ touch }: { touch: boolean }) {
   return (
     <div className="bottom">
       {link?.kind === 'dance' && <DanceMoves />}
-      {link?.kind === 'hands' && <KissPill />}
+      {link?.kind === 'hands' && <CloseBar />}
       <SkyPill />
       <InTent />
       <KitePill />
@@ -525,7 +534,7 @@ export function Asks() {
     const kind = get().asks.find((a) => a.from === from)?.kind
     if (kind === 'booth') { if (ok) send({ t: 'podJoin', from }) }
     else if (kind === 'tent') send({ t: 'tentLet', from, ok })
-    else send(kind === 'kiss' ? { t: 'kissAnswer', from, ok } : { t: 'answer', from, ok })
+    else send(kind === 'kiss' || kind === 'hug' ? { t: 'kissAnswer', from, ok } : { t: 'answer', from, ok })
     set({ asks: get().asks.filter((a) => a.from !== from) })
   }
   const take = ({ from, item }: (typeof offers)[number], ok: boolean) => {
@@ -551,7 +560,7 @@ export function Asks() {
       ))}
       {asks.map((a) => (
         <div key={a.from} className="panel" role="alertdialog" aria-label="Request">
-          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'tent' ? 'come into your tent' : a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
+          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'tent' ? 'come into your tent' : a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'hug' ? 'hug you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
           <div><button className="btn" onClick={() => answer(a.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(a.from, true)}>Accept</button></div>
         </div>
       ))}

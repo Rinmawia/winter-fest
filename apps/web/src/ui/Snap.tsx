@@ -520,7 +520,8 @@ export function Camera() {
           {(selfie || kite) && (
             <div className="cam-poses" role="group" aria-label="Poses">
               {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}
-              {partner && !kite && <button className="cam-pose kiss" onClick={askKiss}>Kiss</button>}
+              {partner && !kite && <button className="cam-pose kiss" onClick={() => askKiss()}>Kiss</button>}
+              {partner && !kite && <button className="cam-pose kiss" onClick={() => askKiss('hug')}>Hug</button>}
             </div>
           )}
           {soft && (

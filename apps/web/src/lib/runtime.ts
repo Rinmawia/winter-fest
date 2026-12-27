@@ -45,6 +45,10 @@ export interface Pose {
   string?: THREE.Vector3 | null
   /** Kissing: metres to lower the mouth (the taller one bows) or, below zero, to raise it (the shorter one lifts the chin). */
   kissDip?: number
+  /** Hugging: arms round the other one, who is this way (1 to the left, -1 to the right). */
+  hug?: number
+  /** Hand in hand, resting the head on the other one, who is this way (1 left, -1 right), and being rested on. */
+  rest?: { side: number; on: boolean } | null
   /** Kissing while sitting or lying: which way the other one is from the nose (radians, to the left), and how far the upper body leans that way. */
   /** The kiss somebody else is in since then (local ms), standing. */
   kissAt?: number

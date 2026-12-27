@@ -23,7 +23,7 @@ const HOT_MS = 2500
 const TURNS = 4
 
 /** The two people news about a pair is about. */
-const pairOf = (m: ServerMsg) => (m.t === 'link' ? [m.link.leader, m.link.follower] : m.t === 'kissing' ? [m.a, m.b] : [])
+const pairOf = (m: ServerMsg) => (m.t === 'link' ? [m.link.leader, m.link.follower] : m.t === 'kissing' ? [m.a, m.b] : m.t === 'lean' ? [m.leader, m.follower] : [])
 const b64 = (b: ArrayBuffer | Uint8Array) => {
   const u = b instanceof Uint8Array ? b : new Uint8Array(b)
   let s = ''

@@ -450,16 +450,18 @@ function handle(m: ServerMsg) {
     case 'kissAsk':
       if (s.blocked.includes(m.from)) return send({ t: 'kissAnswer', from: m.from, ok: false })
       blip('ping')
-      set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: 'kiss' as const, until: Date.now() + 18000 }].slice(-3) })
+      set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: m.how, until: Date.now() + 18000 }].slice(-3) })
       return
     case 'kiss':
       // Both turn to each other at the same moment
-      kissing(s.myId, m.with)
-      kiss()
-      if (s.phone === 'camera' && s.selfie) toast('Kiss! Take the photo now.')
+      kissing(s.myId, m.with, m.how)
+      kiss(m.how)
+      if (m.how === 'kiss' && s.phone === 'camera' && s.selfie) toast('Kiss! Take the photo now.')
       return
     case 'kissing':
-      return m.end ? kissOver(m.a, m.b) : kissing(m.a, m.b)
+      return m.end ? kissOver(m.a, m.b) : kissing(m.a, m.b, m.how)
+    case 'lean':
+      return set({ links: s.links.map((l) => (l.leader === m.leader && l.follower === m.follower ? { ...l, lean: m.lean } : l)) })
     case 'rideWith':
       return rideWith(m)
     case 'link':

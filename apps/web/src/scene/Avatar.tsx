@@ -321,6 +321,18 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       p[7] = 0; p[8] = 0.05 - Math.max(0, kissTo.lean) * 0.5; p[9] = turn * 0.4; p[10] = 0.2; p[12] = 0
       if (ph === PhoneBit.selfie) { p[0] = -0.5; p[2] = 0.1 }
     }
+    // A hug: chest to chest, arms round the other one, each head past the other's. Where they sit or lie only the upper bodies turn
+    const hug = pose.hug ?? 0
+    if (hug) {
+      const b = s(t * 1.6) * 0.03
+      p[0] = -1.3 + b; p[1] = -1.12 + b; p[2] = -0.5; p[3] = 0.5
+      p[8] = 0.12; p[9] = 0; p[10] = -0.22; p[12] = 0
+      if (!kissTo) p[7] = hug * Math.PI / 2
+      if (ph === PhoneBit.selfie) p[1] = -1.72
+    }
+    // A head on their shoulder, and theirs against it
+    const rest = hug || kissTo ? null : pose.rest
+    if (rest) { p[8] = 0.1; p[9] = rest.on ? rest.side * 0.12 : 0; p[10] = -rest.side * (rest.on ? 0.42 : 0.14) }
     let reachTo = BODY.arm
     let reachArm: 'L' | 'R' | null = null
     // Shoulder carry: the carrier holds the rider's shins in front of the chest; the rider's legs
@@ -341,7 +353,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // Cradling a cat against the chest: the left arm under it and across
     else if (pose.cradle) { p[0] = -1.2; p[2] = -0.95 }
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
-    else if (pose.link === 'handL' || pose.link === 'handR') {
+    else if (!hug && (pose.link === 'handL' || pose.link === 'handR')) {
       const left = pose.link === 'handL'
       const arm = left ? armL.current : armR.current
       if (pose.grip && arm.parent) {
@@ -455,8 +467,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     const w = bend.current
     w.bow = ease(w.bow, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : a === Anim.bow ? 0.95 + s(t * 1.1) * 0.05 : 0)
     w.turn = ease(w.turn, kissTo ? Math.max(-1.7, Math.min(1.7, kissTo.turn)) * 0.6 : 0)
-    w.lean = ease(w.lean, kissTo ? kissTo.lean : 0)
+    w.lean = ease(w.lean, kissTo ? kissTo.lean : hug ? 0.1 : rest?.on ? 0.2 : 0)
     if (kissTo) w.side = kissTo.turn
+    else if (hug) w.side = Math.PI / 2
+    else if (rest) w.side = rest.side * Math.PI / 2
     waist.current.quaternion.setFromAxisAngle(axis.set(Math.cos(w.side), 0, -Math.sin(w.side)), w.lean).multiply(spin.setFromEuler(bent.set(w.bow, w.turn, 0)))
     lean.current = ease(lean.current, p[12] ?? 0)
     // Flying flat turns the body round its feet, so it is drawn back to stay over its own shadow
@@ -505,7 +519,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       ;(sp.material as THREE.SpriteMaterial).opacity = 0.5 * (1 - age / 1.7) * Math.min(1, age * 6)
     })
     // A blink every few seconds
-    face.current.geometry = (a === Anim.kiss || kissTo || a === Anim.doze || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
+    face.current.geometry = (a === Anim.kiss || kissTo || hug || a === Anim.doze || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
     vest.current.visible = !!pose.aboard || a === Anim.swim || a === Anim.paddle
     if (horn.current) horn.current.visible = a === Anim.horn

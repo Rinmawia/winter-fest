@@ -1,4 +1,5 @@
 import { KITE, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
+import type { Close } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { flyKite, kiteHint } from './kite.ts'
 import { tipsy } from './tipsy.ts'
@@ -41,12 +42,12 @@ export function linkPartner() {
   const l = s.links.find((x) => x.kind !== 'dance' && x.kind !== 'ride' && (x.leader === s.myId || x.follower === s.myId))
   return l ? (l.leader === s.myId ? l.follower : l.leader) : null
 }
-/** Ask them for a kiss in the selfie. It only happens if they say yes. */
-export function askKiss() {
+/** Ask them for a kiss or a hug. It only happens if they say yes. */
+export function askKiss(how: Close = 'kiss') {
   const to = handPartner()
   if (!to) return
-  send({ t: 'kiss', to })
-  toast(`Asked ${get().players[to]?.name ?? 'them'} for a kiss`)
+  send({ t: 'kiss', to, how })
+  toast(`Asked ${get().players[to]?.name ?? 'them'} for a ${how}`)
 }
 export function playEmote(code: number, ms = 4000) {
   if (get().spelled[get().myId]) return
@@ -60,49 +61,53 @@ function roomToLie() {
   const clear = (ry: number) => [0.8, 1.6].every((d) => !solidAt(me.pos.x - Math.sin(ry) * d, me.pos.y + 0.5, me.pos.z - Math.cos(ry) * d))
   me.ry += [0, Math.PI / 2, -Math.PI / 2, Math.PI].find((turn) => clear(me.ry + turn)) ?? 0
 }
-/** Who kisses whom, and until when (local ms). */
-const kisses = new Map<string, { to: string; until: number }>()
-export function kissing(a: string, b: string) {
+/** Who kisses or hugs whom, and until when (local ms). */
+const kisses = new Map<string, { to: string; until: number; how: Close }>()
+export function kissing(a: string, b: string, how: Close) {
   const until = performance.now() + KISS_MS
-  kisses.set(a, { to: b, until })
-  kisses.set(b, { to: a, until })
+  kisses.set(a, { to: b, until, how })
+  kisses.set(b, { to: a, until, how })
 }
-export function areKissing(a: string, b: string) {
+/** What these two are in the middle of, a kiss or a hug. */
+export function closeNow(a: string, b: string): Close | null {
   const k = kisses.get(a)
-  return !!k && k.to === b && performance.now() < k.until
+  return k && k.to === b && performance.now() < k.until ? k.how : null
 }
-/** Whether you are in a kiss right now, with whoever holds your hand. */
-export const inKiss = () => { const o = handPartner(); return !!o && areKissing(get().myId, o) }
-/** Ends your kiss before its time, for both of you and everyone who looks on. */
+/** The kiss or hug you are in right now, with whoever holds your hand. */
+export const inKiss = () => { const o = handPartner(); return o ? closeNow(get().myId, o) : null }
+/** Rest your head on them, or not any more. Nobody has to say yes to that. */
+export function leanOn(on: boolean) { if (handPartner()) send({ t: 'lean', on }) }
+/** Ends your kiss or hug before its time, for both of you and everyone who looks on. */
 export function endKiss() {
   if (inKiss()) send({ t: 'kissEnd' })
   kissOver(get().myId, handPartner() ?? '')
 }
 export function kissOver(a: string, b: string) {
-  const mine = areKissing(a, b) && (a === get().myId || b === get().myId)
+  const mine = closeNow(a, b) && (a === get().myId || b === get().myId)
   if (kisses.get(a)?.to === b) kisses.delete(a)
   if (kisses.get(b)?.to === a) kisses.delete(b)
   if (mine) goBack?.()
 }
-/** Puts you back to what you did before a kiss standing up. */
+/** Puts you back to what you did before a kiss or a hug standing up. */
 let goBack: (() => void) | null = null
-/** Your own kiss. Sitting, lying or on a ride you stay as you are, see Players.tsx; standing, you go back afterwards to what you did before. */
-export function kiss() {
+/** Your own kiss or hug. Sitting, lying or on a ride you stay as you are, see Players.tsx; standing, you go back afterwards to what you did before. */
+export function kiss(how: Close) {
+  const code = how === 'hug' ? Anim.hug : Anim.kiss
   if (seat.on || RESTING.has(me.anim)) return
   // One kiss after another: what counts is what you did before the first
   goBack?.()
   const before = { ...emote }
   const wheels = ride.on
   const hold = get().hold
-  playEmote(Anim.kiss, KISS_MS)
+  playEmote(code, KISS_MS)
   const { until } = emote
   const back = goBack = () => {
     if (goBack === back) goBack = null
     clearTimeout(timer)
     // Moving, letting go or another emote ended it already
-    if (emote.code !== Anim.kiss || emote.until !== until || seat.on) return
+    if (emote.code !== code || emote.until !== until || seat.on) return
     emote.until = 0
-    if (before.until === Infinity && before.code !== Anim.kiss) Object.assign(emote, before)
+    if (before.until === Infinity) Object.assign(emote, before)
     if (wheels && get().hold === hold) ride.on = true
   }
   const timer = setTimeout(back, KISS_MS)
