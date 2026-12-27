@@ -1,3 +1,4 @@
+import { DroneMini } from './DroneHud.tsx'
 import { isPot, REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, endKiss, inKiss, leanOn, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
@@ -119,6 +120,7 @@ export function Hud() {
   const setEmotes = (v: boolean) => set({ emotes: v })
   const war = useStore(inMatch)
   const bare = useStore(isBare)
+  const droneMini = useStore((s) => s.droneMini)
   return (
     // Hidden by the stylesheet, so everything keeps running and the stick still works under the finger
     <div className={`hud${bare ? ' bare' : ''}${touch ? ' touch' : ''}${photo ? ' photo' : ''}`}>
@@ -150,6 +152,7 @@ export function Hud() {
           </nav>
         </>
       )}
+      {droneMini && !photo && !bare && <DroneMini />}
       <FetchPull />
       <PromptTag touch={touch} />
       <RideSeat />

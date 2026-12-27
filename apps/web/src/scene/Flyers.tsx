@@ -4,15 +4,15 @@ import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { droneMotors } from '../lib/audio.ts'
-import { drone } from '../lib/drone.ts'
-import { flyers, stepFlyers } from '../lib/flyers.ts'
+import { drone, inAir } from '../lib/drone.ts'
+import { type Flyer, flyers, ownDrone, stepFlyers } from '../lib/flyers.ts'
 import { ents, me } from '../lib/runtime.ts'
-import { useStore } from '../lib/store.ts'
+import { get, useStore } from '../lib/store.ts'
 import { Label } from './Players.tsx'
 
 /**
  * The drones other players film with. Each kind of part is one draw call for all of them: the body, the camera
- * under it, the propellers and the lights. The lights only glow, they are no lamps. Your own is not here: you look out of it.
+ * under it, the propellers and the lights. The lights only glow, they are no lamps. Your own is here only while it is minimized: otherwise you look out of it.
  */
 const MOST = 24
 /** How far off the name over one is read. */
@@ -129,6 +129,7 @@ export function Flyers() {
   const [shown, setShown] = useState('')
   const last = useRef('')
   const tags = useRef(new Map<string, THREE.Group>())
+  const own = useRef<Flyer | null>(null)
   useFrame(({ camera }, dt) => {
     stepFlyers(Math.min(dt, 0.1), (id) => ents.has(id))
     const t = performance.now() / 1000
@@ -138,12 +139,20 @@ export function Flyers() {
     const heard: Parameters<typeof droneMotors>[0] = []
     let n = 0
     let names = ''
-    for (const f of flyers.values()) {
+    if (drone.mini) {
+      const f = (own.current ??= { id: me.id, to: drone.eye, vel: new THREE.Vector3(), yawTo: 0, pitchTo: 0, rec: false, heard: 0, landed: false, pos: drone.eye.clone(), pace: new THREE.Vector3(), yaw: 0, pitch: 0, out: 1 })
+      if (dt > 0) f.pace.lerp(way.subVectors(drone.eye, f.pos).divideScalar(dt).clampLength(0, 16), 1 - Math.exp(-4 * dt))
+      f.pos.copy(drone.eye)
+      Object.assign(f, { yaw: drone.yaw, pitch: drone.pitch, rec: get().droneRec })
+    } else own.current = null
+    // Your own comes last, so that it can be left out of its own picture
+    const mine = own.current
+    for (const f of [...flyers.values(), ...(mine ? [mine] : [])]) {
       const lap = inStreet(me.pos.z) && inStreet(f.pos.z) ? lapsTo(f.pos.x, me.pos.x) : 0
       const speed = Math.hypot(f.pace.x, f.pace.z)
       at.set(f.pos.x + lap * RN_LAP, f.pos.y - lap * RN_RISE, f.pos.z)
-      heard.push({ id: f.id, pos: at.clone(), push: Math.min(1, speed / 9 + Math.max(0, f.pace.y) / 6), loud: f.out, own: false })
-      if (n >= MOST) continue
+      if (f !== mine) heard.push({ id: f.id, pos: at.clone(), push: Math.min(1, speed / 9 + Math.max(0, f.pace.y) / 6), loud: f.out, own: false })
+      if (n >= (f === mine || !mine ? MOST : MOST - 1)) continue
       const k = f.out * (2 - f.out)
       // It floats a little, and leans the way it goes
       at.y += Math.sin(t * 1.9 + f.yaw * 3) * 0.012
@@ -169,17 +178,21 @@ export function Flyers() {
       q.setFromEuler(turn.set(-f.pitch, f.yaw, 0))
       lenses.setMatrixAt(n, root.compose(at, q, size))
       n++
-      if (at.distanceTo(camera.position) < NAME_M) names += `${f.id}${f.rec ? '!' : ''} `
+      if (f !== mine && at.distanceTo(camera.position) < NAME_M) names += `${f.id}${f.rec ? '!' : ''} `
       const tag = tags.current.get(f.id)
       if (tag) { tag.position.copy(at); tag.scale.copy(ONE).multiplyScalar(k) }
     }
     if (names !== last.current) setShown((last.current = names))
-    if (drone.on) heard.push({ id: me.id, pos: drone.eye, push: Math.min(1, drone.speed / 9), loud: 1, own: true })
+    if (inAir()) heard.push({ id: me.id, pos: drone.eye, push: Math.min(1, drone.speed / 9), loud: 1, own: true })
     droneMotors(heard, me.pos)
-    bodies.count = lenses.count = n
-    props.count = n * 4
-    lights.geometry.setDrawRange(0, n * LIGHTS.length)
-    for (const o of [bodies, lenses, props, lights]) o.visible = n > 0
+    const draw = (n: number) => {
+      bodies.count = lenses.count = n
+      props.count = n * 4
+      lights.geometry.setDrawRange(0, n * LIGHTS.length)
+      for (const o of [bodies, lenses, props, lights]) o.visible = n > 0
+    }
+    draw(n)
+    ownDrone.show = mine ? (on) => draw(on ? n : n - 1) : () => {}
     if (!n) return
     for (const o of [bodies, lenses, props]) o.instanceMatrix.needsUpdate = true
     lp.needsUpdate = lc.needsUpdate = true

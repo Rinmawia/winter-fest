@@ -9,7 +9,9 @@ import { ears, otbStageMusic } from '../lib/audio.ts'
 import { duck } from '../lib/stallMusic.ts'
 import { otbShow } from '../lib/otb.ts'
 import { OTB_SPOTS } from './otbSpots.ts'
+import { drone } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
+import { FPS } from '../lib/video.ts'
 import { GFX, lower } from '../lib/gfx.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { FAR_LAYER } from './Cull.tsx'
@@ -17,7 +19,8 @@ import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
 import { closeCrisp, openCrisp } from './crisp.ts'
-import { drawView } from './Real.tsx'
+import { droneView } from './droneCam.ts'
+import { drawView, real } from './Real.tsx'
 import { lensFrame, portraitOn, softness } from './portraitLens.ts'
 
 /**
@@ -639,12 +642,33 @@ function softenVideo(camera: THREE.Camera, height: number) {
 /** Output size of a photo, before it is shrunk for sending. */
 const SHOT_W = 1080
 
+/** Milliseconds between the pictures of a minimized drone: for a video, for its window, and for its window with Realistic or blur, which take a whole picture. */
+const DRONE_EVERY = { video: 1000 / FPS - 5, window: 66, fine: 110 }
+let filmed = 0
+/** What a minimized drone sees, drawn on the canvas and copied from there into the video and the small window. */
+function filmDrone(gl: THREE.WebGLRenderer, scene: THREE.Scene, width: number, height: number) {
+  const { frame, mini } = capture
+  if (!frame && !mini) return
+  const whole = !!frame || real() || drone.soft
+  const now = performance.now()
+  if (now - filmed < (frame ? DRONE_EVERY.video : whole ? DRONE_EVERY.fine : DRONE_EVERY.window)) return
+  filmed = now
+  const src = gl.domElement
+  // Only as many pixels as the window has, in the lower left corner
+  const k = whole || !mini ? 1 : Math.min(1, mini.width / src.width)
+  if (k < 1) gl.setViewport(0, 0, width * k, height * k)
+  droneView(scene, width, height, (c) => withStill(() => drawView(gl, scene, c)))
+  if (k < 1) gl.setViewport(0, 0, width, height)
+  frame?.()
+  mini?.getContext('2d', { alpha: false })!.drawImage(src, 0, src.height * (1 - k), src.width * k, src.height * k, 0, 0, mini.width, mini.height)
+}
+
 /** Owns the frame: stage cam feed, then the WebGL scene, then the CSS layer behind it. */
 export function RenderLoop() {
   const { gl, scene, camera, size } = useThree()
   useEffect(() => css?.setSize(size.width, size.height), [size])
   useEffect(() => {
-    capture.take = (r) => {
+    capture.take = (r, byDrone = false) => {
       // Draw once at photo size, whatever the live resolution is
       const was = gl.getPixelRatio()
       // Always 1080 wide; the height follows the frame, so a square polaroid stays square
@@ -654,19 +678,22 @@ export function RenderLoop() {
       const bump = was < want * 0.8
       if (bump) gl.setPixelRatio(want)
       // Photos show the far things too, which Low leaves out of the live view
-      camera.layers.enable(FAR_LAYER)
-      withStill(() => drawView(gl, scene, camera, true))
-      camera.layers.disable(FAR_LAYER)
+      const shoot = (c: THREE.Camera) => {
+        c.layers.enable(FAR_LAYER)
+        withStill(() => drawView(gl, scene, c, true))
+        c.layers.disable(FAR_LAYER)
+      }
+      if (byDrone) droneView(scene, size.width, size.height, shoot)
+      else shoot(camera)
       const src = gl.domElement
       const k = src.width / size.width
       const out = document.createElement('canvas')
       out.width = SHOT_W
       out.height = outH
       out.getContext('2d')!.drawImage(src, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, SHOT_W, outH)
-      if (bump) {
-        gl.setPixelRatio(was)
-        drawView(gl, scene, camera)
-      }
+      if (bump) gl.setPixelRatio(was)
+      if (byDrone) lookOwn(scene, camera.position)
+      if (bump || byDrone) drawView(gl, scene, camera)
       return out
     }
     return () => { capture.take = null }
@@ -702,15 +729,17 @@ export function RenderLoop() {
         feed.hide.forEach((o) => { o.visible = true })
       })
     }
+    // Before your own view, which then takes the canvas back
+    if (drone.mini) filmDrone(gl, scene, size.width, size.height)
     lookOwn(scene, camera.position)
     if (filming.on) withStill(() => drawView(gl, scene, camera))
     else {
       // Not while a video is filmed or portrait mode softens the picture: those need the names in it
-      openCrisp(camera, size.width, size.height, GFX[get().quality].lite && !capture.frame && !portraitOn())
+      openCrisp(camera, size.width, size.height, GFX[get().quality].lite && (!capture.frame || drone.mini) && !portraitOn())
       drawView(gl, scene, camera)
       closeCrisp()
     }
-    capture.frame?.()
+    if (!drone.mini) capture.frame?.()
     softenVideo(camera, size.height)
     if (!facing) css?.render(cssScene, camera)
   }, 1)

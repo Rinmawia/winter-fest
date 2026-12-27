@@ -8,7 +8,7 @@ import { GFX } from '../lib/gfx.ts'
 import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
-import { closeLens, openLens, portraitOn, throughLens } from './portraitLens.ts'
+import { closeLens, openLens, portraitOn, throughLens, lensWanted } from './portraitLens.ts'
 import { jointDepth, jointMat } from './prims.tsx'
 import { SHAFTS, shafts } from './shafts.ts'
 
@@ -239,7 +239,7 @@ const MOON_AIR = 0.0018
 /** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo. */
 export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false) {
   const soft = portraitOn()
-  if (!soft) closeLens()
+  if (!lensWanted()) closeLens()
   if (!real()) {
     if (!soft) return gl.render(scene, camera)
     const to = openLens(gl, true)

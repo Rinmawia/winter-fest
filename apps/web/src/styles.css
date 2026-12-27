@@ -1387,6 +1387,15 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .drone-moves.touch { position: static; display: flex; max-width: 100%; overflow: auto hidden; scrollbar-width: none; }
 .drone-rec small { font-size: 12px; opacity: .8; }
 /* The Drone app on the phone */
+.drone-mini { position: absolute; zoom: var(--ui); top: calc(70px + var(--t)); right: calc(14px + var(--r)); padding: 6px; display: grid; gap: 6px; border-radius: 20px; }
+.drone-mini.tall { grid-template-columns: auto auto; }
+.drone-mini > div { display: flex; justify-content: center; gap: 5px; } .drone-mini.tall > div { flex-direction: column; justify-content: space-between; align-items: stretch; }
+.drone-mini-view { position: relative; padding: 0; border: 0; border-radius: 15px; overflow: hidden; background: #071410; line-height: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drone-mini-view:active { cursor: grabbing; }
+.drone-mini-view .drone-rec, .drone-mini-view > span { position: absolute; left: 5px; top: 5px; max-width: calc(100% - 10px); padding: 2px 6px; border-radius: 8px; background: #071410b8; font-size: 12px; line-height: 1.3; }
+.drone-mini-view > span { top: auto; bottom: 5px; } .drone-mini-view .drone-rec small { display: none; }
+.drone-mini .icon-btn { width: 40px; height: 40px; background: var(--raise); backdrop-filter: none; -webkit-backdrop-filter: none; } .drone-mini .icon-btn.does { flex: 1; width: auto; min-width: 58px; padding: 0 8px; border-radius: 20px; font-size: 12.5px; font-weight: 650; white-space: nowrap; } .drone-mini.tall .icon-btn { width: 100%; border-radius: 14px; } .drone-mini.tall .icon-btn.does { flex: none; }
+.drone-mini .rec i { width: 16px; height: 16px; border-radius: 50%; background: #ff5a5a; } .drone-mini .rec.on i { border-radius: 3px; }
 .drone-app { display: grid; gap: 10px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 4px 14px 14px; }
 .drone-hero { display: grid; justify-items: center; gap: 10px; padding: 18px 14px; border-radius: 22px; background: linear-gradient(160deg, #8fe3ff3d, #2f5bd85c); text-align: center; }
 .drone-hero p { font-weight: 600; line-height: 1.35; }
@@ -1402,6 +1411,12 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .drone-mark i { position: absolute; width: 64px; height: 64px; left: -32px; top: -32px; --c: #ffe08a; background: linear-gradient(var(--c) 0 0) 0 0/16px 2px, linear-gradient(var(--c) 0 0) 0 0/2px 16px, linear-gradient(var(--c) 0 0) 100% 0/16px 2px, linear-gradient(var(--c) 0 0) 100% 0/2px 16px, linear-gradient(var(--c) 0 0) 0 100%/16px 2px, linear-gradient(var(--c) 0 0) 0 100%/2px 16px, linear-gradient(var(--c) 0 0) 100% 100%/16px 2px, linear-gradient(var(--c) 0 0) 100% 100%/2px 16px; background-repeat: no-repeat; opacity: .85; }
 .drone-mark span { position: absolute; top: 38px; translate: -50% 0; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: #ffe08a; text-shadow: 0 1px 3px #000c; }
 /* On phones the bar is tighter, so it leaves the view free */
+/* Under the second row of menu buttons */
+@media (max-width: 560px) { .drone-mini { top: calc(122px + var(--t)); } }
+/* On a phone held sideways the buttons go beside the picture, to stay clear of the ones to jump and chat */
+@media (orientation: landscape) and (max-height: 500px) { .drone-mini { grid-template-columns: auto auto; } .drone-mini > div { display: grid; grid-template-columns: 1fr 1fr; align-content: space-between; } .drone-mini .icon-btn, .drone-mini .icon-btn.does { width: 100%; min-width: 42px; border-radius: 14px; } }
+/* And under the button that turns on the stage's sound */
+.hud:has(.tap-sound) .drone-mini { margin-top: 52px; }
 @media (max-width: 760px), (max-height: 520px) { .drone-bar { gap: 5px; padding: 6px; border-radius: 18px; } .drone-bar .btn { min-height: 36px; padding: 4px 9px; font-size: 13px; gap: 5px; border-radius: 12px; } .drone-zoom .btn { min-width: 34px; } .drone-bar .word { display: none; } .drone-bar:not(.drone-tracking) > b:not(.drone-rec) { display: none; } .drone-tracking > b { max-width: 90px; font-size: 13px; } .drone-tracking .seg button { padding: 4px 8px; font-size: 13px; } }
 .drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
 .drone-updown .round { width: 62px; height: 62px; font-size: 22px; touch-action: none; }
