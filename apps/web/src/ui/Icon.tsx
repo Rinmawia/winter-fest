@@ -1,4 +1,5 @@
 import { type ItemId, FOODS, FOOD_ITEMS, type FoodItem, type FoodKind } from '@winter-fest/shared'
+import { kiteSeed } from '@winter-fest/shared'
 import { kitePicture } from '../lib/kiteArt.ts'
 import { useStore } from '../lib/store.ts'
 
@@ -112,7 +113,8 @@ export const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string 
 /** Your own kite, as nobody else has it. */
 function KiteIcon() {
   const tag = useStore((s) => s.players[s.myId]?.tag ?? '')
-  return <><path d="M12 20c-1.500 1.500 2 2 0 3.500" stroke="#f4f2ec" strokeWidth="1" fill="none" /><image href={kitePicture(tag)} x="0" y="-1" width="24" height="24" /></>
+  const no = useStore((s) => s.kiteNo)
+  return <><path d="M12 20c-1.500 1.500 2 2 0 3.500" stroke="#f4f2ec" strokeWidth="1" fill="none" /><image href={kitePicture(kiteSeed(tag, no))} x="0" y="-1" width="24" height="24" /></>
 }
 const I: Record<ItemId, React.ReactNode> = {
   glowstick: <rect x="10" y="3" width="4" height="18" rx="2" fill="#5ff0b0" transform="rotate(30 12 12)" />,

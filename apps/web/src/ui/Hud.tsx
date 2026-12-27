@@ -1,10 +1,10 @@
-import { AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, endKiss, inKiss, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
-import { kiteSelfie, stopKite } from '../lib/kite.ts'
+import { kiteSelfie, reelKite, stopKite } from '../lib/kite.ts'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, serverNow } from '../lib/runtime.ts'
@@ -341,13 +341,16 @@ function InTent() {
   )
 }
 
-/** While your kite is up: take a picture of yourself from it, or bring it down. */
+/** While your kite is up: take a picture of yourself with it, let string out or in, or bring it down. */
 function KitePill() {
   const up = useStore((s) => s.kite)
+  const reel = useStore((s) => s.reel)
   if (!up) return null
   return (
     <div className="ride-seat in-tent kite-bar" role="group" aria-label="Your kite">
       <button className="btn primary" onClick={kiteSelfie}><Icon n="camera" size={18} />Kite selfie</button>
+      <button className="btn" disabled={reel === 0} onClick={() => reelKite(-1)}>Reel in</button>
+      <button className="btn" disabled={reel === REELS.length - 1} onClick={() => reelKite(1)}>Reel out</button>
       <button className="btn" onClick={stopKite}>Stop</button>
     </div>
   )

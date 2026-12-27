@@ -11,7 +11,6 @@ import { boothView, cam, ents, me, quake, selfieHold } from '../lib/runtime.ts'
 import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
 import { kiteView, kites } from '../lib/kite.ts'
-import { rock } from './Kites.tsx'
 import { wild } from '../lib/wild.ts'
 import { pickAt, stage, where } from '../lib/track.ts'
 
@@ -39,9 +38,11 @@ function room(face: THREE.Vector3, eye: THREE.Vector3, want: number) {
   }
   return ok
 }
-/** From a kite: how much is in the picture, top to bottom, and how far over the player it looks (radians), so that the mountains are in it. */
-const KITE_FOV = { wide: 54, tall: 62 }
-const KITE_LIFT = 0.05
+/**
+ * The camera of a kite selfie hangs `back` metres behind the kite, `under` it and to its `side`, so the kite is in the
+ * upper corner of the picture and whoever holds the string is below. `lift` is how far it looks over them, in radians.
+ */
+const KITE_CAM = { wide: 54, tall: 62, back: 5, under: 1.35, side: 0.4, lift: 0.05 }
 /** How much the photobooth window takes in, top to bottom. */
 const BOOTH_FOV = 36
 /** How far the phone can turn in the hand before the body turns with it. */
@@ -128,7 +129,7 @@ export function CameraRig() {
     lens.current = cam.photo ? lens.current + (cam.lens - lens.current) * (1 - Math.exp(-14 * dt)) : 1
     if (Math.abs(lens.current - cam.lens) < 0.002) lens.current = cam.lens
     if (!cam.photo || !cam.selfie) cam.focal = lens.current
-    const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : cam.kite ? (tall ? KITE_FOV.tall : KITE_FOV.wide) : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
+    const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : cam.kite ? (tall ? KITE_CAM.tall : KITE_CAM.wide) : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     // From Sakawrhmuituai Tlang one sees down into the valleys
     const far = 400 + 800 * Math.ceil(wild(camera.position))
     if (camera.fov !== fov || camera.near !== 0.1 || camera.far !== far) {
@@ -165,18 +166,29 @@ export function CameraRig() {
     if (cam.photo) {
       const kite = cam.kite && kites.get(me.id)
       if (kite) {
-        // From the kite, down along its string. Looking around counts from there, so whoever holds it stays in the picture as it sways
-        const yaw = Math.atan2(kite.at.x - me.pos.x, kite.at.z - me.pos.z)
-        const pitch = Math.atan2(kite.at.y - me.pos.y - 1.2 * body, Math.hypot(kite.at.x - me.pos.x, kite.at.z - me.pos.z)) - KITE_LIFT / lens.current
+        // Closer in, it hangs further back instead, so the kite keeps its size in the picture and only you get bigger
+        const back = KITE_CAM.back * Math.max(1, lens.current)
+        const hang = (yaw: number, pitch: number) => {
+          const flat = Math.cos(pitch)
+          dir.set(Math.sin(yaw) * flat, Math.sin(pitch), Math.cos(yaw) * flat)
+          eye.set(Math.sin(yaw) * Math.sin(pitch), -flat, Math.cos(yaw) * Math.sin(pitch))
+          return camera.position.copy(kite.at).addScaledVector(dir, back).addScaledVector(eye, KITE_CAM.under)
+            .add(at.set(-Math.cos(yaw) * KITE_CAM.side, 0, Math.sin(yaw) * KITE_CAM.side))
+        }
+        // Looking around counts from the way to whoever holds the string, so they stay in the picture as it sways
+        let yaw = Math.atan2(kite.at.x - me.pos.x, kite.at.z - me.pos.z)
+        let pitch = 0.5
+        for (let i = 0; i < 4; i++) {
+          const c = hang(yaw, pitch)
+          yaw = Math.atan2(c.x - me.pos.x, c.z - me.pos.z)
+          pitch = Math.atan2(c.y - me.pos.y - 1.2 * body, Math.hypot(c.x - me.pos.x, c.z - me.pos.z)) - KITE_CAM.lift / lens.current
+        }
         if (kiteView.fresh) Object.assign(cam, { yaw, pitch })
         else { cam.yaw += angle(yaw - kiteView.yaw); cam.pitch += pitch - kiteView.pitch }
         Object.assign(kiteView, { yaw, pitch, fresh: false })
-        // In front of the cloth and beside the string, or that would go through the middle of the picture
-        camera.position.copy(kite.at)
-        camera.position.y += 0.35
-        const flat = Math.cos(cam.pitch)
-        camera.lookAt(at.copy(camera.position).sub(dir.set(Math.sin(cam.yaw) * flat, Math.sin(cam.pitch), Math.cos(cam.yaw) * flat)))
-        camera.rotateZ(kite.roll * rock() / Math.max(1, lens.current))
+        hang(cam.yaw, cam.pitch)
+        camera.position.y = Math.max(camera.position.y, hill(camera.position.x, camera.position.z) + 0.6)
+        camera.lookAt(at.copy(camera.position).sub(dir))
         return
       }
       if (cam.selfie) {

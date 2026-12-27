@@ -237,6 +237,7 @@ export function SwapButton() {
 }
 
 const STOCK_BLURB: Partial<Record<StockItem, string>> = {
+  kite: 'Its shape, colors and pattern are made for you alone. The string can snap, sooner the longer it is, so bring a spare. The next one looks different.',
   firework: 'Bursts in a random colour and shape.',
   fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
   tent: 'Yours to use again and again.',
@@ -259,7 +260,7 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   rawChicken: 'Done after two minutes over the flames.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
 }
-/** One-time things in the store: fireworks, fountain crackers and bombs, as many as you like. */
+/** One-time things in the store: fireworks, fountain crackers, bombs and kites, as many as you like. */
 export function StockShop({ item }: { item: StockItem }) {
   const n = useStore((s) => s.stock[item])
   const coins = useStore((s) => s.coins)

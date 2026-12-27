@@ -69,8 +69,8 @@ export const POSES: readonly { code: number; name: string }[] = [
 export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb, Anim.floss, Anim.pony, Anim.airGuitar,
   Anim.cheraw, Anim.running, Anim.moonwalk, Anim.twist, Anim.armWave, Anim.vogue, Anim.bodyRoll, Anim.kicks, Anim.headspin, Anim.dab]
 
-/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on, plus 8 while their kite is up, see kite.ts. */
-export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4, kite: 8 } as const
+/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on, plus 8 while their kite is up, plus how much of its string is out times `reel`, plus which of their kites it is times `kiteNo`, see kite.ts. */
+export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4, kite: 8, reel: 16, kiteNo: 128 } as const
 
 /** x, y, z, heading, animation */
 export type Pos = [number, number, number, number, number]
@@ -136,7 +136,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 27
+export const PROTOCOL = 28
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -328,7 +328,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; kiteNo?: number; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -464,6 +464,8 @@ export type ServerMsg =
   /** How many of a one-time thing you have left. */
   | { t: 'stock'; item: StockItem; n: number }
   /** A fountain or bomb set down; it goes off `fuse` ms after this arrives. */
+  /** The string of somebody's kite snapped. `no` is the number of the next one they fly, `left` how many they have. */
+  | { t: 'kiteOff'; id: string; no: number; left: number }
   | { t: 'planted'; id: string; item: StockItem; p: [number, number, number]; hue: number; fuse: number }
   | { t: 'reload'; id: string; ms: number }
   /** Somebody drank rice beer: they wear a DRUNK tag and spinning eyes for a while. */

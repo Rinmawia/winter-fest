@@ -127,8 +127,8 @@ export function drawKite(d: KiteDesign): HTMLCanvasElement {
 }
 const pictures = new Map<string, string>()
 /** The same for the store, the bag and the buttons. */
-export function kitePicture(tag: string): string {
-  let url = pictures.get(tag)
-  if (!url) pictures.set(tag, (url = drawKite(kiteDesign(tag)).toDataURL()))
+export function kitePicture(seed: string): string {
+  let url = pictures.get(seed)
+  if (!url) pictures.set(seed, (url = drawKite(kiteDesign(seed)).toDataURL()))
   return url
 }

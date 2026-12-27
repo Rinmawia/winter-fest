@@ -1,4 +1,4 @@
-import { CAPTION_MAX, ITEM_PRICE, POSES, PRO_CAMERA, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
+import { REELS, CAPTION_MAX, ITEM_PRICE, POSES, PRO_CAMERA, REPLY_MAX, SNAP_TTL_MS, type SnapMeta, type SnapReply } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { askKiss, strikePose, toggleLight } from '../lib/actions.ts'
@@ -6,7 +6,7 @@ import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
-import { findMe } from '../lib/kite.ts'
+import { findMe, reelKite } from '../lib/kite.ts'
 import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
 import { autoFocus, portrait } from '../lib/portrait.ts'
 import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
@@ -395,6 +395,10 @@ export function Camera() {
     setShot(queuedSnap)
     queuedSnap = null
   }, [])
+  // It came down or flew away: nothing to look from. A photo you just took stays
+  const up = useStore((s) => s.kite)
+  useEffect(() => { if (kite && !up && !shot) set({ phone: null }) }, [up, shot])
+  const reel = useStore((s) => s.reel)
   const [pose, setPose] = useState<number | null>(null)
   const partner = useStore((s) => s.links.some((l) => l.kind === 'hands' && (l.leader === s.myId || l.follower === s.myId)))
   const posePick = (code: number) => { strikePose(code); setPose((v) => (v === code ? null : code)) }
@@ -507,6 +511,12 @@ export function Camera() {
             <button className="cam-btn" aria-label={light ? 'Flash off' : 'Flash on'} aria-pressed={light} onClick={toggleLight}><Icon n="bolt" /></button>
             {!kite && <button className="cam-btn" aria-label={soft ? 'Portrait mode off' : 'Portrait mode on'} title="Portrait mode" aria-pressed={soft} onClick={() => setSoft(!soft)}><Icon n="portrait" /></button>}
           </div>
+          {kite && (
+            <div className="cam-reel" role="group" aria-label="String">
+              <button className="cam-pose" disabled={reel === 0} onClick={() => reelKite(-1)}>Reel in</button>
+              <button className="cam-pose" disabled={reel === REELS.length - 1} onClick={() => reelKite(1)}>Reel out</button>
+            </div>
+          )}
           {(selfie || kite) && (
             <div className="cam-poses" role="group" aria-label="Poses">
               {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}

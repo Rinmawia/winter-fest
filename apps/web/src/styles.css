@@ -1126,6 +1126,9 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 
 /* Selfie pose buttons, down the left of the viewfinder */
 .cam-poses { position: absolute; left: 12px; top: 64px; display: grid; gap: 8px; }
+.cam-reel { position: absolute; right: 12px; top: 136px; display: grid; gap: 8px; }
+.cam-reel .cam-pose { text-align: center; }
+.cam-pose:disabled { opacity: .45; }
 .cam-pose { pointer-events: auto; padding: 7px 12px; border-radius: 99px; background: #07141073; color: #fff; font-weight: 700; font-size: 13px; text-align: left; border: 1px solid #ffffff33; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .cam-pose[aria-pressed='true'] { background: #fff; color: #0f372e; }
 .cam-pose.kiss { background: #ff3b6bd9; border-color: #ff9ab3; }
@@ -1861,6 +1864,8 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .kite-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
 /* On an upright phone it stays clear of the round buttons on the right */
 @media (orientation: portrait) {
-  .hud.touch .kite-bar { margin-left: -32px; gap: 4px; }
+  .hud.touch .kite-bar { margin-left: -32px; gap: 4px; padding: 4px; display: grid; grid-template-columns: auto auto; }
+  .hud.touch .kite-bar .btn { justify-content: center; }
+  .hud.touch .kite-bar .btn:last-child { grid-area: 1 / 2; }
   .hud.touch .kite-bar .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 }

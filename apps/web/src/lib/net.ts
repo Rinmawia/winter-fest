@@ -2,6 +2,7 @@ import { crewNews } from './crew.ts'
 import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCounted } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
+import { kiteOff } from './kite.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { campGone, gearGone, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
@@ -72,7 +73,7 @@ let opens = 0
 export function connect() {
   if (ws) return
   watchApps()
-  useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light || s.kite !== was.kite || s.kiteCam !== was.kiteCam) syncHands() })
+  useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light || s.kite !== was.kite || s.reel !== was.reel || s.kiteNo !== was.kiteNo || s.kiteCam !== was.kiteCam) syncHands() })
   ws = new PartySocket({ host: import.meta.env.VITE_PARTY_HOST || location.host, party: PARTY, room: ROOM, maxEnqueuedMessages: 0 })
   ws.binaryType = 'arraybuffer'
   // Someone who stands still has nothing to say, and silent connections are closed
@@ -186,7 +187,7 @@ function handle(m: ServerMsg) {
         floor: m.floor, conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, shows: m.shows ?? [], stage: m.stage, otbPaused: m.otbPaused ?? false, noVehicles: m.noVehicles ?? false, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
-        camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [],
+        camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [], kiteNo: m.kiteNo ?? 0,
       })
       tellApp(true)
       setThleng(m.thleng ?? { phase: null, left: [0, 0] })
@@ -302,6 +303,8 @@ function handle(m: ServerMsg) {
       // Freshly poured tea goes right into the hand
       if ((m.item === 'mugTea' || m.item === 'cupTea') && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
       return
+    case 'kiteOff':
+      return kiteOff(m.id, m.no, m.left)
     case 'planted':
       return planted(m)
     case 'spell': return gotSpell(m)

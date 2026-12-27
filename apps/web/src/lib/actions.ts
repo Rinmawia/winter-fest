@@ -123,7 +123,7 @@ export function hopOff() {
 
 /** Hand position and flash as one number, see PhoneBit. */
 const phoneState = (s: ReturnType<typeof get>) =>
-  (!s.phone || s.phone === 'booth' || s.kiteCam ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0) + (s.kite ? PhoneBit.kite : 0)
+  (!s.phone || s.phone === 'booth' || s.kiteCam ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0) + (s.kite ? PhoneBit.kite + s.reel * PhoneBit.reel : 0) + (s.hold === KITE ? s.kiteNo * PhoneBit.kiteNo : 0)
 /** Tells everyone, and our own avatar, what is in our hands. */
 export function syncHands(force = false) {
   const s = get()
@@ -438,6 +438,7 @@ export function useHeld() {
   // The blaster has a trigger instead, see input.fire
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
+  if (item === KITE) return flyKite()
   if (isPlanted(item)) return plant(item)
   if (isCampItem(item)) return useCampItem(item)
   if (item === RUAI_PLATE) return eatRuai()
@@ -462,7 +463,6 @@ export function useHeld() {
   // Each thing is used the way it is meant to be: the guitar is played, food goes to the mouth, a gift is held out
   if (item === 'guitar') return playEmote(Anim.strum, 6000)
   if (item === PRO_CAMERA) return set({ phone: 'camera' })
-  if (item === KITE) return flyKite()
   if (item === SPEAKER.item || item === PROJECTOR.item) return plantMine(item)
   const USE: Partial<Record<ItemId, number>> = { cocoa: Anim.sip, popcorn: Anim.sip, cottonCandy: Anim.sip, pinwheel: Anim.sip, foamHand: Anim.cheer, plush: Anim.hug, gift: Anim.offer, thleng: Anim.offer }
   playEmote(USE[item] ?? Anim.wave, 2400)

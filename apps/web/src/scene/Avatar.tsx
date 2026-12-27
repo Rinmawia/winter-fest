@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { kiteModel } from './Kites.tsx'
-import { KITE, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -555,10 +555,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
           <mesh ref={(m) => { finger.current[1] = m }} visible={false} geometry={INDEX} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0, JOINT.hand - 0.075, 0.01]} />
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
-            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} tag={tag} up={(phone & PhoneBit.kite) !== 0} /></group>}
+            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} kite={kiteSeedOf({ tag, phone })} up={(phone & PhoneBit.kite) !== 0} /></group>}
             {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
             {look.legend === 'lalruanga' && <group ref={horn} visible={false}><Bake k="horn"><Horn /></Bake></group>}
-            {(phone & ~PhoneBit.kite) > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
+            {phone % PhoneBit.kite > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
           </group>
         </group>
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
@@ -799,7 +799,7 @@ const SWING_MS = 420
 const SIDE = (x: number, scale = 1, back = 0): [number, number, number] => [x * scale, 0.115 * scale, 0.3 * scale + back]
 const LASER_AT: Partial<Record<ItemId, [number, number, number]>> = { gelPistol: SIDE(0.082, 0.68, -0.06), gelViper: SIDE(0.082, 0.72, -0.05), gelScatter: SIDE(0.112), gelComet: SIDE(0.152) }
 /** Origin is the grip, +y is up and +z is forward. `kit` adds a laser or a suppressor to a gun, see KIT. */
-export function HeldItem({ item, kit = 0, plate = 0, beam = true, tag = '', up = false }: { item: ItemId; kit?: number; plate?: number; beam?: boolean; tag?: string; /** The kite is in the air, so only its spool is in the hand. */ up?: boolean }) {
+export function HeldItem({ item, kit = 0, plate = 0, beam = true, kite = '', up = false }: { item: ItemId; kit?: number; plate?: number; beam?: boolean; /** What its kite is made from, see kiteSeed. */ kite?: string; /** The kite is in the air, so only its spool is in the hand. */ up?: boolean }) {
   const gun = isBlaster(item)
   const laser = gun && (kit & KIT.laser) !== 0
   const quiet = gun && (kit & KIT.suppressor) !== 0
@@ -812,7 +812,7 @@ export function HeldItem({ item, kit = 0, plate = 0, beam = true, tag = '', up =
         {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
         {laser && <><Box s={[at[0] - 0.05, 0.035, 0.07]} at={[(at[0] + 0.05) / 2 - 0.025, at[1], at[2]]} c="#3a414d" /><Box s={[0.05, 0.05, 0.15]} at={at} c="#2b313b" /><Box s={[0.055, 0.012, 0.11]} at={[at[0], at[1] + 0.03, at[2]]} c="#59636f" /><Box s={[0.006, 0.014, 0.09]} at={[at[0] + 0.026, at[1] - 0.004, at[2]]} c="#ff3b3b" glow={1} /><Cyl s={[0.034, 0.02, 0.034]} at={[at[0], at[1], at[2] + 0.083]} rotation-x={Math.PI / 2} c="#ff2d2d" glow={1} /></>}
       </Bake>
-      {item === KITE && !up && <HandKite tag={tag} />}
+      {item === KITE && !up && <HandKite seed={kite} />}
       {laser && beam && <LaserBeam at={at} />}
     </>
   )
@@ -870,8 +870,8 @@ function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
   }
 }
 /** Carried by its spool, with the kite over the shoulder. */
-function HandKite({ tag }: { tag: string }) {
-  const m = kiteModel(tag)
+function HandKite({ seed }: { seed: string }) {
+  const m = kiteModel(seed)
   return <mesh geometry={m.geometry} material={m.material} position={[0, 0.42, 0.02]} scale={0.42} rotation={[0, Math.PI, 0]} raycast={() => null} dispose={null} />
 }
 const TENT_ROLL = { tent: '#e0692e', tent2: '#2f7f86', tent4: '#d9a62e' }

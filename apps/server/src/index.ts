@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, KITE, PhoneBit, kiteOk, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, KITE, KITE_KINDS, KITE_SNAP, PhoneBit, kiteOk, reelOf, snapChance, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -94,6 +94,8 @@ export interface Player extends PlayerInfo {
   fight?: { health: number; until: number; gel: number; at: number }
   /** When their melee weapon last swung. */
   swingAt?: number
+  /** When their kite went up. */
+  kiteAt?: number
   /** Checked as an admin, so their phone shows new top-ups and stall requests. */
   admin?: boolean
   muted: boolean
@@ -269,6 +271,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS people (uid TEXT PRIMARY KEY, name TEXT, look TEXT, items TEXT, seen INTEGER)`)
     sql.exec(`CREATE INDEX IF NOT EXISTS people_seen ON people (seen)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS owned (uid TEXT, item TEXT, ts INTEGER, PRIMARY KEY (uid, item))`)
+    // How many kites each player lost to the wind. The first ones were sold for good, they are counted now like the rest
+    sql.exec(`CREATE TABLE IF NOT EXISTS kites_lost (uid TEXT PRIMARY KEY, n INTEGER)`)
+    sql.exec(`INSERT INTO stock (uid, item, n) SELECT uid, item, 1 FROM owned WHERE item = 'kite' ON CONFLICT (uid, item) DO UPDATE SET n = n + 1`)
+    sql.exec(`DELETE FROM owned WHERE item = 'kite'`)
     // Every gift that went through, so support can see where a bought thing went
     sql.exec(`CREATE TABLE IF NOT EXISTS gifts (from_uid TEXT, to_uid TEXT, item TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS topups (id TEXT PRIMARY KEY, uid TEXT NOT NULL, coins INTEGER NOT NULL, paise INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
@@ -581,6 +587,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepWar()
     this.stepBlast()
     this.stepFireworks()
+    this.stepKites()
     this.stepFestPromo()
     this.stepFestive()
     this.stepThleng()
@@ -947,10 +954,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.sendAll(me.uid, { t: 'moments', on: !this.moments.isOut(me) })
       }
       case 'hold':
-        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) ? m.item : null
-        me.phone = Number.isInteger(m.phone) && m.phone >= 0 && m.phone <= 15 ? m.phone : 0
+        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) && (m.item !== KITE || this.stockOf(me.uid, KITE) > 0) ? m.item : null
+        me.phone = Number.isInteger(m.phone) && m.phone >= 0 ? m.phone % PhoneBit.kiteNo : 0
         // A kite needs the wind on the peak. A little leeway, as they may be a step further than was last heard
         if (me.phone & PhoneBit.kite && (me.hold !== KITE || !kiteOk(me.p[0], me.p[2], 2))) me.phone -= PhoneBit.kite
+        if (!(me.phone & PhoneBit.kite)) { me.phone %= PhoneBit.kite; me.kiteAt = undefined }
+        else me.kiteAt ??= Date.now()
+        if (me.hold === KITE) me.phone += this.kiteNo(me.uid) * PhoneBit.kiteNo
         return this.all({ t: 'hold', id: me.id, item: me.hold, phone: me.phone }, me.id)
       // Items are free toys that live in each player's browser, so the server only makes sure that
       // both people are here and that the other one said yes. Coins can never be given.
@@ -1771,7 +1781,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
-      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), fireworkSpots: this.fwSpots,
+      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), kiteNo: this.kiteNo(uid), fireworkSpots: this.fwSpots,
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number; opened: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id AND uid = ${uid}) AS opened FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
@@ -2059,6 +2069,30 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.all({ t: 'fireworkSpots', spots: this.fwSpots })
       return
     }
+  }
+
+  /** Which of their kites a player is on: it counts up with each one that flew away. */
+  kiteNo = (uid: string) => (this.sql<{ n: number }>`SELECT n FROM kites_lost WHERE uid = ${uid}`[0]?.n ?? 0) % KITE_KINDS
+  kitesAt = 0
+  /** Once a second the wind pulls at every kite that is up (Rin, 2026-12-27). */
+  stepKites() {
+    const now = Date.now()
+    if (now - this.kitesAt < 1000) return
+    this.kitesAt = now
+    for (const p of this.players.values()) if (p.kiteAt && now - p.kiteAt > KITE_SNAP.graceMs && Math.random() < snapChance(reelOf(p.phone)) / 60) this.loseKite(p)
+  }
+  /** The string snaps, and that kite is gone. */
+  loseKite(p: Player) {
+    if (!p.kiteAt) return
+    p.kiteAt = undefined
+    this.sql`INSERT INTO kites_lost (uid, n) VALUES (${p.uid}, 1) ON CONFLICT (uid) DO UPDATE SET n = n + 1`
+    const left = Math.max(0, this.stockOf(p.uid, KITE) - 1)
+    const no = this.kiteNo(p.uid)
+    this.all({ t: 'kiteOff', id: p.id, no, left })
+    this.addStock(p.uid, KITE, -1)
+    p.hold = left ? KITE : null
+    p.phone = (p.phone % PhoneBit.kite) + (left ? no * PhoneBit.kiteNo : 0)
+    this.all({ t: 'hold', id: p.id, item: p.hold, phone: p.phone }, p.id)
   }
 
   /** A melee swing. Everyone sees it; in a match a foe in reach takes the hit. */
@@ -2817,6 +2851,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!uid || !Number.isInteger(n) || !n || this.coins(uid) + n < 0) return Response.json({ ok: false, error: 'needs a known wallet and an amount it can cover' }, { status: 400 })
         this.book(uid, n, 'admin', crypto.randomUUID())
         return Response.json({ ok: true, coins: this.coins(uid) })
+      }
+      // Snaps the string of whoever plays with that wallet, without waiting for the wind
+      case 'kiteOff': {
+        const uid = this.findWallet(String(body.id ?? ''))
+        for (const p of this.players.values()) if (p.uid === uid) this.loseKite(p)
+        return done
       }
       case 'momentNow':
         return this.moments.now() ? done : no('nobody is at the fest right now')

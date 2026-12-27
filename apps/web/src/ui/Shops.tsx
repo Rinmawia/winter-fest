@@ -44,7 +44,7 @@ export const GROUPS: { name: string; slots: Slot[] }[] = [
   { name: 'Wings and bags', slots: ['back', 'bag'] }, { name: 'Glasses and jewelry', slots: ['glasses', 'neck', 'ears', 'hands'] }, { name: 'Face', slots: ['face', 'eyes'] },
 ]
 export const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
-const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands', kite: 'This one is yours: its shape, colors and pattern are made for you alone', speaker: 'Run it from the Speaker app on your phone', projector: 'Run it from the Projector app on your phone' }
+const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands', speaker: 'Run it from the Speaker app on your phone', projector: 'Run it from the Projector app on your phone' }
 const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', camping: 'Camping', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
@@ -114,6 +114,7 @@ export function Store({ first }: { first: StoreTab }) {
         <>
           <ul className="guns">
             {plate}
+            <StockShop item="kite" />
             <StockShop item="firework" />
             <StockShop item="fountain" />
             <StockShop item="bomb" />
@@ -121,7 +122,7 @@ export function Store({ first }: { first: StoreTab }) {
               <li key={i}><ItemIcon item={i} size={74} /><div><b>{ITEMS[i].name}</b><small>{ITEMS[i].hint}</small><small>{PLAY[i]}</small></div><Buy k={i} /></li>
             ))}
           </ul>
-          <p className="hint">Kites, rides, the camera, the speaker and the projector stay yours for good. Fireworks, fountain crackers and bombs go once each, so buy as many as you like.</p>
+          <p className="hint">Rides, the camera, the speaker and the projector stay yours for good. A kite is yours until the wind takes it. Fireworks, fountain crackers and bombs go once each. Buy as many as you like.</p>
         </>
       ) : GROUPS.map((g) => (
         <section key={g.name} className="rack"><h3>{g.name}</h3>

@@ -124,7 +124,7 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. The speaker is ₹250 (Rin, 2026-12-26), the projector 4,000 coins (Rin, 2026-12-27). */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { kite: 10, gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
 /** Everyone gets their own at the counter, so it is never given away or kept for another visit. */
@@ -282,6 +282,8 @@ export const STOCK = {
   mugTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   cupTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
+  // A string can snap, so it is good to have a spare (Rin, 2026-12-27), see kite.ts
+  kite: { price: 10, fuse: 0, burn: 0, odds: 0 },
 } as const
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
@@ -334,6 +336,6 @@ export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce' && STOCK[f].pr
 export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)
 /** Things whose count the server keeps, so that giving one away moves one of them over. */
-export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x)
-/** What the Store sells by the piece, as many as you like: fireworks and camping things. */
+export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x) || x === 'kite'
+/** What the Store sells by the piece, as many as you like: fireworks, kites and camping things. */
 export const STORE_STOCK = STOCK_ITEMS.filter((i) => STOCK[i].price > 0 && !isFood(i))
