@@ -22,6 +22,8 @@ export const FISHING = {
   bucket: 10, buckets: 3,
   /** How far out the float lands. */
   from: 2.5, reach: 9,
+  /** The Store buys fish from a player until it has paid them this much on a day in India. The last fish may go over it. */
+  sellDay: 200,
 } as const
 
 export const RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'] as const
@@ -57,6 +59,24 @@ export function luckyFish(rod: RodItem, a: number, b: number): { fish: FishId; k
   return { fish, kg: Math.max(0.01, Math.round((lo + (hi - lo) * b ** 2.4) * 100) / 100) }
 }
 export const kgText = (kg: number) => (kg < 1 ? `${Math.round(kg * 1000)} g` : `${kg.toFixed(kg < 10 ? 1 : 0)} kg`)
+/** What the Store pays for one by how rare it is, and up to two and a half times that for the heaviest of its kind. */
+const WORTH = [2, 6, 20, 120] as const
+export function fishPrice({ fish, kg }: Pick<Caught, 'fish' | 'kg'>): number {
+  const f = FISH[fish]
+  const big = Math.max(0, Math.min(1, (kg - f.kg[0]) / (f.kg[1] - f.kg[0])))
+  return Math.round(WORTH[f.rare] * (1 + 1.5 * big))
+}
+/** Which of these the Store still buys from somebody it has paid `paid` coins today, and what for. */
+export function fishSale<T extends Pick<Caught, 'fish' | 'kg'>>(fish: readonly T[], paid: number): { sold: T[]; coins: number } {
+  const sold: T[] = []
+  let coins = 0
+  for (const f of fish) {
+    if (paid + coins >= FISHING.sellDay) break
+    sold.push(f)
+    coins += fishPrice(f)
+  }
+  return { sold, coins }
+}
 /** How many fish somebody with so many buckets can keep. */
 export const bucketRoom = (buckets: number) => Math.min(FISHING.buckets, Math.max(0, buckets)) * FISHING.bucket
 

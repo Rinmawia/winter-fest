@@ -19,9 +19,9 @@ import { addLine, get, set, toast, uiBusy } from './store.ts'
 
 // ---- What the server says ----
 
-type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket'>
+type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket' | 'fishPaid'>
 export function riverWelcome(m: River) {
-  set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
+  set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishPaid: m.fishPaid ?? null, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
   // A new connection is a new place in the world: whatever one sat in went on without them
   if (seat.on?.kind === 'craft') leaveSeat(true)
 }
@@ -110,6 +110,7 @@ export function reelIn() {
 /** The fish bucket, to look into. */
 export function openBucket(id?: number) { set({ modal: { k: 'bucket', id }, phone: null, bag: false }) }
 export const letFree = (f: Caught) => { send({ t: 'fishFree', id: f.id }); blip('tap') }
+export const sellFish = (ids: number[]) => { send({ t: 'fishSell', ids }); blip('tap') }
 export const bucketSpace = (s = get()) => bucketRoom(myBuckets(s))
 
 /** The use button with something for the river in the hand. */

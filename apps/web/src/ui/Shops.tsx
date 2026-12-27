@@ -13,6 +13,7 @@ import { Icon, ItemIcon } from './Icon.tsx'
 import { ThingIcon } from './Inventory.tsx'
 import { MapCards } from './WarLobby.tsx'
 import { Armory, StockShop } from './Arms.tsx'
+import { FishBuyer } from './River.tsx'
 import { onHill, openStore, orderIn } from '../lib/jobs.ts'
 import { leavePod } from '../lib/pods.ts'
 
@@ -120,6 +121,7 @@ export function Store({ first }: { first: StoreTab }) {
         </>
       ) : tab === 'river' ? (
         <>
+          <FishBuyer />
           <ul className="guns">{RIVER_ITEMS.map((i) => <StockShop key={i} item={i} />)}</ul>
           <p className="hint">The Riverside is at the foot of Sakawrhmuituai Tlang, down the path that leaves the hill road above the gate. Which fish bites is luck, and a better rod helps it along. The two boats there are free, for one minute a turn.</p>
         </>

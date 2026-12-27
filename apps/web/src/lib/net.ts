@@ -609,7 +609,7 @@ function handle(m: ServerMsg) {
     case 'line': return gotLine(m)
     case 'landed': return gotLanded(m)
     case 'lost': return gotLost(m.why)
-    case 'bucket': return set({ bucket: m.fish })
+    case 'bucket': return set({ bucket: m.fish, ...(m.paid && { fishPaid: m.paid }) })
     case 'craft': return gotCraft(m.c)
     case 'craftGone': return craftGone(m.id)
     case 'boatLine': return set({ boatLine: m.ids })

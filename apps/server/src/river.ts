@@ -1,6 +1,6 @@
 import {
-  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
-  bucketRoom, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, zoneAt,
+  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type InBucket, type Craft, type FishId, type FishPaid, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
+  bucketRoom, fishSale, indiaDay, indiaDayStart, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, zoneAt,
 } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; name: string; p: Pos; hold: ItemId | null; bot?: unknown }
@@ -11,6 +11,7 @@ interface Host {
   sendAll(uid: string, m: ServerMsg): void
   all(m: ServerMsg): void
   stockOf(uid: string, item: StockItem): number
+  book(uid: string, delta: number, kind: CoinKind, ref: string): boolean
   /** How many buckets they have standing around, and what to do when the fish in them changed. */
   bucketsOut(uid: string): number
   fishMoved(uid: string): void
@@ -35,7 +36,7 @@ export class River {
     // The heaviest of each kind somebody ever caught, kept or not
     sql.exec(`CREATE TABLE IF NOT EXISTS fish_best (uid TEXT NOT NULL, fish TEXT NOT NULL, kg REAL NOT NULL, PRIMARY KEY (uid, fish))`)
   }
-  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid) })
+  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), fishPaid: this.paid(uid) })
   list = () => [...this.crafts.values()]
   bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${FISHING.bucket * FISHING.buckets}`.map((f) => ({ ...f, fish: f.fish as FishId }))
   private say = (id: string, text: string) => this.h.sendTo(id, { t: 'notice', text })
@@ -74,8 +75,41 @@ export class River {
     this.h.sql`DELETE FROM fish WHERE id = ${id as number} AND uid = ${me.uid}`
     this.fishNews(me.uid)
   }
+  /** One of somebody's fish out of their bucket and onto the spit, or null when they have no such fish. */
+  take(uid: string, id: unknown): Omit<InBucket, 'id'> | null {
+    const f = this.bucket(uid).find((b) => b.id === id)
+    if (!f) return null
+    this.h.sql`DELETE FROM fish WHERE id = ${f.id} AND uid = ${uid}`
+    this.fishNews(uid)
+    return { fish: f.fish, kg: f.kg }
+  }
+  /** And back, when it came off the fire raw. */
+  putBack(uid: string, f: Omit<InBucket, 'id'>) {
+    this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${uid}, ${f.fish}, ${f.kg}, ${Date.now()})`
+    this.fishNews(uid)
+  }
+  /** What the Store has paid somebody for fish today. */
+  private paid(uid: string): FishPaid {
+    const day = indiaDay(Date.now())
+    return { day, coins: this.h.sql<{ n: number }>`SELECT COALESCE(SUM(delta), 0) AS n FROM ledger WHERE uid = ${uid} AND kind = 'fish' AND ts >= ${indiaDayStart(day)}`[0].n }
+  }
+  /** The Store buys fish, for so many coins a day. */
+  sell(me: Who, ids: unknown) {
+    if (!Array.isArray(ids)) return
+    const mine = this.bucket(me.uid).filter((f) => ids.includes(f.id))
+    if (!mine.length) return
+    const { day, coins: paid } = this.paid(me.uid)
+    const { sold, coins } = fishSale(mine, paid)
+    if (!sold.length) return this.say(me.id, 'The Store has bought enough fish from you today. Come back tomorrow, or roast them over a bonfire.')
+    // No two fish ever have the same number, so nothing is paid for twice
+    if (!this.h.book(me.uid, coins, 'fish', `${me.uid}:${day}:${sold[0].id}`)) return
+    for (const f of sold) this.h.sql`DELETE FROM fish WHERE id = ${f.id} AND uid = ${me.uid}`
+    this.fishNews(me.uid)
+    const what = sold.length === 1 ? `the ${FISH[sold[0].fish].name.toLowerCase()} of ${kgText(sold[0].kg)}` : `${sold.length} fish`
+    this.say(me.id, `Sold ${what} for ${coins} coins.${sold.length < mine.length ? ' That is all the Store buys from you today.' : ''}`)
+  }
   private fishNews(uid: string) {
-    this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid) })
+    this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid), paid: this.paid(uid) })
     this.h.fishMoved(uid)
   }
 

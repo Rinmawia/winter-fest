@@ -11,9 +11,12 @@ interface Host {
   owned(uid: string): string[]
   /** What somebody has in their fish buckets. */
   fishOf(uid: string): Caught[]
+  /** One of those onto the spit, and back again when it is still raw. */
+  takeFish(uid: string, id: unknown): Omit<InBucket, 'id'> | null
+  fishBack(uid: string, f: Omit<InBucket, 'id'>): void
 }
 interface Stood extends Gear { uid: string }
-interface Kept extends Camp { uid: string; /** Whose chicken it is, and whose kettle. */ cook: string; brewer: string; /** The wallets of those in `guests`, in the same order. */ let: string[]; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
+interface Kept extends Camp { uid: string; /** Whose chicken or fish it is, and whose kettle. */ cook: string; brewer: string; /** The wallets of those in `guests`, in the same order. */ let: string[]; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
 
 /** Camping on Sakawrhmuituai Tlang: the tents, their bonfires and firewood, and the twigs lying around. */
 export class Camps {
@@ -143,11 +146,13 @@ export class Camps {
     this.kettleOff(c)
     this.h.all({ t: 'campGone', id: c.id })
   }
-  /** Takes the chicken off the fire. Burnt ones are thrown away. */
+  /** Takes the chicken or the fish off the fire. Burnt ones are thrown away. */
   private unhang(c: Kept) {
     if (!c.chicken) return
     const how = roastOf(roasted(c, Date.now()))
-    if (how !== 'burnt') this.h.addStock(c.cook, how === 'done' ? 'arPumHem' : 'rawChicken', 1)
+    const fish = c.chicken.fish
+    if (fish && how === 'raw') this.h.fishBack(c.cook, fish)
+    else if (how !== 'burnt') this.h.addStock(c.cook, how === 'raw' ? 'rawChicken' : fish ? 'roastFish' : 'arPumHem', 1)
     c.chicken = null
     c.cook = ''
     return how
@@ -263,11 +268,17 @@ export class Camps {
         return this.changed(c)
       }
       case 'cook':
-        if (c.chicken) return no('There is a chicken over the fire already.')
+        if (c.chicken) return no(`There is a ${c.chicken.fish ? 'fish' : 'chicken'} over the fire already.`)
         if (!burning(c, now)) return no('Light the bonfire first.')
-        if (this.h.stockOf(me.uid, 'rawChicken') < 1) return no('You need a raw chicken. Order one in Taxi & food.')
-        this.h.addStock(me.uid, 'rawChicken', -1)
-        c.chicken = { by: me.tag, had: 0, at: now }
+        if (m.fish !== undefined) {
+          const fish = this.h.takeFish(me.uid, m.fish)
+          if (!fish) return no('That fish is not in your bucket any more.')
+          c.chicken = { by: me.tag, had: 0, at: now, fish }
+        } else {
+          if (this.h.stockOf(me.uid, 'rawChicken') < 1) return no('You need a raw chicken. Order one in Taxi & food.')
+          this.h.addStock(me.uid, 'rawChicken', -1)
+          c.chicken = { by: me.tag, had: 0, at: now }
+        }
         c.cook = me.uid
         return this.changed(c)
       case 'brew': {
@@ -292,10 +303,11 @@ export class Camps {
       }
       case 'serve': {
         if (!c.chicken) return
-        if (c.cook !== me.uid && !(mine && roastOf(roasted(c, now)) === 'burnt')) return no('That chicken is somebody else\'s.')
+        if (c.cook !== me.uid && !(mine && roastOf(roasted(c, now)) === 'burnt')) return no(`That ${c.chicken.fish ? 'fish' : 'chicken'} is somebody else's.`)
+        const fish = c.chicken.fish
         const how = this.unhang(c)
         this.changed(c)
-        return no(how === 'done' ? 'Golden and smoky! Your roast chicken is in your bag. Eat it, or hand it to a friend.' : how === 'burnt' ? 'Burnt to a crisp. Take the next one off a little sooner.' : 'Still raw. It is back in your bag.')
+        return no(how === 'done' ? `Golden and smoky! Your roast ${fish ? 'fish' : 'chicken'} is in your bag. Eat it, or hand it to a friend.` : how === 'burnt' ? 'Burnt to a crisp. Take the next one off a little sooner.' : fish ? 'Still raw. It is back in your bucket.' : 'Still raw. It is back in your bag.')
       }
     }
   }

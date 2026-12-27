@@ -332,7 +332,8 @@ export function stepCamps() {
     if (c.chicken?.by !== myTag()) continue
     const bird = `${c.id}:${c.chicken.at}`
     const how = roastOf(roasted(c, now))
-    if (how === 'done') say('done', bird, 'Your chicken is done! Take it off the fire before it burns.')
-    if (how === 'burnt') say('burnt', bird, 'Your chicken is burnt.')
+    const what = c.chicken.fish ? 'fish' : 'chicken'
+    if (how === 'done') say('done', bird, `Your ${what} is done! Take it off the fire before it burns.`)
+    if (how === 'burnt') say('burnt', bird, `Your ${what} is burnt.`)
   }
 }

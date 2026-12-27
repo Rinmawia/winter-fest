@@ -1,4 +1,4 @@
-import { CAMP, ITEMS, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { CAMP_LOW, brew, decorate, freeBeds, inside, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
@@ -8,6 +8,7 @@ import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
+import { Fish } from './River.tsx'
 
 function useTick() {
   const [, tick] = useState(0)
@@ -95,6 +96,8 @@ export function BonfireMenu({ id }: { id: number }) {
   const c = useStore((s) => s.camps.find((x) => x.id === id))
   const stock = useStore((s) => s.stock)
   const tag = useStore((s) => s.players[s.myId]?.tag)
+  const caught = useStore((s) => s.bucket)
+  const [pick, setPick] = useState(false)
   if (!c) return null
   const now = serverNow()
   const mine = isMine(c)
@@ -107,6 +110,8 @@ export function BonfireMenu({ id }: { id: number }) {
   const ms = roasted(c, now)
   const how = roastOf(ms)
   const cook = c.chicken && c.chicken.by === tag
+  const fish = c.chicken?.fish
+  const what = fish ? 'fish' : 'chicken'
   const cookName = useStore.getState().players[Object.keys(useStore.getState().players).find((k) => useStore.getState().players[k].tag === c.chicken?.by) ?? '']?.name
   return (
     <div className="camp">
@@ -123,13 +128,17 @@ export function BonfireMenu({ id }: { id: number }) {
         </> : <div className="camp-row">{stock.fireStarter ? <button className="btn primary" onClick={() => light(c)}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>}
       </section>
       <section>
-        <header><ItemIcon item={c.chicken && how !== 'raw' ? 'arPumHem' : 'rawChicken'} size={44} /><div>
+        <header><ItemIcon item={fish ? 'roastFish' : c.chicken && how !== 'raw' ? 'arPumHem' : 'rawChicken'} size={44} /><div>
           <b>{!c.chicken ? 'Nothing over the fire' : how === 'raw' ? (on ? `Roasting, done in ${clock(CAMP.cookMs - ms)}` : 'Half raw, and the fire is out') : how === 'done' ? 'Done! Golden and smoky' : 'Burnt'}</b>
-          <small>{!c.chicken ? (stock.rawChicken ? `You have ${stock.rawChicken} raw ${stock.rawChicken === 1 ? 'chicken' : 'chickens'}.` : 'Order a raw chicken and it is brought up to you.') : cook ? (how === 'done' && on ? `Take it off within ${clock(CAMP.cookMs + CAMP.burntMs - ms)}, or it burns.` : how === 'burnt' ? 'Take it off to roast another one.' : 'Your chicken') : `${cookName ?? 'Somebody'}'s chicken`}</small>
+          <small>{!c.chicken ? (stock.rawChicken ? `You have ${stock.rawChicken} raw ${stock.rawChicken === 1 ? 'chicken' : 'chickens'}.` : caught.length ? 'Roast a chicken, or a fish from your bucket.' : 'Order a raw chicken and it is brought to you, or roast a fish you caught at the Riverside.') : cook ? (how === 'done' && on ? `Take it off within ${clock(CAMP.cookMs + CAMP.burntMs - ms)}, or it burns.` : how === 'burnt' ? 'Take it off to roast another one.' : fish ? `Your ${FISH[fish.fish].name.toLowerCase()} of ${kgText(fish.kg)}` : 'Your chicken') : `${cookName ?? 'Somebody'}'s ${what}`}</small>
         </div></header>
-        {c.chicken ? <><Bar k={ms / CAMP.cookMs} c={how === 'raw' ? '#e8a06a' : how === 'done' ? '#2fb58a' : '#4a3a34'} label="How far the chicken is done" />
-          {(cook || (mine && how === 'burnt')) && <div className="camp-row"><button className={how === 'raw' ? 'btn' : 'btn primary'} onClick={() => act(c, 'serve')}>{how === 'burnt' ? 'Throw it away' : how === 'done' ? 'Take the chicken' : 'Take it off raw'}</button></div>}</>
-          : <div className="camp-row">{stock.rawChicken ? <button className="btn primary" disabled={!on} onClick={() => act(c, 'cook')}>Add chicken</button> : <button className="btn" onClick={toStore}>Get a raw chicken</button>}</div>}
+        {c.chicken ? <><Bar k={ms / CAMP.cookMs} c={how === 'raw' ? '#e8a06a' : how === 'done' ? '#2fb58a' : '#4a3a34'} label={`How far the ${what} is done`} />
+          {(cook || (mine && how === 'burnt')) && <div className="camp-row"><button className={how === 'raw' ? 'btn' : 'btn primary'} onClick={() => act(c, 'serve')}>{how === 'burnt' ? 'Throw it away' : how === 'done' ? `Take the ${what}` : 'Take it off raw'}</button></div>}</>
+          : <div className="camp-row">{stock.rawChicken ? <button className="btn primary" disabled={!on} onClick={() => act(c, 'cook')}>Add chicken</button> : <button className="btn" onClick={toStore}>Get a raw chicken</button>}
+            {caught.length > 0 && <button className={stock.rawChicken ? 'btn' : 'btn primary'} disabled={!on} aria-expanded={pick} onClick={() => setPick(!pick)}>Add a fish</button>}</div>}
+        {!c.chicken && on && pick && <ul className="guns fish-list">{caught.map((f) => (
+          <li key={f.id}><Fish f={f} /><button className="btn primary" aria-label={`Roast the ${FISH[f.fish].name}`} onClick={() => { send({ t: 'camp', id, do: 'cook', fish: f.id }); setPick(false); blip('tap') }}>Roast</button></li>
+        ))}</ul>}
       </section>
       <TeaTime c={c} on={on} now={now} cook={!!c.kettle && c.kettle.by === tag} />
       {mine && on && <button className="btn danger" onClick={() => act(c, 'out')}><Icon n="close" size={18} />Put out the fire</button>}

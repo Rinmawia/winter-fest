@@ -1,6 +1,6 @@
-import { type Caught, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, kgText } from '@winter-fest/shared'
+import { type Caught, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, fishPrice, fishSale, indiaDay, kgText } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
-import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, myBuckets, openBucket, reelIn, setOff } from '../lib/river.ts'
+import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, myBuckets, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
 import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -78,8 +78,9 @@ export function FishPic({ id }: { id: FishId }) {
   )
 }
 const RARE = ['#9fb4c0', '#5fc58f', '#7fa8ff', '#ffc94a']
-const Fish = ({ f }: { f: Pick<Caught, 'fish' | 'kg'> }) => (
-  <><FishPic id={f.fish} /><div><b>{FISH[f.fish].name}</b><small><i style={{ color: RARE[FISH[f.fish].rare] }}>{RARITY[FISH[f.fish].rare]}</i> · {kgText(f.kg)}</small></div></>
+/** `worth` shows what the Store pays for it. */
+export const Fish = ({ f, worth }: { f: Pick<Caught, 'fish' | 'kg'>; worth?: boolean }) => (
+  <><FishPic id={f.fish} /><div><b>{FISH[f.fish].name}</b><small><i style={{ color: RARE[FISH[f.fish].rare] }}>{RARITY[FISH[f.fish].rare]}</i> · {kgText(f.kg)}{worth && ` · ${fishPrice(f)} coins`}</small></div></>
 )
 /** What swims in your buckets, or in one of somebody else that stands there. */
 export function Bucket({ id }: { id?: number }) {
@@ -107,14 +108,36 @@ function Mine({ g }: { g?: Gear }) {
   return (
     <>
       <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside and see what bites.' : fish.length >= room ? (buckets < FISHING.buckets ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
+      {fish.length > 0 && <p className="hint">Roast one over a burning bonfire from its menu, or sell it at the Store, under Riverside.</p>}
       {g ? <button className="btn" onClick={() => startMove('bucket', g.id)}>Move or pick up the bucket</button>
         : carried > 0 && camping && <button className="btn" onClick={() => { set({ modal: null }); setDown('bucket') }}>Set it down for all to see</button>}
       <ul className="guns fish-list">
         {fish.map((f) => (
-          <li key={f.id}><Fish f={f} />
+          <li key={f.id}><Fish f={f} worth />
             <button className="btn" aria-label={`Let the ${FISH[f.fish].name} go`} onClick={() => letFree(f)}>Let go</button></li>
         ))}
       </ul>
+    </>
+  )
+}
+/** In the Store, on the Riverside shelf: the fish in your buckets and what it pays for them. */
+export function FishBuyer() {
+  const fish = useStore((s) => s.bucket)
+  const paid = useStore((s) => (s.fishPaid?.day === indiaDay(serverNow()) ? s.fishPaid.coins : 0))
+  const all = fishSale(fish, paid)
+  return (
+    <>
+      <h3 className="desk-h">Sell your fish</h3>
+      <p className="hint">{fish.length ? 'Rare and heavy ones pay more.' : 'You have no fish to sell. Catch some at the Riverside and bring them here in your bucket.'} The Store buys fish for up to {FISHING.sellDay} coins a day{paid > 0 ? `, and has paid you ${paid} today` : ''}.</p>
+      {fish.length > 0 && <>
+        {!all.sold.length ? <p>That is all it buys from you today. Come back tomorrow.</p>
+          : fish.length > 1 && <button className="btn primary" onClick={() => sellFish(all.sold.map((f) => f.id))}><Icon n="coin" size={16} />Sell {all.sold.length === fish.length ? `all ${fish.length}` : `${all.sold.length} of ${fish.length}`} · {all.coins} coins</button>}
+        <ul className="guns fish-list">{fish.map((f) => (
+          <li key={f.id}><Fish f={f} />
+            <button className="btn" disabled={!all.sold.length} aria-label={`Sell the ${FISH[f.fish].name} for ${fishPrice(f)} coins`} onClick={() => sellFish([f.id])}><Icon n="coin" size={16} />Sell · {fishPrice(f)}</button></li>
+        ))}</ul>
+        <h3 className="desk-h">Gear</h3>
+      </>}
     </>
   )
 }

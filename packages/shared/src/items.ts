@@ -89,6 +89,7 @@ export const ITEMS = {
   // Chicken and barbecue (Rin, 2026-12-24), also from the Thingpui Dawr grill in Ramhlun North
   arsaKan: { name: 'Arsa kan', use: 'Eat', hint: 'Crispy fried chicken.' },
   arPumHem: { name: 'Ar pum hem', use: 'Eat', hint: 'A whole chicken roasted golden. Share it round.' },
+  roastFish: { name: 'Roast fish', use: 'Eat', hint: 'Caught at the Riverside and roasted over a bonfire.' },
   arKeBbq: { name: 'Ar ke BBQ', use: 'Eat', hint: 'A chicken leg grilled over charcoal.' },
   arsaBbq: { name: 'Arsa BBQ', use: 'Eat', hint: 'Chicken on a stick, smoky off the grill.' },
   tandoori: { name: 'Tandoori chicken', use: 'Eat', hint: 'Red-spiced chicken from the clay oven.' },
@@ -310,6 +311,7 @@ export const STOCK = {
   arsaBbq: { price: 20, fuse: 0, burn: 0, odds: 0 },
   tandoori: { price: 35, fuse: 0, burn: 0, odds: 0 },
   // Only made at a bonfire
+  roastFish: { price: 0, fuse: 0, burn: 0, odds: 0 },
   mugTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   cupTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
@@ -347,7 +349,7 @@ export const PLANTED: StockItem[] = ['fountain', 'bomb']
  * drinking one uses it up, and one can be handed to a friend. `kind` is the dish it comes in, `c` the food
  * and `d` the dish, for the hand model and the icon.
  */
-export type FoodKind = 'cup' | 'paper' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone' | 'roast' | 'leg' | 'skewer'
+export type FoodKind = 'cup' | 'paper' | 'glass' | 'bowl' | 'plate' | 'leaf' | 'smoke' | 'chew' | 'cone' | 'roast' | 'leg' | 'skewer' | 'fish'
 export const FOODS = {
   chhangban: { kind: 'leaf', c: '#f4efe0', d: '#4f8f3a' },
   thingpui: { kind: 'cup', c: '#b5703a', d: '#f4f2ec' },
@@ -369,6 +371,7 @@ export const FOODS = {
   chaw: { kind: 'bowl', c: '#fbfaf5', d: '#2c6fa8' },
   arsaKan: { kind: 'plate', c: '#c8862f', d: '#f4f2ec' },
   arPumHem: { kind: 'roast', c: '#c9822e', d: '#f4f2ec' },
+  roastFish: { kind: 'fish', c: '#b9762c', d: '#d9b77a' },
   arKeBbq: { kind: 'leg', c: '#8a3f1a', d: '#f4efe0' },
   arsaBbq: { kind: 'skewer', c: '#9c4a1f', d: '#d9b77a' },
   tandoori: { kind: 'leg', c: '#c8401e', d: '#f4efe0' },

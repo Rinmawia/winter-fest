@@ -3,7 +3,7 @@
  * lives on twigs and branches that lie around the hill: people pick them up, stack them beside their tent and feed
  * them to the fire, and roast a whole chicken over it. The server keeps the camps, see camps.ts there.
  */
-import { type Caught, FISHING } from './fishing.ts'
+import { type Caught, FISHING, type FishId } from './fishing.ts'
 import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
 import { hill } from './park.ts'
@@ -66,7 +66,8 @@ export const isTentThing = (x: unknown): x is TentThing => x === 'sleepingBag' |
 /** Whether there is room for one more of these. */
 export const decoFits = (c: Pick<Camp, 'size' | 'deco' | 'bags'>, item: TentThing) => (item === 'sleepingBag' ? c.bags < TENTS[c.size].beds.length : !c.deco.includes(item))
 
-export interface Chicken { /** Whose it is, as in PlayerInfo.tag. */ by: string; /** Time over the flames until `at`, from when it roasts on for as long as the fire burns. */ had: number; at: number }
+/** What roasts over a fire: a chicken, or the fish it says. */
+export interface Chicken { fish?: { fish: FishId; kg: number }; /** Whose it is, as in PlayerInfo.tag. */ by: string; /** Time over the flames until `at`, from when it roasts on for as long as the fire burns. */ had: number; at: number }
 /** A kettle at the fire, `had` and `at` as in Chicken. `cups` are left in it, 0 once it is empty. */
 export interface Kettle { by: string; had: number; at: number; cups: number }
 export interface Camp {

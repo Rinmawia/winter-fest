@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  BOULDERS, BRIDGE, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
-  fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
+  BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISHING, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
+  fishPrice, fishSale, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
 } from '../src/index.ts'
 
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -110,4 +110,19 @@ test('the river has a fifth more ghosts than the hill, and four tenths more agai
 test('riders and directions find the way to the river', () => {
   const far = metresOn(wayTo(RIVER_FOOT.x, RIVER_FOOT.z), 40, 60)
   assert.ok(far > 200 && far < 600, `${far}`)
+})
+
+test('the Store pays more for rare and heavy fish, and only so much a day', () => {
+  const [small, big] = [0, 1].map((k) => (['garra', 'labeo', 'goonch', 'goldenMahseer'] as const).map((fish) => fishPrice({ fish, kg: FISH[fish].kg[k] })))
+  assert.deepEqual([small, big], [[2, 6, 20, 120], [5, 15, 50, 300]])
+  const catches = Array.from({ length: 30 }, () => ({ fish: 'goonch' as const, kg: 40 }))
+  assert.deepEqual([fishSale(catches, 0).sold.length, fishSale(catches, 0).coins], [4, 200])
+  // The last one may go over the limit, and after that nothing is bought
+  assert.equal(fishSale(catches, 199).coins, 50)
+  assert.equal(fishSale(catches, FISHING.sellDay).sold.length, 0)
+  // Thirty fish with the first rod are worth about a day's limit, so fishing is no gold mine
+  let all = 0
+  for (let i = 0; i < 20000; i++) all += fishPrice(luckyFish('rod', (i + 0.5) / 20000, (i * 0.618) % 1))
+  assert.ok(all / 20000 > 4 && all / 20000 < 9, `${all / 20000} coins a fish`)
+  assert.ok(!(CAFE_ITEMS as string[]).includes('roastFish'))
 })

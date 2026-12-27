@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, FISH, FISHING, GEAR_KINDS, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { askIn, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, sitChair, sitterOn, sleepIn, onMat } from '../lib/camp.ts'
@@ -319,6 +319,22 @@ const bird = (step: number) => once(`bird${step}`, (kit) => {
     kit.put('ball', [0.17, 0.07, 0.1], [-0.12, 0.02, k * 0.17], c, 0, { ry: -k * 0.5 })
   }
 })
+const spit = () => once('spit', (kit) => kit.put('cyl', [0.03, 1.86, 0.03], [0, 0, 0], '#9aa0a8', 0, { rz: Math.PI / 2 }))
+/** How much of a fish's own colors the fire has taken by each step of SKIN. */
+const BROWNED = [0, 0.25, 0.45, 0.65, 0.75, 0.9, 0.97]
+const fishes = new Map<string, THREE.BufferGeometry>()
+/** A fish on the spit, browner with each step. */
+function spitFish(id: FishId, step: number) {
+  const key = `${id}${step}`
+  let g = fishes.get(key)
+  if (g) return g
+  g = fishShape(id).clone()
+  const c = g.attributes.color as THREE.BufferAttribute
+  const [own, skin] = [new THREE.Color(), new THREE.Color(SKIN[step])]
+  for (let i = 0; i < c.count; i++) { own.fromBufferAttribute(c, i).lerp(skin, BROWNED[step]); c.setXYZ(i, own.r, own.g, own.b) }
+  fishes.set(key, g)
+  return g
+}
 const birdStep = (ms: number) => (ms < CAMP.cookMs ? Math.min(3, Math.floor((ms / CAMP.cookMs) * 3)) : Math.min(6, 3 + Math.floor(((ms - CAMP.cookMs) / CAMP.burntMs) * 3)))
 /** Twigs with a fork or two, lying flat. */
 const twigShape = () => once('twig', (kit) => {
@@ -419,7 +435,8 @@ function OneCamp({ c }: { c: Camp }) {
   const fire = useRef<THREE.Group>(null)
   const stones = useRef<THREE.Mesh>(null)
   const pool = useRef<THREE.Mesh>(null)
-  const roast = useRef<THREE.Mesh>(null)
+  const roast = useRef<THREE.Group>(null)
+  const meat = useRef<THREE.Mesh>(null)
   const steam = useRef<THREE.Points>(null)
   const name = useRef<THREE.Group>(null!)
   const f = fireOf(c)
@@ -441,7 +458,8 @@ function OneCamp({ c }: { c: Camp }) {
     if (pool.current) { pool.current.visible = k > 0 && sky.dark > 0.05; const s = (2.6 + 2 * k) * (1 + 0.03 * Math.sin(time.value * 9)); pool.current.scale.set(s, 1, s) }
     if (steam.current) steam.current.visible = k > 0 && teaReady(c, now)
     if (roast.current && c.chicken) {
-      roast.current.geometry = bird(birdStep(roasted(c, now)))
+      const step = birdStep(roasted(c, now))
+      if (meat.current) meat.current.geometry = c.chicken.fish ? spitFish(c.chicken.fish.fish, step) : bird(step)
       if (k > 0) roast.current.rotation.x = time.value * 0.9
     }
   })
@@ -463,7 +481,12 @@ function OneCamp({ c }: { c: Camp }) {
         </group>
         <mesh ref={pool} geometry={poolShape} material={poolMat} position-y={0.12} visible={false} renderOrder={1} />
         {c.kettle && <group position={[0.08, 0, 0.56]}><mesh geometry={kettleShape()} material={bakedMat} castShadow /><points ref={steam} geometry={sparkShape} material={steamMat} renderOrder={3} visible={false} /></group>}
-        {c.chicken && <mesh ref={roast} geometry={bird(0)} material={bakedMat} position-y={1.06} castShadow />}
+        {c.chicken && <group ref={roast} position-y={1.06}>
+          {c.chicken.fish ? <>
+            <mesh geometry={spit()} material={bakedMat} castShadow />
+            <mesh ref={meat} geometry={spitFish(c.chicken.fish.fish, 0)} material={fishMat} rotation-y={Math.PI / 2} scale={Math.min(1.25, 0.55 + 0.25 * Math.cbrt(c.chicken.fish.kg))} castShadow />
+          </> : <mesh ref={meat} geometry={bird(0)} material={bakedMat} castShadow />}
+        </group>}
       </group>}
     </group>
   )
