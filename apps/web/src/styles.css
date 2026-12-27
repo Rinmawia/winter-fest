@@ -1857,3 +1857,10 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .aisles { display: flex; min-height: 42px; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; } .aisles::-webkit-scrollbar { display: none; } .aisles .btn { flex: none; min-height: 36px; padding: 4px 13px; font-size: 14px; } .aisles .btn[aria-pressed='true'] { background: #f6f5f5; color: var(--night); }
 .jobs-foot { background: #0f332b; grid-template-columns: minmax(0, 1fr); } .jobs-foot .in-order { flex-wrap: nowrap; align-items: center; color: var(--snow); } .in-order span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .in-order small { display: block; color: var(--dim); font-size: 13px; } .in-order .btn { flex: none; min-height: 32px; padding: 2px 12px; font-size: 13px; }
 .app.off i { filter: grayscale(1); opacity: .55; }
+.kite-bar { padding-left: 4px; }
+.kite-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+/* On an upright phone it stays clear of the round buttons on the right */
+@media (orientation: portrait) {
+  .hud.touch .kite-bar { margin-left: -32px; gap: 4px; }
+  .hud.touch .kite-bar .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+}

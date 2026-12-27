@@ -21,6 +21,7 @@ import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SponsorBanners } from './Sponsor.tsx'
 import { Thleng } from './Thleng.tsx'
+import { Kites } from './Kites.tsx'
 import { Projectors } from './Projectors.tsx'
 import { Speakers } from './Speakers.tsx'
 import { Ruai } from './Ruai.tsx'
@@ -142,6 +143,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Speakers />
       <Projectors />
       <Camps />
+      <Kites />
       <Ramhlun />
       <Grill />
       {zone && <><Strollers /><StreetOtb /><SecondhandPile /><DanceFloor /><ZoneSigns /></>}

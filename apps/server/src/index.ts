@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, KITE, PhoneBit, kiteOk, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -948,7 +948,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'hold':
         me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) ? m.item : null
-        me.phone = Number.isInteger(m.phone) && m.phone >= 0 && m.phone <= 7 ? m.phone : 0
+        me.phone = Number.isInteger(m.phone) && m.phone >= 0 && m.phone <= 15 ? m.phone : 0
+        // A kite needs the wind on the peak. A little leeway, as they may be a step further than was last heard
+        if (me.phone & PhoneBit.kite && (me.hold !== KITE || !kiteOk(me.p[0], me.p[2], 2))) me.phone -= PhoneBit.kite
         return this.all({ t: 'hold', id: me.id, item: me.hold, phone: me.phone }, me.id)
       // Items are free toys that live in each player's browser, so the server only makes sure that
       // both people are here and that the other one said yes. Coins can never be given.

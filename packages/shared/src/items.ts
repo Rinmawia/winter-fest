@@ -96,6 +96,8 @@ export const ITEMS = {
   // Planted on the ground, then run from the Speaker app, see speaker.ts
   speaker: { name: 'Bluetooth speaker', use: 'Plant', hint: 'Plant it in the park, the carnival, the kawnchei or on the hill, and play songs from YouTube for everyone around.' },
   projector: { name: 'Projector', use: 'Plant', hint: 'Plant it where a speaker may stand, and show movies and music videos from YouTube in the air like a hologram. The sound needs a Bluetooth speaker beside it.' },
+  // See kite.ts
+  kite: { name: 'Kite', use: 'Fly', hint: 'Fly it on the peak of Sakawrhmuituai Tlang, and take a selfie from up there. No two look the same.' },
 } as const
 export type ItemId = keyof typeof ITEMS
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[]
@@ -122,7 +124,7 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. The speaker is ₹250 (Rin, 2026-12-26), the projector 4,000 coins (Rin, 2026-12-27). */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { kite: 10, gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
 /** Everyone gets their own at the counter, so it is never given away or kept for another visit. */

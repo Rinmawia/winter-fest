@@ -6,6 +6,7 @@ import { blip } from '../lib/audio.ts'
 import { addShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
+import { findMe } from '../lib/kite.ts'
 import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
 import { autoFocus, portrait } from '../lib/portrait.ts'
 import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
@@ -351,11 +352,28 @@ export function Camera() {
   const glass = useRef<HTMLDivElement>(null)
   /** Opened from a private chat: the photo goes there. */
   const chat = useRef(forChat()).current
+  /** Looking down from your kite. */
+  const kite = useRef(get().kiteCam).current
   useEffect(() => {
     const pitch = cam.pitch
     cam.photo = true
     cam.lens = 1
     cam.pitch = 0
+    // From the kite: CameraRig points it at you, and you look up at it
+    if (kite) {
+      const yaw = cam.yaw
+      cam.kite = true
+      findMe()
+      me.ry = Math.PI / 2
+      return () => {
+        cam.photo = cam.kite = false
+        cam.lens = 1
+        cam.yaw = yaw
+        cam.pitch = pitch
+        set({ kiteCam: false })
+        strikePose(null)
+      }
+    }
     // Opens as a selfie with whatever you were looking at behind you. A professional camera points ahead
     const ahead = get().hold === PRO_CAMERA
     if (!ahead) cam.yaw += Math.PI
@@ -392,7 +410,7 @@ export function Camera() {
   }
   const [lens, setLabel] = useState(1)
   const pro = useStore((s) => s.owned.includes(PRO_CAMERA))
-  const end = pro && !selfie ? LENS.tele : LENS.max
+  const end = kite ? LENS.kite : pro && !selfie ? LENS.tele : LENS.max
   // Nothing stays zoomed further than it can go: back to a selfie, or the camera was given away
   useEffect(() => { if (cam.lens > longest()) setLabel(setLens(1)) }, [end])
   const [mm, setMm] = useState(WIDE_MM)
@@ -480,18 +498,19 @@ export function Camera() {
         <div className="glass" ref={glass}>
           {blink && <div className="blink" />}
           <button className="cam-btn tl" aria-label={chat ? 'Back to the chat' : 'Close camera'} onClick={() => (chat ? fromCamera() : set({ phone: null }))}><Icon n="close" /></button>
-          <span className="cam-mode">{chat ? 'Photo for the chat' : soft ? 'Portrait' : selfie ? 'Selfie' : 'Camera'}</span>
+          <span className="cam-mode">{chat ? 'Photo for the chat' : kite ? 'From your kite' : soft ? 'Portrait' : selfie ? 'Selfie' : 'Camera'}</span>
           {soft && <span className="cam-hint">Tap to focus</span>}
           {ring && <i key={ring.n} className="cam-focus" style={{ left: `${ring.x}%`, top: `${ring.y}%` }} />}
           <div className="cam-tools">
-            <button className="cam-btn" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={flip}><Icon n="flip" /></button>
+            {kite ? <button className="cam-btn" aria-label="Look at me again" title="Look at me again" onClick={findMe}><Icon n="user" /></button>
+              : <button className="cam-btn" aria-label={selfie ? 'Back camera' : 'Selfie camera'} onClick={flip}><Icon n="flip" /></button>}
             <button className="cam-btn" aria-label={light ? 'Flash off' : 'Flash on'} aria-pressed={light} onClick={toggleLight}><Icon n="bolt" /></button>
-            <button className="cam-btn" aria-label={soft ? 'Portrait mode off' : 'Portrait mode on'} title="Portrait mode" aria-pressed={soft} onClick={() => setSoft(!soft)}><Icon n="portrait" /></button>
+            {!kite && <button className="cam-btn" aria-label={soft ? 'Portrait mode off' : 'Portrait mode on'} title="Portrait mode" aria-pressed={soft} onClick={() => setSoft(!soft)}><Icon n="portrait" /></button>}
           </div>
-          {selfie && (
+          {(selfie || kite) && (
             <div className="cam-poses" role="group" aria-label="Poses">
               {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}
-              {partner && <button className="cam-pose kiss" onClick={askKiss}>Kiss</button>}
+              {partner && !kite && <button className="cam-pose kiss" onClick={askKiss}>Kiss</button>}
             </div>
           )}
           {soft && (
@@ -503,11 +522,11 @@ export function Camera() {
           )}
           <div className="cam-zoom" role="group" aria-label="Zoom">
             <button className="cam-btn" aria-label="Zoom out" disabled={lens <= LENS.min} onClick={() => zoomTo(lens - stepAt(lens - 0.05))}>−</button>
-            {end > LENS.max ? STOPS.map((k) => k === stop
+            {end > LENS.max ? STOPS.filter((k) => k <= end).map((k) => k === stop
               ? <button key={k} className="stop on" aria-pressed="true" aria-label={`Zoom ${k}x`} onClick={() => zoomTo(k)}>{lens.toFixed(1)}x<small>{mm} mm</small></button>
               : <button key={k} className="stop" aria-pressed="false" aria-label={`Zoom ${k}x`} onClick={() => zoomTo(k)}>{k}</button>)
               : <span>{lens.toFixed(1)}x<small>{mm} mm</small></span>}
-            <button className="cam-btn" aria-label="Zoom in" disabled={lens >= end && (pro || selfie)} onClick={further}>+</button>
+            <button className="cam-btn" aria-label="Zoom in" disabled={lens >= end && (pro || selfie || kite)} onClick={further}>+</button>
           </div>
           <div className="cam-row">
             <button className="cam-btn" aria-label="Open snaps" style={chat ? { visibility: 'hidden' } : undefined} onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>

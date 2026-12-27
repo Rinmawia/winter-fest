@@ -72,7 +72,7 @@ let opens = 0
 export function connect() {
   if (ws) return
   watchApps()
-  useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light) syncHands() })
+  useStore.subscribe((s, was) => { if (s.hold !== was.hold || s.phone !== was.phone || s.selfie !== was.selfie || s.light !== was.light || s.kite !== was.kite || s.kiteCam !== was.kiteCam) syncHands() })
   ws = new PartySocket({ host: import.meta.env.VITE_PARTY_HOST || location.host, party: PARTY, room: ROOM, maxEnqueuedMessages: 0 })
   ws.binaryType = 'arraybuffer'
   // Someone who stands still has nothing to say, and silent connections are closed

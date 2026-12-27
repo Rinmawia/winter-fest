@@ -228,7 +228,7 @@ function whose(p: THREE.Vector3): Ent | null {
   let best: Ent | null = null
   let score = 0.8
   for (const e of [me, ...ents.values()]) {
-    if (e === me && !cam.selfie && !drone.on) continue
+    if (e === me && !cam.selfie && !cam.kite && !drone.on) continue
     const s = bodySize(e)
     const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z) / s
     if (d < score && p.y > e.pos.y - 0.2 && p.y < e.pos.y + 2.4 * s) { best = e; score = d }

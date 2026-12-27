@@ -68,7 +68,7 @@ export function SkyLight() {
   useFrame(({ camera, scene }) => {
     stepSky()
     const flash = cam.photo && get().light
-    const fill = cam.photo && (cam.selfie || flash)
+    const fill = cam.photo && (cam.selfie || cam.kite || flash)
     // As bright as this player likes it
     const bright = get().scene.light / 100
     const bolt = lightning()
@@ -78,7 +78,7 @@ export function SkyLight() {
     above.current.intensity = (THREE.MathUtils.lerp(night * lone, day + 0.45 * (1 - sky.sunny), sky.day) + (flash ? 0.1 : 0) + bolt * 0.7) * bright
     above.current.color.setRGB(...sky.color.above.toArray(), THREE.SRGBColorSpace)
     above.current.groundColor.setRGB(...sky.color.below.toArray(), THREE.SRGBColorSpace)
-    lamp.current.intensity = Math.max(flash ? 1.9 : fill ? 1.6 : 0, sun, sky.moony * (real ? 0.8 : 0.45)) * bright
+    lamp.current.intensity = Math.max(flash ? 1.9 : fill ? (cam.kite ? 0.8 : 1.6) : 0, sun, sky.moony * (real ? 0.8 : 0.45)) * bright
     if (fill) lamp.current.color.set('#fff1de')
     else lamp.current.color.setRGB(...sky.light.toArray(), THREE.SRGBColorSpace)
     if (fill) camera.getWorldDirection(from).negate()

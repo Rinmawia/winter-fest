@@ -1,4 +1,6 @@
 import { type ItemId, FOODS, FOOD_ITEMS, type FoodItem, type FoodKind } from '@winter-fest/shared'
+import { kitePicture } from '../lib/kiteArt.ts'
+import { useStore } from '../lib/store.ts'
 
 const dot = (x: number, y: number) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.15" fill="currentColor" stroke="none" />
 const P = {
@@ -107,6 +109,11 @@ export const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string 
     case 'leaf': return <><path d="M3 14l9-7 9 7-9 6z" fill={d} /><path d="M7 11.5h10" stroke="#c9a46a" strokeWidth="1.6" /><path d="M12 7v13" stroke="#3a6b2a" strokeWidth="1" /></>
   }
 }
+/** Your own kite, as nobody else has it. */
+function KiteIcon() {
+  const tag = useStore((s) => s.players[s.myId]?.tag ?? '')
+  return <><path d="M12 20c-1.500 1.500 2 2 0 3.500" stroke="#f4f2ec" strokeWidth="1" fill="none" /><image href={kitePicture(tag)} x="0" y="-1" width="24" height="24" /></>
+}
 const I: Record<ItemId, React.ReactNode> = {
   glowstick: <rect x="10" y="3" width="4" height="18" rx="2" fill="#5ff0b0" transform="rotate(30 12 12)" />,
   snowball: <circle cx="12" cy="12" r="8" fill="#f4fbff" />,
@@ -137,6 +144,7 @@ const I: Record<ItemId, React.ReactNode> = {
   thleng: <><ellipse cx="12" cy="13" rx="10.5" ry="6" fill="#c9973f" /><ellipse cx="12" cy="12.2" rx="9" ry="4.8" fill="#e9c877" /><ellipse cx="12" cy="12.6" rx="6.2" ry="3" fill="#d9b05a" /></>,
   projector: <><path d="M10 14 3 9.500V2h18v7.500L14 14z" fill="#5fe9ff" opacity=".28" /><rect x="3" y="2" width="18" height="8" rx="1" fill="#5fe9ff" opacity=".55" /><path d="M10.500 4v4l3.500-2z" fill="#fff" /><rect x="3.500" y="14" width="17" height="7" rx="2.200" fill="#e8edf2" /><circle cx="9" cy="17.500" r="2.400" fill="#26394c" /><circle cx="9" cy="17.500" r="1.200" fill="#5fe9ff" /><path d="M14 16.500h4M14 18.500h4" stroke="#8fa3b5" strokeWidth="1" /></>,
   speaker: <><path d="M6 9V5.500h12V9" fill="none" stroke="#ff7a3d" strokeWidth="1.8" strokeLinejoin="round" /><rect x="2" y="8" width="20" height="12" rx="4.5" fill="#26394c" /><path d="M2 12.500A4.500 4.500 0 0 1 4.500 8.500v11A4.500 4.500 0 0 1 2 15.500zM22 12.500a4.500 4.500 0 0 0-2.500-4v11a4.500 4.500 0 0 0 2.500-4z" fill="#ff7a3d" /><circle cx="8.7" cy="14" r="3" fill="#0d141b" /><circle cx="15.3" cy="14" r="3" fill="#0d141b" /><circle cx="8.7" cy="14" r="1.3" fill="#8fa3b5" /><circle cx="15.3" cy="14" r="1.3" fill="#8fa3b5" /></>,
+  kite: <KiteIcon />,
   proCamera: <><path d="M2 8.5a1.5 1.5 0 0 1 1.5-1.5H6l1.3-2h4.4L13 7h1v12H3.5A1.5 1.5 0 0 1 2 17.5z" fill="#3a4557" /><rect x="3.5" y="9" width="3" height="1.6" rx=".6" fill="#c83313" /><rect x="9" y="8.6" width="8.5" height="9" rx="1" fill="#eef2f5" /><path d="M14 8.6v9" stroke="#c83313" strokeWidth="1.2" /><rect x="17.5" y="7.4" width="4" height="11.4" rx="1" fill="#1d2330" /><rect x="21" y="8.6" width="1.4" height="9" rx=".7" fill="#6fb7ff" /></>,
   gift: <><rect x="4" y="8" width="16" height="13" rx="1.5" fill="#2fb58a" /><path d="M12 8v13M4 13h16M12 8C8 8 7 3 10 3s2 5 2 5 0-5 3-5 1 5-3 5" stroke="#ffd166" strokeWidth="2.4" fill="none" /></>,
   guitar: <><circle cx="9" cy="16" r="5.5" fill="#e5383b" /><path d="M11 14L20 4" stroke="#b97a4e" strokeWidth="3" /><circle cx="9" cy="16" r="1.6" fill="#0f1d2b" /></>,

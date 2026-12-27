@@ -1,4 +1,6 @@
 import { useFrame } from '@react-three/fiber'
+import { kiteUp } from '@winter-fest/shared'
+import { kites } from '../lib/kite.ts'
 import { IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -514,6 +516,7 @@ function Simulation() {
       e.pose.phone = players[e.id]?.phone ?? 0
       e.pose.table = e.pose.hold === RUAI_PLATE && e.anim === Anim.sit && atRuaiTable(e.pos.x, e.pos.z)
       if (players[e.id]?.look.legend === 'lal') e.pose.noSmoke = zoneAt(e.pos.x, e.pos.z) === 'pit'
+      e.pose.kite = kiteUp(players[e.id]) ? kites.get(e.id)?.at ?? null : null
       if (e === me) e.pose.hidePhone = cam.photo && cam.selfie
       if (!e.obj) continue
       e.obj.position.copy(e.pos)
@@ -535,7 +538,7 @@ function Simulation() {
       const back = 1.1 * (e.flat ?? 0)
       const lens = Math.hypot(camera.position.x - e.pos.x + Math.sin(e.ry) * back, camera.position.y - e.pos.y - 1.2 + (e.flat ?? 0), camera.position.z - e.pos.z + Math.cos(e.ry) * back)
       if (e === me) feed.meShown = !gone.includes(me.id)
-      e.obj.visible = e === me ? !(cam.photo && !cam.selfie) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
+      e.obj.visible = e === me ? !(cam.photo && !cam.selfie && !cam.kite) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
     }
     if (streetOtb.since) dancers.set('otb', { pos: streetOtb.pos, since: streetOtb.since, loud: STREET_LOUD })
     stepLegends(dt)
@@ -745,7 +748,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))
   return (
     <group ref={ref}>
-      <group visible={!creature}><Avatar look={info.look} mole={mole} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} plate={info.plate} beam={!mine && !creature} /></group>
+      <group visible={!creature}><Avatar look={info.look} mole={mole} pose={ent.pose} hold={info.hold} phone={info.phone} kit={info.kit} plate={info.plate} tag={info.tag} beam={!mine && !creature} /></group>
       {creature && <Creature as={creature} ent={ent} />}
       <mesh ref={shadow} rotation-x={-Math.PI / 2} position-y={0.03} scale={1.3 * (tiny(info.look) ? 0.6 : 1)} material={blobMat} raycast={() => null}>
         <planeGeometry />
@@ -785,7 +788,7 @@ function pickNear(camera: THREE.Camera) {
   const was = new Set(s.near)
   camera.getWorldDirection(view)
   const tele = cam.photo && !cam.selfie && cam.lens > 2
-  const zoomed = s.scope || tele || (drone.on && drone.lens > 1.5)
+  const zoomed = s.scope || tele || cam.kite || (drone.on && drone.lens > 1.5)
   // With a long lens only the people in the picture count
   const [cone, aside] = tele ? [0.97, 25] : zoomed ? [0.9, 5] : [0.3, 2]
   const must = new Set([...(cam.booth ? s.pod?.members ?? [] : []), s.following, drone.target?.kind === 'player' ? drone.target.id : null, s.modal?.k === 'player' ? s.modal.id : null, shotOf(), ...Object.keys(s.spelled), ...s.links.flatMap((l) => (l.leader === s.myId || l.follower === s.myId ? [l.leader, l.follower] : []))])
