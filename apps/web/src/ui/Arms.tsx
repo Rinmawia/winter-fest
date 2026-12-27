@@ -237,7 +237,7 @@ export function SwapButton() {
 }
 
 const STOCK_BLURB: Partial<Record<StockItem, string>> = {
-  kite: 'Its shape, colors and pattern are made for you alone. The string can snap, sooner the longer it is, so bring a spare. The next one looks different.',
+  kite: 'Its shape, colors and pattern are made for you alone. Now and then a string snaps, so bring a spare. The next one looks different.',
   firework: 'Bursts in a random colour and shape.',
   fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
   tent: 'Yours to use again and again.',

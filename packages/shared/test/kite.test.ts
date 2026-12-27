@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CREST, DIP, ITEM_PRICE, KITE, KITE_KINDS, KITE_PATTERNS, KITE_SHAPES, PhoneBit, REELS, REEL_START, STOCK, isCounted, kiteSeed, kiteSeedOf, reelOf, snapChance, TLANG_FOOT, TLANG_PEAK, hill, kiteAt, kiteDesign, kiteOk, kiteUp } from '../src/index.ts'
+import { CREST, DIP, ITEM_PRICE, KITE, KITE_KINDS, KITE_PATTERNS, KITE_SHAPES, KITE_SNAP, PhoneBit, REELS, STOCK, isCounted, kiteSeed, kiteSeedOf, reelOf, snapAfter, TLANG_FOOT, TLANG_PEAK, hill, kiteAt, kiteDesign, kiteOk, kiteUp } from '../src/index.ts'
 
 const tags = Array.from({ length: 400 }, (_, i) => (i * 7919).toString(16).padStart(12, '0'))
 test('a kite costs 10 coins, each', () => { assert.equal(STOCK[KITE].price, 10); assert.ok(isCounted(KITE) && !ITEM_PRICE[KITE]) })
@@ -42,7 +42,9 @@ test('the string and the kite fit into one number beside the phone', () => {
     assert.ok(phone & PhoneBit.light && !(phone & 3) && kiteUp({ hold: KITE, phone }))
   }
 })
-test('a longer string snaps sooner', () => {
-  REELS.forEach((_, i) => assert.ok(!i || snapChance(i) > snapChance(i - 1)))
-  assert.ok(Math.abs(snapChance(0) - 0.01) < 1e-9 && Math.abs(snapChance(REELS.length - 1) - 0.15) < 1e-9 && snapChance(REEL_START) < 0.06)
+test('the string snaps in 5 of 100 flights, and never right away', () => {
+  const all = Array.from({ length: 1000 }, (_, i) => snapAfter(i / 1000, (i % 7) / 7))
+  const gone = all.filter(Number.isFinite)
+  assert.equal(gone.length, 50)
+  assert.ok(gone.every((ms) => ms >= KITE_SNAP.from && ms <= KITE_SNAP.to))
 })

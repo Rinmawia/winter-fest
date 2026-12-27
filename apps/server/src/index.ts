@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, KITE, KITE_KINDS, KITE_SNAP, PhoneBit, kiteOk, reelOf, snapChance, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -95,8 +95,8 @@ export interface Player extends PlayerInfo {
   fight?: { health: number; until: number; gel: number; at: number }
   /** When their melee weapon last swung. */
   swingAt?: number
-  /** When their kite went up. */
-  kiteAt?: number
+  /** While their kite is up: when its string snaps, mostly never. */
+  snapAt?: number
   /** Checked as an admin, so their phone shows new top-ups and stall requests. */
   admin?: boolean
   muted: boolean
@@ -961,8 +961,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         me.phone = Number.isInteger(m.phone) && m.phone >= 0 ? m.phone % PhoneBit.kiteNo : 0
         // A kite needs the wind on the peak. A little leeway, as they may be a step further than was last heard
         if (me.phone & PhoneBit.kite && (me.hold !== KITE || !kiteOk(me.p[0], me.p[2], 2))) me.phone -= PhoneBit.kite
-        if (!(me.phone & PhoneBit.kite)) { me.phone %= PhoneBit.kite; me.kiteAt = undefined }
-        else me.kiteAt ??= Date.now()
+        if (!(me.phone & PhoneBit.kite)) { me.phone %= PhoneBit.kite; me.snapAt = undefined }
+        else me.snapAt ??= Date.now() + snapAfter()
         if (me.hold === KITE) me.phone += this.kiteNo(me.uid) * PhoneBit.kiteNo
         return this.all({ t: 'hold', id: me.id, item: me.hold, phone: me.phone }, me.id)
       // Items are free toys that live in each player's browser, so the server only makes sure that
@@ -2076,18 +2076,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
 
   /** Which of their kites a player is on: it counts up with each one that flew away. */
   kiteNo = (uid: string) => (this.sql<{ n: number }>`SELECT n FROM kites_lost WHERE uid = ${uid}`[0]?.n ?? 0) % KITE_KINDS
-  kitesAt = 0
-  /** Once a second the wind pulls at every kite that is up (Rin, 2026-12-27). */
+  /** The wind takes the few kites whose string snaps now, see KITE_SNAP. */
   stepKites() {
     const now = Date.now()
-    if (now - this.kitesAt < 1000) return
-    this.kitesAt = now
-    for (const p of this.players.values()) if (p.kiteAt && now - p.kiteAt > KITE_SNAP.graceMs && Math.random() < snapChance(reelOf(p.phone)) / 60) this.loseKite(p)
+    for (const p of this.players.values()) if (p.snapAt && now >= p.snapAt) this.loseKite(p)
   }
   /** The string snaps, and that kite is gone. */
   loseKite(p: Player) {
-    if (!p.kiteAt) return
-    p.kiteAt = undefined
+    if (!p.snapAt) return
+    p.snapAt = undefined
     this.sql`INSERT INTO kites_lost (uid, n) VALUES (${p.uid}, 1) ON CONFLICT (uid) DO UPDATE SET n = n + 1`
     const left = Math.max(0, this.stockOf(p.uid, KITE) - 1)
     const no = this.kiteNo(p.uid)

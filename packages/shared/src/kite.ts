@@ -14,11 +14,12 @@ export const KITE_FLY = { rise: 0.6, upMs: 4500, downMs: 700, reel: 7 } as const
 export const REELS = [8, 12, 17, 23, 30, 38, 47, 57] as const
 export const REEL_START = 3
 /**
- * How likely the string is to snap within a minute: the longer it is, the more the wind pulls. From 1 in 100 reeled
- * in to 15 in 100 all the way out, about 5 in 100 as it goes up. Never in the first seconds.
+ * In 5 of 100 flights the string snaps (Rin, 2026-12-27), some time between `from` and `to` ms after the kite went up.
+ * It is settled as it goes up, so a longer flight or string is no riskier.
  */
-export const KITE_SNAP = { least: 0.01, most: 0.15, graceMs: 20_000 } as const
-export const snapChance = (reel: number) => KITE_SNAP.least + ((KITE_SNAP.most - KITE_SNAP.least) * (REELS[reel] - REELS[0])) / (REELS[REELS.length - 1] - REELS[0])
+export const KITE_SNAP = { chance: 0.05, from: 20_000, to: 180_000 } as const
+/** How long after going up the string of this flight snaps, or never. */
+export const snapAfter = (roll = Math.random(), when = Math.random()) => (roll < KITE_SNAP.chance ? KITE_SNAP.from + when * (KITE_SNAP.to - KITE_SNAP.from) : Infinity)
 /** Along the crest of the hill and over its camping ground: the wind only carries a kite up there. */
 export const kiteOk = (x: number, z: number, slack = 0.3) => z > CREST.z0 - 2 && onTlang(x, z, slack)
 export const kiteUp = (p: Pick<PlayerInfo, 'hold' | 'phone'> | undefined) => p?.hold === KITE && (p.phone & PhoneBit.kite) !== 0
