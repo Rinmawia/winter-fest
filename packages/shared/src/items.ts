@@ -57,6 +57,14 @@ export const ITEMS = {
   puanThrow: { name: 'Puan throw', use: 'Lay over', hint: 'A woven Mizo cloth over the roof of your tent.' },
   doorRug: { name: 'Door rug', use: 'Lay out', hint: 'A soft rug before the door of your tent.' },
   flowerPots: { name: 'Flower pots', use: 'Put up', hint: 'Two pots of flowers beside the door of your tent.' },
+  // For the riverside, see fishing.ts and crafts.ts (Rin, 2026-12-27)
+  rod: { name: 'Bamboo rod', use: 'Cast', hint: 'A simple rod to begin with. Fish take their time, and some get away.' },
+  rod2: { name: 'River rod', use: 'Cast', hint: 'Bites come sooner, fewer get away, and rarer fish show up.' },
+  rod3: { name: 'Master rod', use: 'Cast', hint: 'Quick bites, a firm hook and the best luck with rare fish.' },
+  bucket: { name: 'Fish bucket', use: 'Look inside', hint: 'Keeps up to 10 fish. Without one, every fish goes back into the river.' },
+  lifeJacket: { name: 'Life jacket', use: 'Swim', hint: 'Having it is enough: walk into the river and swim.' },
+  kayak: { name: 'Single kayak', use: 'Put in', hint: 'Your own kayak for one. Put it in at the river as often as you like.' },
+  kayak2: { name: 'Couple kayak', use: 'Put in', hint: 'Two seats: you steer, and a friend gets in at the front.' },
   sticks: { name: 'Firewood', use: 'Add', hint: 'Twigs and branches from the hill. They keep a bonfire burning.' },
   // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
   chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
@@ -253,6 +261,14 @@ export const STOCK = {
   puanThrow: { price: 90, fuse: 0, burn: 0, odds: 0 },
   doorRug: { price: 40, fuse: 0, burn: 0, odds: 0 },
   flowerPots: { price: 40, fuse: 0, burn: 0, odds: 0 },
+  // For the riverside. What Rin asked was that they go by the camping gear's prices
+  rod: { price: 60, fuse: 0, burn: 0, odds: 0 },
+  rod2: { price: 150, fuse: 0, burn: 0, odds: 0 },
+  rod3: { price: 350, fuse: 0, burn: 0, odds: 0 },
+  bucket: { price: 40, fuse: 0, burn: 0, odds: 0 },
+  lifeJacket: { price: 80, fuse: 0, burn: 0, odds: 0 },
+  kayak: { price: 250, fuse: 0, burn: 0, odds: 0 },
+  kayak2: { price: 400, fuse: 0, burn: 0, odds: 0 },
   // Only picked up, never sold
   sticks: { price: 0, fuse: 0, burn: 0, odds: 0 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -291,6 +307,9 @@ export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && 
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
 export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
+/** For the riverside: rods, the bucket, the life jacket and kayaks. They are used again and again. */
+export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'bucket', 'lifeJacket', 'kayak', 'kayak2'] as const satisfies readonly StockItem[]
+export const isRiverItem = (x: unknown): x is (typeof RIVER_ITEMS)[number] => (RIVER_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']
 
@@ -336,6 +355,6 @@ export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce' && STOCK[f].pr
 export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)
 /** Things whose count the server keeps, so that giving one away moves one of them over. */
-export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x) || x === 'kite'
-/** What the Store sells by the piece, as many as you like: fireworks, kites and camping things. */
+export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x) || isRiverItem(x) || x === 'kite'
+/** What the Store sells by the piece, as many as you like: fireworks, kites, camping things and what one needs at the river. */
 export const STORE_STOCK = STOCK_ITEMS.filter((i) => STOCK[i].price > 0 && !isFood(i))

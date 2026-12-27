@@ -5,6 +5,7 @@ import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { kiteOff } from './kite.ts'
 import { gotFetch } from './clover.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
+import { craftGone, gotCraft, gotLanded, gotLine, gotLost, riverWelcome } from './river.ts'
 import { campGone, gearGone, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
@@ -191,6 +192,7 @@ function handle(m: ServerMsg) {
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
         camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [], kiteNo: m.kiteNo ?? 0, fetch: null,
       })
+      riverWelcome(m)
       gotFetch(m.fetch ?? null, true)
       tellApp(true)
       setThleng(m.thleng ?? { phase: null, left: [0, 0] })
@@ -602,6 +604,13 @@ function handle(m: ServerMsg) {
     case 'speakerAsk': return gotSpeaker(m)
     case 'floorOver': return gotFloorOver(m)
     case 'floorGift': return gotFloorGift(m)
+    case 'line': return gotLine(m)
+    case 'landed': return gotLanded(m)
+    case 'lost': return gotLost(m.why)
+    case 'bucket': return set({ bucket: m.fish })
+    case 'craft': return gotCraft(m.c)
+    case 'craftGone': return craftGone(m.id)
+    case 'boatLine': return set({ boatLine: m.ids })
     case 'camp': return gotCamp(m.camp)
     case 'tentIn': return gotIn(m.id, m.ok)
     case 'gear': return gotGear(m.gear)

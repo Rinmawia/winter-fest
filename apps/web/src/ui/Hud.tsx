@@ -25,6 +25,7 @@ import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
 import { Bag, useCarried } from './Bag.tsx'
 import { dozeOff, inBed, lookWithin, placeMove, rest, turnMove } from '../lib/camp.ts'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
+import { RiverPill } from './River.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
 
@@ -392,6 +393,7 @@ function Bottom({ touch }: { touch: boolean }) {
       <SkyPill />
       <InTent />
       <KitePill />
+      <RiverPill />
       <FetchPill />
       <JobPill />
       <WayPill />

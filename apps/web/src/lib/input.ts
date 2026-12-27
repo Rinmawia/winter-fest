@@ -4,6 +4,7 @@ import { SPELL_IDS } from '@winter-fest/shared'
 import { carried } from './bag.ts'
 import { turnMove } from './camp.ts'
 import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } from './magic.ts'
+import { craftOff } from './river.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
@@ -112,6 +113,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         // With nothing open, Esc steps off a Gel Blaster pod, or a locked ride seat
         if (!s.modal && !s.phone && !s.bag && seat.on && (seat.on.lock || EXIT_RIDES.includes(seat.on.kind))) {
           if (onPod()) return leavePod()
+          if (seat.on.kind === 'craft') return craftOff()
           // A ride asks first; Esc again says yes
           if (EXIT_RIDES.includes(seat.on.kind)) return performance.now() - exitAsk.at < EXIT_ASK_MS ? emergencyExit() : askExit()
           return void leaveSeat(true)

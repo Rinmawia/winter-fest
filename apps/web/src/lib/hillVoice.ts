@@ -197,3 +197,61 @@ export function windSamples(rate: number, rnd: Rnd = Math.random): Float32Array 
   for (let i = 0; i < over; i++) { const k = i / over; out[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k) }
   return level(out)
 }
+
+/** Laid over its own beginning, so that it goes round without a seam. */
+function round(raw: Float32Array, n: number): Float32Array {
+  const over = raw.length - n
+  const out = raw.slice(0, n)
+  for (let i = 0; i < over; i++) { const k = i / over; out[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k) }
+  return level(out)
+}
+/** Ten seconds of a river over stones: a soft rush, and bubbles that glug in it. */
+export function riverSamples(rate: number, rnd: Rnd = Math.random): Float32Array {
+  const n = rate * 10
+  const raw = new Float32Array(n + rate)
+  let [a, b, c] = [0, 0, 0]
+  for (let i = 0; i < raw.length; i++) {
+    const w = rnd() * 2 - 1
+    a += (w - a) * 0.35
+    b += (a - b) * 0.3
+    c += (b - c) * 0.05
+    raw[i] = (b - c) * (0.75 + 0.25 * Math.sin((i / n) * TAU * 2))
+  }
+  for (let k = 0; k < 170; k++) {
+    // Each bubble rises a little in its note before it bursts
+    const from = Math.floor(rnd() * (raw.length - rate * 0.12))
+    const [f, len, vol] = [350 + rnd() * 900, 0.02 + rnd() * 0.06, 0.05 + rnd() * 0.16]
+    for (let i = 0, p = 0; i < len * rate; i++) {
+      const t = i / rate / len
+      p += (TAU * f * (1 + 0.5 * t)) / rate
+      raw[from + i] += Math.sin(p) * Math.sin(Math.PI * t) ** 2 * vol
+    }
+  }
+  return round(raw, n)
+}
+/** Eight seconds of a waterfall: a deep roar with a hiss on top. */
+export function fallsSamples(rate: number, rnd: Rnd = Math.random): Float32Array {
+  const n = rate * 8
+  const raw = new Float32Array(n + rate)
+  let [a, b, h] = [0, 0, 0]
+  for (let i = 0; i < raw.length; i++) {
+    const w = rnd() * 2 - 1
+    a += (w - a) * 0.12
+    b += (a - b) * 0.12
+    h += (w - h) * 0.6
+    raw[i] = b * 2.4 + h * 0.16 * (0.8 + 0.2 * Math.sin((i / n) * TAU * 3))
+  }
+  return round(raw, n)
+}
+/** A float, or a fish, that breaks the water. */
+export function plopSamples(rate: number, rnd: Rnd = Math.random): Float32Array {
+  const out = new Float32Array(Math.floor(rate * 0.4))
+  let [p, was] = [0, 0]
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate
+    p += (TAU * (260 + 520 * Math.min(1, t / 0.09))) / rate
+    was += ((rnd() * 2 - 1) - was) * 0.3
+    out[i] = Math.sin(p) * Math.exp(-t * 26) * Math.min(1, t * 300) + was * 0.5 * Math.exp(-t * 14) * Math.min(1, t * 60)
+  }
+  return level(out)
+}

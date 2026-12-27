@@ -32,12 +32,12 @@ export function Pets() {
 const SLOTS: [number, number][] = [[-0.85, -1.05], [0.85, -1.15], [0, -1.9], [-1.6, -1.8], [1.6, -1.9]]
 /** Up in the air with Lalruanga they spread out at either wing, so the view ahead and the flying trail stay clear, the fifth overhead: across, back, up. */
 const AIR: [number, number, number][] = [[-1.5, 0.5, 0.1], [1.5, 0.35, 0.4], [-2.4, -0.7, 0.75], [2.4, -0.8, 0.15], [0, 0.6, 2.2]]
-/** Pets wait out Gel Blaster War and the rides, and come back to the owner's side after. */
-const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide])
+/** Pets wait out Gel Blaster War, the rides and the river, and come back to the owner's side after. */
+const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.paddle, Anim.swim])
 /** The owner is dancing or cheering: the pets bounce along. */
 const PARTY: ReadonlySet<number> = new Set([...DANCES, Anim.cheer, Anim.wave])
 const away = (o: Ent, mine: boolean) =>
-  inArena(o.pos.z) || (mine ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'bed' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
+  inArena(o.pos.z) || (mine && o.anim !== Anim.swim ? !!seat.on && seat.on.kind !== 'bench' && seat.on.kind !== 'bed' && seat.on.kind !== 'gym' : RIDING.has(o.anim))
 
 /** Where a pet waits while its owner lies in a tent: outside, on the side without the firewood, those of a second owner further out. */
 function byTent(o: Ent, slot: number) {

@@ -6,6 +6,8 @@
 import { CARNIVAL, CLEARINGS, KIDS, PATHS, PATH_W, SHOPS } from './park.ts'
 import { RN_LANES, RN_ROAD, onRoad } from './ramhlun.ts'
 import { TLANG, TRAIL, onTlang } from './tlang.ts'
+import { RIVER_PATH, WATER, inValley } from './river.ts'
+import { hill } from './park.ts'
 import { type Rect, FEST, PIT, TREE, inside } from './world.ts'
 
 /** Paved in the festival and the back yard. The scene and the map draw these. */
@@ -26,7 +28,7 @@ export const TREE_WALK = { x0: -53, z0: 76.6, x1: FEST.x0, z1: 78 } as const
 export function paved(x: number, z: number): boolean {
   if (onRoad(z) || RN_LANES.some((l) => x > l.x0 && x < l.x1 && z > RN_ROAD.z && z <= -19.4)) return true
   // The trail begins a few metres before the gate
-  if (z > TLANG.z0) return onTlang(x, z)
+  if (z > TLANG.z0) return onTlang(x, z) || RIVER_PATH.some((p) => Math.hypot(p.x - x, p.z - z) < p.half) || inValley(x, z) && hill(x, z) > WATER
   if (z > TRAIL[0].z - PATH_W && Math.abs(x - TRAIL[0].x) < TRAIL[0].half) return true
   if (x < CARNIVAL.x1) {
     // One paved ground, but not behind the game booths, behind the shops or through the kids' area

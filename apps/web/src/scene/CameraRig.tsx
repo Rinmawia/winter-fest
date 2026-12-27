@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Anim, BOOTH_CAM, BOOTH_SPOT, TENTS, ZIP, hill, inTent, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
+import { Anim, BOOTH_CAM, BOOTH_SPOT, TENTS, WATER, ZIP, hill, inTent, onRiverside, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
 import { inBed, inside, rest } from '../lib/camp.ts'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
@@ -237,7 +237,7 @@ export function CameraRig() {
         const sin = Math.sin(me.ry)
         const cos = Math.cos(me.ry)
         // Sitting, the hand is lower and nearer: under a ride's roof, and in front of the body
-        const sat = me.anim === Anim.seat || me.anim === Anim.sit
+        const sat = me.anim === Anim.seat || me.anim === Anim.sit || me.anim === Anim.paddle
         // Whoever is with you has to fit too: a carried friend is above and behind, a hand held is to the left
         const pose = me.pose.link
         Object.assign(selfieHold, HAND)
@@ -331,7 +331,8 @@ export function CameraRig() {
     camera.position.copy(eye).addScaledVector(dir, dist.current)
     // Through the scope the view is from the avatar's own eye
     camera.position.lerp(at.set(me.pos.x, me.pos.y + 1.65, me.pos.z), scope.current)
-    camera.position.y = Math.max(0.25, camera.position.y)
+    // Above the snow, or above the water down at the river
+    camera.position.y = Math.max(onRiverside(camera.position.x, camera.position.z, 40) ? WATER + 0.25 : 0.25, camera.position.y)
     camera.lookAt(at.copy(camera.position).sub(dir))
     // A Phung walking by: a short jolt that dies away, never for those who asked for less motion
     if (quake.k > 0.02 && !calm.matches) {

@@ -1,4 +1,4 @@
-import { cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
+import { FISHING, cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
 import { useEffect, useMemo, useState } from 'react'
 import { ammoLeft, armWith, inMatch, magFull, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -258,6 +258,13 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   teaLeaves: 'Boils in a minute and a half.',
   paperCup: 'Good for one cup.',
   rawChicken: 'Done after two minutes over the flames.',
+  rod: 'About 6 of 10 bites are landed.',
+  rod2: 'About 3 of 4 bites are landed.',
+  rod3: 'About 9 of 10 bites are landed.',
+  bucket: `You can use up to ${FISHING.buckets}, for ${FISHING.buckets * FISHING.bucket} fish.`,
+  lifeJacket: 'Yours to use again and again.',
+  kayak: 'Yours to use again and again. A life jacket comes with it.',
+  kayak2: 'Yours to use again and again. Life jackets come with it.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
 }
 /** One-time things in the store: fireworks, fountain crackers, bombs and kites, as many as you like. */

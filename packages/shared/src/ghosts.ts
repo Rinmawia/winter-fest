@@ -1,4 +1,6 @@
 import { HOUR, IST, dice, istHour } from './sky.ts'
+import { RIVER_DISCS, RIVER_PATH, WATER, inValley, toRiverPath } from './river.ts'
+import { hill } from './park.ts'
 import { GLADE, TLANG_BENCHES, TLANG_DISCS, TLANG_GATE, TLANG_MAST, TRAIL, onTlang, toTrail } from './tlang.ts'
 
 /**
@@ -13,19 +15,24 @@ export const GHOST = {
   from: 23, to: 3, none: 0.3, most: 3, restMs: 20 * 60_000,
   /** The hill is cut into stretches this long, each haunted this often: whoever walks from the gate to the end of the crest meets one about every other time. */
   stretch: 55, chance: 0.13,
+  /** At the river there are a fifth more of them, and four tenths more again for somebody who walks there alone, with nobody within so many metres (Rin, 2026-12-27). */
+  river: 1.2, alone: 1.4, lone: 100,
   /** It shows itself to somebody this near who looks its way, and nearer than `touch` to anybody. */
   near: 9, touch: 3,
   /** How far one must run for it to count as running away, and how long its voice then hangs in the hills. */
   fled: 6, echoMs: 20_000,
 }
 export type GhostKind = 'scream' | 'laugh'
-export interface Haunt { id: string; x: number; z: number; kind: GhostKind }
+export interface Haunt { id: string; x: number; z: number; kind: GhostKind; /** Only there for somebody who is alone. */ alone?: true }
 
 /** What it must not stand in. */
-const THINGS = [...TLANG_DISCS, ...TLANG_BENCHES, TLANG_MAST]
+const THINGS = [...TLANG_DISCS, ...RIVER_DISCS, ...TLANG_BENCHES, TLANG_MAST]
 const LAST = TRAIL[TRAIL.length - 1].s
 const FIRST = TRAIL.find((p) => p.z > TLANG_GATE.z + 12)!.s
-/** How many stretches there are, the camp site halfway up being the last. */
+/** The river's own stretches: the path down, the bank before the jetty, on to the south, the waterfall's pool, the far bank and the island. */
+const BANKS: [x: number, z: number, r: number][] = [[-69, 172, 8], [-54, 203, 9], [-28, 224, 7], [-10, 251, 7], [21, 236, 10], [15, 199, 10], [-17, 190, 13], [-14, 145, 13]]
+export const HAUNTED_BANKS = BANKS.length + 1
+/** How many stretches the hill has, the camp site halfway up being the last. */
 export const STRETCHED = Math.ceil((LAST - FIRST) / GHOST.stretch) + 1
 let had: { n: number; all: boolean; list: Haunt[] } | null = null
 /** The ghosts one player has met: in which night, how many it can be in that night, how many it was, and when the last one came. */
@@ -38,7 +45,10 @@ export function tonight(met: Met | null, now: number, roll: number): Met {
   return met?.night === night ? met : { night, most: roll < GHOST.none ? 0 : 1 + Math.min(GHOST.most - 1, Math.floor(((roll - GHOST.none) / (1 - GHOST.none)) * GHOST.most)), count: 0, at: 0 }
 }
 const ghostHour = (now: number) => istHour(now) >= GHOST.from || istHour(now) < GHOST.to
-export const mayMeet = (met: Met, now: number) => ghostHour(now) && met.count < met.most && now - met.at >= GHOST.restMs
+/** `more` is how many more there are where one is: 1 on the hill, see ghostly. */
+export const mayMeet = (met: Met, now: number, more = 1) => ghostHour(now) && met.count < Math.round(met.most * more) && now - met.at >= GHOST.restMs / more
+/** How many more ghosts there are for somebody here, alone or not. */
+export const ghostly = (river: boolean, alone: boolean) => (river ? GHOST.river * (alone ? GHOST.alone : 1) : 1)
 /** The haunted places at this moment. `all` is for trying it out: every stretch has one. */
 export function haunts(now: number, all = false): Haunt[] {
   const n = Math.floor(now / GHOST.everyMs)
@@ -67,6 +77,21 @@ export function haunts(now: number, all = false): Haunt[] {
       }
       if (!onTlang(x, z, -0.5) || THINGS.some((t) => Math.hypot(t.x - x, t.z - z) < 1.3)) continue
       list.push({ id: `${n}.${i}`, x, z, kind })
+      break
+    }
+  }
+  for (let i = 0; i < HAUNTED_BANKS; i++) {
+    const seed = n * 37 + i + 0.5
+    const roll = dice(seed, 530) / GHOST.chance
+    if (!all && roll > ghostly(true, true)) continue
+    const kind = dice(seed, 531) < 0.5 ? 'scream' : 'laugh'
+    for (let k = 0; k < 8; k++) {
+      const [a, b] = [dice(seed, 540 + k), dice(seed, 550 + k)]
+      let [x, z] = [0, 0]
+      if (i === BANKS.length) { const p = RIVER_PATH[6 + Math.floor(a * (RIVER_PATH.length - 6))]; [x, z] = [p.x + (b * 2 - 1) * p.half * 0.6, p.z] }
+      else { const [cx, cz, r] = BANKS[i]; [x, z] = [cx + Math.cos(a * 6.28) * r * Math.sqrt(b), cz + Math.sin(a * 6.28) * r * Math.sqrt(b)] }
+      if (!(toRiverPath(x, z).out < -0.4 || inValley(x, z, -0.7) && hill(x, z) > WATER + 0.1) || THINGS.some((t) => Math.hypot(t.x - x, t.z - z) < 1.3 + ('r' in t ? t.r : 0))) continue
+      list.push({ id: `${n}.r${i}`, x, z, kind, ...(!all && roll > ghostly(true, false) ? { alone: true as const } : {}) })
       break
     }
   }

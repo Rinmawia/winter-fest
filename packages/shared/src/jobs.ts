@@ -6,6 +6,7 @@ import { CAFE_ITEMS, FIREWORK, FREE_ITEMS, STOCK, STORE_STOCK, THLENG, isFood, i
 import { hill } from './park.ts'
 import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
 import { paved } from './roads.ts'
+import { WATER, deckAt, onRiverside } from './river.ts'
 import { GLADE, TLANG, TRAIL, onTlang } from './tlang.ts'
 import { BOOTHS, BOOTH_TENT, BOXES, CAFE, CATWALK, DISCS, GROUND, PLACES, PLOTS, type PlaceId, RAMP, STAGE, STALL_HALF, STEP, ZONE_NAMES, before, inArena, inWorld, plotFull, zoneAt } from './world.ts'
 
@@ -126,8 +127,8 @@ export function goodPrice(key: unknown): number | null {
 }
 /** Yours for good once you have it, so there is one of it in an order at most. */
 export const isOnce = (key: string) => !isStock(key)
-/** Up on the hill the Store is closed, and riders bring what one needs (Rin, 2026-12-26). */
-export const storeShut = (x: number, z: number) => zoneAt(x, z) === 'tlang'
+/** Up on the hill and at the river the Store is closed, and riders bring what one needs (Rin, 2026-12-26). */
+export const storeShut = (x: number, z: number) => zoneAt(x, z) === 'tlang' || zoneAt(x, z) === 'river'
 export const dishesCost = (d: Dish[]) => d.reduce((n, x) => n + (goodPrice(x.item) ?? 0) * x.n, 0)
 /** Only what the cafe and the Store sell, in amounts one can carry. Null when nothing is left of it. */
 export function cleanDishes(x: unknown): Dish[] | null {
@@ -219,7 +220,9 @@ function ground(): Uint8Array {
   // South of the park there is only the trail up Sakawrhmuituai Tlang. Few cells are near it, so only those are looked at closely
   const near = new Uint8Array(W * H)
   for (const p of [...TRAIL, ...GLADE]) for (let dz = -p.half - CELL; dz <= p.half + CELL; dz += CELL) for (let dx = -p.half - CELL; dx <= p.half + CELL; dx += CELL) near[Math.floor((p.z + dz - Z0) / CELL) * W + Math.floor((p.x + dx - X0) / CELL)] = 1
-  for (let i = 0; i < W * H; i++) if (cz(i) > TLANG.z0 && !(near[i] && onTlang(cx(i), cz(i), -ROOM))) g[i] = 0
+  // And the riverside, but not the river
+  const dry = (x: number, z: number) => onRiverside(x, z, -ROOM) && (deckAt(x, z) !== null || hill(x, z) > WATER - 0.6)
+  for (let i = 0; i < W * H; i++) if (cz(i) > TLANG.z0 && !(near[i] && onTlang(cx(i), cz(i), -ROOM)) && !dry(cx(i), cz(i))) g[i] = 0
   for (const b of BOXES) {
     const h = hill((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
     if (b.top - h <= STEP || (b.bottom ?? 0) - h > 1.6) continue

@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GHOST, type Met, STRETCHED, hill, haunts, mayMeet, onTlang, solidAt, tonight, zoneAt } from '../src/index.ts'
+import { GHOST, type Haunt, type Met, STRETCHED, hill, haunts, mayMeet, onTlang, solidAt, tonight, zoneAt } from '../src/index.ts'
 
+/** The river has its own, see river.test.ts. */
+const onTheHill = (h: Haunt) => !h.id.includes('.r')
 const T = Date.UTC(2026, 11, 26, 16)
 
 test('ghosts stand on the hill where one can walk, clear of trees, and the same for everybody', () => {
   const kinds = new Set<string>()
   for (let i = 0; i < 200; i++) {
-    const list = haunts(T + i * GHOST.everyMs, true)
+    const list = haunts(T + i * GHOST.everyMs, true).filter(onTheHill)
     assert.ok(list.length >= STRETCHED - 1, `${list.length}`)
     for (const h of list) {
       kinds.add(h.kind)
@@ -24,7 +26,7 @@ test('ghosts stand on the hill where one can walk, clear of trees, and the same 
 
 test('one meets them now and then, not on every walk', () => {
   let some = 0
-  for (let i = 0; i < 4000; i++) if (haunts(T + i * GHOST.everyMs).length) some++
+  for (let i = 0; i < 4000; i++) if (haunts(T + i * GHOST.everyMs).filter(onTheHill).length) some++
   assert.ok(some / 4000 > 0.35 && some / 4000 < 0.75, `${some / 4000}`)
 })
 

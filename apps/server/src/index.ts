@@ -23,6 +23,7 @@ import { type WeatherEnv, WeatherDesk } from './weather.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
 import { Camps } from './camps.ts'
+import { River } from './river.ts'
 import { Floor } from './floor.ts'
 import { Speakers } from './speakers.ts'
 import { Crews } from './crews.ts'
@@ -118,8 +119,8 @@ const LIMITS = {
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
-/** On a ride, a swing or a gym bar. */
-const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.pushup])
+/** On a ride, a swing or a gym bar, or in the river. */
+const RIDING: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.pushup, Anim.paddle, Anim.swim])
 /** How long an arcade run waits for somebody who lost their connection. */
 const RUN_KEEP_MS = 10 * 60_000
 const FEST_PROMO_MS = 15 * 60_000
@@ -234,6 +235,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   speakers = new Speakers(this)
   video = (id: string) => videoInfo(this.env, id)
   camps = new Camps(this)
+  river = new River(this)
   /** Private chats: dms.ts. */
   dms = new Dms(this)
   /** Who came, for how long and what they did, for the admin page: visits.ts. */
@@ -292,6 +294,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     Biz.tables(sql)
     Jobs.tables(sql)
     Camps.tables(sql)
+    River.tables(sql)
     Speakers.tables(sql)
     Dms.tables(sql)
     Visits.tables(sql)
@@ -565,7 +568,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       other.gifts.delete(id)
     }
     this.unlink(id)
-    if (!p.bot) { this.jobs.leave(p); this.visits.left(p); this.camps.left(p) }
+    if (!p.bot) { this.jobs.leave(p); this.visits.left(p); this.camps.left(p); this.river.left(p) }
     this.floor.leave(id)
     this.speakers.left(p.uid)
     if (this.fetching()?.id === id) { this.thrown = null; this.all({ t: 'fetch', f: null }) }
@@ -604,6 +607,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.floor.tick()
     this.speakers.tick()
     this.camps.tick()
+    this.river.tick()
     this.visits.tick()
     this.checkAway()
     if (Date.now() - this.stallsAt > STALLS_MS) void this.refreshStalls()
@@ -1305,6 +1309,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.camps.shift(me, m)
       case 'feed':
         return this.camps.feed(me, m.id, m.n)
+      case 'cast':
+        return this.river.cast(me, m)
+      case 'reel':
+        return this.river.reel(me)
+      case 'castOff':
+        return this.river.castOff(me)
+      case 'fishFree':
+        return this.river.free(me, m.id)
+      case 'craft':
+        return this.river.act(me, m)
       case 'twig':
         return this.camps.twig(me, m.i)
       case 'floorGive':
@@ -1803,7 +1817,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
-      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), kiteNo: this.kiteNo(uid), fetch: this.fetching(), fireworkSpots: this.fwSpots,
+      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), kiteNo: this.kiteNo(uid), ...this.river.welcome(uid), fetch: this.fetching(), fireworkSpots: this.fwSpots,
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number; opened: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id AND uid = ${uid}) AS opened FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`

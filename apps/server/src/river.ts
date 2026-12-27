@@ -1,0 +1,188 @@
+import {
+  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
+  bucketRoom, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, zoneAt,
+} from '@winter-fest/shared'
+
+interface Who { id: string; uid: string; name: string; p: Pos; hold: ItemId | null; bot?: unknown }
+interface Host {
+  sql: <T = Record<string, string | number | null>>(q: TemplateStringsArray, ...v: (string | number | null)[]) => T[]
+  players: Map<string, Who>
+  sendTo(id: string, m: ServerMsg): void
+  sendAll(uid: string, m: ServerMsg): void
+  all(m: ServerMsg): void
+  stockOf(uid: string, item: StockItem): number
+}
+/** A line in the water. `bite` is when something pulls. */
+interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; told: boolean }
+const r2 = (n: number) => Math.round(n * 100) / 100
+const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a)
+
+/** The riverside: who fishes and what they catch, the fish in people's buckets, the kayaks, and the two boats with the line for them. */
+export class River {
+  private lines = new Map<string, Line>()
+  private crafts = new Map<number, Craft>(DOCKS.map((d, id) => [id, { id, kind: 'boat', crew: [null, null, null, null], p: [d.x, d.z, d.ry] }]))
+  /** Who waits for a boat, first come first served. */
+  private line: string[] = []
+  private next = BOATS.count
+  constructor(private h: Host) {}
+
+  static tables(sql: SqlStorage) {
+    sql.exec(`CREATE TABLE IF NOT EXISTS fish (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, fish TEXT NOT NULL, kg REAL NOT NULL, at INTEGER NOT NULL)`)
+    sql.exec(`CREATE INDEX IF NOT EXISTS fish_uid ON fish (uid)`)
+    // The heaviest of each kind somebody ever caught, kept or not
+    sql.exec(`CREATE TABLE IF NOT EXISTS fish_best (uid TEXT NOT NULL, fish TEXT NOT NULL, kg REAL NOT NULL, PRIMARY KEY (uid, fish))`)
+  }
+  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid) })
+  list = () => [...this.crafts.values()]
+  bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${FISHING.bucket * FISHING.buckets}`.map((f) => ({ ...f, fish: f.fish as FishId }))
+  private say = (id: string, text: string) => this.h.sendTo(id, { t: 'notice', text })
+
+  // ---- Fishing ----
+
+  cast(me: Who, m: Extract<ClientMsg, { t: 'cast' }>) {
+    if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1 || this.craftOf(me.id)) return
+    const { x, z } = m
+    if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - me.p[0], z - me.p[2]) > FISHING.reach + 2 || !fishy(x, z) || !castSpot(me.p[0], me.p[2], Math.atan2(x - me.p[0], z - me.p[2]))) return
+    this.lines.set(me.id, { rod: me.hold, at: [r2(x), r2(z)], from: [me.p[0], me.p[2]], bite: Date.now() + between(RODS[me.hold].wait) * 1000, told: false })
+    this.h.all({ t: 'line', id: me.id, at: [r2(x), r2(z)] })
+  }
+  private wind(id: string) {
+    if (this.lines.delete(id)) this.h.all({ t: 'line', id, at: null })
+  }
+  castOff = (me: Who) => this.wind(me.id)
+  reel(me: Who) {
+    const l = this.lines.get(me.id)
+    if (!l) return
+    this.wind(me.id)
+    if (!l.told) return this.h.sendTo(me.id, { t: 'lost', why: 'early' })
+    if (Math.random() > RODS[l.rod].land) return this.h.sendTo(me.id, { t: 'lost', why: 'slip' })
+    const { fish, kg } = luckyFish(l.rod, Math.random(), Math.random())
+    const kept = this.bucket(me.uid).length < bucketRoom(this.h.stockOf(me.uid, 'bucket'))
+    if (kept) {
+      this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${me.uid}, ${fish}, ${kg}, ${Date.now()})`
+      this.h.sendAll(me.uid, { t: 'bucket', fish: this.bucket(me.uid) })
+    }
+    const was = this.h.sql<{ kg: number }>`SELECT kg FROM fish_best WHERE uid = ${me.uid} AND fish = ${fish}`[0]?.kg ?? 0
+    if (kg > was) this.h.sql`INSERT INTO fish_best (uid, fish, kg) VALUES (${me.uid}, ${fish}, ${kg}) ON CONFLICT (uid, fish) DO UPDATE SET kg = ${kg}`
+    this.h.all({ t: 'landed', id: me.id, fish, kg, kept, ...(was > 0 && kg > was && { best: true as const }) })
+  }
+  free(me: Who, id: unknown) {
+    if (!Number.isInteger(id)) return
+    this.h.sql`DELETE FROM fish WHERE id = ${id as number} AND uid = ${me.uid}`
+    this.h.sendAll(me.uid, { t: 'bucket', fish: this.bucket(me.uid) })
+  }
+
+  // ---- On the water ----
+
+  private craftOf = (id: string) => this.list().find((c) => c.crew.includes(id))
+  private put(c: Craft) {
+    this.crafts.set(c.id, c)
+    this.h.all({ t: 'craft', c })
+  }
+  /** Where a craft is now: with whoever steers it. */
+  private where(c: Craft): Craft['p'] {
+    const p = c.crew[0] ? this.h.players.get(c.crew[0])?.p : null
+    if (!p) return c.p
+    const at = craftAt(c.kind, p[0], p[2], p[3])
+    return [r2(at.x), r2(at.z), r2(p[3])]
+  }
+  private lineUp(to: string[]) {
+    this.line = to
+    this.h.all({ t: 'boatLine', ids: to })
+  }
+  act(me: Who, m: Extract<ClientMsg, { t: 'craft' }>) {
+    const now = Date.now()
+    const mine = this.craftOf(me.id)
+    if (m.do === 'leave') { if (mine) this.off(me.id, mine); return }
+    if (m.do === 'start') {
+      if (mine?.kind === 'boat' && mine.crew[0] === me.id && !mine.until) this.put({ ...mine, startBy: undefined, until: now + BOATS.rideMs })
+      return
+    }
+    if (m.do === 'line') {
+      if (m.on !== true) { if (this.line.includes(me.id)) this.lineUp(this.line.filter((i) => i !== me.id)); return }
+      if (!mine && !this.line.includes(me.id) && zoneAt(me.p[0], me.p[2]) === 'river') this.lineUp([...this.line, me.id])
+      return
+    }
+    if (mine) return
+    if (m.do === 'launch') {
+      if (!isKayak(m.kind) || me.hold !== m.kind || this.h.stockOf(me.uid, m.kind) < 1) return
+      const at = launchSpot(m.kind, me.p[0], me.p[2])
+      if (!at) return this.say(me.id, 'Go down to the water first.')
+      const p = { x: Number(m.x), z: Number(m.z) }
+      if (!Number.isFinite(p.x + p.z) || Math.hypot(p.x - at.x, p.z - at.z) > 4) Object.assign(p, at)
+      keepAfloat(p, m.kind)
+      this.wind(me.id)
+      return this.put({ id: this.next++, kind: m.kind, crew: CRAFTS[m.kind].seats.map((_, i) => (i ? null : me.id)), p: [r2(p.x), r2(p.z), r2(Number.isFinite(m.ry) ? m.ry : at.ry)] })
+    }
+    if (m.do !== 'board') return
+    const c = this.crafts.get(m.id)
+    if (!c) return
+    const p = this.where(c)
+    if (Math.hypot(p[0] - me.p[0], p[1] - me.p[2]) > BOATS.reach + 2) return this.say(me.id, 'That is too far away.')
+    const seat = c.crew.indexOf(null)
+    if (seat < 0) return this.say(me.id, 'No seat left.')
+    if (c.kind === 'boat') {
+      if (c.until) return this.say(me.id, 'That boat is out on the river. Wait for your turn.')
+      if (c.held && c.held.id !== me.id && c.held.until > now) return this.say(me.id, `It is ${this.h.players.get(c.held.id)?.name ?? 'somebody else'}'s turn.`)
+      if (!seat && !c.held && this.line.length && this.line[0] !== me.id) return this.say(me.id, 'Others were here first. Join the line.')
+    }
+    if (this.line.includes(me.id)) this.lineUp(this.line.filter((i) => i !== me.id))
+    this.wind(me.id)
+    const crew = c.crew.map((q, i) => (i === seat ? me.id : q))
+    this.put({ ...c, crew, p: c.kind === 'boat' ? c.p : p, ...(c.kind === 'boat' && !seat && { held: undefined, startBy: now + BOATS.boardMs }) })
+  }
+  /** Out of a seat. Without somebody who steers the trip is over for all. */
+  private off(id: string, c: Craft) {
+    const crew = c.crew.map((q) => (q === id ? null : q))
+    if (c.kind === 'boat' && !c.until && !crew[0] && crew.some(Boolean)) {
+      // Still at the jetty: the next one takes over
+      const rest = crew.filter(Boolean)
+      return this.put({ ...c, crew: crew.map((_, i) => rest[i] ?? null) })
+    }
+    if (crew[0]) return this.put({ ...c, crew })
+    this.home(c)
+  }
+  /** Everybody out. A boat lies at the jetty again, a kayak is back in its owner's bag. */
+  private home(c: Craft) {
+    if (c.kind !== 'boat') {
+      this.crafts.delete(c.id)
+      return this.h.all({ t: 'craftGone', id: c.id })
+    }
+    const d = DOCKS[c.id]
+    this.put({ id: c.id, kind: 'boat', crew: [null, null, null, null], p: [d.x, d.z, d.ry] })
+  }
+  left(p: Who) {
+    this.wind(p.id)
+    const c = this.craftOf(p.id)
+    if (c) this.off(p.id, c)
+    if (this.line.includes(p.id)) this.lineUp(this.line.filter((i) => i !== p.id))
+  }
+
+  tick() {
+    const now = Date.now()
+    for (const [id, l] of this.lines) {
+      const p = this.h.players.get(id)
+      if (!p || p.hold !== l.rod || Math.hypot(p.p[0] - l.from[0], p.p[2] - l.from[1]) > 1.5) this.wind(id)
+      else if (!l.told && now >= l.bite) { l.told = true; this.h.all({ t: 'line', id, at: l.at, bite: true }) }
+      // Half a second more for the way there and back
+      else if (l.told && now > l.bite + FISHING.reelMs + 500) { this.wind(id); this.h.sendTo(id, { t: 'lost', why: 'late' }) }
+    }
+    for (const c of this.list()) {
+      // Whoever steers was taken elsewhere: to a match, a ride, or by an admin
+      const p = c.crew[0] && this.h.players.get(c.crew[0])
+      if (p && zoneAt(p.p[0], p.p[2]) !== 'river') { this.home(c); continue }
+      if (c.kind !== 'boat') continue
+      if (c.until && now >= c.until) this.home(c)
+      else if (c.startBy && now >= c.startBy) this.put({ ...c, startBy: undefined, until: now + BOATS.rideMs })
+      else if (!c.crew[0] && c.held && now >= c.held.until) this.put({ ...c, held: undefined })
+      else if (!c.crew[0] && !c.held && this.line.length) {
+        const [id, ...rest] = this.line
+        this.lineUp(rest)
+        this.put({ ...c, held: { id, until: now + BOATS.holdMs } })
+      }
+    }
+    // Who walked off gives up the place in line
+    const here = this.line.filter((id) => { const p = this.h.players.get(id)?.p; return p && DOCKS.some((d) => Math.hypot(p[0] - d.x, p[2] - d.z) < BOATS.near) })
+    if (here.length < this.line.length) this.lineUp(here)
+  }
+}

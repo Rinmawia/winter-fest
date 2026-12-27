@@ -109,7 +109,7 @@ function Home() {
         <App n="hanger" label="Avatar" k="V" onClick={() => set({ phone: null, editing: true })} />
         <App n="taxi" label="Taxi & food" badge={job?.role === 'customer' || toRate ? 1 : 0} onClick={() => go('taxi')} />
         {signed && <App n="helmet" label="Hnaruak" badge={job?.role === 'rider' ? 1 : offers} onClick={() => go('work')} />}
-        <App n="shop" label="Store" off={zone === 'tlang'} onClick={() => openStore(zone === 'tlang' ? 'camping' : 'free')} />
+        <App n="shop" label="Store" off={zone === 'tlang' || zone === 'river'} onClick={() => openStore(zone === 'tlang' ? 'camping' : zone === 'river' ? 'river' : 'free')} />
         <App n="contacts" label="Contacts" k="K" onClick={() => go('contacts')} />
         <App n="paw" label="Pets" onClick={() => go('pets')} />
         <App n="rifle" label="Weapons" onClick={() => go('arms')} />

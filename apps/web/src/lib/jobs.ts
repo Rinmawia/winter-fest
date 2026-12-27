@@ -25,8 +25,8 @@ export function mustRide() {
 
 // ---- The Store and its deliveries ----
 
-/** Up on the hill the Store is closed, so everything from it comes as a delivery (Rin, 2026-12-26). */
-export const onHill = (s = get()) => s.zone === 'tlang'
+/** Up on the hill and down at the river the Store is closed, so everything from it comes as a delivery (Rin, 2026-12-26). */
+export const onHill = (s = get()) => s.zone === 'tlang' || s.zone === 'river'
 /** Opens Taxi & food on one of the Store's shelves, with these already in the order. */
 export function orderIn(aisle: StoreTab, keys: string[] = []) {
   set((s) => ({ modal: null, bag: false, emotes: false, phone: 'taxi', taxiTab: 'store', aisle: aisle === 'items' ? 'weapons' : aisle, cart: { ...s.cart, ...Object.fromEntries(keys.map((k) => [k, 1])) } }))
@@ -34,7 +34,7 @@ export function orderIn(aisle: StoreTab, keys: string[] = []) {
 /** The Store itself, or its shelves in Taxi & food where it is closed. */
 export function openStore(tab: StoreTab) {
   if (!onHill()) return set({ phone: null, emotes: false, modal: { k: 'store', tab } })
-  toast('The Store is closed up here. Order what you need and it is brought to you.')
+  toast('The Store is far away from here. Order what you need and it is brought to you.')
   orderIn(tab)
 }
 

@@ -28,7 +28,7 @@ export type Area = keyof typeof AREAS
 const near = (p: { x: number; z: number }, x: number, z: number, r: number) => Math.hypot(x - p.x, z - p.z) < r
 export function areaAt(x: number, y: number, z: number): Area {
   if (inArena(z)) return 'arena'
-  if (z > TLANG.z0 + 1) return 'tlang'
+  if (z > TLANG.z0 + 1) return zoneAt(x, z)
   // Only zip line riders are this high outside the carnival
   if (x > CARNIVAL.x1 && (y > 5 && z > RN.z1 || near(ZIP, x, z, 5))) return 'zip'
   const zone = zoneAt(x, z)

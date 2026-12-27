@@ -23,6 +23,8 @@ import type { SkyPick } from './sky.ts'
 import type { FloorTurn } from './floor.ts'
 import type { Fetch } from './clover.ts'
 import type { Speaker, SpeakerDo, SpeakerMsg, SpeakerRoom } from './speaker.ts'
+import type { Caught, FishId } from './fishing.ts'
+import type { Craft, CraftDo, CraftMsg } from './crafts.ts'
 import type { Camp, Gear, GearKind, Sleepers, TentThing } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -50,11 +52,13 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   /** Flat on the back in a tent, see camp.ts, and out in the open, looking at the sky. `doze` is really asleep in a tent. */
   sleep: 57, lie: 58, doze: 60,
   /** Lying as in `lie`, with one arm up at a star. */
-  point: 59 } as const
+  point: 59,
+  /** At the river: swimming in a life jacket, paddling or rowing, and holding a rod out over the water. The last codes there are. */
+  swim: 61, paddle: 62, fish: 63 } as const
 export type AnimCode = (typeof Anim)[keyof typeof Anim]
 
 /** Last code a client may send; keep in step with Anim. */
-export const ANIM_MAX = Anim.doze
+export const ANIM_MAX = Anim.fish
 /** In a tent, awake or asleep. */
 export const IN_TENT: ReadonlySet<number> = new Set([Anim.sleep, Anim.doze])
 /** Flat on the back. */
@@ -138,7 +142,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 29
+export const PROTOCOL = 30
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -247,6 +251,13 @@ export type ClientMsg =
   /** Enough kissing, for both. */
   | { t: 'kissEnd' }
   /** A stick thrown for Clover, see clover.ts, and enough of it for now. */
+  /** Fishing at the river, see fishing.ts: throw the line out, pull it in, and let a fish out of the bucket go. */
+  | { t: 'cast'; x: number; z: number }
+  | { t: 'reel' }
+  | { t: 'castOff' }
+  | { t: 'fishFree'; id: number }
+  /** Kayaks and boats, see crafts.ts. */
+  | ({ t: 'craft' } & CraftDo)
   | ({ t: 'fetch' } & Pick<Fetch, 'from' | 'to' | 'dog'>)
   | { t: 'fetchEnd' }
   | { t: 'answer'; from: string; ok: boolean }
@@ -333,7 +344,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; bucket?: Caught[]; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -432,6 +443,13 @@ export type ServerMsg =
   /** Everybody whose turn it is on the dance floor. */
   | { t: 'floor'; on: FloorTurn[] }
   /** Your turn is over, or cannot begin yet. `got` coins were given in it, and from `again` on you can go back. */
+  /** Somebody's float is on the water, something pulls at it, or it is gone. */
+  | { t: 'line'; id: string; at: [x: number, z: number] | null; bite?: true }
+  /** Somebody landed a fish. `kept` is false without room in a bucket. `lost` is only told to the one it got away from. */
+  | { t: 'landed'; id: string; fish: FishId; kg: number; kept: boolean; best?: true }
+  | { t: 'lost'; why: 'early' | 'late' | 'slip' }
+  | { t: 'bucket'; fish: Caught[] }
+  | CraftMsg
   /** A camp is new or has changed, or is gone. */
   | { t: 'camp'; camp: Camp }
   | { t: 'campGone'; id: number }

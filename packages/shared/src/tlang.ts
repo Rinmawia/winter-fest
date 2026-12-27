@@ -11,6 +11,7 @@
  */
 import { GROUND_MAP } from './tlangMap.ts'
 import type { SeatSpot } from './park.ts'
+import { byRiver, carve } from './river.ts'
 import { dice, istHour } from './sky.ts'
 import type { Box, Disc, Rect } from './world.ts'
 
@@ -128,14 +129,14 @@ export function toTrail(x: number, z: number): OnTrail {
   const beyond = near!.d - near!.half
   return { ...near!, out: beyond - wide, east: Math.max(0, Math.min(beyond, wide)) }
 }
-/** Metres outside all that can be walked on, below zero inside, and the way back in. */
+/** Metres outside all of the hill that can be walked on, below zero inside, and the way back in. */
 function outside(x: number, z: number): Pick<OnTrail, 'out' | 'd' | 'x' | 'z'> {
   const t = toTrail(x, z)
   if (z > RIDGE_Z) return t
   const g = toGlade(x, z)
   return g.out < t.out ? g : t
 }
-/** Can somebody be here? `slack` allows for what is lost when positions travel. */
+/** Can somebody be here, on the hill? The riverside at its foot has its own, see river.ts. `slack` allows for what is lost when positions travel. */
 export const onTlang = (x: number, z: number, slack = 0) => z > TLANG.z0 && z < TLANG.z1 && x > TLANG.x0 && x < TLANG.x1 && outside(x, z).out < slack
 
 // ---- The ground ----
@@ -185,7 +186,7 @@ export function tlangGround(x: number, z: number, flat: number): number {
     const over = y - floor
     y = mix(y, floor + (over + Math.sqrt(over * over + 30)) / 2, east)
   }
-  y = mix(flat, y, away)
+  y = carve(x, z, mix(flat, y, away))
   if (x < TLANG.x0 - 30 || x > TLANG.x1 + 30 || z > TLANG.z1 + 30) return y
   const t = toTrail(x, z)
   // The camping ground falls away gently
@@ -206,7 +207,8 @@ export function tlangGround(x: number, z: number, flat: number): number {
 /** Keeps a body on the trail. False where the hill has no say, as it is not on it. */
 export function keepOnTrail(p: { x: number; z: number }, r: number): boolean {
   if (p.z <= TLANG.z0 - r) return false
-  const t = outside(p.x, p.z)
+  let t = outside(p.x, p.z)
+  if (t.out + r > 0) { const v = byRiver(p.x, p.z); if (v && v.out < t.out) t = v }
   // Only the gate leads up, not the fence beside it
   if (p.z < TLANG.z0 + 2 && t.out > 0.6) return false
   const over = t.out + r

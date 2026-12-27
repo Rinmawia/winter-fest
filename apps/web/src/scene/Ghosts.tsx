@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { GHOST, type GhostKind, type Haunt, type Met, TENTS, haunts, hill, mayMeet, tonight } from '@winter-fest/shared'
+import { GHOST, type GhostKind, type Haunt, type Met, TENTS, haunts, ghostly, hill, mayMeet, onRiverside, tonight } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -9,6 +9,7 @@ import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { drone } from '../lib/drone.ts'
 import { seat } from '../lib/fun.ts'
 import { nightAt, stepNight } from '../lib/hillNight.ts'
+import { lonely } from '../lib/river.ts'
 import { me, quake, serverNow } from '../lib/runtime.ts'
 import { get, uiBusy } from '../lib/store.ts'
 
@@ -167,15 +168,19 @@ export function Ghosts() {
 
     if (!s.seen) {
       if (now < s.rest || s.walked < 2.5 || nightAt(pos) < 0.5 || uiBusy() || get().phone || drone.on || seat.on || inMatch(get())) return
+      // Down at the river there are more of them, and more still for whoever walks there alone
+      const river = onRiverside(pos.x, pos.z, 1)
+      const alone = river && lonely(GHOST.lone)
       if (ask === null) {
         const met = tonight(s.met, serverNow(), Math.random())
         // Kept at once, or a night without ghosts would be drawn again when the page is opened again
         if (met !== s.met) saveLocal('ghosts', (s.met = met))
-        if (!mayMeet(met, serverNow())) return
+        if (!mayMeet(met, serverNow(), ghostly(river, alone))) return
       }
       camera.getWorldDirection(ahead)
       const { camps } = get()
       const there = haunts(serverNow(), ask !== null).find((h) => {
+        if (h.alone && !alone) return false
         // Not halfway through somebody's tent
         if (camps.some((c) => Math.hypot(c.x - h.x, c.z - h.z) < TENTS[c.size].r + 0.8)) return false
         const [dx, dz] = [h.x - pos.x, h.z - pos.z]

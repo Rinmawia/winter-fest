@@ -16,12 +16,12 @@ import { collect, get, nextKey, reveal, set, toast } from './store.ts'
  * when you press jump, for rides high up.
  */
 export interface Seat {
-  kind: 'bench' | 'bed' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod' | 'carousel' | 'zip'
+  kind: 'bench' | 'bed' | 'gym' | 'ferris' | 'coaster' | 'swing' | 'slide' | 'monkey' | 'pod' | 'carousel' | 'zip' | 'craft'
   since: number
   /** Where to be now, or null once it is over. */
   at: (now: number) => { x: number; y: number; z: number; ry: number; anim: number; pitch?: number; roll?: number } | null
   /** Where you are put down when you get off. */
-  exit: { x: number; z: number }
+  exit: { x: number; z: number; /** Its height, where that is not the ground's. */ y?: number }
   /** Walking off ends it. Rides need jump, and only near the ground. */
   walkOff: boolean
   /** Neither walking nor jump lets go: only leaving on purpose does, like the Gel Blaster pods. */
@@ -44,7 +44,7 @@ export function leaveSeat(force = false): boolean {
   }
   seat.on = null
   me.tilt = undefined
-  me.pos.set(s.exit.x, hill(s.exit.x, s.exit.z), s.exit.z)
+  me.pos.set(s.exit.x, s.exit.y ?? hill(s.exit.x, s.exit.z), s.exit.z)
   return true
 }
 

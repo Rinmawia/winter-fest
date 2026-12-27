@@ -1,4 +1,4 @@
-import { TLANG, TLANG_GATE, burning, fireOf, hill } from '@winter-fest/shared'
+import { FALLS, WATER, onRiverside, toStream, TLANG, TLANG_GATE, burning, fireOf, hill } from '@winter-fest/shared'
 import type * as THREE from 'three'
 import { bed, burstAt, keepSound, playAt, soundOut } from './audio.ts'
 import type { Made } from './hillVoice.worker.ts'
@@ -38,7 +38,7 @@ let last = 0
 /** How much of a night it is at a place on the hill, 0 to 1: nothing by day or down at the fest. */
 export function nightAt(p: { x: number; z: number }) {
   // The hill begins at its gate, and is only south of the park
-  if (p.z < TLANG_GATE.z || p.x > TLANG.x1 + 25 || p.x < TLANG.x0 - 60) return 0
+  if (p.z < TLANG_GATE.z || (p.x > TLANG.x1 + 25 && !onRiverside(p.x, p.z, 25)) || p.x < TLANG.x0 - 60) return 0
   return Math.min(1, (p.z - TLANG_GATE.z) / 22) * Math.max(0, Math.min(1, (sky.dark - 0.35) / 0.5))
 }
 
@@ -48,7 +48,8 @@ export function stepNight(eye: THREE.Vector3) {
   if (now - last < STEP_MS) return
   last = now
   const night = nightAt(eye)
-  if (night > 0 || (eye.z > TLANG_GATE.z - 25 && Math.abs(eye.x - TLANG_GATE.x) < 40)) wakeHill()
+  if (night > 0 || (eye.z > TLANG_GATE.z - 25 && Math.abs(eye.x - TLANG_GATE.x) < 40) || onRiverside(eye.x, eye.z, 10)) wakeHill()
+  water(eye)
   // They keep quiet in the rain
   const calm = night * (1 - 0.85 * sky.rain)
   const high = Math.min(1, Math.max(0, (eye.y - 10) / 28))
@@ -76,6 +77,15 @@ export function stepNight(eye: THREE.Vector3) {
     playAt(c.name, p.x, p.y, p.z, { vol: c.vol * calm, ref: 9, pace: between(0.95, 1.05), hills: c.hills })
     if (c.name === 'hoot' && Math.random() < 0.55) answer = { ...spot(), at: now + between(3200, 5200) }
   }
+}
+
+/** The river and its waterfall, day and night, louder the nearer they are. */
+function water(eye: THREE.Vector3) {
+  const by = onRiverside(eye.x, eye.z, 12) || onRiverside(eye.x, eye.z, 40) && eye.y < 25
+  const up = Math.max(0, eye.y - WATER - 2)
+  bed('river', by ? 0.16 / (1 + (Math.hypot(Math.max(0, toStream(eye.x, eye.z).out), up) / 7) ** 2) : 0)
+  const far = Math.hypot(eye.x - FALLS.x, eye.z - FALLS.z, up)
+  bed('falls', far < 130 ? 0.4 / (1 + (far / 13) ** 2) : 0)
 }
 
 /** Camp fires close by pop and crackle, by day as well. */

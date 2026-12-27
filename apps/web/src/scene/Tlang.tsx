@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, tlangLampsOn, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
+  FALLS, RIVER, WATER, onRiverside, toArm, toRiverPath, toShore, toStream, BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, tlangLampsOn, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -38,12 +38,12 @@ export function tlangOffers(offer: Offer, x: number, z: number) {
  * weather. Without it the hill's own sides would be pale before the mountains behind them.
  */
 const air = { clear: { value: 0 }, cloud: { value: 0 } }
-function clearAir(s: THREE.WebGLProgramParametersWithUniforms) {
+export function clearAir(s: THREE.WebGLProgramParametersWithUniforms) {
   s.uniforms.clear = air.clear
   s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float clear;\nvoid main() {')
     .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * (1. - .86 * clear) );'))
 }
-function inClearAir<M extends THREE.Material>(m: M): M {
+export function inClearAir<M extends THREE.Material>(m: M): M {
   m.onBeforeCompile = clearAir
   m.customProgramCacheKey = () => 'clear'
   return m
@@ -84,10 +84,11 @@ function earth(double = false, wide = false) {
   return m
 }
 const landMat = earth(false, true)
-const trailMat = earth(true)
+export const trailMat = earth(true)
 
 const C = (c: string) => new THREE.Color(c)
 const SNOW = C('#cbd8e2'), SOIL = C('#ab8259'), DUST = C('#cdb08a'), GRASS = C('#9fbb55'), DRY = C('#cdc46e'), WOOD = C('#3f6b38'), DEEP = C('#2c5333'), ROCK = C('#8d8468'), CLIFF = C('#93b34a'), GOLD = C('#d3a84f'), STRAW = C('#ecd28c')
+const PEBBLE = C('#a9a598'), SAND = C('#c2b48f'), BANK = C('#7f9a4c'), WET = C('#5d5c50'), BED = C('#2f4f46'), JUNGLE = C('#35692f'), SLATE = C('#5f5e54')
 /** By December the grass on the crest is dry and golden, while it is still green further down. */
 const dry = (z: number) => smoothstep(z, 160, 178)
 
@@ -102,12 +103,12 @@ function lines(from: number, to: number, step: number, before: number, after: nu
 }
 /** The hill's height, but the outer land bends down into the mountains round it, so that its edge is never seen. */
 const far = (x: number, z: number) => hill(x, z) - 70 * (1 - smoothstep(Math.min(x + 500, 420 - x, 470 - z), 0, 130)) ** 2
-/** The hill's ground: the middle where people walk, and the coarse sides to the west and the east. */
+/** The hill's ground: the middle where people walk, the river's valley beside it, and the coarse sides to the west and the east. */
 function landShapes(step: number) {
   // The park and the fest have their own ground, so lines run exactly along their edges
   const west = -158
   const east = 100
-  const xs = [...new Set([...lines(-150, -36, step, -500, 420), west, east])].sort((a, b) => a - b)
+  const xs = [...new Set([...lines(-150, 38, step, -500, 420), west, east])].sort((a, b) => a - b)
   const zs = [...new Set([...lines(TLANG.z0 + 1, 293, step, -150, 470)])]
   const n = xs.length
   const pos = new Float32Array(n * zs.length * 3)
@@ -115,14 +116,15 @@ function landShapes(step: number) {
     let y = far(x, z)
     // Under the trail's own strip, which is finer
     if (x > TLANG.x0 - 4 && x < TLANG.x1 + 4 && z < TLANG.z1 + 4) { const t = toTrail(x, z); y -= 0.5 * (1 - smoothstep(t.d - t.half, -0.4, 1.1)) }
+    if (x < -55 && x > -80 && z > 120 && z < 178) y -= 0.4 * (1 - smoothstep(toRiverPath(x, z).out, -0.6, 0.9))
     pos.set([x, z <= TLANG.z0 + 1 || (x < -157 || x > 99) && z < 90 ? y - 0.02 : y, z], (j * n + i) * 3)
   }))
   const idx: number[] = []
-  const sides: number[][] = [[], [], []]
+  const sides: number[][] = [[], [], [], []]
   for (let j = 1; j < zs.length; j++) for (let i = 1; i < n; i++) {
     if (xs[i] > west && xs[i] <= east && zs[j] <= TLANG.z0 + 1) continue
     const a = (j - 1) * n + i - 1
-    for (const l of [idx, sides[xs[i] <= -150 ? 1 : xs[i] > -36 ? 2 : 0]]) l.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
+    for (const l of [idx, sides[xs[i] <= -150 ? 1 : xs[i] > 38 ? 2 : xs[i] > -52 ? 3 : 0]]) l.push(a, a + n, a + 1, a + 1, a + n, a + n + 1)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
@@ -145,6 +147,19 @@ function landShapes(step: number) {
     if (t) c.lerp(s.copy(GOLD).lerp(STRAW, r * 0.7), dry(z) * (1 - smoothstep(t.out, 6, x < t.x ? 30 : 15)) * 0.92)
     // Feet have worn a way onto the camp site, and patches of it bare
     if (camp) c.lerp(SOIL, 0.55 * (1 - smoothstep(GLADE.reduce((n, p) => Math.min(n, Math.hypot(p.x - x, p.z - z)), 99), 0.6, 2.4)) * (0.5 + 0.5 * r))
+    const shore = x > RIVER.x0 - 60 && x < RIVER.x1 + 60 && z > RIVER.z0 - 30 && z < RIVER.z1 + 60 ? toShore(x, z).out : 99
+    if (shore < 0) {
+      // Gravel and sand by the river, grass further from it, and moss and dark stones under the water
+      const water = Math.min(toStream(x, z).out, toArm(x, z).out)
+      c.copy(PEBBLE).lerp(SAND, r * 0.8).lerp(BANK, smoothstep(water, 2.5, 7) * (0.6 + 0.4 * dice(k, 303)))
+      c.lerp(WET, smoothstep(WATER + 0.28 - y, 0, 0.3) * 0.62).lerp(BED, smoothstep(WATER - y, 0.3, 1.9))
+      // Into the green before the slope begins, or the sand climbs it in points
+      if (y > WATER) c.lerp(s.copy(JUNGLE).lerp(DEEP, r * 0.6), smoothstep(shore, -3.2, -0.8) * 0.85)
+    } else if (shore < 44) {
+      c.lerp(s.copy(JUNGLE).lerp(DEEP, r * 0.6), (1 - smoothstep(shore, 26, 44)) * (t ? smoothstep(Math.min(t.out, toRiverPath(x, z).out), 2, 9) : 1) * 0.85)
+      // The cliff the river comes over
+      c.lerp(SLATE, 1 - smoothstep(Math.hypot(x - FALLS.x, z - FALLS.z), 6, 15))
+    }
     // Bare rock shows where it is too steep for anything to hold on
     c.lerp(ROCK, (1 - smoothstep(flat, 0.3, 0.52)) * (0.25 + 0.5 * dice(k, 302)))
     // The fest's snow ends at the edge of its shelf
@@ -206,16 +221,16 @@ function trailShape() {
 const trodden = (half: number) => (half > 6.4 ? 4.6 : Math.min(half, 1.5 + (half - 2) * 0.35))
 
 /** A shape with its colors in the corners, for one InstancedMesh. */
-function tinted(g: THREE.BufferGeometry, color: string, m: THREE.Matrix4) {
+export function tinted(g: THREE.BufferGeometry, color: string, m: THREE.Matrix4) {
   const s = (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(m)
   const c = new THREE.Color(color)
   s.deleteAttribute('uv')
   s.setAttribute('color', new THREE.BufferAttribute(new Float32Array(s.attributes.position.count * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3))
   return s
 }
-const put = (x: number, y: number, z: number, sx: number, sy = sx, sz = sx) => new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z)
+export const put = (x: number, y: number, z: number, sx: number, sy = sx, sz = sx) => new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z)
 /** A lump of leaves, round in its light although it has few corners. */
-function leaves(detail: number, seed: number) {
+export function leaves(detail: number, seed: number) {
   const g = new THREE.IcosahedronGeometry(0.5, detail)
   const p = g.attributes.position
   const v = new THREE.Vector3()
@@ -229,7 +244,7 @@ function leaves(detail: number, seed: number) {
   return g
 }
 /** One metre tall and as wide. A broad tree of the ridge, and a slim one for the woods. */
-const TREES = () => {
+export const TREES = () => {
   const trunk = new THREE.CylinderGeometry(0.018, 0.034, 0.5, 5)
   const crown = (c: string[], fine = 1) => mergeGeometries([
     tinted(trunk, '#5b4634', put(0, 0.25, 0, 1)),
@@ -274,13 +289,13 @@ function sways<M extends THREE.Material>(m: M, far: number): M {
 /** How far the wind bends the trees, the bushes, and the grass and flowers (Rin wanted to see it well). */
 const SWAY = { tree: 0.05, bush: 1.2, blade: 0.36 }
 const plantMat = inClearAir(new THREE.MeshLambertMaterial({ vertexColors: true }))
-const treeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), SWAY.tree)
+export const treeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), SWAY.tree)
 const bushMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true }), SWAY.bush)
-const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SWAY.blade)
+export const bladeMat = sways(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), SWAY.blade)
 /** Their shadows, for Realistic. */
 const depths = new Map<THREE.Material, THREE.Material>([[treeMat, sways(new THREE.MeshDepthMaterial(), SWAY.tree)], [bushMat, sways(new THREE.MeshDepthMaterial(), SWAY.bush)], [bladeMat, sways(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), SWAY.blade)]])
-interface Plant { x: number; z: number; y: number; w: number; h: number; ry: number; c: string; /** One can walk into it, so it is there on every graphics level. */ solid?: true }
-function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[]) {
+export interface Plant { x: number; z: number; y: number; w: number; h: number; ry: number; c: string; /** One can walk into it, so it is there on every graphics level. */ solid?: true }
+export function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[]) {
   const m = new THREE.InstancedMesh(shape, mat, items.length)
   if (depths.has(mat)) m.customDepthMaterial = depths.get(mat)
   const o = new THREE.Object3D()
@@ -298,7 +313,7 @@ function planted(shape: THREE.BufferGeometry, mat: THREE.Material, items: Plant[
   return m
 }
 /** Two or three blades of tall grass, and a cosmos: a thin stem and eight petals round a yellow heart. */
-const tuft = () => {
+export const tuft = () => {
   const pos: number[] = []
   const col: number[] = []
   const [a, b] = [C('#86a24a'), C('#e6e59a')]
@@ -386,7 +401,7 @@ function grow() {
     const z = 88 + dice(i, 321) * 200
     const t = toTrail(x, z)
     const west = z > RIDGE_Z - 6 && x < t.x
-    if (t.out < 1.7 || toGlade(x, z).out < 1.2 || west || z > 172 && t.out < 6 || t.out > 26 || dice(i, 322) > 0.2) continue
+    if (t.out < 1.7 || toGlade(x, z).out < 1.2 || west || z > 172 && t.out < 6 || t.out > 26 || dice(i, 322) > 0.2 || onRiverside(x, z, 2.6)) continue
     const h = 4 + dice(i, 323) * 4.5
     // Those in front of the zip line tower stay low
     const golden = z > 166 + dice(i, 326) * 10
@@ -403,7 +418,7 @@ function grow() {
     const z = 190 + Math.sin(a) * r
     if (z < 112 && x > -165 || z < 60) continue
     const t = toTrail(x, z)
-    if (t.out < 14 || x < t.x && t.out < 30 && dice(i, 332) < 0.86) continue
+    if (t.out < 14 || x < t.x && t.out < 30 && dice(i, 332) < 0.86 || onRiverside(x, z, 6)) continue
     const h = 5 + dice(i, 333) * 6
     wood[x < -110 ? 0 : z < 170 ? 1 : 2].push({ x, z, y: far(x, z) - 0.6, w: h * (0.9 + dice(i, 334) * 0.5), h, ry: a * 7, c: LEAF[i % 5] })
   }
@@ -416,7 +431,8 @@ function grow() {
     if (z < 88) continue
     const t = toTrail(x, z)
     const cliff = z > RIDGE_Z - 4 && x < t.x
-    // The camp site has its own, and its mouth stays open
+    // The camp site has its own, and its mouth stays open, as does the path to the river
+    if (x > -78 && z < 180 && toRiverPath(x, z).out < 0.3) continue
     if (t.out > -0.9 && toGlade(x, z).out < 0) continue
     if (t.d < trodden(t.half) + 0.5 || t.out < -0.2 && dice(i, 343) > 0.32) continue
     // Flowers grow thick behind the fence on the ridge, and here and there along the way up
@@ -503,7 +519,7 @@ function built(): THREE.BufferGeometry {
   }
   // Posts with a rope beside the zigzag, on the side that falls away
   for (const side of [1, -1] as const) {
-    const rope = beside(90, RIDGE_Z - 5, side, 0.1, 2.1).filter((p) => toTrail(p[0], p[2]).out > 0 && toGlade(p[0], p[2]).out > 0)
+    const rope = beside(90, RIDGE_Z - 5, side, 0.1, 2.1).filter((p) => toTrail(p[0], p[2]).out > 0 && toGlade(p[0], p[2]).out > 0 && toRiverPath(p[0], p[2]).out > 0.25)
     rope.forEach((p, i) => {
       kit.box([0.11, 1.15, 0.11], [p[0], p[1] + 0.5, p[2]], '#7a5a3e')
       const q = rope[i + 1]

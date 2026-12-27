@@ -60,10 +60,10 @@ export function soundOf(p: Speaker, all: Iterable<Speaker>): Speaker | null {
   return null
 }
 
-/** Ngei Ngei Park, the carnival, the kawnchei (Ramhlun North) and Sakawrhmuituai Tlang. Nowhere at the fest itself. */
-export const SPEAKER_ZONES: readonly Zone[] = ['park', 'carnival', 'ramhlun', 'tlang']
+/** Ngei Ngei Park, the carnival, the kawnchei (Ramhlun North), Sakawrhmuituai Tlang and the riverside. Nowhere at the fest itself. */
+export const SPEAKER_ZONES: readonly Zone[] = ['park', 'carnival', 'ramhlun', 'tlang', 'river']
 export const speakerOk = (x: number, z: number) => SPEAKER_ZONES.includes(zoneAt(x, z))
-export const SPEAKER_WHERE = 'the park, the carnival, the kawnchei or Sakawrhmuituai Tlang'
+export const SPEAKER_WHERE = 'the park, the carnival, the kawnchei, Sakawrhmuituai Tlang or the riverside'
 
 /** `by` is the tag of whoever added it, `name` what they were called. */
 export interface SpeakerSong { id: number; vid: string; title: string; secs: number; by: string; name: string }

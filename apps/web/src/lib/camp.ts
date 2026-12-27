@@ -45,8 +45,8 @@ export function useCampItem(item: CampItem) {
   if (now - last < 700) return
   last = now
   const size = sleepersOf(item)
-  if (item === 'lantern' && me.pos.z < TLANG.z0) return toast('Carry it around as you like. You can stand it on the ground up on Sakawrhmuituai Tlang.')
-  if (me.pos.z < TLANG.z0) return toast(size ? 'Camping is up on Sakawrhmuituai Tlang. The gate is in the park, by the zip line.' : 'That is for camping up on Sakawrhmuituai Tlang.')
+  if (item === 'lantern' && me.pos.z < TLANG.z0) return toast('Carry it around as you like. You can stand it on the ground up on Sakawrhmuituai Tlang or down at the Riverside.')
+  if (me.pos.z < TLANG.z0) return toast(size ? 'Camping is up on Sakawrhmuituai Tlang and down at the Riverside. The gate is in the park, by the zip line.' : 'That is for camping, up on Sakawrhmuituai Tlang or down at the Riverside.')
   if (size) {
     if (myCamp()) return toast('Your tent is already up. Tap it and choose Move the tent to put it somewhere else.')
     const at = campSpot(size, me.pos.x, me.pos.z, me.ry, get().camps, get().gear)

@@ -6,7 +6,8 @@
  */
 import { ARENA, arenaCovers } from './arena.ts'
 import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_GRILL, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
-import { TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, TLANG_LADDER, TLANG_PEAK, keepOnTrail, onTlang } from './tlang.ts'
+import { JETTY, RIVER_DISCS, RIVER_FOOT, deckAt, onRiverside, toRiverPath, toShore } from './river.ts'
+import { toTrail, TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, TLANG_LADDER, TLANG_PEAK, keepOnTrail, onTlang } from './tlang.ts'
 import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, BONFIRES, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -27,7 +28,7 @@ export const COSMOS: Rect[] = [{ x0: -40, x1: 2.5, z0: -18.4, z1: -14.4 }, { x0:
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
 export const inArena = (z: number) => z < -60
 /** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
-export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1) || onTlang(x, z, 1)
+export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1) || onTlang(x, z, 1) || onRiverside(x, z, 1)
 
 export const PLAYER_R = 0.4
 export const PLAYER_H = 1.8
@@ -133,12 +134,14 @@ export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
-export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun' | 'tlang'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North', tlang: 'Sakawrhmuituai Tlang' }
+export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun' | 'tlang' | 'river'
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North', tlang: 'Sakawrhmuituai Tlang', river: 'Riverside' }
+/** South of the park: at the river or on the way down to it, and no longer on the hill road? */
+const toRiverside = (x: number, z: number) => onRiverside(x, z, 1) && (toShore(x, z).out < 1 || toRiverPath(x, z).out < 1 && toTrail(x, z).out > 0)
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
   if (inside(RN, x, z) || z < GROUND.z0 - 1 && x < BACKYARD.x0) return 'ramhlun'
-  if (z > TLANG.z0 + 1) return 'tlang'
+  if (z > TLANG.z0 + 1) return toRiverside(x, z) ? 'river' : 'tlang'
   if (x < CARNIVAL.x1) return 'carnival'
   if (x < PARK.x1) return 'park'
   if (z < BACKYARD.z1) return 'backyard'
@@ -262,6 +265,7 @@ export const PLACES = {
   tlang: { name: 'Sakawrhmuituai Tlang gate', sign: 'Sakawrhmuituai Tlang', ...TLANG_FOOT },
   camp: { name: 'Sakawrhmuituai Tlang camp site', x: -91.5, z: 118 },
   peak: { name: 'Sakawrhmuituai Tlang peak', ...TLANG_PEAK },
+  river: { name: 'Riverside', ...RIVER_FOOT },
 } as const
 export type PlaceId = keyof typeof PLACES
 /** Fingerposts at the crossroads, each pointing to a few places with how far they are. */
@@ -287,6 +291,7 @@ export const DISCS: Disc[] = [
   ...[-1, 1].flatMap((s) => [-1, 1].map((k) => ({ x: FERRIS.x + s * (FERRIS.w + 0.9), z: FERRIS.z + k * 6.5, r: 0.6, top: 20 }))),
   ...RN_DISCS,
   ...TLANG_DISCS,
+  ...RIVER_DISCS,
   ...BONFIRES.map((b) => ({ x: b.x, z: b.z, r: 0.95, top: 0.5 })),
 ]
 
@@ -312,7 +317,9 @@ export function groundAt(x: number, z: number, y: number): number {
     const h = rampHeight(z)
     if (h <= y + STEP && h > g) g = h
   }
-  return g
+  // The bridge and the jetty at the river
+  const deck = z > TLANG.z0 ? deckAt(x, z) : null
+  return deck !== null && deck > g && (deck === JETTY.y || deck <= y + STEP * 1.6) ? deck : g
 }
 
 export interface Body { x: number; y: number; z: number }

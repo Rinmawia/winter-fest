@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CAFE_ITEMS, HIKE_BAG, boiled, carryOf, goodPrice, teaReady, CAMP, CAMP_ITEMS, CREST, GLADE, RIDGE_Z, SLEEPERS, STICKS, STOCK, TENTS, TLANG_FOOT, TLANG_GROVE, TRAIL, campFits, campSpot, bedOf, collide, fireOf, isCounted, onTlang, roastOf, roasted, roomFor, toTrail } from '../src/index.ts'
+import { CAFE_ITEMS, HIKE_BAG, boiled, carryOf, goodPrice, teaReady, CAMP, CAMP_ITEMS, CREST, GLADE, RIDGE_Z, SLEEPERS, STICKS, STOCK, TENTS, TLANG_FOOT, TLANG_GROVE, TRAIL, campFits, campSpot, bedOf, collide, fireOf, isCounted, onTlang, roastOf, roasted, roomFor, toTrail , inValley } from '../src/index.ts'
 
 test('every tent can be set up from anywhere on the peak, and leaves the trail free', () => {
   // The biggest one wants the wider ground a few steps on
@@ -47,7 +47,7 @@ test('twigs lie where one can get to them, all the way up', () => {
   for (const s of STICKS) {
     const p = { x: s.x, y: 0, z: s.z }
     collide(p, 0.3)
-    assert.ok(onTlang(s.x, s.z) && Math.hypot(p.x - s.x, p.z - s.z) < 1, `${s.x} ${s.z}`)
+    assert.ok((onTlang(s.x, s.z) || inValley(s.x, s.z)) && Math.hypot(p.x - s.x, p.z - s.z) < 1, `${s.x} ${s.z}`)
   }
 })
 test('firewood is not for sale', () => {

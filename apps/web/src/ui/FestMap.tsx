@@ -1,4 +1,4 @@
-import { GLADE, RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, toTrail } from '@winter-fest/shared'
+import { ABOVE, ARM, BRIDGE, FALLS, JETTY, RIVER_PATH, SHORE, STREAM, GLADE, RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, toTrail } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
@@ -15,6 +15,7 @@ const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[]
   { t: 'Ferris wheel', x: FERRIS.x, z: FERRIS.z + 14 }, { t: 'Kids', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2, min: 2.2 }, { t: 'Roller coaster', x: -130, z: 68 },
   { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
   { t: 'Sakawrhmuituai Tlang', x: TLANG_PEAK.x, z: TLANG_PEAK.z - 13, big: true }, { t: 'Hill gate', x: TLANG_GATE.x, z: TLANG_GATE.z + 5, min: 2.2 },
+  { t: 'Riverside', x: -34, z: 166, big: true }, { t: 'Waterfall', x: FALLS.x, z: FALLS.z + 8 }, { t: 'Boats', x: JETTY.x0 + 2, z: JETTY.z - 5, min: 2.2 }, { t: 'Bridge', x: BRIDGE.bx + 5, z: BRIDGE.bz - 4, min: 2.2 },
   { t: 'Cosmos garden', x: -19, z: -14 }, { t: 'Ramhlun North', x: -2, z: RN_ROAD.z, big: true }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
 ]
 export interface Spot { name: string; x: number; z: number }
@@ -63,6 +64,7 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
     const worldAt = (px: number, py: number) => ({ x: (px - W / 2) / v.s + v.cx, z: (py - H / 2) / v.s + v.cz })
     const box = (x0: number, z0: number, x1: number, z1: number, f: string, r = 1.3) => { g.fillStyle = f; g.beginPath(); g.roundRect(SX(x0), SZ(z0), (x1 - x0) * v.s, (z1 - z0) * v.s, Math.min(r * v.s, 40)); g.fill() }
     const disc = (x: number, z: number, r: number, f: string) => { g.fillStyle = f; g.beginPath(); g.arc(SX(x), SZ(z), r, 0, 7); g.fill() }
+    const line = (l: number[][], c: string, wide: number) => { g.strokeStyle = c; g.lineWidth = Math.max(1.5, wide * v.s); g.beginPath(); l.forEach(([x, z], i) => (i ? g.lineTo(SX(x), SZ(z)) : g.moveTo(SX(x), SZ(z)))); g.stroke() }
     const draw = () => {
       g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
       g.fillStyle = '#0c2a23'
@@ -75,6 +77,16 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       for (const p of GLADE) disc(p.x, p.z, p.half * v.s, '#7f9f4c')
       g.strokeStyle = '#c9b48a'; g.lineWidth = Math.max(1.5, 0.8 * v.s)
       g.beginPath(); TRAIL.filter((p) => p.z > RIDGE_Z).forEach((p, i) => (i ? g.lineTo(SX(p.x - p.half - 1), SZ(p.z)) : g.moveTo(SX(p.x - p.half - 1), SZ(p.z)))); g.stroke()
+      // The valley beside it: grass and gravel, the river with its island, and the waterfall at its source
+      g.fillStyle = '#5c7a48'; g.strokeStyle = '#2c5a35'; g.lineWidth = 9 * v.s
+      g.beginPath(); SHORE.forEach(([x, z], i) => (i ? g.lineTo(SX(x), SZ(z)) : g.moveTo(SX(x), SZ(z)))); g.closePath(); g.stroke(); g.fill()
+      const river = (l: readonly { x: number; z: number; half: number }[], more: number, c: string) => { for (const p of l) disc(p.x, p.z, (p.half + more) * v.s, c) }
+      river(STREAM, 2.2, '#a39d83'); river(ARM, 1.6, '#a39d83'); river(STREAM, 0, '#2f93a0'); river(ARM, 0, '#2f93a0')
+      line([[ABOVE.x, ABOVE.z], [FALLS.x, FALLS.z]], '#2f93a0', FALLS.half * 1.6)
+      line([[FALLS.x, FALLS.z + 1], [FALLS.x, FALLS.z - 4]], '#eef8f8', FALLS.half * 1.6)
+      line(RIVER_PATH.map((p) => [p.x, p.z]), '#a8794f', PATH_W * 0.7)
+      line([[BRIDGE.ax, BRIDGE.az], [BRIDGE.bx, BRIDGE.bz]], '#8a6a48', 2.6)
+      line([[JETTY.x0, JETTY.z], [JETTY.x1, JETTY.z]], '#8a6a48', 2.6)
       g.strokeStyle = '#a8794f'; g.lineWidth = PATH_W * v.s
       g.beginPath(); TRAIL.forEach((p, i) => (i ? g.lineTo(SX(p.x), SZ(p.z)) : g.moveTo(SX(p.x), SZ(p.z)))); g.stroke()
       disc(TLANG_PEAK.x, TLANG_PEAK.z, 5 * v.s, '#a8794f')

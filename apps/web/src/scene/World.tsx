@@ -54,6 +54,7 @@ import { JobGuide } from './JobGuide.tsx'
 import { Cats } from './Cats.tsx'
 import { Clover } from './Clover.tsx'
 import { Api } from './Api.tsx'
+import { River } from './River.tsx'
 import { Arcade, Arena, Booths, Cafe, Christmas, Ground, NearLamp, Photobooth, Pickups, Pods, Proximity, Stalls } from './Zones.tsx'
 
 /** Until the first picture, see Sky.tsx. */
@@ -144,6 +145,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
         <Pickups />
       </Fest>
       <Tlang />
+      <River />
       <Speakers />
       <Projectors />
       <Camps />

@@ -53,6 +53,9 @@ export interface Pose {
   scoot?: number
   lastX?: number
   lastZ?: number
+  /** What they sit in on the river this frame, and whether they swim or paddle on, or only keep afloat. */
+  aboard?: 'boat' | 'kayak' | 'kayak2' | null
+  strokes?: boolean
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */

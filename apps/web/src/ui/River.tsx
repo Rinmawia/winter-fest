@@ -1,0 +1,95 @@
+import { type Caught, FISH, FISHING, type FishId, RARITY, bucketRoom, kgText } from '@winter-fest/shared'
+import { useEffect, useState } from 'react'
+import { craftOff, joinBoatLine, letFree, myCraft, reelIn, setOff } from '../lib/river.ts'
+import { orderIn } from '../lib/jobs.ts'
+import { serverNow } from '../lib/runtime.ts'
+import { useStore } from '../lib/store.ts'
+import { Icon } from './Icon.tsx'
+
+/** Seconds as on a clock. */
+const left = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+/** What you are doing on the river: the line that is out, the boat or the kayak you sit in, or your place in the line for a boat. */
+export function RiverPill() {
+  const craft = useStore(myCraft)
+  const line = useStore((s) => s.floats[s.myId])
+  const place = useStore((s) => s.boatLine.indexOf(s.myId))
+  const mine = useStore((s) => s.crafts.find((c) => c.held?.id === s.myId))
+  const myId = useStore((s) => s.myId)
+  const [, tick] = useState(0)
+  const clock = !!craft?.until || !!craft?.startBy || !!mine
+  useEffect(() => {
+    if (!clock) return
+    const t = setInterval(() => tick((n) => n + 1), 250)
+    return () => clearInterval(t)
+  }, [clock])
+  const now = serverNow()
+  if (craft) {
+    const steers = craft.crew[0] === myId
+    const waits = craft.kind === 'boat' && !craft.until
+    return (
+      <div className="ride-seat in-tent river-bar" role="group" aria-label={craft.kind === 'boat' ? 'Your boat' : 'Your kayak'}>
+        {craft.kind === 'boat' && <span>{waits ? `Leaves in ${left((craft.startBy ?? now) - now)}` : <>Back in <b>{left(craft.until! - now)}</b></>}</span>}
+        {waits && steers && <button className="btn primary" onClick={setOff}>Set off</button>}
+        <button className="btn" onClick={craftOff}>Get out</button>
+      </div>
+    )
+  }
+  if (line) return (
+    <div className="ride-seat in-tent river-bar" role="group" aria-label="Fishing">
+      <span>{line.bite ? 'Something bites!' : 'Waiting for a bite'}</span>
+      <button className={line.bite ? 'btn primary bite' : 'btn'} onClick={reelIn}>Reel in</button>
+    </div>
+  )
+  if (mine) return <div className="ride-seat in-tent river-bar" role="status"><span>Your turn: get in the boat within <b>{left(mine.held!.until - now)}</b></span></div>
+  if (place >= 0) return (
+    <div className="ride-seat in-tent river-bar" role="group" aria-label="The line for a boat">
+      <span>{place ? `${place} ${place === 1 ? 'player' : 'players'} before you` : 'Next in line for a boat'}</span>
+      <button className="btn" onClick={() => joinBoatLine(false)}>Leave the line</button>
+    </div>
+  )
+  return null
+}
+
+/** A fish from the side, in its own colors. */
+export function FishPic({ id }: { id: FishId }) {
+  const f = FISH[id]
+  const g = `fish-${id}`
+  // Eels are long and low, and the others round
+  const h = 13 / Math.max(0.8, f.long)
+  const [top, low] = [16 - h, 16 + h * 0.85]
+  return (
+    <svg viewBox="0 0 64 32" width="64" height="32" aria-hidden="true">
+      <defs><linearGradient id={g} x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stopColor={f.c} /><stop offset=".85" stopColor={f.b} /></linearGradient></defs>
+      {id === 'prawn' ? <>
+        <path d="M10 22C8 12 20 8 32 10s18 6 20 14c-8-4-14-3-20 0s-16 5-22-2z" fill={`url(#${g})`} />
+        <path d="M12 14C8 8 4 7 1 8M12 15C7 12 4 13 1 16" stroke={f.f} strokeWidth="1" fill="none" /><path d="M18 24l-3 6M24 25l-1 6M30 24l2 6M52 24l9-3-4 8z" stroke={f.f} strokeWidth="1.8" fill={f.f} />
+      </> : <>
+        <path d={`M46 16L62 ${16 - h * 0.8}Q57 16 62 ${16 + h * 0.8}z`} fill={f.f} />
+        <path d={`M22 ${top + 1.5}Q32 ${top - h * 0.55} 42 ${top + h * 0.6}zM24 ${low - 1}Q30 ${low + h * 0.5} 36 ${low - h * 0.35}z`} fill={f.f} />
+        <path d={`M2 17Q16 ${top - 1} 32 ${top + 1}T52 16Q40 ${low} 28 ${low}T2 17z`} fill={`url(#${g})`} />
+        <path d="M17 11q3 5 0 10" stroke="#00000040" strokeWidth="1.2" fill="none" />
+      </>}
+      <circle cx={id === 'prawn' ? 14 : 9} cy="15" r="1.9" fill="#fff" /><circle cx={id === 'prawn' ? 14 : 9} cy="15" r="1.1" fill="#101418" />
+    </svg>
+  )
+}
+const RARE = ['#9fb4c0', '#5fc58f', '#7fa8ff', '#ffc94a']
+/** What swims in your buckets. */
+export function Bucket() {
+  const fish = useStore((s) => s.bucket)
+  const buckets = useStore((s) => s.stock.bucket)
+  const room = bucketRoom(buckets)
+  const best = fish.reduce<Caught | null>((a, f) => (!a || f.kg > a.kg ? f : a), null)
+  if (!room && !fish.length) return <><p>You have no bucket yet. With one you keep the fish you catch at the Riverside.</p><button className="btn primary" onClick={() => orderIn('river', ['bucket'])}><Icon n="bag" size={18} />Order a bucket</button></>
+  return (
+    <>
+      <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside and see what bites.' : fish.length >= room ? (buckets < FISHING.buckets ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
+      <ul className="guns fish-list">
+        {fish.map((f) => (
+          <li key={f.id}><FishPic id={f.fish} /><div><b>{FISH[f.fish].name}</b><small><i style={{ color: RARE[FISH[f.fish].rare] }}>{RARITY[FISH[f.fish].rare]}</i> · {kgText(f.kg)}</small></div>
+            <button className="btn" aria-label={`Let the ${FISH[f.fish].name} go`} onClick={() => letFree(f)}>Let go</button></li>
+        ))}
+      </ul>
+    </>
+  )
+}

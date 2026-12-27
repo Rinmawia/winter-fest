@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   RN, RN_GRILL, RN_ROAD, groundAt, isStore, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  TLANG, toGlade, toTrail, BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
+  TLANG, onRiverside, toGlade, toTrail, BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
   RN_LAP, RN_RISE, lapsTo, PATH_W, STREETS, TREE_WALK,
@@ -31,6 +31,7 @@ import { ramhlunOffers } from './Ramhlun.tsx'
 import { parkOffers } from './Park.tsx'
 import { campLight } from './Camps.tsx'
 import { tlangOffers } from './Tlang.tsx'
+import { riverOffers } from '../lib/river.ts'
 import { bizOffers } from '../ui/Biz.tsx'
 import { ProductDisplay } from './BizScene.tsx'
 import { Label } from './Players.tsx'
@@ -75,6 +76,8 @@ export function Ground() {
       if (side < 2 && x < GROUND.x0 && z < RN.z1 + 6) continue
       const h = 6 + ((i * 53) % 8)
       if (side === 2 && x > TLANG.x0 && x < TLANG.x1 && Math.min(toTrail(x, z).out, toGlade(x, z).out - 1.5) < 3) continue
+      // Nor in the river's valley
+      if (side === 2 && onRiverside(x, z, 5)) continue
       const y = hill(x, side === 2 ? z : 0)
       const { pines, trunks } = wood[side < 2 ? side * 2 + (z > 36 ? 1 : 0) : 4 + (side - 2) * 3 + (x < -85 ? 0 : x < -15 ? 1 : 2)]
       trunks.push({ at: [x, y + 0.6, z], s: [0.7, 1.4, 0.7] })
@@ -1032,6 +1035,7 @@ export function Proximity() {
         if (s.ruai) ruaiOffers(offer, x, z)
         parkOffers(offer, x, z)
         tlangOffers(offer, x, z)
+        riverOffers(offer, x, z)
         speakerOffers(offer)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)

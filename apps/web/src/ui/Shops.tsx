@@ -1,4 +1,4 @@
-import { BAG, CAMP, HIKE_BAG, CAMP_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { BAG, CAMP, HIKE_BAG, CAMP_ITEMS, RIVER_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
@@ -45,7 +45,7 @@ export const GROUPS: { name: string; slots: Slot[] }[] = [
 ]
 export const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands', speaker: 'Run it from the Speaker app on your phone', projector: 'Run it from the Projector app on your phone' }
-const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', camping: 'Camping', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
+const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', camping: 'Camping', river: 'Riverside', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
@@ -69,7 +69,7 @@ export function Store({ first }: { first: StoreTab }) {
     <li><ItemIcon item={THLENG} size={60} /><div><b>{ITEMS[THLENG].name}</b><small>{ITEMS[THLENG].hint}</small></div>{placed ? <span className="have"><Icon n="check" size={16} />On the table</span> : <Buy k={THLENG} />}</li>
   )
   const shut = useStore(onHill)
-  if (shut) return <><p>The Store is closed while you are up on Sakawrhmuituai Tlang. Order what you need, and it is brought to you.</p><button className="btn primary" onClick={() => orderIn(tab)}><Icon n="taxi" size={20} />Order from the Store</button></>
+  if (shut) return <><p>The Store is closed while you are up on Sakawrhmuituai Tlang or down at the Riverside. Order what you need, and it is brought to you.</p><button className="btn primary" onClick={() => orderIn(tab)}><Icon n="taxi" size={20} />Order from the Store</button></>
   return (
     <>
       <div className="shop-top">
@@ -108,7 +108,12 @@ export function Store({ first }: { first: StoreTab }) {
             {CAMP_ITEMS.map((i) => <StockShop key={i} item={i} />)}
             <li><span style={{ width: 74 }}><ThingIcon k={HIKE_BAG} size={74} /></span><div><b>{nameOf(HIKE_BAG)}</b><small>Wear it on your back. Your bag holds {BAG.hiking} things instead of {BAG.slots}, you carry {CAMP.carryHiking} sticks instead of {CAMP.carry}, and have up to {CAMP.gearHiking} chairs and {CAMP.gearHiking} lanterns standing.</small></div><Buy k={HIKE_BAG} /></li>
           </ul>
-          <p className="hint">Camp anywhere on the peak of Sakawrhmuituai Tlang or at the camp site on the way up, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
+          <p className="hint">Camp on the peak of Sakawrhmuituai Tlang, at the camp site on the way up or on the banks of the Riverside, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
+        </>
+      ) : tab === 'river' ? (
+        <>
+          <ul className="guns">{RIVER_ITEMS.map((i) => <StockShop key={i} item={i} />)}</ul>
+          <p className="hint">The Riverside is at the foot of Sakawrhmuituai Tlang, down the path that leaves the hill road above the gate. Which fish bites is luck, and a better rod helps it along. The two boats there are free, for one minute a turn.</p>
         </>
       ) : tab === 'fun' ? (
         <>

@@ -5,6 +5,8 @@
  */
 import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
+import { hill } from './park.ts'
+import { BOULDERS, BRIDGE, JETTY, JETTY_SIGN, RIVER, RIVER_SIGN, RIVER_TREES, WATER, inValley, toRiverPath } from './river.ts'
 import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toGlade, toTrail } from './tlang.ts'
 
 const MIN = 60_000
@@ -123,7 +125,12 @@ const TAKEN: { x: number; z: number; r: number }[] = [
   { x: -93.2, z: 184.2, r: 2.4 },
   ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })), ...[...TLANG_GROVE, ...GLADE_TREES].map((p) => ({ ...p, r: 1.2 })),
   ...[...TLANG_LANTERNS, ...GLADE_LANTERNS].map(([x, z]) => ({ x, z, r: 1.3 })), { ...GLADE_SIGN, r: 1.8 },
+  // At the river
+  ...BOULDERS.map((b) => ({ x: b.x, z: b.z, r: b.r + 0.5 })), ...RIVER_TREES.map((p) => ({ ...p, r: 1.2 })), { ...RIVER_SIGN, r: 1.6 }, { ...JETTY_SIGN, r: 1.8 },
+  { x: JETTY.x0, z: JETTY.z, r: 2.6 }, { x: BRIDGE.ax, z: BRIDGE.az, r: 2.6 }, { x: BRIDGE.bx, z: BRIDGE.bz, r: 2.6 },
 ]
+/** Dry ground by the river, with the way down left free. */
+const onBank = (x: number, z: number, slack: number) => inValley(x, z, slack) && hill(x, z) > WATER + 0.22 && toRiverPath(x, z).out > 0.4
 /** Clear of a tent, its fire and its firewood. */
 const besideCamp = (c: Spot, x: number, z: number) => {
   const [f, p] = [fireOf(c), pileOf(c)]
@@ -134,10 +141,12 @@ export function campFits(at: Spot, camps: readonly Spot[], gear: readonly { x: n
   const t = toTrail(at.x, at.z)
   const { r } = TENTS[at.size]
   // On the peak and the meadow before it, or on the camp site halfway up. The way there is too narrow
-  if (t.d < r + 1.1 || (at.z < RIDGE_Z + 2 ? toGlade(at.x, at.z).out : t.out) > -r) return false
+  // Or by the river
+  const bank = inValley(at.x, at.z)
+  if (bank ? !onBank(at.x, at.z, -r) : t.d < r + 1.1 || (at.z < RIDGE_Z + 2 ? toGlade(at.x, at.z).out : t.out) > -r) return false
   const f = fireOf(at)
   const p = pileOf(at)
-  if (!onTlang(f.x, f.z, -0.7) || !onTlang(p.x, p.z, -0.3)) return false
+  if (bank ? !onBank(f.x, f.z, -0.7) || !onBank(p.x, p.z, -0.3) : !onTlang(f.x, f.z, -0.7) || !onTlang(p.x, p.z, -0.3)) return false
   if (TAKEN.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < o.r + r - 0.4 || Math.hypot(o.x - f.x, o.z - f.z) < o.r)) return false
   if (!gear.every((g) => besideCamp(at, g.x, g.z))) return false
   return camps.every((c) => {
@@ -148,7 +157,7 @@ export function campFits(at: Spot, camps: readonly Spot[], gear: readonly { x: n
 }
 /** Whether a chair or a lantern can stand here: beside the trail, and clear of tents, fires and each other. */
 export function gearFits(kind: GearKind, x: number, z: number, camps: readonly Spot[], gear: readonly Pick<Gear, 'kind' | 'x' | 'z'>[]): boolean {
-  if (!onTlang(x, z, -0.4) || toTrail(x, z).d < 0.9) return false
+  if (!onBank(x, z, -0.4) && (!onTlang(x, z, -0.4) || toTrail(x, z).d < 0.9)) return false
   if (TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.55)) return false
   if (gear.some((g) => Math.hypot(g.x - x, g.z - z) < (kind === 'lantern' || g.kind === 'lantern' ? 0.5 : 0.85))) return false
   return camps.every((c) => besideCamp(c, x, z))
@@ -200,6 +209,13 @@ export const STICKS: { x: number; z: number; ry: number; n: 1 | 2 }[] = (() => {
     if (glade ? toGlade(x, z).out > -0.6 || t.out < 0.5 : t.out > -0.5 || t.d < Math.min(1.5, t.half * 0.5)) continue
     if (TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < 1.4) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 2.2)) continue
     out.push({ x, z, ry: dice(i, 423) * 6.3, n: dice(i, 424) < 0.7 ? 2 : 1 })
+  }
+  // Driftwood and branches by the river (Rin, 2026-12-27), behind all the others for the same reason
+  const river = out.length + 36
+  for (let i = 0; i < 4000 && out.length < river; i++) {
+    const [x, z] = [RIVER.x0 + dice(i, 430) * (RIVER.x1 - RIVER.x0), RIVER.z0 + dice(i, 431) * (RIVER.z1 - RIVER.z0)]
+    if (!onBank(x, z, -0.8) || TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(1.4, o.r)) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue
+    out.push({ x, z, ry: dice(i, 432) * 6.3, n: dice(i, 433) < 0.6 ? 2 : 1 })
   }
   return out
 })()

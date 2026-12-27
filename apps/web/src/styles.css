@@ -1875,6 +1875,14 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
   .hud.touch .kite-bar .btn:last-child { grid-area: 1 / 2; }
   .hud.touch .kite-bar .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 }
+/* On the river: fishing, boats, and the fish in the bucket */
+/* Held upright, above the round buttons on the right */
+@media (orientation: portrait) { .hud.touch .river-bar { margin-bottom: 58px; } }
+.river-bar b { font-variant-numeric: tabular-nums; } .river-bar span { white-space: nowrap; }
+.river-bar .bite { animation: bite .5s ease-in-out infinite alternate; }
+@keyframes bite { to { scale: 1.07; } }
+@media (prefers-reduced-motion: reduce) { .river-bar .bite { animation: none; } }
+.fish-list li { flex-wrap: nowrap; } .fish-list i { font-style: normal; font-weight: 600; } .fish-list svg { flex: none; }
 /* Fetch with Clover: the whole view is the slingshot, under the buttons */
 .fetch-pull { position: absolute; inset: 0; touch-action: none; cursor: grab; } .fetch-pull:active { cursor: grabbing; }
 .fetch-pull svg { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; fill: none; }
