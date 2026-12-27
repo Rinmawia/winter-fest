@@ -13,6 +13,7 @@ import { send, sendShot } from './net.ts'
 import { useRiverItem } from './river.ts'
 import { myPlanted, openPlanted, plantMine } from './speakers.ts'
 import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
+import { sky } from './sky.ts'
 import { announce, get, set, toast } from './store.ts'
 import { saveLocal } from './cookies.ts'
 
@@ -244,7 +245,7 @@ export function toggleLight() {
   const light = !get().light
   set({ light })
   blip('tap')
-  if (light && !get().phone) toast('Flash is on. Wave to light up the crowd.')
+  if (light && !get().phone) toast(get().zone === 'river' && sky.dark > 0.3 ? 'Your torch is on. It lights the way ahead, also with something else in your hand.' : 'Flash is on. Wave to light up the crowd.')
 }
 /** The concert wave: flash on, phone up. */
 export function waveLight() {

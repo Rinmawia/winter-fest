@@ -35,6 +35,7 @@ import { Carnival } from './Carnival.tsx'
 import { Park } from './Park.tsx'
 import { MilkyWay } from './MilkyWay.tsx'
 import { PeakPlane } from './PeakPlane.tsx'
+import { Torch } from './Torch.tsx'
 import { Airplane, Birds, Dome, Rain, ShootingStars, SkyLight, Stars } from './Sky.tsx'
 import { Ranges } from './Ranges.tsx'
 import { Ghosts } from './Ghosts.tsx'
@@ -113,6 +114,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       {/* Lamps stay outside: with another number of them, every material would have to be made again */}
       <StageLights />
       <FireLamp />
+      <Torch />
       <Fest>
         <Stage />
         <MainScreen />
