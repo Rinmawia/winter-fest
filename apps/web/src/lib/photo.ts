@@ -5,10 +5,54 @@ import { FONT, wrap } from '../scene/prims.tsx'
 import { saveFile } from './save.ts'
 import { get, toast } from './store.ts'
 
+/** How wide a saved photo is at least. */
 const W = 1080
-const H = 1920
-/** Where the mark sits: high enough that no button ever covers it. */
-const BASE = H - 270
+
+/** Whose photo it is, where and when. It travels inside the picture file, unseen, and is only drawn on copies that leave the fest. */
+interface Mark { who: string; where: string; day: string }
+const marks = new WeakMap<HTMLCanvasElement, Mark>()
+const TAG = 'tlangmi:'
+
+/** Remembers whose fresh photo this is. Nothing is drawn on it. */
+export function signPhoto(c: HTMLCanvasElement) {
+  void loadLogos()
+  marks.set(c, {
+    who: get().players[get().myId]?.name ?? get().me?.name ?? '',
+    where: ZONE_NAMES[get().zone],
+    day: new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }),
+  })
+}
+
+/** `c` as a JPEG, with the mark of the photo it was made from, if that has one, in a comment at its start. */
+export function jpegOf(c: HTMLCanvasElement, q: number, from = c): string {
+  const url = c.toDataURL('image/jpeg', q)
+  const mark = marks.get(from)
+  if (!mark) return url
+  let words = TAG + JSON.stringify(mark)
+  let bytes = new TextEncoder().encode(words)
+  // A multiple of three bytes, so the rest of the base64 stays as it is
+  while ((bytes.length + 4) % 3) bytes = new TextEncoder().encode((words += ' '))
+  const size = bytes.length + 2
+  const start = btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xfe, size >> 8, size & 255, ...bytes, 0xff))
+  const comma = url.indexOf(',') + 1
+  return url.slice(0, comma) + start + url.slice(comma + 4)
+}
+
+/** The mark inside a photo. Uploaded pictures, photobooth prints and photos from before this have none. */
+async function markOf(src: string | HTMLCanvasElement): Promise<Mark | null> {
+  if (typeof src !== 'string') return marks.get(src) ?? null
+  try {
+    const bytes = src.startsWith('data:')
+      ? Uint8Array.from(atob(src.slice(src.indexOf(',') + 1).slice(0, 4000)), (x) => x.charCodeAt(0))
+      : new Uint8Array(await (await fetch(src)).arrayBuffer())
+    if (bytes[2] !== 0xff || bytes[3] !== 0xfe) return null
+    const words = new TextDecoder().decode(bytes.subarray(6, 4 + bytes[4] * 256 + bytes[5]))
+    if (!words.startsWith(TAG)) return null
+    const m = JSON.parse(words.slice(TAG.length)) as Partial<Mark>
+    const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, 60) : '')
+    return { who: text(m.who), where: text(m.where), day: text(m.day) }
+  } catch { return null }
+}
 
 /** The two logo images, loaded once and shared by every photo. */
 let logos: Promise<[HTMLImageElement, HTMLImageElement]> | null = null
@@ -19,46 +63,63 @@ const loadLogos = () => (logos ??= Promise.all([festUrl, tlangUrl].map((u) => ne
   i.src = u
 }))) as Promise<[HTMLImageElement, HTMLImageElement]>)
 
-/** Stamps the Winter Fest and Tlangmi logos onto a fresh photo, bottom left. */
-export async function watermark(c: HTMLCanvasElement) {
+/** Draws the Winter Fest and Tlangmi logos, whose photo it is, where and when, bottom left. */
+async function stamp(c: HTMLCanvasElement, mark: Mark) {
+  const [fest, tlang] = await loadLogos()
   const g = c.getContext('2d')!
+  const k = c.width / W
+  const H = c.height / k
+  g.save()
+  g.scale(k, k)
   const shade = g.createLinearGradient(0, H - 520, 0, H)
   shade.addColorStop(0, 'rgba(5,9,14,0)')
   shade.addColorStop(1, 'rgba(5,9,14,.6)')
   g.fillStyle = shade
   g.fillRect(0, H - 520, W, 520)
-  const [fest, tlang] = await loadLogos()
-  const fh = 170
-  const fw = fest.naturalWidth ? (fest.naturalWidth * fh) / fest.naturalHeight : fh
-  const th = 84
-  const tw = tlang.naturalWidth ? (tlang.naturalWidth * th) / tlang.naturalHeight : th * 3
-  const pad = 30
   const x0 = 70
-  const y1 = BASE + 40
-  const y0 = y1 - fh - pad * 2
+  const mid = H - 230
   // The logos are white, straight on the photo: only a soft shadow keeps them readable on snow
-  g.save()
   g.shadowColor = 'rgba(0,0,0,.55)'
   g.shadowBlur = 18
   g.shadowOffsetY = 2
-  g.drawImage(fest, x0, y0, fw, fh)
-  g.drawImage(tlang, x0 + fw + pad, y0 + (fh - th) / 2, tw, th)
-  g.textAlign = 'left'
-  g.textBaseline = 'alphabetic'
-  g.fillStyle = '#ffffff'
-  // Whose photo it is, over the logos
-  const who = get().players[get().myId]?.name ?? get().me?.name
-  if (who) {
-    g.font = `700 56px ${FONT}`
-    g.fillText(who, x0, y0 - 18, W - x0 * 2)
+  let x = x0
+  for (const [logo, h] of [[fest, 170], [tlang, 84]] as const) {
+    if (!logo.naturalWidth) continue
+    const w = (logo.naturalWidth * h) / logo.naturalHeight
+    g.drawImage(logo, x, mid - h / 2, w, h)
+    x += w + 30
   }
-  g.restore()
   g.textAlign = 'left'
   g.textBaseline = 'alphabetic'
   g.fillStyle = '#ffffff'
+  g.font = `700 56px ${FONT}`
+  g.fillText(mark.who, x0, mid - 133, W - x0 * 2)
   g.font = `500 34px ${FONT}`
-  const day = new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
-  g.fillText(`${ZONE_NAMES[get().zone]}, ${day}`, x0, y1 + 56)
+  g.fillText([mark.where, mark.day].filter(Boolean).join(', '), x0, mid + 156, W - x0 * 2)
+  g.restore()
+}
+
+/** A photo as it leaves the fest: full size, with the logos and name if it came from the camera. */
+async function outgoing(src: string | HTMLCanvasElement): Promise<HTMLCanvasElement> {
+  let from: HTMLImageElement | HTMLCanvasElement
+  if (typeof src === 'string') {
+    from = new Image()
+    from.src = src
+    await from.decode()
+  } else from = src
+  const w = from instanceof HTMLImageElement ? from.naturalWidth : from.width
+  const h = from instanceof HTMLImageElement ? from.naturalHeight : from.height
+  // Small copies are drawn back up to full size
+  const k = Math.max(1, W / w)
+  const c = document.createElement('canvas')
+  c.width = Math.round(w * k)
+  c.height = Math.round(h * k)
+  const g = c.getContext('2d')!
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(from, 0, 0, c.width, c.height)
+  const mark = await markOf(src)
+  if (mark) await stamp(c, mark)
+  return c
 }
 
 /** Small enough to send, as sharp as the limit allows. */
@@ -70,27 +131,18 @@ export function shrink(c: HTMLCanvasElement): string {
   g.imageSmoothingQuality = 'high'
   g.drawImage(c, 0, 0, s.width, s.height)
   for (let q = 0.86; q > 0.2; q -= 0.08) {
-    const url = s.toDataURL('image/jpeg', q)
+    const url = jpegOf(s, q, c)
     if (url.length < SNAP_IMG_MAX) return url
   }
-  return s.toDataURL('image/jpeg', 0.2)
+  return jpegOf(s, 0.2, c)
 }
 
 /** Sends a photo file to the device's share sheet, or downloads it when file sharing is unavailable. */
 export async function sharePhoto(src: string | HTMLCanvasElement, title = 'Photo at Winter Fest') {
   if (!navigator.share) return savePhoto(src)
   try {
-    let blob: Blob | null
-    if (typeof src === 'string') {
-      const img = new Image()
-      img.src = src
-      await img.decode()
-      const c = document.createElement('canvas')
-      c.width = img.naturalWidth
-      c.height = img.naturalHeight
-      c.getContext('2d')!.drawImage(img, 0, 0)
-      blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.92))
-    } else blob = await new Promise((resolve) => src.toBlob(resolve, 'image/jpeg', 0.92))
+    const c = await outgoing(src)
+    const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/jpeg', 0.92))
     if (!blob) throw new Error('no image')
     const file = new File([blob], `winter-fest-${Date.now()}.jpg`, { type: 'image/jpeg' })
     const data: ShareData = { files: [file], title, text: title }
@@ -106,23 +158,8 @@ export async function sharePhoto(src: string | HTMLCanvasElement, title = 'Photo
 /** Saves a photo, with its caption, to the device, the way it allows. */
 export async function savePhoto(src: string | HTMLCanvasElement, caption = '') {
   try {
-    let from: HTMLImageElement | HTMLCanvasElement
-    if (typeof src === 'string') {
-      const img = new Image()
-      img.src = src
-      await img.decode()
-      from = img
-    } else from = src
-    const w = from instanceof HTMLImageElement ? from.naturalWidth : from.width
-    const h = from instanceof HTMLImageElement ? from.naturalHeight : from.height
-    // Small copies are drawn back up to full size
-    const k = Math.max(1, W / w)
-    const c = document.createElement('canvas')
-    c.width = Math.round(w * k)
-    c.height = Math.round(h * k)
+    const c = await outgoing(src)
     const g = c.getContext('2d')!
-    g.imageSmoothingQuality = 'high'
-    g.drawImage(from, 0, 0, c.width, c.height)
     if (caption.trim()) {
       g.font = `500 50px ${FONT}`
       const lines = wrap(g, caption.trim(), c.width - 100)
@@ -176,8 +213,8 @@ export function shrinkAny(c: HTMLCanvasElement, maxW = 720): string {
   g.imageSmoothingQuality = 'high'
   g.drawImage(c, 0, 0, s.width, s.height)
   for (let q = 0.86; q > 0.2; q -= 0.08) {
-    const url = s.toDataURL('image/jpeg', q)
+    const url = jpegOf(s, q, c)
     if (url.length < SNAP_IMG_MAX) return url
   }
-  return s.toDataURL('image/jpeg', 0.2)
+  return jpegOf(s, 0.2, c)
 }

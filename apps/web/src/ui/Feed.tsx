@@ -5,7 +5,7 @@ import { lookOf, openDm } from '../lib/dm.ts'
 import {
   type FeedPage, closePage, deleteComment, deletePost, followTag, likePost, loadComments, loadFeed, loadNews, loadPeople, loadPost, loadProfile, myTag, newKey, newsText, openPage, openProfile, peopleKey, publish, saveBio, useFeed, writeComment,
 } from '../lib/feed.ts'
-import { savePhoto, sharePhoto } from '../lib/photo.ts'
+import { jpegOf, savePhoto, sharePhoto } from '../lib/photo.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
@@ -314,10 +314,10 @@ function cut(c: HTMLCanvasElement, ratio: number, at: number): string {
   g.imageSmoothingQuality = 'high'
   g.drawImage(c, (c.width - w) / 2, (c.height - h) * at, w, h, 0, 0, s.width, s.height)
   for (let q = 0.88; q > 0.2; q -= 0.08) {
-    const url = s.toDataURL('image/jpeg', q)
+    const url = jpegOf(s, q, c)
     if (url.length < FEED.img) return url
   }
-  return s.toDataURL('image/jpeg', 0.2)
+  return jpegOf(s, 0.2, c)
 }
 
 /** The page a photo goes through on its way to the feed: which part of it, and a caption. */
@@ -325,8 +325,7 @@ export function Compose({ full, img, words, onBack }: { full: HTMLCanvasElement;
   const shape = full.width / full.height
   const tall = shape < POST_SHAPE.usual - 0.01
   const [whole, setWhole] = useState(!tall)
-  // Low enough to keep the name and logos at the bottom of a snap
-  const [at, setAt] = useState(0.72)
+  const [at, setAt] = useState(0.5)
   const [caption, setCaption] = useState(words)
   const [busy, setBusy] = useState(false)
   const key = useRef(newKey()).current

@@ -184,7 +184,7 @@ function Alerts() {
   const popups = useStore((s) => s.popups)
   return (
     <>
-      <Switch name="Show names over heads" about="Names stay on in Gel Blaster War, in team colors." on={names} to={(on) => { set({ names: on }); saveLocal('names', on) }} />
+      <Switch name="Show names over heads" about="Your own too. In Gel Blaster War the others' names stay on, in team colors." on={names} to={(on) => { set({ names: on }); saveLocal('names', on) }} />
       <Switch name="Color names for contacts" about="People you saved get a colorful name. Everyone else stays white." on={colorContacts} to={(on) => { set({ colorContacts: on }); saveLocal('colorContacts', on) }} />
       <Switch name="Pop-up notifications" about="Announcement banners and alerts like new snaps, hearts and messages. Off, announcements still show in chat." on={popups} to={setPopups} />
     </>

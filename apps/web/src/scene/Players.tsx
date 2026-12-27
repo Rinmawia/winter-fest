@@ -832,7 +832,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
       )}
       {team >= 0 && <mesh rotation-x={-Math.PI / 2} position-y={0.04} raycast={() => null}><ringGeometry args={[0.46, 0.6, 28]} /><meshBasicMaterial color={TEAMS[team].color} transparent opacity={0.9} depthWrite={false} /></mesh>}
       <group ref={over}>
-        {!mine && (names || team >= 0) && <Label filmed player text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
+        {/* Your own too, except in a match, where it would hang in front of what you aim at */}
+        {(mine ? names && team < 0 : names || team >= 0) && <Label filmed player text={info.name} star={info.hasId} subtitle={foe ? undefined : info.status || undefined} badge={foe ? 'ENEMY' : out ? 'PASSED OUT' : tipsy ? 'DRUNK' : undefined} y={top + 0.14} color={team >= 0 ? TEAMS[team].color : friend ? hueOf(info.tag) : undefined} />}
         {bubble && <Label player text={bubble.text} y={top + (typing ? 0.8 : 0.45)} bubble />}
         {/* Under what they said last, like the next line of a chat */}
         {typing && <TypingDots y={top + 0.45} />}

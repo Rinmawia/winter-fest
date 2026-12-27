@@ -9,7 +9,7 @@ import { send } from '../lib/net.ts'
 import { findMe, reelKite } from '../lib/kite.ts'
 import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
 import { autoFocus, portrait } from '../lib/portrait.ts'
-import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/photo.ts'
+import { savePhoto, sharePhoto, shrink, shrinkAny, signPhoto } from '../lib/photo.ts'
 import { LENS, longest, setLens } from '../lib/lens.ts'
 import { cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, newSnap, set, toast, useStore } from '../lib/store.ts'
@@ -494,7 +494,7 @@ export function Camera() {
   }, [softNow])
   /** One photo per press: a second tap while this one develops does nothing. */
   const busy = useRef(false)
-  const snap = async () => {
+  const snap = () => {
     if (busy.current) return
     busy.current = true
     const full = capture.take?.(glass.current!.getBoundingClientRect())
@@ -502,7 +502,7 @@ export function Camera() {
     blip('shutter')
     setBlink(true)
     setTimeout(() => setBlink(false), 140)
-    await watermark(full)
+    signPhoto(full)
     if (chat) {
       const img = shrinkAny(full)
       void addShot(img, 'snap')
@@ -561,7 +561,7 @@ export function Camera() {
           </div>
           <div className="cam-row">
             <button className="cam-btn" aria-label="Open snaps" style={chat ? { visibility: 'hidden' } : undefined} onClick={() => set({ phone: 'snaps' })}><Icon n="snaps" />{fresh > 0 && <em>{fresh}</em>}</button>
-            <button className="shutter" aria-label="Take snap" onClick={() => void snap()} />
+            <button className="shutter" aria-label="Take snap" onClick={snap} />
             <button className="cam-btn" aria-label="Phone home screen" style={chat ? { visibility: 'hidden' } : undefined} onClick={() => set({ phone: 'home' })}><Icon n="phone" /></button>
           </div>
         </div>
