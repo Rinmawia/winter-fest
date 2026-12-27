@@ -23,7 +23,8 @@ import { Phone } from './Phone.tsx'
 import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
 import { Bag, useCarried } from './Bag.tsx'
-import { dozeOff, inBed, lookWithin, placeMove, rest, turnMove } from '../lib/camp.ts'
+import { dozeOff, inBed, lookWithin, placeMove, rest, sitting, turnMove } from '../lib/camp.ts'
+import { NearBar } from './Camp.tsx'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { RiverPill } from './River.tsx'
 import { InvAsks } from './InvadersGame.tsx'
@@ -401,6 +402,7 @@ function Bottom({ touch }: { touch: boolean }) {
       {link?.kind === 'hands' && <CloseBar />}
       <SkyPill />
       <InTent />
+      <NearBar />
       <KitePill />
       <RiverPill />
       <FetchPill />
@@ -505,10 +507,11 @@ function DanceMoves() {
 /** While you put your tent, a chair, a lantern or a bucket somewhere else: turn it, set it down, or leave it where it was. */
 function MovePill({ touch }: { touch: boolean }) {
   const m = useStore((s) => s.moving)
+  const sat = usePoll(sitting)
   if (!m) return null
   return (
     <div className="move-pill panel" role="toolbar" aria-label="Move it">
-      <p><ItemIcon item={m.kind} size={26} /><span>Walk to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : m.kind} should go.</span></p>
+      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : m.kind} should go.</span></p>
       <div>
         <button className="btn primary" onClick={placeMove}>Put it here{!touch && <kbd>E</kbd>}</button>
         <button className="btn" onClick={turnMove}>Turn{!touch && <kbd>R</kbd>}</button>

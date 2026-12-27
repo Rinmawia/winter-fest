@@ -1,7 +1,7 @@
 import { CAMP, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { CAMP_LOW, brew, decorate, freeBeds, inside, isMine, light, pour, sleepIn, startMove } from '../lib/camp.ts'
+import { CAMP_LOW, type Near, brew, decorate, freeBeds, inside, isMine, light, nearSeat, offFire, pour, sleepIn, startMove } from '../lib/camp.ts'
 import { leaveSeat } from '../lib/fun.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -25,6 +25,23 @@ const checkBy = (c: Camp) => {
   const at = new Date(c.seen + CAMP.checkMs)
   const days = Math.floor((at.getTime() - at.getTimezoneOffset() * 60_000) / DAY) - Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / DAY)
   return `${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${days > 0 ? 'tomorrow' : 'today'}`
+}
+
+/** While you sit at your camp: the tent, the fire and whatever else of yours stands near, each one tap away. */
+export function NearBar() {
+  const [near, setNear] = useState(nearSeat)
+  useEffect(() => {
+    // Polled, as where you are and what you do live outside the store
+    const id = (l: Near[]) => l.map((n) => n.key + n.label).join()
+    const t = setInterval(() => setNear((was) => { const now = nearSeat(); return id(now) === id(was) ? was : now }), 250)
+    return () => clearInterval(t)
+  }, [])
+  if (!near.length) return null
+  return (
+    <div className="near-bar" role="group" aria-label="Your camp, from where you sit">
+      {near.map((n) => <button key={n.key} className="status" onClick={() => { blip('tap'); n.run() }}><ItemIcon item={n.item} size={24} /><span>{n.label}</span></button>)}
+    </div>
+  )
 }
 
 /** Sleeping bags and decorations: what is in or on the tent, and what you could add. */
@@ -106,7 +123,7 @@ export function BonfireMenu({ id }: { id: number }) {
   const pile = mine ? c.wood : 0
   const have = pile + stock.sticks
   const room = roomFor(c, now)
-  const feed = (n: number) => { send({ t: 'feed', id, n }); blip('tap') }
+  const feed = (n: number) => { if (offFire(c)) return; send({ t: 'feed', id, n }); blip('tap') }
   const ms = roasted(c, now)
   const how = roastOf(ms)
   const cook = c.chicken && c.chicken.by === tag

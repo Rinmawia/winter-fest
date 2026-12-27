@@ -1,9 +1,10 @@
-import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, isTent, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, isTent, pileOf, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { cam, ents, me, serverNow } from './runtime.ts'
+import { myPlanted, openPlanted, speakerAt } from './speakers.ts'
 import { type State, get, set, toast } from './store.ts'
 
 /** Camping on Sakawrhmuituai Tlang: what the player does there. The rules are in shared/camp.ts, and the server keeps the camps. */
@@ -17,8 +18,20 @@ export const mayEnter = (c: Camp) => isMine(c) || c.guests.some((g) => g.tag ===
 export const inside = (c: Camp) => seat.on?.kind === 'bed' && far(c) < 3
 export const myCamp = () => get().camps.find(isMine)
 const far = (p: { x: number; z: number }) => Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
+/** Sitting somewhere one can camp, on a chair, a bench or the ground. */
+export const sitting = () => me.anim === Anim.sit && me.pos.z >= TLANG.z0
+/** Who sits cannot step closer, so they reach a little further (Rin, 2026-12-27: all of the camp from the chair). Just short of what the server allows. */
+export const SAT_REACH = CAMP.reach + 1.3
+/** How far a camp is, from its tent, its fire or its firewood, whichever is nearest. */
+const toCamp = (c: Camp) => Math.min(far(c), far(fireOf(c)), far(pileOf(c)))
+/** Too far from the fire to put anything on it, or to take a cup of tea. Says so. */
+export function offFire(c: Camp) {
+  if (far(fireOf(c)) <= CAMP.reach + 1.5) return false
+  toast('The bonfire is too far away from here. Go a little closer.')
+  return true
+}
 /** The camps whose fire is within reach, the nearest first. */
-const fires = () => get().camps.filter((c) => far(fireOf(c)) < CAMP.reach).sort((a, b) => far(fireOf(a)) - far(fireOf(b)))
+const fires = () => get().camps.filter((c) => far(fireOf(c)) < (sitting() ? SAT_REACH : CAMP.reach)).sort((a, b) => far(fireOf(a)) - far(fireOf(b)))
 const fireBy = () => fires()[0]
 
 export function gotCamp(camp: Camp) {
@@ -76,7 +89,7 @@ export function light(at?: Camp) {
   const by = fires()
   const c = at ?? by.find((k) => !burning(k, serverNow())) ?? by[0] ?? myCamp()
   if (!c) return toast('Set up your tent first, the bonfire goes in front of it. Or light one at a friend\'s tent.')
-  if (far(fireOf(c)) > CAMP.reach + 1) return toast(isMine(c) ? 'Go to your tent to light the bonfire.' : 'Go closer to light the bonfire.')
+  if (sitting() ? toCamp(c) > SAT_REACH : far(fireOf(c)) > CAMP.reach + 1) return toast(isMine(c) ? 'Go to your tent to light the bonfire.' : 'Go closer to light the bonfire.')
   if (burning(c, serverNow())) return toast('This bonfire is burning already.')
   if (get().stock.fireStarter < 1) return toast('You need a bonfire starter. Order one in Taxi & food.')
   send({ t: 'camp', id: c.id, do: 'light' })
@@ -85,7 +98,7 @@ export function light(at?: Camp) {
 /** Something cosy out of your bag into your own tent. */
 export function decorate(item: TentThing) {
   const c = myCamp()
-  if (!c || far(c) > CAMP.reach + 1) return toast(c ? 'Go to your tent to put it up there.' : 'Set up your tent first. This goes into it.')
+  if (!c || (sitting() ? toCamp(c) > SAT_REACH : far(c) > CAMP.reach + 1)) return toast(c ? 'Go to your tent to put it up there.' : 'Set up your tent first. This goes into it.')
   if (!decoFits(c, item)) return toast(item === 'sleepingBag' ? 'There is a sleeping bag on every mat already.' : 'Your tent has that already.')
   if (get().stock[item] < 1) return
   if (get().stock[item] === 1 && get().hold === item) set({ hold: null })
@@ -104,6 +117,7 @@ export function brew(c: Camp) {
 /** Tea into what you say, or into your mug if you have one, or else a disposable cup. */
 export function pour(c: Camp, into?: 'mug' | 'paperCup') {
   const { stock } = get()
+  if (offFire(c)) return
   if (!c.kettle?.cups) return toast(c.kettle ? 'The kettle is empty.' : 'There is no kettle at this fire.')
   if (!teaReady(c, serverNow())) return toast('The water is not boiling yet.')
   send({ t: 'pour', id: c.id, into: into ?? (stock.mug ? 'mug' : 'paperCup') })
@@ -118,18 +132,23 @@ export const movingIt = () => {
 }
 export function startMove(kind: 'tent' | GearKind, id: number) {
   if (held()) return toast('Let go of each other first.')
-  if (seat.on) leaveSeat(true)
+  // Everything but the chair under you goes somewhere else while you stay seated
+  const it = get().gear.find((g) => g.id === id)
+  if (seat.on && (!sitting() || (kind === 'campChair' && it && far(it) < 0.4))) leaveSeat(true)
   set({ moving: { kind, id, turn: 0 }, modal: null, phone: null, hold: null })
   blip('tap')
 }
-/** Where it would go: right before you, a tent with its door and fire towards you. */
+/** Where it would go: right before you, a tent with its door and fire towards you. While you sit, it goes where you look: further down is nearer. */
 export function moveSpot(): { x: number; z: number; ry: number; ok: boolean } | null {
   const { moving, camps, gear } = get()
   const it = movingIt()
   if (!moving || !it) return null
   const tent = 'size' in it ? it : null
-  const far = tent ? TENTS[tent.size].l + 2.9 : 1.1
-  const at = { x: me.pos.x + Math.sin(me.ry) * far, z: me.pos.z + Math.cos(me.ry) * far, ry: me.ry + (tent ? Math.PI : 0) + (moving.turn * Math.PI) / 4 }
+  const sat = sitting()
+  const near = tent ? TENTS[tent.size].l + 2.9 : 1.1
+  const far = !sat ? near : tent ? Math.max(near - 0.25, Math.min(8.8, near + (0.25 - cam.pitch) * 5)) : Math.max(0.9, Math.min(3.8, 2.6 - cam.pitch * 2))
+  const to = sat ? cam.yaw : me.ry
+  const at = { x: me.pos.x + Math.sin(to) * far, z: me.pos.z + Math.cos(to) * far, ry: to + (tent ? Math.PI : 0) + (moving.turn * Math.PI) / 4 }
   const ok = tent ? campFits({ size: tent.size, ...at }, camps.filter((c) => c !== tent), gear) : gearFits((it as Gear).kind, at.x, at.z, camps, gear.filter((g) => g !== it))
   return { ...at, ok }
 }
@@ -142,6 +161,7 @@ export function placeMove() {
   const at = moveSpot()
   if (!moving || !at) return
   const { ok, ...to } = at
+  if (!ok && sitting()) return toast('No room for it there. Look at an open spot, off the trail.')
   if (!ok) return toast(moving.kind === 'tent' ? 'No room for the tent here. Try an open spot, off the trail.' : 'No room for it here. Step off the trail, onto the grass.')
   if (moving.kind === 'tent') send({ t: 'campMove', ...to })
   else send({ t: 'gearMove', id: moving.id, ...to })
@@ -157,6 +177,34 @@ export function setDown(kind: GearKind) {
       if (gearFits(kind, x, z, camps, gear)) return send({ t: 'gear', kind, x, z, ry: me.ry })
     }
   toast('No room for it here. Step off the trail, onto the grass.')
+}
+/** What you can look after from where you sit, one of each kind: of several, the one you look towards. */
+export interface Near { key: string; item: ItemId; label: string; run: () => void }
+export function nearSeat(): Near[] {
+  if (!sitting() || get().moving) return []
+  const { camps, gear } = get()
+  const off = (p: { x: number; z: number }) => 1 - Math.cos(Math.atan2(p.x - me.pos.x, p.z - me.pos.z) - cam.yaw)
+  const pick = <T,>(all: T[], at: (t: T) => { x: number; z: number }) => all.filter((t) => far(at(t)) < SAT_REACH).sort((a, b) => off(at(a)) - off(at(b)))[0] as T | undefined
+  const own = (kind: GearKind) => pick(gear.filter((g) => g.kind === kind && isMine(g)), (g) => g)
+  const out: Near[] = []
+  const tent = camps.find((c) => isMine(c) && toCamp(c) < SAT_REACH)
+  if (tent) out.push({ key: `tent${tent.id}`, item: TENTS[tent.size].item, label: 'Tent', run: () => set({ modal: { k: 'tent', id: tent.id } }) })
+  const fire = pick(camps.filter((c) => c.ends || isMine(c) || get().stock.fireStarter), fireOf)
+  if (fire) out.push({ key: `fire${fire.id}`, item: 'fireStarter', label: isMine(fire) ? 'Bonfire' : `${fire.name}'s bonfire`, run: () => set({ modal: { k: 'bonfire', id: fire.id } }) })
+  const lantern = own('lantern')
+  if (lantern) out.push({ key: `lantern${lantern.id}`, item: 'lantern', label: 'Lantern', run: () => startMove('lantern', lantern.id) })
+  const bucket = own('bucket')
+  if (bucket) out.push({ key: `bucket${bucket.id}`, item: 'bucket', label: 'Bucket', run: () => set({ modal: { k: 'bucket', id: bucket.id }, phone: null, bag: false }) })
+  for (const [kind, label] of [[SPEAKER.item, 'Speaker'], [PROJECTOR.item, 'Projector']] as const) {
+    const s = myPlanted(kind)
+    if (!s) continue
+    const [x, , z] = speakerAt(s, me.pos.x)
+    if (far({ x, z }) < SAT_REACH) out.push({ key: s.id, item: kind, label, run: () => openPlanted(kind, s.id) })
+  }
+  // The one you sit on goes last, as moving it gets you up
+  const chair = own('campChair')
+  if (chair) out.push({ key: `chair${chair.id}`, item: 'campChair', label: 'Chair', run: () => startMove('campChair', chair.id) })
+  return out
 }
 /** Who sits on a camping chair. */
 export function sitterOn(g: Gear): string | undefined {
@@ -317,7 +365,7 @@ export function stepCamps() {
   at = real
   const now = serverNow()
   // Off the hill, or it is gone meanwhile
-  if (get().moving && (me.pos.z < TLANG.z0 || !movingIt() || seat.on)) set({ moving: null })
+  if (get().moving && (me.pos.z < TLANG.z0 || !movingIt() || (seat.on && !sitting()))) set({ moving: null })
   const say = (what: keyof typeof told, key: string, text: string) => { if (told[what] !== key) { told[what] = key; blip('ping'); toast(text) } }
   for (const c of get().camps) {
     const fire = `${c.id}:${c.ends}`

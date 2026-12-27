@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { askIn, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, sitChair, sitterOn, sleepIn, onMat } from '../lib/camp.ts'
+import { askIn, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { openBucket } from '../lib/river.ts'
@@ -41,9 +41,14 @@ export function campOffers(offer: Offer, x: number, z: number) {
     return
   }
   if (seat.on) {
-    // Offered from a little behind, so that a fire or a friend in front of you goes first
-    const g = s.gear.find((k) => k.kind === 'campChair' && isMine(k) && Math.hypot(k.x - x, k.z - z) < 0.3)
-    if (g) offer(g.x - Math.sin(g.ry) * 2.2, g.z - Math.cos(g.ry) * 2.2, 2.5, `gear${g.id}move`, 'Move or fold up your chair', () => startMove(g.kind, g.id), hill(g.x, g.z) + 2.1)
+    // One cannot step closer from a chair, so the tent and the fires are on offer from further away, for the E key.
+    // On a phone these labels would lie under the bar with all of it, see NearBar
+    if (sitting() && !matchMedia('(pointer: coarse)').matches) for (const c of s.camps) {
+      const f = fireOf(c)
+      if (c.ends) offer(f.x, f.z, SAT_REACH, `fire${c.id}`, `${isMine(c) ? 'Your' : `${c.name}'s`} bonfire${burning(c, serverNow()) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(f.x, f.z) + 2)
+      else if (isMine(c)) offer(f.x, f.z, SAT_REACH, `fire${c.id}`, 'Light a bonfire here', () => light(c), hill(f.x, f.z) + 1.4)
+      if (isMine(c)) offer(c.x, c.z, SAT_REACH, `tent${c.id}`, 'Your tent', () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + TENTS[c.size].h + 0.55)
+    }
     return
   }
   const now = serverNow()
