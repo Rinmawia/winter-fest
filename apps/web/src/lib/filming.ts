@@ -7,6 +7,8 @@ export const filming = {
   dpr: 3,
   /** Puts the camera where the shot wants it. */
   camera: null as ((c: THREE.PerspectiveCamera) => void) | null,
+  /** In the game: an admin watches a moment on top of it, so the world behind takes a rest. */
+  over: false,
   /** Who is sharp in portrait shots. */
   focus: null as string | null,
 }

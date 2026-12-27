@@ -76,14 +76,14 @@ function seen(o: THREE.Object3D) {
 
 /** The scene, for the film page. */
 export const stage: { scene: THREE.Object3D | null } = { scene: null }
-/** Whether nothing solid is between these two places. People do not count, as they move. */
-export function inSight(a: THREE.Vector3, b: THREE.Vector3, people: ReadonlySet<THREE.Object3D>): boolean {
-  if (!stage.scene) return true
+/** How far from `a` towards `b` the first solid thing is, or null. People do not count, as they move. The last `short` metres before `b` are not looked at. */
+export function solidAt(a: THREE.Vector3, b: THREE.Vector3, people: ReadonlySet<THREE.Object3D>, short: number): number | null {
+  if (!stage.scene) return null
   ray.set(a, v.copy(b).sub(a).normalize())
   ray.camera ??= new THREE.PerspectiveCamera() // floating signs ask for one, though they do not count here
-  ray.far = a.distanceTo(b) - 0.9
+  ray.far = a.distanceTo(b) - short
   const person = (o: THREE.Object3D | null): boolean => !!o && (people.has(o) || person(o.parent))
-  return !ray.intersectObject(stage.scene, true).some((i) => (i.object as THREE.Mesh).isMesh && seen(i.object) && !person(i.object))
+  return ray.intersectObject(stage.scene, true).find((i) => (i.object as THREE.Mesh).isMesh && seen(i.object) && !person(i.object))?.distance ?? null
 }
 
 /** What is under this point of the window (CSS pixels): somebody or a cat close by, or else the first solid thing. */

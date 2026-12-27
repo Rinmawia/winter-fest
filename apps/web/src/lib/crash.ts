@@ -1,3 +1,4 @@
+import { filming } from './filming.ts'
 import { LEVELS, type Quality, detect, lower } from './gfx.ts'
 
 /**
@@ -13,6 +14,8 @@ const CAP_MS = 30 * 24 * 60 * 60_000
 export let killed = false
 /** The highest level Auto may pick, after a page that was killed on a higher one. */
 function readCap(): Quality | null {
+  // It runs inside the game's own page, whose note this is
+  if (filming.on) return null
   try {
     const died = sessionStorage.getItem(NOTE) as Quality | null
     sessionStorage.removeItem(NOTE)
@@ -30,6 +33,7 @@ export const cap = readCap()
 
 /** Keeps the note while playing. `now` is the level being drawn, or null before going in. */
 export function watchCrash(now: () => Quality | null) {
+  if (filming.on) return () => {}
   const write = () => {
     try {
       const q = document.hidden ? null : now()

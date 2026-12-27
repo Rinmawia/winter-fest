@@ -14,7 +14,7 @@ export const REEL = {
   /** Just after midnight in India, minutes into the day: the day that ended has all its moments. */
   at: 10,
   /** How many clips a day the server may film by itself, besides those for the nightly reel, and what it starts with. */
-  auto: [0, 24, 60, 200], usual: 24,
+  auto: [0, 24, 60, 200], usual: 60,
   /** Its browser time a month that comes with Workers Paid, in hours, and what an hour costs after that, in dollars. */
   free: 10, price: 0.09,
   /** Clips and photos stay this many days, reels longer. */
