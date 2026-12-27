@@ -3,6 +3,7 @@ import { useFresh } from '../lib/flowers.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { ammoLeft, armWith, inMatch, magFull, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
+import { hasTent } from '../lib/camp.ts'
 import { send } from '../lib/net.ts'
 import { unlock } from '../lib/shop.ts'
 import { set, useStore } from '../lib/store.ts'
@@ -241,9 +242,9 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   kite: 'Its shape, colors and pattern are made for you alone. Now and then a string snaps, so bring a spare. The next one looks different.',
   firework: 'Bursts in a random colour and shape.',
   fountain: 'Fizzes for a few seconds, then shoots a tall fountain of colour for about seven.',
-  tent: 'Yours to use again and again.',
-  tent2: 'Yours to use again and again.',
-  tent4: 'Yours to use again and again.',
+  tent: 'Yours to use again and again. One of each size for each player.',
+  tent2: 'Yours to use again and again. One of each size for each player.',
+  tent4: 'Yours to use again and again. One of each size for each player.',
   fireStarter: 'Good for ten minutes, at your tent or a friend\'s. After that it lives on firewood from the hill.',
   campChair: 'Yours to use again and again.',
   lantern: 'Burns for good, and is yours to use again and again.',
@@ -276,14 +277,16 @@ function Wilting({ item }: { item: FlowerItem }) {
 }
 /** One-time things in the store: fireworks, fountain crackers, bombs and kites, as many as you like. */
 export function StockShop({ item }: { item: StockItem }) {
+  const mine = useStore(hasTent(item))
   const n = useStore((s) => s.stock[item])
   const coins = useStore((s) => s.coins)
   const price = STOCK[item].price
   return (
     <li>
       <ItemIcon item={item} size={74} />
-      <div><b>{ITEMS[item].name}</b><small>{ITEMS[item].hint} {STOCK_BLURB[item]}{STOCK[item].odds > 0 && ' More turn up around the fest now and then.'}</small><small>{n ? `You have ${n}.` : 'You have none yet.'}{n > 0 && isFlower(item) && <Wilting item={item} />}</small></div>
-      <button className="btn primary" disabled={coins < price || n >= FIREWORK.most} onClick={() => { send({ t: 'buyStock', item }); blip('tap') }}><Icon n="coin" size={16} />Buy 1 · {price}</button>
+      <div><b>{ITEMS[item].name}</b><small>{ITEMS[item].hint} {STOCK_BLURB[item]}{STOCK[item].odds > 0 && ' More turn up around the fest now and then.'}</small><small>{n ? `You have ${n}.` : mine ? 'Yours is standing right now.' : 'You have none yet.'}{n > 0 && isFlower(item) && <Wilting item={item} />}</small></div>
+      {mine ? <span className="have"><Icon n="check" size={16} />Yours</span>
+        : <button className="btn primary" disabled={coins < price || n >= FIREWORK.most} onClick={() => { send({ t: 'buyStock', item }); blip('tap') }}><Icon n="coin" size={16} />Buy 1 · {price}</button>}
     </li>
   )
 }

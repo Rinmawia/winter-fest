@@ -17,21 +17,30 @@ await fetch(`http://${HOST}/parties/festival/main`, { method: 'POST', headers: {
 const had = (await c.wait('coins', (m) => m.why === 'admin')).coins
 
 const skates = ITEM_PRICE.skates!
-c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'tent', n: 2 }, { item: 'skates', n: 1 }, { item: 'popcorn', n: 1 }] })
+c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'tent', n: 2 }, { item: 'tent2', n: 1 }, { item: 'skates', n: 1 }, { item: 'popcorn', n: 1 }] })
 const job = (await c.wait('job', (m) => m.job !== null)).job!
 assert.deepEqual([job.from, job.fare], [STORE_DOOR, fareFor(routeMetres(STORE_DOOR, home))])
-const coins = had - (job.fare + 2 * STOCK.tent.price + skates)
+const coins = had - (job.fare + STOCK.tent.price + STOCK.tent2.price + skates)
 await c.wait('coins', (m) => m.coins === coins)
 r.send({ t: 'jobTake', id: job.id })
 await c.wait('jobNews', (m) => /off to the Store/.test(m.text))
 r.move(at(STORE_DOOR.x, STORE_DOOR.z))
 await c.wait('job', (m) => m.job?.stage === 'drop', 8000)
+// The 2 sleeper is bought in the Store meanwhile, so the one in the order is paid back
+c.send({ t: 'buyStock', item: 'tent2' })
+await c.wait('stock', (m) => m.item === 'tent2' && m.n === 1)
+c.log = []
 r.move(at(home.x + 1, home.z))
 const done = await c.wait('jobDone', () => true, 12_000)
 assert.deepEqual([done.free, done.helped], [['popcorn'], undefined])
-assert.equal((await c.wait('stock', (m) => m.item === 'tent')).n, 2)
+assert.equal((await c.wait('stock', (m) => m.item === 'tent')).n, 1)
 assert.ok((await c.wait('owned')).items.includes('skates'))
-ok('a rider brings tents, skates and free popcorn from the Store')
+assert.ok(!c.log.some((m) => m.t === 'stock' && m.item === 'tent2'))
+assert.equal((await c.wait('coins', (m) => m.why === 'jobBack')).coins, coins)
+ok('a rider brings a tent, skates and free popcorn from the Store, and a second tent of a size is paid back')
+c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'tent', n: 1 }] })
+await c.wait('notice', (m) => /already have 1 sleeper tent/.test(m.text))
+ok('a tent one has cannot be ordered again')
 
 c.send({ t: 'jobAsk', kind: 'food', dishes: [{ item: 'skates', n: 1 }] })
 await c.wait('notice', (m) => /already have Roller skates/.test(m.text))

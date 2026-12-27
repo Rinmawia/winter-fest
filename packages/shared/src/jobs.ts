@@ -3,6 +3,7 @@
  * people somewhere on the back of their scooter. The server keeps every job, see apps/server/src/jobs.ts.
  */
 import { CAFE_ITEMS, FIREWORK, FREE_ITEMS, STOCK, STORE_STOCK, THLENG, isFood, isStock, priceOf } from './items.ts'
+import { isTent } from './camp.ts'
 import { hill } from './park.ts'
 import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
 import { paved } from './roads.ts'
@@ -136,7 +137,7 @@ export function cleanDishes(x: unknown): Dish[] | null {
   const by = new Map<string, number>()
   for (const d of x.slice(0, 40) as Partial<Dish>[]) {
     if (!d || !d.item || goodPrice(d.item) === null || !Number.isInteger(d.n) || d.n! < 1) continue
-    by.set(d.item, isOnce(d.item) ? 1 : Math.min(FIREWORK.most, (by.get(d.item) ?? 0) + d.n!))
+    by.set(d.item, isOnce(d.item) || isTent(d.item) ? 1 : Math.min(FIREWORK.most, (by.get(d.item) ?? 0) + d.n!))
   }
   const out = [...by].map(([item, n]): Dish => ({ item, n }))
   return out.length && out.reduce((n, d) => n + d.n, 0) <= JOBS.portions ? out : null

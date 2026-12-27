@@ -1,6 +1,7 @@
-import { FLOWERS, isFlower, HIKE_BAG, CAFE_ITEMS, CAMP_ITEMS, RIVER_ITEMS, isRiverItem, type Dish, FIREWORK, FREE_ITEMS, ITEM_PRICE, type ItemId, JOBS, LEGENDS_BY_PRICE, PAID_EMOTES, PETS, PET_IDS, type PaidEmote, type PetKind, STORE_STOCK, attachmentOf, dishesCost, emoteKey, fareFor, goodPrice, isItem, isOnce, isStock, isWeapon, legendKey, metresOn, nameOf, petKey, petOf, pickupOf, pieceOf, wayTo } from '@winter-fest/shared'
+import { SLEEPERS, TENTS, isTent, FLOWERS, isFlower, HIKE_BAG, CAFE_ITEMS, CAMP_ITEMS, RIVER_ITEMS, isRiverItem, type Dish, FIREWORK, FREE_ITEMS, ITEM_PRICE, type ItemId, JOBS, LEGENDS_BY_PRICE, PAID_EMOTES, PETS, PET_IDS, type PaidEmote, type PetKind, STORE_STOCK, attachmentOf, dishesCost, emoteKey, fareFor, goodPrice, isItem, isOnce, isStock, isWeapon, legendKey, metresOn, nameOf, petKey, petOf, pickupOf, pieceOf, wayTo } from '@winter-fest/shared'
 import { useMemo, useState } from 'react'
 import { blip } from '../lib/audio.ts'
+import { hasTent } from '../lib/camp.ts'
 import { send } from '../lib/net.ts'
 import { type StoreTab, set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
@@ -22,11 +23,14 @@ const AISLES: { id: StoreTab; name: string; goods: readonly string[] }[] = [
   { id: 'pets', name: 'Pets', goods: PET_IDS.filter((id) => (PETS[id] as PetKind).price).map((id) => petKey(id)) },
 ]
 const ALL = [...new Set(AISLES.flatMap((a) => a.goods))]
+/** The tents you have, as one text so that nothing is drawn again while it stays the same. */
+const useTents = () => useStore((s) => SLEEPERS.map((n) => TENTS[n].item).filter((i) => hasTent(i)(s)).join())
 /** The order as it is now, without what became yours since it was put in. */
 function useCart(): Dish[] {
   const cart = useStore((s) => s.cart)
   const owned = useStore((s) => s.owned)
-  return useMemo(() => Object.entries(cart).flatMap(([item, n]): Dish[] => (n > 0 && goodPrice(item) !== null && !owned.includes(item) ? [{ item, n }] : [])), [cart, owned])
+  const tents = useTents()
+  return useMemo(() => Object.entries(cart).flatMap(([item, n]): Dish[] => (n > 0 && goodPrice(item) !== null && !owned.includes(item) && !tents.split(',').includes(item) ? [{ item, n }] : [])), [cart, owned, tents])
 }
 const put = (item: string, d: number) => { set((s) => ({ cart: { ...s.cart, [item]: Math.max(0, (s.cart[item] ?? 0) + d) } })); blip('tap') }
 
@@ -40,6 +44,7 @@ function Goods({ list }: { list: readonly string[] }) {
   const stock = useStore((s) => s.stock)
   const owned = useStore((s) => s.owned)
   const items = useStore((s) => s.items)
+  const tents = useTents().split(',')
   const count = cart.reduce((n, d) => n + d.n, 0)
   const mag = ['att.mag1', 'att.mag2', 'att.mag3'].find((k) => !owned.includes(k))
   return (
@@ -47,10 +52,10 @@ function Goods({ list }: { list: readonly string[] }) {
       {list.map((item) => {
         const n = cart.find((d) => d.item === item)?.n ?? 0
         const price = goodPrice(item)!
-        const have = isOnce(item) && (price ? owned.includes(item) : items.includes(item as ItemId))
+        const have = isTent(item) ? tents.includes(item) : isOnce(item) && (price ? owned.includes(item) : items.includes(item as ItemId))
         // Bigger magazines go up a level at a time
         const early = item.startsWith('att.mag') && !have && item !== mag
-        const no = early || count >= JOBS.portions || (isStock(item) ? n + stock[item] >= FIREWORK.most : n > 0)
+        const no = early || count >= JOBS.portions || (isStock(item) && !isTent(item) ? n + stock[item] >= FIREWORK.most : n > 0)
         return (
           <li key={item} className={n ? 'picked' : undefined}>
             <Pic item={item} />

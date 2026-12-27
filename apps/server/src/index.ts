@@ -11,7 +11,7 @@ import {
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   PICK_MAX_MIN, type SkyPick, isWeather, pickOn,
-  storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
+  storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear, isTent,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
@@ -237,6 +237,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   camps = new Camps(this)
   river = new River(this)
   fishOf = (uid: string) => this.river.bucket(uid)
+  /** Another one of these would be a second tent of the same size. */
+  tentTwice = (uid: string, item: unknown) => isTent(item) && this.camps.hasTent(uid, item)
   bucketsOut = (uid: string) => this.camps.buckets(uid)
   fishMoved = (uid: string) => this.camps.showFish(uid)
   /** Private chats: dms.ts. */
@@ -989,6 +991,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         // Food and camping things are counts on the server: you need one to hand over
         if (isCounted(m.item) && this.stockOf(me.uid, m.item) < 1) return this.sendTo(me.id, { t: 'stock', item: m.item, n: 0 })
         if (Math.hypot(to.p[0] - me.p[0], to.p[2] - me.p[2]) > ASK_RANGE) return this.sendTo(me.id, { t: 'notice', text: `Get closer to ${to.name} first.` })
+        if (this.tentTwice(to.uid, m.item)) return this.sendTo(me.id, { t: 'notice', text: `${to.name} already has a ${ITEMS[m.item].name.toLowerCase()}. Each player can have one of each size.` })
         to.offers.set(me.id, { item: m.item, at: Date.now() })
         if (to.bot) {
           setTimeout(() => {
@@ -1414,6 +1417,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (isFood(item) && item !== API.item && !atCafe(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: 'Order food in Taxi & food, or buy it at a Thingpui Dawr counter: the tent, or the grill in Ramhlun North.' })
         if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: SHUT })
         if (this.stockOf(me.uid, item) >= FIREWORK.most) return this.sendTo(me.id, { t: 'notice', text: `You can carry ${FIREWORK.most} of those at most.` })
+        if (this.tentTwice(me.uid, item)) return this.sendTo(me.id, { t: 'notice', text: `You already have a ${name}. Each player can have one of each size.` })
         if (this.coins(me.uid) < STOCK[item].price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         this.addStock(me.uid, item, 1)
         // Api's sales are booked under their own kind, so the admin page can add up what is hers
@@ -1542,6 +1546,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (ok && isCounted(offer.item)) {
       // One moves from their stock to yours
       if (this.stockOf(from.uid, offer.item) < 1) return this.sendTo(me.id, { t: 'notice', text: `${from.name} has none left to give.` })
+      if (this.tentTwice(me.uid, offer.item)) {
+        this.sendTo(me.id, { t: 'notice', text: `You already have a ${ITEMS[offer.item].name.toLowerCase()}. Each player can have one of each size.` })
+        return this.sendTo(from.id, { t: 'notice', text: `${me.name} already has a ${ITEMS[offer.item].name.toLowerCase()}.` })
+      }
       // A flower does not get fresher by being given away
       const wilts = isFlower(offer.item) ? this.freshest(from.uid, offer.item) : undefined
       this.addStock(from.uid, offer.item, -1)

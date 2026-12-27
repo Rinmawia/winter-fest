@@ -17,6 +17,8 @@ export interface Host {
   stockOf(uid: string, item: StockItem): number
   addStock(uid: string, item: StockItem, d: number): void
   owned(uid: string): string[]
+  /** Whether this would be a second tent of the same size. */
+  tentTwice(uid: string, item: string): boolean
   give(uid: string, key: string): void
   sendTo(id: string, m: ServerMsg): void
   sendAll(uid: string, m: ServerMsg): void
@@ -222,8 +224,8 @@ export class Jobs {
       const full = dishes.find((d) => isStock(d.item) && this.h.stockOf(me.uid, d.item) + d.n > FIREWORK.most)
       if (full) return no(`Your bag has no room for more ${nameOf(full.item)}.`)
       const owned = this.h.owned(me.uid)
-      const twice = dishes.find((d) => isOnce(d.item) && owned.includes(d.item))
-      if (twice) return no(`You already have ${nameOf(twice.item)}.`)
+      const twice = dishes.find((d) => (isOnce(d.item) && owned.includes(d.item)) || this.h.tentTwice(me.uid, d.item))
+      if (twice) return no(`You already have ${nameOf(twice.item)}.${isStock(twice.item) ? ' Each player can have one of each size.' : ''}`)
       trip = { dishes, food: dishesCost(dishes), from: pickupOf(dishes), to: spot(here) }
     } else {
       const to = rideTo(m.to)
@@ -345,7 +347,9 @@ export class Jobs {
     const owned = this.h.owned(uid)
     let back = 0
     for (const { item, n } of t.dishes ?? []) {
-      if (isStock(item)) this.h.addStock(uid, item, Math.min(n, Math.max(0, FIREWORK.most - this.h.stockOf(uid, item))))
+      // They got the same tent some other way while this was on its way
+      if (this.h.tentTwice(uid, item)) back += goodPrice(item)! * n
+      else if (isStock(item)) this.h.addStock(uid, item, Math.min(n, Math.max(0, FIREWORK.most - this.h.stockOf(uid, item))))
       else if (goodPrice(item)) {
         // Somebody gave them one while this was on its way
         if (owned.includes(item)) back += goodPrice(item)!

@@ -55,6 +55,8 @@ export const TENTS: Record<Sleepers, { item: TentItem; w: number; l: number; h: 
 }
 export const SLEEPERS = [1, 2, 4] as const satisfies readonly Sleepers[]
 export const sleepersOf = (item: unknown): Sleepers | undefined => SLEEPERS.find((n) => TENTS[n].item === item)
+/** Each player has one tent of each size at most, in the bag or standing (Rin, 2026-12-27). */
+export const isTent = (item: unknown): item is TentItem => sleepersOf(item) !== undefined
 
 /** What makes a tent cosy (Rin, 2026-12-27): one of each decoration, and a sleeping bag for every mat. */
 export const TENT_DECO = ['fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const

@@ -1,4 +1,4 @@
-import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, FISHING, type Camp, type Caught, type ClientMsg, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
+import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, FISHING, type Camp, type Caught, type ClientMsg, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -81,6 +81,11 @@ export class Camps {
     const at = Date.now()
     this.checked.set(uid, at)
     this.h.sql`INSERT INTO camp_checks (uid, at) VALUES (${uid}, ${at}) ON CONFLICT (uid) DO UPDATE SET at = excluded.at, cleared = 0`
+  }
+  /** Whether somebody has a tent of this size, in the bag or standing. */
+  hasTent(uid: string, item: TentItem) {
+    const up = this.camps.get(uid)
+    return this.h.stockOf(uid, item) > 0 || (!!up && TENTS[up.size].item === item)
   }
   list = (): Camp[] => [...this.camps.values()].map(this.seen)
   bare = (): number[] => [...this.taken.keys()]

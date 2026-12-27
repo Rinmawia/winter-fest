@@ -1,14 +1,16 @@
-import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, PLAYER_R, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, isTent, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { cam, ents, me, serverNow } from './runtime.ts'
-import { get, set, toast } from './store.ts'
+import { type State, get, set, toast } from './store.ts'
 
 /** Camping on Sakawrhmuituai Tlang: what the player does there. The rules are in shared/camp.ts, and the server keeps the camps. */
 export const myTag = () => get().players[get().myId]?.tag ?? ''
 export const isMine = (c: Camp | Gear) => c.by === myTag()
+/** For useStore: whether you have a tent of this size, in the bag or standing. One of each is all a player can have. */
+export const hasTent = (item: string) => (s: State) => isTent(item) && (s.stock[item] > 0 || s.camps.some((c) => isMine(c) && TENTS[c.size].item === item))
 /** Whether you may lie down in this tent: it is yours, or its owner said yes. */
 export const mayEnter = (c: Camp) => isMine(c) || c.guests.some((g) => g.tag === myTag())
 /** Lying in this tent right now. */
