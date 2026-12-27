@@ -11,7 +11,7 @@ import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_B
 
 const MIN = 60_000
 export const CAMP = {
-  /** Tents on the hill at once, and the room between two of them. */
+  /** Tents on the hill at once, and as many again by the river, see `campArea`. And the room between two of them. */
   most: 40, apart: 2.9,
   /** How near one has to be to do anything there. */
   reach: 3,
@@ -30,9 +30,9 @@ export const CAMP = {
    * go back into their bag. Coming this near counts as checking.
    */
   checkMs: 24 * 60 * MIN, checkR: 7,
-  /** When the hill is full, the camp nobody checked the longest makes room, but none that was checked within this time. */
+  /** When the hill, or the riverside, is full, the camp there nobody checked the longest makes room, but none that was checked within this time. */
   roomMs: 6 * 60 * MIN,
-  /** Chairs, and lanterns, one can have standing around, also with a hiking bag, and all of them on the hill. */
+  /** Chairs, and lanterns, one can have standing around, also with a hiking bag, and all of them on the hill, or by the river. */
   gearEach: 4, gearHiking: 10, gearMost: 200,
   /** People one can let into a tent. */
   guests: 30,
@@ -131,6 +131,9 @@ const TAKEN: { x: number; z: number; r: number }[] = [
 ]
 /** Dry ground by the river, with the way down left free. */
 const onBank = (x: number, z: number, slack: number) => inValley(x, z, slack) && hill(x, z) > WATER + 0.22 && toRiverPath(x, z).out > 0.4
+/** The hill and the riverside have room for so many each: one that is full leaves the other open (Rin, 2026-12-27). */
+export const campArea = (p: { x: number; z: number }) => (inValley(p.x, p.z) ? 'river' : 'hill')
+export const AREA_NAMES = { hill: 'The hill', river: 'The riverside' } as const
 /** Clear of a tent, its fire and its firewood. */
 const besideCamp = (c: Spot, x: number, z: number) => {
   const [f, p] = [fireOf(c), pileOf(c)]

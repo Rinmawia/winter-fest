@@ -1,4 +1,4 @@
-import { Anim, CAMP, IN_TENT, decoFits, isTentThing, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
+import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, type Camp, type ClientMsg, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -133,6 +133,17 @@ export class Camps {
     c.brewer = ''
   }
 
+  /** The tents where this place is: on the hill, or by the river. */
+  private around = (at: { x: number; z: number }) => [...this.camps.values()].filter((c) => campArea(c) === campArea(at))
+  /** Whether one more tent may stand there. When it is full, the one nobody checked the longest makes room. */
+  private makeRoom(at: { x: number; z: number }): boolean {
+    const there = this.around(at)
+    if (there.length < CAMP.most) return true
+    const since = (c: Kept) => this.checked.get(c.uid) ?? 0
+    const old = there.sort((a, b) => since(a) - since(b))[0]
+    if (Date.now() - since(old) > CAMP.roomMs) this.lapse(old.uid)
+    return this.around(at).length < CAMP.most
+  }
   pitch(me: Who, m: Extract<ClientMsg, { t: 'pitch' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
     const to = this.place(me, m, 9)
@@ -140,13 +151,8 @@ export class Camps {
     const { item } = TENTS[m.size]
     if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
     if (this.camps.has(me.uid)) return no('Your tent is already up. Choose Move the tent at it to put it somewhere else.')
-    if (this.camps.size >= CAMP.most) {
-      const since = (c: Kept) => this.checked.get(c.uid) ?? 0
-      const old = [...this.camps.values()].sort((a, b) => since(a) - since(b))[0]
-      if (Date.now() - since(old) > CAMP.roomMs) this.lapse(old.uid)
-    }
-    if (this.camps.size >= CAMP.most) return no('The hill is full of tents right now. Try again a little later.')
     const at = { size: m.size, ...to }
+    if (!this.makeRoom(at)) return no(`${AREA_NAMES[campArea(at)]} is full of tents right now. Try again a little later.`)
     if (!campFits(at, this.list(), this.gear())) return no('No room for a tent there. Try a few steps further.')
     this.h.addStock(me.uid, item, -1)
     const c: Kept = { id: ++this.next, uid: me.uid, by: me.tag, name: me.name, ...at, wood: 0, ends: 0, chicken: null, cook: '', kettle: null, brewer: '', asleep: {}, shut: false, guests: [], let: [], deco: [], bags: 0, seen: 0 }
@@ -163,6 +169,8 @@ export class Camps {
     if (!c || !at) return
     if ([...this.h.players.values()].some((p) => this.bedBy(p)?.c === c)) return no('Somebody is lying in your tent. Wait until they are up.')
     if (!campFits({ size: c.size, ...at }, this.list().filter((x) => x.id !== c.id), this.gear())) return no('No room for the tent there. Try a few steps further.')
+    // Carried from the hill down to the river, or up again
+    if (campArea(c) !== campArea(at) && !this.makeRoom(at)) return no(`${AREA_NAMES[campArea(at)]} is full of tents right now. Try again a little later.`)
     Object.assign(c, at)
     this.check(me.uid)
     this.changed(c)
@@ -347,7 +355,7 @@ export class Camps {
     if (this.h.stockOf(me.uid, kind) < 1) return this.h.sendTo(me.id, { t: 'stock', item: kind, n: 0 })
     const most = gearOf(this.h.owned(me.uid))
     if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${kind === 'lantern' ? 'lanterns' : 'chairs'} standing at most. Pick one up first.`)
-    if (this.stood.size >= CAMP.gearMost) return no('The hill is full of chairs and lanterns right now. Try again a little later.')
+    if ([...this.stood.values()].filter((g) => campArea(g) === campArea(at)).length >= CAMP.gearMost) return no(`${AREA_NAMES[campArea(at)]} is full of chairs and lanterns right now. Try again a little later.`)
     if (!gearFits(kind, at.x, at.z, this.list(), this.gear())) return no('No room for it there. Try a step further.')
     this.h.addStock(me.uid, kind, -1)
     const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at }
