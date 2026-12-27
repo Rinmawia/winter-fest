@@ -1,4 +1,4 @@
-import { Anim, type CamSpot, type DiveKit, type ItemId, MOVE_MS, type Pos, RN, RN_LAP, RN_RISE, lapsTo, spawnAt } from '@winter-fest/shared'
+import { Anim, type CamSpot, type CraftKind, type DiveKit, type ItemId, MOVE_MS, type Pos, RN, RN_LAP, RN_RISE, lapsTo, spawnAt } from '@winter-fest/shared'
 import { lastSpot } from './spot.ts'
 import * as THREE from 'three'
 
@@ -58,7 +58,10 @@ export interface Pose {
   lastX?: number
   lastZ?: number
   /** What they sit in on the river this frame, and whether they swim or paddle on, or only keep afloat. */
-  aboard?: 'boat' | 'kayak' | 'kayak2' | null
+  aboard?: CraftKind | null
+  /** On a floaty: sitting up and not lying, and taking a sip or a bite. */
+  sits?: boolean
+  sipping?: boolean
   strokes?: boolean
   /** Under water, and with what. `sink` is how steeply they go down, in radians, below zero on the way up. */
   under?: boolean

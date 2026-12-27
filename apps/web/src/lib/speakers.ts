@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { blip } from './audio.ts'
 import { loadLocal, saveLocal } from './cookies.ts'
 import { send } from './net.ts'
+import { floatSpeaker, myFloaty, onFloaty, speakerSlot } from './river.ts'
 import { me, serverNow } from './runtime.ts'
 import { get, set, toast } from './store.ts'
 
@@ -117,6 +118,8 @@ let last = 0
 export function plantMine(kind: Planted) {
   if (performance.now() - last < 1000) return
   last = performance.now()
+  // On a floaty it goes on its place there
+  if (kind === 'speaker' && myFloaty()) { floatSpeaker(true); return set({ hold: null }) }
   if (!speakerOk(me.pos.x, me.pos.z)) return toast(`No ${kind}s here. Plant it in ${SPEAKER_WHERE}.`)
   me.pose.kick = last
   // It faces the way I look again
@@ -127,6 +130,11 @@ export function plantMine(kind: Planted) {
 
 /** Where a speaker stands as seen from `x`: Ramhlun North goes round and round, so the nearest lap counts. */
 export function speakerAt(s: Speaker, x: number): [number, number, number] {
+  if (s.on !== undefined) {
+    const c = get().crafts.find((k) => k.id === s.on)
+    const slot = c && speakerSlot(c)
+    if (slot) return onFloaty(c, slot)
+  }
   if (!inside(RN, s.p[0], s.p[2], 1)) return s.p
   const laps = lapsTo(s.p[0], x)
   return [s.p[0] + laps * RN_LAP, s.p[1] - laps * RN_RISE, s.p[2]]
@@ -149,6 +157,8 @@ export function speakerOffers(offer: (x: number, z: number, reach: number, key: 
   const { list, rooms } = st()
   const tag = myTag()
   for (const s of list) {
+    // The one on your own floaty is under On board
+    if (s.on !== undefined && s.on === myFloaty()?.id) continue
     const [x, y, z] = speakerAt(s, me.pos.x)
     if (Math.abs(y - me.pos.y) > 3) continue
     const kind = plantedKind(s.id)

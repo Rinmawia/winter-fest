@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import {
   ABOVE, Anim, BOULDERS, BRIDGE, CRAFTS, type Craft, type CraftKind, FALLS, FISH, FISH_IDS, type FishId, JETTY, JETTY_SIGN, RIVER, RIVER_PATH, RIVER_SIGN, RIVER_TREES, STREAM, TENTS, WATER,
   deckAt, dice, fireOf, hill, inValley, tallOf, toArm, toRiverPath, toShore, toStream, toTrail,
+  isFloaty,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -21,6 +22,7 @@ import { noiseTex } from './Sky.tsx'
 import { type Plant, TREES, bladeMat, clearAir, inClearAir, leaves, planted, put, tinted, trailMat, treeMat, tuft } from './Tlang.tsx'
 import { sizeOf } from './body.ts'
 import { Kit } from './kit.ts'
+import { FloatyView } from './Floaties.tsx'
 import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
 
 /**
@@ -699,7 +701,7 @@ function CraftView({ craft }: { craft: Craft }) {
 }
 function Fleet() {
   const list = useStore((s) => s.crafts)
-  return <>{list.map((c) => <CraftView key={c.id} craft={c} />)}</>
+  return <>{list.map((c) => isFloaty(c.kind) ? <FloatyView key={c.id} craft={c} /> : <CraftView key={c.id} craft={c} />)}</>
 }
 
 export function River() {

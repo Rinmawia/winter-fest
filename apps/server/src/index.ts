@@ -240,6 +240,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   video = (id: string) => videoInfo(this.env, id)
   camps = new Camps(this)
   river = new River(this)
+  speakerOn = (me: Player, craft: number, at: { x: number; z: number; ry: number }) => this.speakers.dock(me, craft, at)
+  speakerOff = (craft: number, at: { x: number; z: number }, uid?: string) => this.speakers.undock(craft, at, uid)
   fishOf = (uid: string) => this.river.bucket(uid)
   /** Another one of these would be a second tent of the same size. */
   tentTwice = (uid: string, item: unknown) => isTent(item) && this.camps.hasTent(uid, item)
@@ -328,6 +330,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.jobs.start()
     this.camps.start()
     this.speakers.start()
+    this.river.start()
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
     // Guests who never had coins are forgotten after a while
@@ -964,7 +967,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const was = p.p
         p.p = unpackPos(v, at)
         // Standing still still sends frames, so only a real change counts as being here
-        if (p.p.some((x, i) => x !== was[i])) { p.active = Date.now(); p.afkWarned = false }
+        // On a floaty the river does the moving
+        if (p.p.some((x, i) => x !== was[i]) && !this.river.adrift(p.id)) { p.active = Date.now(); p.afkWarned = false }
         this.moved.set(n, v.buffer.slice(at, at + POS_BYTES) as ArrayBuffer)
       })
     }

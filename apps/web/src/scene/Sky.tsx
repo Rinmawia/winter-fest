@@ -67,13 +67,14 @@ export function SkyLight() {
   useEffect(followWeather, [])
   useFrame(({ camera, scene }) => {
     stepSky()
-    const flash = cam.photo && get().light
     // As bright as this player likes it
     const bright = get().scene.light / 100
     const bolt = lightning()
     const sun = sky.sunny * (real ? 3 : 2.3)
     // Up on the hill no town lights the night, so the sky does not either
     const down = valley(camera.position) * sky.dark
+    // At the riverside the flash is a torch that lights what is near, see Torch.tsx, and not the whole valley
+    const flash = cam.photo && get().light && down < 0.3
     const lone = 1 - 0.42 * wild(camera.position) * sky.dark - 0.33 * down
     above.current.intensity = (THREE.MathUtils.lerp(night * lone, day + 0.45 * (1 - sky.sunny), sky.day) + (flash ? 0.1 : 0) + bolt * 0.7) * bright
     above.current.color.setRGB(...sky.color.above.toArray(), THREE.SRGBColorSpace)

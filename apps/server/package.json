@@ -23,6 +23,7 @@
     "test:floor": "node --experimental-strip-types --no-warnings scripts/floor-test.ts",
     "test:kiss": "node --experimental-strip-types --no-warnings scripts/kiss-test.ts",
     "test:river": "node --experimental-strip-types --no-warnings scripts/river-test.ts",
+    "test:floaty": "node --experimental-strip-types --no-warnings scripts/floaty-test.ts",
     "test:fish": "node --experimental-strip-types --no-warnings scripts/fish-test.ts",
     "test:scoop": "node --experimental-strip-types --no-warnings scripts/scoop-test.ts",
     "test:dive": "node --experimental-strip-types --no-warnings scripts/dive-test.ts",

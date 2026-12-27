@@ -54,9 +54,9 @@ export const PROJECTOR = {
 export type Planted = 'speaker' | 'projector'
 export const plantedId = (kind: Planted, tag: string) => (kind === 'projector' ? `p:${tag}` : tag)
 export const plantedKind = (id: string): Planted => (id.startsWith('p:') ? 'projector' : 'speaker')
-/** The speaker a projector sounds from: its owner's own, planted close by. */
+/** The speaker a projector sounds from: its owner's own, planted close by. Not one that floats about on the river. */
 export function soundOf(p: Speaker, all: Iterable<Speaker>): Speaker | null {
-  for (const s of all) if (plantedId('projector', s.id) === p.id && Math.hypot(s.p[0] - p.p[0], s.p[1] - p.p[1], s.p[2] - p.p[2]) <= PROJECTOR.link) return s
+  for (const s of all) if (s.on === undefined && plantedId('projector', s.id) === p.id && Math.hypot(s.p[0] - p.p[0], s.p[1] - p.p[1], s.p[2] - p.p[2]) <= PROJECTOR.link) return s
   return null
 }
 
@@ -82,6 +82,8 @@ export interface Speaker {
   /** A projector's picture, once its owner changed it: the height of its lower edge, and its size. */
   up?: number
   size?: number
+  /** A speaker on a floaty: which craft it is on. Then `p` is only where it was put there, and it goes where the floaty goes. */
+  on?: number
 }
 /** What only its owner and guests see. */
 export interface SpeakerRoom { id: string; queue: SpeakerSong[]; guests: { tag: string; name: string }[] }

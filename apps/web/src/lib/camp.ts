@@ -21,7 +21,7 @@ export const myCamp = () => get().camps.find((c) => isMine(c) && !c.shelter)
 export const myShelter = () => get().camps.find((c) => isMine(c) && c.shelter)
 const far = (p: { x: number; z: number }) => Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
 /** Sitting somewhere one can camp, on a chair, a bench or the ground. */
-export const sitting = () => me.anim === Anim.sit && me.pos.z >= TLANG.z0
+export const sitting = () => me.anim === Anim.sit && seat.on?.kind !== 'craft' && me.pos.z >= TLANG.z0
 /** Who sits cannot step closer, so they reach a little further (Rin, 2026-12-27: all of the camp from the chair). Just short of what the server allows. */
 export const SAT_REACH = CAMP.reach + 1.3
 /** How far a camp is, from its tent, its fire or its firewood, whichever is nearest. */

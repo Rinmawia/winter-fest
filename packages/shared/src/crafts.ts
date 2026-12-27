@@ -2,22 +2,30 @@
  * What floats at the riverside (Rin, 2026-12-27): kayaks for one and for a couple, which one buys, and two boats for
  * everybody. A boat takes up to four, whoever gets in first rows it. There are only the two, so people wait for their
  * turn, and after a minute on the water it goes back. The server keeps who sits where. Where a craft is follows from
- * whoever steers it, so there is nothing more to send than their own position.
+ * whoever steers it, so there is nothing more to send than their own position. Floaties are crafts too, see floaty.ts.
  */
 import { BOULDERS, FALLS, JETTY, STREAM, WADE, WATER, inValley, toStream } from './river.ts'
 import { hill } from './park.ts'
-import type { StockItem } from './items.ts'
+import type { ItemId, StockItem } from './items.ts'
 
-export type CraftKind = 'boat' | 'kayak' | 'kayak2'
-/** `r` is the room it needs, `speed` in metres a second, `turn` how quickly it comes round. A seat is so many metres ahead of its middle, and to its left. `h` is how high one sits above the water. */
-export const CRAFTS: Record<CraftKind, { name: string; r: number; speed: number; turn: number; h: number; seats: [ahead: number, left: number][]; long: number; wide: number }> = {
+export type CraftKind = 'boat' | 'kayak' | 'kayak2' | 'floaty' | 'floaty2' | 'floaty4'
+/** `r` is the room it needs, `speed` in metres a second, `turn` how quickly it comes round. A seat is so many metres ahead of its middle, and to its left, and may look another way than the bow (radians). `h` is how high one sits above the water. */
+export const CRAFTS: Record<CraftKind, { name: string; r: number; speed: number; turn: number; h: number; seats: [ahead: number, left: number, turn?: number][]; long: number; wide: number }> = {
   boat: { name: 'Boat', r: 1.5, speed: 5.4, turn: 1.5, h: 0.2, seats: [[-0.35, 0], [0.75, 0.32], [0.75, -0.32], [-1.45, 0]], long: 5, wide: 1.7 },
   kayak: { name: 'Single kayak', r: 0.9, speed: 4.6, turn: 2.3, h: 0.06, seats: [[-0.2, 0]], long: 3.4, wide: 0.76 },
   kayak2: { name: 'Couple kayak', r: 1.05, speed: 4.4, turn: 1.9, h: 0.06, seats: [[-0.85, 0], [0.75, 0]], long: 4.6, wide: 0.86 },
+  // One lies on these, so a seat is where the feet are
+  floaty: { name: 'Single floaty', r: 1.1, speed: 1.5, turn: 1.1, h: 0.2, seats: [[0.95, -0.2]], long: 2.5, wide: 1.55 },
+  floaty2: { name: 'Double floaty', r: 1.4, speed: 1.4, turn: 0.9, h: 0.2, seats: [[0.95, 0.4], [0.95, -0.4]], long: 2.6, wide: 2.5 },
+  // Heads together in the middle, two and two
+  floaty4: { name: 'Quad floaty', r: 2.1, speed: 1.2, turn: 0.6, h: 0.2, seats: [[2.2, 0.4], [2.2, -0.4], [-2.2, 0.4, Math.PI], [-2.2, -0.4, Math.PI]], long: 5.1, wide: 2.6 },
 }
 export const KAYAKS = ['kayak', 'kayak2'] as const satisfies readonly (CraftKind & StockItem)[]
 export type KayakItem = (typeof KAYAKS)[number]
 export const isKayak = (x: unknown): x is KayakItem => (KAYAKS as readonly unknown[]).includes(x)
+export const FLOATIES = ['floaty', 'floaty2', 'floaty4'] as const satisfies readonly (CraftKind & StockItem)[]
+export type FloatyItem = (typeof FLOATIES)[number]
+export const isFloaty = (x: unknown): x is FloatyItem => (FLOATIES as readonly unknown[]).includes(x)
 export const BOATS = {
   count: 2,
   /** One turn on the water (Rin). */
@@ -34,6 +42,8 @@ export const DOCKS = [-1, 1].map((k) => ({ x: JETTY.x1 - 2.6, z: JETTY.z + k * (
 /** Where one gets off, on the jetty. */
 export const dockExit = (seat: number) => ({ x: JETTY.x1 - 6.4 - seat * 0.9, z: JETTY.z + (seat % 2 ? 0.5 : -0.5) })
 
+/** Something in a slot of a floaty, and the tag and name of whoever put it there. */
+export interface Cargo { item: ItemId; by: string; name: string }
 export interface Craft {
   /** 0 and 1 are the boats. */
   id: number
@@ -47,6 +57,10 @@ export interface Craft {
   until?: number
   /** Kept for this player until then. */
   held?: { id: string; until: number }
+  /** A floaty: the tag of whoever it belongs to, what lies in its slots, and since when it is anchored at `p`. */
+  owner?: string
+  cargo?: (Cargo | null)[]
+  anchor?: number
 }
 export type CraftDo =
   | { do: 'board'; id: number }
@@ -54,7 +68,18 @@ export type CraftDo =
   /** The one who steers does not wait any longer. */
   | { do: 'start' }
   | { do: 'line'; on: boolean }
-  | { do: 'launch'; kind: KayakItem; x: number; z: number; ry: number }
+  | { do: 'launch'; kind: KayakItem | FloatyItem; x: number; z: number; ry: number }
+  /** Whoever steers a floaty drops its anchor here, or pulls it up. */
+  | { do: 'anchor'; on: boolean; x: number; z: number; ry: number }
+  /** Into a slot of the floaty you are on, and out of it again. */
+  | { do: 'put'; slot: number; item: ItemId }
+  | { do: 'take'; slot: number }
+  /** Your Bluetooth speaker onto its place on the floaty, or off it. */
+  | { do: 'speaker'; on: boolean }
+  /** Your own floaty, anchored with nobody on it, back into the bag. */
+  | { do: 'pack'; id: number }
+  /** Still here: drifting along is no sign of it, and looking around is. */
+  | { do: 'here' }
 export type CraftMsg =
   | { t: 'craft'; c: Craft }
   | { t: 'craftGone'; id: number }
@@ -91,8 +116,8 @@ export function keepAfloat(p: { x: number; z: number }, kind: CraftKind): void {
     else if (d < room) { p.x = cx + ((p.x - cx) / d) * room; p.z = cz + ((p.z - cz) / d) * room }
   }
 }
-/** Where a kayak goes in for somebody at the water's edge, or null when the river is too far away. */
-export function launchSpot(kind: KayakItem, x: number, z: number): { x: number; z: number; ry: number } | null {
+/** Where a kayak or a floaty goes in for somebody at the water's edge, or null when the river is too far away. */
+export function launchSpot(kind: KayakItem | FloatyItem, x: number, z: number): { x: number; z: number; ry: number } | null {
   if (!inValley(x, z, 0.5)) return null
   const s = toStream(x, z)
   if (s.out > 4.5) return null

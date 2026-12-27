@@ -1,4 +1,4 @@
-import { type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, fishPrice, fishSale, indiaDay, kgText } from '@winter-fest/shared'
+import { isFloaty, type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, fishPrice, fishSale, indiaDay, kgText } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, myBuckets, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
 import { airWith, diveState, goUnder, goUp, isRising, kitNow, restLeft } from '../lib/dive.ts'
@@ -6,6 +6,7 @@ import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
+import { FloatyBar } from './Floaty.tsx'
 import { Icon } from './Icon.tsx'
 
 /** Seconds as on a clock. */
@@ -27,6 +28,7 @@ export function RiverPill() {
     return () => clearInterval(t)
   }, [clock])
   const now = serverNow()
+  if (craft && isFloaty(craft.kind)) return <FloatyBar craft={craft} />
   if (craft) {
     const steers = craft.crew[0] === myId
     const waits = craft.kind === 'boat' && !craft.until

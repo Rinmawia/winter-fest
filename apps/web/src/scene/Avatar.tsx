@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { Flower } from './Flowers.tsx'
 import { kiteModel } from './Kites.tsx'
-import { KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFlower, isFood, worn } from '@winter-fest/shared'
+import { isFloaty, KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFlower, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -262,7 +262,9 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // Zozial: to the lips, a long drag, the hand drops, then the smoke comes out
     // The chief's bamboo pipe works the same way, again and again, whenever he stands still with empty hands
     const piping = look.legend === 'lal' && a === Anim.idle && !pose.hold && !(pose.phone & 3) && !pose.link && !pose.cradle && !pose.noSmoke
-    const smoking = piping || (a === Anim.sip && pose.hold === 'zozial')
+    // Drinking while lying or sitting on a floaty, only an arm and the head move
+    const sipping = !!pose.aboard && !!pose.sipping && isFloaty(pose.aboard)
+    const smoking = piping || ((a === Anim.sip || sipping) && pose.hold === 'zozial')
     if (smoking && (!smokeOn.current || (piping && performance.now() - smokeAt.current > PIPE_MS))) smokeAt.current = performance.now() + (piping && !smokeOn.current ? 900 : 0)
     smokeOn.current = smoking
     const su = (performance.now() - smokeAt.current) / 1000
@@ -272,7 +274,16 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const out = step(1.9, 2.2, su) * (1 - step(3.1, 3.5, su))
       // The pipe is held out in front, so its stem meets the lips; a cigarette goes right up to them
       const [low, top, across] = piping ? [0.7, 1.9, 0.32] : [0.35, 2.3, 0.78]
+      const was = p
       p = [s(t * 1.6) * 0.04, -low - (top - low) * raise, 0.06, 0.12 + across * raise, 0, 0, 0, 0, -0.06 * drag - 0.22 * out, 0.22 * out, 0.06 * out, 0, -0.05 * drag]
+      if (sipping) p = was.map((x, i) => (i === 1 || i === 3 || i === 8 ? p[i] : x))
+    }
+    else if (sipping) { p[1] = -1.5 - 0.38 * Math.max(0, s(t * 3.2)); p[3] = 0.62; p[8] = 0.3 }
+    // Hands over both sides, pulling the water along
+    else if (pose.strokes && isFloaty(pose.aboard)) {
+      const w = ((serverNow() % 1e7) / 1000) * STROKE
+      p[0] = p[1] = (a === Anim.sit ? -0.15 : 0.3) + 0.3 * Math.cos(w)
+      p[2] = 0.95 + 0.3 * s(w); p[3] = -p[2]
     }
     else if (a === Anim.sip) p = [0, -1.5 - 0.38 * Math.max(0, s(t * 3.2)), 0.06, 0.62, 0, 0, 0, 0, -0.12 - 0.15 * Math.max(0, s(t * 3.2))]
     else if (a === Anim.ride && (pose.hold === 'skateboard' || pose.hold === 'hoverboard')) p = [-0.25, -0.25, 0.75 + s(t * 2.3) * 0.12, -0.75 + s(t * 2.3) * 0.12, 0, 0, (pose.hold === 'hoverboard' ? 0.2 : 0.12) + s(t * 2.3) * 0.015, -1.25, 0.05, 1.05, 0, 0.16, 0]
@@ -487,7 +498,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     legR.current.rotation.z = ease(legR.current.rotation.z, -(p[11] ?? 0))
     // Whatever the arm does, the thing in the hand stays upright
     const aimed = isBlaster(pose.hold) && !inHand
-    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.fish || pose.angling ? 0.85 + 0.03 * s(t * 1.3) : piping ? 0 : smoking ? -0.15 - 0.7 * raise : a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
+    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.fish || pose.angling ? 0.85 + 0.03 * s(t * 1.3) : piping ? 0 : smoking ? -0.15 - 0.7 * raise : a === Anim.sip || sipping ? (sipping && a !== Anim.sit ? 1.2 : -0.2) - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     hand.current.rotation.x += bell * 0.7
     hand.current.rotation.z = bell * -0.55
@@ -551,7 +562,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // A blink every few seconds
     face.current.geometry = (a === Anim.kiss || kissTo || hug || a === Anim.doze || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
-    vest.current.visible = !!pose.aboard || (a === Anim.swim && !pose.under) || a === Anim.paddle
+    vest.current.visible = (!!pose.aboard && !isFloaty(pose.aboard)) || (a === Anim.swim && !pose.under) || a === Anim.paddle
     if (mask.current) mask.current.visible = !!pose.dive
     if (tube.current) tube.current.visible = pose.dive === 'snorkel'
     if (tank.current) tank.current.visible = pose.dive === 'gear'
@@ -562,7 +573,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const k = sizeOf(look.tall)
       dish.current.position.set(0, (RUAI_TABLE.h - SEAT_H) / k, (RUAI_TABLE.bench - RUAI_TABLE.w / 2 + 0.24) / k)
     }
-    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && a !== Anim.lie && a !== Anim.point && pose.hold !== 'guitar'
+    if (item.current) item.current.visible = !pose.table && (!inHand || pro) && !riding && !busy && ((a !== Anim.lie && a !== Anim.point) || sipping) && pose.hold !== 'guitar'
     // The guitar hangs on its strap across the body, so it can be played
     if (strap.current) strap.current.visible = !riding && !busy && pose.link !== 'carried'
     if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
@@ -751,6 +762,16 @@ function ScoopNet() {
       <Ball s={[0.32, 0.32, 0.12]} at={[0, 1.12, -0.04]} c="#9dbdb8" /><Ball s={[0.25, 0.27, 0.24]} at={[0, 1.09, -0.12]} c="#b8d6d2" /><Ball s={[0.15, 0.18, 0.2]} at={[0, 1.04, -0.2]} c="#c8e0dc" />
       {[-0.1, -0.035, 0.035, 0.1].map((d) => { const l = 2 * Math.sqrt(0.16 ** 2 - d * d); return <group key={d} position={[0, 1.12, 0.022]}><Box s={[0.007, l, 0.007]} at={[d, 0, 0]} c="#eef7f4" /><Box s={[l, 0.007, 0.007]} at={[0, d, 0]} c="#eef7f4" /></group> })}
     </>
+  )
+}
+/** Rolled up small under the arm: it is blown up at the water. */
+function FloatyBag({ c, d, wide = 1 }: { c: string; d: string; wide?: number }) {
+  const w = 0.13 * wide
+  return (
+    <group rotation-x={-0.4}>
+      {[-1.5, -0.5, 0.5, 1.5].map((k) => <Ball key={k} s={[0.12, 0.09, 0.5]} at={[(k * w) / 1.6, 0, 0]} c={Math.abs(k) > 1 ? c : d} />)}
+      <Ball s={[w * 2.2, 0.13, 0.14]} at={[0, 0.03, -0.22]} c={c} /><Cyl s={[0.05, 0.03, 0.05]} at={[0, 0.06, 0.12]} c={c} />
+    </group>
   )
 }
 /** A small one for the hand: the real one goes into the water. */
@@ -1051,6 +1072,9 @@ function Thing({ item }: { item: ItemId }) {
     case 'divingGear': return <group scale={0.7} position={[0, -0.72, 0.2]}><TankPack /></group>
     case 'gasTank': return <group scale={0.8}><Cyl s={[0.17, 0.4, 0.17]} at={[0, -0.12, 0]} c="#f2b632" /><Ball s={[0.17, 0.13, 0.17]} at={[0, 0.08, 0]} c="#f2b632" /><Cyl s={[0.178, 0.03, 0.178]} at={[0, -0.02, 0]} c="#1d2330" /><Cyl s={[0.05, 0.09, 0.05]} at={[0, 0.17, 0]} c="#9aa6b2" /></group>
     case 'kayak2': return <KayakBag c="#2fa08a" d="#f4efe0" />
+    case 'floaty': return <FloatyBag c="#ff6f91" d="#fff3f6" />
+    case 'floaty2': return <FloatyBag c="#28b5c4" d="#eafcff" wide={1.5} />
+    case 'floaty4': return <FloatyBag c="#ffb347" d="#fff7e6" wide={2} />
     case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
     case 'kettle': return <group position-y={-0.2}><Cyl s={[0.24, 0.13, 0.24]} at={[0, 0.07, 0]} c="#2f7f86" /><Ball s={[0.24, 0.12, 0.24]} at={[0, 0.135, 0]} c="#2f7f86" /><Ball s={[0.045, 0.045, 0.045]} at={[0, 0.205, 0]} c="#2f3a46" /><Cyl s={[0.04, 0.16, 0.04]} at={[0, 0.13, 0.15]} rotation-x={0.8} c="#2f7f86" /><Cyl s={[0.025, 0.2, 0.025]} at={[0, 0.29, 0]} rotation-x={Math.PI / 2} c="#2f3a46" />{[-0.095, 0.095].map((z) => <Cyl key={z} s={[0.014, 0.13, 0.014]} at={[0, 0.23, z]} c="#9aa6b2" />)}</group>
     case 'teaLeaves': return <><Box s={[0.15, 0.2, 0.08]} at={[0, 0.09, 0]} c="#3f7a3a" /><Box s={[0.154, 0.07, 0.084]} at={[0, 0.09, 0]} c="#f4e3b4" /><Box s={[0.13, 0.03, 0.03]} at={[0, 0.2, 0]} c="#2c5a2a" /><Ball s={[0.05, 0.03, 0.01]} at={[0, 0.09, 0.043]} c="#3f8a2e" /></>

@@ -1006,7 +1006,8 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .contacts .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #ffffff14; }
 .contacts .row > span { flex: 1; }
 .contacts .icon-btn { width: 38px; height: 38px; background: var(--raise); }
-.contact-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; padding: 10px 12px; }
+.contact-cards { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; padding: 10px 12px; }
+.contact-cards .hint { grid-column: 1 / -1; }
 .contact-cards .empty { grid-column: 1 / -1; color: var(--dim); text-align: center; padding: 24px 8px; }
 .contact-card { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--raise); border: 1px solid #ffffff14; min-width: 0; }
 .contact-card.on { border-color: #6ee7a055; background: linear-gradient(160deg, #6ee7a014, var(--raise) 60%); }
@@ -1129,7 +1130,7 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .empty-note { color: var(--dim); text-align: center; padding: 24px 12px; line-height: 1.45; }
 
 /* Inventory: everything owned, with a use button and a gift button on each */
-.inv-app { display: grid; gap: 10px; align-content: start; }
+.inv-app { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; }
 .inv-app .seg small { opacity: .6; font-size: 12px; margin-left: 2px; }
 .inv-app .find { margin: 0; background: #f6f5f51a; color: #fff; }
 .inv { display: grid; gap: 8px; }
@@ -1987,3 +1988,10 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 }
 .fetch-bar span:last-child { margin-right: 10px; }
 @media (orientation: portrait) { .hud.touch .fetch-bar span:last-child { margin-right: 0; } }
+/* On a floaty */
+.floaty-bar { flex-wrap: wrap; justify-content: center; padding: 4px; } .floaty-bar .btn { white-space: nowrap; }
+@media (orientation: portrait) { .hud.touch .floaty-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; } .hud.touch .floaty-bar .btn { padding: 4px 8px; font-size: 13px; } }
+.floaty-list, .floaty-bag { margin-top: 8px; }
+.floaty-list li { min-height: 42px; } .floaty-list small { display: block; opacity: .7; font-weight: 400; } .floaty-list .btn { flex: none; min-height: 36px; padding: 4px 13px; font-size: 14px; } .floaty-list .dim { opacity: .55; }
+.empty-slot { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px dashed currentColor; opacity: .3; }
+.floaty-bag { display: flex; flex-wrap: wrap; gap: 8px; } .floaty-bag .btn { min-height: 40px; padding: 4px 13px 4px 8px; font-size: 14px; } .floaty-bag small { opacity: .7; }

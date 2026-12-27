@@ -8,7 +8,7 @@ import { gotFetch } from './clover.ts'
 import { gotDrone } from './flyers.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { gotDive } from './dive.ts'
-import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome } from './river.ts'
+import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome, wireAnim } from './river.ts'
 import { campGone, gotCut, myShelter, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
@@ -49,7 +49,7 @@ export function sendShot(p: THREE.Vector3, v: THREE.Vector3, gel: ItemId | null)
   packShot(out, 0, { p: [p.x, p.y, p.z], v: [v.x, v.y, v.z], gel })
   ws.send(out.buffer)
 }
-const myPos = (): Pos => [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.ry), me.anim]
+const myPos = (): Pos => [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.ry), wireAnim()]
 
 /** Called every frame; sends at most five times a second, and only when something changed. */
 export function sendMove(now: number) {
