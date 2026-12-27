@@ -3,6 +3,8 @@ import { type Speaker, plantedId, plantedKind, soundOf } from '@winter-fest/shar
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { reach } from '../lib/farSight.ts'
+import { craftNow, myFloaty } from '../lib/river.ts'
+import { get } from '../lib/store.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { speakerAt, useSpeakers } from '../lib/speakers.ts'
 import { Label } from './Players.tsx'
@@ -30,11 +32,15 @@ function One({ s: own, film }: { s: Speaker; film?: Speaker }) {
     const [x, y, z] = speakerAt(s, camera.position.x)
     const g = root.current
     g.position.set(x, y, z)
+    const craft = s.on === undefined ? null : get().crafts.find((c) => c.id === s.on)
+    g.rotation.y = craft ? craftNow(craft).ry : 0
+    // A small one, or there is no room left for the feet
+    g.scale.setScalar(craft ? 0.62 : 1)
     const d = g.position.distanceTo(camera.position)
     g.visible = d < reach(FAR)
     if (!g.visible) return
     // Its projector's label says it already
-    label.current.visible = d < READ && !film
+    label.current.visible = d < READ && !film && !(craft && craft.id === myFloaty()?.id)
     const now = serverNow()
     const on = s.song !== null && s.held === undefined && s.vol > 0 && now >= s.at
     const t = on ? ((now - s.at) % BEAT) / BEAT : 1

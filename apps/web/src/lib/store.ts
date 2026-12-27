@@ -74,6 +74,8 @@ export type Modal =
   | { k: 'bonfire'; id: number }
   /** The fish in your buckets, or in the one of somebody else that stands there. */
   | { k: 'bucket'; id?: number }
+  /** What lies on the floaty you are on. */
+  | { k: 'floaty' }
   /** A pot of Zupui, yours or somebody else's. */
   | { k: 'pot'; id: number }
 export type StoreTab = 'free' | 'flowers' | 'clothes' | 'items' | 'weapons' | 'fun' | 'camping' | 'river' | 'emotes' | 'pets' | 'skins'

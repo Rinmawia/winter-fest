@@ -1,9 +1,10 @@
 import {
   BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type FishPaid, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
   bucketRoom, fishSale, indiaDay, indiaDayStart, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, luckyScoop, scoopSpot, SCOOP, zoneAt,
+  type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
 
-interface Who { id: string; uid: string; name: string; p: Pos; hold: ItemId | null; bot?: unknown }
+interface Who { id: string; uid: string; tag: string; name: string; p: Pos; hold: ItemId | null; bot?: unknown }
 interface Host {
   sql: <T = Record<string, string | number | null>>(q: TemplateStringsArray, ...v: (string | number | null)[]) => T[]
   players: Map<string, Who>
@@ -12,7 +13,12 @@ interface Host {
   all(m: ServerMsg): void
   stockOf(uid: string, item: StockItem): number
   book(uid: string, delta: number, kind: CoinKind, ref: string): boolean
-  addStock(uid: string, item: StockItem, d: number): void
+  addStock(uid: string, item: StockItem, d: number, wilts?: number): void
+  /** When the flower that is given away next wilts. */
+  freshest(uid: string, item: FlowerItem): number | undefined
+  /** Somebody's Bluetooth speaker onto a floaty, or off it and onto the bank. False when that cannot be. */
+  speakerOn(me: Who, craft: number, at: { x: number; z: number; ry: number }): boolean
+  speakerOff(craft: number, at: { x: number; z: number }, uid?: string): void
   /** How many buckets they have standing around, and what to do when the fish in them changed. */
   bucketsOut(uid: string): number
   fishMoved(uid: string): void
@@ -21,6 +27,9 @@ interface Host {
 interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; told: boolean }
 const r2 = (n: number) => Math.round(n * 100) / 100
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a)
+
+/** What the server alone knows of something in a slot: the row it is kept in, so that a restart loses nothing. */
+interface Load { row: number; uid: string; wilts: number | null }
 
 /** The riverside: who fishes and what they catch, the fish in people's buckets, the kayaks, and the two boats with the line for them. */
 export class River {
@@ -33,6 +42,8 @@ export class River {
   private dives = new Map<string, Dive & { uid: string; since: number; full: number; saved: number }>()
   /** When each player last dipped their net scoop in. */
   private scoops = new Map<string, number>()
+  /** Whose each floaty is, what is in its slots, and since when nobody is on it. */
+  private floaties = new Map<number, { uid: string; loads: (Load | null)[]; empty: number }>()
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
@@ -40,8 +51,15 @@ export class River {
     sql.exec(`CREATE INDEX IF NOT EXISTS fish_uid ON fish (uid)`)
     // The heaviest of each kind somebody ever caught, kept or not
     sql.exec(`CREATE TABLE IF NOT EXISTS fish_best (uid TEXT NOT NULL, fish TEXT NOT NULL, kg REAL NOT NULL, PRIMARY KEY (uid, fish))`)
+    // What lies in the slots of floaties
+    sql.exec(`CREATE TABLE IF NOT EXISTS floaty_cargo (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, item TEXT NOT NULL, wilts INTEGER)`)
     // Seconds of air in the gas tank somebody opened
     sql.exec(`CREATE TABLE IF NOT EXISTS tanks (uid TEXT PRIMARY KEY, air REAL NOT NULL)`)
+  }
+  /** A restart clears the river, so whatever lay on a floaty is back with whoever put it there. */
+  start() {
+    for (const c of this.h.sql<{ uid: string; item: string; wilts: number | null }>`SELECT uid, item, wilts FROM floaty_cargo`) if (isStock(c.item)) this.h.addStock(c.uid, c.item, 1, c.wilts ?? undefined)
+    this.h.sql`DELETE FROM floaty_cargo`
   }
   welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), fishPaid: this.paid(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
   list = () => [...this.crafts.values()]
@@ -190,6 +208,7 @@ export class River {
   }
   /** Where a craft is now: with whoever steers it. */
   private where(c: Craft): Craft['p'] {
+    if (c.anchor) { const a = anchoredAt(c, Date.now()); return [r2(a.x), r2(a.z), r2(a.ry)] }
     const p = c.crew[0] ? this.h.players.get(c.crew[0])?.p : null
     if (!p) return c.p
     const at = craftAt(c.kind, p[0], p[2], p[3])
@@ -212,16 +231,33 @@ export class River {
       if (!mine && !this.line.includes(me.id) && zoneAt(me.p[0], me.p[2]) === 'river') this.lineUp([...this.line, me.id])
       return
     }
-    if (mine) return
+    if (m.do === 'pack') {
+      const c = this.crafts.get(m.id)
+      if (c && isFloaty(c.kind) && this.floaties.get(c.id)?.uid === me.uid && !c.crew.some(Boolean)) this.home(c)
+      return
+    }
+    if (mine) return isFloaty(mine.kind) ? this.aboard(me, mine, m) : undefined
     if (m.do === 'launch') {
-      if (!isKayak(m.kind) || me.hold !== m.kind || this.h.stockOf(me.uid, m.kind) < 1) return
+      if (!(isKayak(m.kind) || isFloaty(m.kind)) || me.hold !== m.kind || this.h.stockOf(me.uid, m.kind) < 1) return
       const at = launchSpot(m.kind, me.p[0], me.p[2])
       if (!at) return this.say(me.id, 'Go down to the water first.')
       const p = { x: Number(m.x), z: Number(m.z) }
       if (!Number.isFinite(p.x + p.z) || Math.hypot(p.x - at.x, p.z - at.z) > 4) Object.assign(p, at)
       keepAfloat(p, m.kind)
       this.wind(me.id)
-      return this.put({ id: this.next++, kind: m.kind, crew: CRAFTS[m.kind].seats.map((_, i) => (i ? null : me.id)), p: [r2(p.x), r2(p.z), r2(Number.isFinite(m.ry) ? m.ry : at.ry)] })
+      const more: Partial<Craft> = {}
+      if (isFloaty(m.kind)) {
+        // One each: the one still anchored somewhere comes back first
+        for (const c of this.list()) if (this.floaties.get(c.id)?.uid === me.uid) {
+          if (c.crew.some(Boolean)) return this.say(me.id, 'Somebody is still on your other floaty.')
+          this.home(c)
+        }
+        const { cups } = FLOATY_SLOTS[m.kind]
+        this.floaties.set(this.next, { uid: me.uid, loads: cups.map(() => null), empty: 0 })
+        this.aside(p, m.kind)
+        Object.assign(more, { owner: me.tag, cargo: cups.map(() => null) })
+      }
+      return this.put({ ...more, id: this.next++, kind: m.kind, crew: CRAFTS[m.kind].seats.map((_, i) => (i ? null : me.id)), p: [r2(p.x), r2(p.z), r2(Number.isFinite(m.ry) ? m.ry : at.ry)] })
     }
     if (m.do !== 'board') return
     const c = this.crafts.get(m.id)
@@ -238,11 +274,87 @@ export class River {
     if (this.line.includes(me.id)) this.lineUp(this.line.filter((i) => i !== me.id))
     this.wind(me.id)
     const crew = c.crew.map((q, i) => (i === seat ? me.id : q))
-    this.put({ ...c, crew, p: c.kind === 'boat' ? c.p : p, ...(c.kind === 'boat' && !seat && { held: undefined, startBy: now + BOATS.boardMs }) })
+    this.put({ ...c, crew, p: c.kind === 'boat' || c.anchor ? c.p : p, ...(c.kind === 'boat' && !seat && { held: undefined, startBy: now + BOATS.boardMs }) })
   }
+  /** Off what floats there already, to the nearest free water, so that no two floaties go in on top of each other. */
+  private aside(p: { x: number; z: number }, kind: CraftKind) {
+    const others = this.list().map((c) => { const [x, z] = this.where(c); return { x, z, r: CRAFTS[c.kind].r } })
+    const free = (x: number, z: number) => others.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + CRAFTS[kind].r)
+    for (let far = 0; far <= 12; far += 1.5) for (let k = 0; k < (far ? 12 : 1); k++) {
+      const q = { x: p.x + Math.sin((k * Math.PI) / 6) * far, z: p.z + Math.cos((k * Math.PI) / 6) * far }
+      keepAfloat(q, kind)
+      if (free(q.x, q.z)) return Object.assign(p, q)
+    }
+  }
+  /** What somebody on a floaty does there. */
+  private aboard(me: Who, c: Craft, m: Extract<ClientMsg, { t: 'craft' }>) {
+    const { loads } = this.floaties.get(c.id)!
+    const cargo = c.cargo ?? []
+    const slot = 'slot' in m && Number.isInteger(m.slot) && m.slot >= 0 && m.slot < loads.length ? m.slot : -1
+    if (m.do === 'anchor') {
+      if (c.crew[0] !== me.id || !!c.anchor === (m.on === true)) return
+      const p = this.where(c)
+      if (m.on !== true) return this.put({ ...c, p, anchor: undefined })
+      // Where they see it, which is a little further on than where they were last heard of
+      if ([m.x, m.z, m.ry].every(Number.isFinite) && Math.hypot(m.x - p[0], m.z - p[1]) < 4) {
+        const at = { x: m.x, z: m.z }
+        keepAfloat(at, c.kind)
+        p.splice(0, 3, r2(at.x), r2(at.z), r2(m.ry))
+      }
+      return this.put({ ...c, p, anchor: Date.now() })
+    }
+    if (m.do === 'speaker') {
+      const [x, z, ry] = this.where(c)
+      if (m.on !== true) return this.h.speakerOff(c.id, ashore(x, z), me.uid)
+      return void this.h.speakerOn(me, c.id, { x, z, ry })
+    }
+    if (m.do === 'put') {
+      const { item } = m
+      if (slot < 0 || !isCargo(item)) return
+      if (cargo[slot]) return this.say(me.id, 'Something is in that slot already.')
+      let load: Load = { row: 0, uid: me.uid, wilts: null }
+      if (!isToy(item)) {
+        if (!isStock(item) || this.h.stockOf(me.uid, item) < 1) return
+        const wilts = isFlower(item) ? this.h.freshest(me.uid, item) ?? null : null
+        this.h.addStock(me.uid, item, -1)
+        load = { ...load, wilts, row: this.h.sql<{ id: number }>`INSERT INTO floaty_cargo (uid, item, wilts) VALUES (${me.uid}, ${item}, ${wilts}) RETURNING id`[0].id }
+      }
+      loads[slot] = load
+      const thing: Cargo = { item, by: me.tag, name: me.name }
+      return this.put({ ...c, cargo: cargo.map((x, i) => (i === slot ? thing : x)) })
+    }
+    if (m.do === 'take') {
+      const thing = slot < 0 ? null : cargo[slot]
+      if (!thing || !canTake(thing.item, thing.by, me.tag)) return
+      this.unload(c.id, slot, thing.item, me.uid)
+      return this.put({ ...c, cargo: cargo.map((x, i) => (i === slot ? null : x)) })
+    }
+  }
+  /** Out of a slot and into somebody's bag. */
+  private unload(id: number, slot: number, item: ItemId, uid?: string) {
+    const loads = this.floaties.get(id)?.loads
+    const load = loads?.[slot]
+    if (!loads || !load) return
+    loads[slot] = null
+    if (!load.row || !isStock(item)) return
+    this.h.sql`DELETE FROM floaty_cargo WHERE id = ${load.row}`
+    this.h.addStock(uid ?? load.uid, item, 1, load.wilts ?? undefined)
+  }
+  /** Whether this one only drifts along, so that where they are says nothing about whether they are there. */
+  adrift = (id: string) => { const c = this.craftOf(id); return !!c && isFloaty(c.kind) }
+
   /** Out of a seat. Without somebody who steers the trip is over for all. */
   private off(id: string, c: Craft) {
     const crew = c.crew.map((q) => (q === id ? null : q))
+    if (isFloaty(c.kind)) {
+      const p = this.where(c)
+      const next = crew.findIndex(Boolean)
+      // Somebody else aboard takes over. With nobody left only an anchored one stays
+      if (next > 0 && !crew[0]) { crew[0] = crew[next]; crew[next] = null }
+      if (next < 0 && !c.anchor) return this.home({ ...c, p })
+      if (next < 0) this.floaties.get(c.id)!.empty = Date.now()
+      return this.put({ ...c, crew, ...(!c.anchor && { p }) })
+    }
     if (c.kind === 'boat' && !c.until && !crew[0] && crew.some(Boolean)) {
       // Still at the jetty: the next one takes over
       const rest = crew.filter(Boolean)
@@ -254,6 +366,13 @@ export class River {
   /** Everybody out. A boat lies at the jetty again, a kayak is back in its owner's bag. */
   private home(c: Craft) {
     if (c.kind !== 'boat') {
+      if (isFloaty(c.kind)) {
+        c.cargo?.forEach((x, i) => { if (x) this.unload(c.id, i, x.item) })
+        this.floaties.delete(c.id)
+        // The music goes on, on the bank
+        const [x, z] = this.where(c)
+        this.h.speakerOff(c.id, ashore(x, z))
+      }
       this.crafts.delete(c.id)
       return this.h.all({ t: 'craftGone', id: c.id })
     }
@@ -286,6 +405,16 @@ export class River {
     }
     for (const c of this.list()) {
       // Whoever steers was taken elsewhere: to a match, a ride, or by an admin
+      if (isFloaty(c.kind)) {
+        // As somebody who steers may be gone the next moment, it is always known where it was. The page works that out by itself
+        if (!c.anchor && c.crew[0]) c.p = this.where(c)
+        for (const id of c.crew) {
+          const p = id && this.h.players.get(id)
+          if (p && zoneAt(p.p[0], p.p[2]) !== 'river') { const on = this.crafts.get(c.id); if (on) this.off(p.id, on) }
+        }
+        if (!c.crew.some(Boolean) && now - this.floaties.get(c.id)!.empty > FLOATY.emptyMs) this.home(c)
+        continue
+      }
       const p = c.crew[0] && this.h.players.get(c.crew[0])
       if (p && zoneAt(p.p[0], p.p[2]) !== 'river') { this.home(c); continue }
       if (c.kind !== 'boat') continue

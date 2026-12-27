@@ -1,5 +1,5 @@
 import {
-  Anim, type ItemId, type Pos, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type ServerMsg, type Speaker, type SpeakerDo, type SpeakerRoom, type SpeakerSong,
+  ashore, WATER, Anim, type ItemId, type Pos, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type ServerMsg, type Speaker, type SpeakerDo, type SpeakerRoom, type SpeakerSong,
   cleanAndCensor, collide, groundAt, notASong, notForProjector, plantedId, plantedKind, soundOf, speakerOk, youtubeId,
 } from '@winter-fest/shared'
 import { type VideoInfo } from './youtube.ts'
@@ -56,6 +56,7 @@ export class Speakers {
       const s: Kept = { ...k, guests: new Map(k.guests), asked: new Map(k.asked) }
       // The restart threw its owner out as well, without a word
       s.gone ||= now + SPEAKER.backMs - SPEAKER.keepMs
+      if (s.pub.on !== undefined) this.toBank(s, ashore(s.pub.p[0], s.pub.p[2]))
       this.on.set(key, s)
       this.songs = Math.max(this.songs, s.pub.song?.id ?? 0, ...s.queue.map((q) => q.id))
     }
@@ -245,12 +246,38 @@ export class Speakers {
     }
     const p: Speaker['p'] = [r2(spot.x), r2(groundAt(spot.x, spot.z, y + 0.3)), r2(spot.z)]
     const had = this.of(kind, me.uid)
-    const s: Kept = had ?? { uid: me.uid, kind, queue: [], guests: new Map(), asked: new Map(), gone: 0, pub: { id: plantedId(kind, me.tag), name: me.name, p, ry: 0, vol: SPEAKER.volume, song: null, at: 0 } }
-    s.pub = { ...s.pub, name: me.name, p, ry: r2(ry) }
+    const s = had ?? this.fresh(me, kind)
+    // Off a floaty as well, if it was on one
+    const { on: _, ...pub } = s.pub
+    s.pub = { ...pub, name: me.name, p, ry: r2(ry) }
     this.on.set(`${kind}:${me.uid}`, s)
     this.news(s)
     if (!had) this.roomNews(s)
   }
+
+  /** Onto a floaty, planted already or not. What it plays goes on. */
+  dock(me: Who, craft: number, at: { x: number; z: number; ry: number }): boolean {
+    const tell = (text: string) => { this.h.sendTo(me.id, { t: 'notice', text }); return false }
+    if (!this.h.has(me.uid, SPEAKER.item)) return tell('Get a Bluetooth speaker from the Store first.')
+    const there = [...this.on.values()].find((s) => s.pub.on === craft)
+    if (there && there.uid !== me.uid) return tell(`${there.pub.name}'s speaker is on it already.`)
+    const had = this.of('speaker', me.uid)
+    const s = had ?? this.fresh(me, 'speaker')
+    s.pub = { ...s.pub, name: me.name, p: [r2(at.x), WATER, r2(at.z)], ry: 0, on: craft }
+    this.on.set(`speaker:${me.uid}`, s)
+    this.news(s)
+    if (!had) this.roomNews(s)
+    return true
+  }
+  /** Off that floaty and onto the bank: of whoever asks, or whosever it is. */
+  undock(craft: number, at: { x: number; z: number }, uid?: string) {
+    for (const s of this.on.values()) if (s.pub.on === craft && (!uid || s.uid === uid)) { this.toBank(s, at); this.news(s) }
+  }
+  private toBank(s: Kept, at: { x: number; z: number }) {
+    const { on: _, ...pub } = s.pub
+    s.pub = { ...pub, p: [r2(at.x), r2(groundAt(at.x, at.z, WATER + 0.5)), r2(at.z)] }
+  }
+  private fresh = (me: Who, kind: Planted): Kept => ({ uid: me.uid, kind, queue: [], guests: new Map(), asked: new Map(), gone: 0, pub: { id: plantedId(kind, me.tag), name: me.name, p: [0, 0, 0], ry: 0, vol: SPEAKER.volume, song: null, at: 0 } })
 
   private async add(me: Who, id: string, url: string, tell: (text: string) => void) {
     const what = SAY[plantedKind(String(id))]

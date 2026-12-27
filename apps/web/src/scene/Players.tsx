@@ -3,7 +3,7 @@ import type { Close, Link } from '@winter-fest/shared'
 import { kiteUp } from '@winter-fest/shared'
 import { reach } from '../lib/farSight.ts'
 import { kites } from '../lib/kite.ts'
-import { IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
+import { isFloaty, IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
@@ -362,6 +362,8 @@ const turned = new THREE.Euler(0, 0, 0, 'YXZ')
 function turnOf(e: Ent) {
   const flat = e.flat ?? 0
   if (!flat) return turned.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0))
+  // On a floaty it goes with the waves
+  if (e.pose.aboard) return turned.set(flat * -Math.PI / 2 - (e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0) * (1 - flat))
   // The slope under the back. Past an edge there is nothing to lie on, so it stays level there
   const rise = groundAt(e.pos.x - Math.sin(e.ry) * 1.5, e.pos.z - Math.cos(e.ry) * 1.5, e.pos.y) - groundAt(e.pos.x, e.pos.z, e.pos.y)
   return turned.set(flat * (Math.atan(Math.abs(rise) > 0.8 ? 0 : rise / 1.5) - Math.PI / 2), e.ry, 0)
@@ -397,7 +399,7 @@ function besideOnRide(l: Link, a: Ent, b: Ent, k: number, kb: number) {
   if (Math.abs(left) < 1.2 && Math.abs(ahead) < 0.4 && Math.abs(b.pos.y - a.pos.y) < 0.6) {
     a.pose.link = left > 0 ? 'handL' : 'handR'
     b.pose.link = left > 0 ? 'handR' : 'handL'
-    a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, (left * k) / (k + kb), 0.3 * Math.min(k, kb), 0.2)
+    a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, (left * k) / (k + kb), (a.flat ? 0.72 : 0.3) * Math.min(k, kb), a.flat ? 0.1 : 0.2)
   }
   const how = closeNow(a.id, b.id)
   if (how) closeThere(a, b, k, kb, how)
@@ -464,6 +466,11 @@ function Simulation() {
       const a = byId(l.leader)
       const b = byId(l.follower)
       if (!a || !b) continue
+      // On a floaty each lies in their own place
+      if (a.pose.aboard || b.pose.aboard) {
+        if (l.kind === 'hands' && isFloaty(a.pose.aboard) && a.pose.aboard === b.pose.aboard) besideOnRide(l, a, b, sizeOf(tallOf(players[a.id]?.look)), sizeOf(tallOf(players[b.id]?.look)))
+        continue
+      }
       // Together on a ride, each sits in their own seat
       if (a.anim === Anim.paddle || b.anim === Anim.paddle) continue
       if (l.kind !== 'dance' && (a.anim === Anim.seat || b.anim === Anim.seat)) {
@@ -560,7 +567,7 @@ function Simulation() {
       if (e.pose.under && Math.abs(fell) > 0.5) e.pose.strokes = true
       const sink = e.pose.under && e.pose.strokes ? Math.atan2(Math.max(-3, Math.min(3, fell)), Math.max(0.9, went)) : 0
       e.pose.sink = (e.pose.sink ?? 0) + (sink - (e.pose.sink ?? 0)) * (1 - Math.exp(-5 * dt))
-      const push = (e.anim === Anim.sit || e.anim === Anim.lie || e.anim === Anim.point) && went > 0.25 && went < 6 ? 1 : 0
+      const push = !e.pose.aboard && (e.anim === Anim.sit || e.anim === Anim.lie || e.anim === Anim.point) && went > 0.25 && went < 6 ? 1 : 0
       e.pose.scoot = (e.pose.scoot ?? 0) + (push - (e.pose.scoot ?? 0)) * (1 - Math.exp(-7 * dt))
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
@@ -581,7 +588,7 @@ function Simulation() {
       if (e.shadow) {
         // The shadow stays on whatever is under the feet, and fades the higher they are
         // On the water there is none
-        const up = e.anim === Anim.swim || e.anim === Anim.paddle ? 9 : e.pos.y - groundAt(e.pos.x, e.pos.z, e.pos.y + 0.05)
+        const up = e.anim === Anim.swim || e.pose.aboard ? 9 : e.pos.y - groundAt(e.pos.x, e.pos.z, e.pos.y + 0.05)
         e.shadow.position.y = 0.03 - up
         e.shadow.scale.setScalar(up > 6 || e.flat ? 0 : 1.3 * Math.max(0.45, 1 - up * 0.22))
       }

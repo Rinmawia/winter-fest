@@ -1,9 +1,9 @@
 import {
   Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
-  dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
+  anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
-import { hopOff, letGo } from './actions.ts'
+import { hopOff, letGo, pointing, useHeld } from './actions.ts'
 import { blip, playAt } from './audio.ts'
 import { isMine, setDown } from './camp.ts'
 import { drone } from './drone.ts'
@@ -25,7 +25,7 @@ export function riverWelcome(m: River) {
   set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishPaid: m.fishPaid ?? null, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
   diveWelcome(m.dives, m.tank)
   // A new connection is a new place in the world: whatever one sat in went on without them
-  if (seat.on?.kind === 'craft') leaveSeat(true)
+  if (seat.on?.kind === 'craft') { seat.on.exit = ashore(me.pos.x, me.pos.z); leaveSeat(true) }
 }
 export function gotLine({ id, at, bite }: Extract<ServerMsg, { t: 'line' }>) {
   const { [id]: was, ...rest } = get().floats
@@ -73,16 +73,20 @@ export function gotLost(why: 'early' | 'late' | 'slip') {
 export function gotCraft(c: Craft) {
   const { crafts } = get()
   const was = crafts.find((k) => k.id === c.id)
+  const at = was && craftNow(was)
+  // Somebody else aboard a floaty steers now, and it is where it was until they are heard from
+  if (was && c.crew[0] !== was.crew[0]) handed.set(c.id, performance.now())
   set({ crafts: was ? crafts.map((k) => (k === was ? c : k)) : [...crafts, c] })
   const [had, have] = [was ? was.crew.indexOf(me.id) : -1, c.crew.indexOf(me.id)]
   if (have >= 0 && (had < 0 || seat.on?.kind !== 'craft')) return getIn(c, have)
-  if (have >= 0 && had !== have && !have) toast('You steer now.')
+  if (have >= 0 && had !== have && !have) { if (at) startHelm(at); toast('You steer now.') }
   if (had >= 0 && have < 0) getOut(was!, was!.until ? serverNow() >= was!.until - 1500 : false)
   if (have >= 0 && c.until && !was?.until) { blip('good'); toast(have ? 'Off you go! One minute on the river.' : 'Off you go! Steer with the same controls you walk with.') }
   if (c.held?.id === me.id && was?.held?.id !== me.id) { blip('ping'); toast('A boat is free, it is your turn. Get in at the jetty.') }
 }
 export function craftGone(id: number) {
   const was = get().crafts.find((c) => c.id === id)
+  handed.delete(id)
   set({ crafts: get().crafts.filter((c) => c.id !== id) })
   if (was?.crew.includes(me.id)) getOut(was, false)
 }
@@ -98,6 +102,7 @@ export const myBuckets = (s = get()) => s.stock.bucket + s.gear.filter((g) => g.
 /** Out with the line, or in with it. */
 export function useRod() {
   if (myLine()) return reelIn()
+  if (seat.on?.kind === 'craft') return toast('No fishing from here, it needs both hands on dry ground.')
   const seated = me.anim === Anim.sit
   if (seat.on && !seated) return
   if (me.anim === Anim.swim) return toast('Fish from the bank, the island or the jetty.')
@@ -152,9 +157,10 @@ export function useRiverItem(item: string) {
   if (item === 'bucket') return me.pos.z < TLANG.z0 ? openBucket() : setDown(item)
   if (item === 'snorkel' || item === 'divingGear' || item === 'gasTank') return toast(get().zone === 'river' ? 'Swim out to where it is deep, then use the Dive button.' : 'It is for diving in the river, down at the Riverside.')
   if (item === 'lifeJacket') return toast(get().zone === 'river' ? 'It is on whenever you need it. Just walk into the river.' : 'It is on by itself when you walk into the river, down at the Riverside.')
-  if (!isKayak(item) || seat.on) return
+  if (!(isKayak(item) || isFloaty(item)) || seat.on) return
+  const mine = isFloaty(item) ? 'floaty' : 'kayak'
   const at = launchSpot(item, me.pos.x, me.pos.z)
-  if (!at) return toast(get().zone === 'river' ? 'Go down to the deep water to put your kayak in.' : 'Your kayak goes into the river, down at the Riverside.')
+  if (!at) return toast(get().zone === 'river' ? `Go down to the deep water to put your ${mine} in.` : `Your ${mine} goes into the river, down at the Riverside.`)
   if (held()) letGo()
   send({ t: 'craft', do: 'launch', kind: item, x: at.x, z: at.z, ry: at.ry })
 }
@@ -172,9 +178,11 @@ export function bobbing(id: number, now: number) {
 }
 /** Where a craft is now. */
 export function craftNow(c: Craft): { x: number; z: number; ry: number } {
+  if (c.anchor) return anchoredAt(c, serverNow())
   const mate = c.crew[0]
   if (mate === me.id && seat.on?.kind === 'craft') return helm
   const e = mate ? ents.get(mate) : null
+  if (isFloaty(c.kind)) return e && afloat(e.to[4]) && performance.now() - (handed.get(c.id) ?? -1e9) > 1000 ? { ...craftAt(c.kind, e.pos.x, e.pos.z, e.ry), ry: e.ry } : { x: c.p[0], z: c.p[1], ry: c.p[2] }
   // Before its first position from aboard, whoever steers is still on their way to the seat
   if (!e || (e.anim !== Anim.paddle && Math.hypot(e.pos.x - c.p[0], e.pos.z - c.p[1]) > 2)) return { x: c.p[0], z: c.p[1], ry: c.p[2] }
   return { ...craftAt(c.kind, e.pos.x, e.pos.z, e.ry), ry: e.ry }
@@ -183,14 +191,23 @@ function seatAt(c: Craft, i: number, now: number) {
   const q = craftNow(c)
   const k = CRAFTS[c.kind]
   const b = bobbing(c.id, now)
+  if (isFloaty(c.kind)) {
+    const turn = k.seats[i][2] ?? 0
+    // Lying the other way round, what tips the feet down tips the head up
+    const way = Math.cos(turn)
+    return { ...craftSeat(c.kind, q.x, q.z, q.ry, i), y: WATER + k.h + b.y, ry: q.ry + turn, anim: Anim.lie as number, roll: b.roll * way, pitch: b.pitch * way }
+  }
   // Everybody in a kayak has a paddle, in the boat only the one at the oars
   return { ...craftSeat(c.kind, q.x, q.z, q.ry, i), y: WATER + k.h + b.y, ry: q.ry, anim: i && c.kind === 'boat' ? Anim.seat : Anim.paddle, roll: b.roll, pitch: b.pitch }
 }
 function getIn(c: Craft, i: number) {
   if (held()) letGo()
   if (get().fly) set({ fly: false })
-  Object.assign(helm, { x: c.p[0], z: c.p[1], ry: c.p[2], v: 0, at: 0, home: false })
+  startHelm(craftNow(c))
   const { id } = c
+  const float = isFloaty(c.kind)
+  // Both hands are free on a floaty once whatever they held is put away: it is in the water now
+  if (float) { rest.sits = false; if (isFloaty(get().hold)) set({ hold: null }) }
   take({
     kind: 'craft', walkOff: false, lock: true, exit: { x: me.pos.x, z: me.pos.z },
     at: (now) => {
@@ -198,10 +215,12 @@ function getIn(c: Craft, i: number) {
       const i = c ? c.crew.indexOf(me.id) : -1
       if (!c || i < 0) return null
       if (!i) steer(c, now)
-      return seatAt(c, i, now)
+      const at = seatAt(c, i, now)
+      return float ? { ...at, anim: relax() } : at
     },
   })
-  cam.yaw = c.p[2] + Math.PI
+  cam.yaw = seatAt(c, i, serverNow()).ry + Math.PI
+  if (float) return toast(i ? 'Lie back and relax. Your friend steers.' : 'Lie back and let the river carry you. To paddle, use the controls you walk with.')
   if (c.kind === 'boat') toast(i ? 'You are in. The one at the oars sets off.' : 'You are at the oars. Wait for friends or set off. The ride is one minute.')
   else toast(i ? 'You are in. Your friend steers.' : 'Steer with the same controls you walk with.')
 }
@@ -209,16 +228,93 @@ function getOut(c: Craft, over: boolean) {
   if (seat.on?.kind !== 'craft') return
   const i = Math.max(0, c.crew.indexOf(me.id))
   const q = craftNow(c)
-  seat.on.exit = c.kind === 'boat' ? { ...dockExit(i), y: JETTY.y } : ashore(q.x, q.z)
+  seat.on.exit = c.kind === 'boat' ? { ...dockExit(i), y: JETTY.y } : (isFloaty(c.kind) && besideIt(c, i, q)) || ashore(q.x, q.z)
   leaveSeat(true)
+  if (isFloaty(c.kind)) { emote.until = 0; pointing.on = false }
   if (over) toast('Your minute is over. Join the line again if you like.')
+}
+/** With a life jacket one slips into the water beside a floaty, on their own side of it. */
+function besideIt(c: Craft, i: number, q: { x: number; z: number; ry: number }) {
+  if (!get().stock.lifeJacket) return null
+  const side = Math.sign(CRAFTS[c.kind].seats[i][1]) || 1
+  for (const k of [side, -side]) {
+    const p = slotAt(q, [k * (CRAFTS[c.kind].wide / 2 + 0.6), 0, 0])
+    if (depthAt(p.x, p.z, hill(p.x, p.z)) >= FLOAT) return { ...p, y: SWIM_Y }
+  }
+  return null
 }
 export const craftOff = () => { send({ t: 'craft', do: 'leave' }); blip('tap') }
 export const setOff = () => send({ t: 'craft', do: 'start' })
 export const joinBoatLine = (on: boolean) => { send({ t: 'craft', do: 'line', on }); blip('tap') }
 export function board(c: Craft) { send({ t: 'craft', do: 'board', id: c.id }) }
 
+// ---- Floaties ----
+
+/** Who took over the steering of a craft, and when (local ms). */
+const handed = new Map<number, number>()
+const startHelm = (at: { x: number; z: number; ry: number }) => { Object.assign(helm, { x: at.x, z: at.z, ry: at.ry, v: 0, at: 0, home: false }) }
+/** How you are on your floaty: lying unless you sat up, and whether your hands paddle. */
+const rest = { sits: false, paddles: false, seen: 0, look: 0 }
+/** What somebody on a floaty may say they do. No animation code is free, so paddling by hand goes as `paddle` and a sip as `sip`, whether they lie or sit. */
+const afloat = (anim: number) => anim === Anim.sit || anim === Anim.sip || anim === Anim.paddle || LYING.has(anim)
+export const myFloaty = (s = get()) => { const c = myCraft(s); return c && isFloaty(c.kind) ? c : undefined }
+export const sitUp = (up: boolean) => { rest.sits = up; blip('tap') }
+export const satUp = () => rest.sits
+const sips = () => emote.code === Anim.sip && performance.now() < emote.until
+/** Each frame aboard. The Sit and Lie down emotes work as well. */
+function relax(): number {
+  const now = performance.now()
+  if (now < emote.until && (emote.code === Anim.sit || emote.code === Anim.lie)) { rest.sits = emote.code === Anim.sit; emote.until = 0 }
+  // The river moves everybody, so looking round is what tells that somebody is there
+  const look = cam.yaw + cam.pitch * 7
+  if (look !== rest.look && now - rest.seen > FLOATY.hereMs) { rest.seen = now; send({ t: 'craft', do: 'here' }) }
+  rest.look = look
+  return rest.sits ? Anim.sit : pointing.on ? Anim.point : Anim.lie
+}
+/** What your own animation is for everybody else. */
+export const wireAnim = () => (seat.on?.kind !== 'craft' || !myFloaty() ? me.anim : sips() ? Anim.sip : rest.paddles ? Anim.paddle : me.anim)
+export function dropAnchor(on: boolean) {
+  send({ t: 'craft', do: 'anchor', on, x: helm.x, z: helm.z, ry: helm.ry })
+  playAt('plop', helm.x, WATER, helm.z, { vol: 0.6, ref: 5, pace: on ? 0.75 : 1.2 })
+}
+/** Slots something is on its way into, and since when, so that two quick taps do not both pick the first one. */
+const sent = new Map<number, number>()
+/** Into the first free slot of the floaty you are on. */
+export function stow(item: ItemId) {
+  const c = myFloaty()
+  if (!c || !isCargo(item)) return
+  const now = performance.now()
+  const slot = (c.cargo ?? []).findIndex((x, i) => !x && now - (sent.get(i) ?? -1e9) > 1200)
+  if (slot < 0) return toast('All slots are full. Take something out first.')
+  sent.set(slot, now)
+  send({ t: 'craft', do: 'put', slot, item })
+  if (get().hold === item) set({ hold: null })
+  blip('tap')
+}
+export const unstow = (slot: number) => { send({ t: 'craft', do: 'take', slot }); blip('tap') }
+let sipped = -1e9
+/** Straight from the slot to the mouth. */
+export function sipFrom(slot: number) {
+  const item = myFloaty()?.cargo?.[slot]?.item
+  if (!item || !isFood(item) || performance.now() - sipped < 3800) return
+  sipped = performance.now()
+  const had = get().hold
+  unstow(slot)
+  set({ hold: item, modal: null })
+  useHeld()
+  setTimeout(() => { if (get().hold === item) set({ hold: had === item ? null : had }) }, emote.until - performance.now())
+}
+export function floatSpeaker(on: boolean) { send({ t: 'craft', do: 'speaker', on }); blip('tap') }
+/** Where something in a slot is now, going up and down with its floaty. */
+export function onFloaty(c: Craft, slot: CargoSlot): [number, number, number] {
+  const q = craftNow(c)
+  const p = slotAt(q, slot)
+  return [p.x, WATER + slot[1] + bobbing(c.id, serverNow()).y, p.z]
+}
+export const speakerSlot = (c: Craft): CargoSlot | null => (isFloaty(c.kind) ? FLOATY_SLOTS[c.kind].speaker : null)
+
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+let held_ = -1e9
 /** One step of the craft you steer: it turns to where you push, and glides on for a while when you stop. */
 function steer(c: Craft, now: number) {
   const k = CRAFTS[c.kind]
@@ -233,6 +329,13 @@ function steer(c: Craft, now: number) {
     z = (down.has('KeyS') || down.has('ArrowDown') ? 1 : 0) - (down.has('KeyW') || down.has('ArrowUp') ? 1 : 0) + input.stick.y
   }
   let mag = Math.min(1, Math.hypot(x, z))
+  const floats = isFloaty(c.kind)
+  rest.paddles = floats && mag > 0.08 && !c.anchor
+  if (c.anchor) {
+    if (mag > 0.35 && t - held_ > 8000) { held_ = t; toast('The anchor is down. Pull it up to move on.') }
+    Object.assign(helm, anchoredAt(c, now), { v: 0 })
+    return
+  }
   let to = Math.atan2(x * Math.cos(cam.yaw) + z * Math.sin(cam.yaw), -x * Math.sin(cam.yaw) + z * Math.cos(cam.yaw))
   let fast = 1
   if (c.until) {
@@ -253,11 +356,29 @@ function steer(c: Craft, now: number) {
   const want = mag > 0.08 ? k.speed * mag * fast * Math.max(0.12, Math.cos(angleTo(helm.ry, to))) : 0
   helm.v += (want - helm.v) * (1 - Math.exp(-(want > helm.v ? 1.1 : 0.55) * dt))
   const p = { x: helm.x + Math.sin(helm.ry) * helm.v * dt, z: helm.z + Math.cos(helm.ry) * helm.v * dt }
+  if (floats) {
+    // Hands do little against a river, but while they paddle it has less of a say
+    const by = driftAt(c.kind, c.id, helm.x, helm.z, now / 1000)
+    const share = rest.paddles ? 0.4 : 1
+    p.x += by.x * share * dt
+    p.z += by.z * share * dt
+    helm.ry += by.turn * share * dt
+    // Two of them nudge each other aside
+    for (const o of get().crafts) {
+      if (o.id === c.id) continue
+      const q = craftNow(o)
+      const [dx, dz] = [helm.x - q.x, helm.z - q.z]
+      const d = Math.hypot(dx, dz)
+      const over = k.r + CRAFTS[o.kind].r + 0.2 - d
+      // On the very same spot, each has a way of its own
+      if (over > 0) { const a = d > 0.05 ? Math.atan2(dx, dz) : c.id * 2.4; p.x += Math.sin(a) * Math.min(1.2, over * 1.6) * dt; p.z += Math.cos(a) * Math.min(1.2, over * 1.6) * dt }
+    }
+  }
   const [wx, wz] = [p.x, p.z]
   keepAfloat(p, c.kind)
   // Rubbing along the bank takes the speed out of it
   const rub = Math.hypot(p.x - wx, p.z - wz)
-  if (rub > 1e-4) helm.v = Math.max(0, helm.v - rub * 6)
+  if (rub > 1e-4 && helm.v > 0.05) helm.v = Math.max(0, helm.v - rub * 6)
   helm.x = p.x
   helm.z = p.z
 }
@@ -268,8 +389,18 @@ export function stickToCraft(ent: (id: string) => Ent | undefined) {
   const now = serverNow()
   for (const c of get().crafts) c.crew.forEach((id, i) => {
     const e = id ? ent(id) : null
-    if (!e || (!i && e !== me && e.anim !== Anim.paddle)) return
+    const float = isFloaty(c.kind)
+    const does = !e ? 0 : e === me ? wireAnim() : e.to[4]
+    if (!e || (!i && e !== me && (float ? !afloat(does) : e.anim !== Anim.paddle))) return
     const at = seatAt(c, i, now)
+    if (float) {
+      // Paddling or drinking they stay as they are, so how they were counts
+      if (e === me) e.pose.sits = rest.sits
+      else if (does === Anim.sit || LYING.has(does)) e.pose.sits = does === Anim.sit
+      e.pose.sipping = does === Anim.sip
+      e.pose.strokes = does === Anim.paddle
+      at.anim = e.pose.sits ? Anim.sit : does === Anim.point ? Anim.point : Anim.lie
+    }
     e.pos.set(at.x, at.y, at.z)
     e.ry = at.ry
     e.anim = at.anim
@@ -346,7 +477,7 @@ export function riverOffers(offer: Offer, x: number, z: number) {
   const line = () => {
     if (isRod(s.hold) && !s.floats[me.id] && castSpot(x, z, me.ry)) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'cast', 'Cast your line', useRod, WATER + 1.6)
   }
-  if (seat.on) { if (me.anim === Anim.sit) line(); return }
+  if (seat.on) { if (me.anim === Anim.sit && seat.on.kind !== 'craft') line(); return }
   const boats = s.crafts.filter((c) => c.kind === 'boat')
   const first = s.boatLine[0]
   const now = serverNow()
@@ -366,11 +497,20 @@ export function riverOffers(offer: Offer, x: number, z: number) {
     const p = craftNow(c)
     offer(p.x, p.z, BOATS.reach, `kayak${c.id}`, `Get in ${s.players[c.crew[0] ?? '']?.name ?? 'the'}'s kayak`, () => board(c), WATER + 1.8)
   }
+  for (const c of s.crafts) {
+    if (!isFloaty(c.kind)) continue
+    const room = c.crew.filter((q) => !q).length
+    if (!room) continue
+    const p = craftNow(c)
+    const own = c.owner === s.players[s.myId]?.tag
+    const whose = `${s.players[c.crew.find(Boolean) ?? '']?.name ?? 'this'}${c.crew.some(Boolean) ? "'s" : ''}`
+    offer(p.x, p.z, BOATS.reach + 0.6, `floaty${c.id}${room}`, own ? 'Get back on your floaty' : `Get on ${whose} floaty${CRAFTS[c.kind].seats.length > 1 ? `, ${room} free` : ''}`, () => board(c), WATER + 1.6)
+  }
   // On the jetty the boats come first. The use button casts and launches there all the same
   if (me.anim === Anim.swim || !s.hold || me.pos.y > JETTY.y - 0.2 && x > JETTY.x0 && x < JETTY.x1 && Math.abs(z - JETTY.z) < JETTY.half + 0.2) return
   line()
   if (s.hold === 'scoopNet') { const at = scoopSpot(x, me.pos.y, z, me.ry); if (at) offer(at.x, at.z, 1.8, 'scoop', 'Scoop with your net', useScoop, WATER + 1.4) }
-  if (isKayak(s.hold)) {
+  if (isKayak(s.hold) || isFloaty(s.hold)) {
     const at = launchSpot(s.hold, x, z)
     if (at) offer(x, z, 1.4, 'launch', `Put your ${ITEMS[s.hold].name.toLowerCase()} in`, () => useRiverItem(s.hold!), WATER + 1.6)
   }

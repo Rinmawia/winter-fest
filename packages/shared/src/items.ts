@@ -70,6 +70,10 @@ export const ITEMS = {
   lifeJacket: { name: 'Life jacket', use: 'Swim', hint: 'Having it is enough: walk into the river and swim.' },
   kayak: { name: 'Single kayak', use: 'Put in', hint: 'Your own kayak for one. Put it in at the river as often as you like.' },
   kayak2: { name: 'Couple kayak', use: 'Put in', hint: 'Two seats: you steer, and a friend gets in at the front.' },
+  // To lie on and let the river carry you, see floaty.ts (Rin, 2026-12-28)
+  floaty: { name: 'Single floaty', use: 'Put in', hint: 'Lie down and let the river carry you. A place for your speaker, and 2 slots for drinks and other things.' },
+  floaty2: { name: 'Double floaty', use: 'Put in', hint: 'Room for two, side by side. A place for a speaker, and 4 slots for drinks and other things.' },
+  floaty4: { name: 'Quad floaty', use: 'Put in', hint: 'A floating island for four. A place for a speaker, and 6 slots for drinks and other things.' },
   snorkel: { name: 'Snorkel', use: 'Dive', hint: 'A mask and a snorkel: stay under water for a minute instead of 30 seconds.' },
   divingGear: { name: 'Diving gear', use: 'Dive', hint: 'Mask, fins and a gas tank: up to three minutes under water, and you swim faster.' },
   gasTank: { name: 'Gas tank', use: 'Dive', hint: 'Three minutes of air for your diving gear. Once it is used up you need a new one.' },
@@ -303,6 +307,9 @@ export const STOCK = {
   lifeJacket: { price: 80, fuse: 0, burn: 0, odds: 0 },
   kayak: { price: 250, fuse: 0, burn: 0, odds: 0 },
   kayak2: { price: 400, fuse: 0, burn: 0, odds: 0 },
+  floaty: { price: 120, fuse: 0, burn: 0, odds: 0 },
+  floaty2: { price: 200, fuse: 0, burn: 0, odds: 0 },
+  floaty4: { price: 350, fuse: 0, burn: 0, odds: 0 },
   // For diving, see dive.ts. The gear comes with its first tank
   snorkel: { price: 120, fuse: 0, burn: 0, odds: 0 },
   divingGear: { price: 450, fuse: 0, burn: 0, odds: 0 },
@@ -369,8 +376,8 @@ export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken'
 export const FOUND = ['sticks', 'bamboo', 'leaves', 'vine'] as const satisfies readonly StockItem[]
 export const isFound = (x: unknown): x is (typeof FOUND)[number] => (FOUND as readonly unknown[]).includes(x)
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | (typeof FOUND)[number] => isFound(x) || (CAMP_ITEMS as readonly unknown[]).includes(x)
-/** For the riverside: rods, the bucket, the life jacket, what one dives with, and kayaks. Only gas tanks are used up. */
-export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'scoopNet', 'bucket', 'lifeJacket', 'snorkel', 'divingGear', 'gasTank', 'kayak', 'kayak2'] as const satisfies readonly StockItem[]
+/** For the riverside: rods, the bucket, the life jacket, what one dives with, kayaks and floaties. Only gas tanks are used up. */
+export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'scoopNet', 'bucket', 'lifeJacket', 'snorkel', 'divingGear', 'gasTank', 'kayak', 'kayak2', 'floaty', 'floaty2', 'floaty4'] as const satisfies readonly StockItem[]
 export const isRiverItem = (x: unknown): x is (typeof RIVER_ITEMS)[number] => (RIVER_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']

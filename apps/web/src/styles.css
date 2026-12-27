@@ -1912,3 +1912,10 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 }
 .fetch-bar span:last-child { margin-right: 10px; }
 @media (orientation: portrait) { .hud.touch .fetch-bar span:last-child { margin-right: 0; } }
+/* On a floaty */
+.floaty-bar { flex-wrap: wrap; justify-content: center; padding: 4px; } .floaty-bar .btn { white-space: nowrap; }
+@media (orientation: portrait) { .hud.touch .floaty-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; } .hud.touch .floaty-bar .btn { padding: 4px 8px; font-size: 13px; } }
+.floaty-list, .floaty-bag { margin-top: 8px; }
+.floaty-list li { min-height: 42px; } .floaty-list small { display: block; opacity: .7; font-weight: 400; } .floaty-list .btn { flex: none; min-height: 36px; padding: 4px 13px; font-size: 14px; } .floaty-list .dim { opacity: .55; }
+.empty-slot { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px dashed currentColor; opacity: .3; }
+.floaty-bag { display: flex; flex-wrap: wrap; gap: 8px; } .floaty-bag .btn { min-height: 40px; padding: 4px 13px 4px 8px; font-size: 14px; } .floaty-bag small { opacity: .7; }

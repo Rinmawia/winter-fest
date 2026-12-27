@@ -273,6 +273,9 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   gasTank: 'Lasts for three minutes in all, in one dive or several.',
   kayak: 'Yours to use again and again. A life jacket comes with it.',
   kayak2: 'Yours to use again and again. Life jackets come with it.',
+  floaty: 'Yours to use again and again. Anchor it, and it waits for you for 10 minutes.',
+  floaty2: 'Yours to use again and again. Anchor it, and it waits for you for 10 minutes.',
+  floaty4: 'Yours to use again and again. Anchor it, and it waits for you for 10 minutes.',
   bomb: 'A three second fuse, then a big bang, a shock ring and a cloud of glitter. Anyone close jumps.',
 }
 /** " The first one wilts in 3 days." */
