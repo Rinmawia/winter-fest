@@ -1,4 +1,4 @@
-import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, isTent, pileOf, sleepersOf, type isCampItem } from '@winter-fest/shared'
+import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, POTS, isTent, pileOf, sleepersOf, type isCampItem } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -51,7 +51,10 @@ export const gotGear = (gear: Gear) => {
   // Not for a fish that went into your bucket
   if (isMine(gear) && (!was || was.x !== gear.x || was.z !== gear.z || was.ry !== gear.ry)) blip('tap')
 }
-export const gearGone = (ids: number[]) => set({ gear: get().gear.filter((g) => !ids.includes(g.id)) })
+export const gearGone = (ids: number[]) => {
+  const { modal, gear } = get()
+  set({ gear: gear.filter((g) => !ids.includes(g.id)), ...(modal?.k === 'pot' && ids.includes(modal.id) && { modal: null }) })
+}
 export const gotTwig = (i: number, up: boolean) => set({ bare: up ? get().bare.filter((k) => k !== i) : [...get().bare, i] })
 
 type CampItem = typeof isCampItem extends (x: unknown) => x is infer I ? I : never
@@ -75,8 +78,13 @@ export function useCampItem(item: CampItem) {
   if (isTentThing(item)) return decorate(item)
   if (item === 'fireStarter') return light()
   const c = fireBy()
+  if (isCup(item)) {
+    // Tea that is ready goes first, unless you stand closer to a pot of Zupui
+    const pot = potNear()
+    if (pot && (!c || !teaReady(c, serverNow()) || far(pot) < far(fireOf(c)))) return mayDrink(pot) ? pourPot(pot, item) : askPot(pot)
+  }
   if (item === 'kettle' || item === 'teaLeaves' || item === 'mug' || item === 'paperCup') {
-    if (!c) return toast(item === 'kettle' || item === 'teaLeaves' ? 'Stand beside a burning bonfire to make tea.' : 'Stand beside a bonfire with a kettle of tea to fill it.')
+    if (!c) return toast(item === 'kettle' || item === 'teaLeaves' ? 'Stand beside a burning bonfire to make tea.' : 'Stand beside a kettle of tea or a pot of Zupui to fill it.')
     return item === 'kettle' || item === 'teaLeaves' ? brew(c) : pour(c, item)
   }
   if (!c || !burning(c, serverNow())) return toast(item === 'rawChicken' ? 'Stand beside a burning bonfire to roast it.' : 'Stand beside a burning bonfire to add wood, or stack it at your tent.')
@@ -124,7 +132,44 @@ export function pour(c: Camp, into?: 'mug' | 'paperCup') {
   blip('pop')
 }
 
-// ---- Putting your tent, a chair, a lantern or a bucket somewhere else ----
+// ---- Zupui: pots of rice beer, see shared/zupui.ts ----
+
+/** Whether you may drink from this pot: it is yours, or its owner said yes. */
+export const mayDrink = (g: Pot) => isMine(g) || g.guests.some((x) => x.tag === myTag())
+const potNear = () => get().gear.filter(isPotGear).filter((g) => far(g) < (sitting() ? SAT_REACH : CAMP.reach)).sort((a, b) => far(a) - far(b))[0]
+export function openPot(id: number) { set({ modal: { k: 'pot', id }, phone: null, bag: false }) }
+/** Zupui into what you say, or into your mug if you have one, or else a disposable cup. */
+export function pourPot(g: Pot, into?: Cup) {
+  const { stock } = get()
+  const cup = into ?? (stock.mug ? 'mug' : 'paperCup')
+  if (!g.cups) return toast('The pot is empty. Anybody can fill it up again.')
+  if (!stock[cup]) return toast('You need a mug or a disposable cup. Order one in Taxi & food.')
+  send({ t: 'potPour', id: g.id, into: cup })
+  blip('pop')
+}
+/** The pot you asked to drink from, and when. */
+let thirsty = { id: 0, at: -1e9 }
+export function askPot(g: Pot) {
+  if (thirsty.id === g.id && performance.now() - thirsty.at < 15_000) return toast(`Waiting for ${g.name} to answer.`)
+  thirsty = { id: g.id, at: performance.now() }
+  send({ t: 'potAsk', id: g.id })
+}
+/** The owner's answer. */
+export function gotDrink(id: number, ok: boolean) {
+  const g = get().gear.find((x) => x.id === id)
+  if (!g) return
+  thirsty = { id: 0, at: -1e9 }
+  if (!ok) {
+    const { modal } = get()
+    if (modal?.k === 'pot' && modal.id === id) set({ modal: null })
+    return toast(`${g.name} would rather keep the Zupui for now.`)
+  }
+  blip('good')
+  toast(`${g.name} says cheers! You can drink from this pot whenever you like.`)
+  if (far(g) < CAMP.reach + 1 && !get().modal) openPot(id)
+}
+
+// ---- Putting your tent, a chair, a lantern, a bucket or a pot somewhere else ----
 
 export const movingIt = () => {
   const { moving, camps, gear } = get()
@@ -168,7 +213,7 @@ export function placeMove() {
   set({ moving: null })
   blip('good')
 }
-/** Puts a chair, a lantern or a bucket on the ground before you, a chair facing the way you look. */
+/** Puts a chair, a lantern, a bucket or a pot on the ground before you, a chair facing the way you look. */
 export function setDown(kind: GearKind) {
   const { camps, gear } = get()
   for (const far of [1, 1.4, 0.7, 1.9])
@@ -191,6 +236,8 @@ export function nearSeat(): Near[] {
   if (tent) out.push({ key: `tent${tent.id}`, item: TENTS[tent.size].item, label: 'Tent', run: () => set({ modal: { k: 'tent', id: tent.id } }) })
   const fire = pick(camps.filter((c) => c.ends || isMine(c) || get().stock.fireStarter), fireOf)
   if (fire) out.push({ key: `fire${fire.id}`, item: 'fireStarter', label: isMine(fire) ? 'Bonfire' : `${fire.name}'s bonfire`, run: () => set({ modal: { k: 'bonfire', id: fire.id } }) })
+  // Both sizes may stand side by side, so all of these
+  for (const g of gear.filter(isPotGear).filter((g) => far(g) < SAT_REACH).sort((a, b) => far(a) - far(b)).slice(0, 3)) out.push({ key: `pot${g.id}`, item: g.kind, label: isMine(g) ? `Zupui ${POTS[g.kind].litres} L` : `${g.name}'s Zupui`, run: () => openPot(g.id) })
   const lantern = own('lantern')
   if (lantern) out.push({ key: `lantern${lantern.id}`, item: 'lantern', label: 'Lantern', run: () => startMove('lantern', lantern.id) })
   const bucket = own('bucket')

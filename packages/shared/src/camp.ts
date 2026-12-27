@@ -7,6 +7,7 @@ import { type Caught, FISHING, type FishId } from './fishing.ts'
 import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
 import { hill } from './park.ts'
+import { POT, type PotItem, isPot } from './zupui.ts'
 import { BOULDERS, BRIDGE, JETTY, JETTY_SIGN, RIVER, RIVER_SIGN, RIVER_TREES, WATER, inValley, toRiverPath } from './river.ts'
 import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toGlade, toTrail } from './tlang.ts'
 
@@ -95,11 +96,13 @@ export interface Camp {
   /** When its owner last checked on it. */
   seen: number
 }
-export const GEAR_KINDS = ['campChair', 'lantern', 'bucket'] as const
+export const GEAR_KINDS = ['campChair', 'lantern', 'bucket', 'zupui5', 'zupui10'] as const
 export type GearKind = (typeof GEAR_KINDS)[number]
 export const isGear = (x: unknown): x is GearKind => (GEAR_KINDS as readonly unknown[]).includes(x)
-/** A camping chair, a lantern or a fish bucket that stands on the hill or by the river. Anybody may sit on the chairs, and look into the buckets (Rin, 2026-12-27). */
-export interface Gear { id: number; kind: GearKind; /** Whose it is, as in PlayerInfo.tag, and their name. */ by: string; name: string; x: number; z: number; /** The way a chair faces. */ ry: number; /** What swims in a bucket, the first caught first. */ fish?: InBucket[] }
+/** A camping chair, a lantern, a fish bucket or a pot of Zupui that stands on the hill or by the river. Anybody may sit on the chairs, and look into the buckets (Rin, 2026-12-27). */
+export interface Gear { id: number; kind: GearKind; /** Whose it is, as in PlayerInfo.tag, and their name. */ by: string; name: string; x: number; z: number; /** The way a chair faces. */ ry: number; /** What swims in a bucket, the first caught first. */ fish?: InBucket[]; /** Cups left in a pot, and who may drink from it besides its owner, as in PlayerInfo.tag. */ cups?: number; guests?: { tag: string; name: string }[] }
+export type Pot = Gear & { kind: PotItem; cups: number; guests: { tag: string; name: string }[] }
+export const isPotGear = (g: Gear): g is Pot => isPot(g.kind)
 export type InBucket = Pick<Caught, 'id' | 'fish' | 'kg'>
 type Spot = { size: Sleepers; x: number; z: number; ry: number }
 /** A place in a tent's own frame: `across`, to the left of whoever looks out of the door, and `ahead` of it. */
@@ -111,7 +114,7 @@ export const bedOf = (c: Spot, bed: number) => inTent(c, TENTS[c.size].beds[bed]
 export const burning = (c: Pick<Camp, 'ends'>, now: number) => c.ends > now
 /** Sticks one can carry, and chairs, or lanterns, one can have standing, by what they own. */
 export const carryOf = (owned: readonly string[]) => (owned.includes(HIKE_BAG) ? CAMP.carryHiking : CAMP.carry)
-export const gearOf = (owned: readonly string[], kind: GearKind) => (kind === 'bucket' ? FISHING.buckets : owned.includes(HIKE_BAG) ? CAMP.gearHiking : CAMP.gearEach)
+export const gearOf = (owned: readonly string[], kind: GearKind) => (kind === 'bucket' ? FISHING.buckets : isPot(kind) ? POT.each : owned.includes(HIKE_BAG) ? CAMP.gearHiking : CAMP.gearEach)
 const heated = (x: { had: number; at: number }, ends: number, now: number) => x.had + Math.max(0, Math.min(now, ends) - x.at)
 /** How long the kettle has been heating, and whether there is tea in it to pour. */
 export const boiled = (c: Pick<Camp, 'ends' | 'kettle'>, now: number) => (c.kettle ? heated(c.kettle, c.ends, now) : 0)

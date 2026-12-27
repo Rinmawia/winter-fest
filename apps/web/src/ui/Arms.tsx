@@ -1,4 +1,4 @@
-import { type FlowerItem, FISHING, isFlower, cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
+import { POTS, type FlowerItem, FISHING, isFlower, cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
 import { useFresh } from '../lib/flowers.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { ammoLeft, armWith, inMatch, magFull, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
@@ -259,6 +259,8 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   mug: 'Yours to use again and again.',
   teaLeaves: 'Boils in a minute and a half.',
   paperCup: 'Good for one cup.',
+  zupui5: `The pot is yours to keep, and filling it up again costs ${POTS.zupui5.refill} coins.`,
+  zupui10: `The pot is yours to keep, and filling it up again costs ${POTS.zupui10.refill} coins.`,
   rawChicken: 'Done after two minutes over the flames.',
   rod: 'About 6 of 10 bites are landed.',
   rod2: 'About 3 of 4 bites are landed.',

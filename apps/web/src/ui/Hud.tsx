@@ -1,4 +1,4 @@
-import { REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { isPot, REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, endKiss, inKiss, leanOn, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -504,14 +504,14 @@ function DanceMoves() {
   )
 }
 
-/** While you put your tent, a chair, a lantern or a bucket somewhere else: turn it, set it down, or leave it where it was. */
+/** While you put your tent, a chair, a lantern, a bucket or a pot somewhere else: turn it, set it down, or leave it where it was. */
 function MovePill({ touch }: { touch: boolean }) {
   const m = useStore((s) => s.moving)
   const sat = usePoll(sitting)
   if (!m) return null
   return (
     <div className="move-pill panel" role="toolbar" aria-label="Move it">
-      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : m.kind} should go.</span></p>
+      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : isPot(m.kind) ? 'Zupui' : m.kind} should go.</span></p>
       <div>
         <button className="btn primary" onClick={placeMove}>Put it here{!touch && <kbd>E</kbd>}</button>
         <button className="btn" onClick={turnMove}>Turn{!touch && <kbd>R</kbd>}</button>
@@ -534,9 +534,10 @@ export function Asks() {
     return () => clearInterval(t)
   }, [asks.length, offers.length, gifts, invites])
   const answer = (from: string, ok: boolean) => {
-    const kind = get().asks.find((a) => a.from === from)?.kind
+    const { kind, pot } = get().asks.find((a) => a.from === from) ?? {}
     if (kind === 'booth') { if (ok) send({ t: 'podJoin', from }) }
     else if (kind === 'tent') send({ t: 'tentLet', from, ok })
+    else if (kind === 'pot') { if (pot !== undefined) send({ t: 'potLet', id: pot, from, ok }) }
     else send(kind === 'kiss' || kind === 'hug' ? { t: 'kissAnswer', from, ok } : { t: 'answer', from, ok })
     set({ asks: get().asks.filter((a) => a.from !== from) })
   }
@@ -563,7 +564,7 @@ export function Asks() {
       ))}
       {asks.map((a) => (
         <div key={a.from} className="panel" role="alertdialog" aria-label="Request">
-          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'tent' ? 'come into your tent' : a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'hug' ? 'hug you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
+          <p><b>{players[a.from]?.name}</b> wants to {a.kind === 'tent' ? 'come into your tent' : a.kind === 'pot' ? 'drink from your Zupui' : a.kind === 'booth' ? 'take a photobooth photo with you' : a.kind === 'kiss' ? 'kiss you' : a.kind === 'hug' ? 'hug you' : a.kind === 'carry' ? 'carry you' : a.kind === 'dance' ? 'dance with you' : 'hold your hand'}.</p>
           <div><button className="btn" onClick={() => answer(a.from, false)}>No thanks</button><button className="btn primary" onClick={() => answer(a.from, true)}>Accept</button></div>
         </div>
       ))}

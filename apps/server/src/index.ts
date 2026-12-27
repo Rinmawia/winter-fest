@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  API, type FishId, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  API, type FishId, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, inMug, isPot, isRiceBeer, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   PROJECTOR, SPEAKER, MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
@@ -117,7 +117,7 @@ const LIMITS = {
   app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], drone: [12, 0.15], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], drone: [12, 0.15], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], potAsk: [3, 5], potLet: [6, 1], potOut: [6, 1], potPour: [6, 0.5], potFill: [3, 2], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -1357,6 +1357,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.camps.answer(me, m.from, m.ok === true)
       case 'tentOut':
         return this.camps.out(me, m.tag)
+      case 'potAsk':
+        return this.camps.potAsk(me, m.id)
+      case 'potLet':
+        return this.camps.potLet(me, m)
+      case 'potOut':
+        return this.camps.potOut(me, m)
+      case 'potPour':
+        return this.camps.potPour(me, m)
+      case 'potFill':
+        return this.camps.potFill(me, m.id)
       case 'gear':
         return this.camps.put(me, m)
       case 'gearUp':
@@ -1473,8 +1483,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (!isFood(m.item) || this.stockOf(me.uid, m.item) < 1) return
         this.addStock(me.uid, m.item, -1)
         // Drunk up, the mug can be filled again
-        if (m.item === 'mugTea') this.addStock(me.uid, 'mug', 1)
-        if (m.item !== 'riceBeer') return
+        if (inMug(m.item)) this.addStock(me.uid, 'mug', 1)
+        if (!isRiceBeer(m.item)) return
         const now = Date.now()
         const n = me.beers && now - me.beers.at < BEER.rowMs ? me.beers.n + 1 : 1
         me.beers = { n, at: now }
@@ -1594,8 +1604,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       // A flower does not get fresher by being given away
       const wilts = isFlower(offer.item) ? this.freshest(from.uid, offer.item) : undefined
+      // Nor does a pot of Zupui fill up again
+      const cups = isPot(offer.item) ? this.camps.unpackPot(from.uid, offer.item) : undefined
       this.addStock(from.uid, offer.item, -1)
       this.addStock(me.uid, offer.item, 1, wilts)
+      if (isPot(offer.item) && cups !== undefined) this.camps.packPot(me.uid, offer.item, cups)
     }
     if (ok) return this.sendTo(from.id, { t: 'gave', to: me.id, item: offer.item })
     this.sendTo(from.id, { t: 'notice', text: has ? `${me.name} already has a ${ITEMS[offer.item].name.toLowerCase()}.` : `${me.name} said no thanks.` })

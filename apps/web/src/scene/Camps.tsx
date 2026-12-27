@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, POTS, type Pot, type PotItem, isPotGear, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { askIn, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
+import { askIn, mayDrink, openPot, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { openBucket } from '../lib/river.ts'
@@ -25,6 +25,16 @@ import { bakedMat, glowDot } from './prims.tsx'
 type V3 = [number, number, number]
 const { smoothstep } = THREE.MathUtils
 
+/** The pots of Zupui around, also for whoever sits in a chair. */
+function potOffers(offer: Offer, x: number, z: number) {
+  // On a phone they are in the bar with all that is near your seat, see NearBar
+  if (seat.on && (!sitting() || matchMedia('(pointer: coarse)').matches)) return
+  for (const g of get().gear) {
+    if (!isPotGear(g) || Math.hypot(g.x - x, g.z - z) > 5) continue
+    const open = isMine(g) ? 'Your Zupui' : mayDrink(g) ? `Drink from ${g.name}'s Zupui` : `${g.name}'s Zupui`
+    offer(g.x, g.z, seat.on ? SAT_REACH : 1.4, `pot${g.id}${open}`, open, () => openPot(g.id), hill(g.x, g.z) + 1.25)
+  }
+}
 export function campOffers(offer: Offer, x: number, z: number) {
   const s = get()
   if (s.moving) {
@@ -40,6 +50,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
     else if (c.ends) offer(x, z, 1, `fire${c.id}`, `${c.name}'s bonfire${burning(c, serverNow()) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(fireOf(c).x, fireOf(c).z) + 2)
     return
   }
+  potOffers(offer, x, z)
   if (seat.on) {
     // One cannot step closer from a chair, so the tent and the fires are on offer from further away, for the E key.
     // On a phone these labels would lie under the bar with all of it, see NearBar
@@ -70,7 +81,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
     else if (mine || s.stock.fireStarter) offer(f.x, f.z, 1.6, `fire${c.id}`, mine ? 'Light a bonfire here' : `Light a bonfire for ${c.name}`, () => light(c), hill(f.x, f.z) + 1.4)
   }
   for (const g of s.gear) {
-    if (Math.hypot(g.x - x, g.z - z) > 4) continue
+    if (isPotGear(g) || Math.hypot(g.x - x, g.z - z) > 4) continue
     const mine = isMine(g)
     const y = hill(g.x, g.z)
     if (g.kind === 'lantern') { if (mine) offer(g.x, g.z, 1.2, `gear${g.id}`, 'Move or pick up your lantern', () => startMove(g.kind, g.id), y + 0.95) }
@@ -544,16 +555,40 @@ function BucketName({ g }: { g: Gear }) {
   const n = g.fish?.length ?? 0
   return <group ref={root} position={[g.x, hill(g.x, g.z), g.z]}><Label text={`${isMine(g) ? 'Your' : `${g.name}'s`} bucket: ${n} fish`} y={0.8} /></group>
 }
+/** A round pot of dark clay full of rice beer, with a cord round its neck and a bamboo pipe to drink through. The big one is half as high again as a chair's seat. */
+const potShape = (item: PotItem) => once(item, (kit) => {
+  const k = item === 'zupui5' ? 0.8 : 1
+  const [clay, dark, band] = ['#8f4d2e', '#5f2f1d', '#dca468']
+  // Its outline from the foot up: how far out, and how high
+  const line: [number, number][] = [[0, 0], [0.15, 0], [0.2, 0.05], [0.29, 0.19], [0.31, 0.3], [0.27, 0.42], [0.17, 0.52], [0.16, 0.58], [0.21, 0.63], [0.18, 0.64], [0.14, 0.58]]
+  const turned = (pts: [number, number][], c: string) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * k, y * k)), 16); kit.add(g, new THREE.Matrix4(), c); g.dispose() }
+  turned(line, clay)
+  for (const [r, y] of [[0.3, 0.24], [0.314, 0.3], [0.302, 0.35]]) turned([[r, y - 0.012], [r + 0.008, y], [r - 0.004, y + 0.012]], band)
+  turned([[0.172, 0.525], [0.182, 0.545], [0.166, 0.565]], '#c9b07a')
+  kit.put('cyl', [0.31 * k, 0.02, 0.31 * k], [0, 0.585 * k, 0], '#efe6c8')
+  // Husks that float on top
+  for (let i = 0; i < 7; i++) { const a = i * 2.4; const r = (0.03 + (i % 3) * 0.04) * k; kit.put('box', [0.03, 0.008, 0.014], [Math.cos(a) * r, 0.6 * k, Math.sin(a) * r], '#c9a45a', 0, { ry: a }) }
+  // The pipe, bent over the rim, and two little ears
+  kit.bar([-0.05 * k, 0.4 * k, 0], [0.12 * k, 0.86 * k, 0], 0.028, '#d9b45a', 0, true)
+  kit.bar([0.12 * k, 0.86 * k, 0], [0.3 * k, 0.8 * k, 0], 0.024, '#d9b45a', 0, true)
+  for (const q of [-1, 1]) kit.put('ball', [0.08 * k, 0.05 * k, 0.05 * k], [0, 0.43 * k, q * 0.27 * k], dark)
+})
+/** What stands over a pot: whose it is, and how much is left. */
+function PotName({ g }: { g: Pot }) {
+  const root = useRef<THREE.Group>(null!)
+  useLook((eye) => show(root.current, Math.hypot(eye.x - g.x, eye.z - g.z) < 7))
+  return <group ref={root} position={[g.x, hill(g.x, g.z), g.z]}><Label text={`${isMine(g) ? 'Your' : `${g.name}'s`} Zupui: ${g.cups ? `${g.cups}/${POTS[g.kind].cups}` : 'empty'}`} y={g.kind === 'zupui5' ? 0.76 : 0.98} /></group>
+}
 const GEAR_MAX = 60
 const many = (g: THREE.BufferGeometry, m: THREE.Material, order = 0, most = GEAR_MAX) => { const x = new THREE.InstancedMesh(g, m, most); x.frustumCulled = false; x.count = 0; x.renderOrder = order; return x }
 const tint = new THREE.Color()
-/** The chairs, lanterns, buckets and the fish in them near you, one draw each, and the light on the ground round every lantern, also the ones that are carried. */
+/** The chairs, lanterns, pots, buckets and the fish in them near you, one draw each, and the light on the ground round every lantern, also the ones that are carried. */
 function Stood() {
   const gear = useStore((s) => s.gear)
   const all = useMemo(() => {
     const chairs = many(chairShape(), bakedMat)
     chairs.castShadow = true
-    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), bucket: many(bucketShape(), bakedMat), fish: many(fishShape('plain'), fishMat, 0, GEAR_MAX * FISHING.bucket), pools: many(poolShape, lampPool, 1) }
+    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), bucket: many(bucketShape(), bakedMat), zupui5: many(potShape('zupui5'), bakedMat), zupui10: many(potShape('zupui10'), bakedMat), fish: many(fishShape('plain'), fishMat, 0, GEAR_MAX * FISHING.bucket), pools: many(poolShape, lampPool, 1) }
   }, [])
   useEffect(() => () => Object.values(all).forEach((m) => m.dispose()), [all])
   const seen = useRef('')
@@ -616,7 +651,7 @@ function Stood() {
     all.pools.count = n
     if (n) all.pools.instanceMatrix.needsUpdate = true
   })
-  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}{gear.map((g) => g.kind === 'bucket' && <BucketName key={g.id} g={g} />)}</>
+  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}{gear.map((g) => g.kind === 'bucket' ? <BucketName key={g.id} g={g} /> : isPotGear(g) && <PotName key={g.id} g={g} />)}</>
 }
 
 /** The twigs and branches near you, all in one draw. */
@@ -651,7 +686,7 @@ function Twigs() {
 }
 
 const ghostMats = ['#e5533b', '#5ff0b0'].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false, fog: false }))
-const GEAR_SHAPES: Record<GearKind, () => THREE.BufferGeometry> = { campChair: chairShape, lantern: lanternShape, bucket: bucketShape }
+const GEAR_SHAPES: Record<GearKind, () => THREE.BufferGeometry> = { campChair: chairShape, lantern: lanternShape, bucket: bucketShape, zupui5: () => potShape('zupui5'), zupui10: () => potShape('zupui10') }
 /** What you are putting somewhere else, where it would stand now: green where there is room, red where not. */
 function Ghost() {
   const root = useRef<THREE.Group>(null!)

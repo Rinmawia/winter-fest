@@ -1,4 +1,4 @@
-import { KITE, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
+import { KITE, isPot, isRiceBeer, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
 import type { Close } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { flyKite, kiteHint } from './kite.ts'
@@ -173,7 +173,7 @@ export function equip(item: ItemId | null) {
   if (next && (isRod(next) || isKayak(next))) toast(`${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} ${isRod(next) ? 'to cast, at the water of the Riverside.' : 'to put it in, at the deep water of the Riverside.'}`)
   if (next && isCampItem(next)) {
     const press = matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'
-    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang, at the camp site on the way up, or down at the Riverside.` : next === 'fireStarter' ? `${press} to light the bonfire in front of a tent, yours or anybody\'s.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : next === 'kettle' || next === 'teaLeaves' ? `${press} beside a burning bonfire to make tea.` : next === 'mug' || next === 'paperCup' ? `${press} beside a bonfire with a kettle of tea to fill it.` : isTentThing(next) ? `${press} beside your own tent to put it up.` : next === 'campChair' ? `${press} to set it down on the hill, then sit on it.` : next === 'lantern' ? `It lights your way. ${press} to stand it on the ground up on the hill.` : `${press} beside a burning bonfire to add wood.`)
+    toast(sleepersOf(next) ? `${press} to set up your tent, anywhere on the peak of Sakawrhmuituai Tlang, at the camp site on the way up, or down at the Riverside.` : next === 'fireStarter' ? `${press} to light the bonfire in front of a tent, yours or anybody\'s.` : next === 'rawChicken' ? `${press} beside a burning bonfire to roast it.` : next === 'kettle' || next === 'teaLeaves' ? `${press} beside a burning bonfire to make tea.` : next === 'mug' || next === 'paperCup' ? `${press} beside a kettle of tea or a pot of Zupui to fill it.` : isPot(next) ? `${press} to set it down beside your tent, on the hill or by the river.` : isTentThing(next) ? `${press} beside your own tent to put it up.` : next === 'campChair' ? `${press} to set it down on the hill, then sit on it.` : next === 'lantern' ? `It lights your way. ${press} to stand it on the ground up on the hill.` : `${press} beside a burning bonfire to add wood.`)
   }
   blip('tap')
 }
@@ -456,7 +456,7 @@ export function useHeld() {
     if (performance.now() < lastBite + 2400) return
     lastBite = performance.now()
     playEmote(Anim.sip, item === 'zozial' ? 3600 : 2400)
-    if (item === 'riceBeer') tipsy()
+    if (isRiceBeer(item)) tipsy()
     return send({ t: 'eat', item })
   }
   if (RIDES[item]) {

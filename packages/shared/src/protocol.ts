@@ -26,6 +26,7 @@ import type { Fetch } from './clover.ts'
 import type { Speaker, SpeakerDo, SpeakerMsg, SpeakerRoom } from './speaker.ts'
 import type { Caught, FishId } from './fishing.ts'
 import type { Craft, CraftDo, CraftMsg } from './crafts.ts'
+import type { Cup } from './zupui.ts'
 import type { Camp, Gear, GearKind, Sleepers, TentThing } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -151,7 +152,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 35
+export const PROTOCOL = 36
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -213,6 +214,13 @@ export type ClientMsg =
   | { t: 'gear'; kind: GearKind; x: number; z: number; ry: number }
   | { t: 'gearUp'; id: number }
   | { t: 'gearMove'; id: number; x: number; z: number; ry: number }
+  /** A pot of Zupui: ask to drink from it, the owner's answer to that, and the owner taking a yes back. See zupui.ts. */
+  | { t: 'potAsk'; id: number }
+  | { t: 'potLet'; id: number; from: string; ok: boolean }
+  | { t: 'potOut'; id: number; tag: string }
+  /** Fill a mug or a cup from it, and fill the pot up again for coins. */
+  | { t: 'potPour'; id: number; into: Cup }
+  | { t: 'potFill'; id: number }
   /** Feed so many sticks to a fire. */
   | { t: 'feed'; id: number; n: number }
   /** Pick up the twigs at this place in STICKS. */
@@ -478,6 +486,9 @@ export type ServerMsg =
   | { t: 'tentAsk'; from: string }
   | { t: 'tentIn'; id: number; ok: boolean }
   /** A chair or a lantern stands on the hill, or is gone. */
+  /** Somebody asks to drink from your pot, and the owner's answer to you. */
+  | { t: 'potAsk'; from: string; id: number }
+  | { t: 'potIn'; id: number; ok: boolean }
   | { t: 'gear'; gear: Gear }
   | { t: 'gearGone'; ids: number[] }
   /** Twigs were picked up, or lie there again. */

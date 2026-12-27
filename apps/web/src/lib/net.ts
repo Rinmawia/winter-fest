@@ -7,7 +7,7 @@ import { gotFetch } from './clover.ts'
 import { gotDrone } from './flyers.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { craftGone, gotCraft, gotLanded, gotLine, gotLost, riverWelcome } from './river.ts'
-import { campGone, gearGone, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
+import { campGone, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
 import { launch, planted } from './fireworks.ts'
@@ -303,8 +303,8 @@ function handle(m: ServerMsg) {
       if (m.item === 'sticks' && m.n > s.stock.sticks) { blip('tap'); toast(`Firewood: ${m.n} of ${carryOf(s.owned)}`, true) }
       set({ stock: { ...s.stock, [m.item]: m.n }, ...(m.wilts && { wilts: { ...s.wilts, [m.item]: m.wilts } }) })
       haveStock(m.item, m.n)
-      // Freshly poured tea goes right into the hand
-      if ((m.item === 'mugTea' || m.item === 'cupTea') && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
+      // Freshly poured tea or Zupui goes right into the hand
+      if (['mugTea', 'cupTea', 'mugZupui', 'cupZupui'].includes(m.item) && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
       return
     case 'kiteOff':
       return kiteOff(m.id, m.no, m.left)
@@ -445,6 +445,11 @@ function handle(m: ServerMsg) {
       if (s.blocked.includes(m.from)) return send({ t: 'tentLet', from: m.from, ok: false })
       blip('ping')
       set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: 'tent' as const, until: Date.now() + 40000 }].slice(-3) })
+      return
+    case 'potAsk':
+      if (s.blocked.includes(m.from)) return send({ t: 'potLet', id: m.id, from: m.from, ok: false })
+      blip('ping')
+      set({ asks: [...s.asks.filter((a) => a.from !== m.from), { from: m.from, kind: 'pot' as const, pot: m.id, until: Date.now() + 40000 }].slice(-3) })
       return
     case 'podInvite':
       if (s.blocked.includes(m.from)) return
@@ -619,6 +624,7 @@ function handle(m: ServerMsg) {
     case 'boatLine': return set({ boatLine: m.ids })
     case 'camp': return gotCamp(m.camp)
     case 'tentIn': return gotIn(m.id, m.ok)
+    case 'potIn': return gotDrink(m.id, m.ok)
     case 'gear': return gotGear(m.gear)
     case 'gearGone': return gearGone(m.ids)
     case 'campGone': return campGone(m.id)

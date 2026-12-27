@@ -26,7 +26,7 @@ import { ApiStand } from './Api.tsx'
 import { RuaiCounter } from './Ruai.tsx'
 import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
-import { BonfireMenu, TentMenu } from './Camp.tsx'
+import { PotMenu, BonfireMenu, TentMenu } from './Camp.tsx'
 import { Bucket } from './River.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { PileGame } from './Pile.tsx'
@@ -70,6 +70,7 @@ export function Modals() {
     case 'jobs': return <Sheet title="Hnaruak"><Hnaruak /></Sheet>
     case 'tent': return <Sheet title="Your camp"><TentMenu id={modal.id} /></Sheet>
     case 'bucket': return <Sheet title="Fish bucket"><Bucket id={modal.id} /></Sheet>
+    case 'pot': return <Sheet title="Zupui"><PotMenu id={modal.id} /></Sheet>
     case 'bonfire': return <Sheet title="Bonfire"><BonfireMenu id={modal.id} /></Sheet>
     case 'floor': return <Sheet title="Dance floor"><FloorGifts /></Sheet>
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>

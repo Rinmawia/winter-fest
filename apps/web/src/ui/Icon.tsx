@@ -112,6 +112,8 @@ export const foodIcon = ({ kind, c, d }: { kind: FoodKind; c: string; d: string 
     case 'leaf': return <><path d="M3 14l9-7 9 7-9 6z" fill={d} /><path d="M7 11.5h10" stroke="#c9a46a" strokeWidth="1.6" /><path d="M12 7v13" stroke="#3a6b2a" strokeWidth="1" /></>
   }
 }
+/** A clay pot of rice beer with a bamboo straw. */
+const ZupuiIcon = () => <><path d="M13 5.500L17.500 1" stroke="#d9b45a" strokeWidth="1.500" strokeLinecap="round" /><path d="M8 6c0 2-4.500 3.300-4.500 8.700 0 4 3 6.800 8.500 6.800s8.500-2.800 8.500-6.800C20.500 9.300 16 8 16 6z" fill="#8f4d2e" /><path d="M4 12.300q8 3.400 16 0M3.500 14.800q8.500 3.600 17 0" stroke="#dca468" strokeWidth="1" fill="none" /><ellipse cx="12" cy="5.900" rx="4.600" ry="1.600" fill="#efe6c8" stroke="#6b3520" strokeWidth="1.200" /></>
 /** Your own kite, as nobody else has it. */
 function KiteIcon() {
   const tag = useStore((s) => s.players[s.myId]?.tag ?? '')
@@ -142,6 +144,8 @@ const I: Record<ItemId, React.ReactNode> = {
   teaLeaves: <><path d="M6 5h12v15.500H6z" fill="#3f7a3a" /><path d="M6 5l2-2h8l2 2z" fill="#2c5a2a" /><rect x="6" y="9" width="12" height="7.500" fill="#f4e3b4" /><path d="M8.500 14.500c0-3.500 3-4.500 7-4-.3 3.500-3 5.500-7 4z" fill="#3f8a2e" /></>,
   mug: foodIcon({ kind: 'cup', c: '#1f565b', d: '#2f7f86' }),
   paperCup: foodIcon({ kind: 'paper', c: '#cfc8b8', d: '#f4efe4' }),
+  zupui5: <g transform="translate(2.400 4.500) scale(.8)"><ZupuiIcon /></g>,
+  zupui10: <ZupuiIcon />,
   campChair: <><path d="M6 3l2.500 10h8L18 3z" fill="#2f6f86" /><path d="M5.500 13h13.500v2.400H5.500z" fill="#3f8aa3" /><path d="M7 21l10-7M17 21L7 14M6.200 3l1 11M17.800 3l-1 11" stroke="#c9d2da" strokeWidth="1.500" strokeLinecap="round" /><path d="M4 10h3.500M16.500 10H20" stroke="#f3a45c" strokeWidth="2.200" strokeLinecap="round" /></>,
   lantern: <><circle cx="12" cy="14" r="9.500" fill="#ffd98a" opacity=".28" /><path d="M8 7a4 4 0 0 1 8 0" stroke="#9aa6b2" strokeWidth="1.500" fill="none" /><path d="M8.500 9L12 6l3.500 3z" fill="#c8442e" /><rect x="8" y="10.500" width="8" height="7.500" rx="1.500" fill="#ffdf9a" /><path d="M7 9h10v2H7zM7 17.500h10V21H7z" fill="#c8442e" /><path d="M12 12.200c1.200 1.500 1.700 2.200 1.700 3a1.700 1.700 0 0 1-3.400 0c0-.8.5-1.500 1.700-3z" fill="#ff8a2a" /></>,
   sleepingBag: <><path d="M6 4.500h12A2.500 2.500 0 0 1 20.500 7v11a3.500 3.500 0 0 1-3.500 3.500H7A3.500 3.500 0 0 1 3.500 18V7A2.500 2.500 0 0 1 6 4.500z" fill="#3f6d9a" /><path d="M3.500 9h17v2.500h-17z" fill="#f3a45c" /><rect x="7" y="2.500" width="10" height="5" rx="2.200" fill="#f4f2ec" /><path d="M17 11.500v10" stroke="#f4efe0" strokeWidth="1.300" strokeDasharray="1.500 1.200" /></>,

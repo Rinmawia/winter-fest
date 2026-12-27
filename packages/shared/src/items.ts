@@ -48,8 +48,11 @@ export const ITEMS = {
   lantern: { name: 'Camping lantern', use: 'Set down', hint: 'Carry it to light your way up the hill, or stand it on the ground.' },
   kettle: { name: 'Camping kettle', use: 'Boil', hint: 'Put it on a bonfire and make tea for up to four.' },
   teaLeaves: { name: 'Packet of tea leaves', use: 'Brew', hint: 'Makes four cups of tea in a kettle.' },
-  mug: { name: 'Camping mug', use: 'Fill', hint: 'Fill it with tea at a bonfire. It is yours again once you drank up.' },
-  paperCup: { name: 'Disposable cup', use: 'Fill', hint: 'For one cup of tea. Handy for friends without a mug.' },
+  mug: { name: 'Camping mug', use: 'Fill', hint: 'Fill it with tea at a bonfire, or with rice beer from a Zupui. It is yours again once you drank up.' },
+  paperCup: { name: 'Disposable cup', use: 'Fill', hint: 'For one cup of tea or Zupui. Handy for friends without a mug.' },
+  // Rice beer by the pot, see zupui.ts (Rin, 2026-12-27)
+  zupui5: { name: '5 litre Zupui', use: 'Set down', hint: 'A clay pot of rice beer, 20 cups. Set it down beside your tent.' },
+  zupui10: { name: '10 litre Zupui', use: 'Set down', hint: 'A big clay pot of rice beer, 40 cups. Set it down beside your tent.' },
   // To make a tent cosy (Rin, 2026-12-27)
   sleepingBag: { name: 'Sleeping bag', use: 'Lay out', hint: 'Warm and soft. Lay one out on every mat in your tent.' },
   fairyLights: { name: 'Fairy lights', use: 'Hang up', hint: 'Warm little lights along your tent.' },
@@ -96,6 +99,9 @@ export const ITEMS = {
   // Tea from a kettle over a bonfire, see camp.ts
   mugTea: { name: 'Mug of bonfire tea', use: 'Sip', hint: 'Hot tea with a little smoke in it.' },
   cupTea: { name: 'Cup of bonfire tea', use: 'Sip', hint: 'Hot tea with a little smoke in it.' },
+  // Out of a pot, see zupui.ts
+  mugZupui: { name: 'Mug of Zupui', use: 'Sip', hint: 'Rice beer fresh from the pot.' },
+  cupZupui: { name: 'Cup of Zupui', use: 'Sip', hint: 'Rice beer fresh from the pot.' },
   // Sold by Api at the entrance only, see API in biz.ts
   apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
   // For Dawhthlak Zan, see thleng.ts
@@ -270,6 +276,9 @@ export const STOCK = {
   teaLeaves: { price: 15, fuse: 0, burn: 0, odds: 0 },
   mug: { price: 30, fuse: 0, burn: 0, odds: 0 },
   paperCup: { price: 3, fuse: 0, burn: 0, odds: 0 },
+  // As Rin asked, 2026-12-27
+  zupui5: { price: 200, fuse: 0, burn: 0, odds: 0 },
+  zupui10: { price: 340, fuse: 0, burn: 0, odds: 0 },
   sleepingBag: { price: 120, fuse: 0, burn: 0, odds: 0 },
   fairyLights: { price: 80, fuse: 0, burn: 0, odds: 0 },
   bunting: { price: 50, fuse: 0, burn: 0, odds: 0 },
@@ -314,6 +323,9 @@ export const STOCK = {
   roastFish: { price: 0, fuse: 0, burn: 0, odds: 0 },
   mugTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   cupTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  // Only filled from a pot
+  mugZupui: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  cupZupui: { price: 0, fuse: 0, burn: 0, odds: 0 },
   apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
   // A string can snap, so it is good to have a spare (Rin, 2026-12-27), see kite.ts
   kite: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -336,7 +348,7 @@ export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
-export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
+export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'zupui5', 'zupui10', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
 /** For the riverside: rods, the bucket, the life jacket and kayaks. They are used again and again. */
 export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'bucket', 'lifeJacket', 'kayak', 'kayak2'] as const satisfies readonly StockItem[]
@@ -377,11 +389,13 @@ export const FOODS = {
   tandoori: { kind: 'leg', c: '#c8401e', d: '#f4efe0' },
   mugTea: { kind: 'cup', c: '#a9602c', d: '#2f7f86' },
   cupTea: { kind: 'paper', c: '#a9602c', d: '#f4efe4' },
+  mugZupui: { kind: 'cup', c: '#efe6c8', d: '#2f7f86' },
+  cupZupui: { kind: 'paper', c: '#efe6c8', d: '#f4efe4' },
   apiIce: { kind: 'cone', c: '#fff3f6', d: '#8ed12f' },
 } as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
 export type FoodItem = keyof typeof FOODS
 export const FOOD_ITEMS = Object.keys(FOODS) as FoodItem[]
-/** What Thingpui Dawr itself sells: everything but Api's ice cream and what is made at a bonfire. */
+/** What Thingpui Dawr itself sells: everything but Api's ice cream, what is made at a bonfire and what comes out of a pot. */
 export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce' && STOCK[f].price > 0)
 /** Smoked, so not allowed in the stage pit. */
 export const SMOKES: readonly FoodItem[] = ['zozial']

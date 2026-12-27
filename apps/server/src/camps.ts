@@ -1,4 +1,4 @@
-import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, FISHING, type Camp, type Caught, type ClientMsg, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady } from '@winter-fest/shared'
+import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, FISHING, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -14,8 +14,10 @@ interface Host {
   /** One of those onto the spit, and back again when it is still raw. */
   takeFish(uid: string, id: unknown): Omit<InBucket, 'id'> | null
   fishBack(uid: string, f: Omit<InBucket, 'id'>): void
+  coins(uid: string): number
+  book(uid: string, delta: number, kind: CoinKind, ref: string): boolean
 }
-interface Stood extends Gear { uid: string }
+interface Stood extends Gear { uid: string; /** The wallets of those in `guests`, in the same order. */ let?: string[] }
 interface Kept extends Camp { uid: string; /** Whose chicken or fish it is, and whose kettle. */ cook: string; brewer: string; /** The wallets of those in `guests`, in the same order. */ let: string[]; /** Who sleeps on which mat, by their wallet. It stays when they leave, so that they wake up there. */ asleep: Record<string, number> }
 
 /** Camping on Sakawrhmuituai Tlang: the tents, their bonfires and firewood, and the twigs lying around. */
@@ -26,7 +28,7 @@ export class Camps {
   private taken = new Map<number, number>()
   /** Who came back a moment ago, and until when they count as asleep: their page still has to lie down. */
   private waking = new Map<string, number>()
-  /** Chairs, lanterns and fish buckets that stand around. */
+  /** Chairs, lanterns, fish buckets and pots of Zupui that stand around. */
   private stood = new Map<number, Stood>()
   /** What swims in each bucket that stands around. */
   private inside = new Map<number, InBucket[]>()
@@ -41,6 +43,8 @@ export class Camps {
   static tables(sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS camps (uid TEXT PRIMARY KEY, data TEXT NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS camp_gear (id INTEGER PRIMARY KEY, data TEXT NOT NULL)`)
+    // The cups left in each pot in somebody's bag that is not full
+    sql.exec(`CREATE TABLE IF NOT EXISTS camp_pots (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, item TEXT NOT NULL, cups INTEGER NOT NULL)`)
     // `cleared` once nobody checked for too long, until the owner has been told
     sql.exec(`CREATE TABLE IF NOT EXISTS camp_checks (uid TEXT PRIMARY KEY, at INTEGER NOT NULL, cleared INTEGER NOT NULL DEFAULT 0)`)
   }
@@ -61,7 +65,7 @@ export class Camps {
     for (const uid of this.owners()) if (!this.checked.has(uid)) this.check(uid)
   }
   private seen = ({ uid, cook: _c, brewer: _b, let: _l, asleep: _a, ...c }: Kept): Camp => ({ ...c, seen: this.checked.get(uid) ?? 0 })
-  private shown = ({ uid: _u, ...g }: Stood): Gear => (g.kind === 'bucket' ? { ...g, fish: this.inside.get(g.id) ?? [] } : g)
+  private shown = ({ uid: _u, let: _l, ...g }: Stood): Gear => (g.kind === 'bucket' ? { ...g, fish: this.inside.get(g.id) ?? [] } : g)
   gear = (): Gear[] => [...this.stood.values()].map(this.shown)
   private bucketsOf = (uid: string) => [...this.stood.values()].filter((g) => g.uid === uid && g.kind === 'bucket').sort((a, b) => a.id - b.id)
   /** How many buckets somebody has standing around. */
@@ -127,6 +131,7 @@ export class Camps {
       this.inside.delete(g.id)
       this.h.sql`DELETE FROM camp_gear WHERE id = ${g.id}`
       this.h.addStock(g.uid, g.kind, 1)
+      if (isPot(g.kind)) this.packPot(g.uid, g.kind, g.cups ?? 0)
     }
     this.h.all({ t: 'gearGone', ids: list.map((g) => g.id) })
     for (const uid of new Set(list.map((g) => g.uid))) this.showFish(uid)
@@ -395,11 +400,12 @@ export class Camps {
     const kind: GearKind = m.kind
     if (this.h.stockOf(me.uid, kind) < 1) return this.h.sendTo(me.id, { t: 'stock', item: kind, n: 0 })
     const most = gearOf(this.h.owned(me.uid), kind)
-    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${{ campChair: 'chairs', lantern: 'lanterns', bucket: 'fish buckets' }[kind]} standing at most. Pick one up first.`)
-    if ([...this.stood.values()].filter((g) => campArea(g) === campArea(at)).length >= CAMP.gearMost) return no(`${AREA_NAMES[campArea(at)]} is full of chairs, lanterns and buckets right now. Try again a little later.`)
+    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${{ campChair: 'chairs', lantern: 'lanterns', bucket: 'fish buckets', zupui5: '5 litre pots', zupui10: '10 litre pots' }[kind]} standing at most. Pick one up first.`)
+    if ([...this.stood.values()].filter((g) => campArea(g) === campArea(at)).length >= CAMP.gearMost) return no(`${AREA_NAMES[campArea(at)]} is full of chairs, lanterns, buckets and pots right now. Try again a little later.`)
     if (!gearFits(kind, at.x, at.z, this.list(), this.gear())) return no('No room for it there. Try a step further.')
+    const pot = isPot(kind) && { cups: this.unpackPot(me.uid, kind), guests: [], let: [] }
     this.h.addStock(me.uid, kind, -1)
-    const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at }
+    const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at, ...pot }
     this.stand(g)
   }
   private stand(g: Stood) {
@@ -409,7 +415,7 @@ export class Camps {
     if (g.kind === 'bucket') this.fill(g.uid)
     this.h.all({ t: 'gear', gear: this.shown(g) })
   }
-  /** One of your own chairs, lanterns or buckets to another place. */
+  /** One of your own chairs, lanterns, buckets or pots to another place. */
   shift(me: Who, m: Extract<ClientMsg, { t: 'gearMove' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
     const g = this.stood.get(m.id)
@@ -425,6 +431,85 @@ export class Camps {
     if (!g || Math.hypot(g.x - me.p[0], g.z - me.p[2]) > CAMP.reach + 1.5) return
     if (g.uid !== me.uid) return this.h.sendTo(me.id, { t: 'notice', text: `That is ${g.name}'s.` })
     this.takeUp([g])
+    if (isPot(g.kind)) this.h.sendTo(me.id, { t: 'notice', text: `Your Zupui is back in your bag, with ${g.cups} of ${POTS[g.kind].cups} cups in it.` })
+  }
+
+  // ---- Zupui: pots of rice beer ----
+
+  /** A pot goes into somebody's bag with this many cups in it. Call it once it counts in their stock. */
+  packPot(uid: string, item: PotItem, cups: number) {
+    if (cups < POTS[item].cups) this.h.sql`INSERT INTO camp_pots (uid, item, cups) VALUES (${uid}, ${item}, ${cups})`
+  }
+  /** How much is in the pot they take out of their bag, the fullest one. Call it while it still counts in their stock. */
+  unpackPot(uid: string, item: PotItem): number {
+    const open = this.h.sql<{ id: number; cups: number }>`SELECT id, cups FROM camp_pots WHERE uid = ${uid} AND item = ${item} ORDER BY cups DESC`
+    if (!open.length || this.h.stockOf(uid, item) > open.length) return POTS[item].cups
+    this.h.sql`DELETE FROM camp_pots WHERE id = ${open[0].id}`
+    return open[0].cups
+  }
+  private potBy(me: Who, id: unknown) {
+    const g = typeof id === 'number' ? this.stood.get(id) : undefined
+    return g && isPot(g.kind) && Math.hypot(g.x - me.p[0], g.z - me.p[2]) < CAMP.reach + 1.5 ? { g, kind: g.kind, cups: g.cups ?? 0, let: g.let ?? [], guests: g.guests ?? [] } : undefined
+  }
+  private potChanged(g: Stood) {
+    this.stood.set(g.id, g)
+    this.h.sql`UPDATE camp_gear SET data = ${JSON.stringify(g)} WHERE id = ${g.id}`
+    this.h.all({ t: 'gear', gear: this.shown(g) })
+  }
+  potAsk(me: Who, id: unknown) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const pot = this.potBy(me, id)
+    if (!pot || pot.g.uid === me.uid || pot.let.includes(me.uid)) return
+    const { g } = pot
+    const owners = [...this.h.players.values()].filter((p) => p.uid === g.uid)
+    if (!owners.length) return no(`${g.name} is not at the fest right now, so nobody can say yes.`)
+    this.asked.set(`${me.uid} pot${g.id}`, Date.now())
+    for (const p of owners) this.h.sendTo(p.id, { t: 'potAsk', from: me.id, id: g.id })
+    no(`You asked ${g.name} for a drink.`)
+  }
+  potLet(me: Who, m: Extract<ClientMsg, { t: 'potLet' }>) {
+    const g = typeof m.id === 'number' ? this.stood.get(m.id) : undefined
+    const who = this.h.players.get(String(m.from))
+    if (!g || g.uid !== me.uid || !isPot(g.kind) || !who) return
+    const key = `${who.uid} pot${g.id}`
+    const at = this.asked.get(key) ?? 0
+    this.asked.delete(key)
+    if (Date.now() - at > 60_000) return
+    const ok = m.ok === true
+    // The first ones make room when there are too many
+    if (ok && !g.let?.includes(who.uid)) this.potChanged({ ...g, let: [...(g.let ?? []), who.uid].slice(-POT.guests), guests: [...(g.guests ?? []), { tag: who.tag, name: who.name }].slice(-POT.guests) })
+    this.h.sendTo(who.id, { t: 'potIn', id: g.id, ok })
+  }
+  /** The owner takes their yes back. */
+  potOut(me: Who, m: Extract<ClientMsg, { t: 'potOut' }>) {
+    const g = typeof m.id === 'number' ? this.stood.get(m.id) : undefined
+    const i = g?.guests?.findIndex((x) => x.tag === m.tag) ?? -1
+    if (!g || g.uid !== me.uid || i < 0) return
+    this.potChanged({ ...g, let: g.let?.filter((_, k) => k !== i), guests: g.guests?.filter((_, k) => k !== i) })
+  }
+  potPour(me: Who, m: Extract<ClientMsg, { t: 'potPour' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const pot = this.potBy(me, m.id)
+    if (!pot || !isCup(m.into)) return
+    if (pot.g.uid !== me.uid && !pot.let.includes(me.uid)) return no(`Ask ${pot.g.name} first.`)
+    if (!pot.cups) return no('The pot is empty. Anybody can fill it up again.')
+    if (this.h.stockOf(me.uid, m.into) < 1) return no('You need a mug or a disposable cup. Order one in Taxi & food.')
+    this.h.addStock(me.uid, m.into, -1)
+    this.h.addStock(me.uid, ZUPUI_IN[m.into], 1)
+    this.potChanged({ ...pot.g, cups: pot.cups - 1 })
+  }
+  /** Anybody may pay to fill a pot up to the brim again (Rin, 2026-12-27). */
+  potFill(me: Who, id: unknown) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const pot = this.potBy(me, id)
+    if (!pot) return
+    const { cups, refill } = POTS[pot.kind]
+    if (pot.cups >= cups) return no('The pot is full already.')
+    if (this.h.coins(me.uid) < refill) return no('You need more coins for that.')
+    if (!this.h.book(me.uid, -refill, 'item', `${me.uid}:refill:${pot.kind}:${crypto.randomUUID()}`)) return
+    this.potChanged({ ...pot.g, cups })
+    no('The pot is full again.')
+    if (pot.g.uid !== me.uid) for (const p of this.h.players.values()) if (p.uid === pot.g.uid) this.h.sendTo(p.id, { t: 'notice', text: `${me.name} filled up your Zupui.` })
   }
 
   /** Anybody may keep a fire going with their own firewood. The pile by the tent is only for its owner to use. */

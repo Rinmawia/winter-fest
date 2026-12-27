@@ -1,7 +1,7 @@
-import { CAMP, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, POTS, isPotGear, potName, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { CAMP_LOW, type Near, brew, decorate, freeBeds, inside, isMine, light, nearSeat, offFire, pour, sleepIn, startMove } from '../lib/camp.ts'
+import { CAMP_LOW, type Near, askPot, brew, decorate, freeBeds, inside, isMine, light, mayDrink, nearSeat, offFire, pour, pourPot, sleepIn, startMove } from '../lib/camp.ts'
 import { leaveSeat } from '../lib/fun.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -102,7 +102,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(c); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <div className="camp-row"><button className="btn" onClick={() => startMove('tent', c.id)}>Move the tent</button><button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button></div>
-      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns and buckets and up to {carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
+      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns, buckets and pots and up to {carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
     </div>
   )
 }
@@ -187,5 +187,51 @@ function TeaTime({ c, on, now, cook }: { c: Camp; on: boolean; now: number; cook
         {k && (cook || isMine(c)) && <button className="btn" onClick={() => act(c, 'kettleOff')}>Take the kettle off</button>}
       </div>
     </section>
+  )
+}
+
+/** At a pot of Zupui: how much is left, a drink for who may, asking its owner, and filling it up again. */
+export function PotMenu({ id }: { id: number }) {
+  const g = useStore((s) => s.gear.filter(isPotGear).find((x) => x.id === id))
+  const stock = useStore((s) => s.stock)
+  const coins = useStore((s) => s.coins)
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    if (!asked) return
+    const t = setTimeout(() => setAsked(false), 15_000)
+    return () => clearTimeout(t)
+  }, [asked])
+  if (!g) return null
+  const { litres, cups, refill } = POTS[g.kind]
+  const mine = isMine(g)
+  const may = mayDrink(g)
+  const cup = stock.mug || stock.paperCup
+  const drink = (into: 'mug' | 'paperCup') => { pourPot(g, into); set({ modal: null }) }
+  return (
+    <div className="camp">
+      <section>
+        <header><ItemIcon item={g.kind} size={44} /><div><b>{mine ? `Your ${potName(g.kind)}` : `${g.name}'s ${potName(g.kind)}`}</b><small>{g.cups ? `${g.cups} of ${cups} cups left.` : 'The pot is empty.'} {mine ? 'Others ask you before they drink from it.' : may ? `${g.name} lets you drink from it.` : `Ask ${g.name} for a drink.`}</small></div></header>
+        <Bar k={g.cups / cups} c="#dca468" label="How full the pot is" />
+        <div className="camp-row">
+          {!may ? <button className="btn primary" disabled={asked} onClick={() => { askPot(g); setAsked(true) }}>{asked ? `Waiting for ${g.name}` : 'Ask for a drink'}</button>
+            : cup ? <>
+              {stock.mug > 0 && <button className="btn primary" disabled={!g.cups} onClick={() => drink('mug')}>Fill your mug</button>}
+              {stock.paperCup > 0 && <button className="btn primary" disabled={!g.cups} onClick={() => drink('paperCup')}>Fill a disposable cup</button>}
+            </> : <button className="btn primary" onClick={toStore}>Get a mug or cups</button>}
+        </div>
+        <p className="hint">{may && !cup ? 'You need a mug or a disposable cup to drink. ' : ''}It is rice beer: more than five cups in a row and you pass out.</p>
+      </section>
+      <section>
+        <header><ItemIcon item="riceBeer" size={44} /><div><b>Fill it up again</b><small>Anybody can. It costs {refill} coins to fill all {litres} litres, however much is left.</small></div></header>
+        <div className="camp-row"><button className="btn" disabled={g.cups >= cups || coins < refill} onClick={() => { send({ t: 'potFill', id }); blip('tap') }}>{g.cups >= cups ? 'The pot is full' : coins < refill ? `You need ${refill} coins` : <><Icon n="coin" size={16} />Fill it up · {refill}</>}</button></div>
+      </section>
+      {mine && <>
+        {g.guests.length > 0 && <section>
+          <p className="hint">You let these people drink from it. They may until you change your mind.</p>
+          <ul className="camp-guests">{g.guests.map((x) => <li key={x.tag}><span>{x.name}</span><button className="btn" aria-label={`Do not let ${x.name} drink any more`} onClick={() => { send({ t: 'potOut', id, tag: x.tag }); blip('tap') }}>Remove</button></li>)}</ul>
+        </section>}
+        <div className="camp-row"><button className="btn" onClick={() => startMove(g.kind, g.id)}>Move or pick up the pot</button></div>
+      </>}
+    </div>
   )
 }
