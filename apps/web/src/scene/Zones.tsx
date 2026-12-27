@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import {
   RN, RN_GRILL, RN_ROAD, groundAt, isStore, inside, AD_CONTACT, AD_HEADLINE, ARCADE, BOOTH_CAM, BOOTH_SPOT, PHOTO_WALL, type WallPhoto, FEST, ARENA, BLASTERS, BOOTHS, BOOTH_SCALE, BOOTH_TENT, CAFE, CAFE_ITEMS, type BoothId, CABINETS, ARENA_MAPS, type Cover, POD_NAMES, SIDE_NAMES, DEFAULT_LOOK, GAMES, GROUND, ITEMS, type ItemId, PHOTO, PIT, STALLS, STALL_HALF, TEAMS, TICKETS, TREE,
-  TLANG, onRiverside, toGlade, toTrail, BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
+  TLANG, dice, onRiverside, toGlade, toTrail, BLAST, ZIP, sizeOf, TENT_LIFT, WAR, WISH_BOARD, before, hill, sanitizeLook, zoneAt,
   BEER,
   tallOf,
   RN_LAP, RN_RISE, lapsTo, PATH_W, STREETS, TREE_WALK,
@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import tlangmi from '../assets/tlangmi.svg'
 import logo from '../assets/winterfest.svg'
+import { farSight } from '../lib/farSight.ts'
 import { blip } from '../lib/audio.ts'
 import { cam, ents, me, newPose, ride, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
@@ -37,7 +38,7 @@ import { ProductDisplay } from './BizScene.tsx'
 import { Label } from './Players.tsx'
 import { Clay, blend } from './clay.ts'
 import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
-import { Fest, useFestFrame } from './Areas.tsx'
+import { Fest, show, useFestFrame, useLook } from './Areas.tsx'
 
 type V3 = [number, number, number]
 const WARM = '#ffd9a0'
@@ -112,6 +113,7 @@ export function Ground() {
     <group>
       {/* Beyond this the land goes on in Tlang.tsx */}
       <Flat x={-29} z={-34} w={258} d={232} y={-0.03} c="#c3d2df" />
+      <NorthField />
       <Flat x={0} z={(PIT.z0 + PIT.z1) / 2} w={w} d={PIT.z1 - PIT.z0} y={0.01} c="#2b5747" />
       {[0, 1, 2, 3, 4].map((i) => <Flat key={i} x={0} z={PIT.z0 + 4.56 + i * 9.12} w={w} d={4.56} y={0.014} c="#2f5f4d" />)}
       {STREETS.map((r, i) => <Flat key={i} x={(r.x0 + r.x1) / 2} z={(r.z0 + r.z1) / 2} w={r.x1 - r.x0} d={r.z1 - r.z0} y={0.005} c="#8d9cae" />)}
@@ -133,6 +135,40 @@ export function Ground() {
       </Fest>
     </group>
   )
+}
+/** Where the snow ends in the north. The fog hides that, except with far sight. */
+const NORTH = { x0: -158, x1: 100, z: -150, out: 210 }
+/** So there the snow goes on, melting into the air, with a wood behind the town. */
+function NorthField() {
+  const root = useRef<THREE.Group>(null!)
+  const { field, trunks, pines } = useMemo(() => {
+    const m = new THREE.MeshLambertMaterial({ color: '#c3d2df', transparent: true, depthWrite: false })
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vOn;\nvoid main() {\nvOn = position.xz;')
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vOn;\nvoid main() {').replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 out2 = vec2(max(max(${NORTH.x0}. - vOn.x, vOn.x - ${NORTH.x1}.), 0.), ${NORTH.z}. - vOn.y);
+        diffuseColor.a *= 1. - smoothstep(10., ${NORTH.out - 10}., length(out2 * vec2(4., 1.)));`)
+    }
+    m.customProgramCacheKey = () => 'northfield'
+    const [w, d] = [NORTH.x1 - NORTH.x0 + NORTH.out * 2, NORTH.out]
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate((NORTH.x0 + NORTH.x1) / 2, -0.03, NORTH.z - d / 2), m)
+    field.renderOrder = -5
+    field.raycast = () => {}
+    const trunks: Placed[] = []
+    const pines: Placed[] = []
+    for (let i = 0; i < 420; i++) {
+      const x = NORTH.x0 - 6 + dice(i, 901) * (NORTH.x1 - NORTH.x0 + 12)
+      const z = NORTH.z + 40 - dice(i, 902) ** 1.4 * 100
+      if (inside(ARENA, x, z, 6)) continue
+      const h = 6 + dice(i, 903) * 8
+      trunks.push({ at: [x, 0.6, z], s: [0.7, 1.4, 0.7] })
+      for (let k = 0; k < 3; k++) pines.push({ at: [x, 1.2 + h * (0.22 + k * 0.26), z], s: [h * (0.62 - k * 0.15), h * 0.5, h * (0.62 - k * 0.15)], c: ['#123d31', '#184c3c', '#25604c'][k] })
+    }
+    return { field, trunks, pines }
+  }, [])
+  useEffect(() => () => { field.geometry.dispose(); field.material.dispose() }, [field])
+  useLook(() => show(root.current, farSight()))
+  return <group ref={root}><primitive object={field} /><Many kind="cyl" items={trunks} c="#4a2c1a" few /><Many kind="cone" items={pines} c="#1b5645" /></group>
 }
 function Flat({ x, z, w, d, y, c }: { x: number; z: number; w: number; d: number; y: number; c: string }) {
   return <mesh rotation-x={-Math.PI / 2} position={[x, y, z]}><planeGeometry args={[w, d]} /><meshLambertMaterial color={c} /></mesh>

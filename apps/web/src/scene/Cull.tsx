@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { farSight } from '../lib/farSight.ts'
 import { wild } from '../lib/wild.ts'
 import { cam } from '../lib/runtime.ts'
 
@@ -35,7 +36,7 @@ export function Cull({ fog, always = true }: { fog: number; always?: boolean }) 
     // From the camp site halfway up as well, where people stay and look down on the fest
     const { x, y, z } = camera.position
     const hill = (z > 150 && wild(camera.position) > 0.9) || (z > 92 && x < -76 && y > 17 && y < 60)
-    if (!always && !hill) {
+    if (!always && (!hill || farSight())) {
       if (on.current) near(scene)
       on.current = false
       return

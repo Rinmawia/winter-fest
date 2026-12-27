@@ -1,6 +1,7 @@
 import { BACKYARD, RN_LANES, COSMOS, RESTROOMS, ZIP, hill } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { reach } from '../lib/farSight.ts'
 import { blip } from '../lib/audio.ts'
 import { rideZip, seat } from '../lib/fun.ts'
 import { ents, me } from '../lib/runtime.ts'
@@ -345,8 +346,8 @@ function Cosmos() {
       const d = Math.hypot(camera.position.x - p.x, camera.position.y, camera.position.z - p.z)
       const a = near.current[i]
       const b = blooms.current[i]
-      if (a) a.visible = d < 30
-      if (b) b.visible = d < 70
+      if (a) a.visible = d < reach(30)
+      if (b) b.visible = d < reach(70)
     })
   })
   return (

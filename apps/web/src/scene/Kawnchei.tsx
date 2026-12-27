@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { Anim, KAWNCHEI_GATES, OTB_SKINS, type Product, RN, RN_LANES, RN_LAP, RN_RISE, hill, lapsTo, STALL_HALF, type StallInfo, inArena, rupees } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { streetHidden } from './Areas.tsx'
+import { reach } from '../lib/farSight.ts'
 import { GFX } from '../lib/gfx.ts'
 import { otbStreet, streetOtb } from '../lib/otb.ts'
 import { detail, me, newPose, serverNow } from '../lib/runtime.ts'
@@ -51,7 +53,7 @@ export function Strollers() {
   const look = useRef(0)
   useFrame(({ camera, clock }, dt) => {
     const eye = camera.position
-    const on = !inArena(eye.z) && eye.z < RN.z1 + NEAR
+    const on = !streetHidden(eye) && eye.z < RN.z1 + reach(NEAR)
     field.body.visible = field.shadow.visible = on
     if (!on) { if (close.length) setClose([]); return }
     stroll(most, serverNow(), dt, eye.x)
@@ -61,7 +63,7 @@ export function Strollers() {
     for (let i = 0; i < most; i++) {
       const s = strollers[i]
       const d = Math.hypot(s.x - eye.x, s.z - eye.z)
-      const seen = d > 1.6 && d < FAR
+      const seen = d > 1.6 && d < reach(FAR)
       const g = at.get(i)
       if (g) { g.visible = seen; g.position.set(s.x, s.y, s.z); g.rotation.y = s.ry }
       act[i * 4 + 3] = seen && !g ? s.size : 0
@@ -116,7 +118,7 @@ export function StreetOtb() {
     const put = (o: THREE.Vector3, to: number) => { const laps = lapsTo(x, to); o.set(x + laps * RN_LAP, hill(x) - laps * RN_RISE, z) }
     const g = root.current
     put(g.position, eye.x)
-    g.visible = !inArena(eye.z) && Math.hypot(g.position.x - eye.x, z - eye.z) < OTB_FAR
+    g.visible = !streetHidden(eye) && Math.hypot(g.position.x - eye.x, z - eye.z) < reach(OTB_FAR)
     const now = serverNow()
     const { start, live } = otbStreet(now)
     poses.forEach((p, i) => {

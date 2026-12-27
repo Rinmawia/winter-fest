@@ -2,6 +2,7 @@ import { type RenderCallback, useFrame } from '@react-three/fiber'
 import { RN, RN_LANES, RN_LAP, RN_RISE, RN_ROAD, hill, inArena, lapsTo } from '@winter-fest/shared'
 import { type ReactNode, useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { farSight } from '../lib/farSight.ts'
 import { GFX } from '../lib/gfx.ts'
 import { DEEP_FOG, deepColor, inDeep, river, wild } from '../lib/wild.ts'
 import { sky } from '../lib/sky.ts'
@@ -33,6 +34,8 @@ export function useLook(fn: Looker) {
 const STREET_FOG = [24, 90] as const
 /** From Sakawrhmuituai Tlang the slopes go far down before they are lost in the air. */
 const HILL_FOG = [60, 480] as const
+/** In the drone with Realistic on, see lib/farSight.ts. */
+const FAR_FOG = [140, 1000] as const
 /** Beyond this nothing of the street has to be there. */
 export const STREET_END = STREET_FOG[1] + 1
 /** Up in the air, as with the drone, both areas are in view again. */
@@ -41,7 +44,9 @@ const { smoothstep, lerp } = THREE.MathUtils
 
 export function look(scene: THREE.Scene, eye: THREE.Vector3) {
   const street = inArena(eye.z) ? 0 : (1 - smoothstep(eye.z, -27, -17)) * (1 - smoothstep(eye.y - hill(eye.x), ...HIGH))
-  const [near, far] = GFX[get().quality].fog
+  const wide = farSight()
+  const [near, far] = wide ? FAR_FOG : GFX[get().quality].fog
+  const [hillNear, hillFar] = wide ? FAR_FOG : HILL_FOG
   const fog = scene.fog as THREE.Fog | null
   if (fog) {
     // Mist and rain close in too, but you can always see who is around you
@@ -50,12 +55,15 @@ export function look(scene: THREE.Scene, eye: THREE.Vector3) {
     const deep = inDeep(eye)
     river.wet.value = deep ? 1 : 0
     for (const c of [scene.background as THREE.Color, fog.color]) if (deep) deepColor(c); else c.setRGB(...sky.color.fog.toArray(), THREE.SRGBColorSpace)
-    fog.near = lerp(lerp(lerp(near, HILL_FOG[0], k), STREET_FOG[0], street), 4, thick)
-    fog.far = lerp(lerp(lerp(far, HILL_FOG[1], k), STREET_FOG[1], street), 72, thick)
+    fog.near = lerp(lerp(lerp(near, hillNear, k), STREET_FOG[0], street), 4, thick)
+    fog.far = lerp(lerp(lerp(far, hillFar, k), STREET_FOG[1], street), 72, thick)
     if (deep) [fog.near, fog.far] = DEEP_FOG
   }
   lookers.forEach((l) => l(eye, street))
 }
+
+/** Nobody in the arena sees the street over its walls, only a drone high above does. */
+export const streetHidden = (eye: THREE.Vector3) => inArena(eye.z) && !(farSight() && eye.y > HIGH[1])
 
 const still = () => {}
 /** Hides something with everything in it. Unlike `visible` alone, its matrices are not worked out either. */

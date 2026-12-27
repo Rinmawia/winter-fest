@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DEFAULT_LOOK, RN_GRILL, RN_LAP, RN_RISE, groundAt, inArena, lapsTo, sanitizeLook } from '@winter-fest/shared'
+import { Anim, DEFAULT_LOOK, RN_GRILL, RN_LAP, RN_RISE, groundAt, lapsTo, sanitizeLook } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { streetHidden } from './Areas.tsx'
+import { reach } from '../lib/farSight.ts'
 import { newPose } from '../lib/runtime.ts'
 import { Avatar } from './Avatar.tsx'
 import { Bake, Ball, Box, Cone, Cyl, fitText, makeCanvas } from './prims.tsx'
@@ -39,7 +41,7 @@ export function Grill() {
     const laps = lapsTo(RN_GRILL.x, eye.x)
     const g = root.current
     g.position.set(RN_GRILL.x + laps * RN_LAP, Y - laps * RN_RISE, RN_GRILL.z)
-    g.visible = !inArena(eye.z) && Math.hypot(g.position.x - eye.x, RN_GRILL.z - eye.z) < FAR
+    g.visible = !streetHidden(eye) && Math.hypot(g.position.x - eye.x, RN_GRILL.z - eye.z) < reach(FAR)
     if (!g.visible) return
     const t = clock.elapsedTime
     pose.anim = ANIMS[Math.floor(t / 3.6) % ANIMS.length]

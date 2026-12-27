@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { type Speaker, plantedId, plantedKind, soundOf } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { reach } from '../lib/farSight.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { speakerAt, useSpeakers } from '../lib/speakers.ts'
 import { Label } from './Players.tsx'
@@ -30,7 +31,7 @@ function One({ s: own, film }: { s: Speaker; film?: Speaker }) {
     const g = root.current
     g.position.set(x, y, z)
     const d = g.position.distanceTo(camera.position)
-    g.visible = d < FAR
+    g.visible = d < reach(FAR)
     if (!g.visible) return
     // Its projector's label says it already
     label.current.visible = d < READ && !film

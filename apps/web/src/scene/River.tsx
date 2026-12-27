@@ -6,6 +6,7 @@ import {
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { reach } from '../lib/farSight.ts'
 import { playAt } from '../lib/audio.ts'
 import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
@@ -700,13 +701,13 @@ export function River() {
     const d = Math.max(0, Math.hypot(eye.x + 22, eye.z - 185) - 85)
     // From the fest the hill and its woods stand before it
     const open = eye.z > 96 || eye.y > 14
-    show(root.current, open && d < 130)
+    show(root.current, open && d < reach(130))
     const deep = inDeep(eye)
-    show(trees.current, open && d < 190 && !deep)
-    show(life.current, open && d < 45)
+    show(trees.current, open && d < reach(190) && !deep)
+    show(life.current, open && d < reach(45, 130))
     // Those under water have their own fish, see Deep.tsx
     show(school.current, !deep)
-    show(close.current, open && d < 12 && eye.y < 40)
+    show(close.current, open && d < reach(12) && eye.y < reach(40))
   })
   useFrame(({ clock }) => {
     time.value = clock.elapsedTime % 3600

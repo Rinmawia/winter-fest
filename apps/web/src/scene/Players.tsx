@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import type { Close, Link } from '@winter-fest/shared'
 import { kiteUp } from '@winter-fest/shared'
+import { reach } from '../lib/farSight.ts'
 import { kites } from '../lib/kite.ts'
 import { IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuaiTable, Anim, type AvatarLook, BOUNCE, FLY, LIFT_UP, PHUNG_LOAD, SPELL_SPEED, zoneAt, hill, PLAYER_R, RIDES, RN, RN_LAP, RN_RISE, inArena, lapsTo, STEP, TEAMS, tallOf, collide, groundAt, teamOf } from '@winter-fest/shared'
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -839,7 +840,8 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
  */
 function pickNear(camera: THREE.Camera) {
   const s = get()
-  const { avatars, full } = GFX[s.quality]
+  const { avatars } = GFX[s.quality]
+  const full = reach(GFX[s.quality].full, 90)
   const was = new Set(s.near)
   camera.getWorldDirection(view)
   const tele = cam.photo && !cam.selfie && cam.lens > 2

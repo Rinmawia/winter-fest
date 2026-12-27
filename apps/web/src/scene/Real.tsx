@@ -2,6 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { hill } from '@winter-fest/shared'
+import { farSight } from '../lib/farSight.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
@@ -336,6 +338,9 @@ export function RealShadows() {
 
 /** Half the width of the ground that has shadows, in metres. */
 const AROUND = 36
+/** The drone sees more of it from high up, so there it grows with the height, a step at a time, and gets coarser. */
+const widths = [1, 1.7, 2.8]
+let wide = 1
 const MAP = 4096
 const spot = new THREE.Vector3()
 const ahead = new THREE.Vector3()
@@ -348,24 +353,32 @@ export function aimMoon(moon: THREE.DirectionalLight, camera: THREE.Camera, from
   const s = moon.shadow
   if (s.mapSize.x !== MAP) {
     s.mapSize.set(MAP, MAP)
-    Object.assign(s.camera, { left: -AROUND, right: AROUND, top: AROUND, bottom: -AROUND, near: 1, far: 220 })
-    s.camera.updateProjectionMatrix()
     s.bias = -0.0004
     s.normalBias = 0.03
     s.radius = 2.2
   }
+  const up = farSight() ? camera.position.y - hill(camera.position.x, camera.position.z) : 0
+  // Coming back down takes a little more than going up did, so it does not flicker between two
+  const is = widths.indexOf(wide)
+  const k = widths[up > (is > 1 ? 40 : 48) ? 2 : up > (is > 0 ? 16 : 20) ? 1 : 0]
+  const around = AROUND * k
+  if (k !== wide || s.camera.right !== around) {
+    wide = k
+    Object.assign(s.camera, { left: -around, right: around, top: around, bottom: -around, near: 1, far: 220 * k })
+    s.camera.updateProjectionMatrix()
+  }
   s.intensity = on ? get().scene.shadows / 100 : 0
   camera.getWorldDirection(ahead).setY(0).normalize()
-  spot.copy(camera.position).addScaledVector(ahead, AROUND * 0.6)
+  spot.copy(camera.position).addScaledVector(ahead, around * 0.6)
   // In whole steps of the map, or the edges of the shadows would crawl as you walk
   side.set(0, 1, 0).cross(from).normalize()
   over.copy(from).cross(side)
-  const step = (AROUND * 2) / MAP
+  const step = (around * 2) / MAP
   const a = spot.dot(side), b = spot.dot(over)
   spot.addScaledVector(side, Math.round(a / step) * step - a).addScaledVector(over, Math.round(b / step) * step - b)
   moon.target.position.copy(spot)
   moon.target.updateMatrixWorld()
-  moon.position.copy(spot).addScaledVector(from, 110)
+  moon.position.copy(spot).addScaledVector(from, 110 * k)
 }
 
 /** Says so, once, when this is too much for the device. The level was picked by hand, so it stays. */
