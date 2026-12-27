@@ -1872,3 +1872,17 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
   .hud.touch .kite-bar .btn:last-child { grid-area: 1 / 2; }
   .hud.touch .kite-bar .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 }
+/* Fetch with Clover: the whole view is the slingshot, under the buttons */
+.fetch-pull { position: absolute; inset: 0; touch-action: none; cursor: grab; } .fetch-pull:active { cursor: grabbing; }
+.fetch-pull svg { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; fill: none; }
+.fetch-pull line { stroke: #ffd98ae6; stroke-linecap: round; }
+.fetch-pull .post { fill: #ffffff40; stroke: #ffffffcc; stroke-width: 2; }
+.fetch-pull .grip { fill: #0f372ecc; stroke: #ffffff59; stroke-width: 5; } .fetch-pull .power { stroke: #ffd98a; stroke-width: 5; }
+.fetch-bar { pointer-events: auto; }
+@media (orientation: portrait) {
+  .hud.touch .fetch-bar { margin-left: -32px; max-width: 192px; flex-wrap: wrap; padding: 7px 9px; gap: 6px; font-size: 13px; }
+  .hud.touch .fetch-bar .btn { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+  .hud.touch .fetch-bar span { flex-basis: 100%; }
+}
+.fetch-bar span:last-child { margin-right: 10px; }
+@media (orientation: portrait) { .hud.touch .fetch-bar span:last-child { margin-right: 0; } }

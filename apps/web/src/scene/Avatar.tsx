@@ -368,6 +368,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       if (free) { p[8] = grip.z > 0 ? -0.32 : 0; p[9] = Math.max(-0.7, Math.min(0.7, turn)) }
     }
     finger.current.forEach((f, i) => { if (f) f.visible = points === (i ? 'R' : 'L') })
+    // Winding up to throw a stick
+    if (pose.wind !== undefined) { p[1] = -1.9 - pose.wind * 1.1; p[3] = -0.15; p[7] -= pose.wind * 0.12 }
     const since = performance.now() - pose.kick
     // A melee swing: wind up over the right shoulder, chop down and across the body, then recover
     const melee = isMelee(pose.hold) && since < SWING_MS

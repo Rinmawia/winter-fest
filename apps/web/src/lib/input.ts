@@ -68,6 +68,8 @@ const mouseLooks = () => {
   if (drone.on && (drone.target || s.droneList)) return false
   // Aiming a spell, the view holds still so the player stays under the mouse. Dragging still looks around
   if (s.wand) return false
+  // The same while you pull back to throw a stick
+  if (s.fetch === 'aim') return false
   return s.mouseLook && !uiBusy() && !cam.booth && !inMatch(s) && (!s.phone || s.phone === 'camera') && !s.bag && !s.emotes && !typing(document.activeElement)
 }
 

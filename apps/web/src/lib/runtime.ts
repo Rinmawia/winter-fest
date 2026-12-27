@@ -34,6 +34,8 @@ export interface Pose {
   link: 'carrier' | 'carried' | 'handL' | 'handR' | 'pillion' | null
   /** Holding a cat against the chest, for a selfie with it. */
   cradle?: boolean
+  /** Pulling an arm back to throw a stick, 0 to 1. */
+  wind?: number
   /** For a dance everyone sees in step (the OTB show): when it started, on the server's clock. 0 is your own time. */
   danceAt: number
   /** Holding hands: where in the world the two hands meet, so both arms reach the same spot whatever their sizes. */

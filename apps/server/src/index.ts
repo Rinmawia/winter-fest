@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -114,7 +114,7 @@ const LIMITS = {
   app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -568,6 +568,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!p.bot) { this.jobs.leave(p); this.visits.left(p); this.camps.left(p) }
     this.floor.leave(id)
     this.speakers.left(p.uid)
+    if (this.fetching()?.id === id) { this.thrown = null; this.all({ t: 'fetch', f: null }) }
     this.all({ t: 'leave', id })
     this.quitWar(id)
     if (!this.humans && this.timer) {
@@ -1070,6 +1071,24 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const l = this.links.find((l) => l.kind === 'hands' && (l.leader === me.id || l.follower === me.id))
         return l && this.all({ t: 'kissing', a: l.leader, b: l.follower, end: true })
       }
+      case 'fetch': {
+        const now = Date.now()
+        const xz = (v: unknown): [number, number] => (Array.isArray(v) ? [Number(v[0]), Number(v[1])] : [NaN, NaN])
+        const f: Fetch = { id: me.id, from: xz(m.from), to: xz(m.to), dog: xz(m.dog), at: now }
+        if (!fetchOk(f, [me.p[0], me.p[2]])) return
+        // One stick at a time. Once Clover has brought it back, anybody may throw the next one
+        const on = this.fetching()
+        if (on && now < on.at + fetchTimes(on).back - 300) {
+          this.sendTo(me.id, { t: 'fetch', f: on })
+          return this.sendTo(me.id, { t: 'notice', text: `Clover is still after ${on.id === me.id ? 'your' : `${this.players.get(on.id)?.name ?? 'somebody'}'s`} stick.` })
+        }
+        this.thrown = f
+        return this.all({ t: 'fetch', f })
+      }
+      case 'fetchEnd':
+        if (this.fetching()?.id !== me.id) return
+        this.thrown = null
+        return this.all({ t: 'fetch', f: null })
       case 'pod':
         if (m.do === 'enter') return this.podEnter(me)
         if (m.do === 'leave') return this.podLeave(me.id)
@@ -1784,7 +1803,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
-      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), kiteNo: this.kiteNo(uid), fireworkSpots: this.fwSpots,
+      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), kiteNo: this.kiteNo(uid), fetch: this.fetching(), fireworkSpots: this.fwSpots,
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number; opened: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id AND uid = ${uid}) AS opened FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
@@ -2074,6 +2093,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     }
   }
 
+  /** The last stick thrown for Clover, until the wait for the next one is over. */
+  thrown: Fetch | null = null
+  fetching() {
+    const f = this.thrown
+    if (f && Date.now() > f.at + fetchTimes(f).back + CLOVER.waitMs) this.thrown = null
+    return this.thrown
+  }
   /** Which of their kites a player is on: it counts up with each one that flew away. */
   kiteNo = (uid: string) => (this.sql<{ n: number }>`SELECT n FROM kites_lost WHERE uid = ${uid}`[0]?.n ?? 0) % KITE_KINDS
   /** The wind takes the few kites whose string snaps now, see KITE_SNAP. */

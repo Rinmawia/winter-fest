@@ -16,6 +16,7 @@ import { CarnivalPlay, CoupleStore, PetShop, Spin } from './Fun.tsx'
 import { toggleContact } from '../lib/fun.ts'
 import { CATS } from '../lib/cats.ts'
 import { catNow, feedCat, holdCat, patCat } from '../scene/Cats.tsx'
+import { CLOVER_CARD, clover, feedClover, holdClover, isBusy, patClover, startFetch, thrower } from '../lib/clover.ts'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
 import { Face } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
@@ -76,6 +77,7 @@ export function Modals() {
     case 'thleng': return <Sheet title="Dawhthlak Zan"><ThlengTable /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
     case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>
+    case 'clover': return <Sheet title={`${CLOVER_CARD.name} ${CLOVER_CARD.mark}`}><CloverMenu /></Sheet>
   }
 }
 
@@ -117,6 +119,29 @@ function CatMenu({ i }: { i: number }) {
         <button className="btn" onClick={() => { patCat(i); close(); toast(`${c.name} leans into your hand and purrs.`) }}>Pat {c.name}</button>
         <button className="btn" onClick={() => { feedCat(i); close(); toast(`${c.name} tucks into a bowl of fish.`) }}>Feed {c.name}</button>
         <button className="btn primary" onClick={() => { holdCat(i); toast(`You picked up ${c.name}. Put the phone away to set ${c.name} down.`) }}>Take a selfie holding {c.name}</button>
+      </div>
+    </>
+  )
+}
+
+const CLOVER_DOING = { walk: 'is out for a walk on the hill', sniff: 'has found something to sniff at', flop: 'is having a rest', sit: 'is sitting, enjoying the view' } as const
+/** Clover the bulldog, from walking up on the hill: photo and story, and things to do together. */
+function CloverMenu() {
+  const c = CLOVER_CARD
+  const [doing] = useState(() => (clover.pose in CLOVER_DOING ? CLOVER_DOING[clover.pose as keyof typeof CLOVER_DOING] : 'is happy to see you'))
+  const busy = isBusy() ? thrower() : null
+  return (
+    <>
+      <div className="cat-bio">
+        <img src={c.pic} alt={`${c.name}, the ${c.breed}`} width={512} height={512} />
+        <div><b>{c.breed}</b><small>{c.from}</small><small>{c.name} {doing}.</small></div>
+      </div>
+      <p className="cat-story">{c.bio.join('\n\n')}</p>
+      <div className="menu">
+        <button className="btn primary" disabled={!!busy} onClick={startFetch}>{busy ? `Playing fetch with ${busy}` : 'Play fetch'}</button>
+        <button className="btn" onClick={() => { patClover(); close(); toast(`${c.name} leans into your hand and wags all over.`) }}>Pat {c.name}</button>
+        <button className="btn" onClick={() => { feedClover(); close(); toast(`${c.name} tucks into a bowl of food.`) }}>Feed {c.name}</button>
+        <button className="btn" onClick={() => { holdClover(); toast(`You picked up ${c.name}. Put the phone away to set ${c.name} down.`) }}>Take a selfie holding {c.name}</button>
       </div>
     </>
   )

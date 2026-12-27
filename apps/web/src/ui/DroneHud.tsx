@@ -5,7 +5,7 @@ import { inMatch, myEmotes, playEmote } from '../lib/actions.ts'
 import { CATS } from '../lib/cats.ts'
 import { ents, input, me } from '../lib/runtime.ts'
 import { set, useStore } from '../lib/store.ts'
-import { LANDMARKS, type Target, cat, landmark, player } from '../lib/track.ts'
+import { LANDMARKS, type Target, bulldog, cat, landmark, player } from '../lib/track.ts'
 import { Chat, TouchChat } from './Chat.tsx'
 import { Asks, Connection } from './Hud.tsx'
 import { send } from '../lib/net.ts'
@@ -110,7 +110,7 @@ function TrackList() {
   const q = find.trim().toLowerCase()
   const blocked = useStore((s) => s.blocked)
   const people = Object.keys(players).filter((id) => id === myId || (ents.has(id) && !blocked.includes(id))).map(player).sort((a, b) => a.name.localeCompare(b.name))
-  const groups: [string, Target[]][] = [['Players', people], ['Places', LANDMARKS.map(landmark)], ['Cats', CATS.map((_, i) => cat(i))]]
+  const groups: [string, Target[]][] = [['Players', people], ['Places', LANDMARKS.map(landmark)], ['Cats and dogs', [...CATS.map((_, i) => cat(i)), bulldog]]]
   const shown = groups.map(([title, all]) => [title, all.filter((t) => t.name.toLowerCase().includes(q))] as const).filter(([, all]) => all.length)
   return (
     <section className="drone-list panel" aria-label="Track">

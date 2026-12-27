@@ -26,6 +26,7 @@ import { Avatar, Bike, HeldItem } from './Avatar.tsx'
 import { backyardOffers } from './Backyard.tsx'
 import { carnivalOffers } from './Carnival.tsx'
 import { catsOffers } from './Cats.tsx'
+import { cloverOffers } from './Clover.tsx'
 import { ramhlunOffers } from './Ramhlun.tsx'
 import { parkOffers } from './Park.tsx'
 import { campLight } from './Camps.tsx'
@@ -1004,6 +1005,8 @@ export function Proximity() {
     let best: Prompt | null = null
     let d = Infinity
     const offer = (px: number, pz: number, reach: number, key: string, label: string, run: () => void, py?: number) => {
+      // While you play with Clover nothing else gets in the way of the view
+      if (s.fetch && key !== 'clover-again') return
       const k = Math.hypot(px - x, pz - z)
       if (k < reach && k < d) {
         d = k
@@ -1035,6 +1038,7 @@ export function Proximity() {
         backyardOffers(offer, x, z)
         ramhlunOffers(offer, x, z, names)
         catsOffers(offer, x, z)
+        cloverOffers(offer)
         CABINETS.forEach((p, n) => offer(p.x, p.z, 2.8, `game${n}`, `Play ${GAMES[n].name}`, open({ k: 'arcade', game: GAMES[n].id }), 3))
         offer(TICKETS.x, TICKETS.z, 5, 'war', 'Gel Blaster War', open({ k: 'war' }))
         // Pods are never joined by walking over them: tap the pod, or use its prompt nearby

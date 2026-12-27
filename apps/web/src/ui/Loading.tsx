@@ -12,6 +12,7 @@ const TIPS = [
   'Come back every day for your daily coins.',
   'If things feel choppy, pick lower graphics in Settings.',
   'Four real cats live at the fest. Go and say hello.',
+  'Clover the bulldog wanders the hill, and loves to play fetch.',
   'Save people you meet to your contacts to find them again.',
 ]
 const TIP_MS = 4500

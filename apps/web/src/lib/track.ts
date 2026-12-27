@@ -1,6 +1,7 @@
 import { API, CAROUSEL, FERRIS, PLACES, type PlaceId, PLOTS, plotName, TREE, ZIP, hill, sizeOf, tallOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { CATS } from './cats.ts'
+import { clover } from './clover.ts'
 import { ents, me } from './runtime.ts'
 import { get } from './store.ts'
 
@@ -8,6 +9,7 @@ import { get } from './store.ts'
 export type Target = { name: string; r: number } & (
   | { kind: 'player'; id: string }
   | { kind: 'cat'; i: number }
+  | { kind: 'clover' }
   | { kind: 'spot'; at: THREE.Vector3 }
   /** Whatever was clicked, held by a point on it, so it is followed if it moves. */
   | { kind: 'thing'; obj: THREE.Object3D; local: THREE.Vector3; at: THREE.Vector3 }
@@ -31,6 +33,7 @@ export const LANDMARKS: Landmark[] = [
 export const landmark = (l: Landmark): Target => ({ kind: 'spot', name: l.name, at: l.at, r: l.r })
 export const player = (id: string): Target => ({ kind: 'player', id, name: id === me.id ? 'You' : (get().players[id]?.name ?? 'Player'), r: 1 })
 export const cat = (i: number): Target => ({ kind: 'cat', i, name: CATS[i].name, r: 0.4 })
+export const bulldog: Target = { kind: 'clover', name: 'Clover', r: 0.5 }
 
 /** Filled in by Cats.tsx's own list of where each cat is drawn. */
 export const cats: { at: { x: number; z: number; ready: boolean }[] } = { at: [] }
@@ -45,6 +48,9 @@ export function where(t: Target, out: THREE.Vector3): boolean {
     const c = cats.at[t.i]
     if (!c?.ready) return false
     out.set(c.x, hill(c.x) + 0.3, c.z)
+  } else if (t.kind === 'clover') {
+    if (!clover.ready) return false
+    out.set(clover.x, hill(clover.x, clover.z) + 0.35, clover.z)
   } else {
     if (t.kind === 'thing') {
       let top: THREE.Object3D = t.obj
@@ -91,7 +97,7 @@ export function pickAt(x: number, y: number, camera: THREE.PerspectiveCamera, sc
   let best: Target | null = null
   let score = Infinity
   const tall = h / (2 * Math.tan((camera.fov * Math.PI) / 360))
-  const near = [...[me, ...ents.values()].filter((e) => !s.blocked.includes(e.id) && s.players[e.id]).map((e) => player(e.id)), ...CATS.map((_, i) => cat(i))]
+  const near = [...[me, ...ents.values()].filter((e) => !s.blocked.includes(e.id) && s.players[e.id]).map((e) => player(e.id)), ...CATS.map((_, i) => cat(i)), bulldog]
   for (const t of near) {
     if (!where(t, v)) continue
     const d = v.distanceTo(from)

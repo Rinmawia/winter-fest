@@ -51,6 +51,7 @@ import { Ramhlun } from './Ramhlun.tsx'
 import { Signposts } from './Signposts.tsx'
 import { JobGuide } from './JobGuide.tsx'
 import { Cats } from './Cats.tsx'
+import { Clover } from './Clover.tsx'
 import { Api } from './Api.tsx'
 import { Arcade, Arena, Booths, Cafe, Christmas, Ground, NearLamp, Photobooth, Pickups, Pods, Proximity, Stalls } from './Zones.tsx'
 
@@ -146,6 +147,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Projectors />
       <Camps />
       <Kites />
+      <Clover />
       <Ramhlun />
       <Grill />
       {zone && <><Strollers /><StreetOtb /><SecondhandPile /><DanceFloor /><ZoneSigns /></>}

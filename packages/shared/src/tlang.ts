@@ -7,7 +7,7 @@
  * It has that direction, south-southeast and so square to where the sun sets in December, but is drawn out: about
  * 120 m to walk, where the scale of the rest would make it 64 (Rin).
  * People stay on the trail and the meadows along it, see TRAIL. East of the crest lies camping ground among the bushes,
- * see `eastward`, and halfway up the hill road a green camp site on a shoulder that looks over the fest, see GLADE. The hill is open day and night (Rin; until then it closed at 9 PM).
+ * see `eastOf`, and halfway up the hill road a green camp site on a shoulder that looks over the fest, see GLADE. The hill is open day and night (Rin; until then it closed at 9 PM).
  */
 import { GROUND_MAP } from './tlangMap.ts'
 import type { SeatSpot } from './park.ts'
@@ -60,7 +60,7 @@ export const RIDGE_Z = 138
 
 /** Metres of camping ground on the crest's east side, beyond the trail, so many metres along the crest. */
 const EAST = 13
-const eastward = (x: number, z: number) => {
+export const eastOf = (x: number, z: number) => {
   const s = 0.424 * (x - CREST.x0) + 0.906 * (z - CREST.z0)
   return EAST * smooth(s, 4, 32) * (1 - smooth(s, 86, 112))
 }
@@ -123,7 +123,7 @@ export function toTrail(x: number, z: number): OnTrail {
     }
   }
   if (z < CREST.z0 - 8 || 0.906 * (x - near!.x) - 0.424 * (z - near!.z) <= 0) return best!
-  const wide = eastward(near!.x, near!.z)
+  const wide = eastOf(near!.x, near!.z)
   if (wide < 0.05) return best!
   const beyond = near!.d - near!.half
   return { ...near!, out: beyond - wide, east: Math.max(0, Math.min(beyond, wide)) }

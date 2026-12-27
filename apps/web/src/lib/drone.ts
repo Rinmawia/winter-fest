@@ -214,7 +214,7 @@ function startRig() {
   const t = drone.target!
   if (drone.mode === 'aim') return void aim.copy(vel)
   const d = drone.pos.distanceTo(goal)
-  const moving = t.kind === 'player' || t.kind === 'cat'
+  const moving = t.kind === 'player' || t.kind === 'cat' || t.kind === 'clover'
   rig.dist = clamp(d, ...(moving ? [t.r * 3.5, t.r * 12] as const : [Math.max(4, t.r * 1.4), Math.max(14, t.r * 4)] as const))
   rig.yaw = Math.atan2(drone.pos.x - goal.x, drone.pos.z - goal.z)
   rig.pitch = clamp(Math.asin(clamp((drone.pos.y - goal.y) / Math.max(d, 0.01), -1, 1)), 0.05, 0.9)
@@ -233,7 +233,7 @@ function rigGoal() {
 /** How much of the way out from somebody is free of tents and walls, so those never come between them and the camera. */
 function clear() {
   const t = drone.target
-  if (t?.kind !== 'player' && t?.kind !== 'cat') return 1
+  if (t?.kind !== 'player' && t?.kind !== 'cat' && t?.kind !== 'clover') return 1
   const c = Math.cos(rig.pitch)
   const dx = Math.sin(rig.yaw) * c
   const dy = Math.sin(rig.pitch)

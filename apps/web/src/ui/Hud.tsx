@@ -5,6 +5,7 @@ import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '
 import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
 import { kiteSelfie, reelKite, stopKite } from '../lib/kite.ts'
+import { FetchPill, FetchPull } from './Fetch.tsx'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, serverNow } from '../lib/runtime.ts'
@@ -147,6 +148,7 @@ export function Hud() {
           </nav>
         </>
       )}
+      <FetchPull />
       <PromptTag touch={touch} />
       <RideSeat />
       {!photo && <FloorBar />}
@@ -390,6 +392,7 @@ function Bottom({ touch }: { touch: boolean }) {
       <SkyPill />
       <InTent />
       <KitePill />
+      <FetchPill />
       <JobPill />
       <WayPill />
       <MovePill touch={touch} />
