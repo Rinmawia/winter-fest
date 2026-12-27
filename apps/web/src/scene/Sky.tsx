@@ -55,8 +55,8 @@ const base = { light: [1.45, 1.6], lite: [2, 2.05], real: [0.95, 1.15] } as cons
 
 /**
  * The sun by day and the moon by night, from the same lamp: another one would mean making every material
- * again. While you frame a photo it swings round behind the camera, as a fill light for selfies and as the
- * flash, so neither needs an extra lamp.
+ * again. While you frame a photo it swings round behind the camera, as a fill light for selfies, though not in
+ * the dark of the riverside, and as the flash, so neither needs an extra lamp.
  */
 export function SkyLight() {
   const real = useStore((s) => GFX[s.quality].real)
@@ -68,7 +68,6 @@ export function SkyLight() {
   useFrame(({ camera, scene }) => {
     stepSky()
     const flash = cam.photo && get().light
-    const fill = cam.photo && (cam.selfie || cam.kite || flash)
     // As bright as this player likes it
     const bright = get().scene.light / 100
     const bolt = lightning()
@@ -79,7 +78,11 @@ export function SkyLight() {
     above.current.intensity = (THREE.MathUtils.lerp(night * lone, day + 0.45 * (1 - sky.sunny), sky.day) + (flash ? 0.1 : 0) + bolt * 0.7) * bright
     above.current.color.setRGB(...sky.color.above.toArray(), THREE.SRGBColorSpace)
     above.current.groundColor.setRGB(...sky.color.below.toArray(), THREE.SRGBColorSpace)
-    lamp.current.intensity = Math.max(flash ? 1.9 : fill ? (cam.kite ? 0.8 : 1.6) : 0, sun, sky.moony * (real ? 0.8 : 0.45) * (1 - 0.6 * down)) * bright
+    const natural = Math.max(sun, sky.moony * (real ? 0.8 : 0.45) * (1 - 0.6 * down))
+    // At the riverside by night a selfie is as dark as the place itself, and only the flash makes it brighter (Rin, 2026-12-27)
+    const soft = cam.photo && (cam.selfie || cam.kite) ? (cam.kite ? 0.8 : 1.6) * (1 - down) : 0
+    const fill = flash || (soft > 0 && (down < 0.05 || soft > natural))
+    lamp.current.intensity = Math.max(flash ? 1.9 : soft, natural) * bright
     if (fill) lamp.current.color.set('#fff1de')
     else lamp.current.color.setRGB(...sky.light.toArray(), THREE.SRGBColorSpace)
     if (fill) camera.getWorldDirection(from).negate()
