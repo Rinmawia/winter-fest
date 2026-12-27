@@ -6,7 +6,7 @@ import { turnMove } from './camp.ts'
 import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } from './magic.ts'
 import { craftOff } from './river.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
-import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone } from './drone.ts'
+import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setRealistic } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { portrait } from './portrait.ts'
 import { setLens } from './lens.ts'
@@ -99,6 +99,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         if (e.code === 'KeyX') return untrack()
         if (e.code === 'KeyB') return void (drone.soft = !drone.soft)
         if (e.code === 'KeyL') return levelDrone()
+        if (e.code === 'KeyP') return setRealistic(get().quality !== 'ultra')
         if (e.code === 'KeyI') return dollyZoom(1)
         if (e.code === 'KeyO') return dollyZoom(-1)
         if (drone.target && /^Digit[123]$/.test(e.code)) return setTrackMode((['aim', 'follow', 'orbit'] as const)[Number(e.code[5]) - 1])

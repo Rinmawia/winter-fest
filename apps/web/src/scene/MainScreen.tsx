@@ -752,8 +752,8 @@ export function AutoResolution({ max, setDpr }: { max: number; setDpr: (dpr: num
         // The processor is what is busy, and full avatars are most of its work
         detail.share = 0.5
         const { level, quality } = get()
-        // Picked by us and too much for this device: one level down
-        if (level === 'auto' && quality !== 'low') set({ quality: lower(quality) })
+        // Picked by us and too much for this device: one level down. Realistic is never picked by us, only by the drone's switch
+        if (level === 'auto' && quality !== 'low' && quality !== 'ultra') set({ quality: lower(quality) })
         return setDpr(top)
       }
     }
@@ -767,7 +767,7 @@ export function AutoResolution({ max, setDpr }: { max: number; setDpr: (dpr: num
       } else if (s.bad >= 4) {
         // Already as blurry as it goes and still slow: a lower level does more than fewer pixels
         const { level, quality } = get()
-        if (level === 'auto' && quality !== 'low' && !portraitOn()) set({ quality: lower(quality) })
+        if (level === 'auto' && quality !== 'low' && quality !== 'ultra' && !portraitOn()) set({ quality: lower(quality) })
       }
     } else s.bad = Math.min(s.bad, 0)
     if (fps > 57 && s.step > 0 && ++s.good > 12 && s.step - 1 > s.floor) {

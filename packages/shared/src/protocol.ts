@@ -145,10 +145,13 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** When flowers wilt, for each kind that somebody has. */
 export type Wilts = Partial<Record<FlowerItem, number[]>>
 
+/** A drone's camera: x, y, z, which way it looks (radians, a positive pitch is down), and 1 while it records. */
+export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: number, rec: 0 | 1]
+
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 34
+export const PROTOCOL = 35
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -234,6 +237,8 @@ export type ClientMsg =
   | { t: 'chat'; text: string }
   /** Writing something for the global chat, said again now and then while they do. Off when they stop without sending. */
   | { t: 'typing'; on: boolean }
+  /** Where your drone is, now and then while it flies, and null once it has landed. */
+  | { t: 'drone'; p: DroneAt | null }
   | DmClientMsg
   | { t: 'contact'; tag: string; on: boolean }
   | { t: 'outfit'; slot: number; name: string; look: AvatarLook }
@@ -386,6 +391,8 @@ export type ServerMsg =
   | { t: 'chat'; id: string; name: string; text: string; near?: boolean }
   /** Only to people close enough to see the dots over their head. */
   | { t: 'typing'; id: string; on: boolean }
+  /** Somebody's drone close by. */
+  | { t: 'drone'; id: string; p: DroneAt | null }
   | DmServerMsg
   | { t: 'contacts'; contacts: Contact[] }
   | { t: 'moments'; on: boolean }

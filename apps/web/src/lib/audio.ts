@@ -13,6 +13,8 @@ let ctx: AudioContext | null = null
 let master: GainNode
 /** Stage sound (the shows' music) goes through here, for its own volume setting. */
 let stage: GainNode
+/** Heard by this player only, and never in a video: the motors of their own drone. */
+let aside: GainNode
 let crowd: GainNode
 let noise: AudioBuffer
 
@@ -21,6 +23,8 @@ export function startAudio() {
   ctx = new AudioContext()
   master = ctx.createGain()
   master.connect(ctx.destination)
+  aside = ctx.createGain()
+  aside.connect(ctx.destination)
   setMaster(get().volume)
   stage = ctx.createGain()
   stage.connect(master)
@@ -53,13 +57,13 @@ export const soundOut = () => ctx && { ctx, master }
 /** How much of everything gets through, 1 most of the time: Khuavang's silence turns it down. The stream reads it too. */
 export const ears = { k: 1 }
 export function setMaster(v: number) {
-  if (ctx) master.gain.setTargetAtTime((v / 100) * ears.k, ctx.currentTime, 0.05)
+  if (ctx) for (const g of [master, aside]) g.gain.setTargetAtTime((v / 100) * ears.k, ctx.currentTime, 0.05)
 }
 export function setStageVolume(v: number) {
   if (ctx) stage.gain.setTargetAtTime(v / 100, ctx.currentTime, 0.05)
 }
 
-function panner(x: number, y: number, z: number, ref = 5) {
+function panner(x: number, y: number, z: number, ref = 5, out = master) {
   const p = ctx!.createPanner()
   p.panningModel = 'equalpower'
   p.distanceModel = 'exponential'
@@ -68,7 +72,7 @@ function panner(x: number, y: number, z: number, ref = 5) {
   p.positionX.value = x
   p.positionY.value = y
   p.positionZ.value = z
-  p.connect(master)
+  p.connect(out)
   return p
 }
 function loopAt(x: number, y: number, z: number, play: (out: AudioNode, t: number) => void, every: number) {
@@ -578,4 +582,70 @@ export function bed(name: string, vol: number) {
   if (vol >= 0.001) b.quiet = 0
   else if (!b.quiet) b.quiet = ctx.currentTime
   else if (ctx.currentTime - b.quiet > 6) { b.src.stop(); b.gain.disconnect(); beds.delete(name) }
+}
+
+/** Two seconds of four small motors, made once. Every tone fits in a whole number of times, so it goes round without a click. */
+function motorLoop(): AudioBuffer {
+  const secs = 2
+  const rate = ctx!.sampleRate
+  const n = rate * secs
+  const buf = ctx!.createBuffer(1, n, rate)
+  const d = buf.getChannelData(0)
+  // Never quite in step with each other, which is what makes it buzz
+  const motors = [186, 189.5, 193, 198.5]
+  const parts = [1, 0.75, 0.5, 0.42, 0.26, 0.2, 0.12, 0.08]
+  for (const [m, hz] of motors.entries()) for (const [k, vol] of parts.entries()) {
+    const w = (2 * Math.PI * hz * (k + 1)) / rate
+    for (let i = 0; i < n; i++) d[i] += Math.sin(i * w + m * 1.7 + k * k) * vol * 0.075
+  }
+  // The air the propellers push: noise with the lowest and highest taken off, its end faded into its start
+  const fade = Math.round(rate * 0.1)
+  let low = 0, slow = 0
+  const air = new Float32Array(n + fade)
+  for (let i = 0; i < air.length; i++) {
+    low += (Math.random() * 2 - 1 - low) * 0.32
+    slow += (low - slow) * 0.06
+    air[i] = (low - slow) * 0.22
+  }
+  for (let i = 0; i < n; i++) d[i] += i < fade ? air[i] * (i / fade) + air[n + i] * (1 - i / fade) : air[i]
+  return buf
+}
+let motorBuf: AudioBuffer | null = null
+const MOTOR_HEAR = 40
+/** Most drones heard at once: the nearest. */
+const MOTORS = 4
+const motors = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; pan: PannerNode }>()
+/** The motors of the drones in the air, each from where it flies. `push` from 0, hovering, to 1. Your own one is quieter and stays out of videos. */
+export function droneMotors(all: { id: string; pos: THREE.Vector3; push: number; loud: number; own: boolean }[], listener: THREE.Vector3) {
+  if (ctx?.state !== 'running') return
+  const near = all.filter((d) => d.pos.distanceTo(listener) < MOTOR_HEAR + (motors.has(d.id) ? 4 : 0)).sort((a, b) => a.pos.distanceTo(listener) - b.pos.distanceTo(listener)).slice(0, MOTORS)
+  const t = ctx.currentTime
+  for (const [id, m] of motors) if (!near.some((d) => d.id === id)) {
+    m.gain.gain.setTargetAtTime(0, t, 0.08)
+    m.src.stop(t + 0.5)
+    m.src.onended = () => m.pan.disconnect()
+    motors.delete(id)
+  }
+  for (const d of near) {
+    let m = motors.get(d.id)
+    if (!m) {
+      const src = ctx.createBufferSource()
+      src.buffer = motorBuf ??= motorLoop()
+      src.loop = true
+      const gain = ctx.createGain()
+      gain.gain.value = 0
+      const pan = panner(d.pos.x, d.pos.y, d.pos.z, 4.5, d.own ? aside : master)
+      src.connect(gain).connect(pan)
+      src.playbackRate.value = 0.7
+      src.start(0, Math.random() * 2)
+      motors.set(d.id, (m = { src, gain, pan }))
+    }
+    // It fades to nothing by the edge, so none starts or stops within earshot
+    const edge = Math.min(1, Math.max(0, (MOTOR_HEAR - d.pos.distanceTo(listener)) / 12))
+    m.gain.gain.setTargetAtTime((d.own ? 0.16 : 0.42) * d.loud * edge * (0.85 + 0.3 * d.push), t, 0.12)
+    m.src.playbackRate.setTargetAtTime(0.96 + 0.26 * d.push, t, 0.18)
+    m.pan.positionX.value = d.pos.x
+    m.pan.positionY.value = d.pos.y
+    m.pan.positionZ.value = d.pos.z
+  }
 }

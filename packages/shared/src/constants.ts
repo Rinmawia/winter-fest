@@ -10,6 +10,13 @@ export const MOVE_MS = 200
 export const NEAR_M = 20
 /** How far off speech bubbles, and the dots of someone typing, can be seen, in metres. */
 export const BUBBLE_M = 45
+/** How near a player's drone people are told where it is. */
+export const DRONE_SEE_M = 100
+/** A flying drone says where it is this often while it moves, and at least every second when it hovers. */
+export const DRONE_MS = 200
+export const DRONE_STILL_MS = 1000
+/** Not heard of for this long, it is gone: its pilot closed the page or lost the connection. */
+export const DRONE_LOST_MS = 5000
 /** With this many people or fewer, talking to people nearby reaches the whole ground. */
 export const SMALL_CROWD = 40
 

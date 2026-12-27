@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { loadLocal } from './cookies.ts'
 import { capture, cam, input, me } from './runtime.ts'
 import { saveFile } from './save.ts'
+import { type Quality, canReal } from './gfx.ts'
 import { get, set, toast } from './store.ts'
 import { type Target, player, where } from './track.ts'
 import { type Film, film, loadMuxer } from './video.ts'
@@ -10,11 +11,13 @@ import { wild } from './wild.ts'
 
 /**
  * The drone, an app on everybody's phone: a camera that flies anywhere over the fest while the avatar stays
- * where it was, still dancing or riding. Nobody else sees it. Snapshots save a still of the view;
+ * where it was, still dancing or riding. Others see and hear it fly, see lib/flyers.ts. Snapshots save a still of the view;
  * recording saves the canvas as a video.
  */
 export const drone = {
   on: false, pos: new THREE.Vector3(), fast: false,
+  /** How fast it flies now, in metres a second, for the sound of its motors. */
+  speed: 0,
   /** What the camera shows: where it is, which way it looks and how far it leans, all eased after the controls. */
   eye: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0,
   /** What it keeps in the picture, and how: turning to it, flying along with it, or circling it one way or the other. */
@@ -94,6 +97,16 @@ const push = { from: 1, to: 1, t: 0, per: 1 }
 const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 
 let saved = { yaw: 0, pitch: 0, dist: 0 }
+/** The graphics to go back to after landing, once the Realistic switch was used. */
+let usual: Quality | null = null
+/** Realistic graphics for this flight only. What is picked in Settings stays as it is. */
+export function setRealistic(on: boolean) {
+  const { quality } = get()
+  if (on === (quality === 'ultra')) return
+  usual ??= quality
+  set({ quality: on ? 'ultra' : usual === 'ultra' ? 'super' : usual })
+  if (on && !canReal()) toast('Realistic is a lot for this device. Switch it off again if the picture gets choppy.')
+}
 /** `film` starts with a slow circle round your own avatar. */
 export function startDrone(film?: 'me') {
   const { war, myId } = get()
@@ -122,6 +135,8 @@ export function startDrone(film?: 'me') {
 }
 export function stopDrone() {
   if (rec) stopRecording()
+  if (usual) set({ quality: usual })
+  usual = null
   drone.on = false
   drone.target = null
   Object.assign(cam, saved)
@@ -378,6 +393,7 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
   const sin = Math.sin(drone.yaw)
   const cos = Math.cos(drone.yaw)
 
+  drone.speed = vel.length()
   drone.eye.copy(p)
   rollOver(dt, quick)
   if (still?.matches) drone.roll = 0

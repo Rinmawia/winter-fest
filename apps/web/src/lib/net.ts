@@ -4,6 +4,7 @@ import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCount
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { kiteOff } from './kite.ts'
 import { gotFetch } from './clover.ts'
+import { gotDrone } from './flyers.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { craftGone, gotCraft, gotLanded, gotLine, gotLost, riverWelcome } from './river.ts'
 import { campGone, gearGone, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
@@ -402,6 +403,9 @@ function handle(m: ServerMsg) {
       bubble(m.id, m.text)
       return
     }
+    case 'drone':
+      if (m.id !== me.id) gotDrone(m.id, m.p)
+      return
     case 'typing':
       if (!s.blocked.includes(m.id)) typer(m.id, m.on)
       return

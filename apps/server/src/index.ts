@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, FLOWER, FLOWERS, type FlowerItem, type Wilts, isFlower, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, type Close, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  type DroneAt, DRONE_LOST_MS, DRONE_SEE_M, RN, RN_LAP, Anim, FLOWER, FLOWERS, type FlowerItem, type Wilts, isFlower, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, type Close, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -100,6 +100,8 @@ export interface Player extends PlayerInfo {
   snapAt?: number
   /** Checked as an admin, so their phone shows new top-ups and stall requests. */
   admin?: boolean
+  /** Their drone while it flies. `at`: when it was last heard of. */
+  drone?: { x: number; z: number; at: number }
   muted: boolean
   /** When they last moved or did anything, for sending out people who walked away. */
   active: number
@@ -115,7 +117,7 @@ const LIMITS = {
   app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], drone: [12, 0.15], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -343,6 +345,39 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.moments.heard(m)
     const s = note('n', `${p.id},${p.p[0]},${p.p[2]},${reach}`, JSON.stringify(m))
     for (const c of this.shards.values()) c.send(s)
+  }
+
+  /** Tells the people round a drone where it is. It can be far from its pilot, so this goes by where the drone is. */
+  private droneAt(me: Player, p: unknown) {
+    const was = me.drone
+    if (p === null) {
+      if (!was) return
+      me.drone = undefined
+      return this.roundDrone(me, was, null)
+    }
+    if (!Array.isArray(p) || p.length !== 6 || !p.every(Number.isFinite) || !this.allow(me, 'drone')) return
+    const [x, y, z, yaw, pitch, rec] = p as number[]
+    // Further out or higher than any drone flies
+    if (Math.abs(x) > 600 || Math.abs(z) > 600 || y < -5 || y > 300) return
+    const r = (n: number) => Math.round(n * 100) / 100
+    me.drone = { x, z, at: Date.now() }
+    this.roundDrone(me, me.drone, [r(x), r(y), r(z), r(Math.atan2(Math.sin(yaw), Math.cos(yaw))), r(Math.max(-1.6, Math.min(1.6, pitch))), rec ? 1 : 0])
+  }
+  private roundDrone(me: Player, d: { x: number; z: number }, p: DroneAt | null) {
+    const json = JSON.stringify({ t: 'drone', id: me.id, p } satisfies ServerMsg)
+    const laps = [0]
+    // Ramhlun North goes round, so both its ends are next to each other
+    if (d.z < RN.z1) laps.push(d.x < (RN.x0 + RN.x1) / 2 ? RN_LAP : -RN_LAP)
+    for (const lap of laps) {
+      const s = note('n', `,${d.x + lap},${d.z},${DRONE_SEE_M}`, json)
+      for (const c of this.shards.values()) c.send(s)
+    }
+    // Other pilots look from their own drones
+    const now = Date.now()
+    for (const o of this.players.values()) {
+      if (!o.drone || o === me || now - o.drone.at > DRONE_LOST_MS) continue
+      if (Math.hypot(o.drone.x - d.x, o.drone.z - d.z) <= DRONE_SEE_M && laps.every((lap) => Math.hypot(o.p[0] - d.x - lap, o.p[2] - d.z) > DRONE_SEE_M)) o.at?.send(note('p', o.id, json))
+    }
   }
 
   /** Called by the worker for /api/open: a browser tab opened the page. */
@@ -940,6 +975,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     }
     const me = this.players.get(id)
     if (!me || me.at !== c) return
+    // A drone reports by itself, so it is no sign that its pilot is still there
+    if (m.t === 'drone') return this.droneAt(me, m.p)
     // Stall visits, likes and product views come with ordinary browsing, so they have their own allowance and are dropped quietly
     if (m.t === 'biz' && (m.do === 'visit' || m.do === 'view' || m.do === 'like')) { if (!this.allow(me, 'bizPing')) return }
     // A burst after a hiccup is nothing to scold about: the hits are sent again

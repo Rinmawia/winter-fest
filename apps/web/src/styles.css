@@ -1299,6 +1299,8 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .drone-lens i { font-style: normal; font-size: 13px; color: var(--dim); padding: 0 4px; } .drone-lens .btn { touch-action: none; user-select: none; -webkit-user-select: none; min-width: 40px; font-variant-numeric: tabular-nums; }
 .drone-lens .btn[aria-pressed=true] { background: var(--lamp); color: #1b1405; }
 @media (max-width: 1240px) { .drone-bar:not(.drone-tracking) .word { display: none; } }
+.drone-real i { width: 30px; height: 18px; flex: none; border-radius: 9px; background: #ffffff38; position: relative; transition: background .15s; } .drone-real i::after { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 14px; border-radius: 50%; background: #fff; transition: translate .15s; }
+.drone-real[aria-checked=true] i { background: var(--lamp); } .drone-real[aria-checked=true] i::after { translate: 12px 0; background: #1b1405; }
 .drone-lens input { width: 110px; accent-color: var(--lamp); }
 .drone-tracking > b { max-width: 180px; } .drone-tracking .btn .word { margin-left: -4px; }
 .drone-tracking .seg { flex-wrap: nowrap; } .drone-tracking .seg button { padding: 4px 12px; }

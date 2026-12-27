@@ -22,6 +22,7 @@ import { AutoResolution, MainScreen, RenderLoop } from './MainScreen.tsx'
 import { Players } from './Players.tsx'
 import { SponsorBanners } from './Sponsor.tsx'
 import { Thleng } from './Thleng.tsx'
+import { Flyers } from './Flyers.tsx'
 import { Kites } from './Kites.tsx'
 import { Projectors } from './Projectors.tsx'
 import { Speakers } from './Speakers.tsx'
@@ -61,7 +62,7 @@ import { Arcade, Arena, Booths, Cafe, Christmas, Ground, NearLamp, Photobooth, P
 const NIGHT = '#081a1c'
 
 function TooSlow() {
-  useTooSlow(() => toast('Realistic graphics is a lot for this device. Pick Super or High in Settings for a smoother picture.'))
+  useTooSlow(() => toast(get().drone && get().level !== 'ultra' ? 'Realistic graphics is a lot for this device. Switch it off in the drone\'s buttons for a smoother picture.' : 'Realistic graphics is a lot for this device. Pick Super or High in Settings for a smoother picture.'))
   return null
 }
 
@@ -150,6 +151,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       <Projectors />
       <Camps />
       <Kites />
+      <Flyers />
       <Clover />
       <Ramhlun />
       <Grill />

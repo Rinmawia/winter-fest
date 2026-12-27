@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { DRONE, type TrackMode, recordMax, stopRecording, dollyZoom, drone, droneSnapshot, levelDrone, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
+import { DRONE_MS, DRONE_STILL_MS, type DroneAt } from '@winter-fest/shared'
+import { DRONE, type TrackMode, setRealistic, recordMax, stopRecording, dollyZoom, drone, droneSnapshot, levelDrone, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { inMatch, myEmotes, playEmote } from '../lib/actions.ts'
 import { CATS } from '../lib/cats.ts'
 import { ents, input, me } from '../lib/runtime.ts'
-import { set, useStore } from '../lib/store.ts'
+import { get, set, useStore } from '../lib/store.ts'
 import { LANDMARKS, type Target, bulldog, cat, landmark, player } from '../lib/track.ts'
 import { Chat, TouchChat } from './Chat.tsx'
 import { Asks, Connection } from './Hud.tsx'
@@ -156,6 +157,22 @@ export function DroneHud() {
     const t = setInterval(() => { if (Date.now() - last < 60_000) send({ t: 'here' }) }, 60_000)
     return () => { clearInterval(t); for (const k of kinds) removeEventListener(k, here) }
   }, [])
+  // Where it flies, for everybody near it
+  useEffect(() => {
+    let sent = ''
+    let at = 0
+    const t = setInterval(() => {
+      const r = (n: number) => Math.round(n * 100) / 100
+      const { eye, yaw, pitch } = drone
+      const p: DroneAt = [r(eye.x), r(eye.y), r(eye.z), r(yaw), r(pitch), get().droneRec ? 1 : 0]
+      if (String(p) === sent && Date.now() - at < DRONE_STILL_MS) return
+      sent = String(p)
+      at = Date.now()
+      send({ t: 'drone', p })
+    }, DRONE_MS)
+    return () => { clearInterval(t); send({ t: 'drone', p: null }) }
+  }, [])
+  const real = useStore((s) => s.quality === 'ultra')
   const [fast, setFast] = useState(drone.fast)
   const speed = () => { drone.fast = !drone.fast; setFast(drone.fast) }
   return (
@@ -170,6 +187,7 @@ export function DroneHud() {
         <Zoom />
         <button className="btn" aria-expanded={list} onClick={() => set({ droneList: !list })}><Icon n="target" size={18} />Track{!touch && <kbd>G</kbd>}</button>
         <button className="btn" title="Blur, roll and dolly zoom" aria-pressed={lens} aria-expanded={lens} onClick={() => setLens(!lens)}><Icon n="portrait" size={18} />Effects</button>
+        <button className="btn drone-real" role="switch" aria-checked={real} title="Shadows, light rays and film colors for this flight" onClick={() => setRealistic(!real)}>Realistic<i aria-hidden="true" />{!touch && <kbd>P</kbd>}</button>
         <button className="btn" aria-label="Chat" aria-pressed={chat} onClick={() => set({ chatOverlay: !chat, typing: false })}><Icon n="chat" size={18} /><span className="word">{chat ? 'Hide chat' : 'Chat'}</span></button>
         <button className="btn primary" onClick={stopDrone}><Icon n="close" size={18} />Land{!touch && <kbd>Esc</kbd>}</button>
       </div>
