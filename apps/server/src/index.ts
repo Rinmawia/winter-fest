@@ -285,6 +285,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     Biz.tables(sql)
     Jobs.tables(sql)
     Camps.tables(sql)
+    Speakers.tables(sql)
     Dms.tables(sql)
     Visits.tables(sql)
     Moments.tables(sql)
@@ -296,6 +297,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.jobs.zone = this.kv('noVehicles') === 'true'
     this.jobs.start()
     this.camps.start()
+    this.speakers.start()
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'pets')) sql.exec(`ALTER TABLE people ADD COLUMN pets TEXT`)
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
     // Guests who never had coins are forgotten after a while

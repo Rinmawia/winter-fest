@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { blip } from './audio.ts'
 import { loadLocal, saveLocal } from './cookies.ts'
 import { send } from './net.ts'
-import { me } from './runtime.ts'
+import { me, serverNow } from './runtime.ts'
 import { get, set, toast } from './store.ts'
 
 /** Planted Bluetooth speakers and projectors as this page knows them. The server keeps them, see speakers.ts there; stallMusic.ts plays the speakers, scene/projectorPlayer.ts the projectors. */
@@ -43,7 +43,11 @@ export function gotSpeaker(m: SpeakerMsg) {
   switch (m.t) {
     case 'speaker': {
       // Still being adjusted here: what comes back is a moment old
-      const s = aimed && m.s.id === plantedId('projector', myTag()) && performance.now() - aimed.at < 1500 ? { ...m.s, ...aimed.v } : m.s
+      let s = aimed && m.s.id === plantedId('projector', myTag()) && performance.now() - aimed.at < 1500 ? { ...m.s, ...aimed.v } : m.s
+      if (sought && sought.id === s.id && sought.song === s.song?.id && performance.now() - sought.at < 1500) {
+        const to = sought.to + (s.held === undefined ? (performance.now() - sought.at) / 1000 : 0)
+        if (Math.abs(secsIn(s) - to) > 2) s = placed(s, to)
+      }
       const had = list.some((x) => x.id === s.id)
       put({ list: had ? list.map((x) => (x.id === s.id ? s : x)) : [...list, s] })
       // Just planted: on to picking the music
@@ -82,6 +86,30 @@ export function aimProjector(v: Aim) {
     aimed!.at = performance.now()
     tell({ do: 'aim', kind: 'projector', ...aimed!.v })
   }, 550)
+}
+
+/** How far into its song or video it is, in seconds. */
+export const secsIn = (s: Speaker) => (s.song ? Math.min(s.song.secs, Math.max(0, (s.held ?? serverNow() - s.at) / 1000)) : 0)
+const placed = (s: Speaker, secs: number): Speaker => (s.held === undefined ? { ...s, at: serverNow() - secs * 1000 } : { ...s, held: secs * 1000 })
+let sought: { id: string; song: number; to: number; at: number } | null = null
+let seeking: ReturnType<typeof setTimeout> | undefined
+/** Goes to `to` seconds into what my speaker or projector plays: here at once, and for everybody once I stop tapping. */
+export function seekMine(kind: Planted, to: number) {
+  const id = plantedId(kind, myTag())
+  const s = myPlanted(kind)
+  if (!s?.song) return
+  to = Math.min(s.song.secs - 1, Math.max(0, to))
+  const song = s.song.id
+  sought = { id, song, to, at: performance.now() }
+  put({ list: st().list.map((x) => (x.id === id ? placed(x, to) : x)) })
+  clearTimeout(seeking)
+  seeking = setTimeout(() => {
+    const now = myPlanted(kind)
+    // The next one may have begun meanwhile
+    if (now?.song?.id !== song) return
+    sought = { id, song, to: secsIn(now), at: performance.now() }
+    tell({ do: 'seek', kind, to: sought.to })
+  }, 350)
 }
 
 let last = 0

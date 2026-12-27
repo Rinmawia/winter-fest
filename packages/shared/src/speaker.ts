@@ -25,6 +25,8 @@ export const SPEAKER = {
   reach: 0.9,
   /** How long it stays after its owner left the fest. */
   keepMs: 3 * 60_000,
+  /** After the game server restarted, its owner gets this long to be back. */
+  backMs: 10 * 60_000,
   /** How long an invitation can be answered. */
   askMs: 60_000,
   /** A song begins this long after everybody hears about it. */

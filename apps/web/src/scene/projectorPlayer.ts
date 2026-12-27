@@ -5,7 +5,7 @@ import { ears } from '../lib/audio.ts'
 import { filming } from '../lib/filming.ts'
 import { me, serverNow } from '../lib/runtime.ts'
 import { myTag, speakerAt, useSpeakers } from '../lib/speakers.ts'
-import { film, hold, isIOS } from '../lib/stallMusic.ts'
+import { film, hold, isIOS, jumps } from '../lib/stallMusic.ts'
 import { get, toast } from '../lib/store.ts'
 import { type YTPlayer, backToStage, cssScene, faceVideo, frameHome, isFacing, loadApi } from './MainScreen.tsx'
 
@@ -42,6 +42,7 @@ let loaded = ''
 let loadedAt = 0
 let soughtAt = 0
 let applied = -1
+const jump = jumps()
 let unmutedAt = 0
 /** The browser wants a tap before this player may be heard. */
 let refused = false
@@ -159,7 +160,9 @@ export function stepProjector() {
   }
   const state = player.getPlayerState()
   resting = p.held !== undefined
-  if (now - soughtAt > (resting ? 1500 : SEEK_MS) && (state === 1 || state === 2) && Math.abs(player.getCurrentTime() - at) > DRIFT) {
+  const jumped = jump.due(loaded, at, resting) && (state === 1 || state === 2 || state === 3)
+  if (jumped || (now - soughtAt > (resting ? 1500 : SEEK_MS) && (state === 1 || state === 2) && Math.abs(player.getCurrentTime() - at) > DRIFT)) {
+    if (jumped) jump.done()
     soughtAt = now
     player.seekTo(at, true)
   }

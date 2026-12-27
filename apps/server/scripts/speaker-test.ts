@@ -1,8 +1,10 @@
 /**
  * The Bluetooth speaker: run against `wrangler dev` with COINS_DEMO, ADMIN_TOKEN=dev, YOUTUBE_KEY=x and
  * YOUTUBE_API=http://127.0.0.1:9998, which this script serves as a stand-in for the YouTube Data API.
+ * With RESTART, a shell command that restarts that server on the same state, it also checks what outlives that.
  */
 import assert from 'node:assert/strict'
+import { execSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { ITEM_PRICE, PROJECTOR, type Pos, SPEAKER, hill, speakerGain, speakerOk } from '@winter-fest/shared'
 import { TestPlayer } from './client.ts'
@@ -102,9 +104,12 @@ await wait(1000)
 a.send({ t: 'speaker', do: 'pause', on: false })
 const again = (await b.wait('speaker')).s
 assert.ok(again.held === undefined && Math.abs(Date.now() - again.at - held) < 400)
+b.send({ t: 'speaker', do: 'seek', to: 5 })
+a.send({ t: 'speaker', do: 'seek', to: 90 })
+assert.ok(Math.abs(Date.now() - (await b.wait('speaker')).s.at - 90_000) < 400)
 a.send({ t: 'speaker', do: 'skip' })
 assert.equal((await b.wait('speaker')).s.song!.vid, 'LONGsong001')
-ok('volume, pause and skip are the owner\'s alone, and a guest has at most 3 songs waiting')
+ok('volume, pause, skip and the place in the song are the owner\'s alone, and a guest has at most 3 songs waiting')
 
 await wait(1500)
 const room = (await b.wait('speakerRoom', (m) => m.room.queue.length === 2)).room
@@ -201,6 +206,37 @@ await b.wait('speaker', (m) => m.s.id === a2.tag && m.s.held === undefined)
 a2.send({ t: 'speaker', do: 'pack', kind: 'projector' })
 await b.wait('speakerGone', (m) => m.id === film)
 ok('too far from the projector the speaker goes back to its own song, and packing up the projector leaves the speaker')
+
+if (process.env.RESTART) {
+  await wait(4000)
+  a2.send({ t: 'speaker', do: 'plant', kind: 'projector' })
+  a2.send({ t: 'speaker', do: 'invite', kind: 'projector', to: b.id })
+  await b.wait('speakerAsk')
+  b.send({ t: 'speaker', do: 'join', id: film })
+  for (const url of ['FULLmovie01', 'LONGsong002', 'LONGsong003']) { a2.send({ t: 'speaker', do: 'add', id: film, url }); await wait(4200) }
+  a2.send({ t: 'speaker', do: 'seek', kind: 'projector', to: 1800 })
+  a2.send({ t: 'speaker', do: 'aim', kind: 'projector', ry: 1.5, up: 3, size: 1.4 })
+  a2.send({ t: 'speaker', do: 'volume', vol: 35 })
+  await wait(1500)
+  // A newcomer sees what is there. `held` differs from nothing by a missing key
+  const see = async () => { const p = new TestPlayer('Eye', on(-80, 47)); await p.ready; const l = p.welcome.speakers!; p.ws.close(); return l.sort((x, y) => x.id.localeCompare(y.id)) }
+  const before = await see()
+  assert.equal(before.length, 2)
+  execSync(process.env.RESTART, { stdio: 'ignore' })
+  assert.deepEqual(await see(), before)
+  const back = new TestPlayer('Owner', on(-80, 44), token)
+  await back.ready
+  const queue = back.welcome.speakerRooms!.find((x) => x.id === film)!
+  assert.deepEqual([queue.queue.map((x) => x.vid), queue.guests], [['LONGsong002', 'LONGsong003'], [{ tag: b.tag, name: 'Guest' }]])
+  back.send({ t: 'speaker', do: 'skip', kind: 'projector' })
+  assert.equal((await back.wait('speaker', (m) => m.s.id === film)).s.song!.vid, 'LONGsong002')
+  back.send({ t: 'speaker', do: 'pack', kind: 'projector' })
+  back.send({ t: 'speaker', do: 'pack' })
+  await back.wait('speakerGone', (m) => m.id === back.tag)
+  execSync(process.env.RESTART, { stdio: 'ignore' })
+  assert.deepEqual(await see(), [])
+  ok('after a restart both stand where they stood, as far along, with their queues and guests, and what was packed up stays packed up')
+}
 for (const p of [a2, b, c]) p.ws.close()
 yt.close()
 console.log('all good')

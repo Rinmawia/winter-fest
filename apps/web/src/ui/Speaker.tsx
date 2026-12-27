@@ -1,8 +1,8 @@
 import { ITEM_PRICE, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type Speaker, type SpeakerSong, plantedId, plantedKind, soundOf, speakerOk, youtubeId } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { useAdminWaiting } from '../lib/biz.ts'
-import { me, serverNow } from '../lib/runtime.ts'
-import { type Aim, aimProjector, answerSpeaker, openPlanted, openSpeaker, plantMine, speakersOff, tell, useSpeakers } from '../lib/speakers.ts'
+import { me } from '../lib/runtime.ts'
+import { type Aim, aimProjector, answerSpeaker, openPlanted, openSpeaker, plantMine, secsIn, seekMine, speakersOff, tell, useSpeakers } from '../lib/speakers.ts'
 import { placeVideo, unlockSpeaker } from '../lib/stallMusic.ts'
 import { openStore } from '../lib/jobs.ts'
 import { useStore } from '../lib/store.ts'
@@ -23,7 +23,8 @@ const SAY = {
   projector: { title: 'Projector', one: 'video', many: 'videos', limit: `Movies, shows, short films and songs, up to ${PROJECTOR.maxSecs / 3600} hours each. Some movies on YouTube can only be watched on YouTube itself.`, pitch: 'Movie night, in the air', about: `Plant a projector in ${SPEAKER_WHERE} and show movies and music videos from YouTube to everyone around. The sound comes out of your own Bluetooth speaker beside it.`, then: 'Set it down facing where the picture should hang, then pick a video here.' },
 } as const
 const unlock = (id: string) => (plantedKind(id) === 'projector' ? unlockFilm() : unlockSpeaker())
-const secsIn = (s: Speaker) => (s.song ? Math.min(s.song.secs, Math.max(0, (s.held ?? serverNow() - s.at) / 1000)) : 0)
+/** One tap back or forward, in seconds. */
+const HOP = 10
 
 /** The song's own video while you hear it, so a browser that wants a tap before it plays sound gets one. Its picture otherwise. */
 function Video({ s }: { s: Speaker }) {
@@ -58,17 +59,23 @@ function Video({ s }: { s: Speaker }) {
   )
 }
 
-/** How far it is. The owner of a projector can go to another place in a long movie. */
+/** How far it is. Its owner can go to another place in it. */
 function Progress({ s, seek }: { s: Speaker; seek?: boolean }) {
   const [to, setTo] = useState<number | null>(null)
-  const go = () => { if (to === null) return; tell({ do: 'seek', kind: plantedKind(s.id), to }); setTimeout(() => setTo(null), 600) }
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Once the slider rests: browsers do not agree on what comes last, the change or the release
+  const drag = (n: number) => {
+    setTo(n)
+    clearTimeout(wait.current)
+    wait.current = setTimeout(() => { seekMine(plantedKind(s.id), n); setTo(null) }, 250)
+  }
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(t)
   }, [])
   const at = to ?? secsIn(s)
-  return <div className="spk-time">{seek && s.song ? <input type="range" aria-label="Place in the video" min={0} max={Math.max(1, s.song.secs - 1)} step={5} value={at} onChange={(e) => setTo(Number(e.target.value))} onPointerUp={go} onKeyUp={go} onBlur={go} /> : <i style={{ '--k': s.song ? at / s.song.secs : 0 } as React.CSSProperties} />}<small>{clock(at)}</small><small>{clock(s.song?.secs ?? 0)}</small></div>
+  return <div className="spk-time">{seek && s.song ? <input type="range" aria-label={`Place in the ${SAY[plantedKind(s.id)].one}`} aria-valuetext={`${clock(at)} of ${clock(s.song.secs)}`} min={0} max={Math.max(1, s.song.secs - 1)} step={s.song.secs > 1200 ? 5 : 1} value={at} onChange={(e) => drag(Number(e.target.value))} /> : <i style={{ '--k': s.song ? at / s.song.secs : 0 } as React.CSSProperties} />}<small>{clock(at)}</small><small>{clock(s.song?.secs ?? 0)}</small></div>
 }
 
 function Volume({ vol }: { vol: number }) {
@@ -203,14 +210,16 @@ function Panel({ s, mine }: { s: Speaker; mine: boolean }) {
     <>
       <Video s={s} />
       <div className="spk-now"><b>{s.song?.title ?? 'Nothing is playing'}</b><small>{s.song ? `Added by ${s.song.name}${s.held !== undefined ? ', paused' : ''}` : film ? `${film.song!.title} is on the projector.` : room ? `Add a ${say.one} and it starts right away.` : `${s.name} has not picked a ${say.one} yet.`}</small></div>
-      {s.song && <Progress s={s} seek={mine && kind === 'projector'} />}
+      {s.song && <Progress s={s} seek={mine && !film} />}
+      {mine && s.song && !film && <div className="spk-keys">
+        <button className="btn" aria-label={`Back ${HOP} seconds`} onClick={() => seekMine(kind, secsIn(s) - HOP)}>−{HOP} s</button>
+        <button className="btn primary" onClick={() => tell({ do: 'pause', kind, on: s.held === undefined })}>{s.held === undefined ? 'Pause' : 'Play'}</button>
+        <button className="btn" aria-label={`Forward ${HOP} seconds`} onClick={() => seekMine(kind, secsIn(s) + HOP)}>+{HOP} s</button>
+        <button className="btn" onClick={() => tell({ do: 'skip', kind })}>{queue.length ? `Next ${say.one}` : 'Stop'}</button>
+      </div>}
       {film && <p className="hint">It is playing the sound of {mine ? 'your' : `${s.name}'s`} projector now. Songs go on after that.</p>}
       {kind === 'projector' && <Sound p={s} mine={mine} />}
       {kind === 'speaker' && s.song && !hear && !off && s.held === undefined && s.vol > 0 && <p className="hint" key={zone}>{here ? 'You are too far away to hear it. Walk closer.' : 'Speakers are not heard here at the fest. Walk over to it to listen.'}</p>}
-      {mine && s.song && !film && <div className="spk-keys">
-        <button className="btn primary" onClick={() => tell({ do: 'pause', kind, on: s.held === undefined })}>{s.held === undefined ? 'Pause' : 'Play'}</button>
-        <button className="btn" onClick={() => tell({ do: 'skip', kind })}>{queue.length ? `Next ${say.one}` : 'Stop'}</button>
-      </div>}
       {mine && kind === 'speaker' && <Volume vol={s.vol} />}
       {room ? <>
         <AddSong id={s.id} />

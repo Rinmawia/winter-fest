@@ -34,6 +34,22 @@ const SEEK_MS = 6000
 /** A player that is silent this long after it was told to play is being held back by the browser. */
 const BLOCKED_MS = 4000
 
+/** Tells when a song or video jumped, given how far into it (s) everybody is now, until `done`. */
+export function jumps() {
+  let key = '', at = 0, then = 0, due = false
+  return {
+    due(k: string, now: number, paused: boolean) {
+      const t = performance.now()
+      const gone = paused ? 0 : (t - then) / 1000
+      if (k !== key) due = false
+      else if (Math.abs(now - at - gone) > 1) due = true
+      key = k; at = now; then = t
+      return due
+    },
+    done() { due = false },
+  }
+}
+
 interface Player {
   playVideo(): void
   pauseVideo(): void
@@ -60,6 +76,8 @@ let loadedAt = 0
 let soughtAt = 0
 let applied = -1
 let playing: Source | null = null
+/** Where the song was a moment ago. Anywhere else than just after that, and its owner went to another place in it. */
+const jump = jumps()
 
 const AWAY = { position: 'fixed', left: '-400px', top: 'auto', bottom: '0', width: '200px', height: '120px', opacity: '0', pointerEvents: 'none', zIndex: 'auto', clipPath: 'none', overflow: 'hidden' }
 /** The stage player loads YouTube's API; this one waits for it rather than loading it again. */
@@ -159,6 +177,11 @@ export function stepStallMusic() {
   }
   const state = player.getPlayerState()
   if (want.speaker) {
+    if (jump.due(want.key, want.at!, want.paused === true) && (state === 1 || state === 2 || state === 3)) {
+      jump.done()
+      soughtAt = Date.now()
+      player.seekTo(want.at!, true)
+    }
     if (want.paused) { if (state === 1) player.pauseVideo(); return hold(false) }
     // Paused by its owner and on again, or stopped by the phone
     if (state === 2 && !useSpeakers.getState().blocked) player.playVideo()

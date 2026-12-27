@@ -6,6 +6,7 @@ import { type VideoInfo } from './youtube.ts'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; admin?: boolean; bot?: unknown }
 interface Host {
+  sql: <T = Record<string, string | number | null>>(q: TemplateStringsArray, ...v: (string | number | null)[]) => T[]
   players: Map<string, Who>
   sendTo(id: string, m: ServerMsg): void
   sendAll(uid: string, m: ServerMsg): void
@@ -37,7 +38,7 @@ const KINDS = ['speaker', 'projector'] as const
 const ALOFT: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.ride, Anim.fly, Anim.float, Anim.lifted, Anim.jump])
 const r2 = (n: number) => Math.round(n * 100) / 100
 
-/** The Bluetooth speakers and projectors people planted: where they stand, what they play and who may add to it. Kept in memory only. */
+/** The Bluetooth speakers and projectors people planted: where they stand, what they play and who may add to it. All of it outlives a restart of the server (Rin, 2026-12-27). */
 export class Speakers {
   /** By kind and wallet: one of each for everybody. */
   private on = new Map<string, Kept>()
@@ -45,14 +46,45 @@ export class Speakers {
   private at = 0
   constructor(private h: Host) {}
 
-  list = (): Speaker[] => [...this.on.values()].map((s) => s.pub)
+  static tables(sql: SqlStorage) {
+    sql.exec(`CREATE TABLE IF NOT EXISTS planted (key TEXT PRIMARY KEY, data TEXT NOT NULL)`)
+  }
+  /** Everything stands where it stood. The clocks went on meanwhile, so what played is as far along as on everybody's page. */
+  start(now = Date.now()) {
+    for (const { key, data } of this.h.sql<{ key: string; data: string }>`SELECT key, data FROM planted`) {
+      const k = JSON.parse(data) as Omit<Kept, 'guests' | 'asked'> & { guests: [string, { tag: string; name: string }][]; asked: [string, number][] }
+      const s: Kept = { ...k, guests: new Map(k.guests), asked: new Map(k.asked) }
+      // The restart threw its owner out as well, without a word
+      s.gone ||= now + SPEAKER.backMs - SPEAKER.keepMs
+      this.on.set(key, s)
+      this.songs = Math.max(this.songs, s.pub.song?.id ?? 0, ...s.queue.map((q) => q.id))
+    }
+  }
+  private keep(s: Kept) {
+    const key = `${s.kind}:${s.uid}`
+    // Packed up in the meantime
+    if (this.on.get(key) !== s) return
+    this.h.sql`INSERT INTO planted (key, data) VALUES (${key}, ${JSON.stringify({ ...s, guests: [...s.guests], asked: [...s.asked] })}) ON CONFLICT (key) DO UPDATE SET data = excluded.data`
+  }
+  /** Packs up those whose owner is gone for too long. */
+  private sweep(now: number) { for (const s of [...this.on.values()]) if (s.gone && now - s.gone > SPEAKER.keepMs) this.off(s.uid, s.kind) }
+
+  /** For somebody who comes in. With nobody here the clock stands still, so what ran out since then goes first. */
+  list(): Speaker[] {
+    this.sweep(Date.now())
+    return [...this.on.values()].map((s) => s.pub)
+  }
   /** The ones this wallet owns or was invited to. */
   rooms = (uid: string): SpeakerRoom[] => [...this.on.values()].filter((s) => s.uid === uid || s.guests.has(uid)).map((s) => this.room(s))
   private room = (s: Kept): SpeakerRoom => ({ id: s.pub.id, queue: s.queue, guests: [...s.guests.values()] })
   private of = (kind: Planted, uid: string) => this.on.get(`${kind}:${uid}`)
   private find = (id: unknown) => [...this.on.values()].find((s) => s.pub.id === id)
-  private news(s: Kept) { this.h.all({ t: 'speaker', s: s.pub }) }
+  private news(s: Kept) {
+    this.keep(s)
+    this.h.all({ t: 'speaker', s: s.pub })
+  }
   private roomNews(s: Kept) {
+    this.keep(s)
     const room = this.room(s)
     for (const uid of [s.uid, ...s.guests.keys()]) this.h.sendAll(uid, { t: 'speakerRoom', room })
   }
@@ -61,9 +93,9 @@ export class Speakers {
   tick(now = Date.now()) {
     if (now - this.at < 1000) return
     this.at = now
-    for (const s of [...this.on.values()]) {
-      if (s.gone && now - s.gone > SPEAKER.keepMs) this.off(s.uid, s.kind)
-      else if (s.pub.song && s.pub.held === undefined && now >= s.pub.at + s.pub.song.secs * 1000) this.next(s)
+    this.sweep(now)
+    for (const s of this.on.values()) {
+      if (s.pub.song && s.pub.held === undefined && now >= s.pub.at + s.pub.song.secs * 1000) this.next(s)
     }
     for (const s of this.on.values()) if (s.kind === 'speaker') this.lend(s)
   }
@@ -75,12 +107,13 @@ export class Speakers {
     if (on) {
       s.lent = { song: s.pub.song !== null && s.pub.held === undefined }
       if (s.lent.song) this.hold(s, true)
-      return
+      return this.keep(s)
     }
     const { song } = s.lent!
     s.lent = undefined
     if (song) this.hold(s, false)
     else if (!s.pub.song) this.next(s)
+    this.keep(s)
   }
   private hold(s: Kept, on: boolean) {
     const { song, at, held } = s.pub
@@ -100,16 +133,17 @@ export class Speakers {
     if (song) this.roomNews(s)
   }
   /** Back on another visit, or after a lost connection. */
-  came(uid: string) { for (const k of KINDS) { const s = this.of(k, uid); if (s) s.gone = 0 } }
+  came(uid: string) { for (const k of KINDS) { const s = this.of(k, uid); if (s?.gone) { s.gone = 0; this.keep(s) } } }
   left(uid: string) {
     if ([...this.h.players.values()].some((p) => p.uid === uid)) return
-    for (const k of KINDS) { const s = this.of(k, uid); if (s) s.gone = Date.now() }
+    for (const k of KINDS) { const s = this.of(k, uid); if (s) { s.gone = Date.now(); this.keep(s) } }
   }
   /** Packed up, given away or taken by a moderator. */
   off(uid: string, kind: Planted) {
     const s = this.of(kind, uid)
     if (!s) return
     this.on.delete(`${kind}:${uid}`)
+    this.h.sql`DELETE FROM planted WHERE key = ${`${kind}:${uid}`}`
     this.h.all({ t: 'speakerGone', id: s.pub.id })
   }
 
@@ -179,6 +213,7 @@ export class Speakers {
         if (!to || to.bot || to.uid === me.uid || mine.guests.has(to.uid)) return
         if (mine.guests.size >= SPEAKER.guests) return tell(`You can invite ${SPEAKER.guests} people.`)
         mine.asked.set(to.uid, Date.now() + SPEAKER.askMs)
+        this.keep(mine)
         return this.h.sendTo(to.id, { t: 'speakerAsk', id: mine.pub.id, from: me.id, name: me.name })
       }
       case 'uninvite': {
