@@ -4,6 +4,7 @@ import type { Entry } from './crowd.ts'
 import type { FestiveId, PackId, ShopMode, TopUp } from './coins.ts'
 import type { GameId, TierId } from './constants.ts'
 import type { LegendId, SpellId } from './legends.ts'
+import type { FlowerItem } from './flowers.ts'
 import type { ItemId, StockItem } from './items.ts'
 import type { RuaiPhase } from './ruai.ts'
 import type { MyThleng, ThlengGift, ThlengState } from './thleng.ts'
@@ -141,10 +142,13 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
   img?: string
 }
 
+/** When flowers wilt, for each kind that somebody has. */
+export type Wilts = Partial<Record<FlowerItem, number[]>>
+
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 32
+export const PROTOCOL = 33
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -348,7 +352,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; bucket?: Caught[]; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; bucket?: Caught[]; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; /** When each of your flowers wilts, soonest first. */ wilts?: Wilts; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -493,7 +497,7 @@ export type ServerMsg =
   /** Somebody lit a firework. `hue` and `style` pick its burst. */
   | { t: 'firework'; id: string; p: [number, number, number]; v: [number, number, number]; hue: number; style: number }
   /** How many of a one-time thing you have left. */
-  | { t: 'stock'; item: StockItem; n: number }
+  | { t: 'stock'; item: StockItem; n: number; /** Only for flowers: when each one wilts, soonest first. */ wilts?: number[] }
   /** A fountain or bomb set down; it goes off `fuse` ms after this arrives. */
   /** Somebody threw a stick for Clover, or, when null, they stopped playing. */
   | { t: 'fetch'; f: Fetch | null }

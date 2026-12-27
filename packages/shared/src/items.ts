@@ -1,5 +1,6 @@
 import { LEGENDS, legendOf } from './legends.ts'
 import { pieceOf } from './avatar.ts'
+import { isFlower } from './flowers.ts'
 import { PETS, type PetKind, petOf } from './pets.ts'
 
 export const ITEMS = {
@@ -104,6 +105,20 @@ export const ITEMS = {
   // Planted on the ground, then run from the Speaker app, see speaker.ts
   speaker: { name: 'Bluetooth speaker', use: 'Plant', hint: 'Plant it in the park, the carnival, the kawnchei or on the hill, and play songs from YouTube for everyone around.' },
   projector: { name: 'Projector', use: 'Plant', hint: 'Plant it where a speaker may stand, and show movies and music videos from YouTube in the air like a hologram. The sound needs a Bluetooth speaker beside it.' },
+  // Flowers from the Store, see flowers.ts
+  daisy: { name: 'Daisy', use: 'Hold out', hint: 'Small, white and cheerful.' },
+  carnation: { name: 'Carnation', use: 'Hold out', hint: 'Soft pink ruffles on a long stem.' },
+  tulip: { name: 'Tulip', use: 'Hold out', hint: 'A neat purple cup from the first days of spring.' },
+  sunflower: { name: 'Sunflower', use: 'Hold out', hint: 'A big yellow face that looks for the sun.' },
+  rose: { name: 'Red rose', use: 'Hold out', hint: 'For somebody you like very much.' },
+  lily: { name: 'Lily', use: 'Hold out', hint: 'A white star with golden tips.' },
+  senhri: { name: 'Senhri orchid', use: 'Hold out', hint: 'Red Vanda, the state flower of Mizoram.' },
+  posy: { name: 'Little posy', use: 'Hold out', hint: 'A handful of daisies and carnations, tied with a ribbon.' },
+  tulipBunch: { name: 'Bouquet of tulips', use: 'Hold out', hint: 'Seven tulips in many colors.' },
+  sunflowerBunch: { name: 'Bouquet of sunflowers', use: 'Hold out', hint: 'Five sunflowers, bright as a summer day.' },
+  mixedBouquet: { name: 'Mixed bouquet', use: 'Hold out', hint: 'Some of everything, wrapped in paper.' },
+  lilyBouquet: { name: 'Bouquet of lilies', use: 'Hold out', hint: 'White and pink lilies, for a big day.' },
+  roseBouquet: { name: 'Bouquet of red roses', use: 'Hold out', hint: 'A dozen red roses. No words needed.' },
   // See kite.ts
   kite: { name: 'Kite', use: 'Fly', hint: 'Fly it on the peak of Sakawrhmuituai Tlang, and take a selfie from up there. No two look the same.' },
 } as const
@@ -300,6 +315,20 @@ export const STOCK = {
   apiIce: { price: 500, fuse: 0, burn: 0, odds: 0 },
   // A string can snap, so it is good to have a spare (Rin, 2026-12-27), see kite.ts
   kite: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  // They wilt after a week, see flowers.ts. Between 5 and 100 coins (Rin, 2026-12-27)
+  daisy: { price: 5, fuse: 0, burn: 0, odds: 0 },
+  carnation: { price: 6, fuse: 0, burn: 0, odds: 0 },
+  tulip: { price: 8, fuse: 0, burn: 0, odds: 0 },
+  sunflower: { price: 8, fuse: 0, burn: 0, odds: 0 },
+  rose: { price: 10, fuse: 0, burn: 0, odds: 0 },
+  lily: { price: 12, fuse: 0, burn: 0, odds: 0 },
+  senhri: { price: 15, fuse: 0, burn: 0, odds: 0 },
+  posy: { price: 25, fuse: 0, burn: 0, odds: 0 },
+  tulipBunch: { price: 45, fuse: 0, burn: 0, odds: 0 },
+  sunflowerBunch: { price: 50, fuse: 0, burn: 0, odds: 0 },
+  mixedBouquet: { price: 60, fuse: 0, burn: 0, odds: 0 },
+  lilyBouquet: { price: 75, fuse: 0, burn: 0, odds: 0 },
+  roseBouquet: { price: 100, fuse: 0, burn: 0, odds: 0 },
 } as const
 export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
@@ -355,6 +384,6 @@ export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce' && STOCK[f].pr
 export const SMOKES: readonly FoodItem[] = ['zozial']
 export const isFood = (x: unknown): x is FoodItem => typeof x === 'string' && Object.hasOwn(FOODS, x)
 /** Things whose count the server keeps, so that giving one away moves one of them over. */
-export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x) || isRiverItem(x) || x === 'kite'
-/** What the Store sells by the piece, as many as you like: fireworks, kites, camping things and what one needs at the river. */
+export const isCounted = (x: unknown): x is StockItem => isFood(x) || isCampItem(x) || isRiverItem(x) || isFlower(x) || x === 'kite'
+/** What the Store sells by the piece, as many as you like: fireworks, kites, flowers, camping things and what one needs at the river. */
 export const STORE_STOCK = STOCK_ITEMS.filter((i) => STOCK[i].price > 0 && !isFood(i))

@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
+import { Flower } from './Flowers.tsx'
 import { kiteModel } from './Kites.tsx'
-import { KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFlower, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -946,6 +947,7 @@ function HandKite({ seed }: { seed: string }) {
 const TENT_ROLL = { tent: '#e0692e', tent2: '#2f7f86', tent4: '#d9a62e' }
 function Thing({ item }: { item: ItemId }) {
   if (isFood(item)) return <Food {...FOODS[item]} />
+  if (isFlower(item)) return <Flower item={item} />
   switch (item) {
     case 'glowstick': return <Cyl s={[0.06, 0.6, 0.06]} at={[0, 0.25, 0]} c="#5ff0b0" glow={1} />
     case 'snowball': return <Ball s={[0.2, 0.2, 0.2]} at={[0, 0.06, 0]} c="#f4fbff" glow={0.4} />

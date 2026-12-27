@@ -1,6 +1,6 @@
 import { type Connection, Server, type WSMessage, getServerByName, routePartykitRequest } from 'partyserver'
 import {
-  Anim, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, type Close, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
+  Anim, FLOWER, FLOWERS, type FlowerItem, type Wilts, isFlower, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, type Close, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
@@ -281,6 +281,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS kites_lost (uid TEXT PRIMARY KEY, n INTEGER)`)
     sql.exec(`INSERT INTO stock (uid, item, n) SELECT uid, item, 1 FROM owned WHERE item = 'kite' ON CONFLICT (uid, item) DO UPDATE SET n = n + 1`)
     sql.exec(`DELETE FROM owned WHERE item = 'kite'`)
+    // Flowers one by one, as each wilts at its own time. How many there are is in `stock`, like everything else
+    sql.exec(`CREATE TABLE IF NOT EXISTS blooms (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, item TEXT NOT NULL, wilts INTEGER NOT NULL)`)
+    sql.exec(`CREATE INDEX IF NOT EXISTS blooms_uid ON blooms (uid, item)`)
+    sql.exec(`CREATE INDEX IF NOT EXISTS blooms_wilts ON blooms (wilts)`)
     // Every gift that went through, so support can see where a bought thing went
     sql.exec(`CREATE TABLE IF NOT EXISTS gifts (from_uid TEXT, to_uid TEXT, item TEXT, ts INTEGER)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS topups (id TEXT PRIMARY KEY, uid TEXT NOT NULL, coins INTEGER NOT NULL, paise INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL)`)
@@ -598,6 +602,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepBlast()
     this.stepFireworks()
     this.stepKites()
+    this.stepFlowers()
     this.stepFestPromo()
     this.stepFestive()
     this.stepThleng()
@@ -965,7 +970,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.sendAll(me.uid, { t: 'moments', on: !this.moments.isOut(me) })
       }
       case 'hold':
-        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) && (m.item !== KITE || this.stockOf(me.uid, KITE) > 0) ? m.item : null
+        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) && (!(m.item === KITE || isFlower(m.item)) || this.stockOf(me.uid, m.item) > 0) ? m.item : null
         me.phone = Number.isInteger(m.phone) && m.phone >= 0 ? m.phone % PhoneBit.kiteNo : 0
         // A kite needs the wind on the peak. A little leeway, as they may be a step further than was last heard
         if (me.phone & PhoneBit.kite && (me.hold !== KITE || !kiteOk(me.p[0], me.p[2], 2))) me.phone -= PhoneBit.kite
@@ -1537,8 +1542,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (ok && isCounted(offer.item)) {
       // One moves from their stock to yours
       if (this.stockOf(from.uid, offer.item) < 1) return this.sendTo(me.id, { t: 'notice', text: `${from.name} has none left to give.` })
+      // A flower does not get fresher by being given away
+      const wilts = isFlower(offer.item) ? this.freshest(from.uid, offer.item) : undefined
       this.addStock(from.uid, offer.item, -1)
-      this.addStock(me.uid, offer.item, 1)
+      this.addStock(me.uid, offer.item, 1, wilts)
     }
     if (ok) return this.sendTo(from.id, { t: 'gave', to: me.id, item: offer.item })
     this.sendTo(from.id, { t: 'notice', text: has ? `${me.name} already has a ${ITEMS[offer.item].name.toLowerCase()}.` : `${me.name} said no thanks.` })
@@ -1814,6 +1821,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.visits.came(me, firstJoin, m.from, geo)
     this.timer ??= setInterval(() => this.tick(), TICK_MS)
     const now = Date.now()
+    this.stepFlowers(true)
     this.sql`DELETE FROM snaps WHERE ts < ${now - SNAP_TTL_MS}`
     this.sql`DELETE FROM snap_views WHERE snap NOT IN (SELECT id FROM snaps)`
     this.sql`DELETE FROM snap_likes WHERE snap NOT IN (SELECT id FROM snaps)`
@@ -1826,7 +1834,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       scores: Object.fromEntries(GAMES.map((g) => [g.id, this.top(g.id)])) as unknown as Scores,
       warTop: this.warTop(),
       blastWinners: this.blastWinners(),
-      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), kiteNo: this.kiteNo(uid), ...this.river.welcome(uid), fetch: this.fetching(), fireworkSpots: this.fwSpots,
+      stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, this.stockOf(uid, i)])), wilts: this.allWilts(uid), kiteNo: this.kiteNo(uid), ...this.river.welcome(uid), fetch: this.fetching(), fireworkSpots: this.fwSpots,
       snaps: this.sql<{ id: number; uid: string; name: string; caption: string; aud: string; names: string | null; ts: number; views: number; likes: number; liked: number; opened: number }>`SELECT id, uid, name, caption, aud, names, ts, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id) AS views, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id) AS likes, (SELECT COUNT(*) FROM snap_likes WHERE snap = snaps.id AND uid = ${uid}) AS liked, (SELECT COUNT(*) FROM snap_views WHERE snap = snaps.id AND uid = ${uid}) AS opened FROM snaps WHERE ts > ${now - SNAP_TTL_MS} AND (aud = 'all' OR uid = ${uid} OR instr(aud, ${uid}) > 0) ORDER BY id DESC LIMIT 60`
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
@@ -2092,9 +2100,42 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   /** Shots are worked out by whoever fired. This keeps the pace and the sides honest. */
   stockOf = (uid: string, item: StockItem) => this.sql<{ n: number }>`SELECT n FROM stock WHERE uid = ${uid} AND item = ${item}`[0]?.n ?? 0
-  addStock(uid: string, item: StockItem, d: number) {
+  /** `wilts` is for a flower that was somebody else's: it keeps the time it has left. */
+  addStock(uid: string, item: StockItem, d: number, wilts = Date.now() + FLOWER.freshMs) {
+    if (isFlower(item)) return this.addFlowers(uid, item, d, wilts)
     this.sql`INSERT INTO stock (uid, item, n) VALUES (${uid}, ${item}, ${Math.max(0, d)}) ON CONFLICT (uid, item) DO UPDATE SET n = MAX(0, MIN(${FIREWORK.most}, stock.n + ${d}))`
     this.sendAll(uid, { t: 'stock', item, n: this.stockOf(uid, item) })
+  }
+  /** When each of somebody's flowers of a kind wilts, soonest first. */
+  wiltsOf = (uid: string, item: FlowerItem) => this.sql<{ wilts: number }>`SELECT wilts FROM blooms WHERE uid = ${uid} AND item = ${item} ORDER BY wilts`.map((b) => b.wilts)
+  /** The one that is given away: the freshest. */
+  freshest = (uid: string, item: FlowerItem) => this.wiltsOf(uid, item).at(-1)
+  allWilts = (uid: string): Wilts => Object.fromEntries(FLOWERS.map((i) => [i, this.wiltsOf(uid, i)] as const).filter(([, w]) => w.length))
+  private addFlowers(uid: string, item: FlowerItem, d: number, wilts: number) {
+    for (let room = FIREWORK.most - this.stockOf(uid, item), i = 0; i < Math.min(d, room); i++) this.sql`INSERT INTO blooms (uid, item, wilts) VALUES (${uid}, ${item}, ${wilts})`
+    if (d < 0) this.sql`DELETE FROM blooms WHERE id IN (SELECT id FROM blooms WHERE uid = ${uid} AND item = ${item} ORDER BY wilts DESC LIMIT ${-d})`
+    this.countFlowers(uid, item)
+  }
+  private countFlowers(uid: string, item: FlowerItem) {
+    const wilts = this.wiltsOf(uid, item)
+    this.sql`INSERT INTO stock (uid, item, n) VALUES (${uid}, ${item}, ${wilts.length}) ON CONFLICT (uid, item) DO UPDATE SET n = excluded.n`
+    this.sendAll(uid, { t: 'stock', item, n: wilts.length, wilts })
+    return wilts.length
+  }
+  wiltAt = 0
+  /** Once a minute, and whenever somebody comes in: flowers whose week is over are gone. */
+  stepFlowers(force = false) {
+    const now = Date.now()
+    if (!force && now < this.wiltAt) return
+    this.wiltAt = now + 60_000
+    const gone = this.sql<{ uid: string; item: FlowerItem; n: number }>`SELECT uid, item, COUNT(*) AS n FROM blooms WHERE wilts <= ${now} GROUP BY uid, item`
+    if (!gone.length) return
+    this.sql`DELETE FROM blooms WHERE wilts <= ${now}`
+    for (const { uid, item, n } of gone) {
+      const left = this.countFlowers(uid, item)
+      this.sendAll(uid, { t: 'notice', text: `${n > 1 ? `${n} of your flowers` : 'One of your flowers'} wilted: ${ITEMS[item].name.toLowerCase()}. They last ${FLOWER.days} days.` })
+      if (!left) for (const p of this.players.values()) if (p.uid === uid && p.hold === item) { p.hold = null; this.all({ t: 'hold', id: p.id, item: null, phone: p.phone }) }
+    }
   }
   fwSpots: FireworkSpot[] = []
   fwId = 0
@@ -2883,7 +2924,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       })
     }
     if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
-    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; text?: string; on?: boolean; mins?: number; donation?: Partial<Donation>; sponsor?: SponsorEdit | null }
+    const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string | number; amount?: number; /** For flowers, see ageFlowers. */ days?: number; text?: string; on?: boolean; mins?: number; donation?: Partial<Donation>; sponsor?: SponsorEdit | null }
     const mine = this.biz.admin(body)
     if (mine) return mine
     const id = Number(body.id)
@@ -2906,6 +2947,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'kiteOff': {
         const uid = this.findWallet(String(body.id ?? ''))
         for (const p of this.players.values()) if (p.uid === uid) this.loseKite(p)
+        return done
+      }
+      // Ages the flowers of a wallet by some days, to see them wilt
+      case 'ageFlowers': {
+        this.sql`UPDATE blooms SET wilts = wilts - ${Math.round(Number(body.days) * 86_400_000) || 0} WHERE uid = ${this.findWallet(String(body.id ?? '')) ?? ''}`
+        this.stepFlowers(true)
         return done
       }
       case 'momentNow':

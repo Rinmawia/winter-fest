@@ -39,6 +39,7 @@
     "test:speaker": "node --experimental-strip-types --no-warnings scripts/speaker-test.ts",
     "test:fetch": "node --experimental-strip-types --no-warnings scripts/fetch-test.ts",
     "test:kite": "node --experimental-strip-types --no-warnings scripts/kite-test.ts",
+    "test:flowers": "node --experimental-strip-types --no-warnings scripts/flower-test.ts",
     "test:tlang": "node --experimental-strip-types --no-warnings scripts/tlang-test.ts",
     "test:weather": "node --experimental-strip-types --no-warnings scripts/weather-test.ts",
     "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"

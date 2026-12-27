@@ -1,4 +1,4 @@
-import { KITE, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
+import { KITE, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
 import type { Close } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { flyKite, kiteHint } from './kite.ts'
@@ -472,6 +472,8 @@ export function useHeld() {
   if (item === 'guitar') return playEmote(Anim.strum, 6000)
   if (item === PRO_CAMERA) return set({ phone: 'camera' })
   if (item === SPEAKER.item || item === PROJECTOR.item) return plantMine(item)
+  // Held out to whoever stands in front
+  if (isFlower(item)) return playEmote(Anim.offer, 3200)
   const USE: Partial<Record<ItemId, number>> = { cocoa: Anim.sip, popcorn: Anim.sip, cottonCandy: Anim.sip, pinwheel: Anim.sip, foamHand: Anim.cheer, plush: Anim.hug, gift: Anim.offer, thleng: Anim.offer }
   playEmote(USE[item] ?? Anim.wave, 2400)
 }

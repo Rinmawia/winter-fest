@@ -190,7 +190,7 @@ function handle(m: ServerMsg) {
         floor: m.floor, conn: 'online', myId: m.id, players, online: m.players.length, near: [], freshReplies: [], links: m.links, wishes: m.wishes, scores: Object.fromEntries(GAMES.map((g) => [g.id, m.scores?.[g.id] ?? []])) as Scores, warTop: m.warTop ?? [], blastWinners: m.blastWinners ?? [], snaps: m.snaps, supers: m.supers, stalls: m.stalls, stallOwners: m.stallOwners ?? {}, stream: m.stream, pin: m.pin ?? null, music: m.music ?? { now: null, queue: [] }, shows: m.shows ?? [], stage: m.stage, otbPaused: m.otbPaused ?? false, noVehicles: m.noVehicles ?? false, skyPick: m.skyPick ?? null, coins: m.coins, wallet: m.wallet, shop: m.shop,
         me: { name: mine.name, look: mine.look }, draft: { name: mine.name, look: mine.look },
         account: m.account, claim: m.claim, owned: m.owned, items: [...new Set([...m.items, ...m.owned.filter(isItem)])], daily: m.daily, festive: m.festive ?? null, myThleng: m.myThleng ?? null, topups: m.topups, payTo: m.payTo, war: m.war,
-        camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, fwSpots: m.fireworkSpots ?? [], kiteNo: m.kiteNo ?? 0, fetch: null,
+        camps: m.camps ?? [], bare: m.bare ?? [], gear: m.gear ?? [], moments: !m.noMoments, contacts: m.contacts, outfits: m.outfits, pets: m.pets, spinAt: m.spinAt, wall: m.wall ?? [], pod: m.pod ?? null, invCrew: null, invAsks: [], stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, m.stock?.[i] ?? 0])) as Record<StockItem, number>, wilts: m.wilts ?? {}, fwSpots: m.fireworkSpots ?? [], kiteNo: m.kiteNo ?? 0, fetch: null,
       })
       riverWelcome(m)
       gotFetch(m.fetch ?? null, true)
@@ -300,7 +300,7 @@ function handle(m: ServerMsg) {
       return launch(m)
     case 'stock':
       if (m.item === 'sticks' && m.n > s.stock.sticks) { blip('tap'); toast(`Firewood: ${m.n} of ${carryOf(s.owned)}`, true) }
-      set({ stock: { ...s.stock, [m.item]: m.n } })
+      set({ stock: { ...s.stock, [m.item]: m.n }, ...(m.wilts && { wilts: { ...s.wilts, [m.item]: m.wilts } }) })
       haveStock(m.item, m.n)
       // Freshly poured tea goes right into the hand
       if ((m.item === 'mugTea' || m.item === 'cupTea') && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })

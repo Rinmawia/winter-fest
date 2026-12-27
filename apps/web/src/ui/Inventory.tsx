@@ -1,4 +1,4 @@
-import { PROJECTOR, SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
+import { type Wilts, freshFor, isFlower, PROJECTOR, SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, nameOf, petOf, pieceOf, RIDES } from '@winter-fest/shared'
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -6,7 +6,7 @@ import { bagFill, bagSlots, canLeave, carried, pack } from '../lib/bag.ts'
 import { loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { togglePet } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
-import { ride } from '../lib/runtime.ts'
+import { ride, serverNow } from '../lib/runtime.ts'
 import { get, set, toast, useStore } from '../lib/store.ts'
 import { tryOn } from './Editor.tsx'
 import { Face, Piece } from './Face.tsx'
@@ -24,8 +24,10 @@ const SLOT_NAMES: Record<Slot, string> = {
 /** One thing in the inventory. `giftable` things are kept by the server and can change owner. */
 interface Thing { key: string; kind: Kind; name: string; sub: string; giftable: boolean }
 
-function listThings(items: ItemId[], owned: string[]): Thing[] {
-  const toys: Thing[] = items.filter((id) => !isWeapon(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'You never run out' : 'Found', giftable: owned.includes(id) }))
+/** "Wilts in 3 days", for the first of these flowers. */
+const wilting = (id: ItemId, wilts: Wilts) => { const at = isFlower(id) && wilts[id]?.[0]; return at ? `Wilts in ${freshFor(at - serverNow())}` : null }
+function listThings(items: ItemId[], owned: string[], wilts: Wilts): Thing[] {
+  const toys: Thing[] = items.filter((id) => !isWeapon(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: wilting(id, wilts) ?? (ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'You never run out' : 'Found'), giftable: owned.includes(id) }))
   const pieces: Thing[] = owned.flatMap((k) => {
     const p = pieceOf(k)
     return p ? [{ key: k, kind: 'piece' as const, name: p.piece.name, sub: SLOT_NAMES[p.slot], giftable: true }] : []
@@ -75,7 +77,7 @@ export function InventoryApp({ Bar }: { Bar: (p: { title: string; children?: Rea
   const inBag = carried(has)
   const [tab, setTab] = useState<Tab>('all')
   const [q, setQ] = useState('')
-  const all = listThings(items, owned)
+  const all = listThings(items, owned, useStore((s) => s.wilts))
   const of = (t: Tab) => all.filter((x) => t === 'all' || (t === 'toys' ? x.kind === 'toy' : t === 'clothes' ? x.kind === 'piece' : x.kind === 'pet'))
   const want = q.trim().toLowerCase()
   const shown = of(tab).filter((x) => !want || x.name.toLowerCase().includes(want) || x.sub.toLowerCase().includes(want))

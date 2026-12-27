@@ -1,4 +1,4 @@
-import { BAG, CAMP, HIKE_BAG, CAMP_ITEMS, RIVER_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
+import { BAG, BOUQUETS, FLOWER, SINGLE_FLOWERS, CAMP, HIKE_BAG, CAMP_ITEMS, RIVER_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
 import { SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
@@ -45,7 +45,7 @@ export const GROUPS: { name: string; slots: Slot[] }[] = [
 ]
 export const GEAR = (Object.keys(ITEM_PRICE) as ItemId[]).filter((i) => ITEM_PRICE[i] && !isWeapon(i) && i !== THLENG)
 const PLAY: Partial<Record<ItemId, string>> = { skates: 'Glide faster than walking', hoverboard: 'The fastest way round', proCamera: 'Everyone sees it in your hands', speaker: 'Run it from the Speaker app on your phone', projector: 'Run it from the Projector app on your phone' }
-const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', camping: 'Camping', river: 'Riverside', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
+const TABS: Partial<Record<StoreTab, string>> = { free: 'Free', weapons: 'Weapons', fun: 'Rides & fun', flowers: 'Flowers', camping: 'Camping', river: 'Riverside', clothes: 'Clothes', skins: 'Skins', emotes: 'Emotes', pets: 'Pets' }
 
 export function Store({ first }: { first: StoreTab }) {
   const items = useStore((s) => s.items)
@@ -109,6 +109,14 @@ export function Store({ first }: { first: StoreTab }) {
             <li><span style={{ width: 74 }}><ThingIcon k={HIKE_BAG} size={74} /></span><div><b>{nameOf(HIKE_BAG)}</b><small>Wear it on your back. Your bag holds {BAG.hiking} things instead of {BAG.slots}, you carry {CAMP.carryHiking} sticks instead of {CAMP.carry}, and have up to {CAMP.gearHiking} chairs and {CAMP.gearHiking} lanterns standing.</small></div><Buy k={HIKE_BAG} /></li>
           </ul>
           <p className="hint">Camp on the peak of Sakawrhmuituai Tlang, at the camp site on the way up or on the banks of the Riverside, day and night. Firewood is not for sale: pick up twigs and branches around the hill.</p>
+        </>
+      ) : tab === 'flowers' ? (
+        <>
+          <h3 className="desk-h">Single flowers</h3>
+          <ul className="guns">{SINGLE_FLOWERS.map((i) => <StockShop key={i} item={i} />)}</ul>
+          <h3 className="desk-h">Bouquets</h3>
+          <ul className="guns">{BOUQUETS.map((i) => <StockShop key={i} item={i} />)}</ul>
+          <p className="hint">Hold one in your hand, or give it to somebody from your bag. Flowers stay fresh for {FLOWER.days} days after you buy them, then they wilt and are gone. A gift keeps the days it has left.</p>
         </>
       ) : tab === 'river' ? (
         <>

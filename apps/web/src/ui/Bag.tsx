@@ -1,9 +1,10 @@
-import { HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, PROJECTOR, RIDES, RUAI_PLATE, SPEAKER, WORK_ITEM, isBlaster, isCampItem, isKayak, isRod, isStock } from '@winter-fest/shared'
+import { type FlowerItem, isFlower, HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, PROJECTOR, RIDES, RUAI_PLATE, SPEAKER, WORK_ITEM, isBlaster, isCampItem, isKayak, isRod, isStock } from '@winter-fest/shared'
 import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { equip, isPlanted, useHeld } from '../lib/actions.ts'
 import { bagFill, bagSlots, canLeave, carried, emptyBag, outside, pack } from '../lib/bag.ts'
 import { ride } from '../lib/runtime.ts'
 import { get, set, useStore } from '../lib/store.ts'
+import { useFresh } from '../lib/flowers.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
 
 export const useCarried = () => {
@@ -59,7 +60,7 @@ function Using() {
           onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move' }} onDragEnd={() => { setDrag(null); setOver(null) }}
           onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(id) } }} onDrop={(e) => { e.preventDefault(); if (drag) reorder(drag, id); setDrag(null); setOver(null) }}>
           <button aria-pressed={hold === id} title={`${ITEMS[id].use} ${ITEMS[id].name.toLowerCase()}`} onClick={() => use(id)}>
-            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
+            {!touch && i < 9 && <kbd>{i + 1}</kbd>}<ItemIcon item={id} size={40} /><b>{ITEMS[id].name}</b><small>{isFlower(id) ? <FlowerNote item={id} /> : isStock(id) ? `${ITEMS[id].use} · ${stock[id]} left` : ITEMS[id].use}</small>
           </button>
           {!ITEM_PRICE[id] && id !== WORK_ITEM && id !== RUAI_PLATE && <button className="give" aria-label={`Give ${ITEMS[id].name}`} title="Give to someone" onClick={() => { close(); set({ modal: { k: 'give', item: id } }) }}><Icon n="give" size={16} /></button>}
         </li>
@@ -68,6 +69,12 @@ function Using() {
         : <p className="hint">Tap something to use it.{!touch && ' Drag to reorder: the first nine are on keys 1 to 9.'}</p>}
     </>
   )
+}
+/** How many there are, and how long the first of them stays fresh. */
+function FlowerNote({ item }: { item: FlowerItem }) {
+  const n = useStore((s) => s.stock[item])
+  const left = useFresh(item)
+  return left ? `${n} · ${left}` : `${n} left`
 }
 /** Puts one thing in the place of another. */
 function reorder(item: ItemId, to: ItemId) {
