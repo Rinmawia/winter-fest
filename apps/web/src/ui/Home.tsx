@@ -1,11 +1,14 @@
 import { type AvatarLook, GENDERS, type Gender, NAME_MAX, cleanText, defaultLook, wearable } from '@winter-fest/shared'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import logo from '../assets/winterfest.svg'
 import tlangmi from '../assets/tlangmi.svg'
-import { startAudio } from '../lib/audio.ts'
+import { arrived } from '../lib/login.ts'
+import { soundOut, startAudio } from '../lib/audio.ts'
+import { killed } from '../lib/crash.ts'
 import { prepareStream, unlockStream } from '../scene/MainScreen.tsx'
-import { saveCharacter, saveLocal } from '../lib/cookies.ts'
+import { loadCharacter, saveCharacter, saveLocal } from '../lib/cookies.ts'
 import { connect } from '../lib/net.ts'
+import { lastSpot } from '../lib/spot.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { randomLook } from '@winter-fest/shared'
 import { PolicyLinks } from './Coins.tsx'
@@ -14,6 +17,29 @@ import { Model } from './Model.tsx'
 
 /** What each side of the toggle was wearing, so flipping back does not lose an edited look. */
 const kept: Partial<Record<Gender, AvatarLook>> = {}
+
+/** Into the fest, under a name that is fine. */
+function goIn(name: string, look: AvatarLook) {
+  const { owned, wants } = get()
+  const me = { name, look: wearable(look, owned) }
+  saveCharacter(me)
+  set({ me, draft: me, phase: 'play', loading: true, ...(wants && { phone: wants, wants: null }) })
+  connect()
+}
+/** They were in the fest when the page loaded again, so they go straight back. */
+const goesBack = lastSpot !== null && !killed && !arrived.confirmed && !arrived.reset && !arrived.error
+/** Going back takes no tap, and browsers want one before sound. The stage looks after itself, see MainScreen. */
+function soundAtTap() {
+  const kinds = ['touchend', 'click', 'keydown'] as const
+  const tap = () => {
+    startAudio()
+    if (soundOut()?.ctx.state === 'running') return stop()
+    // It says so a moment later
+    setTimeout(() => { if (soundOut()?.ctx.state === 'running') stop() }, 300)
+  }
+  const stop = () => kinds.forEach((k) => window.removeEventListener(k, tap, true))
+  kinds.forEach((k) => window.addEventListener(k, tap, true))
+}
 
 /** The first page: your avatar, your name, and the way in. */
 export function Home() {
@@ -30,6 +56,14 @@ export function Home() {
   const [missing, setMissing] = useState(false)
   // The stage player waits here, quiet, so the Enter tap can turn its sound on
   useEffect(prepareStream, [])
+  // Before anything is drawn, so this page does not flash by
+  useLayoutEffect(() => {
+    const was = goesBack && loadCharacter()
+    if (!was) return
+    prepareStream()
+    soundAtTap()
+    goIn(was.name, was.look)
+  }, [])
 
   const enter = (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,13 +73,10 @@ export function Home() {
       document.getElementById('avatar-name')?.focus()
       return
     }
-    const me = { name: clean, look: wearable(look, get().owned) }
-    saveCharacter(me)
     // This tap is the user gesture that lets audio start, the stage stream's included
     startAudio()
     unlockStream(true)
-    set({ me, draft: me, phase: 'play', loading: true, ...(wants && { phone: wants, wants: null }) })
-    connect()
+    goIn(clean, look)
   }
   return (
     <form className="home-page" onSubmit={enter}>

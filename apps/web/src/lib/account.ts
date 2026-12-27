@@ -1,6 +1,9 @@
-import { type AvatarLook, STARTER_ITEMS, cleanText, NAME_MAX, sanitizeLook } from '@winter-fest/shared'
+import { type AvatarLook, STARTER_ITEMS, cleanText, hill, NAME_MAX, sanitizeLook, spawnAt } from '@winter-fest/shared'
 import { dropToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
+import { leaveSeat } from './fun.ts'
 import { reconnect } from './net.ts'
+import { me } from './runtime.ts'
+import { forgetSpot } from './spot.ts'
 import { type Session, arrived, getSession, onSession, signOut as leave } from './login.ts'
 import { get, set, toast } from './store.ts'
 
@@ -43,7 +46,12 @@ function forget() {
   saveLocal('known', '')
   saveLocal('owned', [])
   saveLocal('items', STARTER_ITEMS)
-  set({ account: null, owned: [], items: STARTER_ITEMS, hold: null, coins: 0, daily: false, topups: [] })
+  set({ account: null, owned: [], items: STARTER_ITEMS, hold: null, coins: 0, daily: false, topups: [], following: null })
+  // And somewhere new, as on a first visit
+  forgetSpot()
+  leaveSeat(true)
+  const at = spawnAt()
+  me.pos.set(at.x, hill(at.x, at.z), at.z)
 }
 
 /** For the hello: who is signed in, if anyone. */

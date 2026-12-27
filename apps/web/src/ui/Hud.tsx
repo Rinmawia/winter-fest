@@ -562,7 +562,7 @@ export function Connection() {
   if (conn === 'removed' || conn === 'banned')
     return <div className="scrim"><section className="sheet panel" role="alertdialog" aria-label="You were removed"><h2>{conn === 'banned' ? 'You cannot come in' : 'You were sent out'}</h2><p>{conn === 'banned' ? 'A moderator has banned this browser from the fest.' : 'A moderator removed you. Please keep it friendly if you come back.'} If you think this is a mistake, <a href="/contact">write to us</a>.</p>{conn === 'removed' && <button className="btn primary" onClick={() => location.reload()}>Come back in</button>}</section></div>
   if (conn === 'newer')
-    return <div className="scrim"><section className="sheet panel"><h2>A new version is out</h2><p>Reload to get the latest fest.</p><button className="btn primary" onClick={() => location.reload()}>Reload</button></section></div>
+    return <div className="scrim"><section className="sheet panel" role="status"><h2>A new version is out</h2><p>It loads by itself in a moment, and you come back right where you are now.</p><button className="btn primary" onClick={() => location.reload()}>Reload now</button></section></div>
   if (conn === 'older')
     return <div className="scrim"><section className="sheet panel" role="status"><h2>The fest is updating</h2><p>We are putting up something new. Stay here and you will come in by yourself as soon as it is ready, usually within a few minutes.</p><button className="btn primary" onClick={() => location.reload()}>Try again now</button></section></div>
   if (conn === 'full')

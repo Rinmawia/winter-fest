@@ -1,4 +1,5 @@
 import { Anim, type CamSpot, type ItemId, MOVE_MS, type Pos, RN, RN_LAP, RN_RISE, lapsTo, spawnAt } from '@winter-fest/shared'
+import { lastSpot } from './spot.ts'
 import * as THREE from 'three'
 
 /** Per-frame state. It changes 60 times a second, so it lives outside React and the store. */
@@ -82,7 +83,8 @@ export const newPose = (anim = 0): Pose => ({ anim, danceAt: 0, hold: null, link
 export const ents = new Map<string, Ent>()
 /** The same people by number. */
 export const byNumber: (Ent | undefined)[] = []
-export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: (({ x, z }) => new THREE.Vector3(x, 0, z))(spawnAt()), ry: Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, shadow: null, pose: newPose() }
+/** Back where this tab left off, or at one of the meeting spots. */
+export const me: Ent = { id: '', n: -1, from: [0, 0, 0, 0, 0], since: 0, takes: 1, pos: (({ x, y, z }) => new THREE.Vector3(x, y, z))(lastSpot ?? { ...spawnAt(), y: 0 }), ry: lastSpot?.ry ?? Math.PI, anim: 0, to: [0, 0, 0, 0, 0], obj: null, shadow: null, pose: newPose() }
 export function addEnt(id: string, n: number, p: Pos) {
   const e: Ent = { id, n, pos: new THREE.Vector3(p[0], p[1], p[2]), ry: p[3], anim: p[4], to: p, from: p, since: 0, takes: 1, obj: null, shadow: null, pose: newPose(p[4]) }
   ents.set(id, e)
@@ -121,7 +123,7 @@ export const detail = { share: 1 }
 
 /** Where the stage cam goes while an announcement about a place is up, and until when (server time). */
 export const camFocus: { spot: CamSpot | null; until: number } = { spot: null, until: 0 }
-export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, /** With `photo`: seen from your kite, see kite.ts. */ kite: false, zoom: 4, booth: false, lens: 1, /** Focal length of the phone camera now, as a multiple of what it is at 1x. */ focal: 1 }
+export const cam = { yaw: lastSpot?.yaw ?? 0, pitch: lastSpot?.pitch ?? 0.02, dist: 6.4, photo: false, selfie: false, /** With `photo`: seen from your kite, see kite.ts. */ kite: false, zoom: 4, booth: false, lens: 1, /** Focal length of the phone camera now, as a multiple of what it is at 1x. */ focal: 1 }
 /**
  * Where your own phone is held in a selfie, from the feet: along the nose, towards the right hand,
  * and up. CameraRig moves it to fit whoever is in the picture with you; the arm reaches for it, unless

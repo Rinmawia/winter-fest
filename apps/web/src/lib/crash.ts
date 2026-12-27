@@ -9,11 +9,14 @@ const NOTE = 'wf_playing'
 const CAP = 'wf_cap'
 const CAP_MS = 30 * 24 * 60 * 60_000
 
+/** The page was killed while playing. Going straight back in could kill it again and again. */
+export let killed = false
 /** The highest level Auto may pick, after a page that was killed on a higher one. */
 function readCap(): Quality | null {
   try {
     const died = sessionStorage.getItem(NOTE) as Quality | null
     sessionStorage.removeItem(NOTE)
+    killed = died !== null
     // Picked by hand, but it would be killed again and again
     if (died === 'ultra') localStorage.removeItem('wf_level')
     if (died) localStorage.setItem(CAP, JSON.stringify({ q: lower(died), at: Date.now() }))

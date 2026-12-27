@@ -1,10 +1,15 @@
 import '@fontsource-variable/inter'
+import { hill } from '@winter-fest/shared'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { wake } from './lib/account.ts'
 import { filming } from './lib/filming.ts'
 import { watchCrash } from './lib/crash.ts'
+import { seat } from './lib/fun.ts'
+import { cam, me } from './lib/runtime.ts'
+import { watchSpot } from './lib/spot.ts'
 import { useStore } from './lib/store.ts'
+import { watchUpdates } from './lib/update.ts'
 import { pageOpened } from './lib/visit.ts'
 import { watchViewport } from './lib/viewport.ts'
 import './styles.css'
@@ -38,6 +43,14 @@ watchViewport()
 
 const noteLevel = watchCrash(() => { const s = useStore.getState(); return s.phase === 'play' ? s.quality : null })
 useStore.subscribe((s, was) => { if (s.phase !== was.phase || s.quality !== was.quality) noteLevel() })
+
+// Off a ride or a bench you stand next to it, as nobody is in a seat when the page opens
+if (!filming.on) watchSpot(() => {
+  if (useStore.getState().phase !== 'play') return null
+  const { x, z } = seat.on?.exit ?? me.pos
+  return { x, y: seat.on ? hill(x, z) : me.pos.y, z, ry: me.ry, yaw: cam.yaw, pitch: cam.pitch }
+})
+watchUpdates()
 
 // No browser menus in the way: long-press and right-click menus, text selection, dragging pictures out,
 // and pinch zoom on iOS. Text boxes keep their own menus so copy and paste still work,

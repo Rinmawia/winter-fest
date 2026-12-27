@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { backInside, fought, hopOff, inMatch, kiss, kissing, kissOver, myLoadout, syncHands, warNews } from './actions.ts'
 import { blip, burstAt } from './audio.ts'
 import { DRUNK_MS, passOut } from './tipsy.ts'
+import { reloadWhenNew } from './update.ts'
 
 const sober = new Map<string, ReturnType<typeof setTimeout>>()
 import { authToken, shownFor } from './account.ts'
@@ -215,15 +216,12 @@ function handle(m: ServerMsg) {
     }
     case 'full':
       if (typeof m.v === 'number' && m.v !== PROTOCOL) {
-        // A newer server means a newer page is out too. Reload once for it; a second time would only loop.
+        // A newer server means a newer page is out too, or about to be
         const newer = m.v > PROTOCOL
-        if (newer && sessionStorage.getItem('wf_reloaded') !== String(m.v)) {
-          sessionStorage.setItem('wf_reloaded', String(m.v))
-          location.reload()
-        }
         set({ conn: newer ? 'newer' : 'older' })
         ws?.close()
-        if (!newer) askAgain()
+        if (newer) void reloadWhenNew()
+        else askAgain()
         return
       }
       set({ conn: 'full' })
