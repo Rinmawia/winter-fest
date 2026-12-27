@@ -31,6 +31,7 @@ import { MOUTH, MOUTH_HIP, RAISE, kissBend, kissLeans, sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
 import { JOINT } from './wardrobe.ts'
 import { Crowd } from './Crowd.tsx'
+import { crisp } from './crisp.ts'
 import { feed, shotOf } from './feed.ts'
 import { FONT, blobMat, makeCanvas, wrap } from './prims.tsx'
 /** Who is doing the OTB dance this frame, for its music. */
@@ -584,7 +585,7 @@ function hideLabels() {
 const BUBBLE_LINES = 8
 /** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. `filmed` ones are also in the videos of the film page. `player` ones, a name or what someone says, stay with the buttons hidden. */
 export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, player }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string; filmed?: boolean; player?: boolean }) {
-  const { tex, w, h, badgeH } = useMemo(() => {
+  const { tex, w, h, badgeH, paint } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
     probe.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
@@ -596,55 +597,60 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
     const w = Math.max(badgeH ? 150 : 0, Math.ceil(Math.max(...(bubble ? lines : [name]).map((l) => probe.measureText(l).width))) + (bubble ? 44 : 20))
     const subH = subtitle ? 34 : 0
     const h = bubble ? lines.length * 42 + 22 : 40 + subH + badgeH
-    const { g, tex } = makeCanvas(w, h, false, true)
-    if (bubble) {
-      g.fillStyle = '#f6f5f5'
-      g.beginPath()
-      g.roundRect(1, 1, w - 2, h - 2, 18)
-      g.fill()
-    } else {
-      g.shadowColor = 'rgba(0,0,0,.75)'
-      g.shadowBlur = 6
-      g.shadowOffsetY = 1
-    }
-    g.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
-    g.fillStyle = bubble ? '#0c211c' : color ?? '#ffffff'
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    if (bubble) lines.forEach((l, i) => g.fillText(l, w / 2, 32 + i * 42, w - 10))
-    else {
-      if (badgeH) {
-        // The pill: bright red, white capitals, readable at a glance mid-fight
-        g.save()
-        g.shadowBlur = 4
-        g.font = `800 22px ${FONT}`
-        const bw = Math.min(w - 4, g.measureText(badge!).width + 30)
-        g.fillStyle = badge === 'DRUNK' || badge === 'PASSED OUT' ? '#e8901c' : '#e5383b'
+    // Painted again larger when it goes on the page, see crisp.ts
+    const paint = (g: CanvasRenderingContext2D) => {
+      if (bubble) {
+        g.fillStyle = '#f6f5f5'
         g.beginPath()
-        g.roundRect((w - bw) / 2, 3, bw, 30, 15)
+        g.roundRect(1, 1, w - 2, h - 2, 18)
         g.fill()
-        g.shadowBlur = 0
-        g.fillStyle = '#ffffff'
-        g.fillText(badge!, w / 2, 19, bw - 10)
-        g.restore()
-        g.font = `600 ${size}px ${FONT}`
-        g.fillStyle = color ?? '#ffffff'
+      } else {
+        g.shadowColor = 'rgba(0,0,0,.75)'
+        g.shadowBlur = 6
+        g.shadowOffsetY = 1
       }
-      const dy = (subtitle ? 6 : 0) + badgeH
-      g.fillText(name, w / 2, 18 + dy, w - 10)
-      if (subtitle) {
-        g.shadowColor = 'rgba(0,0,0,.6)'
-        g.font = `500 22px ${FONT}`
-        g.fillStyle = '#ffe9a8'
-        g.fillText(subtitle, w / 2, 44 + badgeH, w - 10)
+      g.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
+      g.fillStyle = bubble ? '#0c211c' : color ?? '#ffffff'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      if (bubble) lines.forEach((l, i) => g.fillText(l, w / 2, 32 + i * 42, w - 10))
+      else {
+        if (badgeH) {
+          // The pill: bright red, white capitals, readable at a glance mid-fight
+          g.save()
+          g.shadowBlur = 4
+          g.font = `800 22px ${FONT}`
+          const bw = Math.min(w - 4, g.measureText(badge!).width + 30)
+          g.fillStyle = badge === 'DRUNK' || badge === 'PASSED OUT' ? '#e8901c' : '#e5383b'
+          g.beginPath()
+          g.roundRect((w - bw) / 2, 3, bw, 30, 15)
+          g.fill()
+          g.shadowBlur = 0
+          g.fillStyle = '#ffffff'
+          g.fillText(badge!, w / 2, 19, bw - 10)
+          g.restore()
+          g.font = `600 ${size}px ${FONT}`
+          g.fillStyle = color ?? '#ffffff'
+        }
+        const dy = (subtitle ? 6 : 0) + badgeH
+        g.fillText(name, w / 2, 18 + dy, w - 10)
+        if (subtitle) {
+          g.shadowColor = 'rgba(0,0,0,.6)'
+          g.font = `500 22px ${FONT}`
+          g.fillStyle = '#ffe9a8'
+          g.fillText(subtitle, w / 2, 44 + badgeH, w - 10)
+        }
       }
     }
-    return { tex, w, h, badgeH }
+    const { g, tex } = makeCanvas(w, h, false, true)
+    paint(g)
+    return { tex, w, h, badgeH, paint }
   }, [text, bubble, color, star, subtitle, badge])
   useEffect(() => () => tex.dispose(), [tex])
   const k = 0.0058
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); if (player) people.add(l); l.visible = labelShown(l); return () => void labels.delete(l) }, [])
+  useEffect(() => (ref.current ? crisp(ref.current, w, h, paint) : undefined), [w, h, paint])
   // Films have the players' names, and none of the other floating words
   if (filming.on && !filmed) return null
   return (

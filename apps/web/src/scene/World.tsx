@@ -10,6 +10,7 @@ import { GFX } from '../lib/gfx.ts'
 import { arrival, drewFrame } from '../lib/loading.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
 import { fine } from './clay.ts'
+import { crispLayer } from './crisp.ts'
 import { Cull } from './Cull.tsx'
 import { FirstPersonGun } from './FirstPerson.tsx'
 import { LaserSight } from './Laser.tsx'
@@ -191,6 +192,8 @@ export function World() {
         >
           <Scene setDpr={setDpr} />
         </Canvas>
+        {/* In here, so rice beer blurs and sways the names with the rest */}
+        <div ref={crispLayer} className="crisp-names" aria-hidden />
       </div>
     </div>
   )

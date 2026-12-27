@@ -16,6 +16,7 @@ import { FAR_LAYER } from './Cull.tsx'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
+import { closeCrisp, openCrisp } from './crisp.ts'
 import { drawView } from './Real.tsx'
 import { lensFrame, portraitOn, softness } from './portraitLens.ts'
 
@@ -703,7 +704,12 @@ export function RenderLoop() {
     }
     lookOwn(scene, camera.position)
     if (filming.on) withStill(() => drawView(gl, scene, camera))
-    else drawView(gl, scene, camera)
+    else {
+      // Not while a video is filmed or portrait mode softens the picture: those need the names in it
+      openCrisp(camera, size.width, size.height, GFX[get().quality].lite && !capture.frame && !portraitOn())
+      drawView(gl, scene, camera)
+      closeCrisp()
+    }
     capture.frame?.()
     softenVideo(camera, size.height)
     if (!facing) css?.render(cssScene, camera)
