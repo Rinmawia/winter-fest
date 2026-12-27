@@ -1,5 +1,6 @@
-import { RIVER, toShore } from '@winter-fest/shared'
-import type * as THREE from 'three'
+import { RIVER, WATER, inValley, toShore } from '@winter-fest/shared'
+import * as THREE from 'three'
+import { sky } from './sky.ts'
 
 /** 0 at the fest to 1 up on Sakawrhmuituai Tlang, for whoever looks from `eye`. There the town all around gives way to mountains, and it does not snow. */
 export function wild(eye: THREE.Vector3): number {
@@ -24,3 +25,13 @@ export function valley(eye: THREE.Vector3): number {
   if (y > 14 || x < RIVER.x0 - 20 || x > RIVER.x1 + 20 || z < RIVER.z0 - 20 || z > RIVER.z1 + 20) return 0
   return (1 - smooth(toShore(x, z).out, 1, 16)) * (1 - smooth(y, 1, 12))
 }
+
+/** Whether whoever looks from `eye` is under water in the river. */
+export const inDeep = (eye: THREE.Vector3) => eye.y < WATER - 0.02 && eye.y > WATER - 9 && inValley(eye.x, eye.z, 1.5)
+/** For everything that is drawn in the river: its clock in seconds, 1 for an eye under water, and how much sun falls into it. */
+export const river = { time: { value: 0 }, wet: { value: 0 }, sun: { value: 0 } }
+/** How far one sees under water, and in what color things fade there: green blue by day, nearly black by night. */
+export const DEEP_FOG = [1.5, 27] as const
+const DAY = new THREE.Color('#1c6f70')
+const NIGHT = new THREE.Color('#08323f')
+export const deepColor = (c: THREE.Color) => c.copy(NIGHT).lerp(DAY, sky.day * (1 - 0.35 * sky.cloud) * (1 - 0.3 * sky.rain))

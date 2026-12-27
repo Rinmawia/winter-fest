@@ -4,6 +4,7 @@ import { SPELL_IDS } from '@winter-fest/shared'
 import { carried } from './bag.ts'
 import { turnMove } from './camp.ts'
 import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } from './magic.ts'
+import { diving, goUnder, swimming } from './dive.ts'
 import { craftOff } from './river.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setRealistic } from './drone.ts'
@@ -130,6 +131,12 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         return
       }
       if (uiBusy()) return
+      // C goes under water, and further down while it is held
+      if (e.code === 'KeyC' && swimming()) {
+        if (diving()) input.keys.add(e.code)
+        else if (!e.repeat) goUnder()
+        return
+      }
       // Space and Enter on a focused button should press the button
       if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return
       if (MOVE.has(e.code)) {
@@ -187,6 +194,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
     }
     const clear = () => {
       input.keys.clear()
+      input.down = false
       input.fire = false
     }
     addEventListener('keydown', down)

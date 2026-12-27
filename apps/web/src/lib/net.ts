@@ -6,6 +6,7 @@ import { kiteOff } from './kite.ts'
 import { gotFetch } from './clover.ts'
 import { gotDrone } from './flyers.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
+import { gotDive } from './dive.ts'
 import { craftGone, gotCraft, gotLanded, gotLine, gotLost, riverWelcome } from './river.ts'
 import { campGone, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
@@ -618,6 +619,7 @@ function handle(m: ServerMsg) {
     case 'line': return gotLine(m)
     case 'landed': return gotLanded(m)
     case 'lost': return gotLost(m.why)
+    case 'dive': return gotDive(m)
     case 'bucket': return set({ bucket: m.fish, ...(m.paid && { fishPaid: m.paid }) })
     case 'craft': return gotCraft(m.c)
     case 'craftGone': return craftGone(m.id)

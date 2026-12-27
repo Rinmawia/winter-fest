@@ -69,6 +69,9 @@ export const ITEMS = {
   lifeJacket: { name: 'Life jacket', use: 'Swim', hint: 'Having it is enough: walk into the river and swim.' },
   kayak: { name: 'Single kayak', use: 'Put in', hint: 'Your own kayak for one. Put it in at the river as often as you like.' },
   kayak2: { name: 'Couple kayak', use: 'Put in', hint: 'Two seats: you steer, and a friend gets in at the front.' },
+  snorkel: { name: 'Snorkel', use: 'Dive', hint: 'A mask and a snorkel: stay under water for a minute instead of 30 seconds.' },
+  divingGear: { name: 'Diving gear', use: 'Dive', hint: 'Mask, fins and a gas tank: up to three minutes under water, and you swim faster.' },
+  gasTank: { name: 'Gas tank', use: 'Dive', hint: 'Three minutes of air for your diving gear. Once it is used up you need a new one.' },
   sticks: { name: 'Firewood', use: 'Add', hint: 'Twigs and branches from the hill. They keep a bonfire burning.' },
   // Thingpui Dawr, the Mizo cafe (Rin, 2026-12-20). Each one is eaten or drunk once, or handed to a friend.
   chhangban: { name: 'Chhangban', use: 'Eat', hint: 'Sticky rice cake steamed in a banana leaf.' },
@@ -294,6 +297,10 @@ export const STOCK = {
   lifeJacket: { price: 80, fuse: 0, burn: 0, odds: 0 },
   kayak: { price: 250, fuse: 0, burn: 0, odds: 0 },
   kayak2: { price: 400, fuse: 0, burn: 0, odds: 0 },
+  // For diving, see dive.ts. The gear comes with its first tank
+  snorkel: { price: 120, fuse: 0, burn: 0, odds: 0 },
+  divingGear: { price: 450, fuse: 0, burn: 0, odds: 0 },
+  gasTank: { price: 60, fuse: 0, burn: 0, odds: 0 },
   // Only picked up, never sold
   sticks: { price: 0, fuse: 0, burn: 0, odds: 0 },
   chhangban: { price: 10, fuse: 0, burn: 0, odds: 0 },
@@ -350,8 +357,8 @@ export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && 
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
 export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'zupui5', 'zupui10', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | 'sticks' => x === 'sticks' || (CAMP_ITEMS as readonly unknown[]).includes(x)
-/** For the riverside: rods, the bucket, the life jacket and kayaks. They are used again and again. */
-export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'bucket', 'lifeJacket', 'kayak', 'kayak2'] as const satisfies readonly StockItem[]
+/** For the riverside: rods, the bucket, the life jacket, what one dives with, and kayaks. Only gas tanks are used up. */
+export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'bucket', 'lifeJacket', 'snorkel', 'divingGear', 'gasTank', 'kayak', 'kayak2'] as const satisfies readonly StockItem[]
 export const isRiverItem = (x: unknown): x is (typeof RIVER_ITEMS)[number] => (RIVER_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']

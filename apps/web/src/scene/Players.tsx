@@ -19,6 +19,7 @@ import { drone, flyDrone } from '../lib/drone.ts'
 import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundCamps, stepCamps } from '../lib/camp.ts'
+import { diveSpeed, isUnder, stepUnder } from '../lib/dive.ts'
 import { stepRiver, stepWater, stickToCraft, wading } from '../lib/river.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
@@ -42,9 +43,8 @@ const dancers = new Map<string, Dancer>()
 /** Where each pair's hands meet, by follower, kept so no vector is made every frame. */
 const grips = new Map<string, THREE.Vector3>()
 let vy = 0
-/** Floating in the river, in a life jacket: metres a second, slow and quick. */
+/** Floating in the river in a life jacket, or diving in it. */
 let swims = false
-const SWIM = [2.4, 3.4]
 let grounded = true
 /** Jumping feels best when it forgives a press a moment early, or a moment after walking off an edge. */
 let groundAt_ = 0
@@ -200,7 +200,7 @@ function stepMe(dt: number) {
   if (heavy) speed = Math.min(speed, 5.5) * PHUNG_LOAD
   const from = { x: me.pos.x, z: me.pos.z }
   // Through the water it goes slower, and swimming slower still. Nobody rides in there
-  if (!flying) speed = swims ? Math.min(speed, SWIM[run ? 1 : 0] * mag) : speed * wading()
+  if (!flying) speed = swims ? Math.min(speed, diveSpeed(run) * mag) : speed * wading()
   if (ride.on && wading() < 0.85) hopOff()
   const moving = mag > 0.08
   // Facing is spoken for while aiming or framing a selfie, so walking turns into sidestepping
@@ -418,7 +418,7 @@ function Simulation() {
   const pickAt = useRef(0)
   useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.05)
-    const { floats, links, players, myId, blocked, war } = get()
+    const { dives, floats, links, players, myId, blocked, war } = get()
     // Splatted players sit the rest of the round out, out of sight
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
@@ -452,6 +452,7 @@ function Simulation() {
     const byId = (id: string): Ent | undefined => (id === myId ? me : ents.get(id))
     stickToCraft(byId)
     stepRiver()
+    stepUnder()
     // Down on the back and up again, not in one frame
     for (const e of [me, ...ents.values()]) {
       const to = LYING.has(e.anim) ? 1 : 0
@@ -549,6 +550,14 @@ function Simulation() {
       e.pose.lastX = e.pos.x
       e.pose.lastZ = e.pos.z
       if (e.anim === Anim.swim || e.anim === Anim.paddle) e.pose.strokes = went > (e.pose.strokes ? 0.25 : 0.6)
+      // Under water the body points where it goes, also up and down
+      e.pose.under = isUnder(e)
+      e.pose.dive = e.pose.under ? dives[e.id]?.kit ?? 'breath' : null
+      const fell = ((e.pose.lastY ?? e.pos.y) - e.pos.y) / Math.max(dt, 0.001)
+      e.pose.lastY = e.pos.y
+      if (e.pose.under && Math.abs(fell) > 0.5) e.pose.strokes = true
+      const sink = e.pose.under && e.pose.strokes ? Math.atan2(Math.max(-3, Math.min(3, fell)), Math.max(0.9, went)) : 0
+      e.pose.sink = (e.pose.sink ?? 0) + (sink - (e.pose.sink ?? 0)) * (1 - Math.exp(-5 * dt))
       const push = (e.anim === Anim.sit || e.anim === Anim.lie || e.anim === Anim.point) && went > 0.25 && went < 6 ? 1 : 0
       e.pose.scoot = (e.pose.scoot ?? 0) + (push - (e.pose.scoot ?? 0)) * (1 - Math.exp(-7 * dt))
       e.pose.hold = players[e.id]?.hold ?? null

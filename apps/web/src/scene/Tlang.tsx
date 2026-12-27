@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { seat, sitBench } from '../lib/fun.ts'
 import { sky, skyNow } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
-import { wild } from '../lib/wild.ts'
+import { wild, river } from '../lib/wild.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { campOffers } from './Camps.tsx'
@@ -40,8 +40,9 @@ export function tlangOffers(offer: Offer, x: number, z: number) {
 const air = { clear: { value: 0 }, cloud: { value: 0 } }
 export function clearAir(s: THREE.WebGLProgramParametersWithUniforms) {
   s.uniforms.clear = air.clear
-  s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float clear;\nvoid main() {')
-    .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * (1. - .86 * clear) );'))
+  s.uniforms.wet = river.wet
+  s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float clear, wet;\nvoid main() {')
+    .replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * (1. - .86 * clear * (1. - wet)) );'))
 }
 export function inClearAir<M extends THREE.Material>(m: M): M {
   m.onBeforeCompile = clearAir
@@ -60,6 +61,11 @@ function earth(double = false, wide = false) {
         float soft = texture2D(tNoise, vAt.xz * .021 + vAt.y * .013).r;
         float fine = texture2D(tNoise, vAt.xz * .17 + vAt.y * vec2(.05, .13)).r;
         diffuseColor.rgb *= .72 + .3 * soft + .28 * fine;${wide ? `
+        // The sun draws moving threads of light on the river's bed
+        if (sunk > 0. && vAt.y < ${WATER.toFixed(1)} && vAt.y > ${(WATER - 9).toFixed(1)} && vAt.x > ${RIVER.x0.toFixed(1)} && vAt.x < ${RIVER.x1.toFixed(1)} && vAt.z > ${RIVER.z0.toFixed(1)} && vAt.z < ${RIVER.z1.toFixed(1)}) {
+          float a = texture2D(tNoise, vAt.xz * .27 + vec2(ripple * .034, ripple * .021)).r, b = texture2D(tNoise, vAt.xz * .33 - vec2(ripple * .028, -ripple * .033)).r;
+          diffuseColor.rgb *= 1. + sunk * (.45 + 1.7 * pow(1. - min(1., abs(a - b) * 3.4), 4.)) * smoothstep(${WATER.toFixed(1)}, ${(WATER - 0.6).toFixed(1)}, vAt.y);
+        }
         // Further off it is green like the mountains behind it
         float off = length(vAt.xz - cameraPosition.xz);
         float woods = smoothstep(45., 90., off) * clear * smoothstep(-14., -34., vAt.y) * smoothstep(112., 150., vAt.z - min(vAt.x + 100., 0.) * 1.2);
@@ -69,8 +75,10 @@ function earth(double = false, wide = false) {
         }` : ''}`)
     if (wide) {
       s.uniforms.cloud = air.cloud
+      s.uniforms.ripple = river.time
+      s.uniforms.sunk = river.sun
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vUp;\nvoid main() {\nvUp = normal;')
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vUp;\nuniform float cloud;\nfloat noise(vec2 p) { return texture2D(tNoise, p).r; }\n${GREEN}\nvoid main() {`)
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vUp;\nuniform float cloud, ripple, sunk;\nfloat noise(vec2 p) { return texture2D(tNoise, p).r; }\n${GREEN}\nvoid main() {`)
     }
     clearAir(s)
     // The morning's sea of cloud laps at the hill's feet too

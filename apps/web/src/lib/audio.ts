@@ -16,13 +16,24 @@ let stage: GainNode
 /** Heard by this player only, and never in a video: the motors of their own drone. */
 let aside: GainNode
 let crowd: GainNode
+/** Under water everything sounds dull. */
+let ear: BiquadFilterNode
+let dull = false
+export function muffle(on: boolean) {
+  if (!ctx || on === dull) return
+  dull = on
+  ear.frequency.setTargetAtTime(on ? 480 : 20_000, ctx.currentTime, on ? 0.06 : 0.12)
+}
 let noise: AudioBuffer
 
 export function startAudio() {
   if (ctx) return void ctx.resume()
   ctx = new AudioContext()
   master = ctx.createGain()
-  master.connect(ctx.destination)
+  ear = ctx.createBiquadFilter()
+  ear.type = 'lowpass'
+  ear.frequency.value = 20_000
+  master.connect(ear).connect(ctx.destination)
   aside = ctx.createGain()
   aside.connect(ctx.destination)
   setMaster(get().volume)

@@ -1,4 +1,4 @@
-import { Anim, type CamSpot, type ItemId, MOVE_MS, type Pos, RN, RN_LAP, RN_RISE, lapsTo, spawnAt } from '@winter-fest/shared'
+import { Anim, type CamSpot, type DiveKit, type ItemId, MOVE_MS, type Pos, RN, RN_LAP, RN_RISE, lapsTo, spawnAt } from '@winter-fest/shared'
 import { lastSpot } from './spot.ts'
 import * as THREE from 'three'
 
@@ -60,6 +60,11 @@ export interface Pose {
   /** What they sit in on the river this frame, and whether they swim or paddle on, or only keep afloat. */
   aboard?: 'boat' | 'kayak' | 'kayak2' | null
   strokes?: boolean
+  /** Under water, and with what. `sink` is how steeply they go down, in radians, below zero on the way up. */
+  under?: boolean
+  dive?: DiveKit | null
+  sink?: number
+  lastY?: number
   /** A line out while sitting: the arms hold the rod, and the rest of the body stays seated. */
   angling?: boolean
   /** When the arm last threw something. */
@@ -146,7 +151,7 @@ export const boothView = { cy: 0, h: 0, zoom: 1, pan: { x: 0, y: 0 } }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */
 export const ride = { on: false, v: 0 }
 /** Movement and trigger input, written by keyboard, mouse, joystick and the item button. */
-export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false, droneY: 0, droneRoll: 0 }
+export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false, droneY: 0, droneRoll: 0, /** The Down button is held, while diving. */ down: false }
 export const emote = { code: Anim.idle as number, until: 0 }
 
 /** serverNow() keeps the lights, drones and screens in step for everyone. */

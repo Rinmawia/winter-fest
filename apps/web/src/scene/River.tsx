@@ -10,9 +10,11 @@ import { playAt } from '../lib/audio.ts'
 import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
+import { inDeep, river } from '../lib/wild.ts'
 import { get, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
 import { STROKE } from './Avatar.tsx'
+import { Deep } from './Deep.tsx'
 import { noiseTex } from './Sky.tsx'
 import { type Plant, TREES, bladeMat, clearAir, inClearAir, leaves, planted, put, tinted, trailMat, treeMat, tuft } from './Tlang.tsx'
 import { sizeOf } from './body.ts'
@@ -26,7 +28,7 @@ import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
  */
 type V3 = [number, number, number]
 const { smoothstep, lerp } = THREE.MathUtils
-const time = { value: 0 }
+const time = river.time
 const mirror = { value: new THREE.Color() }
 const glint = { dir: { value: new THREE.Vector3(0, 1, 0) }, color: { value: new THREE.Color() } }
 
@@ -693,17 +695,22 @@ export function River() {
   const trees = useRef<THREE.Group>(null!)
   const close = useRef<THREE.Group>(null!)
   const life = useRef<THREE.Group>(null!)
+  const school = useRef<THREE.Group>(null!)
   useLook((eye) => {
     const d = Math.max(0, Math.hypot(eye.x + 22, eye.z - 185) - 85)
     // From the fest the hill and its woods stand before it
     const open = eye.z > 96 || eye.y > 14
     show(root.current, open && d < 130)
-    show(trees.current, open && d < 190)
+    const deep = inDeep(eye)
+    show(trees.current, open && d < 190 && !deep)
     show(life.current, open && d < 45)
+    // Those under water have their own fish, see Deep.tsx
+    show(school.current, !deep)
     show(close.current, open && d < 12 && eye.y < 40)
   })
   useFrame(({ clock }) => {
     time.value = clock.elapsedTime % 3600
+    river.sun.value = sky.sunny * (1 - 0.8 * sky.cloud)
     // The sky as it lies on the water, dimmed by the woods round it
     const f = sky.color.fog
     mirror.value.setRGB(f.x ?? 0, f.y ?? 0, f.z ?? 0, THREE.SRGBColorSpace).multiplyScalar(0.85 - 0.35 * sky.dark)
@@ -728,7 +735,8 @@ export function River() {
         <Sign text="Riverside" sub="Fishing, boats, kayaks and camping" w={1.86} h={0.86} bg="#6b4b33" fg="#fff3d6" at={[a.x + Math.sin(a.ry) * 0.03, hill(a.x, a.z) + 1.22, a.z + Math.cos(a.ry) * 0.03]} ry={a.ry} />
         <Sign text="Boat rides, free" sub="Up to 4 people, 1 minute a turn" w={1.86} h={0.86} bg="#1f5f6e" fg="#ffffff" at={[b.x + Math.sin(b.ry) * 0.03, hill(b.x, b.z) + 1.22, b.z + Math.cos(b.ry) * 0.03]} ry={b.ry} />
       </group>
-      <group ref={life}><School /><Fleet /><Tackle /></group>
+      <group ref={life}><group ref={school}><School /></group><Fleet /><Tackle /></group>
+      <Deep surface={water} />
     </>
   )
 }

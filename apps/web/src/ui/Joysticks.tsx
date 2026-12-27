@@ -89,6 +89,13 @@ export function PhoneButton() {
   return <button className="round" data-tour="phone" aria-label="Phone" title="Phone (P)" aria-pressed={phone !== null} onClick={() => set({ phone: get().phone ? null : 'home', bag: false })}><Icon n="phone" size={26} />{unread > 0 && !phone && <em>{unread}</em>}{!touch && <kbd>P</kbd>}</button>
 }
 
+/** Under water nobody shoots, so there the place of the arm button is for going down. Up is the jump button. */
+function ArmOrDown() {
+  const under = useStore((s) => !!s.dives[s.myId])
+  const stop = () => { input.down = false }
+  if (!under) return <ArmButton />
+  return <button className="round small" aria-label="Swim down" onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.down = true }} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}><span className="turned"><Icon n="jump" size={22} /></span></button>
+}
 /**
  * The right-hand cluster on touch screens: jump in the middle, everything else on two arcs above and to
  * its left. Each button has a slot of its own, so nothing moves when another one comes or goes.
@@ -115,7 +122,7 @@ export function TouchControls() {
           <div className="slot s-bag">{armed ? !phone && !war && <SwapButton />
             : <button className="round small" data-tour="bag" aria-label="Bag" aria-pressed={!!bag} onClick={() => set({ bag: !bag, phone: null, emotes: false, typing: false })}><Icon n="bag" size={22} /></button>}</div>
           <div className="slot s-emotes">{armed ? !phone && <ReloadButton /> : !war && <button className="round small" data-tour="emotes" aria-label="Emotes" aria-pressed={emotes} onClick={() => set({ emotes: !emotes, bag: false, phone: null, typing: false })}><Icon n="smile" size={22} /></button>}</div>
-          <div className="slot s-arm">{!phone && <ArmButton />}</div>
+          <div className="slot s-arm">{!phone && <ArmOrDown />}</div>
           <button className="round big s-jump" aria-label="Jump"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.jump = true; input.jumpHeld = true }}
             onPointerUp={() => { input.jumpHeld = false }} onPointerCancel={() => { input.jumpHeld = false }} onLostPointerCapture={() => { input.jumpHeld = false }}><Icon n="jump" size={32} /></button>

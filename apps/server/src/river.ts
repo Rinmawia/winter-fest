@@ -1,5 +1,5 @@
 import {
-  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type InBucket, type Craft, type FishId, type FishPaid, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
+  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type FishPaid, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
   bucketRoom, fishSale, indiaDay, indiaDayStart, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, zoneAt,
 } from '@winter-fest/shared'
 
@@ -12,6 +12,7 @@ interface Host {
   all(m: ServerMsg): void
   stockOf(uid: string, item: StockItem): number
   book(uid: string, delta: number, kind: CoinKind, ref: string): boolean
+  addStock(uid: string, item: StockItem, d: number): void
   /** How many buckets they have standing around, and what to do when the fish in them changed. */
   bucketsOut(uid: string): number
   fishMoved(uid: string): void
@@ -28,6 +29,8 @@ export class River {
   /** Who waits for a boat, first come first served. */
   private line: string[] = []
   private next = BOATS.count
+  /** Who is under water. `full` is what their tank held when they went down, `since` when that was, and `saved` when it was last written down. */
+  private dives = new Map<string, Dive & { uid: string; since: number; full: number; saved: number }>()
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
@@ -35,8 +38,10 @@ export class River {
     sql.exec(`CREATE INDEX IF NOT EXISTS fish_uid ON fish (uid)`)
     // The heaviest of each kind somebody ever caught, kept or not
     sql.exec(`CREATE TABLE IF NOT EXISTS fish_best (uid TEXT NOT NULL, fish TEXT NOT NULL, kg REAL NOT NULL, PRIMARY KEY (uid, fish))`)
+    // Seconds of air in the gas tank somebody opened
+    sql.exec(`CREATE TABLE IF NOT EXISTS tanks (uid TEXT PRIMARY KEY, air REAL NOT NULL)`)
   }
-  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), fishPaid: this.paid(uid) })
+  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), fishPaid: this.paid(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
   list = () => [...this.crafts.values()]
   bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${FISHING.bucket * FISHING.buckets}`.map((f) => ({ ...f, fish: f.fish as FishId }))
   private say = (id: string, text: string) => this.h.sendTo(id, { t: 'notice', text })
@@ -111,6 +116,50 @@ export class River {
   private fishNews(uid: string) {
     this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid), paid: this.paid(uid) })
     this.h.fishMoved(uid)
+  }
+
+  // ---- Under water ----
+
+  private tank = (uid: string) => this.h.sql<{ air: number }>`SELECT air FROM tanks WHERE uid = ${uid}`[0]?.air ?? 0
+  private fill = (uid: string, air: number) => this.h.sql`INSERT INTO tanks (uid, air) VALUES (${uid}, ${air}) ON CONFLICT (uid) DO UPDATE SET air = ${air}`
+  /** What a diver's tank holds now. */
+  private airLeft = (d: { since: number; full: number }, now: number) => Math.max(0, Math.round((d.full - (now - d.since) / 1000) * 10) / 10)
+  dive(me: Who, kit: unknown) {
+    if (kit === null) return this.surface(me.id)
+    // Said no, the page has to know, as it waits for the answer
+    const no = (text?: string) => { if (text) this.say(me.id, text); this.h.sendTo(me.id, { t: 'dive', id: me.id, dive: null, tank: this.tank(me.uid) }) }
+    if (!isDiveKit(kit) || this.dives.has(me.id)) return
+    const [x, , z] = me.p
+    if (this.craftOf(me.id) || depthAt(x, z, hill(x, z)) < DIVE.deep - 0.4) return no('It is too shallow to dive here.')
+    if (this.h.stockOf(me.uid, 'lifeJacket') < 1) return no('Get a life jacket from the Store to swim first.')
+    let air = airOf(kit, (i) => this.h.stockOf(me.uid, i), this.tank(me.uid))
+    if (!air) return no(kit === 'gear' && this.h.stockOf(me.uid, DIVE_ITEM.gear!) ? 'Your gas tank is empty. Get a new one from the Store.' : undefined)
+    const now = Date.now()
+    if (kit === 'gear') {
+      // One tank is not breathed from twice, also with the same account on two phones
+      if ([...this.dives.values()].some((d) => d.uid === me.uid && d.kit === 'gear')) return no('Your diving gear is in use on another device.')
+      if (this.tank(me.uid) < DIVE.dregs) {
+        this.h.addStock(me.uid, 'gasTank', -1)
+        air = DIVES.gear.secs
+        this.fill(me.uid, air)
+      }
+    }
+    this.wind(me.id)
+    const d = { kit, until: now + air * 1000, uid: me.uid, since: now, full: air, saved: now }
+    this.dives.set(me.id, d)
+    this.tellDive(me.id, d)
+  }
+  private tellDive(id: string, d: Dive | null) {
+    const m = { t: 'dive' as const, id, dive: d && { kit: d.kit, until: d.until } }
+    for (const p of this.h.players.values()) if (!p.bot) this.h.sendTo(p.id, p.id === id ? { ...m, tank: this.tank(p.uid) } : m)
+  }
+  /** The dive is over, on their own or because the air is. */
+  private surface(id: string) {
+    const d = this.dives.get(id)
+    if (!d) return
+    this.dives.delete(id)
+    if (d.kit === 'gear') { const air = this.airLeft(d, Date.now()); this.fill(d.uid, air < DIVE.dregs ? 0 : air) }
+    this.tellDive(id, null)
   }
 
   // ---- On the water ----
@@ -194,6 +243,7 @@ export class River {
   }
   left(p: Who) {
     this.wind(p.id)
+    this.surface(p.id)
     const c = this.craftOf(p.id)
     if (c) this.off(p.id, c)
     if (this.line.includes(p.id)) this.lineUp(this.line.filter((i) => i !== p.id))
@@ -207,6 +257,12 @@ export class River {
       else if (!l.told && now >= l.bite) { l.told = true; this.h.all({ t: 'line', id, at: l.at, bite: true }) }
       // Half a second more for the way there and back
       else if (l.told && now > l.bite + FISHING.reelMs + 500) { this.wind(id); this.h.sendTo(id, { t: 'lost', why: 'late' }) }
+    }
+    for (const [id, d] of this.dives) {
+      const p = this.h.players.get(id)?.p
+      // Out of the river, whichever way, one breathes again
+      if (!p || now >= d.until || (now - d.since > 3000 && depthAt(p[0], p[2], hill(p[0], p[2])) < 0.4)) this.surface(id)
+      else if (d.kit === 'gear' && now - d.saved > 10_000) { d.saved = now; this.fill(d.uid, this.airLeft(d, now)) }
     }
     for (const c of this.list()) {
       // Whoever steers was taken elsewhere: to a match, a ride, or by an admin

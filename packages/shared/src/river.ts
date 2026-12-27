@@ -126,11 +126,14 @@ export const onRiverside = (x: number, z: number, slack = 0) => (byRiver(x, z)?.
 
 const smooth = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** How much deeper the middle of the river is than its sides, `s` metres along it: pools to dive in with shallower stretches between them, and the deepest one under the fall. */
+const poolAt = (s: number) => 4.2 * Math.max(0.45 + 0.4 * Math.sin(s * 0.105 - 0.4) + 0.15 * Math.sin(s * 0.27), smooth(s, STREAM[STREAM.length - 1].s - 26, STREAM[STREAM.length - 1].s - 8))
 /** The bank and the river's bed: up from the water's edge, down under it. */
 function floorAt(x: number, z: number): number {
-  const w = toStream(x, z).out
+  const here = toStream(x, z)
+  const w = here.out
   const a = toArm(x, z).out
-  const main = w > 0 ? 1.5 * (1 - Math.exp(-w / 5)) : -2.3 * smooth(-w, -1.5, 6) + 2.3 * smooth(0, -1.5, 6)
+  const main = w > 0 ? 1.5 * (1 - Math.exp(-w / 5)) : -2.3 * smooth(-w, -1.5, 6) + 2.3 * smooth(0, -1.5, 6) - poolAt(here.s) * smooth(-w, 2, 7.4)
   const arm = a > 0 ? 1.5 * (1 - Math.exp(-a / 3)) : -0.5 * smooth(-a, 0, 1.6)
   // Never quite even, as gravel lies
   const lumps = 0.09 * Math.sin(x * 0.83 + z * 0.31) * Math.sin(z * 0.71 - x * 0.22) * smooth(Math.min(w, a), 0.3, 3)

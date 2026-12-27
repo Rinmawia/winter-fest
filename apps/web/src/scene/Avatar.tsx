@@ -54,6 +54,11 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
   const dish = useRef<THREE.Group>(null)
   const pipe = useRef<THREE.Group>(null)
   const vest = useRef<THREE.Group>(null!)
+  /** What they dive with, see lib/dive.ts. */
+  const mask = useRef<THREE.Group>(null)
+  const tube = useRef<THREE.Group>(null)
+  const tank = useRef<THREE.Group>(null)
+  const fins = useRef<(THREE.Group | null)[]>([])
   const horn = useRef<THREE.Group>(null)
   const mobile = useRef<THREE.Group>(null)
   const wheels = useRef<THREE.Group>(null)
@@ -220,6 +225,15 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       // Dangling: arms out for balance, feet looking for the floor
       const b = s(t * 3.4)
       p = [-0.6 + b * 0.35, -0.6 - b * 0.35, 1.05 + s(t * 2.1) * 0.15, -1.05 + s(t * 2.1) * 0.15, b * 0.42, -b * 0.42, 0, s(t * 0.9) * 0.4, 0.12, s(t * 1.7) * 0.3, s(t * 1.3) * 0.14, 0.09, s(t * 1.1) * 0.14]
+    }
+    else if (a === Anim.swim && pose.under) {
+      // Flat in the water with the nose where they are going. With fins the legs do it all, without them the arms pull too
+      const k = s(t * 2.9)
+      const kick = s(t * (pose.dive === 'gear' ? 5 : 6.5)) * (pose.strokes ? 0.34 : 0.12)
+      const sink = pose.sink ?? 0
+      p = pose.strokes && pose.dive !== 'gear' ? [-1.9 + k * 1.1, -1.9 + k * 1.1, 0.6 + k * 0.5, -0.6 - k * 0.5, kick, -kick, 0.25, 0, -0.75, 0, 0, 0.08, 1.35 + sink]
+        : pose.strokes ? [0.15, 0.15, 0.14, -0.14, kick, -kick, 0.25, s(t * 1.2) * 0.06, -0.8, 0, 0, 0.05, 1.4 + sink]
+        : [-0.7 + k * 0.12, -0.7 - k * 0.12, 0.85 + k * 0.12, -0.85 + k * 0.12, 0.35 + kick, 0.35 - kick, 0.15, 0, -0.4, s(t * 0.5) * 0.25, 0, 0.1, 0.62]
     }
     else if (a === Anim.swim) {
       const k = s(t * 3.4)
@@ -480,7 +494,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     waist.current.quaternion.setFromAxisAngle(axis.set(Math.cos(w.side), 0, -Math.sin(w.side)), w.lean).multiply(spin.setFromEuler(bent.set(w.bow, w.turn, 0)))
     lean.current = ease(lean.current, p[12] ?? 0)
     // Flying flat turns the body round its feet, so it is drawn back to stay over its own shadow
-    body.current.position.z = ease(body.current.position.z, a === Anim.fly || (a === Anim.swim && pose.strokes) ? -0.75 : 0)
+    body.current.position.z = ease(body.current.position.z, a === Anim.fly || (a === Anim.swim && pose.strokes) ? -0.75 : pose.under ? -0.4 : 0)
     body.current.rotation.x = lean.current - flinch * 0.16
     // A little squash on landing
     const squash = Math.max(0, 1 - (performance.now() - pose.land) / 180)
@@ -527,7 +541,11 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // A blink every few seconds
     face.current.geometry = (a === Anim.kiss || kissTo || hug || a === Anim.doze || (t * 0.31) % 1 > 0.965 ? SHUT : OPEN)[look.head]
     if (pipe.current) pipe.current.visible = piping
-    vest.current.visible = !!pose.aboard || a === Anim.swim || a === Anim.paddle
+    vest.current.visible = !!pose.aboard || (a === Anim.swim && !pose.under) || a === Anim.paddle
+    if (mask.current) mask.current.visible = !!pose.dive
+    if (tube.current) tube.current.visible = pose.dive === 'snorkel'
+    if (tank.current) tank.current.visible = pose.dive === 'gear'
+    for (const f of fins.current) if (f) f.visible = pose.dive === 'gear'
     if (horn.current) horn.current.visible = a === Anim.horn
     if (dish.current) {
       dish.current.visible = !!pose.table
@@ -560,12 +578,13 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       {hold === RUAI_PLATE && <group ref={dish} visible={false}><HeldItem item={hold} plate={plate} /></group>}
       <group ref={puffs} visible={false}>{puffMat.map((m, i) => <sprite key={i} material={m} visible={false} />)}</group>
       <group ref={body}>
-        <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
-        <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group></group>
+        <group ref={legL} position={[JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(0)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group><group ref={(g) => { fins.current[0] = g }} visible={false} position-y={-JOINT.hip}><Bake k="fin"><Fin /></Bake></group></group>
+        <group ref={legR} position={[-JOINT.hipX * bulk, JOINT.hip, 0]} scale={legScale}><group ref={skate(1)} visible={false} position-y={-JOINT.hip}><Bake k="skate"><Skate /></Bake></group><group ref={(g) => { fins.current[1] = g }} visible={false} position-y={-JOINT.hip}><Bake k="fin"><Fin /></Bake></group></group>
         <group ref={waist} position-y={JOINT.hip}>
         <group position-y={-JOINT.hip}>
         <group ref={torso} scale={[bulk, 1, bulk ** 1.15]} />
         <group ref={vest} visible={false} scale={[bulk * girthOf(look.wide), 1, bulk ** 1.15]}><Bake k="vest"><LifeVest /></Bake></group>
+        <group ref={tank} visible={false} scale={[bulk * girthOf(look.wide), 1, bulk ** 1.15]}><Bake k="tank"><TankPack /></Bake></group>
         {hold === 'guitar' && <group ref={strap} position={[-0.06, 0.92 - RAISE, 0.12 + 0.15 * bulk]} rotation-z={-1.15}><Bake k="guitar"><Guitar c="#e5383b" /></Bake></group>}
         <group ref={bar} visible={false}><Bake k="barbell"><Cyl s={[0.035, 1.5, 0.035]} rotation-z={Math.PI / 2} c="#9aa6b2" />{[1, -1].map((k) => <Cyl key={k} s={[0.34, 0.07, 0.34]} at={[k * 0.62, 0, 0]} rotation-z={Math.PI / 2} c="#1b1c20" />)}</Bake></group>
         {look.back === 'lantern' && <Lantern />}
@@ -600,6 +619,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
           <mesh ref={face} geometry={OPEN[look.head]} material={faceOf(look)} />
           {mole && <mesh geometry={MOLE} material={moleMat} position={cheek(look.head)} />}
+          <group ref={mask} visible={false} position={maskAt(look.head)}><Bake k="mask"><DiveMask /></Bake><group ref={tube} visible={false}><Bake k="tube"><Tube /></Bake></group></group>
           <group ref={dizzy} visible={false}>
             {[1, -1].map((s) => { const [x, y, z] = eyeSpot(look.head); return <mesh key={s} geometry={SPIRAL_GEO} material={spiralMat_()} position={[x * s, y, z]} rotation={[0, Math.atan2(x * s, z) * 0.9, 0]} /> })}
           </group>
@@ -661,6 +681,45 @@ function LifeVest() {
       {[0.86, 0.99, 1.13].map((y) => <Box key={y} s={[0.08, 0.035, 0.03]} at={[0, y, 0.2]} c="#22262e" />)}
     </>
   )
+}
+/** Where the mask sits: before the eyes. */
+const maskAt = (head: AvatarLook['head']): P3 => { const [, y, z] = eyeSpot(head); return [0, y, z] }
+/** Two panes in a black frame with a strap round the head. `Tube` is the snorkel beside it, with its mouthpiece. */
+function DiveMask() {
+  return (
+    <>
+      <Box s={[0.29, 0.15, 0.07]} at={[0, 0, 0.02]} c="#1d2330" />
+      {[1, -1].map((k) => <Box key={k} s={[0.12, 0.105, 0.02]} at={[k * 0.068, 0.002, 0.052]} c="#8fe0f0" glow={0.25} />)}
+      <Box s={[0.05, 0.07, 0.07]} at={[0, -0.075, 0.03]} c="#1d2330" />
+      {[1, -1].map((k) => <Box key={k} s={[0.02, 0.05, 0.3]} at={[k * 0.165, 0, -0.12]} c="#22262e" />)}
+    </>
+  )
+}
+function Tube() {
+  return (
+    <>
+      <Cyl s={[0.035, 0.5, 0.035]} at={[0.19, 0.12, -0.02]} rotation-x={-0.25} c="#ff7a1f" />
+      <Cyl s={[0.04, 0.06, 0.04]} at={[0.19, 0.38, -0.085]} rotation-x={-0.25} c="#fff3d0" />
+      <Cyl s={[0.032, 0.2, 0.032]} at={[0.1, -0.13, 0.035]} rotation-z={Math.PI / 2} c="#ff7a1f" />
+    </>
+  )
+}
+/** The tank on the back with its straps, and the hose over the shoulder to the mouth. */
+function TankPack() {
+  return (
+    <>
+      <Cyl s={[0.2, 0.46, 0.2]} at={[0, 1.02, -0.27]} c="#f2b632" /><Ball s={[0.2, 0.16, 0.2]} at={[0, 1.25, -0.27]} c="#f2b632" /><Ball s={[0.2, 0.12, 0.2]} at={[0, 0.79, -0.27]} c="#1d2330" />
+      {[0.9, 1.12].map((y) => <Cyl key={y} s={[0.208, 0.035, 0.208]} at={[0, y, -0.27]} c="#1d2330" />)}
+      <Cyl s={[0.05, 0.08, 0.05]} at={[0, 1.36, -0.27]} c="#9aa6b2" /><Cyl s={[0.04, 0.12, 0.04]} at={[0, 1.38, -0.27]} rotation-z={Math.PI / 2} c="#c9d2da" />
+      <Cyl s={[0.5, 0.36, 0.4]} at={[0, 1.02, 0]} c="#22303c" />
+      {[1, -1].map((k) => <Box key={k} s={[0.06, 0.34, 0.03]} at={[k * 0.13, 1.06, 0.195]} c="#1f8fa8" />)}
+      <Box s={[0.12, 0.05, 0.03]} at={[0, 0.9, 0.2]} c="#c9d2da" />
+    </>
+  )
+}
+/** A long blade on the foot. */
+function Fin() {
+  return <><Box s={[0.13, 0.07, 0.22]} at={[0, 0.045, 0.04]} c="#14606f" /><Box s={[0.2, 0.022, 0.4]} at={[0, 0.025, 0.32]} rotation-x={0.12} c="#1f8fa8" /><Box s={[0.24, 0.016, 0.1]} at={[0, 0, 0.52]} rotation-x={0.12} c="#5fd3e8" /></>
 }
 /** A rod from its handle up: blanks of bamboo, or something that shines. */
 function RodBody({ c, grip, ring, reel }: { c: string; grip: string; ring: string; reel?: string }) {
@@ -966,6 +1025,9 @@ function Thing({ item }: { item: ItemId }) {
     case 'bucket': return <group position-y={-0.3}><Cyl s={[0.3, 0.28, 0.3]} at={[0, 0.1, 0]} c="#3f82b8" />{[-0.02, 0.23].map((y) => <Cyl key={y} s={[0.315, 0.03, 0.315]} at={[0, y, 0]} c="#e8edf2" />)}<Cyl s={[0.27, 0.02, 0.27]} at={[0, 0.24, 0]} c="#1f5f6e" />{[-0.14, 0.14].map((x) => <Box key={x} s={[0.015, 0.2, 0.015]} at={[x * 0.7, 0.32, 0]} rotation-z={x * 4.6} c="#9aa6b2" />)}<Cyl s={[0.03, 0.13, 0.03]} at={[0, 0.4, 0]} rotation-z={Math.PI / 2} c="#d9c08a" /></group>
     case 'lifeJacket': return <group scale={0.8} position={[0, -0.85, 0.06]}><LifeVest /></group>
     case 'kayak': return <KayakBag c="#e5533b" d="#ffd166" />
+    case 'snorkel': return <group position={[0, 0.02, 0.05]}><DiveMask /><Tube /></group>
+    case 'divingGear': return <group scale={0.7} position={[0, -0.72, 0.2]}><TankPack /></group>
+    case 'gasTank': return <group scale={0.8}><Cyl s={[0.17, 0.4, 0.17]} at={[0, -0.12, 0]} c="#f2b632" /><Ball s={[0.17, 0.13, 0.17]} at={[0, 0.08, 0]} c="#f2b632" /><Cyl s={[0.178, 0.03, 0.178]} at={[0, -0.02, 0]} c="#1d2330" /><Cyl s={[0.05, 0.09, 0.05]} at={[0, 0.17, 0]} c="#9aa6b2" /></group>
     case 'kayak2': return <KayakBag c="#2fa08a" d="#f4efe0" />
     case 'rawChicken': return <Food kind="roast" c="#f0b9a4" d="#dfe7ee" />
     case 'kettle': return <group position-y={-0.2}><Cyl s={[0.24, 0.13, 0.24]} at={[0, 0.07, 0]} c="#2f7f86" /><Ball s={[0.24, 0.12, 0.24]} at={[0, 0.135, 0]} c="#2f7f86" /><Ball s={[0.045, 0.045, 0.045]} at={[0, 0.205, 0]} c="#2f3a46" /><Cyl s={[0.04, 0.16, 0.04]} at={[0, 0.13, 0.15]} rotation-x={0.8} c="#2f7f86" /><Cyl s={[0.025, 0.2, 0.025]} at={[0, 0.29, 0]} rotation-x={Math.PI / 2} c="#2f3a46" />{[-0.095, 0.095].map((z) => <Cyl key={z} s={[0.014, 0.13, 0.014]} at={[0, 0.23, z]} c="#9aa6b2" />)}</group>

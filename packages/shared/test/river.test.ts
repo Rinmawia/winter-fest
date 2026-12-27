@@ -38,7 +38,8 @@ test('nobody gets out of the valley but by the path, and its ground has no steps
     assert.ok(onRiverside(p.x, p.z, 0.1) || onTlang(p.x, p.z, 0.1), `${p.x} ${p.z}`)
   }
   for (let x = RIVER.x0; x < RIVER.x1; x += 0.5) for (let z = RIVER.z0; z < RIVER.z1; z += 0.5) for (const [a, b] of [[0.25, 0], [0, 0.25]])
-    if (onRiverside(x, z, -0.2) && onRiverside(x + a, z + b, -0.2)) assert.ok(Math.abs(hill(x, z) - hill(x + a, z + b)) < 0.3, `${x} ${z}`)
+    if (onRiverside(x, z, -0.2) && onRiverside(x + a, z + b, -0.2)) // Under water, where nobody walks, the bed may be steeper
+    assert.ok(Math.abs(hill(x, z) - hill(x + a, z + b)) < (Math.max(hill(x, z), hill(x + a, z + b)) < WATER - WADE ? 0.45 : 0.3), `${x} ${z}`)
 })
 test('places in the water and on the bridge survive the trip', () => {
   const v = new DataView(new ArrayBuffer(POS_BYTES))

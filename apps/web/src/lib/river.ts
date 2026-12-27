@@ -1,5 +1,5 @@
 import {
-  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, type ServerMsg, TLANG, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
+  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
   dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
@@ -7,6 +7,7 @@ import { hopOff, letGo } from './actions.ts'
 import { blip, playAt } from './audio.ts'
 import { isMine, setDown } from './camp.ts'
 import { drone } from './drone.ts'
+import { diveWelcome, diving, stepDive } from './dive.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { type Ent, cam, emote, ents, input, me, serverNow } from './runtime.ts'
@@ -19,9 +20,10 @@ import { addLine, get, set, toast, uiBusy } from './store.ts'
 
 // ---- What the server says ----
 
-type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket' | 'fishPaid'>
+type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket' | 'fishPaid' | 'dives' | 'tank'>
 export function riverWelcome(m: River) {
   set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishPaid: m.fishPaid ?? null, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
+  diveWelcome(m.dives, m.tank)
   // A new connection is a new place in the world: whatever one sat in went on without them
   if (seat.on?.kind === 'craft') leaveSeat(true)
 }
@@ -118,6 +120,7 @@ export function useRiverItem(item: string) {
   if (isRod(item)) return useRod()
   // Down where one can camp it goes on the ground, for everybody to see. Anywhere else you look into it
   if (item === 'bucket') return me.pos.z < TLANG.z0 ? openBucket() : setDown(item)
+  if (item === 'snorkel' || item === 'divingGear' || item === 'gasTank') return toast(get().zone === 'river' ? 'Swim out to where it is deep, then use the Dive button.' : 'It is for diving in the river, down at the Riverside.')
   if (item === 'lifeJacket') return toast(get().zone === 'river' ? 'It is on whenever you need it. Just walk into the river.' : 'It is on by itself when you walk into the river, down at the Riverside.')
   if (!isKayak(item) || seat.on) return
   const at = launchSpot(item, me.pos.x, me.pos.z)
@@ -247,8 +250,6 @@ export function stickToCraft(ent: (id: string) => Ent | undefined) {
 
 // ---- In the water ----
 
-/** How high the feet of a swimmer are: the head and the shoulders stay out of the water. */
-const SWIM_Y = WATER - 0.52
 const wet = (p: THREE.Vector3) => {
   const deck = deckAt(p.x, p.z)
   if (deck !== null && p.y > deck - 0.4) return 0
@@ -262,8 +263,9 @@ export const wading = () => (me.pos.y > WATER ? 1 : 1 - 0.45 * Math.min(1, wet(m
  * `was` is where the step began. True while swimming.
  */
 export function stepWater(was: { x: number; z: number }, dt: number): boolean {
-  if (me.pos.y > WATER + 0.25) return false
+  if (me.pos.y > WATER + 0.25) return stepDive(0, dt)
   const deep = wet(me.pos)
+  if (stepDive(deep, dt)) return true
   if (get().stock.lifeJacket > 0) {
     if (deep < FLOAT) return false
     me.pos.y += (SWIM_Y + 0.03 * Math.sin(performance.now() / 420) - me.pos.y) * (1 - Math.exp(-5 * dt))
@@ -306,7 +308,7 @@ export function stepRiver() {
 type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void, y?: number) => void
 export function riverOffers(offer: Offer, x: number, z: number) {
   const s = get()
-  if (s.zone !== 'river' || s.moving) return
+  if (s.zone !== 'river' || s.moving || diving()) return
   // From a little ahead, so that a chair or a bucket beside you goes first
   const line = () => {
     if (isRod(s.hold) && !s.floats[me.id] && castSpot(x, z, me.ry)) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'cast', 'Cast your line', useRod, WATER + 1.6)

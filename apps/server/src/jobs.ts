@@ -349,7 +349,11 @@ export class Jobs {
     for (const { item, n } of t.dishes ?? []) {
       // They got the same tent some other way while this was on its way
       if (this.h.tentTwice(uid, item)) back += goodPrice(item)! * n
-      else if (isStock(item)) this.h.addStock(uid, item, Math.min(n, Math.max(0, FIREWORK.most - this.h.stockOf(uid, item))))
+      else if (isStock(item)) {
+        this.h.addStock(uid, item, Math.min(n, Math.max(0, FIREWORK.most - this.h.stockOf(uid, item))))
+        // The first tank comes with it, as in the Store
+        if (item === 'divingGear') this.h.addStock(uid, 'gasTank', n)
+      }
       else if (goodPrice(item)) {
         // Somebody gave them one while this was on its way
         if (owned.includes(item)) back += goodPrice(item)!

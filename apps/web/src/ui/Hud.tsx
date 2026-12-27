@@ -26,7 +26,7 @@ import { Bag, useCarried } from './Bag.tsx'
 import { dozeOff, inBed, lookWithin, placeMove, rest, sitting, turnMove } from '../lib/camp.ts'
 import { NearBar } from './Camp.tsx'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
-import { RiverPill } from './River.tsx'
+import { DivePill, RiverPill } from './River.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
 
@@ -405,6 +405,7 @@ function Bottom({ touch }: { touch: boolean }) {
       <NearBar />
       <KitePill />
       <RiverPill />
+      <DivePill />
       <FetchPill />
       <JobPill />
       <WayPill />

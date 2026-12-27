@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { aiming, inMatch, scoped } from '../lib/actions.ts'
 import { FILM, drone } from '../lib/drone.ts'
+import { isUnder } from '../lib/dive.ts'
 import { filming } from '../lib/filming.ts'
 import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, quake, selfieHold } from '../lib/runtime.ts'
@@ -161,7 +162,9 @@ export function CameraRig() {
     // Khuavang is tiny, so its camera comes down with it
     const body = sizeOf(tallOf(get().players[me.id]?.look))
     const small = body < 0.6 ? body / 0.6 : 1
-    eye.set(me.pos.x, me.pos.y + 1.65 * small, me.pos.z)
+    // Under water the body lies flat, so what the camera looks at is lower
+    const under = isUnder(me)
+    eye.set(me.pos.x, me.pos.y + (under ? 0.95 : 1.65) * small, me.pos.z)
     aim.current += ((aiming() && !cam.photo ? 1 : 0) - aim.current) * (1 - Math.exp(-12 * dt))
     if (cam.photo) {
       const kite = cam.kite && kites.get(me.id)
@@ -331,8 +334,9 @@ export function CameraRig() {
     camera.position.copy(eye).addScaledVector(dir, dist.current)
     // Through the scope the view is from the avatar's own eye
     camera.position.lerp(at.set(me.pos.x, me.pos.y + 1.65, me.pos.z), scope.current)
-    // Above the snow, or above the water down at the river
-    camera.position.y = Math.max(onRiverside(camera.position.x, camera.position.z, 40) ? WATER + 0.25 : 0.25, camera.position.y)
+    // Above the snow, or above the water down at the river, or below its surface with whoever dives
+    if (under) camera.position.y = Math.min(WATER - 0.22, Math.max(hill(camera.position.x, camera.position.z) + 0.25, camera.position.y))
+    else camera.position.y = Math.max(onRiverside(camera.position.x, camera.position.z, 40) ? WATER + 0.25 : 0.25, camera.position.y)
     camera.lookAt(at.copy(camera.position).sub(dir))
     // A Phung walking by: a short jolt that dies away, never for those who asked for less motion
     if (quake.k > 0.02 && !calm.matches) {

@@ -1,6 +1,7 @@
-import { type Caught, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, fishPrice, fishSale, indiaDay, kgText } from '@winter-fest/shared'
+import { type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, fishPrice, fishSale, indiaDay, kgText } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, myBuckets, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
+import { airWith, diveState, goUnder, goUp, isRising, kitNow, restLeft } from '../lib/dive.ts'
 import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -52,6 +53,44 @@ export function RiverPill() {
     </div>
   )
   return null
+}
+
+/** Swimming: what to dive with, and the way down. Under water: how much air is left, and the way up. */
+export function DivePill() {
+  const swims = useStore((s) => s.zone === 'river')
+  const mine = useStore((s) => s.dives[s.myId])
+  const touch = useStore((s) => s.touch)
+  const gear = useStore((s) => s.stock.divingGear > 0)
+  // Counted here and not in a selector, as the seconds of a tank are not in one place
+  useStore((s) => `${s.stock.snorkel} ${s.stock.gasTank} ${s.tank} ${s.diveWith}`)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!swims) return
+    const t = setInterval(() => tick((n) => n + 1), 200)
+    return () => clearInterval(t)
+  }, [swims])
+  const how = swims ? diveState() : null
+  if (!how) return null
+  if (how === 'under') {
+    const ms = Math.max(0, (mine?.until ?? 0) - serverNow())
+    const low = ms <= 10_000
+    return (
+      <div className={`ride-seat in-tent river-bar dive-bar${low ? ' low' : ''}`} role="group" aria-label="Diving">
+        <span>{isRising() ? 'Going up' : <>{mine?.kit === 'gear' ? 'Tank' : 'Air'} <b>{left(ms)}</b></>}<i className="air" aria-hidden="true"><i style={{ width: `${Math.min(100, ms / DIVES[mine?.kit ?? 'breath'].secs / 10)}%` }} /></i></span>
+        {!touch && <small><kbd>C</kbd> down <kbd>Space</kbd> up</small>}
+        <button className="btn" disabled={isRising()} onClick={goUp}>Surface</button>
+      </div>
+    )
+  }
+  const kits = (Object.keys(DIVES) as DiveKit[]).filter((k) => airWith(k) > 0)
+  const now = kitNow()
+  return (
+    <div className="ride-seat in-tent river-bar dive-bar" role="group" aria-label="Diving">
+      {kits.length > 1 && <div className="seg" role="group" aria-label="Dive with">{kits.map((k) => <button key={k} aria-pressed={k === now} onClick={() => set({ diveWith: k })}>{k === 'gear' ? 'Gear' : DIVES[k].name}</button>)}</div>}
+      {gear && !kits.includes('gear') && <button className="btn" onClick={() => orderIn('river', ['gasTank'])}>New gas tank</button>}
+      <button className="btn primary" disabled={how !== 'dive'} onClick={goUnder}>{how === 'shallow' ? 'Too shallow to dive' : how === 'rest' ? `Catch your breath ${Math.ceil(restLeft() / 1000)}` : <>Dive · {left(airWith(now) * 1000)}{!touch && <kbd>C</kbd>}</>}</button>
+    </div>
+  )
 }
 
 /** A fish from the side, in its own colors. */

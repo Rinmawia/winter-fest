@@ -1889,6 +1889,11 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .river-bar .bite { animation: bite .5s ease-in-out infinite alternate; }
 @keyframes bite { to { scale: 1.07; } }
 @media (prefers-reduced-motion: reduce) { .river-bar .bite { animation: none; } }
+.dive-bar { flex-wrap: wrap; justify-content: center; } .dive-bar .seg { margin: 0; flex-wrap: nowrap; } .dive-bar .seg button { min-height: 32px; padding: 2px 10px; font-size: 13px; }
+.dive-bar .btn kbd { margin-left: 6px; } .dive-bar small { opacity: .75; white-space: nowrap; }
+.dive-bar .air { display: block; width: 92px; height: 5px; margin-top: 3px; border-radius: 3px; background: rgb(255 255 255 / .18); overflow: hidden; } .dive-bar .air i { display: block; height: 100%; border-radius: 3px; background: #5fd3e8; transition: width .2s linear; }
+.dive-bar.low b { color: #ff8a7a; } .dive-bar.low .air i { background: #ff5a4a; }
+.turned { display: grid; rotate: 180deg; }
 .fish-list li { flex-wrap: nowrap; } .fish-list i { font-style: normal; font-weight: 600; } .fish-list svg { flex: none; }
 /* Fetch with Clover: the whole view is the slingshot, under the buttons */
 .fetch-pull { position: absolute; inset: 0; touch-action: none; cursor: grab; } .fetch-pull:active { cursor: grabbing; }

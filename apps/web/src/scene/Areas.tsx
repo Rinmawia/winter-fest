@@ -3,7 +3,7 @@ import { RN, RN_LANES, RN_LAP, RN_RISE, RN_ROAD, hill, inArena, lapsTo } from '@
 import { type ReactNode, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GFX } from '../lib/gfx.ts'
-import { wild } from '../lib/wild.ts'
+import { DEEP_FOG, deepColor, inDeep, river, wild } from '../lib/wild.ts'
 import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
 
@@ -47,8 +47,12 @@ export function look(scene: THREE.Scene, eye: THREE.Vector3) {
     // Mist and rain close in too, but you can always see who is around you
     const thick = Math.max(sky.mist, sky.rain * 0.35)
     const k = wild(eye)
+    const deep = inDeep(eye)
+    river.wet.value = deep ? 1 : 0
+    for (const c of [scene.background as THREE.Color, fog.color]) if (deep) deepColor(c); else c.setRGB(...sky.color.fog.toArray(), THREE.SRGBColorSpace)
     fog.near = lerp(lerp(lerp(near, HILL_FOG[0], k), STREET_FOG[0], street), 4, thick)
     fog.far = lerp(lerp(lerp(far, HILL_FOG[1], k), STREET_FOG[1], street), 72, thick)
+    if (deep) [fog.near, fog.far] = DEEP_FOG
   }
   lookers.forEach((l) => l(eye, street))
 }

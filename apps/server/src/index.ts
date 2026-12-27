@@ -1388,6 +1388,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.river.sell(me, m.ids)
       case 'craft':
         return this.river.act(me, m)
+      case 'dive':
+        return this.river.dive(me, m.kit)
       case 'twig':
         return this.camps.twig(me, m.i)
       case 'floorGive':
@@ -1472,6 +1474,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         if (this.tentTwice(me.uid, item)) return this.sendTo(me.id, { t: 'notice', text: `You already have a ${name}. Each player can have one of each size.` })
         if (this.coins(me.uid) < STOCK[item].price) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
         this.addStock(me.uid, item, 1)
+        // The first tank comes with it
+        if (item === 'divingGear') this.addStock(me.uid, 'gasTank', 1)
         // Api's sales are booked under their own kind, so the admin page can add up what is hers
         const hers = item === API.item
         this.book(me.uid, -STOCK[item].price, hers ? 'api' : 'item', `${me.uid}:${item}:${crypto.randomUUID()}`)
