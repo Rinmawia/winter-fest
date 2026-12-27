@@ -246,8 +246,8 @@ export function ContactsApp({ Bar }: { Bar: (p: { title: string }) => React.Reac
             </article>
           )
         })}
+        <p className="hint">Contacts are kept with your ID, so they are still here next time.{colorContacts ? ' Their names show in color over their heads.' : ''}</p>
       </div>
-      <p className="hint">Contacts are kept with your ID, so they are still here next time.{colorContacts ? ' Their names show in color over their heads.' : ''}</p>
     </>
   )
 }
