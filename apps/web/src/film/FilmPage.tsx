@@ -1,4 +1,4 @@
-import { AREAS, type Filmed, MOMENT_NAMES, dayOf, reelSecs } from '@winter-fest/shared'
+import { AREAS, type Filmed, MOMENT_NAMES, type MomentFilm, dayOf, reelSecs } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { filming } from '../lib/filming.ts'
 import { type Quality } from '../lib/gfx.ts'
@@ -8,19 +8,71 @@ import { World } from '../scene/World.tsx'
 import { giveClock, takeClock } from './clock.ts'
 import { SIZE } from './encode.ts'
 import { join } from './join.ts'
-import { make } from './play.ts'
+import { make, play } from './play.ts'
 import './film.css'
 
 const LEVELS: readonly Quality[] = ['high', 'super', 'ultra']
+/** What a phone can have on top of the game itself. */
+const WATCH: readonly Quality[] = ['low', 'mid', 'high', 'super']
 /** The server's browser is given up on when it says nothing for minutes. */
 const BEAT_MS = 10_000
 /** What the gallery hears while this page works inside it. */
 export interface FilmNews { film: true; part: number; note: string; end?: boolean; error?: string }
+/** What the gallery tells it, and hears, while it only plays. `play` is the moment to show, 0 for none. */
+export interface WatchWish { play: number }
+export interface WatchNews { watch: number; state: 'ready' | 'wait' | 'on' | 'end' | 'bad'; part?: number; error?: string }
+
+/** Plays whatever the gallery asks for, until it asks for something else. */
+function watch() {
+  const say = (n: WatchNews) => parent.postMessage(n, location.origin)
+  let wish = 0
+  /** Goes up with every wish, so that the same moment can be asked for again. */
+  let turn = 0
+  let busy = false
+  let first = true
+  const got = new Map<number, Promise<MomentFilm>>()
+  const fetched = (id: number) => {
+    let f = got.get(id)
+    if (!f) { got.set(id, (f = momentFilm(id))); f.catch(() => got.delete(id)) }
+    return f
+  }
+  const go = async () => {
+    if (busy) return
+    busy = true
+    while (wish) {
+      const [id, mine] = [wish, turn]
+      const stop = () => turn !== mine
+      say({ watch: id, state: 'wait' })
+      try {
+        const film = await fetched(id)
+        if (first) await new Promise((r) => setTimeout(r, 1500)) // The scene is built
+        if (stop()) continue
+        takeClock()
+        const all = await play(film, (part) => say({ watch: id, state: 'on', part }), stop, first)
+        first = false
+        if (all) say({ watch: id, state: 'end' })
+      } catch (e) {
+        console.error('moment not played', id, e)
+        if (!stop()) say({ watch: id, state: 'bad', error: e instanceof Error ? e.message : String(e) })
+      }
+      if (!stop()) wish = 0
+    }
+    busy = false
+  }
+  addEventListener('message', (e: MessageEvent<WatchWish>) => {
+    if (e.origin !== location.origin || e.source !== parent || typeof e.data?.play !== 'number') return
+    wish = e.data.play
+    turn++
+    void go()
+  })
+  say({ watch: 0, state: 'ready' })
+}
 
 /**
  * Films moments the server kept as upright videos and photos, and joins clips into a reel. Nobody uses this page by hand: the
  * gallery in Admin, Fest, Moments has it in a frame, and the server's browser opens it at night (apps/server/src/studio.ts).
- * After the # come a key (k), the moments (ids, in the reel's order), reel=1, level and dpr.
+ * After the # come a key (k), the moments (ids, in the reel's order), reel=1, level and dpr. With watch=1 it films nothing,
+ * and plays what the gallery asks for, one moment after another.
  */
 export function FilmPage() {
   const [world, setWorld] = useState(false)
@@ -33,6 +85,14 @@ export function FilmPage() {
     setKey(q.get('k') ?? '')
     const ids = (q.get('ids') ?? '').split(',').map(Number).filter((n) => n > 0)
     const reel = q.has('reel')
+    if (q.has('watch')) {
+      const level = WATCH.find((l) => l === q.get('level')) ?? 'low'
+      filming.dpr = Math.min(3, Math.max(1, Number(q.get('dpr')) || 1))
+      set({ quality: level, level, names: true, phase: 'play', loading: false, popups: false, touring: false })
+      setWorld(true)
+      setNote('')
+      return watch()
+    }
     const level = LEVELS.find((l) => l === q.get('level')) ?? 'high'
     filming.dpr = Math.min(3, Math.max(1, Number(q.get('dpr')) || 3))
 

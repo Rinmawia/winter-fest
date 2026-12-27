@@ -31,6 +31,8 @@ export function giveClock() {
   waiting = []
   for (const f of all) realFrame(f)
 }
+/** The next picture of the screen, by the real clock. */
+export const nextPicture = () => new Promise<number>((r) => { realFrame(r) })
 export const setDate = (ms: number) => { d = ms }
 /** One picture. Everything drawn in it can still be read from the canvas until this returns to the browser. */
 export function step(ms: number) {

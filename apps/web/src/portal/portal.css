@@ -105,6 +105,14 @@
 .work .mo-grid .mo-raw { aspect-ratio: auto; min-height: 124px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.25; } .work .mo-raw em { margin-top: auto; font-style: normal; font-weight: 600; font-size: 13px; color: var(--lamp); } .work .mo-raw b { padding-right: 24px; }
 .work .mo-bar { position: sticky; top: 0; z-index: 2; display: grid; gap: 8px; margin: 0 -14px; padding: 10px 14px; background: #1b4137; }
 .work .mo-open img, .work .mo-open video { display: block; margin: 0 auto; width: auto; max-width: 100%; height: min(68vh, 720px); aspect-ratio: 9 / 16; object-fit: contain; border-radius: 16px; background: #000; } .work .mo-open .row { justify-content: flex-start; } .work .mo-open small { display: block; }
+/* Below the sheet's own title bar, which stays on top */
+.work .card:has(.mo-grid), .work .mo-open { scroll-margin-top: 76px; }
+/* A moment played live: the film page, made to fit */
+.work .mo-live { position: relative; margin: 0 auto; width: min(100%, var(--vh) * .36, 405px); aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background: #000; }
+.work .mo-live iframe { width: 360px; height: 640px; border: 0; transform-origin: 0 0; pointer-events: none; } .work .mo-live video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.work .mo-veil { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; text-align: center; background: var(--night); }
+.work .mo-again { position: absolute; inset: auto 0 20px; margin: 0 auto; width: max-content; padding: 10px 18px; border-radius: 99px; background: #05120ecc; font-weight: 600; }
+.work .mo-part { position: absolute; inset: auto 0 0; height: 4px; background: var(--lamp); transform-origin: 0 0; }
 .work .mo-job { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; } .work .mo-job p { grid-column: 1 / -1; } .work .mo-job progress { width: 100%; accent-color: var(--lamp); }
 /* The film page is always 360 by 640 inside; here it is shown at half that */
 .work .mo-frame { width: 180px; height: 320px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #000; } .work .mo-frame iframe { width: 360px; height: 640px; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; }

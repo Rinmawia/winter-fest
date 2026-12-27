@@ -4,6 +4,7 @@ import type { FilmNews } from '../film/FilmPage.tsx'
 import { saveFile } from '../lib/save.ts'
 import { type Call, nameOf, studioState, tell, theKey } from '../lib/studio.ts'
 import { Sure, useTask } from './bits.tsx'
+import { Watch } from './Watch.tsx'
 
 const SHOW = ['All', 'Reels', 'Videos', 'Photos'] as const
 const at = (ts: number) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(ts)
@@ -24,6 +25,8 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
   const [show, setShow] = useState<(typeof SHOW)[number]>('All')
   const [most, setMost] = useState(MORE)
   const [open, setOpen] = useState<Tile | null>(null)
+  /** Moments to look through one by one, filmed or not, and which one is on. */
+  const [watch, setWatch] = useState<{ ids: number[]; id: number } | null>(null)
   /** Moments picked for a reel, in its order. */
   const [picks, setPicks] = useState<number[] | null>(null)
   /** Unfilmed moments picked to be filmed together. */
@@ -49,6 +52,11 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
     addEventListener('message', hear)
     return () => removeEventListener('message', hear)
   }, [load, fail])
+  // From the wall of moments to one of them and back, both begin at the top
+  const top = useRef<HTMLElement>(null)
+  const watching = watch !== null
+  const was = useRef(false)
+  useEffect(() => { if (watching !== was.current) top.current?.scrollIntoView({ block: 'start' }); was.current = watching }, [watching])
   if (!s) return <p>{error || 'Loading…'}</p>
 
   const clipOf = new Map(s.filmed.flatMap((f) => (f.kind === 'clip' && f.moment ? [[f.moment.id, f] as const] : [])))
@@ -72,6 +80,13 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
     setHere({ src: `/?film=1#${new URLSearchParams({ k: theKey(), ids: ids.join(), level: 'ultra', dpr: '3', ...(reel && { reel: '1' }) })}`, part: 0, note: 'Starting' })
     setPicks(null)
   })
+  /** Plays these, from this one on. */
+  const look = (list: readonly MomentInfo[], id: number) => void run(async () => {
+    // Asks for a new key first if this one ran out
+    await studioState(call)
+    setBatch(null)
+    setWatch({ ids: list.map((m) => m.id), id })
+  })
   const save = (t: Tile) => void run(async () => {
     const r = await fetch(t.photo ? t.f.still : t.f.video)
     if (!r.ok) throw new Error('That file is gone.')
@@ -79,7 +94,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
     await saveFile(new File([await r.blob()], `${name}.${t.photo ? 'jpg' : 'mp4'}`, { type: t.photo ? 'image/jpeg' : 'video/mp4' }))
   })
   const post = (what: string, body: object, done?: string) => void run(async () => { await tell(what, body, call); await load(); return done })
-  const pick = (id: number) => setPicks((p) => p && (p.includes(id) ? p.filter((x) => x !== id) : p.length < REEL.most ? [...p, id] : p))
+  const pick = (id: number) => setPicks((now) => { const p = now ?? []; return  p.includes(id) ? p.filter((x) => x !== id) : p.length < REEL.most ? [...p, id] : p })
 
   const choose = (id: number) => setBatch((b) => { const now = (b ?? []).filter((x) => raw.some((m) => m.id === x)); return now.includes(id) ? now.filter((x) => x !== id) : now.length < REEL.batch ? [...now, id] : now })
 
@@ -117,16 +132,39 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
     </section>
   )
 
+  const seen = watch && s.moments.find((m) => m.id === watch.id)
+  if (watch && !here) {
+    const k = watch.ids.indexOf(watch.id)
+    const to = (by: number) => setWatch({ ...watch, id: watch.ids[k + by] })
+    const n = picks?.indexOf(watch.id) ?? -1
+    return (
+      <section ref={top} className="card mo-open">
+        <div className="row"><button className="btn" onClick={() => setWatch(null)}>Back</button><p>{seen ? MOMENT_NAMES[seen.kind] : 'This moment is gone'}<small>{seen && `${AREAS[seen.area]}, ${at(seen.ts)}, `}{k + 1} of {watch.ids.length}</small></p></div>
+        {seen && <Watch m={seen} clip={clipOf.get(seen.id)} />}
+        {note}
+        <div className="acts">
+          <button className="btn" disabled={k < 1} onClick={() => to(-1)}>Previous</button>
+          <button className={n < 0 ? 'btn primary' : 'btn'} aria-pressed={n >= 0} disabled={!seen || (n < 0 && (picks?.length ?? 0) >= REEL.most)} onClick={() => pick(watch.id)}>{n < 0 ? 'Pick for the reel' : `Number ${n + 1}, take out`}</button>
+          <button className="btn" disabled={k === watch.ids.length - 1} onClick={() => to(1)}>Next</button>
+        </div>
+        <div className="acts">
+          {picks && picks.length > 0 && <button className="btn" disabled={busy || picks.length < REEL.least} onClick={() => { film(picks, true); setWatch(null) }}>{picks.length < REEL.least ? `${picks.length} picked, a reel needs ${REEL.least}` : `Make reel (${picks.length})`}</button>}
+          {seen && !clipOf.has(seen.id) && <button className="btn" disabled={busy || !!working} onClick={() => film([seen.id], false)}>{working ? 'The server is filming' : 'Film only this'}</button>}
+        </div>
+      </section>
+    )
+  }
+
   const today = s.moments.filter((m) => dayOf(m.ts) === dayOf(Date.now()))
   const number = (id: number) => { const n = picks!.indexOf(id); return <i className={n < 0 ? 'mo-n' : 'mo-n on'}>{n < 0 ? '' : n + 1}</i> }
   const unfilmed = (m: MomentInfo) => (
-    <button key={m.id} className="mo-raw" aria-pressed={batch ? chosen.includes(m.id) : picks ? picks.includes(m.id) : undefined} disabled={!picks && !batch && !!(here || working)} onClick={() => (batch ? choose(m.id) : picks ? pick(m.id) : film([m.id], false))}>
-      {batch ? <i className={chosen.includes(m.id) ? 'mo-n on' : 'mo-n'}>{chosen.includes(m.id) && '✓'}</i> : picks && number(m.id)}<b>{MOMENT_NAMES[m.kind]}</b><small>{AREAS[m.area]}<br />{at(m.ts)}</small>{!picks && !batch && <em>Film it</em>}
+    <button key={m.id} className="mo-raw" aria-pressed={batch ? chosen.includes(m.id) : picks ? picks.includes(m.id) : undefined} disabled={!picks && !batch && !!here} onClick={() => (batch ? choose(m.id) : picks ? pick(m.id) : look(raw, m.id))}>
+      {batch ? <i className={chosen.includes(m.id) ? 'mo-n on' : 'mo-n'}>{chosen.includes(m.id) && '✓'}</i> : picks && number(m.id)}<b>{MOMENT_NAMES[m.kind]}</b><small>{AREAS[m.area]}<br />{at(m.ts)}</small>{!picks && !batch && <em>Play</em>}
     </button>
   )
   return (
     <>
-      <section className="card">
+      <section ref={top} className="card">
         {status}
         {stage}
         {note}
@@ -141,6 +179,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
           <>
             <div className="row"><p>Pick {REEL.least} to {REEL.most} clips, in the order you want them.{picks.length >= REEL.least && ` The reel will be ${Math.round(picks.length * reelSecs(picks.length))} seconds long.`}</p><button className="btn" onClick={() => setPicks(null)}>Cancel</button></div>
             <div className="acts">
+              <button className="btn" disabled={!!here || !s.moments.length} onClick={() => look(s.moments, picks[0] ?? s.moments[0].id)}>Watch and pick</button>
               <button className="btn" onClick={() => setPicks(bestOf(s.moments.filter((m) => m.ts > Date.now() - 86_400_000)).map((m) => m.id))}>Pick the best of the last 24 hours</button>
               <button className="btn primary" disabled={busy || picks.length < REEL.least} onClick={() => film(picks, true)}>Make reel ({picks.length})</button>
             </div>
@@ -181,7 +220,7 @@ export function Moments({ call, act }: { call: Call; act: (body: object, done?: 
       )}
       <section className="card">
         <h2>How it works</h2>
-        <p className="small">While people play, the server keeps ten seconds of whatever is most worth seeing, every 5 to 10 minutes, for {MOMENTS.keepDays} days. A browser at Cloudflare films the best new ones every hour, and just after midnight it joins the best {REEL.night} of the day into a reel of 30 to 60 seconds. Clips stay {REEL.keepClips} days, reels {REEL.keepReels}. Players' names are over their heads. There is no chat or sound in them.</p>
+        <p className="small">Any moment can be played at once, without filming it; only a clip or a reel to share has to be filmed. While people play, the server keeps ten seconds of whatever is most worth seeing, every 5 to 10 minutes, for {MOMENTS.keepDays} days. A browser at Cloudflare films the best new ones every hour, and just after midnight it joins the best {REEL.night} of the day into a reel of 30 to 60 seconds. Clips stay {REEL.keepClips} days, reels {REEL.keepReels}. Players' names are over their heads. There is no chat or sound in them.</p>
         <label className="field"><span>Clips a day, filmed by the server</span>
           <select value={s.perDay} onChange={(e) => post('auto', { n: Number(e.target.value) })}>{REEL.auto.map((n) => <option key={n} value={n}>{n ? `Up to ${n}` : 'Only those for the nightly reel'}</option>)}</select>
           <small>Browser time at Cloudflare this month: {s.used.toFixed(1)} hours. Workers Paid includes {REEL.free} a month, then an hour costs ${REEL.price}.{s.used > REEL.free && ` So far that is about $${((s.used - REEL.free) * REEL.price).toFixed(2)}.`}</small>
