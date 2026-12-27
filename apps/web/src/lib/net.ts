@@ -7,7 +7,7 @@ import { gotFetch } from './clover.ts'
 import { gotDrone } from './flyers.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { gotDive } from './dive.ts'
-import { craftGone, gotCraft, gotLanded, gotLine, gotLost, riverWelcome } from './river.ts'
+import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome } from './river.ts'
 import { campGone, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
@@ -619,6 +619,7 @@ function handle(m: ServerMsg) {
     case 'line': return gotLine(m)
     case 'landed': return gotLanded(m)
     case 'lost': return gotLost(m.why)
+    case 'scooped': return gotScooped(m)
     case 'dive': return gotDive(m)
     case 'bucket': return set({ bucket: m.fish, ...(m.paid && { fishPaid: m.paid }) })
     case 'craft': return gotCraft(m.c)

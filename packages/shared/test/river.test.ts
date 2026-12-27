@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISHING, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
+  ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISHING, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
   fishPrice, fishSale, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
 } from '../src/index.ts'
 
@@ -61,7 +61,7 @@ test('better rods bring rarer fish, and every kind can be caught', () => {
   const share = (rod: RodItem) => {
     const seen = new Map<string, number>()
     for (let i = 0; i < 20000; i++) { const { fish, kg } = luckyFish(rod, (i + 0.5) / 20000, (i * 0.618) % 1); seen.set(fish, (seen.get(fish) ?? 0) + 1); assert.ok(kg >= FISH[fish].kg[0] - 0.01 && kg <= FISH[fish].kg[1]) }
-    assert.equal(seen.size, FISH_IDS.length)
+    assert.equal(seen.size, FISH_IDS.length - SCOOP_IDS.length)
     return FISH_IDS.filter((f) => FISH[f].rare >= 2).reduce((n, f) => n + seen.get(f)!, 0) / 20000
   }
   const [a, b, c] = [share('rod'), share('rod2'), share('rod3')]
@@ -126,4 +126,46 @@ test('the Store pays more for rare and heavy fish, and only so much a day', () =
   for (let i = 0; i < 20000; i++) all += fishPrice(luckyFish('rod', (i + 0.5) / 20000, (i * 0.618) % 1))
   assert.ok(all / 20000 > 4 && all / 20000 < 9, `${all / 20000} coins a fish`)
   assert.ok(!(CAFE_ITEMS as string[]).includes('roastFish'))
+})
+test('nobody falls off the bridge: walking, running, jumping, or let go beside it', () => {
+  const [vx, vz] = [BRIDGE.bx - BRIDGE.ax, BRIDGE.bz - BRIDGE.az]
+  const l = Math.hypot(vx, vz)
+  const at = (t: number, side: number) => ({ x: BRIDGE.ax + vx * t + (vz / l) * side, z: BRIDGE.az + vz * t - (vx / l) * side })
+  const side = (p: { x: number; z: number }) => ((p.x - BRIDGE.ax) * vz - (p.z - BRIDGE.az) * vx) / l
+  for (let t = 0.02; t < 0.99; t += 0.04) for (const way of [-1, 1]) for (const speed of [0.05, 0.3, 0.8]) for (const jump of [0, 1.4]) {
+    const from = at(t, 0)
+    const p = { ...from, y: groundAt(from.x, from.z, WATER + 3.1) + jump }
+    for (let i = 0; i < 40; i++) {
+      const was = { x: p.x, z: p.z }
+      p.x += (vz / l) * way * speed
+      p.z -= (vx / l) * way * speed
+      railed(p, was)
+    }
+    assert.ok(Math.abs(side(p)) < BRIDGE.half && deckAt(p.x, p.z) !== null, `${t} ${side(p)}`)
+  }
+  // Whose hand was held beside the leader stands outside for a moment
+  const out = { ...at(0.5, BRIDGE.half + 0.6), y: BRIDGE.mid }
+  railed(out)
+  assert.ok(deckAt(out.x, out.z) !== null)
+  // Swimmers and boats go under it, and both ends are open
+  const low = { ...at(0.5, 1.3), y: WATER - 0.8 }
+  const same = { ...low }
+  railed(low)
+  assert.deepEqual(low, same)
+  const p = { ...at(0.5, 0), y: BRIDGE.mid }
+  for (const t of [1.12, -0.12]) {
+    const to = at(t, 0)
+    for (let i = 0; i < 400; i++) { const was = { x: p.x, z: p.z }; const d = Math.hypot(to.x - p.x, to.z - p.z); if (d < 0.2) break; p.x += ((to.x - p.x) / d) * 0.1; p.z += ((to.z - p.z) / d) * 0.1; railed(p, was); p.y = groundAt(p.x, p.z, p.y) }
+    assert.ok(Math.hypot(to.x - p.x, to.z - p.z) < 0.3, `end ${t}`)
+  }
+})
+test('the net scoop works in shallow water only, and brings all of the small ones', () => {
+  const shallow = ARM[10]
+  assert.ok(scoopSpot(shallow.x, hill(shallow.x, shallow.z), shallow.z, 0))
+  const deep = STREAM[30]
+  assert.equal(scoopSpot(deep.x, WATER - 0.9, deep.z, 0), null)
+  assert.equal(scoopSpot(-9.3, BRIDGE.mid, 222, 0), null)
+  assert.equal(scoopSpot(20, 0, 48, 0), null)
+  const seen = new Set(Array.from({ length: 5000 }, (_, i) => { const c = luckyScoop((i + 0.5) / 5000, (i * 0.618) % 1); assert.ok(c.kg > 0 && fishPrice(c) <= 13); return c.fish }))
+  assert.deepEqual([...seen].sort(), [...SCOOP_IDS].sort())
 })

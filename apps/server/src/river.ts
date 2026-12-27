@@ -1,6 +1,6 @@
 import {
   BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type FishPaid, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
-  bucketRoom, fishSale, indiaDay, indiaDayStart, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, zoneAt,
+  bucketRoom, fishSale, indiaDay, indiaDayStart, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, luckyScoop, scoopSpot, SCOOP, zoneAt,
 } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; name: string; p: Pos; hold: ItemId | null; bot?: unknown }
@@ -31,6 +31,8 @@ export class River {
   private next = BOATS.count
   /** Who is under water. `full` is what their tank held when they went down, `since` when that was, and `saved` when it was last written down. */
   private dives = new Map<string, Dive & { uid: string; since: number; full: number; saved: number }>()
+  /** When each player last dipped their net scoop in. */
+  private scoops = new Map<string, number>()
   constructor(private h: Host) {}
 
   static tables(sql: SqlStorage) {
@@ -66,6 +68,23 @@ export class River {
     if (!l.told) return this.h.sendTo(me.id, { t: 'lost', why: 'early' })
     if (Math.random() > RODS[l.rod].land) return this.h.sendTo(me.id, { t: 'lost', why: 'slip' })
     const { fish, kg } = luckyFish(l.rod, Math.random(), Math.random())
+    this.h.all({ t: 'landed', id: me.id, fish, kg, ...this.keep(me, fish, kg) })
+  }
+  /** One sweep of the net scoop in the shallows. */
+  scoop(me: Who, m: Extract<ClientMsg, { t: 'scoop' }>) {
+    const now = Date.now()
+    if (me.hold !== 'scoopNet' || this.h.stockOf(me.uid, 'scoopNet') < 1 || this.craftOf(me.id) || now - (this.scoops.get(me.id) ?? 0) < SCOOP.ms - 200) return
+    const [x, y, z] = me.p
+    if (!Number.isFinite(m.x) || !Number.isFinite(m.z)) return
+    // A step may still be on its way, so the way they look is taken from the place itself
+    const at = scoopSpot(x, y, z, Math.atan2(m.x - x, m.z - z))
+    if (!at || Math.hypot(at.x - m.x, at.z - m.z) > 1.5) return
+    this.scoops.set(me.id, now)
+    const c = Math.random() < SCOOP.luck ? luckyScoop(Math.random(), Math.random()) : null
+    this.h.all({ t: 'scooped', id: me.id, at: [r2(at.x), r2(at.z)], got: c && { ...c, ...this.keep(me, c.fish, c.kg) } })
+  }
+  /** A catch goes into the bucket if there is room, and into the list of the heaviest. */
+  private keep(me: Who, fish: FishId, kg: number): { kept: boolean; best?: true } {
     const kept = this.bucket(me.uid).length < bucketRoom(this.h.stockOf(me.uid, 'bucket') + this.h.bucketsOut(me.uid))
     if (kept) {
       this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${me.uid}, ${fish}, ${kg}, ${Date.now()})`
@@ -73,7 +92,7 @@ export class River {
     }
     const was = this.h.sql<{ kg: number }>`SELECT kg FROM fish_best WHERE uid = ${me.uid} AND fish = ${fish}`[0]?.kg ?? 0
     if (kg > was) this.h.sql`INSERT INTO fish_best (uid, fish, kg) VALUES (${me.uid}, ${fish}, ${kg}) ON CONFLICT (uid, fish) DO UPDATE SET kg = ${kg}`
-    this.h.all({ t: 'landed', id: me.id, fish, kg, kept, ...(was > 0 && kg > was && { best: true as const }) })
+    return { kept, ...(was > 0 && kg > was && { best: true as const }) }
   }
   free(me: Who, id: unknown) {
     if (!Number.isInteger(id)) return
@@ -242,6 +261,7 @@ export class River {
     this.put({ id: c.id, kind: 'boat', crew: [null, null, null, null], p: [d.x, d.z, d.ry] })
   }
   left(p: Who) {
+    this.scoops.delete(p.id)
     this.wind(p.id)
     this.surface(p.id)
     const c = this.craftOf(p.id)

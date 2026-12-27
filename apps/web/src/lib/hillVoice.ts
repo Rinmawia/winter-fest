@@ -137,6 +137,22 @@ export function deerSamples(rate: number, rnd: Rnd = Math.random): Float32Array 
   for (let i = 0; i < 3; i++) sing(out, rate, i * (1.25 + rnd() * 0.25), 0.24, { pitch: (k) => (k < 0.25 ? ease(420, 640, k / 0.25) : ease(640, 350, (k - 0.25) / 0.75)), loud: (k) => hump(k, 0.06, 0.6), mouth: [[900, 260, 1], [1700, 380, 0.5]], breath: 0.4, rough: 0.6, tilt: 0.7, vol: 1 - i * 0.12 }, rnd)
   return level(out)
 }
+/** A frog by the river: a quick row of dry, throaty pulses. */
+export function frogSamples(rate: number, rnd: Rnd = Math.random): Float32Array {
+  const out = new Float32Array(Math.floor(rate * 0.62))
+  let [p, was] = [0, 0]
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate
+    // Two calls, the second a little higher, each of them a purr of 38 pulses a second
+    const k = t < 0.26 ? t / 0.26 : t > 0.33 && t < 0.6 ? (t - 0.33) / 0.27 : -1
+    if (k < 0) continue
+    p += (TAU * (t < 0.3 ? 480 + 170 * k : 540 + 210 * k)) / rate
+    was += ((rnd() * 2 - 1) - was) * 0.4
+    const pulse = Math.max(0, Math.sin(TAU * 38 * t)) ** 1.5
+    out[i] = (Math.sin(p) + 0.45 * Math.sin(p * 2.02) + 0.25 * Math.sin(p * 3.1) + was * 0.35) * pulse * hump(k, 0.15, 0.3)
+  }
+  return level(out)
+}
 /** Something steps on dry leaves and a twig. */
 export function twigSamples(rate: number, rnd: Rnd = Math.random): Float32Array {
   const out = new Float32Array(Math.floor(rate * 1.1))

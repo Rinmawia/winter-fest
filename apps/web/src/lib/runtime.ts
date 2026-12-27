@@ -67,6 +67,8 @@ export interface Pose {
   lastY?: number
   /** A line out while sitting: the arms hold the rod, and the rest of the body stays seated. */
   angling?: boolean
+  /** When the net scoop last went into the water. */
+  scoopAt?: number
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */

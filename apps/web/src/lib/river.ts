@@ -1,6 +1,6 @@
 import {
   Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
-  dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot,
+  dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
 import { hopOff, letGo } from './actions.ts'
@@ -49,19 +49,19 @@ export function gotLine({ id, at, bite }: Extract<ServerMsg, { t: 'line' }>) {
 /** Fish on their way out of the water to whoever caught them, for the scene. */
 export interface Catch { id: string; fish: FishId; at: number; from: [number, number] }
 export const catches: Catch[] = []
-export function gotLanded({ id, fish, kg, kept, best }: Extract<ServerMsg, { t: 'landed' }>) {
+export function gotLanded({ id, fish, kg, kept, best }: Omit<Extract<ServerMsg, { t: 'landed' }>, 't'>, from?: [number, number]) {
   const s = get()
   const e = id === me.id ? me : ents.get(id)
   const kind = FISH[fish]
   if (e) {
-    catches.push({ id, fish, at: performance.now(), from: lastAt.get(id) ?? [e.pos.x + Math.sin(e.ry) * 5, e.pos.z + Math.cos(e.ry) * 5] })
+    catches.push({ id, fish, at: performance.now(), from: from ?? lastAt.get(id) ?? [e.pos.x + Math.sin(e.ry) * 5, e.pos.z + Math.cos(e.ry) * 5] })
     if (catches.length > 6) catches.shift()
   }
   if (id === me.id) {
     blip(kind.rare ? 'tada' : 'good')
     const how = kind.rare ? `${RARITY[kind.rare]}! ` : ''
     const where = kept ? 'It is in your bucket.' : myBuckets() ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'
-    toast(`${how}You caught a ${kind.name}, ${kgText(kg)}${best ? ', your heaviest so far' : ''}. ${where}`)
+    toast(`${how}You caught ${/^[AEIOU]/.test(kind.name) ? 'an' : 'a'} ${kind.name}, ${kgText(kg)}${best ? ', your heaviest so far' : ''}. ${where}`)
   } else if (kind.rare >= 2) addLine({ id: '', name: '', text: `${s.players[id]?.name ?? 'Somebody'} caught a ${kind.name} at the riverside, ${kgText(kg)}!`, system: true })
 }
 /** Where each float lay last, as it is gone by the time the fish is there. */
@@ -109,6 +109,35 @@ export function reelIn() {
   send({ t: 'reel' })
   me.pose.kick = performance.now()
 }
+/** The net comes up again so long after it went in, and only then one sees what is in it. */
+const DIP_MS = 850
+let dipped = -1e9
+/** One sweep with the net scoop, in the shallows. */
+export function useScoop() {
+  const now = performance.now()
+  if (now - dipped < SCOOP.ms || seat.on) return
+  if (me.anim === Anim.swim) return toast('Too deep here. The small ones live in the shallow water.')
+  const at = scoopSpot(me.pos.x, me.pos.y, me.pos.z, me.ry)
+  if (!at) return toast(get().zone === 'river' ? 'Stand in the shallow water, or face it from its edge, to scoop.' : 'Shrimps and crabs live in the river, down at the Riverside. The path leaves the hill road.')
+  dipped = now
+  me.pose.scoopAt = now
+  emote.until = 0
+  send({ t: 'scoop', x: at.x, z: at.z })
+}
+export function gotScooped({ id, at, got }: Extract<ServerMsg, { t: 'scooped' }>) {
+  const e = id === me.id ? me : ents.get(id)
+  if (!e) return
+  const now = performance.now()
+  if (e !== me) e.pose.scoopAt = now
+  // Your own sweep began before the server heard of it
+  const left = Math.max(120, DIP_MS - (e === me ? now - dipped : 0))
+  if (near(at[0], at[1], 25)) setTimeout(() => playAt('plop', at[0], WATER, at[1], { vol: 0.4, ref: 4, pace: 1.35 }), Math.max(0, left - 500))
+  setTimeout(() => {
+    if (got) return gotLanded({ id, ...got }, at)
+    if (e === me) { blip('tap'); toast(EMPTY[Math.floor(Math.random() * EMPTY.length)]) }
+  }, left)
+}
+const EMPTY = ['Only water in the net. Try again.', 'Just a few leaves and pebbles this time.', 'They were quicker. Try again.']
 /** The fish bucket, to look into. */
 export function openBucket(id?: number) { set({ modal: { k: 'bucket', id }, phone: null, bag: false }) }
 export const letFree = (f: Caught) => { send({ t: 'fishFree', id: f.id }); blip('tap') }
@@ -118,6 +147,7 @@ export const bucketSpace = (s = get()) => bucketRoom(myBuckets(s))
 /** The use button with something for the river in the hand. */
 export function useRiverItem(item: string) {
   if (isRod(item)) return useRod()
+  if (item === 'scoopNet') return useScoop()
   // Down where one can camp it goes on the ground, for everybody to see. Anywhere else you look into it
   if (item === 'bucket') return me.pos.z < TLANG.z0 ? openBucket() : setDown(item)
   if (item === 'snorkel' || item === 'divingGear' || item === 'gasTank') return toast(get().zone === 'river' ? 'Swim out to where it is deep, then use the Dive button.' : 'It is for diving in the river, down at the Riverside.')
@@ -248,7 +278,10 @@ export function stickToCraft(ent: (id: string) => Ent | undefined) {
   })
 }
 
-// ---- In the water ----
+// ---- On the bridge and in the water ----
+
+/** After each step and jump: nobody goes over the bridge's railings. */
+export const stayOnBridge = (was: { x: number; z: number }) => railed(me.pos, was)
 
 const wet = (p: THREE.Vector3) => {
   const deck = deckAt(p.x, p.z)
@@ -336,6 +369,7 @@ export function riverOffers(offer: Offer, x: number, z: number) {
   // On the jetty the boats come first. The use button casts and launches there all the same
   if (me.anim === Anim.swim || !s.hold || me.pos.y > JETTY.y - 0.2 && x > JETTY.x0 && x < JETTY.x1 && Math.abs(z - JETTY.z) < JETTY.half + 0.2) return
   line()
+  if (s.hold === 'scoopNet') { const at = scoopSpot(x, me.pos.y, z, me.ry); if (at) offer(at.x, at.z, 1.8, 'scoop', 'Scoop with your net', useScoop, WATER + 1.4) }
   if (isKayak(s.hold)) {
     const at = launchSpot(s.hold, x, z)
     if (at) offer(x, z, 1.4, 'launch', `Put your ${ITEMS[s.hold].name.toLowerCase()} in`, () => useRiverItem(s.hold!), WATER + 1.6)

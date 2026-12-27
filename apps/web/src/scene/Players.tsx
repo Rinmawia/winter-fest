@@ -20,7 +20,7 @@ import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundCamps, stepCamps } from '../lib/camp.ts'
 import { diveSpeed, isUnder, stepUnder } from '../lib/dive.ts'
-import { stepRiver, stepWater, stickToCraft, wading } from '../lib/river.ts'
+import { stayOnBridge, stepRiver, stepWater, stickToCraft, wading } from '../lib/river.ts'
 import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
 import { stickToRide } from '../lib/rides.ts'
@@ -294,6 +294,7 @@ function stepMe(dt: number) {
   collide(me.pos, PLAYER_R, true)
   roundPile(me.pos)
   roundCamps(me.pos)
+  stayOnBridge(from)
   swims = stepWater(from, dt)
   if (swims) {
     vy = 0

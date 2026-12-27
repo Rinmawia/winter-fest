@@ -153,7 +153,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 37
+export const PROTOCOL = 38
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -278,6 +278,8 @@ export type ClientMsg =
   | { t: 'cast'; x: number; z: number }
   | { t: 'reel' }
   | { t: 'castOff' }
+  /** One sweep with the net scoop, there. */
+  | { t: 'scoop'; x: number; z: number }
   | { t: 'fishFree'; id: number }
   /** Sells these to the Store. */
   | { t: 'fishSell'; ids: number[] }
@@ -480,6 +482,8 @@ export type ServerMsg =
   | { t: 'landed'; id: string; fish: FishId; kg: number; kept: boolean; best?: true }
   /** Somebody went under water, or their dive is over. `tank` is only told to the diver: the seconds left in the tank they opened. */
   | { t: 'dive'; id: string; dive: Dive | null; tank?: number }
+  /** Somebody dips their net scoop in. `got` is what is in it when it comes up again. */
+  | { t: 'scooped'; id: string; at: [number, number]; got: { fish: FishId; kg: number; kept: boolean; best?: true } | null }
   | { t: 'lost'; why: 'early' | 'late' | 'slip' }
   /** `paid` is what the Store has paid you for fish on that day in India. */
   | { t: 'bucket'; fish: Caught[]; paid?: FishPaid }

@@ -170,6 +170,7 @@ export function equip(item: ItemId | null) {
     const n = get().stock[next]
     toast(`${n} ${ITEMS[next].name.toLowerCase()}${n === 1 ? '' : 's'}. ${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to set one down, then step back.`)
   }
+  if (next === 'scoopNet') toast(`${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} to scoop, in the shallow water of the Riverside.`)
   if (next && (isRod(next) || isKayak(next))) toast(`${matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'} ${isRod(next) ? 'to cast, at the water of the Riverside.' : 'to put it in, at the deep water of the Riverside.'}`)
   if (next && isCampItem(next)) {
     const press = matchMedia('(pointer: coarse)').matches ? 'Tap the item button' : 'Press F'

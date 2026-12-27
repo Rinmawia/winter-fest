@@ -4,7 +4,7 @@
  * The fish are kinds that live in the rivers of the Mizo hills and the rest of North East India.
  */
 import type { StockItem } from './items.ts'
-import { WATER, deckAt, inValley } from './river.ts'
+import { WADE, WATER, deckAt, inValley } from './river.ts'
 import { hill } from './park.ts'
 
 export interface Rod { tier: 1 | 2 | 3; /** Seconds until something bites, from and to. */ wait: [number, number]; /** How often it stays on the hook, 0 to 1. */ land: number; /** A kind one step rarer comes so many times as often as its odds say. */ luck: number }
@@ -28,7 +28,7 @@ export const FISHING = {
 
 export const RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'] as const
 /** `odds` is how often it comes with the first rod, against the others. `c` its back, `b` its belly, `f` its fins, `long` how slim it is. */
-export interface FishKind { name: string; rare: 0 | 1 | 2 | 3; odds: number; kg: [number, number]; c: string; b: string; f: string; long: number }
+export interface FishKind { name: string; rare: 0 | 1 | 2 | 3; odds: number; kg: [number, number]; c: string; b: string; f: string; long: number; /** One of the small ones for the net scoop, and how often it comes against the others. No rod catches these. */ scoop?: number; /** What the Store pays for a light one, when that is not what others as rare bring. */ worth?: number }
 export const FISH = {
   garra: { name: 'Stone sucker', rare: 0, odds: 22, kg: [0.05, 0.3], c: '#6b6a45', b: '#c9c39a', f: '#8a7a4a', long: 1.1 },
   baril: { name: 'Hill trout', rare: 0, odds: 20, kg: [0.05, 0.25], c: '#6f8c9a', b: '#e4edf0', f: '#e0a04a', long: 1.05 },
@@ -43,6 +43,12 @@ export const FISH = {
   longfinEel: { name: 'Mottled eel', rare: 2, odds: 3, kg: [1, 7], c: '#5a5434', b: '#cdbf8a', f: '#3f3a24', long: 2.6 },
   goonch: { name: 'Goonch catfish', rare: 2, odds: 2, kg: [4, 40], c: '#5c4a34', b: '#b09a70', f: '#3a2e20', long: 1.35 },
   goldenMahseer: { name: 'Golden mahseer', rare: 3, odds: 0.7, kg: [6, 32], c: '#b98a2a', b: '#f4dc8a', f: '#e0702a', long: 1 },
+  danio: { name: 'Zebra danio', rare: 0, odds: 0, scoop: 26, worth: 1, kg: [0.001, 0.004], c: '#4a6a9a', b: '#e8e2b8', f: '#d8c46a', long: 1.25 },
+  glassfish: { name: 'Glassfish', rare: 0, odds: 0, scoop: 18, worth: 1, kg: [0.002, 0.008], c: '#b9d2c8', b: '#eef6f0', f: '#d8e8dc', long: 0.8 },
+  shrimp: { name: 'River shrimp', rare: 0, odds: 0, scoop: 28, worth: 1, kg: [0.001, 0.006], c: '#c08a6a', b: '#ecd0b4', f: '#a8604a', long: 1.2 },
+  crab: { name: 'Stream crab', rare: 0, odds: 0, scoop: 18, worth: 2, kg: [0.015, 0.09], c: '#8a5a34', b: '#d8a468', f: '#6b3f24', long: 1 },
+  gourami: { name: 'Honey gourami', rare: 1, odds: 0, scoop: 7, worth: 4, kg: [0.002, 0.007], c: '#d98a2a', b: '#f6cf6a', f: '#e8622a', long: 0.75 },
+  redCrab: { name: 'Red hill crab', rare: 1, odds: 0, scoop: 5, worth: 5, kg: [0.03, 0.14], c: '#c23a26', b: '#f0b06a', f: '#5a2a5a', long: 1 },
 } as const satisfies Record<string, FishKind>
 export type FishId = keyof typeof FISH
 export const FISH_IDS = Object.keys(FISH) as FishId[]
@@ -59,12 +65,21 @@ export function luckyFish(rod: RodItem, a: number, b: number): { fish: FishId; k
   return { fish, kg: Math.max(0.01, Math.round((lo + (hi - lo) * b ** 2.4) * 100) / 100) }
 }
 export const kgText = (kg: number) => (kg < 1 ? `${Math.round(kg * 1000)} g` : `${kg.toFixed(kg < 10 ? 1 : 0)} kg`)
+/** Which one is in the net scoop, by two throws of the dice as in `luckyFish`. */
+export const SCOOP_IDS = FISH_IDS.filter((f) => (FISH[f] as FishKind).scoop)
+export function luckyScoop(a: number, b: number): { fish: FishId; kg: number } {
+  const w = SCOOP_IDS.map((f) => (FISH[f] as FishKind).scoop!)
+  let left = a * w.reduce((s, x) => s + x, 0)
+  const fish = SCOOP_IDS[w.findIndex((x) => (left -= x) < 0)] ?? SCOOP_IDS[0]
+  const [lo, hi] = FISH[fish].kg
+  return { fish, kg: Math.round((lo + (hi - lo) * b ** 1.6) * 1000) / 1000 }
+}
 /** What the Store pays for one by how rare it is, and up to two and a half times that for the heaviest of its kind. */
 const WORTH = [2, 6, 20, 120] as const
 export function fishPrice({ fish, kg }: Pick<Caught, 'fish' | 'kg'>): number {
-  const f = FISH[fish]
+  const f: FishKind = FISH[fish]
   const big = Math.max(0, Math.min(1, (kg - f.kg[0]) / (f.kg[1] - f.kg[0])))
-  return Math.round(WORTH[f.rare] * (1 + 1.5 * big))
+  return Math.round((f.worth ?? WORTH[f.rare]) * (1 + 1.5 * big))
 }
 /** Which of these the Store still buys from somebody it has paid `paid` coins today, and what for. */
 export function fishSale<T extends Pick<Caught, 'fish' | 'kg'>>(fish: readonly T[], paid: number): { sold: T[]; coins: number } {
@@ -79,6 +94,20 @@ export function fishSale<T extends Pick<Caught, 'fish' | 'kg'>>(fish: readonly T
 }
 /** How many fish somebody with so many buckets can keep. */
 export const bucketRoom = (buckets: number) => Math.min(FISHING.buckets, Math.max(0, buckets)) * FISHING.bucket
+
+/** The net scoop: how long one sweep takes, how often something is in it, and how far ahead of the feet it goes in. */
+export const SCOOP = { ms: 1500, luck: 0.6, reach: 1.15, /** The water is this deep where it works, from and to. */ deep: [0.08, 0.95] } as const
+export const scoopable = (x: number, z: number) => { const d = WATER - hill(x, z); return inValley(x, z) && d > SCOOP.deep[0] && d < SCOOP.deep[1] }
+/** Where somebody who stands here and looks towards `ry` dips the net in, or null when it is not shallow water there. */
+export function scoopSpot(x: number, y: number, z: number, ry: number): { x: number; z: number } | null {
+  // Not from up on the bridge or the jetty
+  if (y > WATER + 0.7 || !inValley(x, z, 0.5) || WATER - hill(x, z) > WADE) return null
+  for (const [turn, d] of [[0, 1], [0, 0.75], [0, 1.3], [0.5, 1], [-0.5, 1]]) {
+    const at = { x: x + Math.sin(ry + turn) * SCOOP.reach * d, z: z + Math.cos(ry + turn) * SCOOP.reach * d }
+    if (scoopable(at.x, at.z)) return at
+  }
+  return null
+}
 
 /** Can a float lie here? */
 export const fishy = (x: number, z: number) => inValley(x, z, -0.5) && WATER - hill(x, z) > 0.55 && deckAt(x, z) === null

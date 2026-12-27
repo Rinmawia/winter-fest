@@ -265,6 +265,7 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   rod: 'About 6 of 10 bites are landed.',
   rod2: 'About 3 of 4 bites are landed.',
   rod3: 'About 9 of 10 bites are landed.',
+  scoopNet: 'Works in water up to the chest. No life jacket needed.',
   bucket: `You can use up to ${FISHING.buckets}, for ${FISHING.buckets * FISHING.bucket} fish.`,
   lifeJacket: 'Yours to use again and again.',
   snorkel: 'Yours to use again and again. You need a life jacket to swim out.',

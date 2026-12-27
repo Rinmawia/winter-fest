@@ -173,16 +173,40 @@ export function carve(x: number, z: number, y: number): number {
 export const BRIDGE = { ax: -19.2, az: 231.6, bx: 0.6, bz: 212.4, half: 1.15, mid: WATER + 3.05 }
 /** The jetty the two boats leave from, straight out from the bank where the path arrives. */
 export const JETTY = { x0: -64.5, x1: -53.5, z: 178, half: 1.25, y: WATER + 0.85 }
-/** What one can stand on over the water, or null. */
-export function deckAt(x: number, z: number): number | null {
-  if (x > JETTY.x0 && x < JETTY.x1 && Math.abs(z - JETTY.z) < JETTY.half) return JETTY.y
+/** Where a place lies along the bridge, 0 to 1 between its ends, and how far to one side of its middle line. */
+function onBridge(x: number, z: number) {
   const b = BRIDGE
   const [vx, vz] = [b.bx - b.ax, b.bz - b.az]
   const l = Math.hypot(vx, vz)
-  const t = ((x - b.ax) * vx + (z - b.az) * vz) / (l * l)
-  if (t < 0 || t > 1 || Math.abs((x - b.ax) * vz - (z - b.az) * vx) / l > b.half) return null
-  // It rises to its middle, so that a boat gets under it
-  return mix(WATER + 1.05, b.mid, Math.sin(Math.PI * t) ** 0.8)
+  return { t: ((x - b.ax) * vx + (z - b.az) * vz) / (l * l), side: ((x - b.ax) * vz - (z - b.az) * vx) / l, ux: vx / l, uz: vz / l }
+}
+/** It rises to its middle, so that a boat gets under it. */
+const bridgeTop = (t: number) => mix(WATER + 1.05, BRIDGE.mid, Math.sin(Math.PI * t) ** 0.8)
+/** What one can stand on over the water, or null. */
+export function deckAt(x: number, z: number): number | null {
+  if (x > JETTY.x0 && x < JETTY.x1 && Math.abs(z - JETTY.z) < JETTY.half) return JETTY.y
+  const { t, side } = onBridge(x, z)
+  return t < 0 || t > 1 || Math.abs(side) > BRIDGE.half ? null : bridgeTop(t)
+}
+/** So close to the bridge's railings one gets, and so far outside them somebody is still brought back. */
+const RAIL = { r: 0.35, out: 1.5 }
+/**
+ * The bridge's railings (Rin, 2026-12-27: nobody falls off): whoever is up on it stays between them, also in a jump,
+ * mutating `p`. `was` is where the step began. Whoever swims or rows under it is too low for them, and whoever comes
+ * along the bank stays outside.
+ */
+export function railed(p: { x: number; y: number; z: number }, was: { x: number; z: number } = p): void {
+  if (!near(p.x, p.z, 0)) return
+  const { t, side, ux, uz } = onBridge(p.x, p.z)
+  if (t < 0 || t > 1 || Math.abs(side) > BRIDGE.half + RAIL.out || p.y < bridgeTop(t) - 0.45) return
+  const from = onBridge(was.x, was.z)
+  // Over the water nobody can have come from outside
+  const inside = Math.abs(from.side) <= BRIDGE.half || Math.min(toStream(p.x, p.z).out, toArm(p.x, p.z).out) < 0
+  const [low, high] = [BRIDGE.half - RAIL.r, BRIDGE.half + RAIL.r]
+  // Off the end of the bridge one may go any way
+  const to = inside ? Math.max(-low, Math.min(low, side)) : from.t < 0 || from.t > 1 || Math.abs(side) > high ? side : Math.sign(from.side) * high
+  p.x += uz * (to - side)
+  p.z -= ux * (to - side)
 }
 /** How deep the water is over a point of the ground, 0 on land. */
 export const depthAt = (x: number, z: number, ground: number) => (inValley(x, z) ? Math.max(0, WATER - ground) : 0)

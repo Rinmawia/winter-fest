@@ -26,7 +26,7 @@ const { lerp } = THREE.MathUtils
 
 // ---- The river as the animals know it ----
 
-const LAST = STREAM.length - 1
+export const LAST = STREAM.length - 1
 const ACROSS = 12
 /** How high the bed is at every point of the river, from its left side to its right: far cheaper than asking the ground for every fish. */
 let beds: Float32Array | null = null
@@ -47,7 +47,7 @@ function side(i: number): [number, number] {
 }
 const spot = { x: 0, z: 0, bed: 0 }
 /** The place `k` points along the river and `u` across it, -1 to 1. */
-function inRiver(k: number, u: number) {
+export function inRiver(k: number, u: number) {
   const g = bedGrid()
   k = Math.max(0, Math.min(LAST - 0.001, k))
   const i = Math.floor(k)
@@ -74,14 +74,14 @@ const POOLS = (() => {
 // ---- What the animals look like ----
 
 /** One part of a body: a shape, its color, where it is, how big and how turned. */
-const part = (g: THREE.BufferGeometry, c: string, at: V3, s: V3, r: V3 = [0, 0, 0]) =>
+export const part = (g: THREE.BufferGeometry, c: string, at: V3, s: V3, r: V3 = [0, 0, 0]) =>
   tinted(g, c, new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)))
-const ball = new THREE.SphereGeometry(0.5, 12, 9)
-const rod = new THREE.CylinderGeometry(0.5, 0.5, 1, 6)
-const pair = (f: (k: number) => THREE.BufferGeometry) => [-1, 1].map(f)
+export const ball = new THREE.SphereGeometry(0.5, 12, 9)
+export const rod = new THREE.CylinderGeometry(0.5, 0.5, 1, 6)
+export const pair = (f: (k: number) => THREE.BufferGeometry) => [-1, 1].map(f)
 
 /** All of them are a metre long and look along +z. */
-const SHAPES = {
+export const SHAPES = {
   crab: () => mergeGeometries([
     part(ball, '#a3522c', [0, 0.16, 0], [0.62, 0.24, 0.44]), part(ball, '#c9743e', [0, 0.2, 0.02], [0.46, 0.2, 0.32]), ...pair((k) => part(ball, '#c4603a', [k * 0.4, 0.17, 0.3], [0.2, 0.16, 0.28], [0, k * -0.5, 0])), ...pair((k) => part(rod, '#1a1412', [k * 0.09, 0.3, 0.18], [0.03, 0.12, 0.03])),
     ...[-0.14, 0, 0.14].flatMap((z) => pair((k) => part(rod, '#8a4526', [k * 0.4, 0.1, z - 0.06], [0.045, 0.36, 0.045], [0, 0, k * 1.05]))),
@@ -90,7 +90,7 @@ const SHAPES = {
 
 const time = river.time
 /** `bend` moves each corner of a body along: `t` is the river's clock, a little different for each of them. */
-function alive<M extends THREE.Material>(m: M, name: string, bend: string): M {
+export function alive<M extends THREE.Material>(m: M, name: string, bend: string): M {
   inClearAir(m)
   const air = m.onBeforeCompile
   m.onBeforeCompile = (s, r) => {
@@ -105,9 +105,9 @@ function alive<M extends THREE.Material>(m: M, name: string, bend: string): M {
   m.customProgramCacheKey = () => `alive-${name}`
   return m
 }
-const skin = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+export const skin = () => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
 const TAIL = (pace: number, far: number) => `transformed.x += sin(t * ${pace.toFixed(1)} + position.z * 5.) * ${far.toFixed(3)} * smoothstep(.3, -.5, position.z);`
-const MATS = {
+export const MATS = {
   quick: alive(skin(), 'quick', TAIL(11, 0.1)),
   calm: alive(skin(), 'calm', TAIL(3.6, 0.085)),
   lazy: alive(skin(), 'lazy', TAIL(1.1, 0.06)),
@@ -247,11 +247,11 @@ const SPONGES = [
 ]
 const SPONGE_C = ['#8ccf4a', '#e89a3a', '#e0607e', '#a98af0', '#f2cf4a', '#4ac0a8']
 /** A lily pad with its slit, and a pink water lily. */
-function padShape() {
+export function padShape() {
   const pad = new THREE.CircleGeometry(0.5, 14, 0.2, Math.PI * 2 - 0.4).rotateX(-Math.PI / 2)
   return mergeGeometries([tinted(pad, '#4f8f3f', put(0, 0.01, 0, 1)), ...[0.9, 2.6, 4.2, 5.6].map((a) => part(rod, '#7fb35a', [Math.cos(a) * 0.22, 0.014, Math.sin(a) * 0.22], [0.008, 0.42, 0.008], [Math.PI / 2, 0, Math.PI / 2 - a]))])
 }
-function lilyShape() {
+export function lilyShape() {
   return mergeGeometries([...Array.from({ length: 14 }, (_, i) => { const a = i * 0.898; const inner = i > 7; return part(ball, inner ? '#ffe3ee' : '#f7a3c4', [Math.cos(a) * (inner ? 0.14 : 0.26), inner ? 0.2 : 0.11, Math.sin(a) * (inner ? 0.14 : 0.26)], [0.36, 0.06, 0.15], [0, -a, inner ? 1 : 0.45]) }), part(ball, '#ffd24a', [0, 0.14, 0], [0.14, 0.12, 0.14])])
 }
 /** Little lamps of the night: buds on thin stems that shine by themselves. */
@@ -275,7 +275,7 @@ const grassMat = alive(skin(), 'ribbon', `
         transformed.xz += flow * bend;
         transformed.y -= bend * .08;`)
 const spongeMat = alive(skin(), 'sponge', '')
-const floatMat = alive(skin(), 'pad', 'transformed.y += .02 * sin(now * 1.1 + instanceMatrix[3].x * 2.) / length(instanceMatrix[1].xyz);')
+export const floatMat = alive(skin(), 'pad', 'transformed.y += .02 * sin(now * 1.1 + instanceMatrix[3].x * 2.) / length(instanceMatrix[1].xyz);')
 const budMat = alive(new THREE.MeshBasicMaterial({ vertexColors: true }), 'bud', 'transformed.xz += position.y * position.y * .16 * vec2(sin(now * .8 + who), cos(now * .63 + who * 2.));')
 const jellyMat = alive(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }), 'jelly', `
         float beat = sin(t * 2.1);
@@ -353,9 +353,9 @@ function wreck(): THREE.BufferGeometry {
 /** The surface seen from below: right above one looks out through it into the light, and to the sides it is a dark mirror. */
 const belowMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
-  uniforms: { tNoise: { value: null as THREE.Texture | null }, now: time, deep: { value: new THREE.Color() }, light: { value: new THREE.Color() } },
+  uniforms: { tNoise: { value: null as THREE.Texture | null }, now: time, deep: { value: new THREE.Color() }, light: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, sunny: { value: 0 } },
   vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec3 vAt; uniform sampler2D tNoise; uniform float now; uniform vec3 deep, light;
+  fragmentShader: `varying vec3 vAt; uniform sampler2D tNoise; uniform float now; uniform vec3 deep, light, sun; uniform float sunny;
     void main() {
       vec2 a = texture2D(tNoise, vAt.xz * .09 + now * vec2(.017, .011)).rg, b = texture2D(tNoise, vAt.xz * .23 - now * vec2(.02, .026)).rg;
       float wave = a.r + b.r - 1.;
@@ -365,38 +365,55 @@ const belowMat = new THREE.ShaderMaterial({
       float window = smoothstep(.45, .95, up);
       float thread = pow(1. - min(1., abs(a.r - b.r) * 4.), 5.);
       vec3 c = mix(deep * 1.25, light, window) + light * thread * (.12 + .5 * window);
+      // Where the sun stands above the water
+      float to = max(0., dot(normalize(way / far + vec3(a.g - .5, 0., b.g - .5) * .22), sun));
+      c += vec3(1., .97, .82) * sunny * (.35 * pow(to, 9.) + .9 * pow(to, 90.));
       gl_FragColor = vec4(mix(c, deep, smoothstep(5., 27., far)), 1.);
       #include <colorspace_fragment>
     }`,
 })
-/** Rays of the sun that lean down into the pools. */
+/**
+ * God rays (Rin, 2026-12-27): by day the sun falls into the river in long beams, all along it, that lean away from the
+ * sun, sway and flicker with the ripples above. Each is a flat strip that turns to the eye round its own length.
+ */
+const RAY_FAR = 23
 const shaftMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending,
-  uniforms: { now: time, k: { value: 0 }, c: { value: new THREE.Color('#bff5e0') } },
-  vertexShader: `uniform float now; varying vec2 at; varying float on; varying float far;
+  uniforms: { now: time, k: { value: 0 }, c: { value: new THREE.Color('#d2ffe4') }, lean: { value: new THREE.Vector2() } },
+  vertexShader: `uniform float now; uniform vec2 lean; varying vec2 at; varying float on, far, who;
     void main() {
-      float who = float(gl_InstanceID);
+      who = float(gl_InstanceID);
       at = uv;
-      on = .55 + .45 * sin(now * .5 + who * 1.9);
-      vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.);
-      far = -p.z;
-      gl_Position = projectionMatrix * p;
+      // Beams come and go as the waves above gather the light
+      on = .35 + .65 * pow(.5 + .5 * sin(now * (.33 + .05 * mod(who, 5.)) + who * 1.9), 1.5);
+      vec3 top = instanceMatrix[3].xyz;
+      float wide = length(instanceMatrix[0].xyz), deep = length(instanceMatrix[1].xyz);
+      vec2 sway = lean + .035 * vec2(sin(now * .4 + who), cos(now * .31 + who * 1.7));
+      vec3 down = vec3(sway.x, -1., sway.y);
+      vec3 p = top + down * deep * -position.y;
+      vec3 side = normalize(cross(down, cameraPosition - p));
+      p += side * position.x * wide * (.75 - .55 * position.y);
+      vec4 v = viewMatrix * vec4(p, 1.);
+      far = -v.z;
+      gl_Position = projectionMatrix * v;
     }`,
-  fragmentShader: `uniform float k; uniform vec3 c; varying vec2 at; varying float on, far;
-    void main() { float w = 1. - abs(at.x - .5) * 2.; gl_FragColor = vec4(c, w * w * smoothstep(0., .75, at.y) * on * k * smoothstep(24., 8., far) * smoothstep(.6, 2.5, far));\n${TO_SCREEN}}`,
+  fragmentShader: `uniform float k, now; uniform vec3 c; varying vec2 at; varying float on, far, who;
+    void main() {
+      float w = 1. - abs(at.x - .5) * 2.;
+      // Finer threads of light inside each beam
+      float thread = .6 + .4 * sin(at.x * 17. + who * 2.3 + now * .7) * sin(at.x * 9. - now * .45 + who);
+      float fall = smoothstep(0., .5, at.y) * (.45 + .55 * at.y) * smoothstep(1., .82, at.y);
+      gl_FragColor = vec4(c, w * w * thread * fall * on * k * smoothstep(${RAY_FAR.toFixed(1)}, 9., far) * smoothstep(.5, 3., far));\n${TO_SCREEN}}`,
 })
-function shafts() {
+function shafts(lite: boolean) {
   const g = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0)
-  const m = new THREE.InstancedMesh(g, shaftMat, POOLS.length * 14)
-  for (let i = 0; i < m.count; i++) {
-    const pool = POOLS[i % POOLS.length]
-    const p = inRiver(pool.i + (dice(i, 980) - 0.5) * 8, (dice(i, 981) - 0.5) * 1)
-    o.position.set(p.x, WATER, p.z)
-    o.rotation.set(0.22, dice(i, 982) * 3.1, 0.18, 'XZY')
-    o.scale.set(0.5 + dice(i, 983) * 1.3, WATER - p.bed + 0.6, 1)
-    o.updateMatrix()
-    m.setMatrixAt(i, o.matrix)
+  const tops: [number, number, number, number][] = []
+  for (let i = 0; i < 900 && tops.length < (lite ? 130 : 300); i++) {
+    const p = inRiver(2 + dice(i, 980) * (LAST - 4), (dice(i, 981) - 0.5) * 1.6)
+    if (WATER - p.bed > 1.3) tops.push([p.x, p.z, 0.35 + dice(i, 983) ** 2 * 1.5, WATER - p.bed + 0.3])
   }
+  const m = new THREE.InstancedMesh(g, shaftMat, tops.length)
+  tops.forEach(([x, z, w, h], i) => m.setMatrixAt(i, o.matrix.makeScale(w, h, 1).setPosition(x, WATER, z)))
   m.frustumCulled = false
   return m
 }
@@ -492,7 +509,7 @@ export function Deep({ surface }: { surface: THREE.BufferGeometry }) {
         planted(tinted(new THREE.IcosahedronGeometry(0.5, 1), '#ffffff', put(0, 0, 0, 2)), spongeMat, some(l.stones, 2)), planted(SHAPES.crab(), MATS.still, l.crabs),
       ],
       afloat: [planted(padShape(), floatMat, l.pads), planted(lilyShape(), floatMat, l.lilies)],
-      jelly, rays: shafts(),
+      jelly, rays: shafts(lite),
     }
   }, [lite])
   const boat = useMemo(wreck, [])
@@ -521,7 +538,13 @@ export function Deep({ surface }: { surface: THREE.BufferGeometry }) {
     deepColor(belowMat.uniforms.deep.value)
     const f = sky.color.fog
     belowMat.uniforms.light.value.setRGB(f.x, f.y, f.z, THREE.SRGBColorSpace).lerp(WHITE, 0.25 * sky.day).multiplyScalar(0.55 + 0.35 * sky.day)
-    shaftMat.uniforms.k.value = 0.05 * sky.moony + 0.2 * sky.sunny * (1 - 0.8 * sky.cloud)
+    // All day long, fainter under clouds and in the rain, and gone at night
+    shaftMat.uniforms.k.value = sky.day * (0.16 + 0.34 * sky.sunny * (1 - 0.7 * sky.cloud)) * (1 - 0.6 * sky.rain)
+    // The water bends the light downwards, so even a low sun does not send it in flat
+    const s = sunDir.copy(sky.from).normalize()
+    shaftMat.uniforms.lean.value.set(-s.x, -s.z).multiplyScalar(0.62)
+    belowMat.uniforms.sun.value.set(s.x * 0.62, 1, s.z * 0.62).normalize()
+    belowMat.uniforms.sunny.value = shaftMat.uniforms.k.value * 1.8
     // By night only what shines by itself is bright
     const v = 1.25 - 0.1 * sky.dark
     for (const m of [...SKINS, grassMat, spongeMat, floatMat]) m.color.setScalar(v)
@@ -539,3 +562,4 @@ export function Deep({ surface }: { surface: THREE.BufferGeometry }) {
   )
 }
 const WHITE = new THREE.Color('#ffffff')
+const sunDir = new THREE.Vector3()

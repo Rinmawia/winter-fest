@@ -15,6 +15,7 @@ import { get, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
 import { STROKE } from './Avatar.tsx'
 import { Deep } from './Deep.tsx'
+import { Shallows, crabShape, shrimpShape } from './Shallows.tsx'
 import { noiseTex } from './Sky.tsx'
 import { type Plant, TREES, bladeMat, clearAir, inClearAir, leaves, planted, put, tinted, trailMat, treeMat, tuft } from './Tlang.tsx'
 import { sizeOf } from './body.ts'
@@ -122,6 +123,8 @@ const waterMat = (() => {
       vec2 wide = drift(vAt.xz, .055, .3), fine = drift(vAt.xz, .21, .42);
       vec3 up = normalize(vec3((wide.x + fine.x - 1.) * .34, 1., (wide.y + fine.y - 1.) * .34));
       vec3 eye = normalize(cameraPosition - vAt);
+      // From high above one looks onto it, not into it
+      float over = smoothstep(5., 16., cameraPosition.y - vAt.y);
       float white = vDeep.y > .001 ? smoothstep(1.02 - vDeep.y * .75, 1.2 - vDeep.y * .5, fine.x * .7 + wide.y * .55) * vDeep.y : 0.;
       // A thin pale seam where it laps at the stones
       white = max(white, .5 * smoothstep(.16, .02, abs(vDeep.x - .05 - .1 * fine.y)) * smoothstep(.45, .7, wide.x));`)
@@ -129,7 +132,7 @@ const waterMat = (() => {
         vec3 water = mix(vec3(.2, .44, .32), vec3(.025, .19, .15), smoothstep(.1, 2.1, vDeep.x));
         water *= .8 + .4 * wide.x;
         diffuseColor.rgb = mix(water, vec3(.86, .93, .92), white);
-        diffuseColor.a = max(smoothstep(-.02, .3, vDeep.x) * mix(.5, .88, smoothstep(.1, 1.7, vDeep.x)), white * smoothstep(-.12, .05, vDeep.x));`)
+        diffuseColor.a = max(smoothstep(-.02, .3, vDeep.x) * mix(mix(.5, .88, smoothstep(.1, 1.7, vDeep.x)), .96, over), white * smoothstep(-.12, .05, vDeep.x));`)
       .replace('#include <opaque_fragment>', `
         float graze = pow(1. - max(dot(up, eye), 0.), 3.) * .62 + .04;
         // The woods lie dark green on the water, and the sky only further out
@@ -170,6 +173,47 @@ const fallMat = (() => {
   m.customProgramCacheKey = () => 'riverfall'
   return m
 })()
+/**
+ * Mist over the valley's floor (Rin, 2026-12-27: from up on the hill one saw too much of the riverside). Three thin
+ * layers that drift apart, thick for an eye high above them and gone for whoever is down there. They end softly where
+ * the slopes come up through them, so the crowns of the trees stand out of it.
+ */
+const HAZE = [WATER + 2.6, WATER + 5.4, WATER + 8.6]
+function hazeShape(): THREE.BufferGeometry {
+  const step = 5
+  const pos: number[] = []
+  const over: number[] = []
+  const idx: number[] = []
+  const [x0, z0] = [RIVER.x0 - 25, RIVER.z0 - 15]
+  const [nx, nz] = [Math.ceil((RIVER.x1 + 45 - x0) / step), Math.ceil((RIVER.z1 + 30 - z0) / step)]
+  HAZE.forEach((y, k) => {
+    const from = pos.length / 3
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const [x, z] = [x0 + i * step, z0 + j * step]
+      pos.push(x, y, z)
+      // Not over the hill road, and thinner towards the outer edge
+      over.push(smoothstep(y - hill(x, z), 0, 3.5) * (1 - smoothstep(toShore(x, z).out, 6, 26)), k)
+      if (i && j) { const v = from + j * (nx + 1) + i; idx.push(v - nx - 2, v - 1, v - nx - 1, v - nx - 1, v - 1, v) }
+    }
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('over', new THREE.Float32BufferAttribute(over, 2))
+  g.setIndex(idx)
+  return g
+}
+const hazeMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  uniforms: { tNoise: { value: null as THREE.Texture | null }, time, k: { value: 0 }, c: { value: new THREE.Color() } },
+  vertexShader: 'attribute vec2 over; varying vec2 vOver; varying vec3 vAt; void main() { vAt = position; vOver = over; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+  fragmentShader: `varying vec2 vOver; varying vec3 vAt; uniform sampler2D tNoise; uniform float time, k; uniform vec3 c;
+    void main() {
+      float a = texture2D(tNoise, vAt.xz * .006 + vOver.y * .31 + time * vec2(.0011, .0007)).r, b = texture2D(tNoise, vAt.xz * .021 - vOver.y * .17 - time * vec2(.0016, .0009)).r;
+      float thick = smoothstep(.12, .75, a * .65 + b * .45);
+      gl_FragColor = vec4(c * (.94 + .1 * a), k * vOver.x * (.2 + .5 * thick));
+      #include <colorspace_fragment>
+    }`,
+})
 /** The spray at the foot of the fall. */
 const MIST = 26
 const mistMat = new THREE.PointsMaterial({ map: glowDot, color: '#dfeeee', size: 4.2, transparent: true, opacity: 0.16, depthWrite: false })
@@ -398,6 +442,8 @@ export function fishShape(id: FishId | 'plain'): THREE.BufferGeometry {
   if (g) return g
   const f = id === 'plain' ? { c: '#ffffff', b: '#ffffff', f: '#d8d8d8', long: 1 } : FISH[id]
   const slim = 1 / Math.max(0.75, f.long)
+  if (id === 'crab' || id === 'redCrab') { fishShapes.set(id, (g = crabShape(f.c, f.b, f.f))); return g }
+  if (id === 'shrimp' || id === 'prawn') { fishShapes.set(id, (g = shrimpShape(f.c, f.b, f.f))); return g }
   const ball = new THREE.SphereGeometry(0.5, 10, 8)
   const fin = new THREE.ConeGeometry(0.5, 1, 4)
   const turned = (s: V3, at: V3, r: V3) => new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s))
@@ -531,7 +577,7 @@ function Tackle() {
       const [hx, hz] = [e.pos.x + Math.sin(e.ry) * 0.75, e.pos.z + Math.cos(e.ry) * 0.75]
       m.position.set(lerp(c.from[0], hx, u), lerp(WATER, e.pos.y + 1.55, u) + Math.sin(u * Math.PI) * 1.4, lerp(c.from[1], hz, u))
       m.rotation.set(u < 1 ? -0.6 + u : 0, e.ry + Math.PI / 2 + (u < 1 ? t * 5 : 0.12 * Math.sin(t * 16)), 0, 'YXZ')
-      m.scale.setScalar([0.42, 0.6, 0.85, 1.05][FISH[c.fish].rare] * (t > 2.9 ? (3.2 - t) / 0.3 : 1))
+      m.scale.setScalar(('scoop' in FISH[c.fish] ? 0.26 : [0.42, 0.6, 0.85, 1.05][FISH[c.fish].rare]) * (t > 2.9 ? (3.2 - t) / 0.3 : 1))
     })
   })
   return <><primitive object={floats} /><primitive object={lines} />{leaps.map((m, i) => <primitive key={i} object={m} />)}</>
@@ -657,8 +703,8 @@ function Fleet() {
 
 export function River() {
   const lite = useLite()
-  const { water, fall, path, kit } = useMemo(() => ({ water: waterShape(), fall: fallShape(), path: pathShape(), kit: built() }), [])
-  useEffect(() => () => { for (const g of [water, fall, path, kit]) g.dispose() }, [water, fall, path, kit])
+  const { water, fall, path, kit, mist } = useMemo(() => ({ water: waterShape(), fall: fallShape(), path: pathShape(), kit: built(), mist: hazeShape() }), [])
+  useEffect(() => () => { for (const g of [water, fall, path, kit, mist]) g.dispose() }, [water, fall, path, kit, mist])
   const plants = useMemo(() => {
     const { big, pebbles, reeds, herbs, jungle, canes } = grow()
     const { broad, slim } = TREES()
@@ -696,6 +742,7 @@ export function River() {
   const close = useRef<THREE.Group>(null!)
   const life = useRef<THREE.Group>(null!)
   const school = useRef<THREE.Group>(null!)
+  const haze = useRef<THREE.Mesh>(null!)
   useLook((eye) => {
     const d = Math.max(0, Math.hypot(eye.x + 22, eye.z - 185) - 85)
     // From the fest the hill and its woods stand before it
@@ -706,9 +753,13 @@ export function River() {
     show(life.current, open && d < 45)
     // Those under water have their own fish, see Deep.tsx
     show(school.current, !deep)
+    const over = smoothstep(eye.y, 3, 14)
+    hazeMat.uniforms.k.value = over
+    show(haze.current, open && d < 190 && over > 0)
     show(close.current, open && d < 12 && eye.y < 40)
   })
   useFrame(({ clock }) => {
+    hazeMat.uniforms.tNoise.value ??= noiseTex()
     time.value = clock.elapsedTime % 3600
     river.sun.value = sky.sunny * (1 - 0.8 * sky.cloud)
     // The sky as it lies on the water, dimmed by the woods round it
@@ -716,6 +767,7 @@ export function River() {
     mirror.value.setRGB(f.x ?? 0, f.y ?? 0, f.z ?? 0, THREE.SRGBColorSpace).multiplyScalar(0.85 - 0.35 * sky.dark)
     glint.dir.value.copy(sky.from).normalize()
     glint.color.value.setRGB(...sky.light.toArray(), THREE.SRGBColorSpace).multiplyScalar(1.4 * sky.sunny + 0.3 * sky.moony)
+    hazeMat.uniforms.c.value.setRGB(f.x ?? 0, f.y ?? 0, f.z ?? 0, THREE.SRGBColorSpace)
     const v = 1 - 0.45 * sky.dark
     stoneMat.color.setScalar(v)
     fishMat.color.setScalar(v)
@@ -736,6 +788,8 @@ export function River() {
         <Sign text="Boat rides, free" sub="Up to 4 people, 1 minute a turn" w={1.86} h={0.86} bg="#1f5f6e" fg="#ffffff" at={[b.x + Math.sin(b.ry) * 0.03, hill(b.x, b.z) + 1.22, b.z + Math.cos(b.ry) * 0.03]} ry={b.ry} />
       </group>
       <group ref={life}><group ref={school}><School /></group><Fleet /><Tackle /></group>
+      <Shallows />
+      <mesh ref={haze} geometry={mist} material={hazeMat} renderOrder={6} />
       <Deep surface={water} />
     </>
   )

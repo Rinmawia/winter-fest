@@ -334,6 +334,15 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       p[0] = -0.95 + s(t * 0.8) * 0.02; p[1] = -1.15 + s(t * 0.8) * 0.02; p[2] = -0.5; p[3] = 0.14
       p[8] = 0.06; p[9] = -0.1 + s(t * 0.4) * 0.15
     }
+    // The net scoop: down into the water before the feet, along the bottom and up again for a look
+    const dip = (performance.now() - (pose.scoopAt ?? -1e9)) / 1000
+    const dips = dip < 1.7 && pose.hold === 'scoopNet' && !inHand ? step(0, 0.3, dip) * (1 - step(0.75, 1.05, dip)) : 0
+    if (dip < 1.7 && pose.hold === 'scoopNet' && !inHand) {
+      const sweep = step(0.25, 0.8, dip)
+      p[1] += (-0.95 - p[1]) * dips; p[3] += (0.55 - sweep * 1 - p[3]) * dips
+      p[0] += (-0.7 - p[0]) * dips; p[2] += (-0.45 - p[2]) * dips
+      p[8] = 0.15 + 0.2 * dips
+    }
     // A kiss where they sit or lie: the legs and the hips stay, the shoulders and the head turn to the other one
     const kissTo = pose.kissTo
     if (kissTo) {
@@ -482,10 +491,11 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     hand.current.rotation.x += bell * 0.7
     hand.current.rotation.z = bell * -0.55
+    if (dips) hand.current.rotation.x += dips * 2.05
     // Mid-swing the blade leads the arm instead of staying upright
     if (swingW > 0) hand.current.rotation.x = hand.current.rotation.x * (1 - swingW) + (chop - armR.current.rotation.x) * swingW
     const w = bend.current
-    w.bow = ease(w.bow, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : a === Anim.bow ? 0.95 + s(t * 1.1) * 0.05 : 0)
+    w.bow = ease(w.bow, a === Anim.kiss ? kissBend(pose.kissDip ?? 0, sizeOf(look.tall)) : a === Anim.bow ? 0.95 + s(t * 1.1) * 0.05 : dips * 0.6)
     w.turn = ease(w.turn, kissTo ? Math.max(-1.7, Math.min(1.7, kissTo.turn)) * 0.6 : 0)
     w.lean = ease(w.lean, kissTo ? kissTo.lean : hug ? 0.1 : rest?.on ? 0.2 : 0)
     if (kissTo) w.side = kissTo.turn
@@ -729,6 +739,17 @@ function RodBody({ c, grip, ring, reel }: { c: string; grip: string; ring: strin
       {[[0.032, 0.7, 0.58], [0.024, 0.7, 1.25], [0.014, 0.75, 1.95]].map(([d, l, y]) => <Cyl key={y} s={[d, l, d]} at={[0, y, 0]} c={c} />)}
       {[0.24, 0.92, 1.6, 2.3].map((y, i) => <Cyl key={y} s={[0.045 - i * 0.008, 0.03, 0.045 - i * 0.008]} at={[0, y, 0]} c={ring} />)}
       {reel && <><Cyl s={[0.1, 0.07, 0.1]} at={[0, 0.16, 0.07]} rotation-z={Math.PI / 2} c={reel} /><Cyl s={[0.06, 0.09, 0.06]} at={[0, 0.16, 0.07]} rotation-z={Math.PI / 2} c="#f4f2ec" /><Box s={[0.05, 0.015, 0.015]} at={[0.07, 0.19, 0.07]} c="#22262e" /></>}
+    </>
+  )
+}
+/** A bamboo pole with a hoop, and a bag of fine net that hangs from it. */
+function ScoopNet() {
+  return (
+    <>
+      <Cyl s={[0.038, 1.15, 0.038]} at={[0, 0.38, 0]} c="#c9a25a" />{[0.05, 0.4, 0.75].map((y) => <Cyl key={y} s={[0.046, 0.02, 0.046]} at={[0, y, 0]} c="#8a6a34" />)}
+      {Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return <Box key={i} s={[0.1, 0.022, 0.022]} at={[Math.sin(a) * 0.17, 1.12 - Math.cos(a) * 0.17, 0]} rotation-z={a} c="#3a4048" /> })}
+      <Ball s={[0.32, 0.32, 0.12]} at={[0, 1.12, -0.04]} c="#9dbdb8" /><Ball s={[0.25, 0.27, 0.24]} at={[0, 1.09, -0.12]} c="#b8d6d2" /><Ball s={[0.15, 0.18, 0.2]} at={[0, 1.04, -0.2]} c="#c8e0dc" />
+      {[-0.1, -0.035, 0.035, 0.1].map((d) => { const l = 2 * Math.sqrt(0.16 ** 2 - d * d); return <group key={d} position={[0, 1.12, 0.022]}><Box s={[0.007, l, 0.007]} at={[d, 0, 0]} c="#eef7f4" /><Box s={[l, 0.007, 0.007]} at={[0, d, 0]} c="#eef7f4" /></group> })}
     </>
   )
 }
@@ -1022,6 +1043,7 @@ function Thing({ item }: { item: ItemId }) {
     case 'rod': return <RodBody c="#d1ab5e" grip="#8a5f3c" ring="#7d5a2c" />
     case 'rod2': return <RodBody c="#2f7f96" grip="#22262e" ring="#c9d2da" reel="#c9d2da" />
     case 'rod3': return <RodBody c="#23262e" grip="#7a2320" ring="#f2c14e" reel="#f2c14e" />
+    case 'scoopNet': return <ScoopNet />
     case 'bucket': return <group position-y={-0.3}><Cyl s={[0.3, 0.28, 0.3]} at={[0, 0.1, 0]} c="#3f82b8" />{[-0.02, 0.23].map((y) => <Cyl key={y} s={[0.315, 0.03, 0.315]} at={[0, y, 0]} c="#e8edf2" />)}<Cyl s={[0.27, 0.02, 0.27]} at={[0, 0.24, 0]} c="#1f5f6e" />{[-0.14, 0.14].map((x) => <Box key={x} s={[0.015, 0.2, 0.015]} at={[x * 0.7, 0.32, 0]} rotation-z={x * 4.6} c="#9aa6b2" />)}<Cyl s={[0.03, 0.13, 0.03]} at={[0, 0.4, 0]} rotation-z={Math.PI / 2} c="#d9c08a" /></group>
     case 'lifeJacket': return <group scale={0.8} position={[0, -0.85, 0.06]}><LifeVest /></group>
     case 'kayak': return <KayakBag c="#e5533b" d="#ffd166" />

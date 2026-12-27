@@ -97,13 +97,19 @@ export function DivePill() {
 export function FishPic({ id }: { id: FishId }) {
   const f = FISH[id]
   const g = `fish-${id}`
+  const crab = id === 'crab' || id === 'redCrab'
+  const shrimp = id === 'prawn' || id === 'shrimp'
   // Eels are long and low, and the others round
   const h = 13 / Math.max(0.8, f.long)
   const [top, low] = [16 - h, 16 + h * 0.85]
   return (
     <svg viewBox="0 0 64 32" width="64" height="32" aria-hidden="true">
       <defs><linearGradient id={g} x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stopColor={f.c} /><stop offset=".85" stopColor={f.b} /></linearGradient></defs>
-      {id === 'prawn' ? <>
+      {crab ? <>
+        <path d="M20 20l-9 1-3 6M21 23l-7 3-1 4M44 20l9 1 3 6M43 23l7 3 1 4M20 16L11 12M44 16l9-4" stroke={f.f} strokeWidth="2" fill="none" strokeLinejoin="round" />
+        <path d="M12 13C6 13 5 6 9 3c0 3 2 4 5 3 1 3 0 6-2 7zM52 13c6 0 7-7 3-10 0 3-2 4-5 3-1 3 0 6 2 7z" fill={f.c} /><path d="M18 18C18 10 25 9 32 9s14 1 14 9c0 7-7 10-14 10s-14-3-14-10z" fill={`url(#${g})`} />
+        {[27, 37].map((x) => <g key={x}><path d={`M${x} 11V7`} stroke={f.f} strokeWidth="1.4" /><circle cx={x} cy="6" r="1.8" fill="#101418" /></g>)}
+      </> : shrimp ? <>
         <path d="M10 22C8 12 20 8 32 10s18 6 20 14c-8-4-14-3-20 0s-16 5-22-2z" fill={`url(#${g})`} />
         <path d="M12 14C8 8 4 7 1 8M12 15C7 12 4 13 1 16" stroke={f.f} strokeWidth="1" fill="none" /><path d="M18 24l-3 6M24 25l-1 6M30 24l2 6M52 24l9-3-4 8z" stroke={f.f} strokeWidth="1.8" fill={f.f} />
       </> : <>
@@ -112,7 +118,7 @@ export function FishPic({ id }: { id: FishId }) {
         <path d={`M2 17Q16 ${top - 1} 32 ${top + 1}T52 16Q40 ${low} 28 ${low}T2 17z`} fill={`url(#${g})`} />
         <path d="M17 11q3 5 0 10" stroke="#00000040" strokeWidth="1.2" fill="none" />
       </>}
-      <circle cx={id === 'prawn' ? 14 : 9} cy="15" r="1.9" fill="#fff" /><circle cx={id === 'prawn' ? 14 : 9} cy="15" r="1.1" fill="#101418" />
+      {!crab && <><circle cx={shrimp ? 14 : 9} cy="15" r="1.9" fill="#fff" /><circle cx={shrimp ? 14 : 9} cy="15" r="1.1" fill="#101418" /></>}
     </svg>
   )
 }
@@ -146,7 +152,7 @@ function Mine({ g }: { g?: Gear }) {
   if (!room && !fish.length) return <><p>You have no bucket yet. With one you keep the fish you catch at the Riverside.</p><button className="btn primary" onClick={() => orderIn('river', ['bucket'])}><Icon n="bag" size={18} />Order a bucket</button></>
   return (
     <>
-      <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside and see what bites.' : fish.length >= room ? (buckets < FISHING.buckets ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
+      <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside, or scoop in the shallows.' : fish.length >= room ? (buckets < FISHING.buckets ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
       {fish.length > 0 && <p className="hint">Roast one over a burning bonfire from its menu, or sell it at the Store, under Riverside.</p>}
       {g ? <button className="btn" onClick={() => startMove('bucket', g.id)}>Move or pick up the bucket</button>
         : carried > 0 && camping && <button className="btn" onClick={() => { set({ modal: null }); setDown('bucket') }}>Set it down for all to see</button>}
