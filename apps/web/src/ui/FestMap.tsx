@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
 import { get, hueOf, isContact, toast } from '../lib/store.ts'
+import { rectOf } from '../lib/rect.ts'
 import { Icon } from './Icon.tsx'
 
 /** What the map covers: the whole ground, the back yard behind the stage, Ramhlun North behind that, and Sakawrhmuituai Tlang in the south. */
@@ -45,7 +46,7 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       o.cz = Math.max(MAP.z0, Math.min(MAP.z1, o.cz))
     }
     const size = () => {
-      const r = c.getBoundingClientRect()
+      const r = rectOf(c)
       const first = W === 1
       W = Math.max(1, r.width)
       H = Math.max(1, r.height)
@@ -191,7 +192,7 @@ export function FestMap({ label, hint, find, near, pins, children }: { label: st
       fit: () => { to.s = fitScale(); to.cx = (MAP.x0 + MAP.x1) / 2; to.cz = (MAP.z0 + MAP.z1) / 2 },
       findMe: () => { to.cx = me.pos.x; to.cz = me.pos.z; to.s = Math.max(to.s, 4); clampView(to) },
     }
-    const at = (e: { clientX: number; clientY: number }) => { const r = c.getBoundingClientRect(); return { px: e.clientX - r.left, py: e.clientY - r.top } }
+    const at = (e: { clientX: number; clientY: number }) => { const r = rectOf(c); return { px: e.clientX - r.left, py: e.clientY - r.top } }
     const wheel = (e: WheelEvent) => { e.preventDefault(); const { px, py } = at(e); zoomAt(px, py, Math.exp(-e.deltaY * 0.0022)) }
     c.addEventListener('wheel', wheel, { passive: false })
     const pointers = new Map<number, { px: number; py: number }>()

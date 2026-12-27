@@ -11,7 +11,7 @@ import { watchSpot } from './lib/spot.ts'
 import { useStore } from './lib/store.ts'
 import { watchUpdates } from './lib/update.ts'
 import { pageOpened } from './lib/visit.ts'
-import { watchViewport } from './lib/viewport.ts'
+import { keyboard, watchViewport } from './lib/viewport.ts'
 import './styles.css'
 
 // Cookies are per host, so a wallet bought on www would be missing without it
@@ -29,13 +29,15 @@ else {
 const vv = window.visualViewport
 if (vv) {
   const fit = () => {
-    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+    const kb = keyboard() ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0
     document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`)
     // iOS scrolls the whole fixed page up to show the box; keep it in place
     if (kb > 0 && window.scrollY) window.scrollTo(0, 0)
   }
   vv.addEventListener('resize', fit)
   vv.addEventListener('scroll', fit)
+  // Also run by watchViewport once a turn has settled
+  addEventListener('resize', fit)
   fit()
 }
 
