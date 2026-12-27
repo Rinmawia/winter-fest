@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { playAt } from '../lib/audio.ts'
+import { reach } from '../lib/farSight.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { inDeep } from '../lib/wild.ts'
@@ -337,7 +338,7 @@ export function Shallows() {
   useLook((eye) => {
     const far = Math.max(0, Math.hypot(eye.x + 22, eye.z - 185) - 85)
     const deep = inDeep(eye)
-    show(green.current, far < 25 && eye.y < WATER + 60 && eye.z > 96)
+    show(green.current, far < reach(25) && eye.y < WATER + reach(60) && eye.z > 96)
     show(life.current, far < 6 && eye.z > 96 && eye.y < WATER + 12 && !deep)
   })
   useFrame(() => { frogMat.color.setScalar(1.1 - 0.15 * sky.dark) })

@@ -5,6 +5,7 @@ import {
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { reach } from '../lib/farSight.ts'
 import { seat, sitBench } from '../lib/fun.ts'
 import { sky, skyNow } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
@@ -856,16 +857,16 @@ export function Tlang() {
   useLook((eye) => {
     const d = Math.hypot(eye.x + 88, eye.z - 145)
     const up = eye.z > 150 && eye.x < -20
-    show(things.current, up || d < 135)
+    show(things.current, up || d < reach(135))
     // From the fest the ridge is a dark shape in the haze, and its trees with it
-    show(woods.current, up || d < 210)
+    show(woods.current, up || d < reach(210))
     plants.small.forEach((s, i) => {
       const g = small.current[i]
       if (!g) return
       const far = Math.hypot(eye.x - s.x, eye.z - s.z)
-      show(g, Math.hypot(far, eye.y - 25) < 58)
+      show(g, Math.hypot(far, eye.y - 25) < reach(58))
       // They stand in no order, so leaving out the last ones thins a stretch evenly. Further off nobody can tell
-      for (const m of s.all) m.count = Math.ceil(m.instanceMatrix.count * (1 - 0.6 * smoothstep(far, 24, 52)))
+      for (const m of s.all) m.count = Math.ceil(m.instanceMatrix.count * (1 - 0.6 * smoothstep(far, reach(24, 90), reach(52, 200))))
     })
   })
   const g = TLANG_GATE

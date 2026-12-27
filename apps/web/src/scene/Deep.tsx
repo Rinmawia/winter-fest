@@ -3,6 +3,7 @@ import { STREAM, WATER, dice, hill, toStream } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { reach } from '../lib/farSight.ts'
 import { burstAt } from '../lib/audio.ts'
 import { isUnder } from '../lib/dive.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
@@ -529,7 +530,7 @@ export function Deep({ surface }: { surface: THREE.BufferGeometry }) {
     show(life.current, by && (deep || eye.y < WATER + 14))
     show(glow.current, by && (deep || (sky.dark > 0.4 && eye.y < WATER + 14)))
     show(bed.current, by && (deep || eye.y < WATER + 9))
-    show(top.current, far < 25 && eye.y < WATER + 60 && !deep)
+    show(top.current, far < reach(25) && eye.y < WATER + reach(60) && !deep)
   })
   useFrame(({ camera }) => {
     divers.length = 0

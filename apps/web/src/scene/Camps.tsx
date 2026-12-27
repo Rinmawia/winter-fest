@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { CAMP, type Camp, FISH, type FishId, FISHING, GEAR_KINDS, POTS, type Pot, type PotItem, isPotGear, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { farSight, reach } from '../lib/farSight.ts'
 import { askIn, mayDrink, openPot, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
@@ -462,7 +463,7 @@ function OneCamp({ c }: { c: Camp }) {
   const pileAt = useLie(p.x, p.z, c.ry + Math.PI / 2)
   useLook((eye) => {
     const d = Math.hypot(eye.x - c.x, eye.z - c.z)
-    show(root.current, d < FAR)
+    show(root.current, d < reach(FAR))
     show(name.current, d < 16)
   })
   useFrame(() => {
@@ -594,7 +595,9 @@ function Stood() {
   const seen = useRef('')
   const o = useMemo(() => new THREE.Object3D(), [])
   useLook((eye) => {
-    const near = eye.z < TLANG.z0 - 20 ? [] : gear.filter((g) => Math.hypot(g.x - eye.x, g.z - eye.z) < 60)
+    const near = eye.z < TLANG.z0 - 20 && !farSight() ? [] : gear.filter((g) => Math.hypot(g.x - eye.x, g.z - eye.z) < reach(60))
+    // With so much in view the nearest come first
+    if (near.length > GEAR_MAX) near.sort((a, b) => Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z))
     const key = near.map((g) => `${g.id}:${g.x}:${g.z}:${g.ry}:${g.fish?.map((f) => f.id)}`).join()
     if (key === seen.current) return
     seen.current = key
@@ -634,7 +637,7 @@ function Stood() {
   useFrame(({ camera }) => {
     let n = 0
     const pool = (x: number, y: number, z: number) => {
-      if (n >= GEAR_MAX || Math.hypot(x - camera.position.x, z - camera.position.z) > 60) return
+      if (n >= GEAR_MAX || Math.hypot(x - camera.position.x, z - camera.position.z) > reach(60)) return
       o.position.set(x, y + 0.1, z)
       o.rotation.set(0, 0, 0)
       o.scale.set(3.4, 1, 3.4)
@@ -666,7 +669,7 @@ function Twigs() {
   useEffect(() => () => mesh.dispose(), [mesh])
   const seen = useRef('')
   useLook((eye) => {
-    const near = eye.z < TLANG.z0 - 20 ? [] : STICKS.flatMap((s, i) => (!bare.includes(i) && Math.hypot(s.x - eye.x, s.z - eye.z) < 42 ? [i] : []))
+    const near = eye.z < TLANG.z0 - 20 && !farSight() ? [] : STICKS.flatMap((s, i) => (!bare.includes(i) && Math.hypot(s.x - eye.x, s.z - eye.z) < reach(42) ? [i] : []))
     show(mesh, near.length > 0)
     if (near.join() === seen.current) return
     seen.current = near.join()

@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { FLOOR, RN_LAP, RN_RISE, hill, inArena, lapsTo } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { streetHidden } from './Areas.tsx'
+import { reach } from '../lib/farSight.ts'
 import { floorMusic } from '../lib/audio.ts'
 import { bursts, floorSound } from '../lib/floor.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
@@ -71,7 +73,7 @@ export function DanceFloor() {
     floorMusic(floorSound.on, floorSound.pos, me.pos, now)
     const g = root.current
     put(g.position, eye.x)
-    g.visible = !inArena(eye.z) && Math.hypot(g.position.x - eye.x, FLOOR.z - eye.z) < FAR
+    g.visible = !streetHidden(eye) && Math.hypot(g.position.x - eye.x, FLOOR.z - eye.z) < reach(FAR)
     if (!g.visible) return
     ball.current.rotation.y += dt * 0.9
     const { floor, myId } = get()

@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, DEFAULT_LOOK, PILE, RN_LAP, RN_RISE, TINTS, inArena, lapsTo, sanitizeLook } from '@winter-fest/shared'
+import { Anim, DEFAULT_LOOK, PILE, RN_LAP, RN_RISE, TINTS, lapsTo, sanitizeLook } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { streetHidden } from './Areas.tsx'
+import { reach } from '../lib/farSight.ts'
 import { HEAP, PILE_Y, SELLER } from '../lib/pile.ts'
 import { newPose, serverNow } from '../lib/runtime.ts'
 import { Avatar } from './Avatar.tsx'
@@ -100,7 +102,7 @@ export function SecondhandPile() {
     const laps = lapsTo(PILE.x, eye.x)
     const g = root.current
     g.position.set(PILE.x + laps * RN_LAP, PILE_Y - laps * RN_RISE, PILE.z)
-    g.visible = !inArena(eye.z) && Math.hypot(g.position.x - eye.x, PILE.z - eye.z) < FAR
+    g.visible = !streetHidden(eye) && Math.hypot(g.position.x - eye.x, PILE.z - eye.z) < reach(FAR)
     if (!g.visible) return
     const now = Math.floor(serverNow() / CALL_MS) % CALLS.length
     if (now !== call) setCall(now)

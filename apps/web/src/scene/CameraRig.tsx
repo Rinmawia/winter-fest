@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Anim, BOOTH_CAM, BOOTH_SPOT, TENTS, WATER, ZIP, hill, inTent, onRiverside, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
+import { farSight } from '../lib/farSight.ts'
 import { inBed, inside, rest } from '../lib/camp.ts'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
@@ -132,7 +133,7 @@ export function CameraRig() {
     if (!cam.photo || !cam.selfie) cam.focal = lens.current
     const fov = drone.on ? (2 * Math.atan(Math.tan((base * Math.PI) / 360) / drone.lens) * 180) / Math.PI : cam.photo ? zoomed(cam.selfie ? SELFIE_FOV : cam.kite ? (tall ? KITE_CAM.tall : KITE_CAM.wide) : base, cam.focal) : (Math.atan(Math.tan((base * Math.PI) / 360) / (1 + (cam.zoom - 1) * scope.current)) * 360) / Math.PI
     // From Sakawrhmuituai Tlang one sees down into the valleys
-    const far = 400 + 800 * Math.ceil(wild(camera.position))
+    const far = farSight() ? 1200 : 400 + 800 * Math.ceil(wild(camera.position))
     if (camera.fov !== fov || camera.near !== 0.1 || camera.far !== far) {
       camera.fov = fov
       camera.near = 0.1

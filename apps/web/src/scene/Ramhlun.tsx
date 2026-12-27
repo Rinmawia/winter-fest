@@ -1,16 +1,17 @@
 import { useFrame } from '@react-three/fiber'
 import {
   BENCHES, PLOTS, RN, RN_ARCHES, RN_ENDS, RN_LAP, RN_RISE, RN_LANES, RN_POLES, RN_RAILS, RN_ROAD, RN_SCOOTERS, RN_SPOTS, RN_STEP, RN_STORES, RN_TAXIS, STALL_HALF, type StallInfo,
-  before, hill, inArena, isStore, lapsTo, paiseFor, plotName, rupees, stallFee, PILE, FLOOR, floorFar,
+  before, hill, isStore, lapsTo, paiseFor, plotName, rupees, stallFee, PILE, FLOOR, floorFar,
 } from '@winter-fest/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { farSight } from '../lib/farSight.ts'
 import { useBiz } from '../lib/biz.ts'
 import { seat, sitBench } from '../lib/fun.ts'
 import { PILE_Y, openPile } from '../lib/pile.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { wild } from '../lib/wild.ts'
-import { STREET_END, lapped, show, useLook } from './Areas.tsx'
+import { STREET_END, lapped, show, streetHidden, useLook } from './Areas.tsx'
 import { Decor, ProductDisplay, drawLogo, loadLogo, shade } from './BizScene.tsx'
 import { Footpath, OUTSIDE } from './Kawnchei.tsx'
 import { Frame, Kit, Quads } from './kit.ts'
@@ -1039,7 +1040,8 @@ export function Ramhlun() {
   useLook((eye, street) => {
     // Nobody in the arena sees it, on Low it goes while the stage or the stalls hide nearly all of it,
     // and up on the hill the town gives way to mountains
-    const none = inArena(eye.z) || wild(eye) > 0.6 || (lite && eye.z > 18 && eye.y < 12 && Math.abs(eye.x) < 36)
+    const wide = farSight()
+    const none = streetHidden(eye) || (!wide && wild(eye) > 0.6) || (lite && eye.z > 18 && eye.y < 12 && Math.abs(eye.x) < 36)
     const out = Math.max(0, eye.z - RN.z1)
     let moved = false
     PARTS.forEach((p, i) => {
@@ -1047,7 +1049,7 @@ export function Ramhlun() {
       const along = Math.max(0, Math.abs(eye.x - p.x - laps * RN_LAP) - p.half)
       const d = Math.hypot(along, out)
       const ahead = () => RN_LANES.some((l) => partAt((l.x0 + l.x1) / 2) === i && eye.x > l.x0 - 6 && eye.x < l.x1 + 6)
-      const on = !none && (street > 0 ? along < STREET_END : d < NEAR || (d < AHEAD && (ahead() || eye.y > 14)))
+      const on = !none && (street > 0 ? along < STREET_END : d < NEAR || (d < AHEAD && (ahead() || eye.y > 14)) || (wide && laps === 0))
       const now = on ? laps : null
       if (there[i] === now) return
       there[i] = now

@@ -1,3 +1,4 @@
+import { reach } from '../lib/farSight.ts'
 import { useFrame } from '@react-three/fiber'
 import { BONFIRES, hill } from '@winter-fest/shared'
 import { useRef } from 'react'
@@ -25,7 +26,7 @@ function Bonfire({ x, z, seed }: { x: number; z: number; seed: number }) {
   const smoke = useRef<THREE.Group>(null!)
   const y = hill(x)
   useFrame(({ camera, clock }) => {
-    const on = Math.hypot(camera.position.x - x, camera.position.z - z) < FAR
+    const on = Math.hypot(camera.position.x - x, camera.position.z - z) < reach(FAR)
     root.current.visible = on
     if (!on) return
     const t = clock.elapsedTime + seed

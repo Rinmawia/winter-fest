@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { hill, stickRise, sizeOf, tallOf } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { reach } from '../lib/farSight.ts'
 import { CLOVER_CARD, breathe, clover, fun, pull, startFetch, stepClover, stick } from '../lib/clover.ts'
 import { me } from '../lib/runtime.ts'
 import { get, set } from '../lib/store.ts'
@@ -77,7 +78,7 @@ export function Clover() {
     const g = rig.root
     const now = performance.now()
     const y0 = hill(c.x, c.z)
-    const seen = Math.hypot(camera.position.x - c.x, camera.position.y - y0, camera.position.z - c.z) < SEEN
+    const seen = Math.hypot(camera.position.x - c.x, camera.position.y - y0, camera.position.z - c.z) < reach(SEEN)
     g.visible = rig.tag.visible = seen
     rig.loose.visible = stick.seen !== 'no' && stick.seen !== 'mouth'
     if (rig.loose.visible) {

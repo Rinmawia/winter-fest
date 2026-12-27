@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { PROJECTOR, type Speaker, plantedKind, soundOf } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { reach } from '../lib/farSight.ts'
 import { speakerAt, useSpeakers } from '../lib/speakers.ts'
 import { picture, stills } from './MainScreen.tsx'
 import { Label } from './Players.tsx'
@@ -112,7 +113,7 @@ function One({ p, sound }: { p: Speaker; sound: boolean }) {
     const s = screen.current
     screenOf(p, camera.position.x, s.position)
     const d = s.position.distanceTo(camera.position)
-    const near = d < FAR
+    const near = d < reach(FAR)
     body.current.visible = s.visible = rays.current.visible = near
     label.current.visible = d < READ
     const on = near && shown.id === p.id && shown.ok
