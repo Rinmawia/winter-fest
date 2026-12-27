@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
+import { kiteModel } from './Kites.tsx'
+import { KITE, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -37,7 +38,7 @@ const spin = new THREE.Quaternion()
 const bent = new THREE.Euler()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, beam = true, mole = false, pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; /** What is on their Krismas Ruai plate. */ plate?: number; beam?: boolean }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, beam = true, mole = false, tag = '', pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; /** What is on their Krismas Ruai plate. */ plate?: number; beam?: boolean; /** Whose kite it is, as in PlayerInfo.tag. */ tag?: string }) {
   const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)
@@ -357,6 +358,15 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       p[points === 'L' ? 2 : 3] = Math.asin(Math.max(-1, Math.min(1, grip.x)))
       p[9] = Math.max(-0.35, Math.min(0.35, grip.x * 0.6)); p[10] = 0
     }
+    // Holding a kite's string: the hand goes towards it, but never behind the back, and the eyes follow
+    const flies = pose.kite && pose.link !== 'handR' && !busy && !riding && ph === PhoneBit.away
+    if (flies) {
+      armR.current.parent!.updateWorldMatrix(true, false)
+      armR.current.parent!.worldToLocal(grip.copy(pose.kite!)).sub(armR.current.position).normalize()
+      const turn = Math.atan2(grip.x, Math.max(grip.z, 0.01))
+      p[1] = -1.75 + s(t * 1.9) * 0.06; p[3] = Math.max(-0.75, Math.min(0.5, turn * 0.6))
+      if (free) { p[8] = grip.z > 0 ? -0.32 : 0; p[9] = Math.max(-0.7, Math.min(0.7, turn)) }
+    }
     finger.current.forEach((f, i) => { if (f) f.visible = points === (i ? 'R' : 'L') })
     const since = performance.now() - pose.kick
     // A melee swing: wind up over the right shoulder, chop down and across the body, then recover
@@ -457,6 +467,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const reach = len / (-JOINT.hand + 0.03)
       armR.current.scale.set(BODY.limb * 0.9, reach, BODY.limb * 0.9)
     } else armR.current.scale.set(BODY.limb * lb, reachArm === 'R' ? reachTo : BODY.arm, BODY.limb * lb)
+    if (pose.kite) {
+      hand.current.updateWorldMatrix(true, false)
+      ;(pose.string ??= new THREE.Vector3()).setFromMatrixPosition(hand.current.matrixWorld)
+    } else pose.string = null
     bar.current.visible = a === Anim.lift
     if (a === Anim.lift) bar.current.position.set(0, JOINT.shoulder - Math.cos(armL.current.rotation.x) * 0.52 * BODY.arm, -Math.sin(armL.current.rotation.x) * 0.52 * BODY.arm)
     for (const g of skates.current) if (g) g.visible = riding && pose.hold === 'skates'
@@ -541,10 +555,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         <group ref={armR} position={[-x, JOINT.shoulder, 0]}>
           <mesh ref={(m) => { finger.current[1] = m }} visible={false} geometry={INDEX} material={skinMat(GLOVED.has(look.hands) ? look.colors.hands ?? COLORS.hands![0] : look.skin)} position={[0, JOINT.hand - 0.075, 0.01]} />
           <group ref={hand} position={[0, JOINT.hand, 0.02]}>
-            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} /></group>}
+            {hold && <group ref={item} scale={0.9}><HeldItem item={hold} kit={kit} plate={plate} beam={beam} tag={tag} up={(phone & PhoneBit.kite) !== 0} /></group>}
             {look.legend === 'lal' && <group ref={pipe} visible={false}><Bake k="pipe"><Pipe /></Bake></group>}
             {look.legend === 'lalruanga' && <group ref={horn} visible={false}><Bake k="horn"><Horn /></Bake></group>}
-            {phone > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
+            {(phone & ~PhoneBit.kite) > 0 && <group ref={mobile} scale={0.8}><Mobile light={(phone & PhoneBit.light) !== 0} glow={(phone & 3) !== PhoneBit.selfie} /></group>}
           </group>
         </group>
         <group ref={head} position={[0, JOINT.neck, 0]} scale={BODY.head * headScale(look.headSize)}>
@@ -785,7 +799,7 @@ const SWING_MS = 420
 const SIDE = (x: number, scale = 1, back = 0): [number, number, number] => [x * scale, 0.115 * scale, 0.3 * scale + back]
 const LASER_AT: Partial<Record<ItemId, [number, number, number]>> = { gelPistol: SIDE(0.082, 0.68, -0.06), gelViper: SIDE(0.082, 0.72, -0.05), gelScatter: SIDE(0.112), gelComet: SIDE(0.152) }
 /** Origin is the grip, +y is up and +z is forward. `kit` adds a laser or a suppressor to a gun, see KIT. */
-export function HeldItem({ item, kit = 0, plate = 0, beam = true }: { item: ItemId; kit?: number; plate?: number; beam?: boolean }) {
+export function HeldItem({ item, kit = 0, plate = 0, beam = true, tag = '', up = false }: { item: ItemId; kit?: number; plate?: number; beam?: boolean; tag?: string; /** The kite is in the air, so only its spool is in the hand. */ up?: boolean }) {
   const gun = isBlaster(item)
   const laser = gun && (kit & KIT.laser) !== 0
   const quiet = gun && (kit & KIT.suppressor) !== 0
@@ -798,6 +812,7 @@ export function HeldItem({ item, kit = 0, plate = 0, beam = true }: { item: Item
         {quiet && <><Cyl s={[0.085, 0.3, 0.085]} at={[0, 0.14, tip + 0.13]} rotation-x={Math.PI / 2} c="#1b1f26" />{[0.03, 0.25].map((z) => <Cyl key={z} s={[0.09, 0.02, 0.09]} at={[0, 0.14, tip + z]} rotation-x={Math.PI / 2} c="#3a414d" />)}</>}
         {laser && <><Box s={[at[0] - 0.05, 0.035, 0.07]} at={[(at[0] + 0.05) / 2 - 0.025, at[1], at[2]]} c="#3a414d" /><Box s={[0.05, 0.05, 0.15]} at={at} c="#2b313b" /><Box s={[0.055, 0.012, 0.11]} at={[at[0], at[1] + 0.03, at[2]]} c="#59636f" /><Box s={[0.006, 0.014, 0.09]} at={[at[0] + 0.026, at[1] - 0.004, at[2]]} c="#ff3b3b" glow={1} /><Cyl s={[0.034, 0.02, 0.034]} at={[at[0], at[1], at[2] + 0.083]} rotation-x={Math.PI / 2} c="#ff2d2d" glow={1} /></>}
       </Bake>
+      {item === KITE && !up && <HandKite tag={tag} />}
       {laser && beam && <LaserBeam at={at} />}
     </>
   )
@@ -854,6 +869,11 @@ function Food({ kind, c, d }: { kind: FoodKind; c: string; d: string }) {
     case 'leaf': return <><Box s={[0.2, 0.09, 0.13]} at={[0, 0.05, 0]} c={d} /><Box s={[0.205, 0.02, 0.135]} at={[0, 0.05, 0]} c="#c9a46a" /><Box s={[0.12, 0.02, 0.08]} at={[0, 0.1, 0]} c={c} /></>
   }
 }
+/** Carried by its spool, with the kite over the shoulder. */
+function HandKite({ tag }: { tag: string }) {
+  const m = kiteModel(tag)
+  return <mesh geometry={m.geometry} material={m.material} position={[0, 0.42, 0.02]} scale={0.42} rotation={[0, Math.PI, 0]} raycast={() => null} dispose={null} />
+}
 const TENT_ROLL = { tent: '#e0692e', tent2: '#2f7f86', tent4: '#d9a62e' }
 function Thing({ item }: { item: ItemId }) {
   if (isFood(item)) return <Food {...FOODS[item]} />
@@ -887,6 +907,7 @@ function Thing({ item }: { item: ItemId }) {
     </group>
     case 'sticks': return <>{[[0, 0, 0.1], [0.05, 0.04, -0.12], [-0.05, 0.03, 0.04], [0.01, 0.08, -0.05]].map(([x, y, r], k) => <Cyl key={k} s={[0.05, 0.62, 0.05]} at={[x, y, 0]} rotation={[Math.PI / 2, 0, r]} c={k % 2 ? '#7a5636' : '#5f412a'} />)}<Cyl s={[0.17, 0.04, 0.17]} at={[0, 0.04, 0]} rotation-x={Math.PI / 2} c="#d9b77a" /></>
     case 'thleng': return <><Cyl s={[0.4, 0.03, 0.4]} at={[0, 0.03, 0.06]} c="#c9973f" /><Cyl s={[0.33, 0.03, 0.33]} at={[0, 0.038, 0.06]} c="#e9c877" /></>
+    case 'kite': return <><Cyl s={[0.05, 0.22, 0.05]} at={[0, 0, 0]} rotation-z={Math.PI / 2} c="#8a5f3c" /><Cyl s={[0.12, 0.1, 0.12]} at={[0, 0, 0]} rotation-z={Math.PI / 2} c="#f4f2ec" />{[-0.055, 0.055].map((x) => <Cyl key={x} s={[0.15, 0.015, 0.15]} at={[x, 0, 0]} rotation-z={Math.PI / 2} c="#c83313" />)}</>
     case 'projector': return <group scale={0.7} position={[0, -0.12, 0.06]}><ProjectorBody /></group>
     case 'speaker': return <group scale={0.62} position={[0, -0.16, 0.06]}><SpeakerBody /></group>
     case 'proCamera': return <group position={[0.07, 0.05, 0.02]}>

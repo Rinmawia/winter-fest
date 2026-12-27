@@ -37,6 +37,9 @@ export interface Pose {
   danceAt: number
   /** Holding hands: where in the world the two hands meet, so both arms reach the same spot whatever their sizes. */
   grip: THREE.Vector3 | null
+  /** Flying a kite: where in the world it is, for the arm that holds it, and where the hand with the string is. */
+  kite?: THREE.Vector3 | null
+  string?: THREE.Vector3 | null
   /** Kissing: metres to lower the mouth (the taller one bows) or, below zero, to raise it (the shorter one lifts the chin). */
   kissDip?: number
   /** Kissing while sitting or lying: which way the other one is from the nose (radians, to the left), and how far the upper body leans that way. */
@@ -118,7 +121,7 @@ export const detail = { share: 1 }
 
 /** Where the stage cam goes while an announcement about a place is up, and until when (server time). */
 export const camFocus: { spot: CamSpot | null; until: number } = { spot: null, until: 0 }
-export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, zoom: 4, booth: false, lens: 1, /** Focal length of the phone camera now, as a multiple of what it is at 1x. */ focal: 1 }
+export const cam = { yaw: 0, pitch: 0.02, dist: 6.4, photo: false, selfie: false, /** With `photo`: seen from your kite, see kite.ts. */ kite: false, zoom: 4, booth: false, lens: 1, /** Focal length of the phone camera now, as a multiple of what it is at 1x. */ focal: 1 }
 /**
  * Where your own phone is held in a selfie, from the feet: along the nose, towards the right hand,
  * and up. CameraRig moves it to fit whoever is in the picture with you; the arm reaches for it, unless

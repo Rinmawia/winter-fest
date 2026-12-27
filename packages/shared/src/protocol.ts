@@ -69,8 +69,8 @@ export const POSES: readonly { code: number; name: string }[] = [
 export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb, Anim.floss, Anim.pony, Anim.airGuitar,
   Anim.cheraw, Anim.running, Anim.moonwalk, Anim.twist, Anim.armWave, Anim.vogue, Anim.bodyRoll, Anim.kicks, Anim.headspin, Anim.dab]
 
-/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on. */
-export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4 } as const
+/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on, plus 8 while their kite is up, see kite.ts. */
+export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4, kite: 8 } as const
 
 /** x, y, z, heading, animation */
 export type Pos = [number, number, number, number, number]
@@ -136,7 +136,7 @@ export interface SuperChat { id: number; name: string; text: string; tier: TierI
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 26
+export const PROTOCOL = 27
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
