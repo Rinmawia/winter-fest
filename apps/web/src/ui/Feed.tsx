@@ -6,6 +6,7 @@ import {
   type FeedPage, closePage, deleteComment, deletePost, followTag, likePost, loadComments, loadFeed, loadNews, loadPeople, loadPost, loadProfile, myTag, newKey, newsText, openPage, openProfile, peopleKey, publish, saveBio, useFeed, writeComment,
 } from '../lib/feed.ts'
 import { jpegOf, savePhoto, sharePhoto } from '../lib/photo.ts'
+import { rectOf } from '../lib/rect.ts'
 import { set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
@@ -86,7 +87,7 @@ function PostCard({ p, onDelete }: { p: FeedPost; onDelete?: () => void }) {
     const twice = e.timeStamp - last.current < TWICE_MS
     last.current = twice ? 0 : e.timeStamp
     if (!twice) return
-    const r = e.currentTarget.getBoundingClientRect()
+    const r = rectOf(e.currentTarget)
     setBurst((b) => ({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100, n: (b?.n ?? 0) + 1 }))
     // Twice only ever gives a heart, as on Instagram
     likePost(p.id, true)
@@ -334,7 +335,7 @@ export function Compose({ full, img, words, onBack }: { full: HTMLCanvasElement;
   const move = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d || whole) return
-    const r = e.currentTarget.getBoundingClientRect()
+    const r = rectOf(e.currentTarget)
     setAt(Math.min(1, Math.max(0, d.at - (e.clientY - d.y) / (r.width / shape - r.height))))
   }
   const go = async () => {

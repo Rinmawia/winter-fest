@@ -7,6 +7,7 @@ import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { get, NO_SCORES, set, toast, useStore } from '../lib/store.ts'
+import { rectOf } from '../lib/rect.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
 import { CREW_COLORS, invaders, SNACKS_FOR_BOMB, type InvPad } from './invaders.ts'
@@ -18,7 +19,7 @@ function steer(c: HTMLCanvasElement, pad: InvPad) {
   const at = (e: PointerEvent) => {
     pad.touch = e.pointerType === 'touch'
     if (pad.touch && !e.buttons) return
-    const r = c.getBoundingClientRect()
+    const r = rectOf(c)
     pad.x = ((e.clientX - r.left) / r.width) * INV_W
     pad.y = ((e.clientY - r.top) / r.height) * INV_H
   }

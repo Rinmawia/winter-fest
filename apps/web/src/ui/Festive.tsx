@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { send } from '../lib/net.ts'
 import { set, useStore } from '../lib/store.ts'
+import { rectOf } from '../lib/rect.ts'
 
 /** The words are Rin's. */
 const WORDS: Record<FestiveId, { hi?: string; text: string; from: string }> = {
@@ -56,8 +57,8 @@ function Card({ card }: { card: FestiveCard }) {
     const el = letter.current!
     const env = box.current!.querySelector('.envelope')!
     const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
-    const to = el.getBoundingClientRect()
-    const from = env.getBoundingClientRect()
+    const to = rectOf(el)
+    const from = rectOf(env)
     const small = Math.min((from.width * 0.9) / to.width, (from.height * 0.9) / to.height)
     const x = (from.x + from.width / 2 - to.x - to.width / 2) / z
     const y = (from.y + from.height / 2 - to.y - to.height / 2) / z

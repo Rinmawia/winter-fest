@@ -10,6 +10,7 @@ import { ents, me, serverNow } from '../lib/runtime.ts'
 import { teleportToPlayer } from '../lib/actions.ts'
 import { unlock } from '../lib/shop.ts'
 import { get, hueOf, set, toast, useStore } from '../lib/store.ts'
+import { rectOf } from '../lib/rect.ts'
 import { SponsorLine } from './Sponsor.tsx'
 import { BOOTHS, BOOTH_HOW, CH, CW, type Touch } from './carnival.ts'
 import { Face } from './Face.tsx'
@@ -377,7 +378,7 @@ export function CarnivalPlay({ game }: { game: CarnivalGame }) {
     setRound((r) => r + 1)
   }
   const at = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
+    const r = rectOf(e.currentTarget)
     touch.current.x = ((e.clientX - r.left) / r.width) * CW
     touch.current.y = ((e.clientY - r.top) / r.height) * CH
   }

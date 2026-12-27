@@ -3,6 +3,7 @@ import { aiming, gunNow, inMatch, toggleScope, useHeld } from '../lib/actions.ts
 import { turn } from '../lib/input.ts'
 import { input } from '../lib/runtime.ts'
 import { newSnap, get, set, useStore } from '../lib/store.ts'
+import { rectOf } from '../lib/rect.ts'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { ArmButton, ReloadButton, SwapButton } from './Arms.tsx'
 
@@ -15,7 +16,7 @@ export function MoveStick() {
   const out = input.stick
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerId !== id.current) return
-    const r = e.currentTarget.getBoundingClientRect()
+    const r = rectOf(e.currentTarget)
     const k = r.width * 0.37
     let x = (e.clientX - r.left - r.width / 2) / k
     let y = (e.clientY - r.top - r.height / 2) / k

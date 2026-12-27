@@ -11,6 +11,7 @@ import { LANDMARKS, type Target, bulldog, cat, landmark, player } from '../lib/t
 import { Chat, TouchChat } from './Chat.tsx'
 import { Asks, Connection } from './Hud.tsx'
 import { send } from '../lib/net.ts'
+import { rectOf } from '../lib/rect.ts'
 import { Icon } from './Icon.tsx'
 import { MoveStick } from './Joysticks.tsx'
 
@@ -202,7 +203,7 @@ export function DroneMini() {
   const down = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     const d = drag.current
-    d.from = { x: e.clientX, y: e.clientY, box: box.current!.getBoundingClientRect(), was: { x: d.x, y: d.y } }
+    d.from = { x: e.clientX, y: e.clientY, box: rectOf(box.current!), was: { x: d.x, y: d.y } }
     d.moved = false
   }
   const move = (e: React.PointerEvent) => {

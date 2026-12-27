@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { get, set, useStore } from '../lib/store.ts'
+import { rectOf } from '../lib/rect.ts'
 
 /**
  * First-time tour: one tip at a time, each pointing at a real button with a ring around it.
@@ -79,7 +80,7 @@ export function Tour() {
       const el = [...document.querySelectorAll<HTMLElement>(`[data-tour="${s.target}"]`)].find((e) => e.offsetParent !== null || e.getClientRects().length)
       // Inside the phone the button may sit further down its list
       if (el && !shown) { shown = true; if (el.closest('.phone')) el.scrollIntoView({ block: 'center' }) }
-      const r = el?.getBoundingClientRect()
+      const r = el && rectOf(el)
       if (r && r.width > 0) {
         setBox((b) => (b && Math.abs(b.x - r.x) < 0.5 && Math.abs(b.y - r.y) < 0.5 && Math.abs(b.w - r.width) < 0.5 && Math.abs(b.h - r.height) < 0.5 ? b : { x: r.x, y: r.y, w: r.width, h: r.height }))
       } else if (performance.now() - born > 900) return goTo(step + 1)

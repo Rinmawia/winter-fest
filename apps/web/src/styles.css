@@ -25,6 +25,8 @@
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Opened from its icon on an iPhone, where the page would otherwise end short of the screen (lib/viewport.ts) */
+html.tall, html.tall body, html.tall #root { height: var(--tall); overflow: visible; }
 /* No text selection, long-press menus, magnifier, image drag or double-tap zoom anywhere in the experience; text boxes still work */
 html { touch-action: manipulation; }
 *, *::before, *::after { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -99,7 +101,7 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
    scrolls when it doesn't fit, and keeps the Enter button pinned to the bottom so it is always on screen */
 .home-page { height: auto; width: auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; grid-template-rows: auto minmax(120px, 1fr) auto auto; }
 .home-page > .home-bar { position: sticky; bottom: 0; z-index: 3; }
-.sky-back { position: absolute !important; inset: 0; background: linear-gradient(#071713, #0c211c 45%, #123c32); }
+.sky-back { position: absolute !important; inset: 0; overflow: hidden; background: linear-gradient(#071713, #0c211c 45%, #123c32); }
 .sky-back svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sky-back .glow { position: absolute; left: -20%; width: 140%; height: 34%; border-radius: 50%; filter: blur(46px); opacity: .34; animation: drift 16s ease-in-out infinite alternate; }
 .sky-back .a { top: 10%; background: linear-gradient(90deg, #0000, #3fd08f 35%, #58e0c0 60%, #0000); rotate: -9deg; }
@@ -126,10 +128,14 @@ input[type='range'] { accent-color: var(--lamp); width: 100%; height: 30px; }
 @media (max-height: 700px) { .home-form { gap: 10px; padding-bottom: 12px; } .by { display: none; } .home-page header { padding-top: calc(14px + var(--t)); } .home-bar { padding-top: 12px; } }
 @media (orientation: landscape) and (max-height: 500px) {
   .home-page { grid-template: auto 1fr auto / 1fr 1fr; align-items: center; }
-  .home-page header { grid-area: 1 / 2; padding-top: calc(16px + var(--t)); } .logo { height: 84px; }
+  .home-page header { grid-area: 1 / 2; padding-top: calc(10px + var(--t)); } .logo { height: clamp(44px, calc(var(--vh) * .2), 84px); }
   .home-page .model { grid-area: 1 / 1 / 4 / 2; height: 100%; }
-  .home-form { grid-area: 2 / 2; }
-  .home-bar { grid-area: 3 / 2; background: none; border: 0; }
+  /* Two buttons to a row, so it all fits above the Enter button with Safari's bars showing */
+  .home-form { grid-area: 2 / 2; width: min(440px, calc(100% - 32px)); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 0; }
+  .home-form > :not(.seg, .home-row) { grid-column: 1 / -1; }
+  .home-row { gap: 8px; }
+  /* On a very short screen the form scrolls behind it */
+  .home-bar { grid-area: 3 / 2; background: linear-gradient(#0c211c00, #0f2f27 12px); border: 0; padding: 10px 16px calc(10px + var(--b)); }
 }
 
 /* Loading screen: a string of lights that comes on bulb by bulb. Only opacity and transform move, so it keeps

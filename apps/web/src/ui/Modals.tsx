@@ -36,6 +36,7 @@ import { PileGame } from './Pile.tsx'
 import { FloorGiftFor, FloorGifts } from './Floor.tsx'
 import { Pic } from './Pic.tsx'
 import { sendBiz, useBiz } from '../lib/biz.ts'
+import { rectOf } from '../lib/rect.ts'
 
 const close = () => set({ modal: null })
 const Account = lazy(() => import('../portal/Account.tsx'))
@@ -339,7 +340,7 @@ function Arcade({ id }: { id: Exclude<GameId, 'invaders'> }) {
     if (state !== 'on') return
     send({ t: 'gameStart', game: id })
     const pad: Pad = { x: null, y: null, down: false, left: false, right: false, tap: false }
-    const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); pad.x = ((e.clientX - r.left) / r.width) * GW; pad.y = ((e.clientY - r.top) / r.height) * GH }
+    const at = (e: PointerEvent) => { const r = rectOf(c); pad.x = ((e.clientX - r.left) / r.width) * GW; pad.y = ((e.clientY - r.top) / r.height) * GH }
     const pd = (e: PointerEvent) => { pad.tap = true; pad.down = true; at(e); c.setPointerCapture(e.pointerId) }
     const pu = (e: PointerEvent) => { at(e); pad.down = false }
     const key = (down: boolean) => (e: KeyboardEvent) => {

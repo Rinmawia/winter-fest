@@ -25,6 +25,7 @@ import { WarInvites, WarLobby } from './WarLobby.tsx'
 import { SpeakerAsks, SpeakerSound } from './Speaker.tsx'
 import { Bag, useCarried } from './Bag.tsx'
 import { bedKind, dozeOff, inBed, lookWithin, placeMove, rest, sitting, turnMove } from '../lib/camp.ts'
+import { rectOf } from '../lib/rect.ts'
 import { NearBar } from './Camp.tsx'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
 import { DivePill, RiverPill } from './River.tsx'
@@ -70,13 +71,13 @@ function useChatBesideMenu() {
       left.style.top = left.style.width = row.style.top = ''
       if (getComputedStyle(row).position !== 'absolute') return
       const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
-      const kids = [...menu.children].map((k) => k.getBoundingClientRect()).filter((r) => r.width)
+      const kids = [...menu.children].map((k) => rectOf(k)).filter((r) => r.width)
       if (!kids.length) return
       const first = Math.min(...kids.map((r) => r.top))
       // Anything starting below the first row's buttons wrapped (the fps text sits inside the first row)
       const firstBottom = Math.max(...kids.filter((r) => r.top < first + 4).map((r) => r.bottom))
       const wrapped = kids.filter((r) => r.top >= firstBottom - 2)
-      const box = left.getBoundingClientRect()
+      const box = rectOf(left)
       if (!wrapped.length) return
       const room = Math.min(...wrapped.map((r) => r.left)) - box.left - 10
       if (room >= Math.min(box.width, 230 * ui)) left.style.width = `${Math.min(box.width, room) / ui}px`
