@@ -161,3 +161,15 @@ export const hillStar = crossing(9000, 1100, 0.75, 25)
 export const airplane = crossing(300_000, 75_000, 0.85, 30)
 /** One about every minute and a half, near enough to hear their wings. */
 export const flock = crossing(80_000, 42_000, 0.85, 40)
+
+/**
+ * The airliner over the peak of Sakawrhmuituai Tlang: at every quarter of an hour, day and night (Rin, 2026-12-27).
+ * How long it takes from one end of the sky to the other, and how long a piece of its trails lasts.
+ */
+export const PEAK_PLANE = { every: 15 * 60_000, takes: 210_000, trail: 240_000 }
+/** `age` is how long ago it came up, in ms; its trails are still there for a while after it has gone. */
+export function peakPlane(now: number): { age: number; seed: number } | null {
+  const seed = Math.floor(now / PEAK_PLANE.every)
+  const age = now - seed * PEAK_PLANE.every
+  return age < PEAK_PLANE.takes + PEAK_PLANE.trail ? { age, seed } : null
+}

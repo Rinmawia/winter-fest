@@ -9,7 +9,7 @@ import { followWeather, sky, skyNow, stepSky } from '../lib/sky.ts'
 import { STARS, starGlow, starWay } from '../lib/stars.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
-import { peakNight, wild } from '../lib/wild.ts'
+import { onPeak, peakNight, wild } from '../lib/wild.ts'
 import { useLook } from './Areas.tsx'
 import { aimMoon } from './Real.tsx'
 
@@ -282,7 +282,7 @@ function plate(corners: [number, number][], thick: number) {
   return new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false }).rotateX(Math.PI / 2)
 }
 /** An airliner, 11 m long, nose towards -z. */
-function planeShape() {
+export function planeShape() {
   const at = (x: number, y: number, z: number) => (m: THREE.Matrix4) => m.makeTranslation(x, y, z)
   const white = '#f4f6f8', blue = '#1f5fae', grey = '#aab4be'
   const body = new THREE.CapsuleGeometry(0.62, 9.6, 4, 12).rotateX(Math.PI / 2)
@@ -296,7 +296,7 @@ function planeShape() {
 }
 /** How far off it flies. It is drawn small and near, so that it stays inside what the camera draws. */
 const PLANE_FAR = 215
-/** By day an airliner crosses the sky, with a white trail behind it. */
+/** By day an airliner crosses the sky, with a white trail behind it. The peak has its own, see PeakPlane.tsx. */
 export function Airplane() {
   const group = useRef<THREE.Group>(null!)
   const { body, trail } = useMemo(() => {
@@ -314,7 +314,7 @@ export function Airplane() {
     return { body, trail }
   }, [])
   useFrame(({ camera }) => {
-    const s = sky.alt > -3 && sky.cloud < 0.85 && sky.mist < 0.45 ? airplane(skyNow()) : null
+    const s = sky.alt > -3 && sky.cloud < 0.85 && sky.mist < 0.45 && onPeak(camera.position) < 0.5 ? airplane(skyNow()) : null
     group.current.visible = !!s
     if (!s) return
     const turn = dice(s.seed, 94) * Math.PI * 2
