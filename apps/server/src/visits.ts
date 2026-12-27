@@ -38,6 +38,7 @@ const startOf = indiaDayStart
 function deedOf(m: ClientMsg): Deed | null {
   switch (m.t) {
     case 'chat': case 'dm': case 'snap': case 'carnival': case 'pile': case 'wish': case 'super': case 'music': case 'look': case 'topup': return m.t
+    case 'social': return m.do === 'post' ? 'post' : null
     case 'hang': return 'booth'
     case 'pod': return m.do === 'start' ? 'booth' : null
     case 'gameStart': case 'invNew': case 'invJoin': return 'arcade'

@@ -59,7 +59,7 @@ export function heatCell(x: number, z: number): number {
 
 /** What people do on a visit. */
 export const DEEDS = {
-  chat: 'Wrote in public chat', dm: 'Wrote in a private chat', snap: 'Sent a snap', booth: 'Used the photobooth', stall: 'Opened a stall', product: 'Looked at a product',
+  chat: 'Wrote in public chat', dm: 'Wrote in a private chat', snap: 'Sent a snap', post: 'Posted in the feed', booth: 'Used the photobooth', stall: 'Opened a stall', product: 'Looked at a product',
   arcade: 'Played an arcade game', war: 'Joined Gel Blaster War', carnival: 'Played a carnival game', wheel: 'Spun the wheel', dance: 'Got on the dance floor', pile: 'Dug in the secondhand pile',
   buy: 'Got an item or outfit', food: 'Ate or drank', firework: 'Lit fireworks', order: 'Ordered food or a ride', job: 'Took a rider job', wish: 'Hung a wish', super: 'Sent a super chat', music: 'Requested a song',
   hands: 'Asked to hold hands, carry or dance', contact: 'Saved a contact', look: 'Changed their avatar', topup: 'Started a top-up',

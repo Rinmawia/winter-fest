@@ -128,7 +128,7 @@ function useHold(run: () => void) {
 }
 
 /** A sheet from the bottom of the phone's screen. */
-function Tray({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+export function Tray({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   // The finger that opened it by holding is still down: only a new tap closes it
   const own = useRef(false)
   return (
@@ -138,7 +138,7 @@ function Tray({ label, onClose, children }: { label: string; onClose: () => void
   )
 }
 /** Asks once more before it does what cannot be undone. */
-function Sure({ children, ask, run }: { children: React.ReactNode; ask: string; run: () => void }) {
+export function Sure({ children, ask, run }: { children: React.ReactNode; ask: string; run: () => void }) {
   const [sure, setSure] = useState(false)
   return <button className="del" onClick={() => (sure ? run() : setSure(true))}><Icon n="trash" size={20} />{sure ? ask : children}</button>
 }

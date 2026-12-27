@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { getServerByName } from 'partyserver'
 import {
-  type Entry, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
+  type Entry, FEED, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
 } from '@winter-fest/shared'
 import type { Env } from './index.ts'
 
@@ -39,6 +39,8 @@ type Kind = keyof typeof LIMITS
 
 /** How often this shard's own movement goes to the hub. */
 const UP_MS = 50
+/** The longest text anyone may send: a post for the feed with its picture. */
+const TEXT_MAX = Math.max(FEED.img, SNAP_IMG_MAX) + 4000
 /** People standing in the same square get the same message, so it is made once. */
 const CELL = 12
 /** The nearest get every change, the next ones about 3 a second, everyone else 1 a second. */
@@ -173,7 +175,7 @@ export class Shard extends DurableObject<Env> {
     if (!this.hub || this.clients.get(c.id) !== c) return
     c.seen = Date.now()
     if (typeof data === 'string') {
-      if (data.length > SNAP_IMG_MAX + 4000 || !this.allow(c, 'text')) return
+      if (data.length > TEXT_MAX || !this.allow(c, 'text')) return
       if (!data.startsWith('{"t":"hello"')) return c.n < 0 ? undefined : this.hub.send(note('c', c.id, data))
       // A page from another update speaks another language. Older pages only know "full", which has a reload button,
       // and newer ones read v to say what is really going on.

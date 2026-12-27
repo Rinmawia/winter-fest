@@ -21,6 +21,8 @@ interface Overview {
   wishes: Row[]
   snaps: { id: number; name: string; caption: string; ts: number }[]
   wall?: { id: number; name: string; ts: number }[]
+  /** Missing from a server older than it. */
+  feed?: { posts: { id: number; name: string; caption: string; pic: string; ts: number }[]; comments: Row[] }
   supers: (Row & { tier: string; status: string })[]
   /** `twin` is one of the same size approved for this player meanwhile. Missing from a server older than it. */
   topups: { id: string; coins: number; paise: number; ts: number; name: string | null; email: string | null; wallet: string; twin?: string | null }[]
@@ -79,7 +81,7 @@ const TABS = {
   Visits: ['Overview', 'People', 'Places', 'Activity', 'Every visit'],
   People: ['Here now', 'Banned', 'Bots'],
   Riders: ['Numbers', 'On the road', 'All riders'],
-  Posts: ['Snaps', 'Photo wall', 'Super chats', 'Wishes'],
+  Posts: ['Snaps', 'Feed', 'Photo wall', 'Super chats', 'Wishes'],
   Shops: ['Businesses', 'Stall fees', 'Ads', 'Test stalls'],
   Stage: ['On the screen', 'Schedule'],
   Fest: ['Messages', 'Weather', 'Discord', 'Sponsor', 'Support booth', 'Ramhlun North', 'Drone', 'Moments', 'Server'],
@@ -389,6 +391,16 @@ function Posts({ sub, o, act, image, hung }: { sub: Sub<'Posts'>; o: Overview; a
     <section className="card"><h2>Public snaps</h2><p className="small">Private snaps are not shown here.</p>
       {!o.snaps.length && <p className="small">None in the last day.</p>}
       <ul className="list">{o.snaps.map((s) => <li key={s.id}><Thumb id={s.id} image={image} /><div><b>{s.name}</b><small>{s.caption || when(s.ts)}</small></div><button className="btn danger" onClick={() => act({ action: 'removeSnap', id: s.id }, 'Snap removed.')}>Remove</button></li>)}</ul></section>
+  )
+  if (sub === 'Feed') return (
+    <>
+      <section className="card"><h2>Feed posts</h2><p className="small">The newest 60. Removing one takes its likes and comments with it.</p>
+        {!o.feed?.posts.length && <p className="small">None yet.</p>}
+        <ul className="list">{(o.feed?.posts ?? []).map((p) => <li key={p.id}><img src={`/api/pic/${p.pic}`} alt="" loading="lazy" /><div><b>{p.name}</b><small>{p.caption || when(p.ts)}</small></div><Sure label="Remove" ask="Tap to remove" onClick={() => act({ action: 'removePost', id: p.id }, 'Post removed.')} /></li>)}</ul></section>
+      <section className="card"><h2>Comments</h2><p className="small">The newest 60. Replies go with the comment they are under.</p>
+        {!o.feed?.comments.length && <p className="small">None yet.</p>}
+        <ul className="list">{(o.feed?.comments ?? []).map((c) => <li key={c.id}><div><b>{c.text}</b><small>{c.name}, {when(c.ts)}</small></div><Sure label="Remove" ask="Tap to remove" onClick={() => act({ action: 'removeComment', id: c.id }, 'Comment removed.')} /></li>)}</ul></section>
+    </>
   )
   if (sub === 'Photo wall') return (
     <section className="card"><h2>Photobooth wall</h2>

@@ -690,6 +690,81 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .directs small.new i { background: #ff8b6e; border-color: #ff8b6e; }
 .directs small i.sent { border: 0; width: 0; height: 0; border-radius: 0; border-left: 11px solid #6fb6ff; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
 .directs .empty { color: var(--dim); font-size: 14px; line-height: 1.45; }
+/* The Snap app's two tabs, and the pages that open over them */
+.snap-app { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.snap-bar .snap-tabs { flex: 1; min-width: 0; margin: 0 4px; }
+.snap-bar .snap-tabs button { width: auto; height: 34px; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.snap-tabs em, .snap-bell em { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--holly); color: #fff; font: 700 11.5px/18px 'Inter Variable', sans-serif; text-align: center; }
+.snap-bell { position: relative; } .snap-bell em { position: absolute; top: 2px; right: 0; }
+.snap-app .snap-cta { bottom: 12px; z-index: 1; }
+button.me-card { width: 100%; margin-top: 4px; text-align: left; }
+/* A pixel further down than they need, or a scaled screen lets a line of what is behind through */
+.snap-app .dm-tray { bottom: -1px; }
+.feed-page { position: absolute; inset: 0 0 -1px; z-index: 3; display: flex; flex-direction: column; overflow: hidden; background: #0f332b; }
+.feed-page[hidden] { display: none; }
+/* Not positioned: a post's comments and menu cover the whole app, not the list */
+.feed { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 14px; }
+.feed::-webkit-scrollbar { display: none; }
+.feed-note { padding: 26px 22px; color: var(--dim); font-size: 14px; line-height: 1.45; text-align: center; }
+.feed-more { padding: 14px; color: var(--dim); font-size: 13px; text-align: center; }
+.dm-filters.feed-show { align-items: center; padding: 8px 12px; } .dm-filters .feed-new { margin-left: auto; padding: 3px 13px 3px 9px; white-space: nowrap; background: var(--holly); border-color: transparent; color: #fff; }
+.feed-fresh { position: sticky; top: 6px; z-index: 1; display: block; margin: 0 auto 8px; min-height: 34px; padding: 4px 16px; border-radius: 17px; background: #fff; color: var(--night); font-size: 13px; font-weight: 650; box-shadow: 0 3px 12px #0006; }
+.feed-follow { flex: none; min-height: 32px; padding: 4px 14px; border-radius: 11px; background: var(--holly); color: #fff; font-size: 13px; font-weight: 650; white-space: nowrap; }
+.feed-follow.on { background: #f6f5f526; }
+.post { padding-bottom: 14px; }
+.post > header { display: flex; align-items: center; gap: 6px; padding: 6px 4px 8px 12px; }
+.post-by { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; text-align: left; }
+.post-by b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 650; }
+.post-dots { width: 38px; height: 38px; display: grid; place-items: center; }
+.post-pic { position: relative; width: 100%; overflow: hidden; background: #0003; }
+.post-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.post-pic i { position: absolute; translate: -50% -50%; color: #ff3b6b; pointer-events: none; filter: drop-shadow(0 3px 12px #0007); animation: post-heart .9s ease-out both; }
+.post-pic i svg, .post-acts .liked svg { fill: currentColor; }
+@keyframes post-heart { 0% { opacity: 0; transform: scale(.3) rotate(-14deg); } 22% { opacity: 1; transform: scale(1.15) rotate(-8deg); } 36%, 65% { opacity: 1; transform: scale(1) rotate(-8deg); } 100% { opacity: 0; transform: translateY(-46px) scale(1.05) rotate(-8deg); } }
+.post-acts { display: flex; padding: 3px 4px 0; }
+.post-acts button { width: 44px; height: 42px; display: grid; place-items: center; transition: transform .12s; } .post-acts button:active { transform: scale(.86); }
+.post-acts .liked { color: #ff3b6b; }
+.post-words { display: grid; justify-items: start; gap: 3px; padding: 0 14px; font-size: 14px; line-height: 1.4; }
+.post-words p { overflow-wrap: anywhere; white-space: pre-line; } .post-words b { font-weight: 650; }
+.post-likes { font-weight: 650; min-height: 24px; } .post-talk { min-height: 26px; color: var(--dim); }
+.post-words time { font-size: 12px; color: var(--dim); }
+.talk { position: absolute; inset: 0 0 -1px; z-index: 2; display: flex; flex-direction: column; background: #14392f; border-radius: 22px 22px 0 0; animation: rise .18s ease-out; }
+.talk > header { display: flex; align-items: center; padding: 6px 4px 4px 16px; border-bottom: 1px solid #ffffff14; } .talk h3 { flex: 1; font-size: 16px; } .talk > header button { width: 42px; height: 42px; display: grid; place-items: center; }
+.talk ul { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 6px 0; }
+.said { display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; font-size: 14px; line-height: 1.35; } .said.small { padding-left: 58px; gap: 8px; }
+.said > div { flex: 1; min-width: 0; } .said p { overflow-wrap: anywhere; } .said b { font-weight: 650; } .said .at { color: #8fd0ff; }
+.said small { display: flex; align-items: center; gap: 14px; color: var(--dim); font-size: 12px; } .said small button { min-height: 28px; font-weight: 650; } .said small .del { color: #ff8b6e; }
+.talk-re { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 16px; background: #0c211c80; color: var(--dim); font-size: 13px; } .talk-re button { width: 36px; height: 34px; display: grid; place-items: center; }
+.talk form { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
+.talk input { flex: 1; min-width: 0; height: 42px; padding: 0 15px; border: 1px solid var(--edge); border-radius: 21px; background: #0c211c80; outline-offset: 0; }
+.talk form button { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--holly); color: #fff; }
+.profile-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 16px 10px; text-align: center; }
+.profile-top p, .profile-top button { display: grid; min-width: 52px; min-height: 44px; align-content: center; line-height: 1.25; } .profile-top b { font-size: 17px; font-weight: 700; } .profile-top small { font-size: 12.5px; color: var(--dim); }
+.profile-bio { padding: 0 16px 10px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; }
+.profile-acts { display: flex; gap: 8px; padding: 0 14px 14px; } .profile-acts button { flex: 1; min-height: 38px; font-size: 14px; }
+.profile-edit { display: grid; gap: 8px; padding: 0 14px 14px; } .profile-edit textarea, .compose textarea { width: 100%; padding: 10px 13px; border: 1px solid var(--edge); border-radius: 14px; background: #0c211c80; resize: none; line-height: 1.35; outline-offset: 0; }
+.profile-edit div { display: flex; align-items: center; gap: 8px; } .profile-edit small { flex: 1; color: var(--dim); font-size: 12.5px; } .profile-edit .btn { min-height: 38px; padding: 4px 14px; font-size: 14px; }
+.profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; } .profile-grid button { display: block; width: 100%; aspect-ratio: 4 / 5; background: #0003; } .profile-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.feed-people li:not(.feed-note) { display: flex; align-items: center; gap: 10px; padding: 7px 14px; }
+.news li.fresh { background: #f6f5f514; } .news-face { flex: none; }
+.news-text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; text-align: left; font-size: 13.5px; line-height: 1.35; }
+.news-text span { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; } .news-text b { font-weight: 650; } .news-text time { color: var(--dim); }
+.news-text img { flex: none; width: 40px; height: 50px; border-radius: 8px; object-fit: cover; }
+/* A photo on its way to the feed */
+.compose { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 10px 14px max(16px, calc(var(--kb, 0px) / var(--ui) + 8px)); background: #0f332b; color: #fff; pointer-events: auto; animation: rise .18s ease-out; }
+.compose header { display: flex; align-items: center; } .compose header button { width: 42px; height: 42px; display: grid; place-items: center; } .compose h2 { font-size: 20px; font-weight: 650; }
+.compose-pic { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+.compose-pic > div { position: relative; max-width: 100cqw; height: min(100cqh, 100cqw / (4 / 5)); border-radius: 16px; overflow: hidden; background: #0003; } .compose-pic .slides { touch-action: none; cursor: grab; }
+.compose-pic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.compose-shape { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dim); font-size: 13px; }
+.compose-words { position: relative; display: block; } .compose-words textarea { display: block; padding-bottom: 22px; } .compose-words small { position: absolute; right: 12px; bottom: 5px; color: var(--dim); font-size: 11.5px; pointer-events: none; }
+.compose .pill { flex: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .compose { position: fixed; inset: 8px 0; width: min(560px, calc(var(--vw) - 24px)); margin: 0 auto; border-radius: 22px; display: grid; grid-template: auto auto 1fr auto / 40% 1fr; gap: 6px 14px; padding-bottom: 12px; }
+  .compose-pic { grid-area: 1 / 1 / -1 / 2; } .compose > :not(.compose-pic) { grid-column: 2; } .compose-words { align-self: start; } .compose .pill.go { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .post-pic i, .talk, .compose { animation-duration: .01s; } .post-pic i { animation-duration: .9s; animation-timing-function: step-end; } }
+
 .snap-cta { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 22px; border-radius: 25px; background: var(--holly); color: #fff; font-weight: 600; white-space: nowrap; }
 
 .story { position: absolute; inset: 0; z-index: 3; background: #071410; color: #fff; --ink: #071410; overflow: hidden; transition: transform .18s ease-out; -webkit-touch-callout: none; user-select: none; }

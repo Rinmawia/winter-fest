@@ -2,6 +2,7 @@ import { crewNews } from './crew.ts'
 import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCounted, isMaterial, materialCarry } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
+import { feedWelcome, gotFeed } from './feed.ts'
 import { kiteOff } from './kite.ts'
 import { gotFetch } from './clover.ts'
 import { gotDrone } from './flyers.ts'
@@ -208,6 +209,7 @@ function handle(m: ServerMsg) {
       gotJob(m.job ?? null)
       gotBiz(m.biz)
       dmWelcome(m.dms ?? [], m.wallet)
+      feedWelcome(m.feedNews ?? 0, m.wallet)
       speakerWelcome(m.speakers ?? [], m.speakerRooms ?? [])
       saveLocal('known', m.account?.id ?? '')
       saveLocal('owned', m.owned)
@@ -420,6 +422,8 @@ function handle(m: ServerMsg) {
     case 'dmChats':
     case 'dmType':
       return gotDm(m)
+    case 'social':
+      return gotFeed(m)
     case 'ask':
       if (s.blocked.includes(m.from)) return send({ t: 'answer', from: m.from, ok: false })
       blip('ping')

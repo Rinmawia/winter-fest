@@ -32,6 +32,7 @@
     "test:campfull": "node --experimental-strip-types --no-warnings scripts/camp-full-test.ts",
     "test:order": "node --experimental-strip-types --no-warnings scripts/order-test.ts",
     "test:jobs": "node --experimental-strip-types --no-warnings scripts/jobs-test.ts",
+    "test:feed": "node --experimental-strip-types --no-warnings scripts/feed-test.ts",
     "test:dm": "node --experimental-strip-types --no-warnings scripts/dm-test.ts",
     "test:typing": "node --experimental-strip-types --no-warnings scripts/typing-test.ts",
     "test:drone": "node --experimental-strip-types --no-warnings scripts/drone-test.ts",

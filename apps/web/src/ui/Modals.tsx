@@ -13,6 +13,7 @@ import { NO_SCORES, set, toast, useStore } from '../lib/store.ts'
 import { Coins } from './Coins.tsx'
 import { Daily, Store, WarDesk } from './Shops.tsx'
 import { CarnivalPlay, CoupleStore, PetShop, Spin } from './Fun.tsx'
+import { openProfile } from '../lib/feed.ts'
 import { toggleContact } from '../lib/fun.ts'
 import { CATS } from '../lib/cats.ts'
 import { catNow, feedCat, holdCat, patCat } from '../scene/Cats.tsx'
@@ -166,7 +167,8 @@ function PlayerMenu({ id }: { id: string }) {
     <Sheet title={p.name}>
       <FloorGiftFor id={id} name={p.name} />
       <div className="menu">
-        <button className="btn" onClick={() => follow(id)}>Follow</button>
+        <button className="btn" onClick={() => follow(id)}>Walk with them</button>
+        {p.tag && <button className="btn" onClick={() => openProfile(p.tag)}>View profile</button>}
         <button className="btn" onClick={() => set({ modal: { k: 'outfit', id } })}>View outfit</button>
         <button className="btn" onClick={() => set({ modal: { k: 'give', to: id } })}>Give an item</button>
         <button className="btn" disabled={busy} onClick={() => ask('dance')}>Ask to dance</button>

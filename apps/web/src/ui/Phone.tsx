@@ -3,6 +3,7 @@ import { ZONE_NAMES } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { myEmotes, playEmote, toggleLight, waveLight } from '../lib/actions.ts'
 import { loadLocal } from '../lib/cookies.ts'
+import { useFeed } from '../lib/feed.ts'
 import { newSnap, type PhoneApp, get, set, useStore } from '../lib/store.ts'
 import { Messages } from './Messages.tsx'
 import { InventoryApp } from './Inventory.tsx'
@@ -84,7 +85,8 @@ function App({ n, label, badge, onClick, on, off, k }: { off?: boolean; n: IconN
 
 function Home() {
   const unread = useStore((s) => s.unreadDm)
-  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
+  const snapNews = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
+  const fresh = useFeed((s) => s.unread) + snapNews
   const light = useStore((s) => s.light)
   const online = useStore((s) => s.online)
   const zone = useStore((s) => s.zone)

@@ -189,7 +189,10 @@ async function addPicture(env: ShopEnv, uid: string, bytes: ArrayBuffer): Promis
 }
 
 export const picUrl = (path: string | null) => (path ? `/api/pic/${path}` : null)
-/** Logos and product photos, for anyone. A new picture always gets a new name, so they can be kept for good. */
+/**
+ * Logos, product photos and posts from the feed, for anyone. A new picture always gets a new name, so they can be
+ * kept for good. Not so posts: a deleted one is gone from everywhere a day later.
+ */
 export async function shopPicture(req: Request, env: ShopEnv, ctx: ExecutionContext): Promise<Response> {
   const path = new URL(req.url).pathname.slice('/api/pic/'.length)
   if (!PIC_PATH.test(path) || (req.method !== 'GET' && req.method !== 'HEAD')) return new Response('Not found', { status: 404 })
@@ -198,7 +201,7 @@ export async function shopPicture(req: Request, env: ShopEnv, ctx: ExecutionCont
   if (kept) return kept
   const pic = await env.PICS.get(path)
   if (!pic) return new Response('Not found', { status: 404 })
-  const res = new Response(pic.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', etag: pic.httpEtag } })
+  const res = new Response(pic.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': path.endsWith('/post.jpg') ? 'public, max-age=86400' : 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', etag: pic.httpEtag } })
   if (req.method === 'GET') ctx.waitUntil(caches.default.put(key, res.clone()))
   return res
 }

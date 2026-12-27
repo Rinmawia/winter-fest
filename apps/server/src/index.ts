@@ -28,6 +28,7 @@ import { Floor } from './floor.ts'
 import { Speakers } from './speakers.ts'
 import { Crews } from './crews.ts'
 import { Dms } from './dms.ts'
+import { Feed } from './feed.ts'
 import { Visits } from './visits.ts'
 import { Moments } from './moments.ts'
 import { type Studio, studioOf } from './studio.ts'
@@ -116,6 +117,7 @@ const festiveRef = (uid: string, card: FestiveCard) => `${uid}:${card.id}:${card
 const LIMITS = {
   app: [20, 0.4],
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
+  feedPost: [3, 10], feedSay: [5, 3], feedTap: [20, 0.4], feedGet: [40, 0.2],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
   chat: [1, 0.95], typing: [6, 1], drone: [12, 0.15], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], potAsk: [3, 5], potLet: [6, 1], potOut: [6, 1], potPour: [6, 0.5], potFill: [3, 2], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], cut: [8, 0.5], shelter: [4, 2], build: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
@@ -247,6 +249,10 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   fishMoved = (uid: string) => this.camps.showFish(uid)
   /** Private chats: dms.ts. */
   dms = new Dms(this)
+  /** Posts, profiles and followers in the Snap app: feed.ts. */
+  feed = new Feed(this)
+  pics() { return this.env.PICS }
+  later(work: Promise<unknown>) { this.ctx.waitUntil(work) }
   /** Who came, for how long and what they did, for the admin page: visits.ts. */
   visits = new Visits(this)
   /** A few seconds of the fest every 5 to 10 minutes, to film later: moments.ts. */
@@ -310,6 +316,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     River.tables(sql)
     Speakers.tables(sql)
     Dms.tables(sql)
+    Feed.tables(sql)
     Visits.tables(sql)
     Moments.tables(sql)
     this.visits.start()
@@ -325,6 +332,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!sql.exec(`PRAGMA table_info(people)`).toArray().some((c) => c.name === 'status')) sql.exec(`ALTER TABLE people ADD COLUMN status TEXT`)
     // Guests who never had coins are forgotten after a while
     sql.exec(`DELETE FROM people WHERE seen < ? AND uid NOT IN (SELECT uid FROM accounts) AND uid NOT IN (SELECT uid FROM ledger)`, Date.now() - FORGET_MS)
+    this.feed.start()
     this.shownStalls = JSON.stringify(this.stalls())
     this.shownOwners = JSON.stringify(this.stallOwners())
     this.stage = JSON.parse(this.kv('stage') ?? 'null') as Stage | null
@@ -987,7 +995,11 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       this.sendTo(me.id, { t: 'dmNo', k: String(m.k ?? '') })
       return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
     }
-    else if (m.t !== 'dm' && !this.allow(me, m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
+    else if (m.t === 'social' && !this.allow(me, m.do === 'post' ? 'feedPost' : m.do === 'comment' || m.do === 'bio' ? 'feedSay' : m.do === 'like' || m.do === 'follow' || m.do === 'unpost' || m.do === 'uncomment' ? 'feedTap' : 'feedGet')) {
+      if ('k' in m) this.sendTo(me.id, { t: 'social', is: 'done', k: String(m.k ?? ''), ok: false })
+      return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
+    }
+    else if (m.t !== 'dm' && m.t !== 'social' && !this.allow(me, m.t in LIMITS ? (m.t as keyof typeof LIMITS) : 'other')) return this.sendTo(me.id, { t: 'notice', text: 'Slow down a little.' })
     me.active = Date.now()
     me.afkWarned = false
     this.visits.did(me, m)
@@ -1090,8 +1102,14 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'dmReact':
       case 'dmUnsend':
       case 'dmType':
-      case 'dmChat':
-        return this.dms.onMessage(me, m)
+      case 'dmChat': {
+        const other = m.t === 'dmChat' && m.do === 'block' ? this.dms.find(me, m.tag) : null
+        this.dms.onMessage(me, m)
+        if (other) this.feed.part(me.uid, other.uid)
+        return
+      }
+      case 'social':
+        return this.feed.onMessage(me, m)
       case 'ask': {
         const to = this.players.get(String(m.to))
         if (!to || to.id === me.id || !LINK_KINDS.includes(m.kind)) return
@@ -1920,7 +1938,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
       biz: this.biz.welcome(uid, who?.id ?? null), stallOwners: this.stallOwners(), music: this.musicState(), speakers: this.speakers.list(), speakerRooms: this.speakers.rooms(uid), shows: this.shows, pin: this.pinned(),
       rider: this.jobs.card(uid), riders: this.jobs.riders(), job: this.jobs.mine(uid), jobs: this.jobs.card(uid).duty ? this.jobs.open(me) : [], rate: this.jobs.unrated(uid),
-      dms: this.dms.chats(uid), noMoments: this.moments.isOut(me),
+      dms: this.dms.chats(uid), feedNews: this.feed.unread(uid), noMoments: this.moments.isOut(me),
     }
     c.send(note('w', me.id, JSON.stringify(welcome)))
     this.jobs.came(uid)
@@ -2950,6 +2968,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       wishes: this.sql`SELECT id, name, text, ts FROM wishes ORDER BY id DESC LIMIT 60`,
       snaps: this.sql`SELECT id, name, caption, ts FROM snaps WHERE aud = 'all' AND ts > ${Date.now() - SNAP_TTL_MS} ORDER BY id DESC LIMIT 40`,
       wall: this.wall(),
+      feed: this.feed.overview(),
       supers: this.sql`SELECT id, name, text, tier, status, ts FROM supers ORDER BY id DESC LIMIT 50`,
       biz: this.biz.overview(),
       // `twin`: the same player's top-up of the same size, approved while this one was waiting, so most likely the same payment
@@ -3067,6 +3086,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.sql`DELETE FROM wall WHERE id = ${id}`
         this.all({ t: 'wall', items: this.wall() })
         return Response.json({ ok: true })
+      case 'removePost':
+        this.feed.remove(id)
+        return done
+      case 'removeComment':
+        this.feed.removeComment(id)
+        return done
       case 'removeSnap':
         this.sql`DELETE FROM snaps WHERE id = ${id}`
         this.all({ t: 'unsnap', id })

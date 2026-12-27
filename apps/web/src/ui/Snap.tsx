@@ -13,7 +13,9 @@ import { savePhoto, sharePhoto, shrink, shrinkAny, watermark } from '../lib/phot
 import { LENS, longest, setLens } from '../lib/lens.ts'
 import { cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, newSnap, set, toast, useStore } from '../lib/store.ts'
+import { myTag, openPage, openProfile, useFeed } from '../lib/feed.ts'
 import { Face } from './Face.tsx'
+import { Compose, FeedPages, FeedTab } from './Feed.tsx'
 import { Icon } from './Icon.tsx'
 import { usePeople } from './people.tsx'
 
@@ -256,14 +258,39 @@ function Replies({ list, onClose }: { list: SnapReply[]; onClose: () => void }) 
   )
 }
 
+/** The Snap app: snaps that are gone in a day, and the feed, where posts stay. */
 export function Snaps() {
+  const tab = useFeed((s) => s.tab)
+  const unread = useFeed((s) => s.unread)
+  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
+  const [open, setOpen] = useState<{ runs: SnapMeta[][]; start: number } | null>(null)
+  // The next visit starts at the tabs again
+  useEffect(() => () => useFeed.setState({ stack: [] }), [])
+  if (open) return <Viewer runs={open.runs} start={open.start} onClose={() => setOpen(null)} />
+  return (
+    <div className="snap-app">
+      <header className="snap-bar">
+        <button aria-label="Back" onClick={() => set({ phone: 'home' })}><Icon n="back" /></button>
+        <div className="seg snap-tabs" role="tablist" aria-label="Snap app">
+          <button role="tab" aria-selected={tab === 'snaps'} aria-pressed={tab === 'snaps'} onClick={() => useFeed.setState({ tab: 'snaps' })}>Snaps{fresh > 0 && <em>{fresh}</em>}</button>
+          <button role="tab" aria-selected={tab === 'feed'} aria-pressed={tab === 'feed'} onClick={() => useFeed.setState({ tab: 'feed' })}>Feed</button>
+        </div>
+        <button aria-label="My profile" onClick={() => openProfile(myTag())}><Icon n="user" /></button>
+        <button className="snap-bell" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} onClick={() => openPage({ k: 'news' })}><Icon n="bell" />{unread > 0 && <em>{unread > 99 ? '99+' : unread}</em>}</button>
+      </header>
+      {tab === 'feed' ? <FeedTab /> : <Stories setOpen={setOpen} />}
+      {tab === 'snaps' && <button className="snap-cta" onClick={() => set({ phone: 'camera', chatTo: null })}><Icon n="camera" />Take a snap</button>}
+      <FeedPages />
+    </div>
+  )
+}
+
+function Stories({ setOpen }: { setOpen: (o: { runs: SnapMeta[][]; start: number }) => void }) {
   const snaps = useStore((s) => s.snaps)
   const seen = useStore((s) => s.seenSnaps)
   const freshReplies = useStore((s) => s.freshReplies)
   const contacts = useStore((s) => s.contacts)
   const mine = useStore((s) => s.me!)
-  const [open, setOpen] = useState<{ runs: SnapMeta[][]; start: number } | null>(null)
-  if (open) return <Viewer runs={open.runs} start={open.start} onClose={() => setOpen(null)} />
   const live = snaps.filter((s) => Date.now() - s.ts < SNAP_TTL_MS)
   const isNew = (s: SnapMeta) => newSnap(s, seen)
   // Public snaps become one story per person
@@ -296,14 +323,8 @@ export function Snaps() {
   const answered = own.some((s) => freshReplies.includes(s.id))
   const views = live.reduce((n, s) => n + (s.mine?.views ?? 0), 0)
   return (
-    <>
-      <header className="snap-bar">
-        <button aria-label="Back" onClick={() => set({ phone: 'home' })}><Icon n="back" /></button>
-        <h2>Snaps</h2>
-        <button aria-label="Open camera" onClick={() => set({ phone: 'camera' })}><Icon n="camera" /></button>
-      </header>
       <div className="snaps">
-        <div className="me-card"><Face name={mine.name} size={48} /><p><b>{mine.name}</b><small>{live.filter((s) => s.mine).length} sent today, {people(views)}</small></p></div>
+        <button className="me-card" aria-label="My profile" onClick={() => openProfile(myTag())}><Face name={mine.name} size={48} /><p><b>{mine.name}</b><small>{live.filter((s) => s.mine).length} sent today, {people(views)}</small></p></button>
         <h3>Contacts</h3>
         <ul className="stories">
           <li><button onClick={() => (own.length ? setOpen({ runs: [[...own.filter((s) => freshReplies.includes(s.id)), ...own.filter((s) => !freshReplies.includes(s.id))]], start: 0 }) : set({ phone: 'camera', chatTo: null }))}><span className={answered ? 'ring' : own.length ? 'ring seen' : 'ring add'}><Face name={mine.name} size={54} />{!own.length && <em>+</em>}</span>{answered ? 'New reply' : own.length ? 'Your story' : 'Add story'}</button></li>
@@ -332,8 +353,6 @@ export function Snaps() {
           })}
         </ul>
       </div>
-      <button className="snap-cta" onClick={() => set({ phone: 'camera' })}><Icon n="camera" />Take a snap</button>
-    </>
   )
 }
 
@@ -348,7 +367,8 @@ export function Camera() {
   const [blink, setBlink] = useState(false)
   const selfie = useStore((s) => s.selfie)
   const light = useStore((s) => s.light)
-  const fresh = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
+  const snapNews = useStore((s) => s.freshReplies.length + s.snaps.filter((x) => newSnap(x, s.seenSnaps)).length)
+  const fresh = useFeed((s) => s.unread) + snapNews
   const glass = useRef<HTMLDivElement>(null)
   /** Opened from a private chat: the photo goes there. */
   const chat = useRef(forChat()).current
@@ -550,7 +570,7 @@ export function Camera() {
   )
 }
 
-/** The photo before it goes anywhere: caption, save, pick people, send. */
+/** The photo before it goes anywhere: caption, save, then a snap to your story or to people, or a post in the feed. */
 function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onBack: () => void }) {
   const players = useStore((s) => s.players)
   const { list, search } = usePeople()
@@ -558,6 +578,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
   const [caption, setCaption] = useState('')
   const [typing, setTyping] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [posting, setPosting] = useState(false)
   const [to, setTo] = useState<string[]>(preset ? [preset] : [])
   const [story, setStory] = useState(false)
   const box = useRef<HTMLInputElement>(null)
@@ -577,13 +598,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
     if (story) post('all')
     if (chosen.length) post(chosen)
     else toast('Added to your story')
-    set({ phone: 'snaps', chatTo: null })
-  }
-  const toStory = () => {
-    if (sent.current) return
-    sent.current = true
-    post('all')
-    toast('Added to your story')
+    useFeed.setState({ tab: 'snaps', stack: [] })
     set({ phone: 'snaps', chatTo: null })
   }
   return (
@@ -601,12 +616,13 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
             <input ref={box} className="cap" aria-label="Caption" value={caption} maxLength={CAPTION_MAX} placeholder="Add a caption" enterKeyHint="done"
               onChange={(e) => setCaption(e.target.value)} onBlur={() => setTyping(false)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           )}
-          {!picking && (
+          {!picking && !posting && (
             <div className="cam-row">
-              <button className="pill" onClick={toStory}><Icon n="snaps" size={18} />Your story</button>
-              <button className="pill go" onClick={() => setPicking(true)}>Send to<Icon n="send" size={18} /></button>
+              <button className="pill" onClick={() => setPicking(true)}><Icon n="send" size={18} />Send snap</button>
+              <button className="pill go" onClick={() => setPosting(true)}><Icon n="plus" size={18} />Post</button>
             </div>
           )}
+          {posting && <Compose full={full} img={img} words={caption} onBack={() => setPosting(false)} />}
           {picking && (
             <section className="send-to" aria-label="Send to">
               <header><button aria-label="Back to photo" onClick={() => setPicking(false)}><Icon n="back" /></button><h2>Send to</h2></header>
