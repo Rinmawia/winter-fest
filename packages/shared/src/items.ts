@@ -41,7 +41,7 @@ export const ITEMS = {
   tent: { name: '1 sleeper tent', use: 'Set up', hint: 'Small and snug, for you alone.' },
   tent2: { name: '2 sleeper tent', use: 'Set up', hint: 'Room for you and a friend, side by side.' },
   tent4: { name: '4 sleeper tent', use: 'Set up', hint: 'A big tent with upright walls, for the whole gang.' },
-  fireStarter: { name: 'Bonfire starter', use: 'Light', hint: 'Lights one bonfire in front of your tent.' },
+  fireStarter: { name: 'Bonfire starter', use: 'Light', hint: 'Lights one bonfire in front of a tent, yours or a friend\'s.' },
   rawChicken: { name: 'Raw whole chicken', use: 'Roast', hint: 'Roast it over a bonfire on the hill, then eat it hot.' },
   campChair: { name: 'Camping chair', use: 'Set down', hint: 'Put it by the fire or at the sunset, and sit down. Friends can sit on it too.' },
   lantern: { name: 'Camping lantern', use: 'Set down', hint: 'Carry it to light your way up the hill, or stand it on the ground.' },

@@ -40,7 +40,9 @@ test('the chicken roasts only while the fire burns, and burns if nobody takes it
   assert.equal(roomFor({ ends: CAMP.fireMs - 3 * CAMP.stickMs }, 0), 3)
 })
 test('twigs lie where one can get to them, all the way up', () => {
-  assert.ok(STICKS.length >= 60, `${STICKS.length}`)
+  assert.ok(STICKS.length >= 140, `${STICKS.length}`)
+  // The starter and 20 sticks make the longest fire, an hour and a half
+  assert.equal(CAMP.startMs + 20 * CAMP.stickMs, 90 * 60_000)
   assert.ok(STICKS.some((s) => s.z < 130) && STICKS.filter((s) => s.z > CREST.z0).length > 30)
   for (const s of STICKS) {
     const p = { x: s.x, y: 0, z: s.z }

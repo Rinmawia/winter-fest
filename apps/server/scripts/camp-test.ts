@@ -100,9 +100,33 @@ if (process.env.SLOW) {
   await notice(me, /Still raw/)
   ok('the chicken is only its owner\'s, and comes off raw when it is too soon')
 }
+pal.send({ t: 'camp', id: c.id, do: 'out' })
+await notice(pal, /Camper's camp/)
 me.send({ t: 'camp', id: c.id, do: 'out' })
 await camp(me, (x) => x.ends > 0 && x.ends <= Date.now() + 500)
-ok('the fire can be put out')
+ok('the fire can be put out, by its owner only')
+
+// Somebody else lights it again, with a starter of their own, and feeds it
+pal.send({ t: 'camp', id: c.id, do: 'light' })
+await notice(pal, /need a bonfire starter/)
+assert.equal(await buy(pal, 'fireStarter'), 1)
+const twig = near[4]
+pal.move(at(twig.x, twig.z))
+await wait(350)
+pal.send({ t: 'twig', i: twig.i })
+assert.equal((await pal.wait('stock', (m) => m.item === 'sticks')).n, twig.n)
+pal.move(at(fire.x + 0.9, fire.z))
+await wait(400)
+me.log = []
+pal.send({ t: 'camp', id: c.id, do: 'light' })
+c = await camp(me, (x) => x.ends > Date.now())
+await notice(me, /Pal lit/)
+assert.equal((await pal.wait('stock', (m) => m.item === 'fireStarter' && m.n === 0)).n, 0)
+const theirsLit = c.ends
+pal.send({ t: 'feed', id: c.id, n: 5 })
+c = await camp(me, (x) => x.ends > theirsLit)
+assert.deepEqual([c.ends - theirsLit, c.wood], [twig.n * CAMP.stickMs, have - 2])
+ok('anybody lights the fire with their own starter and feeds it with their own wood')
 
 // Coming in only with the owner's yes, and not at all while the tent is closed
 const door = () => at(fire.x + 0.9, fire.z)

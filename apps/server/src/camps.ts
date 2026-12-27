@@ -184,8 +184,9 @@ export class Camps {
     if (!c) return
     const now = Date.now()
     const mine = c.uid === me.uid
-    // Whoever hung a chicken or a kettle up takes it off again. All else is up to whose camp it is
-    if (!mine && !['cook', 'serve', 'brew', 'kettleOff'].includes(m.do)) return no(`This is ${c.name}'s camp.`)
+    // Anybody may light the fire with their own starter (Rin, 2026-12-27), and whoever hung a chicken or a kettle up takes
+    // it off again. All else is up to whose camp it is
+    if (!mine && !['light', 'cook', 'serve', 'brew', 'kettleOff'].includes(m.do)) return no(`This is ${c.name}'s camp.`)
     switch (m.do) {
       case 'pack':
         this.strike(c.uid)
@@ -203,6 +204,7 @@ export class Camps {
         if (c.chicken) c.chicken = { ...c.chicken, had: roasted(c, now), at: now }
         if (c.kettle) c.kettle = { ...c.kettle, had: boiled(c, now), at: now }
         c.ends = now + CAMP.startMs
+        if (!mine) for (const p of this.h.players.values()) if (p.uid === c.uid) this.h.sendTo(p.id, { t: 'notice', text: `${me.name} lit the bonfire at your tent.` })
         return this.changed(c)
       }
       case 'out':

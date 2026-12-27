@@ -15,8 +15,8 @@ export const CAMP = {
   reach: 3,
   /** The ring of stones round the fire is solid, like the tent. */
   fireR: 0.6,
-  /** What the starter alone burns, what each stick adds, and the biggest fire there is. */
-  startMs: 3 * MIN, stickMs: MIN, fireMs: 20 * MIN,
+  /** What the starter alone burns, what each stick adds, and the longest a fire can have before it (Rin, 2026-12-27: an hour and a half). */
+  startMs: 10 * MIN, stickMs: 4 * MIN, fireMs: 90 * MIN,
   /** Sticks one can carry, also with a hiking bag, and stack beside the tent. */
   carry: 12, carryHiking: 30, stack: 40,
   /** A kettle takes this long to boil, and holds so many cups. */
@@ -185,6 +185,21 @@ export const STICKS: { x: number; z: number; ry: number; n: 1 | 2 }[] = (() => {
     const [x, z] = [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]
     if (toGlade(x, z).out > -0.6 || toTrail(x, z).out < 0.5 || TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < 1.4) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 3.2)) continue
     out.push({ x, z, ry: dice(i, 413) * 6.3, n: dice(i, 414) < 0.45 ? 2 : 1 })
+  }
+  // More of them, mostly branches (Rin, 2026-12-27). Behind the others, as a place in this list is what goes over the wire
+  const all = out.length + 70
+  for (let i = 0; i < 4000 && out.length < all; i++) {
+    const glade = i % 7 === 0
+    const p = glade ? GLADE[Math.floor(dice(i, 420) * GLADE.length)] : TRAIL[Math.floor(dice(i, 420) * TRAIL.length)]
+    if (p.z < 90) continue
+    const top = !glade && p.z > CREST.z0
+    const [a, r] = [dice(i, 421) * 6.3, dice(i, 422) * p.half]
+    const off = top ? dice(i, 421) * (2 * p.half + 13) - p.half : (dice(i, 421) * 2 - 1) * p.half
+    const [x, z] = glade ? [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r] : [p.x + 0.906 * off, p.z - 0.424 * off]
+    const t = toTrail(x, z)
+    if (glade ? toGlade(x, z).out > -0.6 || t.out < 0.5 : t.out > -0.5 || t.d < Math.min(1.5, t.half * 0.5)) continue
+    if (TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < 1.4) || out.some((o) => Math.hypot(o.x - x, o.z - z) < 2.2)) continue
+    out.push({ x, z, ry: dice(i, 423) * 6.3, n: dice(i, 424) < 0.7 ? 2 : 1 })
   }
   return out
 })()

@@ -60,7 +60,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
       offer(p.x, p.z, 1.5, `pile${c.id}`, 'Stack your firewood here', () => send({ t: 'camp', id: c.id, do: 'stack' }), hill(p.x, p.z) + 1.1)
     }
     if (c.ends) offer(f.x, f.z, 2.4, `fire${c.id}`, `${mine ? 'Your' : `${c.name}'s`} bonfire${burning(c, now) ? '' : ' is out'}`, () => set({ modal: { k: 'bonfire', id: c.id } }), hill(f.x, f.z) + 2)
-    else if (mine) offer(f.x, f.z, 1.6, `fire${c.id}`, 'Light a bonfire here', light, hill(f.x, f.z) + 1.4)
+    else if (mine || s.stock.fireStarter) offer(f.x, f.z, 1.6, `fire${c.id}`, mine ? 'Light a bonfire here' : `Light a bonfire for ${c.name}`, () => light(c), hill(f.x, f.z) + 1.4)
   }
   for (const g of s.gear) {
     if (Math.hypot(g.x - x, g.z - z) > 4) continue
@@ -98,7 +98,7 @@ export function campLight(): { id: number; x: number; y: number; z: number; k: n
   return best
 }
 /** Bigger with more wood on it, and small before it goes out. */
-const sizeOf = (c: Camp, now: number) => { const left = (c.ends - now) / 60_000; return left <= 0 ? 0 : 0.35 + 0.4 * smoothstep(left, 0, 2) + 0.25 * smoothstep(left, 2, 14) }
+const sizeOf = (c: Camp, now: number) => { const left = (c.ends - now) / 60_000; return left <= 0 ? 0 : 0.35 + 0.4 * smoothstep(left, 0, 2) + 0.25 * smoothstep(left, 2, 30) }
 
 // ---- Shapes, each made once ----
 

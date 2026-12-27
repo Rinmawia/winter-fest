@@ -15,8 +15,9 @@ export const mayEnter = (c: Camp) => isMine(c) || c.guests.some((g) => g.tag ===
 export const inside = (c: Camp) => seat.on?.kind === 'bed' && far(c) < 3
 export const myCamp = () => get().camps.find(isMine)
 const far = (p: { x: number; z: number }) => Math.hypot(p.x - me.pos.x, p.z - me.pos.z)
-/** The nearest camp whose fire is within reach. */
-const fireBy = () => get().camps.filter((c) => far(fireOf(c)) < CAMP.reach).sort((a, b) => far(fireOf(a)) - far(fireOf(b)))[0]
+/** The camps whose fire is within reach, the nearest first. */
+const fires = () => get().camps.filter((c) => far(fireOf(c)) < CAMP.reach).sort((a, b) => far(fireOf(a)) - far(fireOf(b)))
+const fireBy = () => fires()[0]
 
 export function gotCamp(camp: Camp) {
   const { camps } = get()
@@ -66,12 +67,13 @@ export function useCampItem(item: CampItem) {
   send({ t: 'feed', id: c.id, n: 1 })
   blip('tap')
 }
-/** Lights your own bonfire, before your own tent. */
-export function light() {
-  const c = myCamp()
-  if (!c) return toast('Set up your tent first. The bonfire goes in front of it.')
-  if (far(fireOf(c)) > CAMP.reach + 1) return toast('Go to your tent to light the bonfire.')
-  if (burning(c, serverNow())) return toast('Your bonfire is burning already.')
+/** Lights the bonfire before this tent, anybody's, or else the nearest one that does not burn. */
+export function light(at?: Camp) {
+  const by = fires()
+  const c = at ?? by.find((k) => !burning(k, serverNow())) ?? by[0] ?? myCamp()
+  if (!c) return toast('Set up your tent first, the bonfire goes in front of it. Or light one at a friend\'s tent.')
+  if (far(fireOf(c)) > CAMP.reach + 1) return toast(isMine(c) ? 'Go to your tent to light the bonfire.' : 'Go closer to light the bonfire.')
+  if (burning(c, serverNow())) return toast('This bonfire is burning already.')
   if (get().stock.fireStarter < 1) return toast('You need a bonfire starter. Order one in Taxi & food.')
   send({ t: 'camp', id: c.id, do: 'light' })
 }
@@ -299,6 +301,8 @@ export function roundCamps(p: { x: number; z: number }) {
   }
 }
 
+/** A fire with less than this left burns low. */
+export const CAMP_LOW = 2 * 60_000
 let at = 0
 /** What has been said already: by camp, for its fire and its chicken as they were then. */
 const told = { low: '', out: '', done: '', burnt: '', check: '', tea: '' }
@@ -316,7 +320,7 @@ export function stepCamps() {
     if (isMine(c) && now - c.seen > CAMP.checkMs - 3 * 3600_000) say('check', `${c.id}:${c.seen}`, 'Check on your tent soon. Nobody was there for almost a day, and after a day it is packed up.')
     if (isMine(c) && c.ends) {
       const left = c.ends - now
-      if (left > 0 && left < 45_000) say('low', fire, 'Your bonfire is burning low. Add some wood.')
+      if (left > 0 && left < CAMP_LOW) say('low', fire, 'Your bonfire is burning low. Add some wood.')
       // Not for one that was out long before, or that you put out yourself with its menu open
       if (left <= 0 && left > -5000 && get().modal?.k !== 'bonfire') say('out', fire, 'Your bonfire went out.')
     }
