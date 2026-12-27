@@ -69,7 +69,7 @@ export function Modals() {
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'jobs': return <Sheet title="Hnaruak"><Hnaruak /></Sheet>
     case 'tent': return <Sheet title="Your camp"><TentMenu id={modal.id} /></Sheet>
-    case 'bucket': return <Sheet title="Fish bucket"><Bucket /></Sheet>
+    case 'bucket': return <Sheet title="Fish bucket"><Bucket id={modal.id} /></Sheet>
     case 'bonfire': return <Sheet title="Bonfire"><BonfireMenu id={modal.id} /></Sheet>
     case 'floor': return <Sheet title="Dance floor"><FloorGifts /></Sheet>
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>

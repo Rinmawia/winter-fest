@@ -60,6 +60,8 @@ export interface Pose {
   /** What they sit in on the river this frame, and whether they swim or paddle on, or only keep afloat. */
   aboard?: 'boat' | 'kayak' | 'kayak2' | null
   strokes?: boolean
+  /** A line out while sitting: the arms hold the rod, and the rest of the body stays seated. */
+  angling?: boolean
   /** When the arm last threw something. */
   kick: number
   /** When the blaster last fired, and how far up it points (radians). */

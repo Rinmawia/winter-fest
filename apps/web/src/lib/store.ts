@@ -70,8 +70,8 @@ export type Modal =
   /** Camping on the hill: your own tent, and anybody's bonfire. */
   | { k: 'tent'; id: number }
   | { k: 'bonfire'; id: number }
-  /** The fish in your buckets. */
-  | { k: 'bucket' }
+  /** The fish in your buckets, or in the one of somebody else that stands there. */
+  | { k: 'bucket'; id?: number }
 export type StoreTab = 'free' | 'clothes' | 'items' | 'weapons' | 'fun' | 'camping' | 'river' | 'emotes' | 'pets' | 'skins'
 export type SettingsPage = 'you' | 'privacy' | 'sound' | 'graphics' | 'scene' | 'controls' | 'alerts' | 'wellbeing'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work' | 'drone' | 'weather' | 'speaker' | 'projector'
@@ -253,7 +253,7 @@ export interface State {
   floor: FloorTurn[]
   /** Tents on the hill, and the places in STICKS where nothing lies right now. */
   camps: Camp[]
-  /** Camping chairs and lanterns that stand there. */
+  /** Camping chairs, lanterns and fish buckets that stand there. */
   gear: Gear[]
   bare: number[]
   /** Boats and kayaks on the river, who waits for a boat, whose floats are out and when something bit (performance time), and the fish in your buckets, see lib/river.ts. */

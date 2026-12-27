@@ -314,6 +314,11 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       }
       else p[1] = -1.1 + p[1] * 0.2
     }
+    // Fishing from a chair: the arms as when standing, see Anim.fish
+    if (pose.angling && !inHand) {
+      p[0] = -0.95 + s(t * 0.8) * 0.02; p[1] = -1.15 + s(t * 0.8) * 0.02; p[2] = -0.5; p[3] = 0.14
+      p[8] = 0.06; p[9] = -0.1 + s(t * 0.4) * 0.15
+    }
     // A kiss where they sit or lie: the legs and the hips stay, the shoulders and the head turn to the other one
     const kissTo = pose.kissTo
     if (kissTo) {
@@ -458,7 +463,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     legR.current.rotation.z = ease(legR.current.rotation.z, -(p[11] ?? 0))
     // Whatever the arm does, the thing in the hand stays upright
     const aimed = isBlaster(pose.hold) && !inHand
-    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.fish ? 0.85 + 0.03 * s(t * 1.3) : piping ? 0 : smoking ? -0.15 - 0.7 * raise : a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
+    hand.current.rotation.x = -armR.current.rotation.x - (aimed ? pose.aim + recoil * 0.12 : 0) + (a === Anim.fish || pose.angling ? 0.85 + 0.03 * s(t * 1.3) : piping ? 0 : smoking ? -0.15 - 0.7 * raise : a === Anim.sip ? -0.2 - 0.9 * Math.max(0, s(t * 3.2)) : 0)
     hand.current.position.z = 0.02 - (aimed ? recoil * 0.07 : 0)
     hand.current.rotation.x += bell * 0.7
     hand.current.rotation.z = bell * -0.55

@@ -11,6 +11,9 @@ interface Host {
   sendAll(uid: string, m: ServerMsg): void
   all(m: ServerMsg): void
   stockOf(uid: string, item: StockItem): number
+  /** How many buckets they have standing around, and what to do when the fish in them changed. */
+  bucketsOut(uid: string): number
+  fishMoved(uid: string): void
 }
 /** A line in the water. `bite` is when something pulls. */
 interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; told: boolean }
@@ -57,10 +60,10 @@ export class River {
     if (!l.told) return this.h.sendTo(me.id, { t: 'lost', why: 'early' })
     if (Math.random() > RODS[l.rod].land) return this.h.sendTo(me.id, { t: 'lost', why: 'slip' })
     const { fish, kg } = luckyFish(l.rod, Math.random(), Math.random())
-    const kept = this.bucket(me.uid).length < bucketRoom(this.h.stockOf(me.uid, 'bucket'))
+    const kept = this.bucket(me.uid).length < bucketRoom(this.h.stockOf(me.uid, 'bucket') + this.h.bucketsOut(me.uid))
     if (kept) {
       this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${me.uid}, ${fish}, ${kg}, ${Date.now()})`
-      this.h.sendAll(me.uid, { t: 'bucket', fish: this.bucket(me.uid) })
+      this.fishNews(me.uid)
     }
     const was = this.h.sql<{ kg: number }>`SELECT kg FROM fish_best WHERE uid = ${me.uid} AND fish = ${fish}`[0]?.kg ?? 0
     if (kg > was) this.h.sql`INSERT INTO fish_best (uid, fish, kg) VALUES (${me.uid}, ${fish}, ${kg}) ON CONFLICT (uid, fish) DO UPDATE SET kg = ${kg}`
@@ -69,7 +72,11 @@ export class River {
   free(me: Who, id: unknown) {
     if (!Number.isInteger(id)) return
     this.h.sql`DELETE FROM fish WHERE id = ${id as number} AND uid = ${me.uid}`
-    this.h.sendAll(me.uid, { t: 'bucket', fish: this.bucket(me.uid) })
+    this.fishNews(me.uid)
+  }
+  private fishNews(uid: string) {
+    this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid) })
+    this.h.fishMoved(uid)
   }
 
   // ---- On the water ----

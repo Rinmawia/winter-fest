@@ -84,7 +84,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(c); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <div className="camp-row"><button className="btn" onClick={() => startMove('tent', c.id)}>Move the tent</button><button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button></div>
-      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs and lanterns and up to {carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
+      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns and buckets and up to {carry} sticks go back into your bag. Come by your tent at least once a day, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
     </div>
   )
 }

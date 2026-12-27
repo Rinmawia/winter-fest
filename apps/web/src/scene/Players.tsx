@@ -418,7 +418,7 @@ function Simulation() {
   const pickAt = useRef(0)
   useFrame(({ camera }, raw) => {
     const dt = Math.min(raw, 0.05)
-    const { links, players, myId, blocked, war } = get()
+    const { floats, links, players, myId, blocked, war } = get()
     // Splatted players sit the rest of the round out, out of sight
     const gone = war.phase === 'play' ? war.out : []
     stepMe(dt)
@@ -553,6 +553,7 @@ function Simulation() {
       e.pose.scoot = (e.pose.scoot ?? 0) + (push - (e.pose.scoot ?? 0)) * (1 - Math.exp(-7 * dt))
       e.pose.hold = players[e.id]?.hold ?? null
       e.pose.phone = players[e.id]?.phone ?? 0
+      e.pose.angling = e.anim === Anim.sit && !!floats[e.id]
       e.pose.table = e.pose.hold === RUAI_PLATE && e.anim === Anim.sit && atRuaiTable(e.pos.x, e.pos.z)
       if (players[e.id]?.look.legend === 'lal') e.pose.noSmoke = zoneAt(e.pos.x, e.pos.z) === 'pit'
       e.pose.kite = kiteUp(players[e.id]) ? kites.get(e.id)?.at ?? null : null

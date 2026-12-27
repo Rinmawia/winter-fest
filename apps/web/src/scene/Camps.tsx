@@ -1,16 +1,18 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
+import { CAMP, type Camp, FISH, FISHING, GEAR_KINDS, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { askIn, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, sitChair, sitterOn, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
+import { openBucket } from '../lib/river.ts'
 import { ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Label } from './Players.tsx'
+import { fishMat, fishShape } from './River.tsx'
 import { Zzz } from './Zzz.tsx'
 import { Kit } from './kit.ts'
 import { bakedMat, glowDot } from './prims.tsx'
@@ -67,6 +69,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
     const mine = isMine(g)
     const y = hill(g.x, g.z)
     if (g.kind === 'lantern') { if (mine) offer(g.x, g.z, 1.2, `gear${g.id}`, 'Move or pick up your lantern', () => startMove(g.kind, g.id), y + 0.95) }
+    else if (g.kind === 'bucket') offer(g.x, g.z, 1.2, `gear${g.id}:${g.fish?.length}`, mine ? 'Look into your bucket' : `Look into ${g.name}'s bucket`, () => openBucket(g.id), y + 1.15)
     // From behind, your own chair is there to be moved, and from the front to be sat on
     else if (mine && (x - g.x) * Math.sin(g.ry) + (z - g.z) * Math.cos(g.ry) < -0.15) offer(g.x, g.z, 1.5, `gear${g.id}move`, 'Move or fold up your chair', () => startMove(g.kind, g.id), y + 1.35)
     else if (!sitterOn(g)) offer(g.x, g.z, 1.5, `gear${g.id}`, mine ? 'Sit on your camping chair' : `Sit on ${g.name}'s camping chair`, () => sitChair(g), y + 1.35)
@@ -494,25 +497,45 @@ const lanternShape = () => once('lantern', (kit) => {
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + 0.4; kit.bar([Math.cos(a) * 0.105, 0.09, Math.sin(a) * 0.105], [Math.cos(a) * 0.105, 0.33, Math.sin(a) * 0.105], 0.016, dark) }
   for (const k of [-1, 1]) { kit.bar([k * 0.12, 0.33, 0], [k * 0.09, 0.5, 0], 0.014, '#9aa6b2'); kit.bar([k * 0.09, 0.5, 0], [0, 0.56, 0], 0.014, '#9aa6b2') }
 })
+/** How high the water stands in a fish bucket. */
+const BUCKET_WATER = 0.31
+/** A blue fish bucket with white rims and a handle folded down, full of water. */
+const bucketShape = () => once('bucket', (kit) => {
+  const [blue, rim, metal] = ['#3f82b8', '#e8edf2', '#c9d2da']
+  kit.put('cyl', [0.38, 0.3, 0.38], [0, 0.15, 0], blue)
+  kit.put('cyl', [0.395, 0.03, 0.395], [0, 0.015, 0], rim)
+  kit.put('cyl', [0.41, 0.035, 0.41], [0, 0.29, 0], rim)
+  kit.put('cyl', [0.35, 0.02, 0.35], [0, BUCKET_WATER - 0.01, 0], '#2f7488')
+  const arc = Array.from({ length: 7 }, (_, i) => (i / 6) * Math.PI)
+  for (let i = 0; i < 6; i++) kit.bar([Math.cos(arc[i]) * 0.21, 0.28 - Math.sin(arc[i]) * 0.1, Math.sin(arc[i]) * 0.2], [Math.cos(arc[i + 1]) * 0.21, 0.28 - Math.sin(arc[i + 1]) * 0.1, Math.sin(arc[i + 1]) * 0.2], 0.016, metal)
+})
+/** What stands over a fish bucket: whose it is, and how many fish are in it. */
+function BucketName({ g }: { g: Gear }) {
+  const root = useRef<THREE.Group>(null!)
+  useLook((eye) => show(root.current, Math.hypot(eye.x - g.x, eye.z - g.z) < 13))
+  const n = g.fish?.length ?? 0
+  return <group ref={root} position={[g.x, hill(g.x, g.z), g.z]}><Label text={`${isMine(g) ? 'Your' : `${g.name}'s`} bucket: ${n} fish`} y={0.8} /></group>
+}
 const GEAR_MAX = 60
-const many = (g: THREE.BufferGeometry, m: THREE.Material, order = 0) => { const x = new THREE.InstancedMesh(g, m, GEAR_MAX); x.frustumCulled = false; x.count = 0; x.renderOrder = order; return x }
-/** The chairs and lanterns near you, one draw each, and the light on the ground round every lantern, also the ones that are carried. */
+const many = (g: THREE.BufferGeometry, m: THREE.Material, order = 0, most = GEAR_MAX) => { const x = new THREE.InstancedMesh(g, m, most); x.frustumCulled = false; x.count = 0; x.renderOrder = order; return x }
+const tint = new THREE.Color()
+/** The chairs, lanterns, buckets and the fish in them near you, one draw each, and the light on the ground round every lantern, also the ones that are carried. */
 function Stood() {
   const gear = useStore((s) => s.gear)
   const all = useMemo(() => {
     const chairs = many(chairShape(), bakedMat)
     chairs.castShadow = true
-    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), pools: many(poolShape, lampPool, 1) }
+    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), bucket: many(bucketShape(), bakedMat), fish: many(fishShape('plain'), fishMat, 0, GEAR_MAX * FISHING.bucket), pools: many(poolShape, lampPool, 1) }
   }, [])
   useEffect(() => () => Object.values(all).forEach((m) => m.dispose()), [all])
   const seen = useRef('')
   const o = useMemo(() => new THREE.Object3D(), [])
   useLook((eye) => {
     const near = eye.z < TLANG.z0 - 20 ? [] : gear.filter((g) => Math.hypot(g.x - eye.x, g.z - eye.z) < 60)
-    const key = near.map((g) => `${g.id}:${g.x}:${g.z}:${g.ry}`).join()
+    const key = near.map((g) => `${g.id}:${g.x}:${g.z}:${g.ry}:${g.fish?.map((f) => f.id)}`).join()
     if (key === seen.current) return
     seen.current = key
-    for (const kind of ['campChair', 'lantern'] satisfies GearKind[]) {
+    for (const kind of GEAR_KINDS) {
       const mesh = all[kind]
       const list = near.filter((g) => g.kind === kind).slice(0, GEAR_MAX)
       list.forEach((g, n) => {
@@ -526,6 +549,24 @@ function Stood() {
       mesh.instanceMatrix.needsUpdate = true
       show(mesh, list.length > 0)
     }
+    // They crowd at the top with their heads out, big ones more than small ones
+    let n = 0
+    for (const g of near.filter((g) => g.kind === 'bucket').slice(0, GEAR_MAX)) (g.fish ?? []).forEach((f, i) => {
+      const kind = FISH[f.fish]
+      const [a, out] = [i * 2.4 + g.id, i ? 0.06 + 0.06 * ((i * 0.37) % 1) : 0.03]
+      const long = [0.27, 0.32, 0.38, 0.42][kind.rare]
+      o.position.set(g.x + Math.sin(a) * out, hill(g.x, g.z) - 0.02 + BUCKET_WATER + long * 0.12, g.z + Math.cos(a) * out)
+      o.rotation.set(-1.05 - 0.25 * ((i * 0.61) % 1), a, 0, 'YXZ')
+      o.scale.set(long * 1.15, long * 1.15, long)
+      o.updateMatrix()
+      all.fish.setMatrixAt(n, o.matrix)
+      all.fish.setColorAt(n++, tint.set(kind.c).multiplyScalar(1.5))
+    })
+    o.rotation.order = 'XYZ'
+    all.fish.count = n
+    all.fish.instanceMatrix.needsUpdate = true
+    if (all.fish.instanceColor) all.fish.instanceColor.needsUpdate = true
+    show(all.fish, n > 0)
   })
   useFrame(({ camera }) => {
     let n = 0
@@ -547,7 +588,7 @@ function Stood() {
     all.pools.count = n
     if (n) all.pools.instanceMatrix.needsUpdate = true
   })
-  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}</>
+  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}{gear.map((g) => g.kind === 'bucket' && <BucketName key={g.id} g={g} />)}</>
 }
 
 /** The twigs and branches near you, all in one draw. */
@@ -582,6 +623,7 @@ function Twigs() {
 }
 
 const ghostMats = ['#e5533b', '#5ff0b0'].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false, fog: false }))
+const GEAR_SHAPES: Record<GearKind, () => THREE.BufferGeometry> = { campChair: chairShape, lantern: lanternShape, bucket: bucketShape }
 /** What you are putting somewhere else, where it would stand now: green where there is room, red where not. */
 function Ghost() {
   const root = useRef<THREE.Group>(null!)
@@ -593,7 +635,7 @@ function Ghost() {
     root.current.visible = !!at
     if (!it || !at) return
     const tent = 'size' in it
-    what.current.geometry = tent ? tentShape(it.id % TINTS.length, it.size, it.shut) : it.kind === 'lantern' ? lanternShape() : chairShape()
+    what.current.geometry = tent ? tentShape(it.id % TINTS.length, it.size, it.shut) : GEAR_SHAPES[it.kind]()
     what.current.position.set(at.x, hill(at.x, at.z), at.z)
     what.current.rotation.y = at.ry
     fire.current.visible = tent

@@ -236,6 +236,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   video = (id: string) => videoInfo(this.env, id)
   camps = new Camps(this)
   river = new River(this)
+  fishOf = (uid: string) => this.river.bucket(uid)
+  bucketsOut = (uid: string) => this.camps.buckets(uid)
+  fishMoved = (uid: string) => this.camps.showFish(uid)
   /** Private chats: dms.ts. */
   dms = new Dms(this)
   /** Who came, for how long and what they did, for the admin page: visits.ts. */

@@ -61,7 +61,7 @@ export const ITEMS = {
   rod: { name: 'Bamboo rod', use: 'Cast', hint: 'A simple rod to begin with. Fish take their time, and some get away.' },
   rod2: { name: 'River rod', use: 'Cast', hint: 'Bites come sooner, fewer get away, and rarer fish show up.' },
   rod3: { name: 'Master rod', use: 'Cast', hint: 'Quick bites, a firm hook and the best luck with rare fish.' },
-  bucket: { name: 'Fish bucket', use: 'Look inside', hint: 'Keeps up to 10 fish. Without one, every fish goes back into the river.' },
+  bucket: { name: 'Fish bucket', use: 'Set down', hint: 'Keeps up to 10 fish. Set it down by the river, and everybody sees what you caught.' },
   lifeJacket: { name: 'Life jacket', use: 'Swim', hint: 'Having it is enough: walk into the river and swim.' },
   kayak: { name: 'Single kayak', use: 'Put in', hint: 'Your own kayak for one. Put it in at the river as often as you like.' },
   kayak2: { name: 'Couple kayak', use: 'Put in', hint: 'Two seats: you steer, and a friend gets in at the front.' },

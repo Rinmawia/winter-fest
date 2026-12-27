@@ -1,10 +1,11 @@
 import {
-  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, type ServerMsg, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
+  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, type ServerMsg, TLANG, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
   dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
 import { hopOff, letGo } from './actions.ts'
 import { blip, playAt } from './audio.ts'
+import { isMine, setDown } from './camp.ts'
 import { drone } from './drone.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
@@ -32,6 +33,10 @@ export function gotLine({ id, at, bite }: Extract<ServerMsg, { t: 'line' }>) {
   if (id !== me.id) return
   if (!at) { if (emote.code === Anim.fish) emote.until = 0; return }
   if (!was) {
+    // From a camping chair, or the ground, one stays seated and only the arms do something (Rin, 2026-12-27)
+    sat = me.anim === Anim.sit
+  }
+  if (!was && !sat) {
     me.ry = Math.atan2(at[0] - me.pos.x, at[1] - me.pos.z)
     hopOff()
     emote.code = Anim.fish
@@ -53,7 +58,7 @@ export function gotLanded({ id, fish, kg, kept, best }: Extract<ServerMsg, { t: 
   if (id === me.id) {
     blip(kind.rare ? 'tada' : 'good')
     const how = kind.rare ? `${RARITY[kind.rare]}! ` : ''
-    const where = kept ? 'It is in your bucket.' : s.stock.bucket ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'
+    const where = kept ? 'It is in your bucket.' : myBuckets() ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'
     toast(`${how}You caught a ${kind.name}, ${kgText(kg)}${best ? ', your heaviest so far' : ''}. ${where}`)
   } else if (kind.rare >= 2) addLine({ id: '', name: '', text: `${s.players[id]?.name ?? 'Somebody'} caught a ${kind.name} at the riverside, ${kgText(kg)}!`, system: true })
 }
@@ -84,13 +89,18 @@ const near = (x: number, z: number, d: number) => Math.hypot(me.pos.x - x, me.po
 // ---- Fishing ----
 
 export const myLine = () => get().floats[me.id]
+/** Whether you sat when you threw it out. */
+let sat = false
+/** Your buckets, those you carry and those that stand around. */
+export const myBuckets = (s = get()) => s.stock.bucket + s.gear.filter((g) => g.kind === 'bucket' && isMine(g)).length
 /** Out with the line, or in with it. */
 export function useRod() {
   if (myLine()) return reelIn()
-  if (seat.on) return
+  const seated = me.anim === Anim.sit
+  if (seat.on && !seated) return
   if (me.anim === Anim.swim) return toast('Fish from the bank, the island or the jetty.')
   const at = castSpot(me.pos.x, me.pos.z, me.ry)
-  if (!at) return toast(get().zone === 'river' ? 'Stand at the water and look at the river to cast.' : 'Fish live in the river, down at the Riverside. The path leaves the hill road above the gate.')
+  if (!at) return toast(get().zone === 'river' ? seated ? 'No water before you. Sit closer to the river, or turn your chair towards it.' : 'Stand at the water and look at the river to cast.' : 'Fish live in the river, down at the Riverside. The path leaves the hill road above the gate.')
   send({ t: 'cast', x: at.x, z: at.z })
 }
 export function reelIn() {
@@ -98,14 +108,15 @@ export function reelIn() {
   me.pose.kick = performance.now()
 }
 /** The fish bucket, to look into. */
-export function openBucket() { set({ modal: { k: 'bucket' }, phone: null, bag: false }) }
+export function openBucket(id?: number) { set({ modal: { k: 'bucket', id }, phone: null, bag: false }) }
 export const letFree = (f: Caught) => { send({ t: 'fishFree', id: f.id }); blip('tap') }
-export const bucketSpace = (s = get()) => bucketRoom(s.stock.bucket)
+export const bucketSpace = (s = get()) => bucketRoom(myBuckets(s))
 
 /** The use button with something for the river in the hand. */
 export function useRiverItem(item: string) {
   if (isRod(item)) return useRod()
-  if (item === 'bucket') return openBucket()
+  // Down where one can camp it goes on the ground, for everybody to see. Anywhere else you look into it
+  if (item === 'bucket') return me.pos.z < TLANG.z0 ? openBucket() : setDown(item)
   if (item === 'lifeJacket') return toast(get().zone === 'river' ? 'It is on whenever you need it. Just walk into the river.' : 'It is on by itself when you walk into the river, down at the Riverside.')
   if (!isKayak(item) || seat.on) return
   const at = launchSpot(item, me.pos.x, me.pos.z)
@@ -281,7 +292,7 @@ function tooDeep(text: string) {
 export function stepRiver() {
   const { floats } = get()
   for (const [id, l] of Object.entries(floats)) lastAt.set(id, l.at)
-  if (floats[me.id] && (emote.code !== Anim.fish || emote.until < performance.now() || !isRod(get().hold))) {
+  if (floats[me.id] && ((sat ? me.anim !== Anim.sit : emote.code !== Anim.fish || emote.until < performance.now()) || !isRod(get().hold))) {
     const { [me.id]: _, ...rest } = floats
     set({ floats: rest })
     if (emote.code === Anim.fish) emote.until = 0
@@ -294,7 +305,12 @@ export function stepRiver() {
 type Offer = (x: number, z: number, reach: number, key: string, label: string, run: () => void, y?: number) => void
 export function riverOffers(offer: Offer, x: number, z: number) {
   const s = get()
-  if (s.zone !== 'river' || seat.on || s.moving) return
+  if (s.zone !== 'river' || s.moving) return
+  // From a little ahead, so that a chair or a bucket beside you goes first
+  const line = () => {
+    if (isRod(s.hold) && !s.floats[me.id] && castSpot(x, z, me.ry)) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'cast', 'Cast your line', useRod, WATER + 1.6)
+  }
+  if (seat.on) { if (me.anim === Anim.sit) line(); return }
   const boats = s.crafts.filter((c) => c.kind === 'boat')
   const first = s.boatLine[0]
   const now = serverNow()
@@ -316,10 +332,8 @@ export function riverOffers(offer: Offer, x: number, z: number) {
   }
   // On the jetty the boats come first. The use button casts and launches there all the same
   if (me.anim === Anim.swim || !s.hold || me.pos.y > JETTY.y - 0.2 && x > JETTY.x0 && x < JETTY.x1 && Math.abs(z - JETTY.z) < JETTY.half + 0.2) return
-  if (isRod(s.hold) && !s.floats[me.id]) {
-    const at = castSpot(x, z, me.ry)
-    if (at) offer(x, z, 1.4, 'cast', 'Cast your line', useRod, WATER + 1.6)
-  } else if (isKayak(s.hold)) {
+  line()
+  if (isKayak(s.hold)) {
     const at = launchSpot(s.hold, x, z)
     if (at) offer(x, z, 1.4, 'launch', `Put your ${ITEMS[s.hold].name.toLowerCase()} in`, () => useRiverItem(s.hold!), WATER + 1.6)
   }

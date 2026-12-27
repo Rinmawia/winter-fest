@@ -3,6 +3,7 @@
  * lives on twigs and branches that lie around the hill: people pick them up, stack them beside their tent and feed
  * them to the fire, and roast a whole chicken over it. The server keeps the camps, see camps.ts there.
  */
+import { type Caught, FISHING } from './fishing.ts'
 import { HIKE_BAG } from './items.ts'
 import { dice } from './sky.ts'
 import { hill } from './park.ts'
@@ -91,11 +92,12 @@ export interface Camp {
   /** When its owner last checked on it. */
   seen: number
 }
-export const GEAR_KINDS = ['campChair', 'lantern'] as const
+export const GEAR_KINDS = ['campChair', 'lantern', 'bucket'] as const
 export type GearKind = (typeof GEAR_KINDS)[number]
 export const isGear = (x: unknown): x is GearKind => (GEAR_KINDS as readonly unknown[]).includes(x)
-/** A camping chair or a lantern that stands on the hill. Anybody may sit on the chairs. */
-export interface Gear { id: number; kind: GearKind; /** Whose it is, as in PlayerInfo.tag, and their name. */ by: string; name: string; x: number; z: number; /** The way a chair faces. */ ry: number }
+/** A camping chair, a lantern or a fish bucket that stands on the hill or by the river. Anybody may sit on the chairs, and look into the buckets (Rin, 2026-12-27). */
+export interface Gear { id: number; kind: GearKind; /** Whose it is, as in PlayerInfo.tag, and their name. */ by: string; name: string; x: number; z: number; /** The way a chair faces. */ ry: number; /** What swims in a bucket, the first caught first. */ fish?: InBucket[] }
+export type InBucket = Pick<Caught, 'id' | 'fish' | 'kg'>
 type Spot = { size: Sleepers; x: number; z: number; ry: number }
 /** A place in a tent's own frame: `across`, to the left of whoever looks out of the door, and `ahead` of it. */
 export const inTent = (c: Spot, across: number, ahead: number) => ({ x: c.x + Math.cos(c.ry) * across + Math.sin(c.ry) * ahead, z: c.z - Math.sin(c.ry) * across + Math.cos(c.ry) * ahead })
@@ -106,7 +108,7 @@ export const bedOf = (c: Spot, bed: number) => inTent(c, TENTS[c.size].beds[bed]
 export const burning = (c: Pick<Camp, 'ends'>, now: number) => c.ends > now
 /** Sticks one can carry, and chairs, or lanterns, one can have standing, by what they own. */
 export const carryOf = (owned: readonly string[]) => (owned.includes(HIKE_BAG) ? CAMP.carryHiking : CAMP.carry)
-export const gearOf = (owned: readonly string[]) => (owned.includes(HIKE_BAG) ? CAMP.gearHiking : CAMP.gearEach)
+export const gearOf = (owned: readonly string[], kind: GearKind) => (kind === 'bucket' ? FISHING.buckets : owned.includes(HIKE_BAG) ? CAMP.gearHiking : CAMP.gearEach)
 const heated = (x: { had: number; at: number }, ends: number, now: number) => x.had + Math.max(0, Math.min(now, ends) - x.at)
 /** How long the kettle has been heating, and whether there is tea in it to pour. */
 export const boiled = (c: Pick<Camp, 'ends' | 'kettle'>, now: number) => (c.kettle ? heated(c.kettle, c.ends, now) : 0)
@@ -162,7 +164,7 @@ export function campFits(at: Spot, camps: readonly Spot[], gear: readonly { x: n
 export function gearFits(kind: GearKind, x: number, z: number, camps: readonly Spot[], gear: readonly Pick<Gear, 'kind' | 'x' | 'z'>[]): boolean {
   if (!onBank(x, z, -0.4) && (!onTlang(x, z, -0.4) || toTrail(x, z).d < 0.9)) return false
   if (TAKEN.some((o) => Math.hypot(o.x - x, o.z - z) < o.r * 0.55)) return false
-  if (gear.some((g) => Math.hypot(g.x - x, g.z - z) < (kind === 'lantern' || g.kind === 'lantern' ? 0.5 : 0.85))) return false
+  if (gear.some((g) => Math.hypot(g.x - x, g.z - z) < (kind === 'campChair' && g.kind === 'campChair' ? 0.85 : 0.5))) return false
   return camps.every((c) => besideCamp(c, x, z))
 }
 /** The best place for a tent before somebody who looks towards `ry`, its door towards them, or null when there is none near. */

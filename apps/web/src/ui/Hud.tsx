@@ -502,13 +502,13 @@ function DanceMoves() {
   )
 }
 
-/** While you put your tent, a chair or a lantern somewhere else: turn it, set it down, or leave it where it was. */
+/** While you put your tent, a chair, a lantern or a bucket somewhere else: turn it, set it down, or leave it where it was. */
 function MovePill({ touch }: { touch: boolean }) {
   const m = useStore((s) => s.moving)
   if (!m) return null
   return (
     <div className="move-pill panel" role="toolbar" aria-label="Move it">
-      <p><ItemIcon item={m.kind} size={26} /><span>Walk to where your {m.kind === 'tent' ? 'tent' : m.kind === 'lantern' ? 'lantern' : 'chair'} should go.</span></p>
+      <p><ItemIcon item={m.kind} size={26} /><span>Walk to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : m.kind} should go.</span></p>
       <div>
         <button className="btn primary" onClick={placeMove}>Put it here{!touch && <kbd>E</kbd>}</button>
         <button className="btn" onClick={turnMove}>Turn{!touch && <kbd>R</kbd>}</button>

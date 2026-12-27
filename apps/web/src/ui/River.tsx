@@ -1,9 +1,10 @@
-import { type Caught, FISH, FISHING, type FishId, RARITY, bucketRoom, kgText } from '@winter-fest/shared'
+import { type Caught, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, kgText } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
-import { craftOff, joinBoatLine, letFree, myCraft, reelIn, setOff } from '../lib/river.ts'
+import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, myBuckets, openBucket, reelIn, setOff } from '../lib/river.ts'
+import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { serverNow } from '../lib/runtime.ts'
-import { useStore } from '../lib/store.ts'
+import { set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
 
 /** Seconds as on a clock. */
@@ -15,6 +16,8 @@ export function RiverPill() {
   const place = useStore((s) => s.boatLine.indexOf(s.myId))
   const mine = useStore((s) => s.crafts.find((c) => c.held?.id === s.myId))
   const myId = useStore((s) => s.myId)
+  const room = useStore(bucketSpace)
+  const fish = useStore((s) => s.bucket.length)
   const [, tick] = useState(0)
   const clock = !!craft?.until || !!craft?.startBy || !!mine
   useEffect(() => {
@@ -38,6 +41,7 @@ export function RiverPill() {
     <div className="ride-seat in-tent river-bar" role="group" aria-label="Fishing">
       <span>{line.bite ? 'Something bites!' : 'Waiting for a bite'}</span>
       <button className={line.bite ? 'btn primary bite' : 'btn'} onClick={reelIn}>Reel in</button>
+      {room > 0 && <button className="btn" onClick={() => openBucket()}>Bucket {fish}/{room}</button>}
     </div>
   )
   if (mine) return <div className="ride-seat in-tent river-bar" role="status"><span>Your turn: get in the boat within <b>{left(mine.held!.until - now)}</b></span></div>
@@ -74,19 +78,40 @@ export function FishPic({ id }: { id: FishId }) {
   )
 }
 const RARE = ['#9fb4c0', '#5fc58f', '#7fa8ff', '#ffc94a']
-/** What swims in your buckets. */
-export function Bucket() {
+const Fish = ({ f }: { f: Pick<Caught, 'fish' | 'kg'> }) => (
+  <><FishPic id={f.fish} /><div><b>{FISH[f.fish].name}</b><small><i style={{ color: RARE[FISH[f.fish].rare] }}>{RARITY[FISH[f.fish].rare]}</i> · {kgText(f.kg)}</small></div></>
+)
+/** What swims in your buckets, or in one of somebody else that stands there. */
+export function Bucket({ id }: { id?: number }) {
+  const stands = useStore((s) => s.gear.find((g) => g.id === id))
+  if (id !== undefined && !stands) return <p>This bucket was picked up.</p>
+  return stands && !isMine(stands) ? <Theirs g={stands} /> : <Mine g={stands} />
+}
+function Theirs({ g }: { g: Gear }) {
+  const fish = g.fish ?? []
+  return (
+    <>
+      <p className="hint">{fish.length ? `${g.name} caught ${fish.length === 1 ? 'this one' : `these ${fish.length}`}.` : `${g.name}'s bucket is still empty.`}</p>
+      <ul className="guns fish-list">{fish.map((f) => <li key={f.id}><Fish f={f} /></li>)}</ul>
+    </>
+  )
+}
+function Mine({ g }: { g?: Gear }) {
   const fish = useStore((s) => s.bucket)
-  const buckets = useStore((s) => s.stock.bucket)
+  const buckets = useStore(myBuckets)
+  const carried = useStore((s) => s.stock.bucket)
+  const camping = useStore((s) => s.zone === 'river')
   const room = bucketRoom(buckets)
   const best = fish.reduce<Caught | null>((a, f) => (!a || f.kg > a.kg ? f : a), null)
   if (!room && !fish.length) return <><p>You have no bucket yet. With one you keep the fish you catch at the Riverside.</p><button className="btn primary" onClick={() => orderIn('river', ['bucket'])}><Icon n="bag" size={18} />Order a bucket</button></>
   return (
     <>
       <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside and see what bites.' : fish.length >= room ? (buckets < FISHING.buckets ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
+      {g ? <button className="btn" onClick={() => startMove('bucket', g.id)}>Move or pick up the bucket</button>
+        : carried > 0 && camping && <button className="btn" onClick={() => { set({ modal: null }); setDown('bucket') }}>Set it down for all to see</button>}
       <ul className="guns fish-list">
         {fish.map((f) => (
-          <li key={f.id}><FishPic id={f.fish} /><div><b>{FISH[f.fish].name}</b><small><i style={{ color: RARE[FISH[f.fish].rare] }}>{RARITY[FISH[f.fish].rare]}</i> · {kgText(f.kg)}</small></div>
+          <li key={f.id}><Fish f={f} />
             <button className="btn" aria-label={`Let the ${FISH[f.fish].name} go`} onClick={() => letFree(f)}>Let go</button></li>
         ))}
       </ul>

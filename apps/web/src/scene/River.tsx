@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  ABOVE, BOULDERS, BRIDGE, CRAFTS, type Craft, type CraftKind, FALLS, FISH, FISH_IDS, type FishId, JETTY, JETTY_SIGN, RIVER, RIVER_PATH, RIVER_SIGN, RIVER_TREES, STREAM, TENTS, WATER,
+  ABOVE, Anim, BOULDERS, BRIDGE, CRAFTS, type Craft, type CraftKind, FALLS, FISH, FISH_IDS, type FishId, JETTY, JETTY_SIGN, RIVER, RIVER_PATH, RIVER_SIGN, RIVER_TREES, STREAM, TENTS, WATER,
   deckAt, dice, fireOf, hill, inValley, tallOf, toArm, toRiverPath, toShore, toStream, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { playAt } from '../lib/audio.ts'
 import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
-import { ents, me, serverNow } from '../lib/runtime.ts'
+import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
@@ -391,7 +391,7 @@ function built(): THREE.BufferGeometry {
 
 const fishShapes = new Map<string, THREE.BufferGeometry>()
 /** A fish one metre long that looks along +z, in these colors. */
-function fishShape(id: FishId | 'plain'): THREE.BufferGeometry {
+export function fishShape(id: FishId | 'plain'): THREE.BufferGeometry {
   let g = fishShapes.get(id)
   if (g) return g
   const f = id === 'plain' ? { c: '#ffffff', b: '#ffffff', f: '#d8d8d8', long: 1 } : FISH[id]
@@ -409,7 +409,7 @@ function fishShape(id: FishId | 'plain'): THREE.BufferGeometry {
   fishShapes.set(id, g)
   return g
 }
-const fishMat = inClearAir(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+export const fishMat = inClearAir(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))
 const SCHOOL = 30
 const o = new THREE.Object3D()
 /** Fish under the surface, small ones together and a few big ones alone. Now and then one jumps. */
@@ -465,13 +465,16 @@ function School() {
 const MOST = 40
 const PIECES = 7
 /** The tip of the rod of somebody who fishes, from their feet: to the side, up and forward, as Avatar.tsx holds it. */
-const TIP = { side: -0.2, up: 2.45, out: 2.35 }
+const TIP = { side: 0.22, up: 2.29, out: 1.95 }
+/** The same from a chair, with the hips straight. */
+const TIP_SAT = { side: 0, up: 1.66, out: 1.94 }
 const tip = new THREE.Vector3()
-function tipOf(e: { id: string; pos: THREE.Vector3; ry: number }) {
+function tipOf(e: Ent) {
+  const at = e.anim === Anim.sit ? TIP_SAT : TIP
   const look = get().players[e.id]?.look
   const k = look ? sizeOf(tallOf(look)) : 1
   const [s, c] = [Math.sin(e.ry), Math.cos(e.ry)]
-  return tip.set(e.pos.x + (s * TIP.out + c * TIP.side) * k, e.pos.y + TIP.up * k, e.pos.z + (c * TIP.out - s * TIP.side) * k)
+  return tip.set(e.pos.x + (s * at.out + c * at.side) * k, e.pos.y + at.up * k, e.pos.z + (c * at.out - s * at.side) * k)
 }
 /** Everybody's lines and floats, and the fish on their way to whoever caught them. */
 function Tackle() {

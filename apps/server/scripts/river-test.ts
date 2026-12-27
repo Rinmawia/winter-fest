@@ -1,6 +1,6 @@
 /** Fishing, kayaks and the two boats at the riverside, from the server's side. Needs `npm run dev` running with ADMIN_TOKEN=dev. It takes a boat for its whole minute, so about 2 minutes. */
 import assert from 'node:assert/strict'
-import { Anim, BOATS, DOCKS, FISH, JETTY, type Craft, type Pos, STOCK, type StockItem, STREAM, castSpot, craftSeat, groundAt, launchSpot, toStream, zoneAt } from '@winter-fest/shared'
+import { Anim, BOATS, DOCKS, FISH, JETTY, type Craft, type Pos, STOCK, type StockItem, STREAM, castSpot, craftSeat, gearFits, groundAt, launchSpot, toStream, zoneAt } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -54,6 +54,13 @@ await cast()
 me.send({ t: 'reel' })
 assert.equal((await me.wait('lost')).why, 'early')
 ok('no line without a rod in the hand, and whoever reels in too early has nothing')
+// The bucket stands on the bank, where everybody sees what is in it, and whoever fishes sits (Rin, 2026-12-27)
+const stand = Array.from({ length: 400 }, (_, i) => ({ x: bank.x + Math.cos(i) * i * 0.009, z: bank.z + Math.sin(i) * i * 0.009 })).find((p) => gearFits('bucket', p.x, p.z, [], []))!
+me.send({ t: 'gear', kind: 'bucket', ...stand, ry: 0 })
+const bucket = (await pal.wait('gear', (m) => m.gear.kind === 'bucket')).gear
+assert.deepEqual([bucket.by, bucket.fish], [me.tag, []])
+assert.equal((await me.wait('stock', (m) => m.item === 'bucket' && m.n === 0)).n, 0)
+me.move(at(bank.x, bank.z, bank.ry, Anim.sit))
 let caught = 0
 let slipped = 0
 const until = Date.now() + 75_000
@@ -69,11 +76,21 @@ while (!caught && Date.now() < until) {
   const { fish } = await me.wait('bucket')
   assert.equal(fish.length, 1)
   assert.equal(fish[0].fish, got.fish)
+  assert.deepEqual((await pal.wait('gear', (m) => m.gear.id === bucket.id && m.gear.fish!.length > 0)).gear.fish, [{ id: fish[0].id, fish: got.fish, kg: got.kg }])
+  const late = new TestPlayer('Late', jetty(0))
+  await late.ready
+  assert.equal(late.welcome.gear?.find((g) => g.id === bucket.id)?.fish?.length, 1)
+  late.close()
   me.send({ t: 'fishFree', id: fish[0].id })
   assert.equal((await me.wait('bucket')).fish.length, 0)
 }
 assert.ok(caught, `nothing in ${slipped} bites`)
-ok(`a fish after ${slipped} that got away, kept in the bucket and let go again`)
+await pal.wait('gear', (m) => m.gear.id === bucket.id && !m.gear.fish!.length)
+ok(`a fish after ${slipped} that got away, caught sitting, seen by all in the bucket on the bank, and let go again`)
+me.send({ t: 'gearUp', id: bucket.id })
+await pal.wait('gearGone', (m) => m.ids.includes(bucket.id))
+assert.equal((await me.wait('stock', (m) => m.item === 'bucket' && m.n === 1)).n, 1)
+ok('the bucket goes back into the bag')
 
 // ---- Boats ----
 me.send({ t: 'hold', item: null, phone: 0 })

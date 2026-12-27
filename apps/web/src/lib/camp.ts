@@ -31,8 +31,10 @@ export function campGone(id: number) {
   set({ camps: camps.filter((c) => c.id !== id), ...((modal?.k === 'tent' || modal?.k === 'bonfire') && modal.id === id && { modal: null }) })
 }
 export const gotGear = (gear: Gear) => {
+  const was = get().gear.find((g) => g.id === gear.id)
   set({ gear: [...get().gear.filter((g) => g.id !== gear.id), gear] })
-  if (isMine(gear)) blip('tap')
+  // Not for a fish that went into your bucket
+  if (isMine(gear) && (!was || was.x !== gear.x || was.z !== gear.z || was.ry !== gear.ry)) blip('tap')
 }
 export const gearGone = (ids: number[]) => set({ gear: get().gear.filter((g) => !ids.includes(g.id)) })
 export const gotTwig = (i: number, up: boolean) => set({ bare: up ? get().bare.filter((k) => k !== i) : [...get().bare, i] })
@@ -106,7 +108,7 @@ export function pour(c: Camp, into?: 'mug' | 'paperCup') {
   blip('pop')
 }
 
-// ---- Putting your tent, a chair or a lantern somewhere else ----
+// ---- Putting your tent, a chair, a lantern or a bucket somewhere else ----
 
 export const movingIt = () => {
   const { moving, camps, gear } = get()
@@ -144,8 +146,8 @@ export function placeMove() {
   set({ moving: null })
   blip('good')
 }
-/** Puts a chair or a lantern on the ground before you, a chair facing the way you look. */
-function setDown(kind: GearKind) {
+/** Puts a chair, a lantern or a bucket on the ground before you, a chair facing the way you look. */
+export function setDown(kind: GearKind) {
   const { camps, gear } = get()
   for (const far of [1, 1.4, 0.7, 1.9])
     for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7]) {
