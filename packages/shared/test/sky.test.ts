@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PEAK_PLANE, airplane, flock, hillStar, istHour, moonPhase, morningMist, peakPlane, shootingStar, sunAt, sunTimes, starAt } from '../src/index.ts'
+import { PEAK_PLANE, airplane, flock, hillStar, istHour, moonPhase, morningMist, peakPlane, pickOn, shootingStar, sunAt, sunTimes, starAt } from '../src/index.ts'
 
 const at = (s: string) => Date.parse(`${s}+05:30`)
 const near = (ms: number, s: string, minutes = 2) => assert.ok(Math.abs(ms - at(s)) < minutes * 60_000, `${new Date(ms + 19_800_000).toISOString()} is not ${s}`)
@@ -59,4 +59,10 @@ test('an airplane comes over the peak at every quarter of an hour, day and night
     assert.equal(peakPlane(from)?.age, 0)
     assert.equal(peakPlane(from + PEAK_PLANE.takes)?.seed, peakPlane(from)?.seed)
   }
+})
+test('picked weather lasts until its time, or until it is changed', () => {
+  assert.equal(pickOn(null, 5), null)
+  assert.equal(pickOn({ kind: 'rain', until: null }, 1e15)?.kind, 'rain')
+  assert.equal(pickOn({ kind: 'rain', until: 10 }, 9)?.kind, 'rain')
+  assert.equal(pickOn({ kind: 'rain', until: 10 }, 10), null)
 })

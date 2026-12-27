@@ -1,4 +1,4 @@
-import { type InSky, type Weather, type WeatherKind, HOUR, IST, dice, istDay, moonAt, moonPhase, morningMist, sunAt } from '@winter-fest/shared'
+import { type InSky, type Weather, type WeatherKind, HOUR, IST, dice, istDay, moonAt, moonPhase, morningMist, pickOn, sunAt } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { filming } from './filming.ts'
 import { serverNow } from './runtime.ts'
@@ -80,15 +80,16 @@ export const toward = (out: THREE.Vector3, { alt, az }: InSky) =>
 const KINDS: Record<WeatherKind, [cloud: number, rain: number, fog: number]> = {
   clear: [0.05, 0, 0], fair: [0.25, 0, 0], partly: [0.5, 0, 0], cloudy: [0.9, 0, 0], fog: [0.5, 0, 0.9], drizzle: [0.85, 0.25, 0], rain: [0.95, 0.6, 0], heavy: [1, 1, 0], thunder: [1, 0.9, 0],
 }
-/** The weather for the sky: the real one, or a quiet winter day while it is not known. Old news counts for three hours. */
+/** The weather for the sky: what an admin picked, else the real one, or a quiet winter day while it is not known. Old news counts for three hours. */
 function weather(now: number) {
   const w = get().weather
   const real = w && Math.abs(serverNow() - w.made) < 3 * HOUR ? w.now : null
-  const kind = asked && asked in KINDS ? asked : real?.kind
-  if (!kind) return { cloud: 0.15 + 0.3 * dice(Math.floor((now + IST) / HOUR / 24), 9), rain: 0, fog: 0, thunder: 0, wind: 5 }
+  const pick = asked && asked in KINDS ? null : pickOn(get().skyPick, serverNow())
+  const kind = asked && asked in KINDS ? asked : (pick?.kind ?? real?.kind)
+  if (!kind) return { cloud: 0.15 + 0.3 * dice(Math.floor((now + IST) / HOUR / 24), 9), rain: 0, fog: 0, thunder: 0, wind: 5, picked: false }
   const [cloud, rain, fog] = KINDS[kind]
-  const own = !asked && real
-  return { cloud: own ? own.cloud / 100 : cloud, rain, fog: Math.max(fog, own ? own.fog / 100 : 0), thunder: kind === 'thunder' ? 1 : 0, wind: own ? own.wind : 8 }
+  const own = !asked && !pick && real
+  return { cloud: own ? own.cloud / 100 : cloud, rain, fog: Math.max(fog, own ? own.fog / 100 : 0), thunder: kind === 'thunder' ? 1 : 0, wind: own ? own.wind : 8, picked: pick !== null }
 }
 
 const EVERY_MS = 200
@@ -116,12 +117,14 @@ export function stepSky() {
 
   const w = weather(now)
   const calm = lerp(1, 0.5, smooth(w.wind, 8, 25)) * (1 - 0.5 * w.rain)
-  const morning = morningMist(now)
+  // Picked weather is just that: morning mist only comes with the real one
+  const mist = (at: number) => (w.picked ? 0 : morningMist(at))
+  const morning = mist(now)
   sky.cloud += (w.cloud - sky.cloud) * k
   sky.rain += (w.rain - sky.rain) * k
   sky.wind += (w.wind - sky.wind) * k
   sky.mist += (Math.max(morning * calm, w.fog * 0.9) - sky.mist) * k
-  sky.valley += (Math.max(Math.min(1, morning * 1.5), morningMist(now - 0.75 * HOUR), w.fog, w.rain * 0.5) - sky.valley) * k
+  sky.valley += (Math.max(Math.min(1, morning * 1.5), mist(now - 0.75 * HOUR), w.fog, w.rain * 0.5) - sky.valley) * k
   sky.thunder = w.thunder
 
   sky.day = smooth(alt, -8, 10)

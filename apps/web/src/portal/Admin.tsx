@@ -1,5 +1,6 @@
-import { type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, showNow, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
+import { type SkyPick, type WeatherKind, type ApiSales, donationCoins, paiseFor, type MusicState, type Sponsor, type Show, showNow, AD_TIERS, BOT_MODES, type BotMode, type Donation, type FestStats, MAX_BOTS, PARTY, ROOM, PLOTS, plotFull, plotName, isStore, slotText, rupees } from '@winter-fest/shared'
 import { MainSponsor } from './MainSponsor.tsx'
+import { SkyWeather } from './SkyWeather.tsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { signOut } from '../lib/account.ts'
 import { saveLocal } from '../lib/cookies.ts'
@@ -12,7 +13,7 @@ import { type Business, type ProductRow, imageUrl, shop, useSession } from './sh
 
 interface Row { id: number; name: string; text: string; ts: number }
 interface Overview {
-  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; noVehicles: boolean; bots: number; botMode: BotMode; testStalls: number[]
+  online: number; found: number; places: number; limit: number; limitOn: boolean; telegram: boolean; telegramApprovals: boolean; shards: number; shop: string; stream: string | null; music?: MusicState; /** Missing from a server older than it. */ shows?: Show[]; live: boolean; chatOff: boolean; pin?: { text: string; name: string; ts: number } | null; otbPaused: boolean; noVehicles: boolean; /** Missing from a server older than it. */ skyPick?: SkyPick | null; /** The real one, or null while it is not known. */ weather?: WeatherKind | null; bots: number; botMode: BotMode; testStalls: number[]
   stalls: { n: number; name: string; test: boolean; products: number }[]
   /** The first hundred that match the search. */
   players: { id: string; name: string; muted: boolean; wallet: string; coins: number }[]
@@ -81,7 +82,7 @@ const TABS = {
   Posts: ['Snaps', 'Photo wall', 'Super chats', 'Wishes'],
   Shops: ['Businesses', 'Stall fees', 'Ads', 'Test stalls'],
   Stage: ['On the screen', 'Schedule'],
-  Fest: ['Messages', 'Discord', 'Sponsor', 'Support booth', 'Ramhlun North', 'Drone', 'Moments', 'Server'],
+  Fest: ['Messages', 'Weather', 'Discord', 'Sponsor', 'Support booth', 'Ramhlun North', 'Drone', 'Moments', 'Server'],
 } as const
 type Tab = keyof typeof TABS
 type Sub<T extends Tab> = (typeof TABS)[T][number]
@@ -491,6 +492,7 @@ function Shops({ sub, o, act, action, reviews }: { sub: Sub<'Shops'>; o: Overvie
 function Fest({ sub, o, act, call }: { sub: Sub<'Fest'>; o: Overview; act: Act; call: (path: string) => Promise<Response> }) {
   const b = o.biz
   if (sub === 'Messages') return <Messages o={o} act={act} />
+  if (sub === 'Weather') return o.skyPick === undefined ? <Older /> : <SkyWeather o={o} act={act} />
   if (sub === 'Ramhlun North') return <Kawnchei o={o} act={act} />
   if (sub === 'Drone') return <DroneCamera />
   if (sub === 'Moments') return <Moments call={call} act={act} />

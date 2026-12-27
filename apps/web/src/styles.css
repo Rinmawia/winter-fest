@@ -1787,6 +1787,9 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .weather small { color: #fffc; font-size: 13px; }
 .weather section, .wx-hours { border-radius: 18px; background: #0003; padding: 12px; }
 .weather h4 { font-size: 13px; font-weight: 600; color: #fffc; margin-bottom: 4px; }
+.wx-fest { display: flex; align-items: center; gap: 10px; }
+.wx-fest p { display: grid; }
+.wx-fest b { font-size: 17px; font-weight: 600; }
 .wx-hours { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; }
 .wx-hours li { flex: none; min-width: 40px; display: grid; justify-items: center; align-content: start; gap: 5px; white-space: nowrap; }
 .wx-hours em { font: 600 11px/1 'Inter Variable', sans-serif; color: #bfe2ff; }

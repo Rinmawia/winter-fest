@@ -110,6 +110,12 @@ export type WeatherKind = 'clear' | 'fair' | 'partly' | 'cloudy' | 'fog' | 'driz
 export const WEATHER_NAMES: Record<WeatherKind, string> = {
   clear: 'Clear', fair: 'Mostly clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', drizzle: 'Light rain', rain: 'Rain', heavy: 'Heavy rain', thunder: 'Thunderstorm',
 }
+export const isWeather = (k: unknown): k is WeatherKind => typeof k === 'string' && Object.hasOwn(WEATHER_NAMES, k)
+/** Weather an admin put over the fest instead of the real one. The time of day stays the real one. */
+export interface SkyPick { kind: WeatherKind; /** When the real weather comes back, or null for not by itself. */ until: number | null }
+export const pickOn = (p: SkyPick | null | undefined, now: number): SkyPick | null => (p && (p.until === null || now < p.until) ? p : null)
+/** The longest an admin can set it for, other than until it is changed. */
+export const PICK_MAX_MIN = 24 * 60
 export interface WeatherNow {
   kind: WeatherKind
   /** °C, percent, percent, km/h, degrees the wind comes from, percent, and mm in the hour. */

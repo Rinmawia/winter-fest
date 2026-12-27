@@ -32,7 +32,7 @@ function restore(m: MomentFilm) {
   const { thleng, ruai, weather, ...world } = m.world
   useBiz.setState(m.fest.biz)
   set({
-    ...world, weather: weather ? { made: m.info.ts, now: weather, hours: [], days: [], towns: [] } : null, music: world.music ?? { now: null, queue: [] }, shows: world.shows ?? [], stream: world.stream ?? null, otbPaused: world.otbPaused ?? false, noVehicles: world.noVehicles ?? false,
+    ...world, weather: weather ? { made: m.info.ts, now: weather, hours: [], days: [], towns: [] } : null, music: world.music ?? { now: null, queue: [] }, shows: world.shows ?? [], stream: world.stream ?? null, otbPaused: world.otbPaused ?? false, noVehicles: world.noVehicles ?? false, skyPick: world.skyPick ?? null,
     players, online: m.players.length, links: m.links, near: [], stalls: m.fest.stalls, stallOwners: m.fest.stallOwners,
     bubbles: {}, typers: {}, drunk: {}, passedOut: {}, spelled: {}, toasts: [], announce: null, lines: [], splats: [], modal: null, phone: null, conn: 'online', loading: false, phase: 'play',
   })

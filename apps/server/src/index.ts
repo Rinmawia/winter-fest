@@ -10,6 +10,7 @@ import {
   PROJECTOR, SPEAKER, MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
+  PICK_MAX_MIN, type SkyPick, isWeather, pickOn,
   storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
@@ -337,6 +338,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   private desk = new WeatherDesk(this.env)
   /** Called by the worker for /api/weather. */
   async weather(): Promise<string | null> { const w = await this.desk.get(); return w && JSON.stringify(w) }
+  /** The weather an admin put over the fest, while it lasts. */
+  skyPick(): SkyPick | null { return pickOn(JSON.parse(this.kv('skyPick') ?? 'null') as SkyPick | null, Date.now()) }
 
   get shardCount() {
     return Math.max(1, Math.floor(Number(this.env.SHARD_COUNT)) || 10)
@@ -1786,7 +1789,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         .reverse().map((s): SnapMeta => ({ id: s.id, from: s.name, caption: s.caption, everyone: s.aud === 'all', ts: s.ts, likes: s.likes, liked: s.liked > 0, ...(s.aud !== 'all' && s.opened > 0 && { opened: true }), ...(s.uid === uid && { mine: { views: s.views, to: s.names ?? '', replies: this.replies(s.id) } }) })),
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number; img: string | null }>`SELECT id, name, text, tier, start_at, img FROM supers WHERE status = 'approved' ORDER BY start_at DESC LIMIT 12`
         .reverse().map(toSuper),
-      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(), nap: this.camps.napOf(uid), camps: this.camps.list(), bare: this.camps.bare(), gear: this.camps.gear(),
+      stalls: this.stalls(), stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, skyPick: this.skyPick(), floor: this.floor.list(), nap: this.camps.napOf(uid), camps: this.camps.list(), bare: this.camps.bare(), gear: this.camps.gear(),
       coins: this.coins(uid), wallet: walletId(uid), shop: this.shop,
       account: who && { id: who.id, email: who.email }, claim: uid, items, owned, daily: this.dailyDue(me), festive: this.festiveFor(uid), thleng: this.thleng, myThleng: this.myThleng(uid), ruai: this.ruai, topups: this.topups(uid), payTo: this.payTo, war: this.war,
       contacts: this.contacts(uid), outfits: who ? this.outfits(uid) : [], pets, spinAt: this.spinAt(uid), wall: this.wall(), pod: this.pod,
@@ -1812,7 +1815,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const now = Date.now()
     return {
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' AND uid NOT IN (SELECT uid FROM no_moments) ORDER BY start_at DESC LIMIT 5`.map(toSuper).filter((x) => now < x.startAt + x.seconds * 1000),
-      stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, floor: this.floor.list(), camps: this.camps.list(), bare: this.camps.bare(), gear: this.camps.gear(),
+      stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, skyPick: this.skyPick(), floor: this.floor.list(), camps: this.camps.list(), bare: this.camps.bare(), gear: this.camps.gear(),
       thleng: this.thleng, ruai: this.ruai, war: this.war, music: this.musicState(), shows: this.shows, weather: this.desk.now(),
     }
   }
@@ -2775,7 +2778,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const people = [...this.players.values()].filter((p) => !p.bot)
     const found = people.filter((p) => p.name.toLowerCase().includes(want))
     return {
-      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone,
+      found: found.length, places: this.shardCount * this.shardSize, limit: this.limit(), limitOn: Boolean((JSON.parse(this.kv('limit') ?? 'null') as { on?: boolean } | null)?.on), telegram: telegramOn(this.env), telegramApprovals: telegramApprovalsOn(this.env), otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, skyPick: this.skyPick(), weather: this.desk.now()?.kind ?? null,
       shards: new Set(people.map((p) => p.at)).size,
       online: this.humans, shop: this.shop, stream: this.kv('stream') || null, music: this.musicState(), shows: this.shows, live: this.stage?.live != null, chatOff: this.kv('chatOff') !== null, pin: this.pinned(),
       bots: this.players.size - this.humans, botMode: this.botMode, testStalls: this.testStalls(), stalls: this.stalls().map(({ n, name, test, products }) => ({ n, name, test: test === true, products: products.length })),
@@ -2925,6 +2928,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         this.all({ t: 'noVehicles', on })
         this.jobs.setZone(on)
         if (!on) this.floor.close()
+        return done
+      }
+      case 'weather': {
+        // id is the kind of weather, or empty for the real one; mins how long, or 0 for until it is changed
+        if (body.id && !isWeather(body.id)) return no('unknown weather')
+        const mins = Number(body.mins) || 0
+        if (mins < 0 || mins > PICK_MAX_MIN) return no('use up to 24 hours')
+        const pick: SkyPick | null = isWeather(body.id) ? { kind: body.id, until: mins ? Date.now() + mins * 60_000 : null } : null
+        this.put('skyPick', pick && JSON.stringify(pick))
+        this.all({ t: 'skyPick', pick })
         return done
       }
       case 'showAdd': {

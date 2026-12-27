@@ -1,12 +1,12 @@
 /**
  * Checks the weather: what is asked of MET Norway, how often, and what players get. It serves a made-up forecast on
- * :9997, so run the server with `npx wrangler dev --port 8790 --var WEATHER_API:http://127.0.0.1:9997`.
+ * :9997, so run the server with `npm run dev -w @winter-fest/server -- --var WEATHER_API:http://127.0.0.1:9997`.
  */
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { HOUR, TOWNS, type Weather, istDay } from '@winter-fest/shared'
 import { type Forecast, kindOf, read } from '../src/weather.ts'
-import { HOST } from './client.ts'
+import { HOST, TestPlayer } from './client.ts'
 
 let n = 0
 const ok = (s: string) => console.log(`ok ${++n} ${s}`)
@@ -51,4 +51,36 @@ await get()
 assert.equal(asked.length, TOWNS.length)
 assert.ok(asked.every((q) => q.who === 'tlangmi.co/1.0 https://tlangmi.co' && /lat=\d+\.\d{1,4}&lon=\d+\.\d{1,4}$/.test(q.url)))
 ok('each town is asked for once however many look, signed with our name')
+
+const url = `http://${HOST}/parties/festival/main`
+const headers = { authorization: 'Bearer dev' }
+const admin = async (body: object) => (await (await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })).json()) as { ok: boolean }
+const overview = async () => (await (await fetch(url, { headers })).json()) as { skyPick: unknown; weather: string }
+await admin({ action: 'weather' })
+const a1 = new TestPlayer('Early', [0, 0, 20, 0, 0])
+await a1.ready
+assert.equal(a1.welcome.skyPick, null)
+assert.ok((await admin({ action: 'weather', id: 'heavy' })).ok)
+assert.deepEqual((await a1.wait('skyPick')).pick, { kind: 'heavy', until: null })
+const late = new TestPlayer('Late', [0, 0, 20, 0, 0])
+await late.ready
+assert.deepEqual(late.welcome.skyPick, { kind: 'heavy', until: null })
+const o = await overview()
+assert.deepEqual([o.skyPick, o.weather], [{ kind: 'heavy', until: null }, a.now.kind])
+assert.equal((await get()).now.kind, a.now.kind)
+ok('an admin picks the weather for everybody, also who comes later, and the forecast stays the real one')
+assert.ok((await admin({ action: 'weather', id: 'fog', mins: 0.02 })).ok)
+assert.ok(Math.abs((await a1.wait('skyPick', (m) => m.pick?.kind === 'fog')).pick!.until! - Date.now() - 1200) < 1000)
+await new Promise((r) => setTimeout(r, 1500))
+assert.equal((await overview()).skyPick, null)
+ok('it ends by itself when its time is over')
+assert.equal((await admin({ action: 'weather', id: 'toString' })).ok, false)
+assert.equal((await admin({ action: 'weather', id: 'rain', mins: 99999 })).ok, false)
+assert.equal((await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'weather', id: 'rain' }) })).status, 401)
+await admin({ action: 'weather', id: 'rain' })
+await admin({ action: 'weather' })
+await a1.wait('skyPick', (m) => m.pick === null)
+ok('nonsense and strangers are refused, and the real weather can be brought back')
+a1.close()
+late.close()
 theirs.close()

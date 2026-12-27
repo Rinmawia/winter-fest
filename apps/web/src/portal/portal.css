@@ -109,3 +109,4 @@
 /* The film page is always 360 by 640 inside; here it is shown at half that */
 .work .mo-frame { width: 180px; height: 320px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #000; } .work .mo-frame iframe { width: 360px; height: 640px; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; }
 @media (min-width: 900px) { .sheet.huge .work .mo-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+.work .skies { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .work .skies button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 76px; padding: 8px 4px; font-size: 14px; line-height: 1.2; } .work .skies [aria-pressed='true'] svg { background: #33506b; border-radius: 9px; box-shadow: 0 0 0 4px #33506b; }
