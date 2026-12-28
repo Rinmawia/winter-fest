@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { hill } from '@winter-fest/shared'
 import { farSight } from '../lib/farSight.ts'
+import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sky } from '../lib/sky.ts'
 import { get } from '../lib/store.ts'
@@ -163,11 +164,11 @@ function build() {
     void main() {
       vec4 s = texture2D(tWorld, at);
       vec3 c = linear(s.rgb);
-      // The half size pictures are grainy: averaged here, over what lies at the same distance
+      // The half size pictures are grainy (films, made without a graphics card, look at them less closely): averaged here, over what lies at the same distance
       float d = away(texture2D(tDepth, at).r), sum = 0., l = 0.;
       vec3 rays = vec3(0.);
-      for (int i = 0; i < 16; i++) {
-        vec2 uv = at + (vec2(float(i % 4), float(i / 4)) - 1.5) * px;
+      for (int i = 0; i < ${filming.on ? 4 : 16}; i++) {
+        vec2 uv = at + ${filming.on ? '(vec2(float(i % 2), float(i / 2)) * 2. - 1.)' : '(vec2(float(i % 4), float(i / 4)) - 1.5)'} * px;
         float k = 1e-3 + max(0., 1. - abs(away(texture2D(tDepth, uv).r) - d) / (.03 * d + .05));
         l += texture2D(tLight, uv).r * k; rays += texture2D(tRays, uv).rgb * k; sum += k;
       }
@@ -236,6 +237,7 @@ function lightAir(k: NonNullable<typeof kit>, c: THREE.PerspectiveCamera) {
 const LAMP_AIR = 1
 const MOON_AIR = 0.0018
 
+let odd = false
 /** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo. */
 export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false) {
   const soft = portraitOn()
@@ -255,7 +257,8 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
     gl.setRenderTarget(to)
     k.quad.render(gl)
   }
-  gl.shadowMap.needsUpdate = true
+  // In a film, where each takes long, one lasts for two pictures
+  gl.shadowMap.needsUpdate = !filming.on || (odd = !odd)
   gl.setRenderTarget(k.world)
   // The painted cones stay out of this picture only
   const cones = [...shafts].filter((s) => s.cone.visible)
@@ -341,7 +344,7 @@ const AROUND = 36
 /** The drone sees more of it from high up, so there it grows with the height, a step at a time, and gets coarser. */
 const widths = [1, 1.7, 2.8]
 let wide = 1
-const MAP = 4096
+const MAP = filming.on ? 2048 : 4096
 const spot = new THREE.Vector3()
 const ahead = new THREE.Vector3()
 const side = new THREE.Vector3()

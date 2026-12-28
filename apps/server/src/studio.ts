@@ -19,7 +19,7 @@ const TRIES = 3
 const FRESH_MS = 130 * MIN
 /** Browser time costs money past what the plan has, so no job goes on longer than this, or than so much for each clip when there are many. */
 const LONGEST_MS = 75 * MIN
-const CLIP_MS = 5 * MIN
+const CLIP_MS = 12 * MIN
 const FILE = /^[0-9a-f-]{36}$/
 const TYPES = { mp4: 'video/mp4', jpg: 'image/jpeg' } as const
 
@@ -308,7 +308,7 @@ export class Studio extends DurableObject<Env> {
       const page = await browser.newPage()
       await page.setViewport({ width: 720, height: 720 })
       // After the #, so that the key is in no log
-      const spec = new URLSearchParams({ k: job.key, ids: job.ids.join(), level: 'high', dpr: '2', ...(job.reel && { reel: '1' }) })
+      const spec = new URLSearchParams({ k: job.key, ids: job.ids.join(), level: 'ultra', dpr: '3', ...(job.reel && { reel: '1' }) })
       await page.goto(`${this.env.SITE ?? 'https://tlangmi.co'}/?film#${spec}`, { waitUntil: 'domcontentloaded', timeout: MIN })
       await browser.disconnect()
     } catch (e) {

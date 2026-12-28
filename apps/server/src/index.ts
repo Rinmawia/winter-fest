@@ -1966,7 +1966,16 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     return {
       supers: this.sql<{ id: number; name: string; text: string; tier: string; start_at: number }>`SELECT id, name, text, tier, start_at FROM supers WHERE status = 'approved' AND uid NOT IN (SELECT uid FROM no_moments) ORDER BY start_at DESC LIMIT 5`.map(toSuper).filter((x) => now < x.startAt + x.seconds * 1000),
       stream: this.kv('stream') || null, stage: this.stage, otbPaused: this.kv('otbPaused') === 'true', noVehicles: this.jobs.zone, skyPick: this.skyPick(), floor: this.floor.list(), camps: this.camps.list(), bare: this.camps.bare(), cut: this.camps.cuts(), gear: this.camps.gear(),
-      thleng: this.thleng, ruai: this.ruai, war: this.war, music: this.musicState(), shows: this.shows, weather: this.desk.now(),
+      thleng: this.thleng, ruai: this.ruai, war: this.war, music: this.musicState(), shows: this.shows, weather: this.desk.now(), ...this.river.look(),
+    }
+  }
+  momentDoing(p: { id: string; uid: string; p: Pos }) {
+    const [x, , z] = p.p
+    const trip = this.jobs.of(p.uid)
+    return {
+      under: this.river.under(p.id), line: this.river.casts(p.id), aboard: this.river.list().some((c) => c.crew.includes(p.id)),
+      trip: trip?.rider?.uid === p.uid || this.links.some((l) => l.kind === 'ride' && (l.leader === p.id || l.follower === p.id)),
+      camp: this.camps.list().some((c) => Math.hypot(c.x - x, c.z - z) < 6),
     }
   }
   /** For the studio, which asks for them itself. */

@@ -29,7 +29,7 @@ export const PIECE = 1_500_000
 /** Seconds that each of `n` clips gets. */
 export const reelSecs = (n: number) => Math.min(REEL.clip, Math.max(REEL.short, REEL.whole / Math.max(1, n)))
 
-const WORTH: Record<MomentKind, number> = { magic: 9, dance: 7, war: 7, pair: 6, group: 5, pose: 5, ride: 5, walk: 2, calm: 1 }
+const WORTH: Record<MomentKind, number> = { magic: 9, dance: 7, war: 7, pair: 6, group: 5, pose: 5, ride: 5, walk: 2, calm: 1, chat: 6, chill: 4, kite: 7, chase: 8, delivery: 6, dive: 8, camp: 6, river: 5, fish: 5, snow: 6 }
 
 /** The best `n`, with people, places and doings taking turns. The very best opens, the rest follow as the day went. */
 export function bestOf(all: readonly MomentInfo[], n: number = REEL.night): MomentInfo[] {

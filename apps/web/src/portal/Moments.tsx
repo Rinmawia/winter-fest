@@ -1,6 +1,7 @@
 import { AREAS, type Filmed, MOMENTS, MOMENT_NAMES, type MomentInfo, REEL, type StudioState, bestOf, dayOf, reelSecs } from '@winter-fest/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FilmNews } from '../film/FilmPage.tsx'
+import type { Style } from '../film/shots.ts'
 import { saveFile } from '../lib/save.ts'
 import { type Call, nameOf, studioState, tell, theKey } from '../lib/studio.ts'
 import { Sure, useTask } from './bits.tsx'
@@ -10,7 +11,8 @@ const SHOW = ['All', 'Reels', 'Videos', 'Photos'] as const
 const at = (ts: number) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(ts)
 const dayName = (day: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${day}T00:00Z`))
 const titleOf = (f: Filmed) => (f.kind === 'reel' ? `Reel${f.day ? ` of ${dayName(f.day)}` : ''}` : f.moment ? MOMENT_NAMES[f.moment.kind] : 'Clip')
-const underOf = (f: Filmed) => (f.kind === 'reel' ? `${f.secs} s, ${f.clips} clips` : f.moment ? `${AREAS[f.moment.area]}, ${at(f.ts)}` : at(f.ts))
+const SHOTS: Partial<Record<string, string>> = { portrait: 'Portrait', mid: 'Mid shot', wide: 'Wide shot', drone: 'Drone shot' } satisfies Partial<Record<Style, string>>
+const underOf = (f: Filmed) => (f.kind === 'reel' ? `${f.secs} s, ${f.clips} clips` : f.moment ? `${f.style && SHOTS[f.style] ? `${SHOTS[f.style]}, ` : ''}${AREAS[f.moment.area]}, ${at(f.ts)}` : at(f.ts))
 /** Whether this device could film if the server's browser fails. A phone gets hot, or runs out of memory. */
 const strong = () => matchMedia('(pointer: fine)').matches && innerWidth > 800
 /** How many tiles there are at first, and more with each press. */
