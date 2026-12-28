@@ -51,7 +51,7 @@ a { color: var(--lamp); }
 .css-layer { pointer-events: none; background: var(--night); }
 .gl-layer { touch-action: none; cursor: grab; }
 .gl-layer:active { cursor: grabbing; }
-/* Names over heads on Low, see crisp.ts */
+/* Names over heads, see crisp.ts */
 .crisp-names { position: absolute; inset: 0; overflow: hidden; isolation: isolate; pointer-events: none; }
 .crisp-names canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 

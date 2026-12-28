@@ -671,10 +671,13 @@ function hideLabels() {
   labelsHidden = hide
   labels.forEach((l) => { l.visible = labelShown(l) })
 }
+/** Metres to a pixel of a label, and of a person's name. */
+const LABEL_K = 0.0058
+const NAME_K = 0.0042
 /** The longest ordinary message takes about seven lines. */
 const BUBBLE_LINES = 8
-/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. `filmed` ones are also in the videos of the film page. `player` ones, a name or what someone says, stay with the buttons hidden. */
-export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, player }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string; filmed?: boolean; player?: boolean }) {
+/** `badge` is a small red pill above the name, like ENEMY in a Gel Blaster match. `filmed` ones are also in the videos of the film page. `player` ones, a name or what someone says, stay with the buttons hidden. `person` is a name of somebody who is not a player: as small as the players' own. */
+export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, player, person }: { text: string; y: number; bubble?: boolean; color?: string; star?: boolean; subtitle?: string; badge?: string; filmed?: boolean; player?: boolean; person?: boolean }) {
   const { tex, w, h, badgeH, paint } = useMemo(() => {
     const probe = makeCanvas(1, 1).g
     const size = bubble ? 34 : 28
@@ -689,15 +692,17 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
     const h = bubble ? lines.length * 42 + 22 : 40 + subH + badgeH
     // Painted again larger when it goes on the page, see crisp.ts
     const paint = (g: CanvasRenderingContext2D) => {
+      const px = g.getTransform().a
       if (bubble) {
         g.fillStyle = '#f6f5f5'
         g.beginPath()
         g.roundRect(1, 1, w - 2, h - 2, 18)
         g.fill()
       } else {
-        g.shadowColor = 'rgba(0,0,0,.75)'
-        g.shadowBlur = 6
-        g.shadowOffsetY = 1
+        // A shadow is always in pixels, whatever the scale, so small names drowned in it
+        g.shadowColor = 'rgba(0,0,0,.85)'
+        g.shadowBlur = 4 * px
+        g.shadowOffsetY = px
       }
       g.font = `${bubble ? 700 : 600} ${size}px ${FONT}`
       g.fillStyle = bubble ? '#0c211c' : color ?? '#ffffff'
@@ -708,7 +713,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
         if (badgeH) {
           // The pill: bright red, white capitals, readable at a glance mid-fight
           g.save()
-          g.shadowBlur = 4
+          g.shadowBlur = 4 * px
           g.font = `800 22px ${FONT}`
           const bw = Math.min(w - 4, g.measureText(badge!).width + 30)
           g.fillStyle = badge === 'DRUNK' || badge === 'PASSED OUT' ? '#e8901c' : '#e5383b'
@@ -725,7 +730,6 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
         const dy = (subtitle ? 6 : 0) + badgeH
         g.fillText(name, w / 2, 18 + dy, w - 10)
         if (subtitle) {
-          g.shadowColor = 'rgba(0,0,0,.6)'
           g.font = `500 22px ${FONT}`
           g.fillStyle = '#ffe9a8'
           g.fillText(subtitle, w / 2, 44 + badgeH, w - 10)
@@ -737,21 +741,24 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
     return { tex, w, h, badgeH, paint }
   }, [text, bubble, color, star, subtitle, badge])
   useEffect(() => () => tex.dispose(), [tex])
-  const k = 0.0058
+  const small = !bubble && !!(player || person)
+  const k = small ? NAME_K : LABEL_K
+  // A smaller one stands as close over the head
+  const down = ((h - badgeH) * (LABEL_K - k)) / 2
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); if (player) people.add(l); l.visible = labelShown(l); return () => void labels.delete(l) }, [])
-  useEffect(() => (ref.current ? crisp(ref.current, w, h, paint) : undefined), [w, h, paint])
+  useEffect(() => (ref.current ? crisp(ref.current, w, h, small, paint) : undefined), [w, h, small, paint])
   // Films have the players' names, and none of the other floating words
   if (filming.on && !filmed) return null
   return (
-    <sprite ref={ref} position={[0, y + (bubble ? (h * k) / 2 : (badgeH * k) / 2), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
+    <sprite ref={ref} position={[0, y - down + (bubble ? (h * k) / 2 : (badgeH * k) / 2), 0]} scale={[w * k, h * k, 1]} renderOrder={5} raycast={() => null}>
       <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
     </sprite>
   )
 }
 
 /** The dots of someone typing, going up and down one after the other: a few small pictures that everyone shares, made the first time. */
-const DOTS = { w: 92, h: 52, frames: 14, ms: 1100, k: 0.0058 }
+const DOTS = { w: 92, h: 52, frames: 14, ms: 1100, k: LABEL_K }
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 let dots: THREE.SpriteMaterial[] | null = null
 const dotFrames = () => (dots ??= Array.from({ length: DOTS.frames }, (_, f) => {

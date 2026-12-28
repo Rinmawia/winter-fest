@@ -356,7 +356,7 @@ export function Keeper({ n, at: spot = [0, 0.12, STALL_HALF - 1.35] }: { n: numb
   return (
     <group ref={g} position={spot}>
       <Avatar look={owner?.look ?? SHOW[n % SHOW.length]} pose={standing} hold={null} />
-      {owner && <Label text={owner.name} star subtitle={isStore(n) ? 'Store owner' : 'Stall owner'} y={top} />}
+      {owner && <Label person text={owner.name} star subtitle={isStore(n) ? 'Store owner' : 'Stall owner'} y={top} />}
       {calling && <Label text="Min lo dawr ve rawh" bubble y={top + (owner ? 0.62 : 0.1)} />}
     </group>
   )

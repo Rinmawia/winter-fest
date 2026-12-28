@@ -201,7 +201,7 @@ function Performers() {
         {OTB_SKINS.map((m, i) => (
           <group key={m.name} position={[OTB_SPOTS[i].x, 0, OTB_SPOTS[i].z]}>
             <Avatar look={m.look} pose={poses[i]} hold={null} />
-            <Label text={m.name} y={2.35} />
+            <Label person text={m.name} y={2.35} />
           </group>
         ))}
       </group>
