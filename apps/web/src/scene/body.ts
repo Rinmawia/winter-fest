@@ -9,6 +9,8 @@ export const RAISE = JOINT.hip * (BODY.leg - 1)
 /** Mouth height above the hip joint, and above the feet, in body units (times sizeOf for metres). */
 export const MOUTH_HIP = 0.66
 export const MOUTH = JOINT.neck + RAISE + 0.11
+/** Half way up the body, where somebody lying down turns round. */
+export const MIDDLE = 0.85
 /** How far a face sticks out in front of the neck, for an avatar of size 1. */
 const FACE = 0.255
 /**
