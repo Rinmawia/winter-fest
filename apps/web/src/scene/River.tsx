@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  ABOVE, Anim, BOULDERS, BRIDGE, CRAFTS, type Craft, type CraftKind, FALLS, FISH, FISH_IDS, type FishId, JETTY, JETTY_SIGN, RIVER, RIVER_PATH, RIVER_SIGN, RIVER_TREES, STREAM, TENTS, WATER,
+  ABOVE, Anim, STONE_FLAT, STONE_SEED, boulderStones, cliffStones, BRIDGE, CRAFTS, type Craft, type CraftKind, FALLS, FISH, FISH_IDS, type FishId, JETTY, JETTY_SIGN, RIVER, RIVER_PATH, RIVER_SIGN, RIVER_TREES, STREAM, TENTS, WATER,
   deckAt, dice, fireOf, hill, inValley, tallOf, toArm, toRiverPath, toShore, toStream, toTrail,
   isFloaty,
 } from '@winter-fest/shared'
@@ -265,9 +265,9 @@ function Mist() {
 const stoneMat = inClearAir(new THREE.MeshLambertMaterial({ vertexColors: true }))
 /** A boulder the water has rounded: pale on top, darker with moss and water towards its foot. */
 function stoneShape(detail: number): THREE.BufferGeometry {
-  const g = leaves(detail, 12).scale(2, 2, 2)
+  const g = leaves(detail, STONE_SEED).scale(2, 2, 2)
   const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.4) p.setY(i, -0.4)
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < STONE_FLAT) p.setY(i, STONE_FLAT)
   shadeSmooth(g, 75)
   const n = p.count
   const col = new Float32Array(n * 3)
@@ -281,16 +281,12 @@ function stoneShape(detail: number): THREE.BufferGeometry {
 const STONE = ['#b9b4a6', '#a8a598', '#c6bfae', '#96958c', '#b0a893']
 /** Every stone and plant of the valley. `near` ones are only there from close by. */
 function grow() {
-  const big: Plant[] = [...BOULDERS.map((b, i) => ({ x: b.x, z: b.z, y: hill(b.x, b.z) + b.h * 0.28, w: b.r * 1.05, h: b.h * 0.78, ry: i * 2.3, c: STONE[i % 5], solid: true as const }))]
-  // The cliff beside the fall, and its lip
-  for (let i = 0; i < 110; i++) {
-    const side = i % 2 ? 1 : -1
-    const up = dice(i, 590)
-    const x = FALLS.x + side * (FALLS.half + (i % 5 ? 0.35 : -1.6) + dice(i, 591) ** 1.5 * 8.5)
-    const z = FALLS.z + 0.5 + up * 1.4 + (dice(i, 595) - 0.5) * 0.8 - Math.abs(x - FALLS.x) * 0.1
-    big.push({ x, z, y: lerp(WATER, hill(x, z + 2), up * 0.96), w: 0.9 + dice(i, 592) ** 2 * 1.9, h: 1 + dice(i, 593) * 1.5, ry: dice(i, 594) * 6, c: ['#8b897c', '#77776c', '#9a9688'][i % 3] })
-  }
-  for (const [x, z, r] of [[-1.2, 270.4, 1.7], [10.2, 270.6, 1.8], [12.8, 280, 2], [1.4, 281, 1.6]]) big.push({ x, z, y: Math.max(hill(x, z), FALLS.top - 0.6) + 0.3, w: r, h: r * 0.8, ry: x, c: STONE[0] })
+  // Where they are is shared, since one can climb them, see climb.ts
+  const big: Plant[] = [
+    ...boulderStones.map((b, i) => ({ ...b, c: STONE[i % 5], solid: true as const })),
+    // The cliff beside the fall, and its lip
+    ...cliffStones.map((b, i) => ({ ...b, c: i < 110 ? ['#8b897c', '#77776c', '#9a9688'][i % 3] : STONE[0] })),
+  ]
   const pebbles: Plant[] = []
   const reeds: Plant[] = []
   const herbs: Plant[] = []

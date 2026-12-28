@@ -33,6 +33,7 @@ import { parkOffers } from './Park.tsx'
 import { campLight } from './Camps.tsx'
 import { tlangOffers } from './Tlang.tsx'
 import { riverOffers } from '../lib/river.ts'
+import { climbOffers, climbing, letGoOfRock, onRock, overHead } from '../lib/climb.ts'
 import { bizOffers } from '../ui/Biz.tsx'
 import { ProductDisplay } from './BizScene.tsx'
 import { Label } from './Players.tsx'
@@ -1035,7 +1036,8 @@ export function Proximity() {
     const s = get()
     const { x, y, z } = me.pos
     const zone = zoneAt(x, z)
-    if (zone !== s.zone) set({ zone })
+    // On the face of a cliff one is still where the climb began
+    if (zone !== s.zone && !climbing()) set({ zone })
     for (const p of PICKUPS) {
       if (y < 1 && Math.hypot(p.at[0] - x, p.at[2] - z) < 1.3 && collect(p.item)) {
         blip('good')
@@ -1054,7 +1056,9 @@ export function Proximity() {
       }
     }
     // On a job nothing else is on offer while the scooter rolls, so labels never cover the way
-    if (!uiBusy() && !cam.photo && zone !== 'arena' && !(ride.on && working(s))) {
+    // On a rock both hands are busy, and there is only the way off
+    if (climbing()) best = cam.photo || uiBusy() || !onRock(me) ? null : { key: 'climb-off', label: 'Let go', run: letGoOfRock, at: overHead }
+    else if (!uiBusy() && !cam.photo && zone !== 'arena' && !(ride.on && working(s))) {
       // Holding hands or carrying someone, everything still works (rides and the booth take your partner along).
       // Only a dance, or a seat on a scooter, keeps you busy
       const link = s.links.find((l) => (l.kind === 'dance' || l.kind === 'ride') && (l.leader === s.myId || l.follower === s.myId))
@@ -1073,6 +1077,7 @@ export function Proximity() {
         parkOffers(offer, x, z)
         tlangOffers(offer, x, z)
         riverOffers(offer, x, z)
+        climbOffers(offer)
         speakerOffers(offer)
         bizOffers(offer, x, z)
         carnivalOffers(offer, x, z)

@@ -6,6 +6,7 @@
  */
 import { ARENA, arenaCovers } from './arena.ts'
 import { RN, RN_BENCHES, RN_BOXES, RN_DISCS, RN_GRILL, RN_LANES, RN_LAP, RN_RISE, RN_STORES, RN_WEST, onRoad } from './ramhlun.ts'
+import { boulderTop, roundBoulder } from './climb.ts'
 import { JETTY, RIVER_DISCS, RIVER_FOOT, deckAt, onRiverside, toRiverPath, toShore } from './river.ts'
 import { toTrail, TLANG, TLANG_BENCHES, TLANG_BOXES, TLANG_DISCS, TLANG_FOOT, TLANG_LADDER, TLANG_PEAK, keepOnTrail, onTlang } from './tlang.ts'
 import { COASTER, ZIP, PARK_BENCHES, hill, CAROUSEL, FERRIS_DECK, STATION_DECK, BOOTH_HALF, CARNIVAL, CLEARINGS, BONFIRES, FERRIS, GAME_BOOTHS, GATES, GYM, KIDS, MONKEY, PARK, PARK_TREES, SHOPS, SLIDE, SWINGS, TRUNK_R, type SeatSpot } from './park.ts'
@@ -166,7 +167,7 @@ export function streamGain(x: number, z: number): number {
 export const BENCHES: SeatSpot[] = [...PARK_BENCHES, ...RN_BENCHES, ...TLANG_BENCHES, TLANG_LADDER]
 
 export interface Box { x0: number; x1: number; z0: number; z1: number; top: number; bottom?: number }
-export interface Disc { x: number; z: number; r: number; top: number }
+export interface Disc { x: number; z: number; r: number; top: number; /** Which of BOULDERS it is, as one can stand on those. */ boulder?: number }
 
 const tent = (p: { x: number; z: number }, top = 3.4 + TENT_LIFT, h = STALL_HALF): Box => ({ x0: p.x - h, x1: p.x + h, z0: p.z - h, z1: p.z + h, top })
 export const TEAMS = [
@@ -317,6 +318,9 @@ export function groundAt(x: number, z: number, y: number): number {
     const h = rampHeight(z)
     if (h <= y + STEP && h > g) g = h
   }
+  // The round top of a boulder at the river
+  const rock = z > TLANG.z0 ? boulderTop(x, z, y + STEP) : null
+  if (rock !== null && rock > g) g = rock
   // The bridge and the jetty at the river
   const deck = z > TLANG.z0 ? deckAt(x, z) : null
   return deck !== null && deck > g && (deck === JETTY.y || deck <= y + STEP * 1.6) ? deck : g
@@ -351,6 +355,7 @@ export function collide(p: Body, r = PLAYER_R, open = false): void {
   for (const d of DISCS) {
     const dx = p.x - d.x
     const dz = p.z - d.z
+    if (d.boulder !== undefined) { roundBoulder(p, d.boulder, r); continue }
     const len = Math.hypot(dx, dz)
     if (p.y < d.top - STEP && len < d.r + r) {
       const k = (d.r + r) / (len || 1)

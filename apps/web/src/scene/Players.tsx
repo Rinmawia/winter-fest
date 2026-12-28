@@ -27,6 +27,7 @@ import { roundPile } from '../lib/pile.ts'
 import { stepFloor } from '../lib/floor.ts'
 import { stickToRide } from '../lib/rides.ts'
 import { drunk } from '../lib/tipsy.ts'
+import { climbing, jumpAtRock, letGoOfRock, poseOnRock, stepClimb } from '../lib/climb.ts'
 import { type Ent, cam, detail, emote, ents, glide, input, me, ride, serverNow } from '../lib/runtime.ts'
 import { get, hueOf, isBare, isContact, set, toast, uiBusy, useStore } from '../lib/store.ts'
 import { canFly, PUSH_FADE, force, stepAuras, wanding } from '../lib/magic.ts'
@@ -154,6 +155,7 @@ function stepMe(dt: number) {
   if (led && (seat.on?.kind === 'bench' || seat.on?.kind === 'bed')) seat.on = null
   // Riding beside your partner, the ride holds you, not their hand
   if (led && !(seat.on && led.kind !== 'dance')) {
+    letGoOfRock()
     force.x = force.z = force.kick = 0
     // Getting off a scooter is asked for in the app, so a jump does not end a trip by accident
     if (tapped && led.kind !== 'ride') letGo()
@@ -190,6 +192,18 @@ function stepMe(dt: number) {
     pressAt = 0
   }
   const run = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') || input.sprint
+  if (climbing()) {
+    if (stepClimb(dt, x, z, run, tapped)) {
+      if (s.following) follow(null)
+      vy = 0
+      grounded = swims = soar = false
+      pressAt = groundAt_ = 0
+      return
+    }
+    // On its feet again, or falling from here
+    grounded = true
+    pressAt = 0
+  }
   // Sitting or lying you stay down and scoot along. Not on wheels, in the air or in a match
   const scoot = now < emote.until && !ride.on && !s.fly && !inMatch(s) ? SCOOT[emote.code] : undefined
   let speed = (scoot ? scoot.speed : run ? 8.5 : 5.5) * mag
@@ -328,6 +342,11 @@ function stepMe(dt: number) {
     me.anim = now < emote.until ? emote.code : moving ? Anim.fly : Anim.float
     return
   }
+  // At a rock a jump takes hold of it, also out of the water
+  if (tapped && moving && (grounded || swims) && !aim && jumpAtRock(dir)) {
+    pressAt = 0
+    return
+  }
   if (now - pressAt < JUMP.buffer && now - groundAt_ < JUMP.coyote && vy <= 0.5) {
     vy = JUMP.v * (heavy ? 0.45 : 1)
     grounded = false
@@ -412,6 +431,8 @@ function nearMe(e: Ent) {
 const turned = new THREE.Euler(0, 0, 0, 'YXZ')
 function turnOf(e: Ent) {
   const flat = e.flat ?? 0
+  // On a rock the hands are where it is
+  if (!flat && e.pose.lean) return turned.set(e.pose.lean, e.ry, 0)
   if (!flat) return turned.set(-(e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0))
   // On a floaty it goes with the waves
   if (e.pose.aboard) return turned.set(flat * -Math.PI / 2 - (e.tilt?.pitch ?? 0), e.ry, -(e.tilt?.roll ?? 0) * (1 - flat))
@@ -623,6 +644,7 @@ function Simulation() {
       const fell = ((e.pose.lastY ?? e.pos.y) - e.pos.y) / Math.max(dt, 0.001)
       e.pose.lastY = e.pos.y
       if (e.pose.under && Math.abs(fell) > 0.5) e.pose.strokes = true
+      poseOnRock(e, went, fell, dt)
       const sink = e.pose.under && e.pose.strokes ? Math.atan2(Math.max(-3, Math.min(3, fell)), Math.max(0.9, went)) : 0
       e.pose.sink = (e.pose.sink ?? 0) + (sink - (e.pose.sink ?? 0)) * (1 - Math.exp(-5 * dt))
       const push = !e.pose.aboard && (e.anim === Anim.sit || e.anim === Anim.lie || e.anim === Anim.point) && went > 0.25 && went < 6 ? 1 : 0

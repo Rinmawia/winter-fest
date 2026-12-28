@@ -124,7 +124,12 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       const big = a === Anim.run ? 1.25 : 1
       p = [w * 0.5 * big - 0.15, -w * 0.5 * big - 0.15, 0.3, -0.3, -w * 0.72 * big, w * 0.72 * big, Math.abs(w) * 0.1 * big - 0.03, w * 0.14, 0.16, -w * 0.12, w * 0.09, 0.05, 0.17 * big]
     } else if (a === Anim.jump) p = [-2.5, -2.5, 0.35, -0.35, -0.75, -0.15, 0, 0, -0.12, 0, 0, 0.06, 0]
-    else if (a === Anim.pullup) {
+    else if (a === Anim.pullup && pose.climbs) {
+      // On a rock: one hand and the other foot reach up while the others push down
+      const w = s((pose.climbed ?? 0) * 5.2)
+      const still = s(t * 1.5) * 0.03
+      p = [-2.55 - w * 0.45, -2.55 + w * 0.45, 0.3, -0.3, -0.6 + w * 0.5, -0.6 - w * 0.5, 0.04 + still, w * 0.09, -0.2, 0, w * 0.05, 0.14, 0.06]
+    } else if (a === Anim.pullup) {
       const up = (s(t * 2.6) + 1) / 2
       p = [-2.95, -2.95, 0.22, -0.22, -0.25, 0.1, 0.05 + up * 0.38, 0, -0.1 - up * 0.1, 0, 0, 0, 0]
     } else if (a === Anim.lift) {

@@ -1,4 +1,4 @@
-import { inWorld } from '@winter-fest/shared'
+import { byCliff, inWorld } from '@winter-fest/shared'
 
 /**
  * Where you stood, kept in this tab, so a page that loads again (an update, a refresh) puts you back there.
@@ -15,7 +15,7 @@ function read(): Spot | null {
     const { at, ...s } = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Spot & { at: number }
     const ok = [at, s.x, s.y, s.z, s.ry, s.yaw, s.pitch].every((n) => Number.isFinite(n))
     // An update may have moved the edge of the world
-    return ok && Date.now() - at < KEEP_MS && inWorld(s.x, s.z) ? s : null
+    return ok && Date.now() - at < KEEP_MS && (inWorld(s.x, s.z) || byCliff(s.x, s.z)) ? s : null
   } catch {
     return null
   }

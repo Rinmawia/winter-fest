@@ -70,6 +70,10 @@ export interface Pose {
   lastY?: number
   /** A line out while sitting: the arms hold the rod, and the rest of the body stays seated. */
   angling?: boolean
+  /** Climbing a rock, see climb.ts: metres climbed so far, for the hands and feet, and how far the body leans to the rock (radians). */
+  climbs?: boolean
+  climbed?: number
+  lean?: number
   /** When the net scoop last went into the water. */
   scoopAt?: number
   /** When the arm last threw something. */

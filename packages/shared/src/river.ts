@@ -215,7 +215,7 @@ export const WADE = 0.95
 /** With one they float from here on. */
 export const FLOAT = 1.05
 
-/** Big pale boulders by the water and in it, as on Rin's pictures. One walks round them. */
+/** Big pale boulders by the water and in it, as on Rin's pictures. One walks round them, or climbs them, see climb.ts. */
 export const BOULDERS = (() => {
   const out: { x: number; z: number; r: number; h: number }[] = [
     // The quiet end, where the river goes under them
@@ -254,7 +254,7 @@ export const RIVER_SIGN = { x: -70.2, z: 123.6, ry: -2.2 }
 export const JETTY_SIGN = { x: -66.2, z: 174.4, ry: -0.9 }
 /** Heights count from the ground, see world.ts. */
 export const RIVER_DISCS: Disc[] = [
-  ...BOULDERS.map((b) => ({ x: b.x, z: b.z, r: b.r * 0.86, top: Math.max(b.h * 0.8, 1) })),
+  ...BOULDERS.map((b, i) => ({ x: b.x, z: b.z, r: b.r * 0.86, top: Math.max(b.h * 0.8, 1), boulder: i })),
   ...RIVER_TREES.map((t) => ({ x: t.x, z: t.z, r: 0.2, top: 3 })),
   ...[RIVER_SIGN, JETTY_SIGN].map((s) => ({ x: s.x, z: s.z, r: 0.12, top: 2 })),
 ]

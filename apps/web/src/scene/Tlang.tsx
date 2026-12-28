@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import {
-  FALLS, RIVER, WATER, onRiverside, toArm, toRiverPath, toShore, toStream, BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, tlangLampsOn, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
+  FALLS, RIVER, WATER, stoneBump, onRiverside, toArm, toRiverPath, toShore, toStream, BENCHES, CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TENTS, TLANG, TLANG_BENCHES, TLANG_GATE, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, tlangLampsOn, TLANG_MAST, TLANG_POLE, TLANG_POSTS, TLANG_SHELTER, TLANG_TREES, TRAIL, beside as besideTrail, dice, fireOf, hill, pileOf, toGlade, toTrail,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -255,7 +255,7 @@ export function leaves(detail: number, seed: number) {
   const v = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i)
-    const k = 1 + 0.22 * Math.sin(v.x * 9 + seed) * Math.cos(v.z * 8 + seed * 2) + 0.1 * Math.sin(v.y * 13 + seed)
+    const k = stoneBump(v.x, v.y, v.z, seed)
     p.setXYZ(i, v.x * k, v.y * k, v.z * k)
     v.normalize()
     g.attributes.normal.setXYZ(i, v.x, v.y, v.z)

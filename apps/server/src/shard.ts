@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { getServerByName } from 'partyserver'
 import {
-  type Entry, FEED, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
+  type Entry, FEED, PARTY, POS_BYTES, PROTOCOL, ROOM, SHOT_BYTES, SNAP_IMG_MAX, type ServerMsg, type Shot, type Pos, byCliff, inWorld, packFrame, packPos, readFrame, unpackPos, unpackShot,
 } from '@winter-fest/shared'
 import type { Env } from './index.ts'
 
@@ -187,7 +187,7 @@ export class Shard extends DurableObject<Env> {
       if (!this.allow(c, 'move')) return
       const v = new DataView(data)
       const [x, , z] = unpackPos(v, 0)
-      if (!inWorld(x, z)) return
+      if (!inWorld(x, z) && !byCliff(x, z, 0.3)) return
       c.x = x
       c.z = z
       this.put(c.n, v, 0)
