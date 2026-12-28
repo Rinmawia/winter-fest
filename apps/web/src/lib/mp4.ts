@@ -1,7 +1,7 @@
 import { AudioSample, AudioSampleSource, CanvasSource, Mp4OutputFormat, Output, Quality, StreamTarget, canEncodeAudio } from 'mediabunny'
 import { capture } from './runtime.ts'
 import { type Tap, tapSound } from './sound.ts'
-import { BITRATE, FPS, type Film, pageOf } from './video.ts'
+import { FPS, type Film, pageOf } from './video.ts'
 
 /** Sound and picture may be this far apart, in seconds, before the sound is moved. */
 const DRIFT = 0.1
@@ -20,6 +20,9 @@ async function soundSource() {
 
 /** Nothing drawn for this long, in ms: away in another tab. The film leaves that time out, picture and sound. */
 const AWAY = 1000
+
+/** The canvas gets its full size a moment after filming starts. The film waits for it, but no longer than this, in ms. */
+const GROW = 600
 
 /** Puts the sound under the picture, piece by piece. */
 function laySound(tap: Tap, source: AudioSampleSource) {
@@ -69,7 +72,7 @@ function laySound(tap: Tap, source: AudioSampleSource) {
  * The encoding and MP4 writing half of video.ts, in a file of its own so only those who film download it.
  * `onBroken` is told when the encoder does not work here, `onFail` when that ended the film.
  */
-export async function encode(world: HTMLCanvasElement, width: number, height: number, profile: string, onBroken: () => void, onFail: () => void): Promise<Film> {
+export async function encode(world: HTMLCanvasElement, width: number, height: number, bitrate: number, profile: string, onBroken: () => void, onFail: () => void): Promise<Film> {
   const { page, draw } = pageOf(world, width, height, true)
   // Written out as it goes: a blob may be kept on disk, and phones have little memory
   let file = new Blob()
@@ -80,7 +83,7 @@ export async function encode(world: HTMLCanvasElement, width: number, height: nu
   }), { chunked: true, chunkSize: 4 * 2 ** 20 })
   // One index at the end instead of fragments, which some apps refuse or show without a length
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: false }), target })
-  const source = new CanvasSource(page, { codec: 'avc', fullCodecString: profile, quality: new Quality({ bitrate: BITRATE }), keyFrameInterval: 2, latencyMode: 'realtime' })
+  const source = new CanvasSource(page, { codec: 'avc', fullCodecString: profile, quality: new Quality({ bitrate }), keyFrameInterval: 2, latencyMode: 'realtime' })
   output.addVideoTrack(source, { frameRate: FPS })
   const sound = await soundSource().catch((e) => { console.warn('no sound in the video', e); return null })
   if (sound) output.addAudioTrack(sound.source)
@@ -88,6 +91,7 @@ export async function encode(world: HTMLCanvasElement, width: number, height: nu
 
   const at = Date.now()
   let begin = 0
+  const asked = performance.now()
   let last = -Infinity
   let shown = -1
   let frames = 0
@@ -102,6 +106,7 @@ export async function encode(world: HTMLCanvasElement, width: number, height: nu
   const track = sound && laySound(sound.tap, sound.source)
   capture.frame = () => {
     const now = performance.now()
+    if (!begin && now - asked < GROW && (Math.max(world.width, world.height) < Math.max(width, height) || Math.min(world.width, world.height) < Math.min(width, height))) return
     if (!begin) begin = now
     if (now - last > AWAY && frames) begin += now - last - 1000 / FPS
     const t = Math.round(((now - begin) / 1000) * FPS)

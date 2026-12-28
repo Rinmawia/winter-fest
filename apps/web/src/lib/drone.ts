@@ -1,13 +1,13 @@
 import { CREST, hill, solidAt, teamOf } from '@winter-fest/shared'
 import * as THREE from 'three'
-import { loadLocal } from './cookies.ts'
+import { loadLocal, saveLocal } from './cookies.ts'
 import { capture, cam, input, me } from './runtime.ts'
 import { keepShot } from './gallery.ts'
 import { shrinkAny } from './photo.ts'
 import { type Quality, canReal } from './gfx.ts'
 import { get, set, toast } from './store.ts'
 import { type Target, player, where } from './track.ts'
-import { type Film, film, loadMuxer } from './video.ts'
+import { type Film, film, loadMuxer, filmRatio } from './video.ts'
 import { wild } from './wild.ts'
 
 /**
@@ -121,6 +121,12 @@ export function setRealistic(on: boolean) {
   usual ??= quality
   set({ quality: on ? 'ultra' : usual === 'ultra' ? 'super' : usual })
   if (on && !canReal()) toast('Realistic is a lot for this device. Switch it off again if the picture gets choppy.')
+}
+/** Full HD or 720p. A video that is being filmed keeps its size. */
+export function setHd(on: boolean) {
+  if (get().droneRec) return toast('Stop the recording first to change its quality.')
+  set({ droneHd: on })
+  saveLocal('droneHd', on)
 }
 /** `film` starts with a slow circle round your own avatar. */
 export function startDrone(film?: 'me') {
@@ -546,8 +552,9 @@ function offer(img: string, file: File) {
 export async function droneSnapshot() {
   const canvas = document.querySelector('canvas')
   if (!capture.take || !canvas) return toast('The view is not ready yet.')
-  const shot = capture.take(canvas.getBoundingClientRect(), drone.mini)
-  const blob = await new Promise<Blob | null>((r) => shot.toBlob(r, 'image/jpeg', 0.93))
+  const box = canvas.getBoundingClientRect()
+  const shot = capture.take(box, drone.mini, get().droneHd ? Math.round(box.width * filmRatio(box.width, box.height, true)) : undefined)
+  const blob = await new Promise<Blob | null>((r) => shot.toBlob(r, 'image/jpeg', 0.95))
   if (!blob) return toast('That snapshot did not work. Try again.')
   offer(shrinkAny(shot, 540), new File([blob], `winter-fest-drone-${stamp()}.jpg`, { type: 'image/jpeg' }))
 }
@@ -564,7 +571,7 @@ export async function startRecording() {
   if (rec || busy) return
   if (!canvas) return toast('The view is not ready yet.')
   busy = true
-  const made = await film(canvas, () => {
+  const made = await film(canvas, get().droneHd, () => {
     toast('Your device stopped the recording. Try again if the video is too short.')
     stopRecording()
   }).catch((e) => { console.warn('no recording', e); return null })

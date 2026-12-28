@@ -9,7 +9,7 @@ import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { arrival, drewFrame } from '../lib/loading.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
-import { hdRatio } from '../lib/video.ts'
+import { filmRatio } from '../lib/video.ts'
 import { fine } from './clay.ts'
 import { crispBehind, crispLayer } from './crisp.ts'
 import { Cull } from './Cull.tsx'
@@ -176,6 +176,9 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
   )
 })
 
+/** Computers with good graphics draw a full HD video larger than it is, so that signs and thin lines come out clean. */
+const FINER = 4 / 3
+
 export function World() {
   const surface = useRef<HTMLDivElement>(null)
   // Smooth edges are fixed once the canvas exists. A new canvas would restart the stage video.
@@ -183,25 +186,27 @@ export function World() {
   const [smooth] = useState(() => GFX[get().quality].aa && !(filming.on && GFX[get().quality].real))
   // The canvas goes back to this whenever the window changes size, so AutoResolution sets it here and not inside
   const [dpr, setDpr] = useState(() => (filming.on ? filming.dpr : Math.min(GFX[get().quality].dpr, devicePixelRatio)))
-  // A drone's video is full HD whatever the graphics level or the screen
+  // A drone's video has its size whatever the graphics level or the screen
   const recording = useStore((s) => s.droneRec)
-  const [hd, setHd] = useState(0)
+  const strong = useStore((s) => GFX[s.quality].aa && !s.touch)
+  const full = useStore((s) => s.droneHd)
+  const [least, setLeast] = useState(0)
   useEffect(() => {
     const el = surface.current
-    if (!recording || !el) return setHd(0)
-    const fit = () => { if (el.clientWidth && el.clientHeight) setHd(hdRatio(el.clientWidth, el.clientHeight)) }
+    if (!recording || !el) return setLeast(0)
+    const fit = () => { if (el.clientWidth && el.clientHeight) setLeast(filmRatio(el.clientWidth, el.clientHeight, full) * (full && strong ? FINER : 1)) }
     fit()
     const seen = new ResizeObserver(fit)
     seen.observe(el)
     return () => seen.disconnect()
-  }, [recording])
+  }, [recording, full, strong])
   useControls(surface)
   return (
     <div className="world">
       <div ref={surface} className="gl-layer">
         <Canvas
           flat
-          dpr={Math.max(dpr, hd)}
+          dpr={Math.max(dpr, least)}
           gl={{ alpha: true, antialias: smooth, powerPreference: 'high-performance' }}
           // Asking after every program whether it came out well makes the page wait for the graphics card
           onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}

@@ -651,7 +651,7 @@ function filmDrone(gl: THREE.WebGLRenderer, scene: THREE.Scene, width: number, h
   const now = performance.now()
   if (!capture.frame || now - filmed < DRONE_EVERY) return
   filmed = now
-  droneView(scene, width, height, (c) => withStill(() => drawView(gl, scene, c)))
+  droneView(scene, width, height, (c) => withStill(() => drawView(gl, scene, c, false, true)))
   capture.frame()
 }
 
@@ -660,19 +660,20 @@ export function RenderLoop() {
   const { gl, scene, camera, size } = useThree()
   useEffect(() => css?.setSize(size.width, size.height), [size])
   useEffect(() => {
-    capture.take = (r, byDrone = false) => {
+    capture.take = (r, byDrone = false, width) => {
+      const wide = width ?? SHOT_W
       // Draw once at photo size, whatever the live resolution is
       const was = gl.getPixelRatio()
       // Always 1080 wide; the height follows the frame, so a square polaroid stays square
-      const outH = Math.round((SHOT_W * r.height) / r.width)
+      const outH = Math.round((wide * r.height) / r.width)
       // Resizing the drawing buffer is the slow part, so only do it when the screen is well short of photo size
-      const want = Math.min(3, SHOT_W / r.width)
-      const bump = was < want * 0.8
+      const want = Math.min(width ? 4 : 3, wide / r.width)
+      const bump = was < want * (width ? 1 : 0.8)
       if (bump) gl.setPixelRatio(want)
       // Photos show the far things too, which Low leaves out of the live view
       const shoot = (c: THREE.Camera) => {
         c.layers.enable(FAR_LAYER)
-        withStill(() => drawView(gl, scene, c, true))
+        withStill(() => drawView(gl, scene, c, true, !!width))
         c.layers.disable(FAR_LAYER)
       }
       if (byDrone) droneView(scene, size.width, size.height, shoot)
@@ -680,9 +681,11 @@ export function RenderLoop() {
       const src = gl.domElement
       const k = src.width / size.width
       const out = document.createElement('canvas')
-      out.width = SHOT_W
+      out.width = wide
       out.height = outH
-      out.getContext('2d')!.drawImage(src, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, SHOT_W, outH)
+      const g = out.getContext('2d')!
+      g.imageSmoothingQuality = 'high'
+      g.drawImage(src, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, wide, outH)
       if (bump) gl.setPixelRatio(was)
       if (byDrone) lookOwn(scene, camera.position)
       if (bump || byDrone) drawView(gl, scene, camera)
@@ -729,7 +732,7 @@ export function RenderLoop() {
     else {
       // Not while a video is filmed or portrait mode softens the picture: those need the names in it
       openCrisp(camera, size.width, size.height, (!capture.frame || drone.mini) && !portraitOn())
-      throughEyes(() => drawView(gl, scene, camera))
+      throughEyes(() => drawView(gl, scene, camera, false, !!capture.frame && !drone.mini))
       closeCrisp()
     }
     if (!drone.mini) capture.frame?.()
