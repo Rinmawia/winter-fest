@@ -1,6 +1,6 @@
 import {
   ashore, WATER, Anim, type ItemId, type Pos, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type ServerMsg, type Speaker, type SpeakerDo, type SpeakerRoom, type SpeakerSong,
-  cleanAndCensor, collide, groundAt, notASong, notForProjector, notForSpeaker, plantedId, plantedKind, soundOf, speakerOk, youtubeId,
+  cleanAndCensor, collide, groundAt, notASong, notForProjector, notForSpeaker, plantedId, plantedKind, soundOf, speakerOk, ownList, youtubeId, youtubeList,
 } from '@winter-fest/shared'
 import { type VideoInfo } from './youtube.ts'
 
@@ -14,6 +14,7 @@ interface Host {
   has(uid: string, item: ItemId): boolean
   hushed(me: { id: string; muted?: boolean }): boolean
   video(id: string): Promise<VideoInfo | 'missing' | null>
+  playlist(id: string, most: number): Promise<(VideoInfo & { id: string })[] | 'missing' | null>
 }
 interface Kept {
   uid: string
@@ -33,6 +34,7 @@ const SAY = {
   speaker: { item: SPEAKER.item, full: 'Bluetooth speaker', name: 'speaker', one: 'track', many: 'tracks', apart: SPEAKER.apart, maxSecs: SPEAKER.maxSecs, max: `${SPEAKER.maxSecs / 3600} hours`, live: 'Pick a video that is not live.' },
   projector: { item: PROJECTOR.item, full: 'projector', name: 'projector', one: 'video', many: 'videos', apart: PROJECTOR.apart, maxSecs: PROJECTOR.maxSecs, max: `${PROJECTOR.maxSecs / 3600} hours`, live: 'Pick a movie or a song.' },
 } as const
+type Kind = (typeof SAY)[Planted]
 const KINDS = ['speaker', 'projector'] as const
 /** On a ride, a swing or a gym bar there is no ground to put it on. */
 const ALOFT: ReadonlySet<number> = new Set([Anim.seat, Anim.swing, Anim.slide, Anim.pullup, Anim.lift, Anim.ride, Anim.fly, Anim.float, Anim.lifted, Anim.jump])
@@ -188,6 +190,9 @@ export class Speakers {
     if (!mine) return
     switch (m.do) {
       case 'skip': return this.next(mine)
+      case 'clear':
+        mine.queue = []
+        return this.roomNews(mine)
       case 'pause':
         if (mine.lent && m.on !== true) return tell('Your speaker is playing the sound of your projector. Pause the projector first.')
         return this.hold(mine, m.on === true)
@@ -292,20 +297,47 @@ export class Speakers {
     }
     if (this.h.hushed(me) || !open()) return
     const vid = youtubeId(url)
+    const list = vid ? null : youtubeList(url)
+    if (list) return this.addList(me, list, what, open, tell)
     if (!vid) return tell('That does not look like a YouTube link. Copy it from the Share button on YouTube and paste it here.')
     const info = await this.h.video(vid)
     if (info === 'missing') return tell('YouTube has no video at that link.')
     if (!info) return tell('Could not check that video with YouTube just now. Try again in a minute.')
-    if (!info.embeddable) return tell('The owner of that video does not let it play outside YouTube. Try another one.')
-    if (info.live) return tell(`Live streams cannot play on a ${what.name}. ${what.live}`)
-    if (info.away) return tell('That video does not play in India. Try another one.')
-    if (info.secs > what.maxSecs) return tell(`Pick something under ${what.max} long.`)
-    const facts = { id: vid, ...info }
-    const why = what.name === 'projector' ? notForProjector(facts) : notForSpeaker(facts)
+    const why = this.refuse(what, { id: vid, ...info })
     if (why) return tell(why)
     const s = open()
     if (!s) return
-    s.queue.push({ id: ++this.songs, vid, title: cleanAndCensor(info.title, 80), secs: info.secs || (what.name === 'projector' ? PROJECTOR.guessSecs : notASong(facts) ? SPEAKER.longSecs : SPEAKER.guessSecs), by: me.tag, name: me.name })
+    s.queue.push(this.track(me, what, { id: vid, ...info }))
+    if (s.pub.song || s.lent) this.roomNews(s)
+    else this.next(s)
+  }
+  /** Why a video cannot play on it, in words for the player, or null. */
+  private refuse(what: Kind, v: VideoInfo & { id: string }): string | null {
+    if (!v.embeddable) return 'The owner of that video does not let it play outside YouTube. Try another one.'
+    if (v.live) return `Live streams cannot play on a ${what.name}. ${what.live}`
+    if (v.away) return 'That video does not play in India. Try another one.'
+    if (v.secs > what.maxSecs) return `Pick something under ${what.max} long.`
+    return what.name === 'projector' ? notForProjector(v) : notForSpeaker(v)
+  }
+  private track = (me: Who, what: Kind, v: VideoInfo & { id: string }): SpeakerSong => ({
+    id: ++this.songs, vid: v.id, title: cleanAndCensor(v.title, 80), by: me.tag, name: me.name,
+    secs: v.secs || (what.name === 'projector' ? PROJECTOR.guessSecs : notASong(v) ? SPEAKER.longSecs : SPEAKER.guessSecs),
+  })
+  /** Adds what may play from a playlist, in its order, as far as there is room (Rin, 2026-12-28). */
+  private async addList(me: Who, list: string, what: Kind, open: () => Kept | null, tell: (text: string) => void) {
+    if (ownList(list)) return tell('YouTube makes that list just for you, so it cannot be read here. Use a playlist that is public or unlisted.')
+    const got = await this.h.playlist(list, SPEAKER.queue)
+    if (got === 'missing') return tell('YouTube has no public playlist at that link. A private one has to be made public or unlisted first.')
+    if (!got) return tell('Could not read that playlist from YouTube just now. Try again in a minute.')
+    const fine = got.filter((v) => !this.refuse(what, v))
+    if (!fine.length) return tell(`Nothing in that playlist can play on a ${what.name}.`)
+    const s = open()
+    if (!s) return
+    const room = Math.min(SPEAKER.queue - s.queue.length, s.uid === me.uid ? Infinity : SPEAKER.each - s.queue.filter((q) => q.by === me.tag).length)
+    const added = fine.slice(0, room)
+    s.queue.push(...added.map((v) => this.track(me, what, v)))
+    const out = got.length - fine.length
+    tell(`Added ${added.length} ${added.length === 1 ? what.one : what.many} from the playlist.${added.length < fine.length ? ' There was no room for the rest.' : ''}${out ? ` ${out} cannot play here.` : ''}`)
     if (s.pub.song || s.lent) this.roomNews(s)
     else this.next(s)
   }
