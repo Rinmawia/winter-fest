@@ -1421,6 +1421,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.river.scoop(me, m)
       case 'castOff':
         return this.river.castOff(me)
+      case 'rodStand':
+        return this.river.stand(me, m.on)
       case 'fishFree':
         return this.river.free(me, m.id)
       case 'fishSell':

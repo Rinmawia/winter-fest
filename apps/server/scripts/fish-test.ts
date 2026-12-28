@@ -44,6 +44,17 @@ while (fish.length < 3 && Date.now() < until) {
 }
 assert.equal(fish.length, 3)
 ok('three fish in the bucket')
+me.send({ t: 'cast', ...bank.c })
+await pal.wait('line', (m) => m.id === me.id && !!m.at)
+me.send({ t: 'rodStand', on: true })
+const stood = (await pal.wait('stood', (m) => !!m.s)).s!
+assert.ok(Math.hypot(stood.p[0] - bank.x, stood.p[2] - bank.z) <= 1 && Math.hypot(stood.at[0] - bank.c.x, stood.at[1] - bank.c.z) < 0.1)
+me.move(FEST)
+await notice(me, /back in your bag/)
+await pal.wait('stood', (m) => m.id === me.id && !m.s)
+me.move(at(bank.x, bank.z, bank.ry))
+await wait(300)
+ok('a rod stands on the bank for all to see, and is back in the bag of who goes too far')
 const spotFor = (() => { for (let i = 0; i < 400; i++) { const [x, z] = [bank.x + Math.cos(i) * i * 0.008, bank.z + Math.sin(i) * i * 0.008]; if (gearFits('bigBucket', x, z, [], [])) return { x, z } } throw Error('no room') })()
 me.send({ t: 'gear', kind: 'bigBucket', ...spotFor, ry: 0 })
 const tub = (await pal.wait('gear', (m) => m.gear.kind === 'bigBucket')).gear

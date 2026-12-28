@@ -1,7 +1,7 @@
 import {
   inSchool, BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
   BUCKETS_FULL, type BucketItem, bucketRoom, fishWorth, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, inZone, pullOf, type Pull, luckyScoop, scoopSpot, SCOOP, zoneAt,
-  type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, LYING, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
+  type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, LYING, STAND, type Stood, floatOf, fromCraft, holderAt, standSpot, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
 
 /** A craft without whose it is, and who put what into it. */
@@ -36,6 +36,8 @@ interface Load { row: number; uid: string; wilts: number | null }
 /** The riverside: who fishes and what they catch, the fish in people's buckets, the kayaks, and the two boats with the line for them. */
 export class River {
   private lines = new Map<string, Line>()
+  /** Rods that stand and fish by themselves, by player, and when something bites next. */
+  private stood = new Map<string, Stood & { next: number }>()
   private crafts = new Map<number, Craft>(DOCKS.map((d, id) => [id, { id, kind: 'boat', crew: [null, null, null, null], p: [d.x, d.z, d.ry] }]))
   /** Who waits for a boat, first come first served. */
   private line: string[] = []
@@ -63,10 +65,10 @@ export class River {
     for (const c of this.h.sql<{ uid: string; item: string; wilts: number | null }>`SELECT uid, item, wilts FROM floaty_cargo`) if (isStock(c.item)) this.h.addStock(c.uid, c.item, 1, c.wilts ?? undefined)
     this.h.sql`DELETE FROM floaty_cargo`
   }
-  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), sellAt: this.sellAt(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
+  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), stood: this.standing(), bucket: this.bucket(uid), sellAt: this.sellAt(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
   list = () => [...this.crafts.values()]
   /** The river as it looks now, for a moment to keep: without what would find somebody again. */
-  look = () => ({ crafts: this.list().map((c) => nameless({ ...c, p: this.where(c) })), lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])) })
+  look = () => ({ crafts: this.list().map((c) => nameless({ ...c, p: this.where(c) })), lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), stood: this.standing(), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])) })
   under = (id: string) => this.dives.has(id)
   casts = (id: string) => this.lines.has(id)
   bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${BUCKETS_FULL}`.map((f) => ({ ...f, fish: f.fish as FishId }))
@@ -75,7 +77,7 @@ export class River {
   // ---- Fishing ----
 
   cast(me: Who, m: Extract<ClientMsg, { t: 'cast' }>) {
-    if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1) return
+    if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1 || this.stood.get(me.id)?.rod === me.hold) return
     // Out on the water from a kayak, and from a floaty once they sit up (Rin, 2026-12-28)
     const c = this.craftOf(me.id)
     if (c && (c.kind === 'boat' || (isFloaty(c.kind) && LYING.has(me.p[4])))) return
@@ -88,6 +90,35 @@ export class River {
     if (this.lines.delete(id)) this.h.all({ t: 'line', id, at: null })
   }
   castOff = (me: Who) => this.wind(me.id)
+  private standing = () => Object.fromEntries([...this.stood].map(([id, { next: _, ...s }]) => [id, s]))
+  /** The rod in their hand goes on without them, or comes back into the bag. */
+  stand(me: Who, on: unknown) {
+    if (on !== true) return this.takeUp(me.id)
+    const l = this.lines.get(me.id)
+    if (!l || l.on) return
+    const c = this.craftOf(me.id)
+    const p = c ? holderAt(c, c.crew.indexOf(me.id)) : standSpot(me.p[0], me.p[1], me.p[2], l.at)
+    if (!p) return
+    const [x, z, ry] = c ? this.where(c) : [0, 0, 0]
+    const at = c ? fromCraft({ x, z, ry }, ...l.at) : l.at
+    this.wind(me.id)
+    const s: Stood = { rod: l.rod, ...(c && { craft: c.id }), p: [r2(p[0]), r2(p[1]), r2(p[2])], at: [r2(at[0]), r2(at[1])] }
+    this.stood.set(me.id, { ...s, next: Date.now() + between(RODS[l.rod].wait) * 1000 })
+    this.h.all({ t: 'stood', id: me.id, s })
+  }
+  private takeUp(id: string) {
+    if (this.stood.delete(id)) this.h.all({ t: 'stood', id, s: null })
+  }
+  /** Something nibbles at a rod that stands. Now and then it stays on, if there is room for it in a bucket. */
+  private nibble(me: Who, s: Stood) {
+    if (this.h.stockOf(me.uid, s.rod) < 1) return this.takeUp(me.id)
+    if (Math.random() >= STAND.luck || !this.room(me.uid)) return
+    const c = s.craft === undefined ? null : this.crafts.get(s.craft)
+    const [x, z, ry] = c ? this.where(c) : [0, 0, 0]
+    const at = floatOf(s, c ? { x, z, ry } : null)
+    const { fish, kg } = luckyFish(s.rod, Math.random(), Math.random(), inSchool(at.x, at.z, Date.now()))
+    this.h.all({ t: 'landed', id: me.id, fish, kg, ...this.keep(me, fish, kg), alone: true })
+  }
   reel(me: Who, at: unknown) {
     const l = this.lines.get(me.id)
     if (!l) return
@@ -112,9 +143,10 @@ export class River {
     const c = Math.random() < SCOOP.luck ? luckyScoop(Math.random(), Math.random()) : null
     this.h.all({ t: 'scooped', id: me.id, at: [r2(at.x), r2(at.z)], got: c && { ...c, ...this.keep(me, c.fish, c.kg) } })
   }
+  private room = (uid: string) => this.bucket(uid).length < bucketRoom((b) => this.h.stockOf(uid, b) + this.h.bucketsOut(uid, b))
   /** A catch goes into the bucket if there is room, and into the list of the heaviest. */
   private keep(me: Who, fish: FishId, kg: number): { kept: boolean; best?: true } {
-    const kept = this.bucket(me.uid).length < bucketRoom((b) => this.h.stockOf(me.uid, b) + this.h.bucketsOut(me.uid, b))
+    const kept = this.room(me.uid)
     if (kept) {
       this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${me.uid}, ${fish}, ${kg}, ${Date.now()})`
       this.fishNews(me.uid)
@@ -354,6 +386,7 @@ export class River {
   /** Out of a seat. Without somebody who steers the trip is over for all. */
   private off(id: string, c: Craft) {
     this.wind(id)
+    if (this.stood.get(id)?.craft === c.id) this.takeUp(id)
     const crew = c.crew.map((q) => (q === id ? null : q))
     if (isFloaty(c.kind)) {
       const p = this.where(c)
@@ -391,6 +424,7 @@ export class River {
   left(p: Who) {
     this.scoops.delete(p.id)
     this.wind(p.id)
+    this.takeUp(p.id)
     this.surface(p.id)
     const c = this.craftOf(p.id)
     if (c) this.off(p.id, c)
@@ -411,6 +445,14 @@ export class River {
       }
       // Half a second more for the way there and back
       else if (l.on && now > l.on.at + FISHING.reelMs + 500) { this.wind(id); this.h.sendTo(id, { t: 'lost', why: 'late' }) }
+    }
+    for (const [id, s] of this.stood) {
+      const p = this.h.players.get(id)
+      if (!p || (s.craft !== undefined && this.craftOf(id)?.id !== s.craft)) { this.takeUp(id); continue }
+      if (s.craft === undefined && Math.hypot(p.p[0] - s.p[0], p.p[2] - s.p[2]) > STAND.far) {
+        this.takeUp(id)
+        this.say(id, 'You went too far from your rod, so it is back in your bag.')
+      } else if (now >= s.next) { s.next = now + between(RODS[s.rod].wait) * 1000; this.nibble(p, s) }
     }
     for (const [id, d] of this.dives) {
       const p = this.h.players.get(id)?.p

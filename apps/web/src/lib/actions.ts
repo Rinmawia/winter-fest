@@ -10,7 +10,7 @@ import { blip } from './audio.ts'
 import { seat } from './fun.ts'
 import { hasPassenger, isPassenger, mustRide, noWheelsAt } from './jobs.ts'
 import { send, sendShot } from './net.ts'
-import { myFloaty, useRiverItem } from './river.ts'
+import { STANDS, myFloaty, myStood, useRiverItem } from './river.ts'
 import { myPlanted, openPlanted, plantMine } from './speakers.ts'
 import { type Ent, balls, cam, emote, ents, marks, me, ride } from './runtime.ts'
 import { sky } from './sky.ts'
@@ -167,6 +167,7 @@ export function equip(item: ItemId | null) {
   // It stands somewhere already, so there is none to hold
   if ((item === SPEAKER.item || item === PROJECTOR.item) && myPlanted(item)) return openPlanted(item, 'mine')
   if (item && isWeapon(item)) return armWith(MELEE[item] ? 'secondary' : 'primary')
+  if (item && item !== get().hold && myStood()?.rod === item) return toast(STANDS)
   hopOff()
   const next = get().hold === item ? null : item
   set({ hold: next, scope: false, armed: false, reload: null })

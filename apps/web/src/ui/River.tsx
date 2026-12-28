@@ -1,6 +1,6 @@
 import { isFloaty, type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, inZone, needleAt, RARITY, BUCKETS_FULL, BUCKET_IDS, fishPrice, fishWorth, kgText } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
-import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, needle, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
+import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, needle, openBucket, myStood, reelIn, sellFish, setOff, standRod, takeRod } from '../lib/river.ts'
 import { airWith, diveState, goUnder, goUp, isRising, kitNow, restLeft } from '../lib/dive.ts'
 import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
@@ -16,6 +16,7 @@ export function RiverPill() {
   const craft = useStore(myCraft)
   const line = useStore((s) => s.floats[s.myId])
   const hook = useStore((s) => s.hook)
+  const stood = useStore(myStood)
   const place = useStore((s) => s.boatLine.indexOf(s.myId))
   const mine = useStore((s) => s.crafts.find((c) => c.held?.id === s.myId))
   const myId = useStore((s) => s.myId)
@@ -32,9 +33,10 @@ export function RiverPill() {
   // A bite and the line come first, also on the water. How to get off is back as soon as it is in
   if (hook) return <Needle key={hook.since} hook={hook} />
   if (line) return (
-    <div className="ride-seat in-tent river-bar" role="group" aria-label="Fishing">
+    <div className="ride-seat in-tent river-bar floaty-bar" role="group" aria-label="Fishing">
       <span>Waiting for a bite</span>
       <button className="btn" onClick={reelIn}>Reel in</button>
+      {!stood && <button className="btn" onClick={standRod}>Stand the rod</button>}
       {room > 0 && <button className="btn" onClick={() => openBucket()}>Bucket {fish}/{room}</button>}
     </div>
   )
@@ -46,6 +48,7 @@ export function RiverPill() {
       <div className="ride-seat in-tent river-bar" role="group" aria-label={craft.kind === 'boat' ? 'Your boat' : 'Your kayak'}>
         {craft.kind === 'boat' && <span>{waits ? `Leaves in ${left((craft.startBy ?? now) - now)}` : <>Back in <b>{left(craft.until! - now)}</b></>}</span>}
         {waits && steers && <button className="btn primary" onClick={setOff}>Set off</button>}
+        {stood?.craft === craft.id && <button className="btn" onClick={takeRod}>Take your rod</button>}
         <button className="btn" onClick={craftOff}>Get out</button>
       </div>
     )
@@ -96,7 +99,7 @@ export function CatchCard() {
   const kind = FISH[c.fish]
   return (
     <button key={c.key} className={`catch-card panel r${kind.rare}`} onClick={() => set({ landed: null })} aria-live="polite">
-      <small>You caught {/^[AEIOU]/.test(kind.name) ? 'an' : 'a'}</small>
+      <small>{c.alone ? 'Your rod' : 'You'} caught {/^[AEIOU]/.test(kind.name) ? 'an' : 'a'}</small>
       <span className="catch-pic"><FishPic id={c.fish} /></span>
       <b>{kind.name}</b>
       <span className="catch-facts"><i style={{ color: RARE[kind.rare] }}>{RARITY[kind.rare]}</i><i>{kgText(c.kg)}</i><i><Icon n="coin" size={14} />{fishPrice(c)}</i></span>

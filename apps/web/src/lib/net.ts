@@ -9,7 +9,7 @@ import { gotDrone } from './flyers.ts'
 import { filming } from './filming.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { gotDive } from './dive.ts'
-import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome, wireAnim } from './river.ts'
+import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, gotStood, riverWelcome, wireAnim } from './river.ts'
 import { campGone, gotCut, myShelter, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
@@ -630,6 +630,7 @@ function handle(m: ServerMsg) {
     case 'floorGift': return gotFloorGift(m)
     case 'line': return gotLine(m)
     case 'landed': return gotLanded(m)
+    case 'stood': return gotStood(m)
     case 'lost': return gotLost(m.why)
     case 'scooped': return gotScooped(m)
     case 'dive': return gotDive(m)

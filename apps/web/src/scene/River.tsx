@@ -2,14 +2,14 @@ import { useFrame } from '@react-three/fiber'
 import {
   ABOVE, Anim, BOULDERS, BRIDGE, CRAFTS, type Craft, type CraftKind, FALLS, FISH, FISH_IDS, type FishId, JETTY, JETTY_SIGN, RIVER, RIVER_PATH, RIVER_SIGN, RIVER_TREES, STREAM, TENTS, WATER,
   deckAt, dice, fireOf, hill, inValley, tallOf, toArm, toRiverPath, toShore, toStream, toTrail,
-  isFloaty,
+  isFloaty, type RodItem, type Stood,
 } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { reach } from '../lib/farSight.ts'
 import { playAt } from '../lib/audio.ts'
-import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
+import { WET_BOULDERS, bobbing, catches, craftNow, stoodAt } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { WAVES_GLSL, stepWaves, waves } from '../lib/waves.ts'
@@ -541,6 +541,43 @@ function tipOf(e: Ent) {
   const [s, c] = [Math.sin(e.ry), Math.cos(e.ry)]
   return tip.set(e.pos.x + (s * at.out + c * at.side) * k, e.pos.y + at.up * k, e.pos.z + (c * at.out - s * at.side) * k)
 }
+/** A rod in its holder, a forked stick in the ground, leaning out over the water along +z. In the colors of Avatar.tsx. */
+const LEAN = 0.8
+const REST = { up: 0.36, long: 2.32 }
+const stands = new Map<RodItem, THREE.BufferGeometry>()
+function standShape(rod: RodItem): THREE.BufferGeometry {
+  let g = stands.get(rod)
+  if (g) return g
+  const kit = new Kit()
+  const [body, grip, ring, reel] = { rod: ['#d1ab5e', '#8a5f3c', '#7d5a2c', ''], rod2: ['#2f7f96', '#22262e', '#c9d2da', '#c9d2da'], rod3: ['#23262e', '#7a2320', '#f2c14e', '#f2c14e'] }[rod]
+  const on = (d: number): V3 => [0, REST.up + d * Math.cos(LEAN), d * Math.sin(LEAN)]
+  kit.bar([0, -0.3, 0.08], [0, 0.4, 0.08], 0.05, '#6b4a2c')
+  for (const s of [-1, 1]) kit.bar([0, 0.38, 0.08], [s * 0.07, 0.52, 0.08], 0.035, '#6b4a2c')
+  kit.bar(on(-0.3), on(0.16), 0.05, grip)
+  kit.bar(on(0.16), on(0.9), 0.032, body)
+  kit.bar(on(0.9), on(1.6), 0.024, body)
+  kit.bar(on(1.6), on(REST.long), 0.014, body)
+  for (const d of [0.18, 0.9, 1.6]) kit.put('ball', [0.05, 0.05, 0.05], on(d), ring)
+  if (reel) kit.put('cyl', [0.1, 0.09, 0.1], [0, REST.up - 0.02, 0.13], reel, 0, { rz: Math.PI / 2 })
+  stands.set(rod, (g = kit.done()))
+  return g
+}
+function StoodRod({ id, s }: { id: string; s: Stood }) {
+  const mesh = useRef<THREE.Mesh>(null!)
+  useFrame(() => {
+    const q = stoodAt(id, s)
+    mesh.current.visible = !!q
+    if (!q) return
+    mesh.current.position.set(q.x, q.y, q.z)
+    mesh.current.rotation.y = q.ry
+  })
+  return <mesh ref={mesh} geometry={standShape(s.rod)} material={bakedMat} visible={false} />
+}
+/** All the rods that stand. Their lines are drawn by Tackle. */
+function StoodRods() {
+  const all = useStore((s) => s.stood)
+  return <>{Object.entries(all).slice(0, MOST).map(([id, s]) => <StoodRod key={id} id={id} s={s} />)}</>
+}
 /** Everybody's lines and floats, and the fish on their way to whoever caught them. */
 function Tackle() {
   const { floats, lines, leaps } = useMemo(() => {
@@ -561,23 +598,27 @@ function Tackle() {
     const now = performance.now()
     const p = lines.geometry.attributes.position as THREE.BufferAttribute
     let n = 0
-    for (const [id, f] of Object.entries(get().floats)) {
-      const e = id === me.id ? me : ents.get(id)
-      if (!e || n >= MOST) continue
-      const [x, z] = f.at
+    const draw = (x: number, z: number, bite: number, a: THREE.Vector3) => {
       // Something pulls: it jerks under, again and again
-      const y = WATER + 0.02 + 0.025 * Math.sin(now / 380 + x) - (f.bite ? 0.1 + 0.12 * Math.abs(Math.sin((now - f.bite) / 130)) : 0)
-      const dx = f.bite ? 0.12 * Math.sin((now - f.bite) / 170) : 0
+      const y = WATER + 0.02 + 0.025 * Math.sin(now / 380 + x) - (bite ? 0.1 + 0.12 * Math.abs(Math.sin((now - bite) / 130)) : 0)
+      const dx = bite ? 0.12 * Math.sin((now - bite) / 170) : 0
       o.position.set(x + dx, y, z)
       o.rotation.set(0.1 * Math.sin(now / 500), 0, 0.12 * Math.sin(now / 610 + z))
       o.scale.setScalar(1)
       o.updateMatrix()
       floats.setMatrixAt(n, o.matrix)
-      const a = tipOf(e)
-      const sag = f.bite ? 0 : 0.5
+      const sag = bite ? 0 : 0.5
       const at = (t: number, k: number) => p.setXYZ(k, lerp(a.x, x + dx, t), lerp(a.y, y + 0.1, t) - sag * Math.sin(Math.PI * t), lerp(a.z, z, t))
       for (let k = 0; k < PIECES; k++) { at(k / PIECES, (n * PIECES + k) * 2); at((k + 1) / PIECES, (n * PIECES + k) * 2 + 1) }
       n++
+    }
+    for (const [id, f] of Object.entries(get().floats)) {
+      const e = id === me.id ? me : ents.get(id)
+      if (e && n < MOST) draw(...f.at, f.bite, tipOf(e))
+    }
+    for (const [id, s] of Object.entries(get().stood)) {
+      const q = n < MOST ? stoodAt(id, s) : null
+      if (q) draw(q.fx, q.fz, 0, tip.set(q.x + Math.sin(q.ry) * REST.long * Math.sin(LEAN), q.y + REST.up + REST.long * Math.cos(LEAN), q.z + Math.cos(q.ry) * REST.long * Math.sin(LEAN)))
     }
     floats.count = n
     floats.visible = lines.visible = n > 0
@@ -591,8 +632,8 @@ function Tackle() {
       m.geometry = fishShape(c.fish)
       // Out of the water in an arc, then held up for a look
       const u = Math.min(1, t / 0.75)
-      const [hx, hz] = [e.pos.x + Math.sin(e.ry) * 0.75, e.pos.z + Math.cos(e.ry) * 0.75]
-      m.position.set(lerp(c.from[0], hx, u), lerp(WATER, e.pos.y + 1.55, u) + Math.sin(u * Math.PI) * 1.4, lerp(c.from[1], hz, u))
+      const [hx, hy, hz] = c.to ? [c.to[0], c.to[1] + 1.7, c.to[2]] : [e.pos.x + Math.sin(e.ry) * 0.75, e.pos.y + 1.55, e.pos.z + Math.cos(e.ry) * 0.75]
+      m.position.set(lerp(c.from[0], hx, u), lerp(WATER, hy, u) + Math.sin(u * Math.PI) * 1.4, lerp(c.from[1], hz, u))
       m.rotation.set(u < 1 ? -0.6 + u : 0, e.ry + Math.PI / 2 + (u < 1 ? t * 5 : 0.12 * Math.sin(t * 16)), 0, 'YXZ')
       m.scale.setScalar(('scoop' in FISH[c.fish] ? 0.26 : [0.42, 0.6, 0.85, 1.05][FISH[c.fish].rare]) * (t > 2.9 ? (3.2 - t) / 0.3 : 1))
     })
@@ -810,7 +851,7 @@ export function River() {
         <Sign text="Riverside" sub="Fishing, boats, kayaks and camping" w={1.86} h={0.86} bg="#6b4b33" fg="#fff3d6" at={[a.x + Math.sin(a.ry) * 0.03, hill(a.x, a.z) + 1.22, a.z + Math.cos(a.ry) * 0.03]} ry={a.ry} />
         <Sign text="Boat rides, free" sub="Up to 4 people, 1 minute a turn" w={1.86} h={0.86} bg="#1f5f6e" fg="#ffffff" at={[b.x + Math.sin(b.ry) * 0.03, hill(b.x, b.z) + 1.22, b.z + Math.cos(b.ry) * 0.03]} ry={b.ry} />
       </group>
-      <group ref={life}><group ref={school}><School /></group><Fleet /><Tackle /></group>
+      <group ref={life}><group ref={school}><School /></group><Fleet /><StoodRods /><Tackle /></group>
       <Shallows />
       <Shoal />
       <mesh ref={haze} geometry={mist} material={hazeMat} renderOrder={6} />
