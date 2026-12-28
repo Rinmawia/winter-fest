@@ -260,7 +260,7 @@ export function Api() {
           <mesh ref={face} geometry={OPEN[LOOK.head]} material={faceOf(LOOK)} />
         </group>
       </group>
-      <Label text="Api" y={1.8} />
+      <Label person text="Api" y={1.8} />
     </group>
   )
 }

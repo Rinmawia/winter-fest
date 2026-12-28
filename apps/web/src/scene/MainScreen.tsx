@@ -736,7 +736,7 @@ export function RenderLoop() {
     if (filming.on) withStill(() => drawView(gl, scene, camera))
     else {
       // Not while a video is filmed or portrait mode softens the picture: those need the names in it
-      openCrisp(camera, size.width, size.height, GFX[get().quality].lite && (!capture.frame || drone.mini) && !portraitOn())
+      openCrisp(camera, size.width, size.height, (!capture.frame || drone.mini) && !portraitOn())
       drawView(gl, scene, camera)
       closeCrisp()
     }
