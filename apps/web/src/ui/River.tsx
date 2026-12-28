@@ -1,11 +1,11 @@
-import { isFloaty, type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, RARITY, BUCKETS_FULL, BUCKET_IDS, fishPrice, fishWorth, kgText } from '@winter-fest/shared'
-import { useEffect, useState } from 'react'
-import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
+import { isFloaty, type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, inZone, needleAt, RARITY, BUCKETS_FULL, BUCKET_IDS, fishPrice, fishWorth, kgText } from '@winter-fest/shared'
+import { useEffect, useRef, useState } from 'react'
+import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, needle, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
 import { airWith, diveState, goUnder, goUp, isRising, kitNow, restLeft } from '../lib/dive.ts'
 import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { serverNow } from '../lib/runtime.ts'
-import { set, useStore } from '../lib/store.ts'
+import { type State, set, useStore } from '../lib/store.ts'
 import { FloatyBar } from './Floaty.tsx'
 import { Icon } from './Icon.tsx'
 
@@ -15,6 +15,7 @@ const left = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 export function RiverPill() {
   const craft = useStore(myCraft)
   const line = useStore((s) => s.floats[s.myId])
+  const hook = useStore((s) => s.hook)
   const place = useStore((s) => s.boatLine.indexOf(s.myId))
   const mine = useStore((s) => s.crafts.find((c) => c.held?.id === s.myId))
   const myId = useStore((s) => s.myId)
@@ -40,10 +41,11 @@ export function RiverPill() {
       </div>
     )
   }
+  if (hook) return <Needle key={hook.since} hook={hook} />
   if (line) return (
     <div className="ride-seat in-tent river-bar" role="group" aria-label="Fishing">
-      <span>{line.bite ? 'Something bites!' : 'Waiting for a bite'}</span>
-      <button className={line.bite ? 'btn primary bite' : 'btn'} onClick={reelIn}>Reel in</button>
+      <span>Waiting for a bite</span>
+      <button className="btn" onClick={reelIn}>Reel in</button>
       {room > 0 && <button className="btn" onClick={() => openBucket()}>Bucket {fish}/{room}</button>}
     </div>
   )
@@ -55,6 +57,52 @@ export function RiverPill() {
     </div>
   )
   return null
+}
+
+/** The needle that swings after a bite. Stopped in the green middle, the fish is yours. */
+function Needle({ hook }: { hook: NonNullable<State['hook']> }) {
+  const at = useRef<HTMLElement>(null)
+  const touch = useStore((s) => s.touch)
+  const { pull, since, stop } = hook
+  useEffect(() => {
+    let raf = 0
+    const draw = () => {
+      if (stop === undefined) { needle.shown = performance.now() - since; raf = requestAnimationFrame(draw) }
+      if (at.current) at.current.style.left = `${50 + needleAt(pull, stop ?? needle.shown) * 50}%`
+    }
+    draw()
+    return () => cancelAnimationFrame(raf)
+  }, [pull, since, stop])
+  const hit = stop !== undefined && inZone(pull, stop)
+  return (
+    <div className={`needle panel${stop === undefined ? '' : hit ? ' hit' : ' miss'}`} role="group" aria-label="A bite" onPointerDown={reelIn}>
+      <p role="status">{stop === undefined ? <><b>A bite!</b> Stop the needle in the green</> : <b>{hit ? 'Got it!' : 'Missed'}</b>}</p>
+      <div className="needle-bar"><i className="needle-zone" style={{ width: `${pull.zone * 100}%` }} /><i ref={at} className="needle-pin" /></div>
+      <button className="btn primary" onClick={reelIn} disabled={stop !== undefined}>Stop{!touch && <kbd>F</kbd>}</button>
+    </div>
+  )
+}
+/** What you just caught, for a few seconds. It leaves the controls alone, and a tap puts it away. */
+export function CatchCard() {
+  const c = useStore((s) => s.landed)
+  const fish = useStore((s) => s.bucket.length)
+  useEffect(() => {
+    if (!c) return
+    const t = setTimeout(() => set({ landed: null }), c.small ? 3000 : FISH[c.fish].rare >= 2 ? 8000 : 5500)
+    return () => clearTimeout(t)
+  }, [c])
+  if (!c) return null
+  const kind = FISH[c.fish]
+  return (
+    <button key={c.key} className={`catch-card panel r${kind.rare}`} onClick={() => set({ landed: null })} aria-live="polite">
+      <small>You caught {/^[AEIOU]/.test(kind.name) ? 'an' : 'a'}</small>
+      <span className="catch-pic"><FishPic id={c.fish} /></span>
+      <b>{kind.name}</b>
+      <span className="catch-facts"><i style={{ color: RARE[kind.rare] }}>{RARITY[kind.rare]}</i><i>{kgText(c.kg)}</i><i><Icon n="coin" size={14} />{fishPrice(c)}</i></span>
+      {c.best && <em>Your heaviest so far!</em>}
+      <small>{c.kept ? `In your bucket, ${fish} of ${c.room}` : c.room ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'}</small>
+    </button>
+  )
 }
 
 /** Swimming: what to dive with, and the way down. Under water: how much air is left, and the way up. */

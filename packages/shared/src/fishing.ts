@@ -7,17 +7,17 @@ import type { StockItem } from './items.ts'
 import { WADE, WATER, deckAt, inValley } from './river.ts'
 import { hill } from './park.ts'
 
-export interface Rod { tier: 1 | 2 | 3; /** Seconds until something bites, from and to. */ wait: [number, number]; /** How often it stays on the hook, 0 to 1. */ land: number; /** A kind one step rarer comes so many times as often as its odds say. */ luck: number }
+export interface Rod { tier: 1 | 2 | 3; /** Seconds until something bites, from and to. */ wait: [number, number]; /** How wide the green middle of the needle's bar is, from its center to its edge, where the whole bar goes from -1 to 1. */ zone: number; /** A kind one step rarer comes so many times as often as its odds say. */ luck: number }
 export const RODS = {
-  rod: { tier: 1, wait: [7, 18], land: 0.62, luck: 1 },
-  rod2: { tier: 2, wait: [5, 13], land: 0.76, luck: 1.5 },
-  rod3: { tier: 3, wait: [3.5, 9], land: 0.9, luck: 2.2 },
+  rod: { tier: 1, wait: [7, 18], zone: 0.18, luck: 1 },
+  rod2: { tier: 2, wait: [5, 13], zone: 0.22, luck: 1.5 },
+  rod3: { tier: 3, wait: [3.5, 9], zone: 0.27, luck: 2.2 },
 } as const satisfies Partial<Record<StockItem, Rod>>
 export type RodItem = keyof typeof RODS
 export const isRod = (x: unknown): x is RodItem => typeof x === 'string' && Object.hasOwn(RODS, x)
 export const FISHING = {
-  /** So long one has to reel in after a bite. */
-  reelMs: 4500,
+  /** So long one has to stop the needle after a bite. */
+  reelMs: 6000,
   /** How far out the float lands. */
   from: 2.5, reach: 9,
   /** So long after buying fish from a player the Store buys from them again. There is no limit on how many, or on a day (Rin, 2026-12-28). */
@@ -68,6 +68,17 @@ export function luckyFish(rod: RodItem, a: number, b: number): { fish: FishId; k
   // Big ones are few
   return { fish, kg: Math.max(0.01, Math.round((lo + (hi - lo) * b ** 2.4) * 100) / 100) }
 }
+/**
+ * A bite is a needle that swings over a bar, and the fish is landed when it is stopped in the green middle (Rin,
+ * 2026-12-28). `ms` is one swing there and back, `zone` half the width of the middle. Rarer fish pull harder.
+ */
+export interface Pull { ms: number; zone: number }
+const SWING = [2200, 1800, 1500, 1250] as const
+const TIGHT = [1, 0.9, 0.8, 0.7] as const
+export const pullOf = (rod: RodItem, fish: FishId): Pull => ({ ms: SWING[FISH[fish].rare], zone: Math.round(RODS[rod].zone * TIGHT[FISH[fish].rare] * 1000) / 1000 })
+/** Where the needle is so long after the bite, -1 to 1. It starts at the left end. */
+export const needleAt = (p: Pull, t: number) => -Math.cos((t / p.ms) * Math.PI * 2)
+export const inZone = (p: Pull, t: number) => Math.abs(needleAt(p, t)) <= p.zone + 0.005
 export const kgText = (kg: number) => (kg < 1 ? `${Math.round(kg * 1000)} g` : `${kg.toFixed(kg < 10 ? 1 : 0)} kg`)
 /** Which one is in the net scoop, by two throws of the dice as in `luckyFish`. */
 export const SCOOP_IDS = FISH_IDS.filter((f) => (FISH[f] as FishKind).scoop)

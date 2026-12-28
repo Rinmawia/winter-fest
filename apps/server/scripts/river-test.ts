@@ -63,12 +63,16 @@ assert.equal((await me.wait('stock', (m) => m.item === 'bucket' && m.n === 0)).n
 me.move(at(bank.x, bank.z, bank.ry, Anim.sit))
 let caught = 0
 let slipped = 0
+let tries = 0
 const until = Date.now() + 75_000
 while (!caught && Date.now() < until) {
   me.log = me.log.filter((m) => !['line', 'lost', 'landed', 'bucket'].includes(m.t))
   me.send({ t: 'cast', x: bank.c.x, z: bank.c.z })
-  await me.wait('line', (m) => m.id === me.id && !!m.bite, 19_500)
-  me.send({ t: 'reel' })
+  const { pull } = await me.wait('line', (m) => m.id === me.id && !!m.bite, 19_500)
+  // The first one is missed: the needle at the end of its bar. Then one said to be in the middle before it can be there
+  const mid = pull!.ms / 4
+  if (tries++ > 1) await wait(mid)
+  me.send({ t: 'reel', at: tries === 1 ? 0 : mid })
   const got = await Promise.race([me.wait('landed', (m) => m.id === me.id).catch(() => null), me.wait('lost').then(() => null, () => null)])
   if (!got) { slipped++; continue }
   caught++

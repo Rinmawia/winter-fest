@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
-  fishPrice, fishWorth, bucketRoom, BUCKETS_FULL, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
+  ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
+  fishPrice, inZone, needleAt, pullOf, fishWorth, bucketRoom, BUCKETS_FULL, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
 } from '../src/index.ts'
 
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -66,7 +66,15 @@ test('better rods bring rarer fish, and every kind can be caught', () => {
   }
   const [a, b, c] = [share('rod'), share('rod2'), share('rod3')]
   assert.ok(a > 0.03 && a < b && b < c && c < 0.4, `${a} ${b} ${c}`)
-  assert.ok(RODS.rod.land < RODS.rod2.land && RODS.rod2.land < RODS.rod3.land)
+})
+test('the needle after a bite goes through the green middle, which is wider with a better rod and tighter for a rare fish', () => {
+  const green = (rod: RodItem, fish: keyof typeof FISH) => { const p = pullOf(rod, fish); let n = 0; for (let t = 0; t < p.ms; t++) n += +inZone(p, t); return n / 2 }
+  for (const fish of ['garra', 'labeo', 'goonch', 'goldenMahseer'] as const) assert.ok(green('rod', fish) < green('rod2', fish) && green('rod2', fish) < green('rod3', fish))
+  // Milliseconds in the green on each way through: hard, but there is time for it
+  const all = (['garra', 'labeo', 'goonch', 'goldenMahseer'] as const).map((f) => green('rod', f))
+  assert.ok(all.every((n, i) => !i || n < all[i - 1]) && all[0] < 140 && all[3] > 45, `${all}`)
+  const p = pullOf('rod', 'garra')
+  assert.deepEqual([needleAt(p, 0), inZone(p, 0), inZone(p, p.ms / 4)], [-1, false, true])
 })
 test('a float lands in the water, from the bank, the jetty and the bridge, and nowhere else', () => {
   for (const [x, z, ry] of [[-62, 186, Math.PI / 2], [JETTY.x1 - 0.6, JETTY.z, Math.PI / 2], [-9.3, 222, 0.8]]) { const f = castSpot(x, z, ry); assert.ok(f && fishy(f.x, f.z), `${x} ${z}`) }

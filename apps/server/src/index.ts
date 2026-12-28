@@ -1403,7 +1403,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'cast':
         return this.river.cast(me, m)
       case 'reel':
-        return this.river.reel(me)
+        return this.river.reel(me, m.at)
       case 'scoop':
         return this.river.scoop(me, m)
       case 'castOff':

@@ -25,7 +25,7 @@ import type { SkyPick } from './sky.ts'
 import type { FloorTurn } from './floor.ts'
 import type { Fetch } from './clover.ts'
 import type { Speaker, SpeakerDo, SpeakerMsg, SpeakerRoom } from './speaker.ts'
-import type { Caught, FishId } from './fishing.ts'
+import type { Pull, Caught, FishId } from './fishing.ts'
 import type { Craft, CraftDo, CraftMsg } from './crafts.ts'
 import type { Dive, DiveKit } from './dive.ts'
 import type { Cup } from './zupui.ts'
@@ -160,7 +160,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 42
+export const PROTOCOL = 43
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -287,7 +287,7 @@ export type ClientMsg =
   /** A stick thrown for Clover, see clover.ts, and enough of it for now. */
   /** Fishing at the river, see fishing.ts: throw the line out, pull it in, and let a fish out of the bucket go. */
   | { t: 'cast'; x: number; z: number }
-  | { t: 'reel' }
+  | { t: 'reel'; /** How long after the bite the needle was stopped, in ms. */ at?: number }
   | { t: 'castOff' }
   /** One sweep with the net scoop, there. */
   | { t: 'scoop'; x: number; z: number }
@@ -489,7 +489,7 @@ export type ServerMsg =
   | { t: 'floor'; on: FloorTurn[] }
   /** Your turn is over, or cannot begin yet. `got` coins were given in it, and from `again` on you can go back. */
   /** Somebody's float is on the water, something pulls at it, or it is gone. */
-  | { t: 'line'; id: string; at: [x: number, z: number] | null; bite?: true }
+  | { t: 'line'; id: string; at: [x: number, z: number] | null; bite?: true; /** How the needle moves for whoever has to stop it. */ pull?: Pull }
   /** Somebody landed a fish. `kept` is false without room in a bucket. `lost` is only told to the one it got away from. */
   | { t: 'landed'; id: string; fish: FishId; kg: number; kept: boolean; best?: true }
   /** Somebody went under water, or their dive is over. `tank` is only told to the diver: the seconds left in the tank they opened. */

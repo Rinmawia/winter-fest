@@ -1,6 +1,6 @@
 import {
   BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
-  BUCKETS_FULL, type BucketItem, bucketRoom, fishWorth, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, luckyScoop, scoopSpot, SCOOP, zoneAt,
+  BUCKETS_FULL, type BucketItem, bucketRoom, fishWorth, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, inZone, pullOf, type Pull, luckyScoop, scoopSpot, SCOOP, zoneAt,
   type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
 
@@ -26,7 +26,7 @@ interface Host {
   fishMoved(uid: string): void
 }
 /** A line in the water. `bite` is when something pulls. */
-interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; told: boolean }
+interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; /** What is on the hook, and when they were told, from the bite on. */ on?: { fish: FishId; kg: number; pull: Pull; at: number } }
 const r2 = (n: number) => Math.round(n * 100) / 100
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a)
 
@@ -78,20 +78,22 @@ export class River {
     if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1 || this.craftOf(me.id)) return
     const { x, z } = m
     if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - me.p[0], z - me.p[2]) > FISHING.reach + 2 || !fishy(x, z) || !castSpot(me.p[0], me.p[2], Math.atan2(x - me.p[0], z - me.p[2]))) return
-    this.lines.set(me.id, { rod: me.hold, at: [r2(x), r2(z)], from: [me.p[0], me.p[2]], bite: Date.now() + between(RODS[me.hold].wait) * 1000, told: false })
+    this.lines.set(me.id, { rod: me.hold, at: [r2(x), r2(z)], from: [me.p[0], me.p[2]], bite: Date.now() + between(RODS[me.hold].wait) * 1000 })
     this.h.all({ t: 'line', id: me.id, at: [r2(x), r2(z)] })
   }
   private wind(id: string) {
     if (this.lines.delete(id)) this.h.all({ t: 'line', id, at: null })
   }
   castOff = (me: Who) => this.wind(me.id)
-  reel(me: Who) {
+  reel(me: Who, at: unknown) {
     const l = this.lines.get(me.id)
     if (!l) return
     this.wind(me.id)
-    if (!l.told) return this.h.sendTo(me.id, { t: 'lost', why: 'early' })
-    if (Math.random() > RODS[l.rod].land) return this.h.sendTo(me.id, { t: 'lost', why: 'slip' })
-    const { fish, kg } = luckyFish(l.rod, Math.random(), Math.random())
+    if (!l.on) return this.h.sendTo(me.id, { t: 'lost', why: 'early' })
+    const { fish, kg, pull } = l.on
+    // Their needle began a little after ours, and their word takes a moment to get here
+    const gone = Date.now() - l.on.at
+    if (typeof at !== 'number' || !(at >= 0 && at <= gone + 100 && at >= gone - 2500) || !inZone(pull, at)) return this.h.sendTo(me.id, { t: 'lost', why: 'slip' })
     this.h.all({ t: 'landed', id: me.id, fish, kg, ...this.keep(me, fish, kg) })
   }
   /** One sweep of the net scoop in the shallows. */
@@ -396,9 +398,13 @@ export class River {
     for (const [id, l] of this.lines) {
       const p = this.h.players.get(id)
       if (!p || p.hold !== l.rod || Math.hypot(p.p[0] - l.from[0], p.p[2] - l.from[1]) > 1.5) this.wind(id)
-      else if (!l.told && now >= l.bite) { l.told = true; this.h.all({ t: 'line', id, at: l.at, bite: true }) }
+      else if (!l.on && now >= l.bite) {
+        const got = luckyFish(l.rod, Math.random(), Math.random())
+        l.on = { ...got, pull: pullOf(l.rod, got.fish), at: now }
+        this.h.all({ t: 'line', id, at: l.at, bite: true, pull: l.on.pull })
+      }
       // Half a second more for the way there and back
-      else if (l.told && now > l.bite + FISHING.reelMs + 500) { this.wind(id); this.h.sendTo(id, { t: 'lost', why: 'late' }) }
+      else if (l.on && now > l.on.at + FISHING.reelMs + 500) { this.wind(id); this.h.sendTo(id, { t: 'lost', why: 'late' }) }
     }
     for (const [id, d] of this.dives) {
       const p = this.h.players.get(id)?.p

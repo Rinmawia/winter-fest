@@ -1,5 +1,5 @@
 import {
-  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castSpot, craftAt, craftSeat, deckAt, depthAt,
+  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castSpot, craftAt, craftSeat, deckAt, depthAt,
   anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
@@ -28,12 +28,17 @@ export function riverWelcome(m: River) {
   // A new connection is a new place in the world: whatever one sat in went on without them
   if (seat.on?.kind === 'craft') { seat.on.exit = ashore(me.pos.x, me.pos.z); leaveSeat(true) }
 }
-export function gotLine({ id, at, bite }: Extract<ServerMsg, { t: 'line' }>) {
+export function gotLine({ id, at, bite, pull }: Extract<ServerMsg, { t: 'line' }>) {
   const { [id]: was, ...rest } = get().floats
   set({ floats: at ? { ...rest, [id]: { at, bite: bite ? performance.now() : 0 } } : rest })
   const e = id === me.id ? me : ents.get(id)
   if (at && (!was || bite) && e && near(e.pos.x, e.pos.z, 30)) playAt('plop', at[0], WATER, at[1], { vol: bite ? 0.7 : 0.45, ref: 5, pace: bite ? 0.8 : 1.15 })
   if (id !== me.id) return
+  const { hook } = get()
+  // A stopped needle stays a moment, to see where it is
+  if (at) set({ hook: bite && pull ? { pull, since: performance.now() } : null })
+  else if (hook?.stop === undefined) set({ hook: null })
+  else setTimeout(() => { if (get().hook === hook) set({ hook: null }) }, 900)
   if (!at) { if (emote.code === Anim.fish) emote.until = 0; return }
   if (!was) {
     // From a camping chair, or the ground, one stays seated and only the arms do something (Rin, 2026-12-27)
@@ -50,6 +55,8 @@ export function gotLine({ id, at, bite }: Extract<ServerMsg, { t: 'line' }>) {
 /** Fish on their way out of the water to whoever caught them, for the scene. */
 export interface Catch { id: string; fish: FishId; at: number; from: [number, number] }
 export const catches: Catch[] = []
+/** Counts the cards for what you caught, see CatchCard. */
+let shown = 0
 export function gotLanded({ id, fish, kg, kept, best }: Omit<Extract<ServerMsg, { t: 'landed' }>, 't'>, from?: [number, number]) {
   const s = get()
   const e = id === me.id ? me : ents.get(id)
@@ -60,16 +67,14 @@ export function gotLanded({ id, fish, kg, kept, best }: Omit<Extract<ServerMsg, 
   }
   if (id === me.id) {
     blip(kind.rare ? 'tada' : 'good')
-    const how = kind.rare ? `${RARITY[kind.rare]}! ` : ''
-    const where = kept ? 'It is in your bucket.' : bucketSpace() ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'
-    toast(`${how}You caught ${/^[AEIOU]/.test(kind.name) ? 'an' : 'a'} ${kind.name}, ${kgText(kg)}${best ? ', your heaviest so far' : ''}. ${where}`)
+    set({ landed: { key: ++shown, fish, kg, kept, best: !!best, room: bucketSpace(), small: !!from } })
   } else if (kind.rare >= 2) addLine({ id: '', name: '', text: `${s.players[id]?.name ?? 'Somebody'} caught a ${kind.name} at the riverside, ${kgText(kg)}!`, system: true })
 }
 /** Where each float lay last, as it is gone by the time the fish is there. */
 const lastAt = new Map<string, [number, number]>()
 export function gotLost(why: 'early' | 'late' | 'slip') {
   blip('bad')
-  toast(why === 'early' ? 'Nothing was on the hook yet. Wait until the float goes under.' : why === 'late' ? 'Too slow, it took the bait and swam off.' : 'So close! It slipped off the hook.')
+  toast(why === 'early' ? 'Nothing was on the hook yet. Wait until the float goes under.' : why === 'late' ? 'Too slow, it took the bait and swam off.' : 'It slipped off the hook. Stop the needle in the green middle.')
 }
 export function gotCraft(c: Craft) {
   const { crafts } = get()
@@ -102,7 +107,8 @@ let sat = false
 export const myBuckets = (kind: BucketItem, s = get()) => s.stock[kind] + s.gear.filter((g) => g.kind === kind && isMine(g)).length
 /** Out with the line, or in with it. */
 export function useRod() {
-  if (myLine()) return reelIn()
+  // While the stopped needle still shows, one press too many does not throw the line out again
+  if (myLine() || get().hook) return reelIn()
   if (seat.on?.kind === 'craft') return toast('No fishing from here, it needs both hands on dry ground.')
   const seated = me.anim === Anim.sit
   if (seat.on && !seated) return
@@ -111,8 +117,17 @@ export function useRod() {
   if (!at) return toast(get().zone === 'river' ? seated ? 'No water before you. Sit closer to the river, or turn your chair towards it.' : 'Stand at the water and look at the river to cast.' : 'Fish live in the river, down at the Riverside. The path leaves the hill road above the gate.')
   send({ t: 'cast', x: at.x, z: at.z })
 }
+/** Where the needle was in the last picture, in ms since the bite: what one saw is what counts. */
+export const needle = { shown: 0 }
+/** Stops the needle after a bite, or pulls the line in with nothing on it. */
 export function reelIn() {
-  send({ t: 'reel' })
+  const { hook } = get()
+  if (hook) {
+    // Once is enough, and a press that was meant for the waiting line does not count
+    if (hook.stop !== undefined || performance.now() - hook.since < 350) return
+    set({ hook: { ...hook, stop: needle.shown } })
+    send({ t: 'reel', at: Math.round(needle.shown) })
+  } else send({ t: 'reel' })
   me.pose.kick = performance.now()
 }
 /** The net comes up again so long after it went in, and only then one sees what is in it. */

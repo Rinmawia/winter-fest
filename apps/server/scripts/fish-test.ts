@@ -36,8 +36,9 @@ const until = Date.now() + 90_000
 while (fish.length < 3 && Date.now() < until) {
   me.log = me.log.filter((m) => !['line', 'lost', 'landed', 'bucket'].includes(m.t))
   me.send({ t: 'cast', ...bank.c })
-  await me.wait('line', (m) => m.id === me.id && !!m.bite, 12_000)
-  me.send({ t: 'reel' })
+  const { pull } = await me.wait('line', (m) => m.id === me.id && !!m.bite, 12_000)
+  await wait(pull!.ms / 4)
+  me.send({ t: 'reel', at: pull!.ms / 4 })
   const got = await Promise.race([me.wait('landed', (m) => m.id === me.id).catch(() => null), me.wait('lost').then(() => null, () => null)])
   if (got) fish = (await me.wait('bucket')).fish
 }

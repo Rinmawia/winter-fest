@@ -28,7 +28,7 @@ import { bedKind, dozeOff, inBed, lookWithin, placeMove, rest, sitting, turnMove
 import { rectOf } from '../lib/rect.ts'
 import { NearBar } from './Camp.tsx'
 import { JobCards, JobPill, WayPill } from './Jobs.tsx'
-import { DivePill, RiverPill } from './River.tsx'
+import { CatchCard, DivePill, RiverPill } from './River.tsx'
 import { InvAsks } from './InvadersGame.tsx'
 import { ArmButton, ArmsBar, GunDock } from './Arms.tsx'
 
@@ -170,6 +170,7 @@ export function Hud() {
       {touch && emotes && !photo && <div className="emotes panel touch-emotes">{myEmotes(owned, legend).map(({ label, code, ms }) => <button key={label} className="btn" onClick={() => { playEmote(code, ms); setEmotes(false) }}>{label}</button>)}<button className="btn flash" onClick={() => { waveLight(); setEmotes(false) }}>Wave phone flash</button><button className="btn primary" onClick={() => openStore('emotes')}>More emotes</button></div>}
       {touch && !photo && <TouchChat />}
       {!photo && <Bottom touch={touch} />}
+      {!photo && <CatchCard />}
       <Asks />
       {!needsTap && !photo && <SpeakerSound />}
       {needsTap && !photo && <button className="btn primary tap-sound" data-sound onClick={turnOnStageSound}>Turn on stage sound</button>}
