@@ -1,8 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { isMelee, isWeapon, kitOf } from '@winter-fest/shared'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { inMatch, myLoadout } from '../lib/actions.ts'
+import { gunUp, own } from '../lib/firstPerson.ts'
 import { input, me } from '../lib/runtime.ts'
 import { get, useStore } from '../lib/store.ts'
 import { HeldItem } from './Avatar.tsx'
@@ -14,7 +15,7 @@ import { HeldItem } from './Avatar.tsx'
 export function FirstPersonGun() {
   const camera = useThree((s) => s.camera)
   const hold = useStore((s) => s.hold)
-  const on = useStore((s) => inMatch(s) && !s.war.out.includes(s.myId))
+  const on = useStore((s) => (inMatch(s) && !s.war.out.includes(s.myId)) || s.fpv)
   const kit = useStore((s) => kitOf(myLoadout(s)))
   const root = useRef<THREE.Group>(null!)
   const t = useRef(0)
@@ -23,6 +24,11 @@ export function FirstPersonGun() {
   useFrame((_, dt) => {
     const g = root.current
     if (!g) return
+    const s0 = get()
+    // Out of a match only while the weapon is up, and never in the stage cam's picture
+    const shown = inMatch(s0) || gunUp(s0)
+    if (shown) own.only.add(g)
+    else { own.only.delete(g); g.visible = false }
     g.position.copy(camera.position)
     g.quaternion.copy(camera.quaternion)
     const moving = Math.hypot(input.stick.x, input.stick.y) > 0.1 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.keys.has(k))
@@ -53,6 +59,7 @@ export function FirstPersonGun() {
     m.position.y = 0.02 - (k < 0.3 ? (k / 0.3) ** 2 * 0.4 : k < 0.82 ? Math.max(0, 1 - (k - 0.5) / 0.32) * 0.34 : 0)
     m.rotation.x = k < 0.3 ? k * 1.2 : 0
   }, -1)
+  useEffect(() => { const g = root.current; return () => void own.only.delete(g) }, [on, hold])
   if (!on || !hold || !isWeapon(hold)) return null
   return (
     <group ref={root}>

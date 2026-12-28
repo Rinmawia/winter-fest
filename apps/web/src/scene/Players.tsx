@@ -17,6 +17,7 @@ import { handGap, handSwap } from '../lib/bench.ts'
 import { heldInPod, outOfShot } from '../lib/pod.ts'
 import { lockedHint } from '../lib/pods.ts'
 import { drone, flyDrone, carryDrone } from '../lib/drone.ts'
+import { gunUp, inEyes, own } from '../lib/firstPerson.ts'
 import { filming } from '../lib/filming.ts'
 import { STREET_LOUD, streetOtb } from '../lib/otb.ts'
 import { roundCamps, stepCamps } from '../lib/camp.ts'
@@ -91,6 +92,22 @@ function jumpHint() {
   toast('Jump to stand up.')
 }
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+
+/** How far you can look round in first person before the body turns too, while somebody holds on to you. */
+const NECK = 1.3
+/** Your heading a frame ago, and what was turning it, for the view through your eyes. */
+const turnedBy = { ry: 0, by: '' }
+/** In first person the view goes along with whatever turns the body: a ride, a boat, or the one you follow. You still look around freely on top of that. */
+function turnEyes(dt: number) {
+  const s = get()
+  const by = !inEyes(s) ? '' : seat.on ? seat.on.kind : me.pose.aboard ? 'aboard' : s.links.some((l) => l.follower === me.id) ? 'hand' : s.following || force.hold ? 'feet' : ''
+  if (by === 'feet') cam.yaw += angleTo(cam.yaw, me.ry + Math.PI) * (1 - Math.exp(-5 * dt))
+  // Sitting down somewhere, you look ahead
+  else if (by && by !== turnedBy.by) cam.yaw = me.ry + Math.PI
+  else if (by) cam.yaw += angleTo(turnedBy.ry, me.ry)
+  turnedBy.ry = me.ry
+  turnedBy.by = by
+}
 
 /** Whether a Phung is on your shoulders, to say so once. */
 let loaded = false
@@ -226,8 +243,16 @@ function stepMe(dt: number) {
   const moving = mag > 0.08
   // Facing is spoken for while aiming or framing a selfie, so walking turns into sidestepping
   const aim = aiming()
-  const strafe = aim || !!scoot || (cam.photo && cam.selfie)
+  // In first person the body faces where you look, so walking sideways or back is just that. On wheels or led by the feet it goes its own way
+  const eyes = !aim && !scoot && !ride.on && !s.following && !held_ && inEyes(s)
+  const strafe = aim || eyes || !!scoot || (cam.photo && cam.selfie)
   if (aim) me.ry += angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-22 * dt))
+  else if (eyes) {
+    // Hand in hand, standing still, only the head turns at first, or you could never look at each other
+    const off = angleTo(me.ry, cam.yaw + Math.PI)
+    const free = !moving && s.links.some((l) => l.leader === me.id) ? NECK : 0
+    if (Math.abs(off) > free) me.ry += (off - Math.sign(off) * free) * (1 - Math.exp(-22 * dt))
+  }
   me.pose.aim = aim ? -cam.pitch : 0
   // Following somebody or being called ends it, see above
   const down = now < emote.until ? scoot : undefined
@@ -575,6 +600,7 @@ function Simulation() {
       }
       b.ry = a.ry
     }
+    turnEyes(dt)
     // Up again, the arm is down again
     if (me.anim !== Anim.lie && me.anim !== Anim.point) pointing.on = false
     const clock = serverNow()
@@ -624,12 +650,12 @@ function Simulation() {
         e.shadow.position.y = 0.03 - up
         e.shadow.scale.setScalar(up > 6 || e.flat ? 0 : 1.3 * Math.max(0.45, 1 - up * 0.22))
       }
-      // Anyone pressed up against the lens is hidden, so a crowd never blocks the view
+      // Anyone pressed up against the lens is hidden, so a crowd never blocks the view. Through your own eyes people come much closer, and whoever holds on to you closer still
       // Lying, the chest is behind the feet and near the ground
       const back = 1.1 * (e.flat ?? 0)
       const lens = Math.hypot(camera.position.x - e.pos.x + Math.sin(e.ry) * back, camera.position.y - e.pos.y - 1.2 + (e.flat ?? 0), camera.position.z - e.pos.z + Math.cos(e.ry) * back)
       if (e === me) feed.meShown = !gone.includes(me.id)
-      e.obj.visible = e === me ? !(cam.photo && !cam.selfie && !cam.kite) && !gone.includes(me.id) && lens > (IN_TENT.has(me.anim) ? 0.4 : 0.9) : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
+      e.obj.visible = e === me ? !(cam.photo && !cam.selfie && !cam.kite) && !gone.includes(me.id) && (inEyes() ? !gunUp() : lens > (IN_TENT.has(me.anim) ? 0.4 : 0.9)) : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > (!inEyes() ? 1.7 : links.some((l) => (l.leader === myId && l.follower === e.id) || (l.follower === myId && l.leader === e.id)) ? 0.5 : 0.75)
     }
     if (streetOtb.since) dancers.set('otb', { pos: streetOtb.pos, since: streetOtb.since, loud: STREET_LOUD })
     stepLegends(dt)
@@ -829,6 +855,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const shadow = useRef<THREE.Mesh>(null)
   const over = useRef<THREE.Group>(null)
   const low = useRef<number | null>(null)
+  const pleas = useRef<THREE.Group>(null)
   const ent = mine ? me : ents.get(id)
   useEffect(() => {
     if (!ent) return
@@ -836,6 +863,14 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     ent.shadow = shadow.current
     return () => { ent.obj = null; ent.shadow = null }
   }, [ent])
+  // Over your own head, they are not in the view through your eyes
+  const here = !!info && !!ent
+  useEffect(() => {
+    if (!mine || !here) return
+    const all = [over.current, pleas.current].filter((o) => o !== null)
+    all.forEach((o) => own.over.add(o))
+    return () => all.forEach((o) => own.over.delete(o))
+  }, [mine, here])
   useEffect(() => {
     if (!bubble) return
     const t = setTimeout(() => set((s) => {
@@ -894,7 +929,7 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
         {/* Under what they said last, like the next line of a chat */}
         {typing && <TypingDots y={top + 0.45} />}
       </group>
-      <Pleas ent={ent} y={1.5 * sizeOf(tallOf(info.look))} />
+      <group ref={pleas}><Pleas ent={ent} y={1.5 * sizeOf(tallOf(info.look))} /></group>
     </group>
   )
 })

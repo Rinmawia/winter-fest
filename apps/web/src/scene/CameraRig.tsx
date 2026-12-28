@@ -7,6 +7,7 @@ import { aiming, inMatch, scoped } from '../lib/actions.ts'
 import { aimDrone } from './droneCam.ts'
 import { drone } from '../lib/drone.ts'
 import { isUnder } from '../lib/dive.ts'
+import { blink, eyesAt, inEyes } from '../lib/firstPerson.ts'
 import { filming } from '../lib/filming.ts'
 import { seat } from '../lib/fun.ts'
 import { boothView, cam, ents, me, quake, selfieHold } from '../lib/runtime.ts'
@@ -19,6 +20,9 @@ import { pickAt, stage } from '../lib/track.ts'
 
 const eye = new THREE.Vector3()
 const dir = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
+const lean = new THREE.Quaternion()
+const level = new THREE.Quaternion()
 const at = new THREE.Vector3()
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -57,7 +61,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const LIFT_CAM = 7
 
 /**
- * First person in a Gel Blaster match. Otherwise third person orbit, pulled in by walls, and over the right shoulder while aiming, or
+ * First person in a Gel Blaster match, and everywhere with FPV mode on. Otherwise third person orbit, pulled in by walls, and over the right shoulder while aiming, or
  * from the eye through the scope. Photo mode is
  * first person, or a selfie that swings around the hand holding the phone.
  */
@@ -101,13 +105,34 @@ export function CameraRig() {
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
     return back
   }
+  /** The ground shaking under your feet. */
+  const shake = () => {
+    // A Phung walking by: a short jolt that dies away, never for those who asked for less motion
+    if (quake.k > 0.02 && !calm.matches) {
+      const now = performance.now()
+      camera.position.y += quake.k * 0.075 * Math.sin(now / 17)
+      camera.rotateZ(quake.k * 0.006 * Math.sin(now / 23))
+    }
+    // A Phung landing or roaring: far bigger, from all sides, and slower to settle
+    if (quake.long > 0.02 && !calm.matches) {
+      const now = performance.now()
+      const k = quake.long
+      camera.position.y += k * (0.085 * Math.sin(now / 19) + 0.05 * Math.sin(now / 47))
+      camera.translateX(k * 0.06 * Math.sin(now / 29))
+      camera.rotateZ(k * 0.011 * Math.sin(now / 33))
+      camera.rotateX(k * 0.006 * Math.sin(now / 21))
+    }
+  }
   // Before the players move, so bodies and camera use the same direction in a frame
   useFrame((_, dt) => glideLook(dt), -4)
   useFrame((_, dt) => {
     if (filming.on) return filming.camera?.(camera)
     // Keep a useful horizontal view on tall phones
     const tall = size.width < size.height
-    const base = tall ? 72 : 58
+    const eyes = inEyes()
+    if (!eyes) blink()
+    // Your own eyes take in more than a camera behind you
+    const base = eyes ? (tall ? 82 : 68) : tall ? 72 : 58
     const to = scoped() && !cam.photo ? 1 : 0
     scope.current += (to - scope.current) * (1 - Math.exp(-18 * dt))
     if (Math.abs(to - scope.current) < 0.004) scope.current = to
@@ -283,6 +308,17 @@ export function CameraRig() {
         return
       }
     }
+    if (eyes && eyesAt(eye, body, dt)) {
+      camera.position.copy(eye)
+      if (under) camera.position.y = Math.min(WATER - 0.12, camera.position.y)
+      else if (onRiverside(eye.x, eye.z, 40)) camera.position.y = Math.max(WATER + 0.18, camera.position.y)
+      camera.position.y = Math.max(hill(eye.x, eye.z) + 0.2, camera.position.y)
+      camera.lookAt(at.copy(camera.position).sub(dir))
+      // The coaster's slopes and banks tilt your head too
+      if (me.tilt && me.obj && !flat && !calm.matches) camera.quaternion.premultiply(lean.copy(me.obj.quaternion).multiply(level.setFromAxisAngle(UP, -me.ry)))
+      shake()
+      return
+    }
     // In a zip line tower's elevator the walls would pull the camera into the lattice: it stays out
     // past the tower instead, still turning round with the drag, and watches the cab go up or down
     if (seat.on?.kind === 'zip' && [ZIP, ...ZIP.lines].some((t) => Math.hypot(me.pos.x - t.x, me.pos.z - t.z) < ZIP.half)) {
@@ -336,21 +372,7 @@ export function CameraRig() {
     if (under) camera.position.y = Math.min(WATER - 0.22, Math.max(hill(camera.position.x, camera.position.z) + 0.25, camera.position.y))
     else camera.position.y = Math.max(onRiverside(camera.position.x, camera.position.z, 40) ? WATER + 0.25 : 0.25, camera.position.y)
     camera.lookAt(at.copy(camera.position).sub(dir))
-    // A Phung walking by: a short jolt that dies away, never for those who asked for less motion
-    if (quake.k > 0.02 && !calm.matches) {
-      const now = performance.now()
-      camera.position.y += quake.k * 0.075 * Math.sin(now / 17)
-      camera.rotateZ(quake.k * 0.006 * Math.sin(now / 23))
-    }
-    // A Phung landing or roaring: far bigger, from all sides, and slower to settle
-    if (quake.long > 0.02 && !calm.matches) {
-      const now = performance.now()
-      const k = quake.long
-      camera.position.y += k * (0.085 * Math.sin(now / 19) + 0.05 * Math.sin(now / 47))
-      camera.translateX(k * 0.06 * Math.sin(now / 29))
-      camera.rotateZ(k * 0.011 * Math.sin(now / 33))
-      camera.rotateX(k * 0.006 * Math.sin(now / 21))
-    }
+    shake()
   }, -2)
   return null
 }

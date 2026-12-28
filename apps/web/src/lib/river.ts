@@ -8,6 +8,7 @@ import { blip, playAt } from './audio.ts'
 import { isMine, setDown } from './camp.ts'
 import { drone } from './drone.ts'
 import { diveWelcome, diving, stepDive } from './dive.ts'
+import { inEyes } from './firstPerson.ts'
 import { leaveSeat, seat, take } from './fun.ts'
 import { send } from './net.ts'
 import { type Ent, cam, emote, ents, input, me, serverNow } from './runtime.ts'
@@ -336,7 +337,9 @@ function steer(c: Craft, now: number) {
     Object.assign(helm, anchoredAt(c, now), { v: 0 })
     return
   }
-  let to = Math.atan2(x * Math.cos(cam.yaw) + z * Math.sin(cam.yaw), -x * Math.sin(cam.yaw) + z * Math.cos(cam.yaw))
+  // In first person the view turns along with the boat, so there left and right count from the bow and not from where you look
+  const from = inEyes() ? me.ry + Math.PI : cam.yaw
+  let to = Math.atan2(x * Math.cos(from) + z * Math.sin(from), -x * Math.sin(from) + z * Math.cos(from))
   let fast = 1
   if (c.until) {
     const dock = DOCKS[c.id]

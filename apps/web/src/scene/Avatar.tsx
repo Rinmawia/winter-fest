@@ -4,7 +4,8 @@ import { kiteModel } from './Kites.tsx'
 import { WORKOUT, poseOf, isFloaty, KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFlower, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
+import { inEyes, own as own_, ownFigure } from '../lib/firstPerson.ts'
+import { type Pose, cam, me, selfieHold, serverNow } from '../lib/runtime.ts'
 import { floorPose } from './floorDance.ts'
 import { otbPose } from './otbDance.ts'
 import { starNow } from '../lib/stars.ts'
@@ -354,7 +355,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         p[0] = -0.75; p[2] = -0.2; p[1] = -1.05 - up * 0.95; p[3] = 0.2 + up * 0.45
         p[8] = plate ? 0.22 - up * 0.12 : 0; p[12] = 0.1
       }
-      else p[1] = -1.1 + p[1] * 0.2
+      // Up into the picture when it is seen through your own eyes
+      else p[1] = (pose === me.pose && inEyes() ? -1.6 : -1.1) + p[1] * 0.2
     }
     // Fishing from a chair: the arms as when standing, see Anim.fish
     if (pose.angling && !inHand) {
@@ -612,6 +614,13 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
   const torso = useRef<THREE.Group>(null)
   const limbs = { torso, head, armL, armR, legL, legR }
   const figure = useJointed(geo, () => LIMBS.map((l) => limbs[l].current), ROOM)
+  // Your own, for the view through its eyes
+  useEffect(() => {
+    if (pose !== me.pose || !figure) return
+    const undo = ownFigure(figure)
+    const h = (own_.head = head.current)
+    return () => { undo(); if (own_.head === h) own_.head = null }
+  }, [figure, pose])
   // Past what the clothes are cut for, the whole figure is stretched wider or thinner
   const bulk = bulkOf(look.wide)
   const limbBulk = bulk ** 0.75

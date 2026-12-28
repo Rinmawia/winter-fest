@@ -10,7 +10,7 @@ import { FetchPill, FetchPull } from './Fetch.tsx'
 import { joinFromAfar } from '../lib/pods.ts'
 import { useBiz } from '../lib/biz.ts'
 import { cam, marks, me, serverNow } from '../lib/runtime.ts'
-import { bareHint, collect, get, isBare, set, setBare, setPopups, useStore, toggleMouseLook } from '../lib/store.ts'
+import { bareHint, collect, get, isBare, set, setBare, setPopups, useStore, toggleFpv, toggleMouseLook } from '../lib/store.ts'
 import { blip } from '../lib/audio.ts'
 import { turnOnStageSound } from '../scene/MainScreen.tsx'
 import { Chat, TouchChat } from './Chat.tsx'
@@ -143,7 +143,7 @@ export function Hud() {
             {!touch && <button className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (H)" onClick={() => set({ modal: { k: 'keys' } })}><kbd>?</kbd></button>}
             {touch && <button className="icon-btn" aria-label={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} title={chatOverlay ? 'Hide chat overlay' : 'Show chat overlay'} aria-pressed={chatOverlay} onClick={() => set({ chatOverlay: !chatOverlay })}><Icon n="chat" /></button>}
             {touch && <button className="icon-btn" aria-label={popups ? 'Turn off pop-up notifications' : 'Turn on pop-up notifications'} title={popups ? 'Pop-ups on' : 'Pop-ups off'} aria-pressed={popups} onClick={() => setPopups(!popups)}><Icon n={popups ? 'bell' : 'bellOff'} /></button>}
-            {!war && <button className="icon-btn" aria-label="Hide all buttons" title={touch ? 'Hide all buttons' : 'Hide all buttons (I)'} onClick={(e) => { e.currentTarget.blur(); setBare(true) }}><Icon n="eyeOff" />{!touch && <kbd className="k">I</kbd>}</button>}
+            {!war && <ViewMenu touch={touch} />}
             <button className="icon-btn sky" aria-label="Super chat" title="Super chat" onClick={() => set({ modal: { k: 'super' } })}><Icon n="sky" /></button>
             {daily && <button className="icon-btn gift" aria-label="Daily coins" title="Daily coins" onClick={() => set({ modal: { k: 'daily' } })}><Icon n="give" /></button>}
             <button className="icon-btn" data-tour="players" aria-label="Players" title={touch ? 'Players' : 'Players (Tab)'} aria-pressed={roster} onClick={() => set({ roster: !roster })}><Icon n="users" />{!touch && <kbd className="k">Tab</kbd>}</button>
@@ -333,6 +333,7 @@ function RideSeat() {
 
 /** Lying in a tent: fall asleep and wake up, and look at the tent from inside or outside. */
 function InTent() {
+  const fpv = useStore((s) => s.fpv)
   const [, tick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 300)
@@ -344,7 +345,7 @@ function InTent() {
     <div className="ride-seat in-tent">
       <span>{rest.asleep ? 'Sleeping' : `In the ${bedKind()}`}</span>
       <button className="btn primary" onClick={does(() => dozeOff(!rest.asleep))}>{rest.asleep ? 'Wake up' : 'Sleep'}</button>
-      <button className="btn" onClick={does(() => lookWithin(!rest.within))}>{rest.within ? 'Look outside' : 'Look inside'}</button>
+      {!fpv && <button className="btn" onClick={does(() => lookWithin(!rest.within))}>{rest.within ? 'Look outside' : 'Look inside'}</button>}
     </div>
   )
 }
@@ -452,6 +453,34 @@ function Roster() {
         })}
       </ol>
     </section>
+  )
+}
+
+/** The eye at the top: put the menu away, or see through your avatar's eyes. */
+function ViewMenu({ touch }: { touch: boolean }) {
+  const fpv = useStore((s) => s.fpv)
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('pointerdown', off, true)
+    addEventListener('keydown', esc)
+    return () => { removeEventListener('pointerdown', off, true); removeEventListener('keydown', esc) }
+  }, [open])
+  // The keyboard goes back to the game at once
+  const pick = (f: () => void) => (e: React.MouseEvent<HTMLElement>) => { e.currentTarget.blur(); setOpen(false); f() }
+  return (
+    <div className="view-menu" ref={box}>
+      <button className="icon-btn" aria-label="View" title="View" aria-haspopup="menu" aria-expanded={open} aria-pressed={fpv} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setOpen(!open) }}><Icon n="eye" /></button>
+      {open && (
+        <div className="view-drop panel" role="menu">
+          <button role="menuitem" className="btn" onClick={pick(() => setBare(true))}><Icon n="eyeOff" size={20} /><span>Hide menu</span>{!touch && <kbd>I</kbd>}</button>
+          <button role="menuitem" className="btn" onClick={pick(toggleFpv)}><Icon n="eye" size={20} /><span>{fpv ? 'Turn off FPV mode' : 'Turn on FPV mode'}</span>{!touch && <kbd>`</kbd>}</button>
+        </div>
+      )}
+    </div>
   )
 }
 

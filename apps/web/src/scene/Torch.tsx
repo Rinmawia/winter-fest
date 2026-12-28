@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { Anim, PhoneBit, WATER, hill, tallOf } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
+import { inEyes } from '../lib/firstPerson.ts'
 import * as THREE from 'three'
 import { type Ent, cam, ents, me } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
@@ -68,12 +69,15 @@ export function Torch() {
     if (night > 0.01) {
       const own = shines(me)
       const others = [...ents.values()].filter((e) => shines(e) && e.pos.distanceTo(eye) < FAR).sort((a, b) => a.pos.distanceToSquared(eye) - b.pos.distanceToSquared(eye))
-      const filming = cam.photo && get().light
+      const eyes = inEyes() && own
+      const filming = eyes || (cam.photo && get().light)
       const real = filming ? null : own ? me : others[0]
       if (filming) {
         // With the camera out it is the flash beside the lens, and close to a face it takes little
         camera.getWorldDirection(way)
         at.copy(eye)
+        // In first person it is in the hand, a little lower
+        if (eyes) at.y -= 0.35
         l.intensity = (cam.selfie ? 5 : 130) * night
       } else if (real) {
         aim(real)
@@ -82,7 +86,7 @@ export function Torch() {
       l.position.copy(at)
       l.target.position.copy(at).add(way)
       l.target.updateMatrixWorld()
-      const all = own && !cam.photo ? [me, ...others] : others
+      const all = own && !cam.photo && !eyes ? [me, ...others] : others
       for (const e of all.slice(0, SEEN)) {
         aim(e)
         o.position.copy(at)

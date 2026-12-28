@@ -9,10 +9,11 @@ import { craftOff } from './river.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
 import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setRealistic, minimizeDrone, openDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
+import { inEyes } from './firstPerson.ts'
 import { portrait } from './portrait.ts'
 import { setLens } from './lens.ts'
 import { cam, input } from './runtime.ts'
-import { get, isBare, set, setBare, toggleMouseLook, uiBusy } from './store.ts'
+import { get, isBare, set, setBare, toggleFpv, toggleMouseLook, uiBusy } from './store.ts'
 import { openOutfits } from '../ui/Editor.tsx'
 
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'])
@@ -34,7 +35,9 @@ export function turn(dx: number, dy: number) {
   if (drone.on) [dx, dy] = upright(dx, dy)
   if (drone.on && drone.target) return steer(dx, dy)
   cam.yaw -= dx
-  cam.pitch = Math.max(-1.1, Math.min(1.25, cam.pitch + dy))
+  // Your own eyes look further up and down than a camera behind you can go
+  const [up, down] = inEyes() ? [-1.45, 1.4] : [-1.1, 1.25]
+  cam.pitch = Math.max(up, Math.min(down, cam.pitch + dy))
 }
 /** Mouse turns still to come. Mouse news arrives in uneven lumps, so each frame takes a share of it and the view glides. */
 const pending = { x: 0, y: 0 }
@@ -55,7 +58,7 @@ export const zoom = (f: number) => {
   if (drone.on) return zoomDrone(f)
   if (cam.photo) setLens(cam.lens / f)
   else if (scoped()) cam.zoom = Math.max(1.5, Math.min(gunNow()?.scope ?? 2, cam.zoom / f))
-  else cam.dist = Math.max(2, Math.min(16, cam.dist * f))
+  else if (!inEyes()) cam.dist = Math.max(2, Math.min(16, cam.dist * f))
 }
 
 /** Moving the mouse across the whole window turns the view this far round, and this far up or down (radians). */
@@ -172,6 +175,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
       // X: arm mode on and off. A weapon takes the place of anything from the bag in hand
       else if (e.code === 'KeyX') { if (!inMatch(s)) toggleArms() }
       else if (e.code === 'KeyU') { if (!inMatch(s)) toggleMouseLook() }
+      else if (e.code === 'Backquote') { if (!inMatch(s)) toggleFpv() }
       else if (e.code === 'KeyI') { if (!inMatch(s)) setBare(!s.hideUi) }
       // Lalruanga: Y flies, J opens the spells and the digits pick one. For the other legends J is their power
       else if (e.code === 'KeyY' && isMagician(s)) toggleFly()
