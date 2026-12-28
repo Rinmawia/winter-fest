@@ -1,15 +1,27 @@
 import { useEffect, useState } from 'react'
+import { toast } from './store.ts'
 
 /**
- * Every photo you take, kept on this device in IndexedDB: camera snaps and photobooth prints.
- * Nothing here is sent anywhere; the gallery app reads it back.
+ * The gallery, kept on this device in IndexedDB: photobooth prints, and the photos and videos players choose to keep.
+ * Nothing here is sent anywhere by itself; the gallery app reads it back.
  */
-export interface Shot { id: number; img: string; kind: 'snap' | 'booth'; ts: number }
+export interface Shot {
+  id: number
+  /** A small JPEG as a data URL: what the grid shows, and the whole photo if there is no `file`. For a video, one of its pictures. */
+  img: string
+  kind: 'snap' | 'booth' | 'drone'
+  ts: number
+  /** The full-size photo, or the video. A blob stays on the disk until it is looked at, unlike `img`. */
+  file?: Blob
+}
+export const isVideo = (s: Shot) => !!s.file?.type.startsWith('video')
 
 const DB = 'winter-fest'
 const STORE = 'gallery'
 /** Oldest photos go once there are more than this. */
 const KEEP = 300
+/** No more full-size photos and videos than this together. Nothing is thrown away for a new one: it is refused. */
+const BYTES = 600e6
 let db: Promise<IDBDatabase> | null = null
 const open = () => (db ??= new Promise((ok, fail) => {
   const r = indexedDB.open(DB, 1)
@@ -17,17 +29,19 @@ const open = () => (db ??= new Promise((ok, fail) => {
   r.onsuccess = () => ok(r.result)
   r.onerror = () => fail(r.error)
 }))
-const done = (t: IDBTransaction) => new Promise<void>((ok, fail) => { t.oncomplete = () => ok(); t.onerror = () => fail(t.error) })
+const done = (t: IDBTransaction) => new Promise<void>((ok, fail) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => fail(t.error) })
 
 const listeners = new Set<() => void>()
 const changed = () => { for (const f of listeners) f() }
 
-export async function addShot(img: string, kind: Shot['kind']) {
+/** Keeps a photo or video. `full` means there is no room for it until something is deleted. */
+export async function addShot(img: string, kind: Shot['kind'], file?: Blob): Promise<'kept' | 'full' | 'failed'> {
   try {
+    if (file && (await allShots()).reduce((n, s) => n + (s.file?.size ?? 0), file.size) > BYTES) return 'full'
     const d = await open()
     const t = d.transaction(STORE, 'readwrite')
     const s = t.objectStore(STORE)
-    s.add({ img, kind, ts: Date.now() })
+    s.add({ img, kind, ts: Date.now(), ...(file && { file }) })
     const count = await new Promise<number>((ok) => { const r = s.count(); r.onsuccess = () => ok(r.result) })
     if (count > KEEP) {
       const cur = s.openCursor()
@@ -36,9 +50,17 @@ export async function addShot(img: string, kind: Shot['kind']) {
     }
     await done(t)
     changed()
+    return 'kept'
   } catch (e) {
     console.warn('gallery save failed', e)
+    return e instanceof DOMException && e.name === 'QuotaExceededError' ? 'full' : 'failed'
   }
+}
+/** The same, and says how it went. */
+export async function keepShot(img: string, kind: Shot['kind'], file?: Blob) {
+  const how = await addShot(img, kind, file)
+  toast(how === 'kept' ? 'Saved to your gallery' : how === 'full' ? 'Your gallery is full. Delete something there first.' : 'Could not save that to your gallery.')
+  return how === 'kept'
 }
 export async function removeShot(id: number) {
   const d = await open()
