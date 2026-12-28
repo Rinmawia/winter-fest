@@ -24,6 +24,7 @@ import { reloadWhenNew } from './update.ts'
 const sober = new Map<string, ReturnType<typeof setTimeout>>()
 import { authToken, shownFor } from './account.ts'
 import { cameFrom, wentIn } from './visit.ts'
+import { forgetPages, gonePages, pageId } from './pages.ts'
 import { tellApp, watchApps } from './apps.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
 import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
@@ -77,6 +78,8 @@ function askAgain() {
   again = setTimeout(() => { if (get().conn === 'older') ws?.reconnect() }, 4000 + Math.random() * 3000)
 }
 let opens = 0
+/** The closed pages in the last hello. */
+let told: string[] = []
 export function connect() {
   if (ws) return
   watchApps()
@@ -89,10 +92,11 @@ export function connect() {
   ws.addEventListener('open', async () => {
     const on = ws!
     const opened = ++opens
-    const auth = await authToken()
+    const [auth, gone] = await Promise.all([authToken(), gonePages()])
     if (opened !== opens || on.readyState !== WebSocket.OPEN) return
     const { me: who, items } = get()
-    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', ''), shown: shownFor(), from: cameFrom() } satisfies ClientMsg))
+    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', ''), shown: shownFor(), from: cameFrom(), page: pageId, gone } satisfies ClientMsg))
+    told = gone
   })
   ws.addEventListener('close', () => {
     if (!['full', 'newer', 'older', 'removed', 'away', 'banned'].includes(get().conn)) set((s) => ({ conn: 'offline', links: [], asks: [], offers: [], buying: s.buying === 'opening' ? null : s.buying }))
@@ -177,6 +181,7 @@ function handle(m: ServerMsg) {
   switch (m.t) {
     case 'welcome': {
       wentIn()
+      forgetPages(told)
       freshFloor()
       syncClock(m.now)
       ents.clear()
