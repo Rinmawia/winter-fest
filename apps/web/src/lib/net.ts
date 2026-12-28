@@ -626,7 +626,7 @@ function handle(m: ServerMsg) {
     case 'lost': return gotLost(m.why)
     case 'scooped': return gotScooped(m)
     case 'dive': return gotDive(m)
-    case 'bucket': return set({ bucket: m.fish, ...(m.paid && { fishPaid: m.paid }) })
+    case 'bucket': return set({ bucket: m.fish, ...(m.sellAt !== undefined && { fishSellAt: m.sellAt }) })
     case 'craft': return gotCraft(m.c)
     case 'craftGone': return craftGone(m.id)
     case 'boatLine': return set({ boatLine: m.ids })

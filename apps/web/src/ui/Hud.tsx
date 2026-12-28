@@ -1,5 +1,5 @@
 import { DroneMini } from './DroneHud.tsx'
-import { isPot, REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
+import { isBucket, isPot, REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DANCE_MOVES, askKiss, endKiss, inKiss, leanOn, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
@@ -516,7 +516,7 @@ function MovePill({ touch }: { touch: boolean }) {
   if (!m) return null
   return (
     <div className="move-pill panel" role="toolbar" aria-label="Move it">
-      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : isPot(m.kind) ? 'Zupui' : m.kind} should go.</span></p>
+      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : isPot(m.kind) ? 'Zupui' : isBucket(m.kind) ? 'bucket' : m.kind} should go.</span></p>
       <div>
         <button className="btn primary" onClick={placeMove}>Put it here{!touch && <kbd>E</kbd>}</button>
         <button className="btn" onClick={turnMove}>Turn{!touch && <kbd>R</kbd>}</button>

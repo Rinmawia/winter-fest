@@ -1,6 +1,6 @@
-import { isFloaty, type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, RARITY, bucketRoom, fishPrice, fishSale, indiaDay, kgText } from '@winter-fest/shared'
+import { isFloaty, type Caught, DIVES, type DiveKit, FISH, FISHING, type FishId, type Gear, RARITY, BUCKETS_FULL, BUCKET_IDS, fishPrice, fishWorth, kgText } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
-import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, myBuckets, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
+import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, openBucket, reelIn, sellFish, setOff } from '../lib/river.ts'
 import { airWith, diveState, goUnder, goUp, isRising, kitNow, restLeft } from '../lib/dive.ts'
 import { isMine, setDown, startMove } from '../lib/camp.ts'
 import { orderIn } from '../lib/jobs.ts'
@@ -146,18 +146,17 @@ function Theirs({ g }: { g: Gear }) {
 }
 function Mine({ g }: { g?: Gear }) {
   const fish = useStore((s) => s.bucket)
-  const buckets = useStore(myBuckets)
-  const carried = useStore((s) => s.stock.bucket)
+  const stock = useStore((s) => s.stock)
   const camping = useStore((s) => s.zone === 'river')
-  const room = bucketRoom(buckets)
+  const room = useStore(bucketSpace)
   const best = fish.reduce<Caught | null>((a, f) => (!a || f.kg > a.kg ? f : a), null)
   if (!room && !fish.length) return <><p>You have no bucket yet. With one you keep the fish you catch at the Riverside.</p><button className="btn primary" onClick={() => orderIn('river', ['bucket'])}><Icon n="bag" size={18} />Order a bucket</button></>
   return (
     <>
-      <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside, or scoop in the shallows.' : fish.length >= room ? (buckets < FISHING.buckets ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
+      <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside, or scoop in the shallows.' : fish.length >= room ? (room < BUCKETS_FULL ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
       {fish.length > 0 && <p className="hint">Roast one over a burning bonfire from its menu, or sell it at the Store, under Riverside.</p>}
-      {g ? <button className="btn" onClick={() => startMove('bucket', g.id)}>Move or pick up the bucket</button>
-        : carried > 0 && camping && <button className="btn" onClick={() => { set({ modal: null }); setDown('bucket') }}>Set it down for all to see</button>}
+      {g ? <button className="btn" onClick={() => startMove(g.kind, g.id)}>Move or pick up the bucket</button>
+        : camping && BUCKET_IDS.filter((b) => stock[b] > 0).map((b) => <button key={b} className="btn" onClick={() => { set({ modal: null }); setDown(b) }}>Set {b === 'bucket' ? 'it' : 'the big one'} down for all to see</button>)}
       <ul className="guns fish-list">
         {fish.map((f) => (
           <li key={f.id}><Fish f={f} worth />
@@ -170,19 +169,32 @@ function Mine({ g }: { g?: Gear }) {
 /** In the Store, on the Riverside shelf: the fish in your buckets and what it pays for them. */
 export function FishBuyer() {
   const fish = useStore((s) => s.bucket)
-  const paid = useStore((s) => (s.fishPaid?.day === indiaDay(serverNow()) ? s.fishPaid.coins : 0))
-  const all = fishSale(fish, paid)
+  const again = useStore((s) => s.fishSellAt)
+  // One sale takes everything at once, so what they would rather keep is picked first
+  const [keep, setKeep] = useState<ReadonlySet<number>>(new Set())
+  const [now, setNow] = useState(serverNow)
+  useEffect(() => {
+    setNow(serverNow())
+    const t = setInterval(() => setNow(serverNow()), 1000)
+    return () => clearInterval(t)
+  }, [again])
+  const wait = Math.max(0, again - now)
+  const sold = fish.filter((f) => !keep.has(f.id))
+  const mins = FISHING.sellMs / 60_000
   return (
     <>
       <h3 className="desk-h">Sell your fish</h3>
-      <p className="hint">{fish.length ? 'Rare and heavy ones pay more.' : 'You have no fish to sell. Catch some at the Riverside and bring them here in your bucket.'} The Store buys fish for up to {FISHING.sellDay} coins a day{paid > 0 ? `, and has paid you ${paid} today` : ''}.</p>
+      <p className="hint">{fish.length ? `Rare and heavy ones pay more. Sell as many as you like at once, then the Store buys from you again after ${mins} minutes.` : `You have no fish to sell. Catch some at the Riverside and bring them here in your bucket. The Store buys from you every ${mins} minutes.`}</p>
+      {wait > 0 && <p>The Store buys fish from you again in {left(wait)}.</p>}
       {fish.length > 0 && <>
-        {!all.sold.length ? <p>That is all it buys from you today. Come back tomorrow.</p>
-          : fish.length > 1 && <button className="btn primary" onClick={() => sellFish(all.sold.map((f) => f.id))}><Icon n="coin" size={16} />Sell {all.sold.length === fish.length ? `all ${fish.length}` : `${all.sold.length} of ${fish.length}`} · {all.coins} coins</button>}
-        <ul className="guns fish-list">{fish.map((f) => (
-          <li key={f.id}><Fish f={f} />
-            <button className="btn" disabled={!all.sold.length} aria-label={`Sell the ${FISH[f.fish].name} for ${fishPrice(f)} coins`} onClick={() => sellFish([f.id])}><Icon n="coin" size={16} />Sell · {fishPrice(f)}</button></li>
-        ))}</ul>
+        {!wait && <button className="btn primary" disabled={!sold.length} onClick={() => sellFish(sold.map((f) => f.id))}><Icon n="coin" size={16} />{sold.length ? `Sell ${sold.length === fish.length ? (fish.length > 1 ? `all ${fish.length}` : 'it') : `${sold.length} of ${fish.length}`} · ${fishWorth(sold)} coins` : 'Pick a fish to sell'}</button>}
+        <ul className="guns fish-list">{fish.map((f) => {
+          const kept = keep.has(f.id)
+          return (
+            <li key={f.id}><Fish f={f} worth />
+              {!wait && <button className="btn" aria-pressed={kept} aria-label={`Keep the ${FISH[f.fish].name}`} onClick={() => setKeep((k) => { const n = new Set(k); if (!n.delete(f.id)) n.add(f.id); return n })}>{kept ? 'Kept' : 'Keep'}</button>}</li>
+          )
+        })}</ul>
         <h3 className="desk-h">Gear</h3>
       </>}
     </>

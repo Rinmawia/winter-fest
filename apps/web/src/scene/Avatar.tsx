@@ -1066,6 +1066,7 @@ function Thing({ item }: { item: ItemId }) {
     case 'rod3': return <RodBody c="#23262e" grip="#7a2320" ring="#f2c14e" reel="#f2c14e" />
     case 'scoopNet': return <ScoopNet />
     case 'bucket': return <group position-y={-0.3}><Cyl s={[0.3, 0.28, 0.3]} at={[0, 0.1, 0]} c="#3f82b8" />{[-0.02, 0.23].map((y) => <Cyl key={y} s={[0.315, 0.03, 0.315]} at={[0, y, 0]} c="#e8edf2" />)}<Cyl s={[0.27, 0.02, 0.27]} at={[0, 0.24, 0]} c="#1f5f6e" />{[-0.14, 0.14].map((x) => <Box key={x} s={[0.015, 0.2, 0.015]} at={[x * 0.7, 0.32, 0]} rotation-z={x * 4.6} c="#9aa6b2" />)}<Cyl s={[0.03, 0.13, 0.03]} at={[0, 0.4, 0]} rotation-z={Math.PI / 2} c="#d9c08a" /></group>
+    case 'bigBucket': return <group position-y={-0.42} scale={1.35}><Cyl s={[0.3, 0.28, 0.3]} at={[0, 0.1, 0]} c="#3a8f6a" />{[-0.02, 0.23].map((y) => <Cyl key={y} s={[0.315, 0.03, 0.315]} at={[0, y, 0]} c="#e8edf2" />)}<Cyl s={[0.27, 0.02, 0.27]} at={[0, 0.24, 0]} c="#1f5f6e" />{[-0.14, 0.14].map((x) => <Box key={x} s={[0.015, 0.2, 0.015]} at={[x * 0.7, 0.32, 0]} rotation-z={x * 4.6} c="#9aa6b2" />)}<Cyl s={[0.03, 0.13, 0.03]} at={[0, 0.4, 0]} rotation-z={Math.PI / 2} c="#d9c08a" /></group>
     case 'lifeJacket': return <group scale={0.8} position={[0, -0.85, 0.06]}><LifeVest /></group>
     case 'kayak': return <KayakBag c="#e5533b" d="#ffd166" />
     case 'snorkel': return <group position={[0, 0.02, 0.05]}><DiveMask /><Tube /></group>

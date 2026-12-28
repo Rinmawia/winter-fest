@@ -1,5 +1,5 @@
 import {
-  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, bucketRoom, castSpot, craftAt, craftSeat, deckAt, depthAt,
+  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, RARITY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castSpot, craftAt, craftSeat, deckAt, depthAt,
   anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
@@ -20,9 +20,9 @@ import { addLine, get, set, toast, uiBusy } from './store.ts'
 
 // ---- What the server says ----
 
-type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket' | 'fishPaid' | 'dives' | 'tank'>
+type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket' | 'sellAt' | 'dives' | 'tank'>
 export function riverWelcome(m: River) {
-  set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishPaid: m.fishPaid ?? null, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
+  set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishSellAt: m.sellAt ?? 0, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
   diveWelcome(m.dives, m.tank)
   // A new connection is a new place in the world: whatever one sat in went on without them
   if (seat.on?.kind === 'craft') { seat.on.exit = ashore(me.pos.x, me.pos.z); leaveSeat(true) }
@@ -60,7 +60,7 @@ export function gotLanded({ id, fish, kg, kept, best }: Omit<Extract<ServerMsg, 
   if (id === me.id) {
     blip(kind.rare ? 'tada' : 'good')
     const how = kind.rare ? `${RARITY[kind.rare]}! ` : ''
-    const where = kept ? 'It is in your bucket.' : myBuckets() ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'
+    const where = kept ? 'It is in your bucket.' : bucketSpace() ? 'Your buckets are full, so it went back into the river.' : 'You have no bucket, so it went back into the river.'
     toast(`${how}You caught ${/^[AEIOU]/.test(kind.name) ? 'an' : 'a'} ${kind.name}, ${kgText(kg)}${best ? ', your heaviest so far' : ''}. ${where}`)
   } else if (kind.rare >= 2) addLine({ id: '', name: '', text: `${s.players[id]?.name ?? 'Somebody'} caught a ${kind.name} at the riverside, ${kgText(kg)}!`, system: true })
 }
@@ -98,7 +98,7 @@ export const myLine = () => get().floats[me.id]
 /** Whether you sat when you threw it out. */
 let sat = false
 /** Your buckets, those you carry and those that stand around. */
-export const myBuckets = (s = get()) => s.stock.bucket + s.gear.filter((g) => g.kind === 'bucket' && isMine(g)).length
+export const myBuckets = (kind: BucketItem, s = get()) => s.stock[kind] + s.gear.filter((g) => g.kind === kind && isMine(g)).length
 /** Out with the line, or in with it. */
 export function useRod() {
   if (myLine()) return reelIn()
@@ -147,14 +147,14 @@ const EMPTY = ['Only water in the net. Try again.', 'Just a few leaves and pebbl
 export function openBucket(id?: number) { set({ modal: { k: 'bucket', id }, phone: null, bag: false }) }
 export const letFree = (f: Caught) => { send({ t: 'fishFree', id: f.id }); blip('tap') }
 export const sellFish = (ids: number[]) => { send({ t: 'fishSell', ids }); blip('tap') }
-export const bucketSpace = (s = get()) => bucketRoom(myBuckets(s))
+export const bucketSpace = (s = get()) => bucketRoom((b) => myBuckets(b, s))
 
 /** The use button with something for the river in the hand. */
 export function useRiverItem(item: string) {
   if (isRod(item)) return useRod()
   if (item === 'scoopNet') return useScoop()
   // Down where one can camp it goes on the ground, for everybody to see. Anywhere else you look into it
-  if (item === 'bucket') return me.pos.z < TLANG.z0 ? openBucket() : setDown(item)
+  if (isBucket(item)) return me.pos.z < TLANG.z0 ? openBucket() : setDown(item)
   if (item === 'snorkel' || item === 'divingGear' || item === 'gasTank') return toast(get().zone === 'river' ? 'Swim out to where it is deep, then use the Dive button.' : 'It is for diving in the river, down at the Riverside.')
   if (item === 'lifeJacket') return toast(get().zone === 'river' ? 'It is on whenever you need it. Just walk into the river.' : 'It is on by itself when you walk into the river, down at the Riverside.')
   if (!(isKayak(item) || isFloaty(item)) || seat.on) return

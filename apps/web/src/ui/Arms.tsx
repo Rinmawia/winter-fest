@@ -1,4 +1,4 @@
-import { POTS, type FlowerItem, FISHING, isFlower, cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
+import { POTS, type FlowerItem, BUCKETS, BUCKETS_FULL, isFlower, cleanLoadout, ATTACHMENTS, type AttachmentId, BLASTERS, FIREWORK, FREE_GUNS, ITEMS, ITEM_PRICE, type ItemId, MAG_BOOST, MELEE, attachmentKey, isBlaster, magOf, STOCK, type StockItem } from '@winter-fest/shared'
 import { useFresh } from '../lib/flowers.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { ammoLeft, armWith, inMatch, magFull, nextGun, reload, setLoadout, toggleArms } from '../lib/actions.ts'
@@ -266,7 +266,8 @@ const STOCK_BLURB: Partial<Record<StockItem, string>> = {
   rod2: 'About 3 of 4 bites are landed.',
   rod3: 'About 9 of 10 bites are landed.',
   scoopNet: 'Works in water up to the chest. No life jacket needed.',
-  bucket: `You can use up to ${FISHING.buckets}, for ${FISHING.buckets * FISHING.bucket} fish.`,
+  bucket: `You can use up to ${BUCKETS.bucket.most}, for ${BUCKETS.bucket.most * BUCKETS.bucket.holds} fish.`,
+  bigBucket: `You can use one, next to ${BUCKETS.bucket.most} small ones, for ${BUCKETS_FULL} fish in all.`,
   lifeJacket: 'Yours to use again and again.',
   snorkel: 'Yours to use again and again. You need a life jacket to swim out.',
   divingGear: 'The gear is yours to keep and comes with one full tank. You need a life jacket to swim out.',

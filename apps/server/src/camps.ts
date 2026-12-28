@@ -1,4 +1,4 @@
-import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, FISHING, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
+import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, BUCKETS, type BucketItem, isBucket, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -71,20 +71,20 @@ export class Camps {
       this.next = Math.max(this.next, g.id)
     }
     for (const { uid, at } of this.h.sql<{ uid: string; at: number }>`SELECT uid, at FROM camp_checks WHERE cleared = 0`) this.checked.set(uid, at)
-    for (const uid of new Set([...this.stood.values()].filter((g) => g.kind === 'bucket').map((g) => g.uid))) this.fill(uid)
+    for (const uid of new Set([...this.stood.values()].filter((g) => isBucket(g.kind)).map((g) => g.uid))) this.fill(uid)
     // Camps from before there were checks
     for (const uid of this.owners()) if (!this.checked.has(uid)) this.check(uid)
   }
   private seen = ({ uid, cook: _c, brewer: _b, let: _l, asleep: _a, ...c }: Kept): Camp => ({ ...c, seen: this.checked.get(uid) ?? 0 })
-  private shown = ({ uid: _u, let: _l, ...g }: Stood): Gear => (g.kind === 'bucket' ? { ...g, fish: this.inside.get(g.id) ?? [] } : g)
+  private shown = ({ uid: _u, let: _l, ...g }: Stood): Gear => (isBucket(g.kind) ? { ...g, fish: this.inside.get(g.id) ?? [] } : g)
   gear = (): Gear[] => [...this.stood.values()].map(this.shown)
-  private bucketsOf = (uid: string) => [...this.stood.values()].filter((g) => g.uid === uid && g.kind === 'bucket').sort((a, b) => a.id - b.id)
-  /** How many buckets somebody has standing around. */
-  buckets = (uid: string) => this.bucketsOf(uid).length
+  private bucketsOf = (uid: string) => [...this.stood.values()].filter((g) => g.uid === uid && isBucket(g.kind)).sort((a, b) => a.id - b.id)
+  /** How many buckets of a kind somebody has standing around. */
+  buckets = (uid: string, kind: BucketItem) => this.bucketsOf(uid).filter((g) => g.kind === kind).length
   /** Shares somebody's fish out: the first caught into the bucket that stood there first, and what is left stays in those they carry. */
   private fill(uid: string) {
     const fish = this.h.fishOf(uid).map(({ id, fish, kg }) => ({ id, fish, kg })).sort((a, b) => a.id - b.id)
-    this.bucketsOf(uid).forEach((g, i) => this.inside.set(g.id, fish.slice(i * FISHING.bucket, (i + 1) * FISHING.bucket)))
+    for (const g of this.bucketsOf(uid)) if (isBucket(g.kind)) this.inside.set(g.id, fish.splice(0, BUCKETS[g.kind].holds))
   }
   /** Somebody caught a fish or let one go: everybody sees it in the buckets that stand there. */
   showFish(uid: string) {
@@ -487,7 +487,7 @@ export class Camps {
     const kind: GearKind = m.kind
     if (this.h.stockOf(me.uid, kind) < 1) return this.h.sendTo(me.id, { t: 'stock', item: kind, n: 0 })
     const most = gearOf(this.h.owned(me.uid), kind)
-    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${{ campChair: 'chairs', lantern: 'lanterns', bucket: 'fish buckets', zupui5: '5 litre pots', zupui10: '10 litre pots' }[kind]} standing at most. Pick one up first.`)
+    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${{ campChair: 'chairs', lantern: 'lanterns', bucket: 'fish buckets', bigBucket: 'big fish bucket', zupui5: '5 litre pots', zupui10: '10 litre pots' }[kind]} standing at most. Pick one up first.`)
     if ([...this.stood.values()].filter((g) => campArea(g) === campArea(at)).length >= CAMP.gearMost) return no(`${AREA_NAMES[campArea(at)]} is full of chairs, lanterns, buckets and pots right now. Try again a little later.`)
     if (!gearFits(kind, at.x, at.z, this.list(), this.gear())) return no('No room for it there. Try a step further.')
     const pot = isPot(kind) && { cups: this.unpackPot(me.uid, kind), guests: [], let: [] }
@@ -499,7 +499,7 @@ export class Camps {
     this.stood.set(g.id, g)
     this.h.sql`INSERT INTO camp_gear (id, data) VALUES (${g.id}, ${JSON.stringify(g)}) ON CONFLICT (id) DO UPDATE SET data = excluded.data`
     this.check(g.uid)
-    if (g.kind === 'bucket') this.fill(g.uid)
+    if (isBucket(g.kind)) this.fill(g.uid)
     this.h.all({ t: 'gear', gear: this.shown(g) })
   }
   /** One of your own chairs, lanterns, buckets or pots to another place. */

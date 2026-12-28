@@ -1,4 +1,4 @@
-import { Anim, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, POTS, isTent, pileOf, sleepersOf, type isCampItem, type Material, BUILD, SHELTER, canAdd, isBuilt, isMaterial, livable } from '@winter-fest/shared'
+import { Anim, BUCKET_IDS, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, POTS, isTent, pileOf, sleepersOf, type isCampItem, type Material, BUILD, SHELTER, canAdd, isBuilt, isMaterial, livable } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -276,8 +276,10 @@ export function nearSeat(): Near[] {
   for (const g of gear.filter(isPotGear).filter((g) => far(g) < SAT_REACH).sort((a, b) => far(a) - far(b)).slice(0, 3)) out.push({ key: `pot${g.id}`, item: g.kind, label: isMine(g) ? `Zupui ${POTS[g.kind].litres} L` : `${g.name}'s Zupui`, run: () => openPot(g.id) })
   const lantern = own('lantern')
   if (lantern) out.push({ key: `lantern${lantern.id}`, item: 'lantern', label: 'Lantern', run: () => startMove('lantern', lantern.id) })
-  const bucket = own('bucket')
-  if (bucket) out.push({ key: `bucket${bucket.id}`, item: 'bucket', label: 'Bucket', run: () => set({ modal: { k: 'bucket', id: bucket.id }, phone: null, bag: false }) })
+  for (const kind of BUCKET_IDS) {
+    const bucket = own(kind)
+    if (bucket) out.push({ key: `bucket${bucket.id}`, item: kind, label: kind === 'bucket' ? 'Bucket' : 'Big bucket', run: () => set({ modal: { k: 'bucket', id: bucket.id }, phone: null, bag: false }) })
+  }
   for (const [kind, label] of [[SPEAKER.item, 'Speaker'], [PROJECTOR.item, 'Projector']] as const) {
     const s = myPlanted(kind)
     if (!s) continue

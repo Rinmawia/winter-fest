@@ -1,6 +1,6 @@
 import {
-  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type FishPaid, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
-  bucketRoom, fishSale, indiaDay, indiaDayStart, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, luckyScoop, scoopSpot, SCOOP, zoneAt,
+  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
+  BUCKETS_FULL, type BucketItem, bucketRoom, fishWorth, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, luckyScoop, scoopSpot, SCOOP, zoneAt,
   type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
 
@@ -19,8 +19,8 @@ interface Host {
   /** Somebody's Bluetooth speaker onto a floaty, or off it and onto the bank. False when that cannot be. */
   speakerOn(me: Who, craft: number, at: { x: number; z: number; ry: number }): boolean
   speakerOff(craft: number, at: { x: number; z: number }, uid?: string): void
-  /** How many buckets they have standing around, and what to do when the fish in them changed. */
-  bucketsOut(uid: string): number
+  /** How many buckets of a kind they have standing around, and what to do when the fish in them changed. */
+  bucketsOut(uid: string, kind: BucketItem): number
   fishMoved(uid: string): void
 }
 /** A line in the water. `bite` is when something pulls. */
@@ -61,9 +61,9 @@ export class River {
     for (const c of this.h.sql<{ uid: string; item: string; wilts: number | null }>`SELECT uid, item, wilts FROM floaty_cargo`) if (isStock(c.item)) this.h.addStock(c.uid, c.item, 1, c.wilts ?? undefined)
     this.h.sql`DELETE FROM floaty_cargo`
   }
-  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), fishPaid: this.paid(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
+  welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), sellAt: this.sellAt(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
   list = () => [...this.crafts.values()]
-  bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${FISHING.bucket * FISHING.buckets}`.map((f) => ({ ...f, fish: f.fish as FishId }))
+  bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${BUCKETS_FULL}`.map((f) => ({ ...f, fish: f.fish as FishId }))
   private say = (id: string, text: string) => this.h.sendTo(id, { t: 'notice', text })
 
   // ---- Fishing ----
@@ -103,7 +103,7 @@ export class River {
   }
   /** A catch goes into the bucket if there is room, and into the list of the heaviest. */
   private keep(me: Who, fish: FishId, kg: number): { kept: boolean; best?: true } {
-    const kept = this.bucket(me.uid).length < bucketRoom(this.h.stockOf(me.uid, 'bucket') + this.h.bucketsOut(me.uid))
+    const kept = this.bucket(me.uid).length < bucketRoom((b) => this.h.stockOf(me.uid, b) + this.h.bucketsOut(me.uid, b))
     if (kept) {
       this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${me.uid}, ${fish}, ${kg}, ${Date.now()})`
       this.fishNews(me.uid)
@@ -130,28 +130,25 @@ export class River {
     this.h.sql`INSERT INTO fish (uid, fish, kg, at) VALUES (${uid}, ${f.fish}, ${f.kg}, ${Date.now()})`
     this.fishNews(uid)
   }
-  /** What the Store has paid somebody for fish today. */
-  private paid(uid: string): FishPaid {
-    const day = indiaDay(Date.now())
-    return { day, coins: this.h.sql<{ n: number }>`SELECT COALESCE(SUM(delta), 0) AS n FROM ledger WHERE uid = ${uid} AND kind = 'fish' AND ts >= ${indiaDayStart(day)}`[0].n }
-  }
-  /** The Store buys fish, for so many coins a day. */
+  /** When the Store buys fish from somebody again: some time after the last ones. */
+  private sellAt = (uid: string) => (this.h.sql<{ at: number | null }>`SELECT MAX(ts) AS at FROM ledger WHERE uid = ${uid} AND kind = 'fish'`[0]?.at ?? -FISHING.sellMs) + FISHING.sellMs
+  /** The Store buys fish, as many as they bring, and then not again for a while. */
   sell(me: Who, ids: unknown) {
     if (!Array.isArray(ids)) return
-    const mine = this.bucket(me.uid).filter((f) => ids.includes(f.id))
-    if (!mine.length) return
-    const { day, coins: paid } = this.paid(me.uid)
-    const { sold, coins } = fishSale(mine, paid)
-    if (!sold.length) return this.say(me.id, 'The Store has bought enough fish from you today. Come back tomorrow, or roast them over a bonfire.')
+    const sold = this.bucket(me.uid).filter((f) => ids.includes(f.id))
+    if (!sold.length) return
+    const wait = this.sellAt(me.uid) - Date.now()
+    if (wait > 0) return this.say(me.id, `The Store buys fish from you again in ${Math.ceil(wait / 60_000)} min.`)
+    const coins = fishWorth(sold)
     // No two fish ever have the same number, so nothing is paid for twice
-    if (!this.h.book(me.uid, coins, 'fish', `${me.uid}:${day}:${sold[0].id}`)) return
+    if (!this.h.book(me.uid, coins, 'fish', `${me.uid}:${sold[0].id}`)) return
     for (const f of sold) this.h.sql`DELETE FROM fish WHERE id = ${f.id} AND uid = ${me.uid}`
     this.fishNews(me.uid)
     const what = sold.length === 1 ? `the ${FISH[sold[0].fish].name.toLowerCase()} of ${kgText(sold[0].kg)}` : `${sold.length} fish`
-    this.say(me.id, `Sold ${what} for ${coins} coins.${sold.length < mine.length ? ' That is all the Store buys from you today.' : ''}`)
+    this.say(me.id, `Sold ${what} for ${coins} coins. The Store buys from you again in ${FISHING.sellMs / 60_000} minutes.`)
   }
   private fishNews(uid: string) {
-    this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid), paid: this.paid(uid) })
+    this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid), sellAt: this.sellAt(uid) })
     this.h.fishMoved(uid)
   }
 

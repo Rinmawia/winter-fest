@@ -66,6 +66,7 @@ export const ITEMS = {
   rod2: { name: 'River rod', use: 'Cast', hint: 'Bites come sooner, fewer get away, and rarer fish show up.' },
   rod3: { name: 'Master rod', use: 'Cast', hint: 'Quick bites, a firm hook and the best luck with rare fish.' },
   scoopNet: { name: 'Net scoop', use: 'Scoop', hint: 'For small fish, shrimps and crabs in the shallow water. Wade in at the Riverside and scoop.' },
+  bigBucket: { name: 'Big fish bucket', use: 'Set down', hint: 'Keeps up to 30 fish, on top of what your other buckets hold. Set it down by the river, and everybody sees what you caught.' },
   bucket: { name: 'Fish bucket', use: 'Set down', hint: 'Keeps up to 10 fish. Set it down by the river, and everybody sees what you caught.' },
   lifeJacket: { name: 'Life jacket', use: 'Swim', hint: 'Having it is enough: walk into the river and swim.' },
   kayak: { name: 'Single kayak', use: 'Put in', hint: 'Your own kayak for one. Put it in at the river as often as you like.' },
@@ -304,6 +305,7 @@ export const STOCK = {
   rod3: { price: 350, fuse: 0, burn: 0, odds: 0 },
   scoopNet: { price: 45, fuse: 0, burn: 0, odds: 0 },
   bucket: { price: 40, fuse: 0, burn: 0, odds: 0 },
+  bigBucket: { price: 100, fuse: 0, burn: 0, odds: 0 },
   lifeJacket: { price: 80, fuse: 0, burn: 0, odds: 0 },
   kayak: { price: 250, fuse: 0, burn: 0, odds: 0 },
   kayak2: { price: 400, fuse: 0, burn: 0, odds: 0 },
@@ -377,7 +379,7 @@ export const FOUND = ['sticks', 'bamboo', 'leaves', 'vine'] as const satisfies r
 export const isFound = (x: unknown): x is (typeof FOUND)[number] => (FOUND as readonly unknown[]).includes(x)
 export const isCampItem = (x: unknown): x is (typeof CAMP_ITEMS)[number] | (typeof FOUND)[number] => isFound(x) || (CAMP_ITEMS as readonly unknown[]).includes(x)
 /** For the riverside: rods, the bucket, the life jacket, what one dives with, kayaks and floaties. Only gas tanks are used up. */
-export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'scoopNet', 'bucket', 'lifeJacket', 'snorkel', 'divingGear', 'gasTank', 'kayak', 'kayak2', 'floaty', 'floaty2', 'floaty4'] as const satisfies readonly StockItem[]
+export const RIVER_ITEMS = ['rod', 'rod2', 'rod3', 'scoopNet', 'bucket', 'bigBucket', 'lifeJacket', 'snorkel', 'divingGear', 'gasTank', 'kayak', 'kayak2', 'floaty', 'floaty2', 'floaty4'] as const satisfies readonly StockItem[]
 export const isRiverItem = (x: unknown): x is (typeof RIVER_ITEMS)[number] => (RIVER_ITEMS as readonly unknown[]).includes(x)
 /** Set down on the ground rather than thrown or aimed. */
 export const PLANTED: StockItem[] = ['fountain', 'bomb']

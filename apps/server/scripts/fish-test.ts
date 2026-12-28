@@ -1,6 +1,6 @@
 /** What becomes of a catch, from the server's side: roasted over a bonfire, or sold to the Store. Needs `npm run dev` running with ADMIN_TOKEN=dev. SLOW=1 also waits until the fish is done (2 min). */
 import assert from 'node:assert/strict'
-import { Anim, CAMP, FISHING, type Camp, type Pos, STREAM, type StockItem, campSpot, castSpot, fireOf, fishPrice, groundAt, toStream } from '@winter-fest/shared'
+import { Anim, CAMP, FISHING, type Camp, type Pos, STREAM, type StockItem, campSpot, castSpot, fireOf, fishWorth, gearFits, groundAt, toStream } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -15,7 +15,7 @@ await Promise.all([me.ready, pal.ready])
 const notice = async (p: TestPlayer, re: RegExp) => { await p.wait('notice', (m) => re.test(m.text)); p.log = p.log.filter((m) => m.t !== 'notice') }
 const camp = (p: TestPlayer, yes: (c: Camp) => boolean) => p.wait('camp', (m) => yes(m.camp)).then((m) => m.camp)
 await fetch(`http://${HOST}/parties/festival/main`, { method: 'POST', headers: { authorization: 'Bearer dev' }, body: JSON.stringify({ action: 'coins', id: me.welcome.wallet, amount: 1000 }) })
-for (const item of ['rod3', 'bucket', 'tent', 'fireStarter'] as StockItem[]) {
+for (const item of ['rod3', 'bucket', 'bigBucket', 'tent', 'fireStarter'] as StockItem[]) {
   me.send({ t: 'buyStock', item })
   assert.equal((await me.wait('stock', (m) => m.item === item)).n, 1)
 }
@@ -43,6 +43,13 @@ while (fish.length < 3 && Date.now() < until) {
 }
 assert.equal(fish.length, 3)
 ok('three fish in the bucket')
+const spotFor = (() => { for (let i = 0; i < 400; i++) { const [x, z] = [bank.x + Math.cos(i) * i * 0.008, bank.z + Math.sin(i) * i * 0.008]; if (gearFits('bigBucket', x, z, [], [])) return { x, z } } throw Error('no room') })()
+me.send({ t: 'gear', kind: 'bigBucket', ...spotFor, ry: 0 })
+const tub = (await pal.wait('gear', (m) => m.gear.kind === 'bigBucket')).gear
+assert.equal(tub.fish!.length, 3)
+me.send({ t: 'gearUp', id: tub.id })
+assert.equal((await me.wait('stock', (m) => m.item === 'bigBucket' && m.n === 1)).n, 1)
+ok('the big bucket stands there with the fish in it, for all to see')
 const bucket = async (len: number) => { const b = await me.wait('bucket', (m) => m.fish.length === len); me.log = me.log.filter((m) => m.t !== 'bucket'); return b }
 me.log = me.log.filter((m) => m.t !== 'bucket' && m.t !== 'coins')
 
@@ -96,27 +103,24 @@ await notice(me, /closed up here/)
 for (const p of [me, pal]) p.move(FEST)
 await wait(400)
 pal.send({ t: 'fishSell', ids: [fish[0].id] })
-me.send({ t: 'fishSell', ids: [fish[0].id] })
-const price = fishPrice(fish[0])
-const paid = await me.wait('coins', (m) => m.why === 'fish')
-assert.equal(paid.added, price)
-const left = await bucket(fish.length - 1)
-assert.equal(left.paid!.coins, price)
+const pair = [fish[0], fish[1]]
+me.send({ t: 'fishSell', ids: pair.map((f) => f.id) })
+assert.equal((await me.wait('coins', (m) => m.why === 'fish')).added, fishWorth(pair))
+const left = await bucket(fish.length - 2)
+const again30 = (at?: number) => assert.ok(Math.abs(at! - Date.now() - FISHING.sellMs) < 20_000, `${at}`)
+again30(left.sellAt)
 assert.ok(!pal.log.some((m) => m.t === 'coins' && m.why === 'fish'))
-me.log = me.log.filter((m) => m.t !== 'coins')
-me.send({ t: 'fishSell', ids: [fish[0].id] })
-await wait(500)
-assert.ok(!me.log.some((m) => m.t === 'coins' && m.why === 'fish'))
+me.log = me.log.filter((m) => m.t !== 'coins' && m.t !== 'notice')
+ok('the Store buys several at once, down at the fest and only from whom they belong to')
 me.send({ t: 'fishSell', ids: left.fish.map((f) => f.id) })
-const rest = left.fish.reduce((a, f) => a + fishPrice(f), 0)
-// Two more only go over the day's limit when the first was a very big one
-if (price < FISHING.sellDay - 50) assert.ok([rest, fishPrice(left.fish[0])].includes((await me.wait('coins', (m) => m.why === 'fish')).added!))
-ok('the Store pays once for each fish, down at the fest and only to whom it belongs')
+await notice(me, /again in (29|30) min/)
+assert.ok(!me.log.some((m) => m.t === 'coins' && m.why === 'fish'))
 me.close()
 const again = new TestPlayer('Angler', FEST, token)
 await again.ready
-assert.ok(again.welcome.fishPaid!.coins >= price)
-ok('what the Store paid today is still known after coming back')
+again30(again.welcome.sellAt)
+assert.equal(again.welcome.bucket!.length, left.fish.length)
+ok('then not again for 30 minutes, also after coming back')
 again.close()
 pal.close()
 process.exit(0)

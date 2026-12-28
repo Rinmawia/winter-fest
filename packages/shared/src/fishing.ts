@@ -18,13 +18,17 @@ export const isRod = (x: unknown): x is RodItem => typeof x === 'string' && Obje
 export const FISHING = {
   /** So long one has to reel in after a bite. */
   reelMs: 4500,
-  /** A bucket holds this many, and more than so many buckets are no use. */
-  bucket: 10, buckets: 3,
   /** How far out the float lands. */
   from: 2.5, reach: 9,
-  /** The Store buys fish from a player until it has paid them this much on a day in India. The last fish may go over it. */
-  sellDay: 200,
+  /** So long after buying fish from a player the Store buys from them again. There is no limit on how many, or on a day (Rin, 2026-12-28). */
+  sellMs: 30 * 60_000,
 } as const
+
+/** What each bucket holds, and more than `most` of a kind are no use. */
+export const BUCKETS = { bucket: { holds: 10, most: 3 }, bigBucket: { holds: 30, most: 1 } } as const satisfies Partial<Record<StockItem, { holds: number; most: number }>>
+export type BucketItem = keyof typeof BUCKETS
+export const BUCKET_IDS = Object.keys(BUCKETS) as BucketItem[]
+export const isBucket = (x: unknown): x is BucketItem => typeof x === 'string' && Object.hasOwn(BUCKETS, x)
 
 export const RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'] as const
 /** `odds` is how often it comes with the first rod, against the others. `c` its back, `b` its belly, `f` its fins, `long` how slim it is. */
@@ -81,19 +85,11 @@ export function fishPrice({ fish, kg }: Pick<Caught, 'fish' | 'kg'>): number {
   const big = Math.max(0, Math.min(1, (kg - f.kg[0]) / (f.kg[1] - f.kg[0])))
   return Math.round((f.worth ?? WORTH[f.rare]) * (1 + 1.5 * big))
 }
-/** Which of these the Store still buys from somebody it has paid `paid` coins today, and what for. */
-export function fishSale<T extends Pick<Caught, 'fish' | 'kg'>>(fish: readonly T[], paid: number): { sold: T[]; coins: number } {
-  const sold: T[] = []
-  let coins = 0
-  for (const f of fish) {
-    if (paid + coins >= FISHING.sellDay) break
-    sold.push(f)
-    coins += fishPrice(f)
-  }
-  return { sold, coins }
-}
-/** How many fish somebody with so many buckets can keep. */
-export const bucketRoom = (buckets: number) => Math.min(FISHING.buckets, Math.max(0, buckets)) * FISHING.bucket
+export const fishWorth = (fish: readonly Pick<Caught, 'fish' | 'kg'>[]) => fish.reduce((sum, f) => sum + fishPrice(f), 0)
+/** How many fish somebody can keep, by how many of each bucket they have. */
+export const bucketRoom = (has: (b: BucketItem) => number) => BUCKET_IDS.reduce((sum, b) => sum + Math.min(BUCKETS[b].most, Math.max(0, has(b))) * BUCKETS[b].holds, 0)
+/** With every bucket there is. */
+export const BUCKETS_FULL = bucketRoom(() => Infinity)
 
 /** The net scoop: how long one sweep takes, how often something is in it, and how far ahead of the feet it goes in. */
 export const SCOOP = { ms: 1500, luck: 0.6, reach: 1.15, /** The water is this deep where it works, from and to. */ deep: [0.08, 0.95] } as const

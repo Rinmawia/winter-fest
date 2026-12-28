@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISHING, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
-  fishPrice, fishSale, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
+  ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, RODS, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
+  fishPrice, fishWorth, bucketRoom, BUCKETS_FULL, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
 } from '../src/index.ts'
 
 function walk(p: { x: number; y: number; z: number }, to: { x: number; z: number }) {
@@ -113,15 +113,16 @@ test('riders and directions find the way to the river', () => {
   assert.ok(far > 200 && far < 600, `${far}`)
 })
 
-test('the Store pays more for rare and heavy fish, and only so much a day', () => {
+test('three small buckets and a big one keep fish', () => {
+  const room = (bucket: number, bigBucket: number) => bucketRoom((b) => ({ bucket, bigBucket })[b])
+  assert.deepEqual([room(0, 0), room(1, 0), room(0, 1), room(2, 1), room(5, 2)], [0, 10, 30, 50, 60])
+  assert.equal(BUCKETS_FULL, 60)
+})
+test('the Store pays more for rare and heavy fish, for as many as one brings', () => {
   const [small, big] = [0, 1].map((k) => (['garra', 'labeo', 'goonch', 'goldenMahseer'] as const).map((fish) => fishPrice({ fish, kg: FISH[fish].kg[k] })))
   assert.deepEqual([small, big], [[2, 6, 20, 120], [5, 15, 50, 300]])
-  const catches = Array.from({ length: 30 }, () => ({ fish: 'goonch' as const, kg: 40 }))
-  assert.deepEqual([fishSale(catches, 0).sold.length, fishSale(catches, 0).coins], [4, 200])
-  // The last one may go over the limit, and after that nothing is bought
-  assert.equal(fishSale(catches, 199).coins, 50)
-  assert.equal(fishSale(catches, FISHING.sellDay).sold.length, 0)
-  // Thirty fish with the first rod are worth about a day's limit, so fishing is no gold mine
+  assert.equal(fishWorth(Array.from({ length: 30 }, () => ({ fish: 'goonch' as const, kg: 40 }))), 1500)
+  // Thirty fish with the first rod are worth about 200 coins, so fishing is no gold mine
   let all = 0
   for (let i = 0; i < 20000; i++) all += fishPrice(luckyFish('rod', (i + 0.5) / 20000, (i * 0.618) % 1))
   assert.ok(all / 20000 > 4 && all / 20000 < 9, `${all / 20000} coins a fish`)
