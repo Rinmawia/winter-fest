@@ -29,6 +29,14 @@ function TurnHold({ dir, round }: { dir: 1 | -1; round?: boolean }) {
   return <button className={`${round ? 'round small' : 'btn'} drone-turn${dir > 0 ? ' right' : ''}`} title={round ? undefined : `${label}, hold`} aria-label={`${label}, hold`} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneTurn = dir }} onPointerUp={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}><Icon n="turn" size={round ? 26 : 18} /></button>
 }
 
+/** A button that flies the drone itself closer (1) or farther away (-1) while it is held. */
+function NearHold({ dir, round }: { dir: 1 | -1; round?: boolean }) {
+  const stop = () => { if (input.droneNear === dir) input.droneNear = 0 }
+  useEffect(() => stop, [])
+  const label = dir > 0 ? 'Closer' : 'Farther'
+  return <button className={`${round ? 'round small' : 'btn'} drone-near`} title={round ? undefined : `Flies the drone ${dir > 0 ? 'closer' : 'farther away'}. The lens stays as it is`} aria-label={`Fly ${label.toLowerCase()}, hold`} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneNear = dir }} onPointerUp={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}>{label}</button>
+}
+
 /** How long the video is so far. */
 function Clock() {
   const [, tick] = useState(0)
@@ -232,7 +240,8 @@ export function DroneMini() {
           {!self && <p><span className="cut">Filming {on?.name}</span><button className="btn" onClick={followMe}>Film me</button></p>}
           <div className="seg" role="group" aria-label="How it films">{MODES.map(([m, label, title]) => <button key={m} title={m === 'aim' ? 'Stay in one place and turn to it' : title} aria-pressed={on?.mode === m} onClick={() => setTrackMode(m)}>{m === 'aim' ? 'Stay' : label}{m === 'orbit' && on?.mode === m && (on.dir > 0 ? ' ↺' : ' ↻')}</button>)}</div>
           <p><i>Turn</i><TurnHold dir={-1} /><TurnHold dir={1} /><i>Height</i><Hold dir={1} label="Fly up" small /><Hold dir={-1} label="Fly down" small /></p>
-          <p><Zoom /><button className="btn" aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={() => { drone.fast = !drone.fast; setFast(drone.fast) }}>{fast ? 'Fast' : 'Slow'}</button></p>
+          <p><i>Drone</i><NearHold dir={1} /><NearHold dir={-1} /></p>
+          <p><i>Lens</i><Zoom /><button className="btn" aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={() => { drone.fast = !drone.fast; setFast(drone.fast) }}>{fast ? 'Fast' : 'Slow'}</button></p>
           <Lens touch />
           <button className="btn drone-real" role="switch" aria-checked={real} onClick={() => setRealistic(!real)}>Realistic<i aria-hidden="true" /></button>
         </div>
@@ -273,6 +282,7 @@ export function DroneHud() {
         <button className="btn" title={`${fast ? DRONE.fast : DRONE.slow} m/s`} aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={speed}>{fast ? 'Fast' : 'Slow'}</button>
         <Zoom />
         {!touch && <span className="drone-zoom" role="group" aria-label="Turn the drone"><kbd>J</kbd><TurnHold dir={-1} /><TurnHold dir={1} /><kbd>K</kbd></span>}
+        {!touch && <span className="drone-zoom" role="group" aria-label="Move the drone"><kbd>Y</kbd><NearHold dir={1} /><NearHold dir={-1} /><kbd>H</kbd></span>}
         <button className="btn" aria-expanded={list} onClick={() => set({ droneList: !list })}><Icon n="target" size={18} />Track{!touch && <kbd>G</kbd>}</button>
         <button className="btn" title="Blur, roll and dolly zoom" aria-pressed={lens} aria-expanded={lens} onClick={() => setLens(!lens)}><Icon n="portrait" size={18} />Effects</button>
         <button className="btn drone-real" role="switch" aria-checked={real} title="Shadows, light rays and film colors for this flight" onClick={() => setRealistic(!real)}>Realistic<i aria-hidden="true" />{!touch && <kbd>P</kbd>}</button>
@@ -297,7 +307,7 @@ export function DroneHud() {
       {touch && (
         <>
           {!typing && <MoveStick />}
-          {!typing && <div className="drone-updown"><TurnHold dir={-1} round /><TurnHold dir={1} round /><Hold dir={1} label="Fly up" /><Hold dir={-1} label="Fly down" /><button className="round small" aria-label="Chat" onClick={() => set({ typing: true })}><Icon n="chat" size={22} /></button></div>}
+          {!typing && <div className="drone-updown"><TurnHold dir={-1} round /><TurnHold dir={1} round /><NearHold dir={1} round /><NearHold dir={-1} round /><Hold dir={1} label="Fly up" /><Hold dir={-1} label="Fly down" /><button className="round small" aria-label="Chat" onClick={() => set({ typing: true })}><Icon n="chat" size={22} /></button></div>}
           <TouchChat />
         </>
       )}

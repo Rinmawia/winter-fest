@@ -1142,6 +1142,8 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .gallery-grid em { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: #ff9ad5; color: #2a0f22; font: 700 10px/16px 'Inter Variable', sans-serif; font-style: normal; }
 .gallery-view { display: grid; gap: 10px; flex: 1 1 auto; min-height: 0; grid-template-rows: 1fr auto; }
 .gallery-view img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 10px; }
+.gallery-view video { width: 100%; height: 100%; min-height: 0; border-radius: 10px; background: #000; }
+.gallery-grid button > b { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #071410b8; color: #fff; font-size: 10px; }
 .gallery-view .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .empty-note { color: var(--dim); text-align: center; padding: 24px 12px; line-height: 1.45; }
 
@@ -1440,6 +1442,17 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 @media (max-width: 760px), (max-height: 520px) { .drone-bar { gap: 5px; padding: 6px; border-radius: 18px; } .drone-bar .btn { min-height: 36px; padding: 4px 9px; font-size: 13px; gap: 5px; border-radius: 12px; } .drone-zoom .btn { min-width: 34px; } .drone-bar .word { display: none; } .drone-bar:not(.drone-tracking) > b:not(.drone-rec) { display: none; } .drone-tracking > b { max-width: 90px; font-size: 13px; } .drone-tracking .seg button { padding: 4px 8px; font-size: 13px; } }
 .drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; gap: 12px; } .drone-updown > :last-child { grid-column: 2; }
 .drone-updown .round { width: 62px; height: 62px; font-size: 22px; touch-action: none; }
+.drone-near { touch-action: none !important; user-select: none; -webkit-user-select: none; } .drone-updown .drone-near { padding: 0; font-size: 13px; font-weight: 650; }
+@media (max-height: 520px) { .drone-updown { grid-template-rows: auto auto; grid-template-columns: none; grid-auto-flow: column; gap: 8px; } .drone-updown .round { width: 54px; height: 54px; } .drone-updown > :last-child { grid-column: auto; } }
+.drone-shot { position: fixed; z-index: 31; left: calc(12px + var(--l)); top: 50%; translate: 0 -50%; zoom: var(--ui); display: grid; gap: 6px; width: 172px; padding: 8px; border-radius: 20px; background: #0f372ef2; }
+.drone-shot > div { position: relative; display: grid; place-items: center; } .drone-shot img { max-width: 100%; max-height: 150px; border-radius: 13px; } .drone-shot b { position: absolute; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #071410b8; }
+.drone-shot .btn { min-height: 38px; padding: 4px 8px; font-size: 14px; }
+/* Less room: the picture beside the buttons above the stick on an upright phone, and only the buttons on a sideways one */
+@media (max-width: 600px), (max-height: 520px) {
+  .drone-shot { top: auto; bottom: calc(230px + var(--b)); translate: none; width: 228px; grid-template-columns: 62px 1fr; }
+  .drone-shot > div { grid-row: 1 / 4; } .drone-shot img { max-height: 120px; }
+}
+@media (max-height: 520px) { .drone-shot { top: 72px; bottom: auto; width: 164px; grid-template-columns: 1fr; } .drone-shot > div { display: none; } }
 /* The chat over the drone's view, on a soft dark fade so it reads on snow; it only takes the mouse on the list and the box */
 .drone-hud > .drone-chat { position: absolute; left: 0; bottom: 0; zoom: var(--ui); width: min(420px, var(--vw)); padding: 60px 40px calc(56px + var(--b)) calc(16px + var(--l)); pointer-events: none; background: radial-gradient(110% 100% at 0 100%, #000000a8, #00000060 45%, #0000 88%); }
 .drone-chat > .chat { pointer-events: auto; max-height: min(380px, calc(var(--vh) * .45)); }

@@ -34,8 +34,8 @@ export function useLook(fn: Looker) {
 const STREET_FOG = [24, 90] as const
 /** From Sakawrhmuituai Tlang the slopes go far down before they are lost in the air. */
 const HILL_FOG = [60, 480] as const
-/** In the drone with Realistic on, see lib/farSight.ts. */
-const FAR_FOG = [140, 1000] as const
+/** In the drone with Realistic on, see lib/farSight.ts. The haze starts as near as usual, so the air is still there, but nothing is lost in it so soon. */
+const FAR_FOG = [55, 650] as const
 /** Beyond this nothing of the street has to be there. */
 export const STREET_END = STREET_FOG[1] + 1
 /** Up in the air, as with the drone, both areas are in view again. */

@@ -11,7 +11,7 @@ import { sky } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
 import { feed } from './feed.ts'
 import { type Shaft, shafts } from './shafts.ts'
-import { useFestFrame } from './Areas.tsx'
+import { useFestFrame, useLook } from './Areas.tsx'
 
 const PALETTE = ['#ff3d6e', '#38a3ff', '#5ff0b0', '#ffb84d', '#a46bff'].map((c) => new THREE.Color(c))
 /** A 2-second bar keeps every client's lights on the same beat. */
@@ -238,11 +238,12 @@ export function Snow() {
     feed.hide.add(pts)
     return () => void feed.hide.delete(pts)
   }, [pts])
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock }) => { (pts.material as THREE.ShaderMaterial).uniforms.t.value = clock.elapsedTime })
+  // Round whoever looks: you, or your minimized drone
+  useLook((eye) => {
     const u = (pts.material as THREE.ShaderMaterial).uniforms
-    u.t.value = clock.elapsedTime
-    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow * (1 - Math.min(1, sky.rain * 5)) * (1 - wild(camera.position))) / 100))
-    ;(u.eye.value as THREE.Vector3).copy(camera.position)
+    pts.geometry.setDrawRange(0, Math.round((n * get().scene.snow * (1 - Math.min(1, sky.rain * 5)) * (1 - wild(eye))) / 100))
+    ;(u.eye.value as THREE.Vector3).copy(eye)
   })
   return <primitive object={pts} />
 }

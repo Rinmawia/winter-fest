@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { type Shot, isVideo, removeShot, useShots } from '../lib/gallery.ts'
 import { canvasOf, savePhoto, sharePhoto } from '../lib/photo.ts'
 import { toast } from '../lib/store.ts'
+import { GalleryVideo } from './GalleryVideo.tsx'
 import { Icon } from './Icon.tsx'
 import { sendPhoto } from './Snap.tsx'
 
-type Show = 'all' | 'booth' | 'snap'
+type Show = 'all' | 'booth' | 'snap' | 'drone'
 const whole = (s: Shot) => s.file ?? s.img
 const out = async (s: Shot, how: typeof savePhoto, words?: string) => {
   try { await how(await canvasOf(whole(s)), words) } catch { toast('That photo could not be opened.') }
@@ -21,7 +22,7 @@ function Photo({ s }: { s: Shot }) {
     setUrl(u)
     return () => URL.revokeObjectURL(u)
   }, [s])
-  return <img src={url} alt={s.kind === 'booth' ? 'Photobooth photo' : 'Snap'} />
+  return <img src={url} alt={s.kind === 'booth' ? 'Photobooth photo' : s.kind === 'drone' ? 'Drone photo' : 'Snap'} />
 }
 
 /** What is kept on this device: photos, videos and photobooth prints, newest first. */
@@ -31,6 +32,7 @@ export function GalleryApp({ Bar }: { Bar: (p: { title: string }) => React.React
   const [open, setOpen] = useState<Shot | null>(null)
   const [sure, setSure] = useState(false)
   const list = (shots ?? []).filter((s) => show === 'all' || s.kind === show)
+  if (open && isVideo(open)) return <><Bar title={when(open.ts)} /><GalleryVideo shot={open} onBack={() => setOpen(null)} /></>
   if (open) {
     return (
       <>
@@ -53,11 +55,11 @@ export function GalleryApp({ Bar }: { Bar: (p: { title: string }) => React.React
     <>
       <Bar title="Gallery" />
       <div className="seg gallery-tabs" role="tablist">
-        {(['all', 'booth', 'snap'] as const).map((k) => <button key={k} role="tab" aria-selected={show === k} onClick={() => setShow(k)}>{k === 'all' ? 'All' : k === 'booth' ? 'Photobooth' : 'Snaps'}</button>)}
+        {(['all', 'booth', 'snap', 'drone'] as const).map((k) => <button key={k} role="tab" aria-selected={show === k} onClick={() => setShow(k)}>{k === 'all' ? 'All' : k === 'booth' ? 'Booth' : k === 'drone' ? 'Drone' : 'Snaps'}</button>)}
       </div>
-      {shots && !list.length && <p className="empty-note">No photos yet. Take one with the camera and press Save to gallery, or have an official photo taken on the photobooth platform.</p>}
+      {shots && !list.length && <p className="empty-note">No photos yet. Take one with the camera and press Save to gallery, film with the drone, or have an official photo taken on the photobooth platform.</p>}
       <ul className="gallery-grid">
-        {list.map((s) => <li key={s.id}><button onClick={() => setOpen(s)} aria-label={`Open photo from ${when(s.ts)}`}><img src={s.img} alt="" loading="lazy" />{s.kind === 'booth' && <em>Booth</em>}</button></li>)}
+        {list.map((s) => <li key={s.id}><button onClick={() => setOpen(s)} aria-label={`Open ${isVideo(s) ? 'video' : 'photo'} from ${when(s.ts)}`}><img src={s.img} alt="" loading="lazy" />{s.kind === 'booth' && <em>Booth</em>}{isVideo(s) && <b aria-hidden="true">▶</b>}</button></li>)}
       </ul>
     </>
   )
