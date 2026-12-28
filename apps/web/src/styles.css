@@ -1603,6 +1603,8 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .close-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .hud.touch .close-bar { justify-content: flex-start; }
 .status.kiss[aria-pressed='true'] { background: #ff5c8a80; }
+.status.plain { padding: 5px 16px; }
+.status.plain[aria-pressed='true'] { background: #fff; color: var(--night); }
 .status.kiss { gap: 8px; padding: 5px 16px; background: #ff5c8a2e; border-color: #ff8fb066; }
 /* Photobooth, waiting: a smaller live preview above the pod controls, so frame and print changes show at once */
 .cam.booth.pre { grid-template-rows: minmax(0, 1fr) auto; }

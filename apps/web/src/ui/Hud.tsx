@@ -1,7 +1,7 @@
 import { DroneMini } from './DroneHud.tsx'
 import { isBucket, isPot, REELS, AFK_MS, ARENA_MAPS, Anim, ITEMS, TEAMS, WAR, ZONE_NAMES, SIDE_NAMES, mvpOf, seatOf, teamOf, POD_SIZES } from '@winter-fest/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DANCE_MOVES, askKiss, endKiss, inKiss, leanOn, pointing, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
+import { DANCE_MOVES, askKiss, endKiss, inKiss, canTurn, leanOn, pointing, turning, myEmotes, aiming, gunNow, inMatch, scoped, equip, follow, letGo, playEmote, waveLight } from '../lib/actions.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, seat } from '../lib/fun.ts'
 import { openStore } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -383,11 +383,19 @@ function CloseBar() {
     </div>
   )
 }
-/** Lying under the sky: an arm up at a star, or down again. */
-function SkyPill() {
+/** Sitting or lying on the ground: whether the body turns with the camera. Lying under the sky also an arm up at a star, or down again. */
+function DownBar() {
   const anim = usePoll(() => me.anim)
-  if (anim !== Anim.lie && anim !== Anim.point) return null
-  return <button className="status" onClick={() => { pointing.on = !pointing.on }}>{anim === Anim.point ? 'Stop pointing' : 'Point at sky'}</button>
+  const can = usePoll(canTurn)
+  const [on, setOn] = useState(turning.on)
+  const lying = anim === Anim.lie || anim === Anim.point
+  if (!can && !lying) return null
+  return (
+    <div className="close-bar" role="group" aria-label="On the ground">
+      {lying && <button className="status plain" onClick={() => { pointing.on = !pointing.on }}>{anim === Anim.point ? 'Stop pointing' : 'Point at sky'}</button>}
+      {can && <button className="status plain" aria-pressed={on} title="Turn your body with the camera" onClick={() => setOn((turning.on = !turning.on))}>{on ? 'Rotate: on' : 'Rotate: off'}</button>}
+    </div>
+  )
 }
 
 function Bottom({ touch }: { touch: boolean }) {
@@ -404,7 +412,7 @@ function Bottom({ touch }: { touch: boolean }) {
     <div className="bottom">
       {link?.kind === 'dance' && <DanceMoves />}
       {link?.kind === 'hands' && <CloseBar />}
-      <SkyPill />
+      <DownBar />
       <InTent />
       <NearBar />
       <KitePill />
