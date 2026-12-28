@@ -7,7 +7,7 @@ import { isFloaty, IN_TENT, solidAt, KISS_MS, LYING, RESTING, RUAI_PLATE, atRuai
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { portraitOn } from './portraitLens.ts'
-import { aiming, closeNow, endKiss, fire, follow, hopOff, inKiss, inMatch, letGo, pointing } from '../lib/actions.ts'
+import { aiming, closeNow, endKiss, fire, follow, hopOff, inKiss, inMatch, letGo, pointing, turning } from '../lib/actions.ts'
 import { type Dancer, blip, otbMusic, updateListener } from '../lib/audio.ts'
 import { GFX } from '../lib/gfx.ts'
 import { keepOut } from '../lib/jobs.ts'
@@ -59,7 +59,7 @@ let superAt = -1e9
 let soar = false
 const SOAR = { v: 26, up: 14, down: 10, fall: 15, top: 29.4, pitch: 0.8 }
 const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
-/** Moving while sitting or lying on the ground: metres a second, and how quickly the body turns with the camera (a lying one is long, so it swings slowly). Only a jump puts you back on your feet. */
+/** Moving while sitting or lying on the ground: metres a second, and how quickly the body turns with the camera while Rotate is on (a lying one is long, so it swings slowly). Only a jump puts you back on your feet. */
 const SCOOT: Partial<Record<number, { speed: number; turn: number }>> = { [Anim.sit]: { speed: 1.5, turn: 10 }, [Anim.lie]: { speed: 1.1, turn: 6 } }
 /** Whether something solid is where the head of somebody lying here would be. */
 const headIn = () => solidAt(me.pos.x - Math.sin(me.ry) * 1.5, me.pos.y + 0.5, me.pos.z - Math.cos(me.ry) * 1.5)
@@ -232,8 +232,8 @@ function stepMe(dt: number) {
   // Following somebody or being called ends it, see above
   const down = now < emote.until ? scoot : undefined
   const lying = !!down && emote.code === Anim.lie
-  // Down on the ground the body faces where the camera looks, moving or not. A selfie turns it in its own way, and the drone and the booth have cameras of their own
-  if (down && !aim && !drone.on && !cam.booth && !(cam.photo && cam.selfie)) turnDown(angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-down.turn * dt)), lying)
+  // Down on the ground the body stays as it is, unless Rotate is on: then it faces where the camera looks, moving or not. A selfie turns it in its own way, and the drone and the booth have cameras of their own
+  if (down && turning.on && !aim && !drone.on && !cam.booth && !(cam.photo && cam.selfie)) turnDown(angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-down.turn * dt)), lying)
   const top = ride.on && s.hold ? RIDES[s.hold] : undefined
   if (top) {
     // Wheels roll: they take a moment to get going, carve round corners and coast to a stop

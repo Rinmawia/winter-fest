@@ -115,6 +115,10 @@ export function kiss(how: Close) {
 }
 /** Lying down, one arm goes up to a star. Everyone sees it, and the two of a pair each do it on their own. */
 export const pointing = { on: false }
+/** Sitting or lying on the ground, the body stays as it is while you look around. With this on it turns with the camera. */
+export const turning = { on: false }
+/** Whether you sit or lie on the ground by an emote and may turn yourself. In a pair, whoever leads turns both. */
+export const canTurn = () => performance.now() < emote.until && (emote.code === Anim.sit || emote.code === Anim.lie) && !seat.on && !me.pose.aboard && !ride.on && !get().fly && !get().links.some((l) => l.follower === get().myId)
 /**
  * Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. It is not an emote:
  * it only takes the free hand and the head, so you can go on walking, sitting, lying, riding or dancing.
