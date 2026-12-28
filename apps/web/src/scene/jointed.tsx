@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { Baked, cast, jointMat, useLite } from './prims.tsx'
+import { Baked, cast, jointMat, useFine, useLite } from './prims.tsx'
 
 /**
  * Figures whose parts move, drawn in one go. Each corner of the mesh knows the joint it hangs on, and the
@@ -51,7 +51,8 @@ export function hangOn(g: THREE.BufferGeometry, joint: number) {
  */
 export function Jointed({ k: name, children, ...reach }: Reach & { k: string; children: React.ReactNode }) {
   const lite = useLite()
-  const k = lite ? `${name}~` : name
+  const fine = useFine()
+  const k = lite ? `${name}~` : fine ? `${name}+` : name
   const root = useRef<THREE.Group>(null!)
   const [done, setDone] = useState<{ k: string; geo: THREE.BufferGeometry; joints: THREE.Object3D[] } | null>(null)
   const ready = done?.k === k
@@ -66,7 +67,7 @@ export function Jointed({ k: name, children, ...reach }: Reach & { k: string; ch
         let j = joints.indexOf(up)
         if (j < 0) j = joints.push(up) - 1
         o.updateMatrix()
-        parts.push(hangOn(cast(o, o.matrix, lite), j))
+        parts.push(hangOn(cast(o, o.matrix, lite, fine), j))
       }
       o.children.forEach(visit)
     }
@@ -74,7 +75,7 @@ export function Jointed({ k: name, children, ...reach }: Reach & { k: string; ch
     const geo = mergeGeometries(parts)
     parts.forEach((p) => p.dispose())
     setDone({ k, geo, joints })
-  }, [k, ready, lite])
+  }, [k, ready, lite, fine])
   useEffect(() => () => done?.geo.dispose(), [done])
   const mesh = useJointed(ready ? done.geo : null, () => done!.joints, reach)
   return (

@@ -9,6 +9,7 @@ import { me, serverNow } from '../lib/runtime.ts'
 import { toast } from '../lib/store.ts'
 import { Bake, Ball, Box, Cone, Cyl, Many, type Placed, Sign } from './prims.tsx'
 import { useFestFrame } from './Areas.tsx'
+import { groundMat } from './groundLook.ts'
 
 type V3 = [number, number, number]
 /** `y` is where its label floats, in world height. By default a little over head height above the ground there. */
@@ -121,9 +122,9 @@ export function Park() {
   return (
     <group>
       {/* Snow over the whole slope and the carnival. What lies beyond is in Tlang.tsx */}
-      <mesh geometry={ground} receiveShadow={false}><meshLambertMaterial color="#d3dfe6" /></mesh>
-      {clearings.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#e8eff4" /></mesh>)}
-      {paths.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#b3a998" /></mesh>)}
+      <mesh geometry={ground} receiveShadow={false}><primitive object={groundMat('#d3dfe6')} attach="material" /></mesh>
+      {clearings.map((g, i) => <mesh key={i} geometry={g}><primitive object={groundMat('#e8eff4')} attach="material" /></mesh>)}
+      {paths.map((g, i) => <mesh key={i} geometry={g}><primitive object={groundMat('#b3a998')} attach="material" /></mesh>)}
       <Many kind="cyl" items={trunks} c="#4a2c1a" />
       <Many kind="cyl" items={birches} c="#ece8df" />
       <Many kind="cyl" items={rings} c="#3a3530" />

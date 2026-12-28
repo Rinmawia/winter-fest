@@ -113,7 +113,7 @@ function Graphics() {
 function SceneLooks() {
   const scene = useStore((s) => s.scene)
   const gfx = useStore((s) => GFX[s.quality])
-  const slide = (k: 'light' | 'snow' | 'shadows' | 'rays' | 'corners' | 'glow' | 'film', name: string, max = 100, min = 0) => <Slide name={name} now={scene[k]} max={max} min={min} to={(v) => setScene({ [k]: v })} />
+  const slide = (k: 'light' | 'snow' | 'shadows' | 'rays' | 'corners' | 'glow' | 'film' | 'reflect' | 'bumps' | 'creep', name: string, max = 100, min = 0) => <Slide name={name} now={scene[k]} max={max} min={min} to={(v) => setScene({ [k]: v })} />
   const flip = (k: 'beams' | 'lasers' | 'smoke', name: string) => <Switch name={name} on={scene[k]} to={(on) => setScene({ [k]: on })} />
   return (
     <>
@@ -126,6 +126,9 @@ function SceneLooks() {
         <>
           <h3>Realistic</h3>
           {slide('shadows', 'Shadows')}
+          {slide('reflect', 'Reflections')}
+          {slide('bumps', 'Bumpy ground')}
+          {slide('creep', 'Light through skin and leaves')}
           {slide('rays', 'Light rays in the air', 200)}
           {slide('glow', 'Glow around lights', 200)}
           {slide('corners', 'Darker corners')}

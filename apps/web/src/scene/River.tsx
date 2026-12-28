@@ -13,6 +13,7 @@ import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
 import { inDeep, river } from '../lib/wild.ts'
+import { GFX } from '../lib/gfx.ts'
 import { get, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
 import { STROKE } from './Avatar.tsx'
@@ -23,7 +24,8 @@ import { type Plant, TREES, bladeMat, clearAir, inClearAir, leaves, planted, put
 import { sizeOf } from './body.ts'
 import { Kit } from './kit.ts'
 import { FloatyView } from './Floaties.tsx'
-import { Sign, bakedMat, glowDot, useLite } from './prims.tsx'
+import { Sign, bakedMat, glowDot, useFine, useLite } from './prims.tsx'
+import { shadeSmooth } from './realShade.ts'
 
 /**
  * The riverside at the foot of the hill, after the pictures Rin sent (2026-12-27): green water between pale boulders,
@@ -254,12 +256,12 @@ function stoneShape(detail: number): THREE.BufferGeometry {
   const g = leaves(detail, 12).scale(2, 2, 2)
   const p = g.attributes.position
   for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.4) p.setY(i, -0.4)
-  g.computeVertexNormals()
+  shadeSmooth(g, 75)
   const n = p.count
   const col = new Float32Array(n * 3)
   const [low, top] = [new THREE.Color('#5a6052'), new THREE.Color('#ffffff')]
   const c = new THREE.Color()
-  for (let i = 0; i < n; i++) { c.copy(low).lerp(top, smoothstep(p.getY(i), -0.35, 0.45) * (0.85 + 0.15 * dice(i, 580))); col.set([c.r, c.g, c.b], i * 3) }
+  for (let i = 0; i < n; i++) { c.copy(low).lerp(top, smoothstep(p.getY(i), -0.35, 0.45) * (0.85 + 0.15 * dice(Math.round(p.getX(i) * 97 + p.getY(i) * 57 + p.getZ(i) * 31), 580))); col.set([c.r, c.g, c.b], i * 3) }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
   g.deleteAttribute('uv')
   return g
@@ -706,19 +708,20 @@ function Fleet() {
 
 export function River() {
   const lite = useLite()
+  const real = useFine()
   const { water, fall, path, kit, mist } = useMemo(() => ({ water: waterShape(), fall: fallShape(), path: pathShape(), kit: built(), mist: hazeShape() }), [])
   useEffect(() => () => { for (const g of [water, fall, path, kit, mist]) g.dispose() }, [water, fall, path, kit, mist])
   const plants = useMemo(() => {
     const { big, pebbles, reeds, herbs, jungle, canes } = grow()
-    const { broad, slim } = TREES()
+    const { broad, slim } = TREES(real)
     const some = (l: Plant[], n: number) => (lite ? l.filter((p, i) => p.solid || i % n === 0) : l)
     const blade = tuft()
     return {
-      far: [planted(stoneShape(lite ? 1 : 2), stoneMat, big), ...jungle.map((l, i) => planted(lite || i === 2 ? slim : broad, treeMat, some(l, 2)))],
+      far: [planted(stoneShape(lite ? 1 : real ? 3 : 2), stoneMat, big), ...jungle.map((l, i) => planted(lite || i === 2 ? slim : broad, treeMat, some(l, 2)))],
       mid: [planted(bambooShape(), treeMat, some(canes, 2))],
-      small: [planted(stoneShape(0), stoneMat, some(pebbles, 3)), planted(blade, bladeMat, some(reeds, 3)), planted(blade, bladeMat, some(herbs, 3))],
+      small: [planted(stoneShape(real ? 1 : 0), stoneMat, some(pebbles, 3)), planted(blade, bladeMat, some(reeds, 3)), planted(blade, bladeMat, some(herbs, 3))],
     }
-  }, [lite])
+  }, [lite, real])
   const all = useMemo(() => [...plants.far, ...plants.mid, ...plants.small], [plants])
   useEffect(() => () => { for (const m of all) { m.geometry.dispose(); m.dispose() } }, [all])
   // Nothing grows through a tent or a fire here either
@@ -761,9 +764,11 @@ export function River() {
     show(haze.current, open && d < reach(190) && over > 0)
     show(close.current, open && d < reach(12) && eye.y < reach(40))
   })
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     hazeMat.uniforms.tNoise.value ??= noiseTex()
     time.value = clock.elapsedTime % 3600
+    // Realistic reflects on the water, so there the picture has to know where it is. From below one looks through it
+    waterMat.depthWrite = GFX[get().quality].real && camera.position.y > WATER + 0.1
     river.sun.value = sky.sunny * (1 - 0.8 * sky.cloud)
     // The sky as it lies on the water, dimmed by the woods round it
     const f = sky.color.fog

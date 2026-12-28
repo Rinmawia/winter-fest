@@ -39,6 +39,7 @@ import { Label } from './Players.tsx'
 import { Clay, blend } from './clay.ts'
 import { Bake, Ball, type Bar, Bars, Box, Cone, Cyl, FONT, Many, Picture, type Placed, Sign, bakedMat, fitText, makeCanvas, wrap } from './prims.tsx'
 import { Fest, show, useFestFrame, useLook } from './Areas.tsx'
+import { groundMat } from './groundLook.ts'
 
 type V3 = [number, number, number]
 const WARM = '#ffd9a0'
@@ -118,9 +119,9 @@ export function Ground() {
       {[0, 1, 2, 3, 4].map((i) => <Flat key={i} x={0} z={PIT.z0 + 4.56 + i * 9.12} w={w} d={4.56} y={0.014} c="#2f5f4d" />)}
       {STREETS.map((r, i) => <Flat key={i} x={(r.x0 + r.x1) / 2} z={(r.z0 + r.z1) / 2} w={r.x1 - r.x0} d={r.z1 - r.z0} y={0.005} c="#8d9cae" />)}
       <mesh rotation={[-Math.PI / 2, 0, -Math.atan2(TREE_WALK.z1 - TREE_WALK.z0, TREE_WALK.x1 - TREE_WALK.x0)]} position={[(TREE_WALK.x0 + TREE_WALK.x1) / 2, 0.006, (TREE_WALK.z0 + TREE_WALK.z1) / 2]}>
-        <planeGeometry args={[Math.hypot(TREE_WALK.x1 - TREE_WALK.x0, TREE_WALK.z1 - TREE_WALK.z0) + 1, PATH_W]} /><meshLambertMaterial color="#8d9cae" />
+        <planeGeometry args={[Math.hypot(TREE_WALK.x1 - TREE_WALK.x0, TREE_WALK.z1 - TREE_WALK.z0) + 1, PATH_W]} /><primitive object={groundMat('#8d9cae')} attach="material" />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.008, TREE.z]}><circleGeometry args={[TREE.ring, 48]} /><meshLambertMaterial color="#e6eef5" /></mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.008, TREE.z]}><circleGeometry args={[TREE.ring, 48]} /><primitive object={groundMat('#e6eef5')} attach="material" /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[TREE.x, 0.012, TREE.z]}><ringGeometry args={[TREE.ring - 0.22, TREE.ring, 64]} /><meshBasicMaterial color="#f0c24b" /></mesh>
       <Fest>
         {wood.map((w, i) => <group key={i}><Many kind="cyl" items={w.trunks} c="#4a2c1a" few /><Many kind="cone" items={w.pines} c="#1b5645" /></group>)}
@@ -171,7 +172,7 @@ function NorthField() {
   return <group ref={root}><primitive object={field} /><Many kind="cyl" items={trunks} c="#4a2c1a" few /><Many kind="cone" items={pines} c="#1b5645" /></group>
 }
 function Flat({ x, z, w, d, y, c }: { x: number; z: number; w: number; d: number; y: number; c: string }) {
-  return <mesh rotation-x={-Math.PI / 2} position={[x, y, z]}><planeGeometry args={[w, d]} /><meshLambertMaterial color={c} /></mesh>
+  return <mesh rotation-x={-Math.PI / 2} position={[x, y, z]}><planeGeometry args={[w, d]} /><primitive object={groundMat(c)} attach="material" /></mesh>
 }
 /** Over the way into the pit. */
 function Gate() {

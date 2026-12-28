@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
-import { hill } from '@winter-fest/shared'
+import { RIVER, WATER, hill } from '@winter-fest/shared'
 import { farSight } from '../lib/farSight.ts'
 import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
@@ -11,7 +11,10 @@ import { get } from '../lib/store.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
 import { closeLens, openLens, portraitOn, throughLens, lensWanted } from './portraitLens.ts'
 import { jointDepth, jointMat } from './prims.tsx'
+import { ROUGH, bumps } from './groundLook.ts'
+import { MAP_WIDE, MIRROR_ALPHA, creep } from './realShade.ts'
 import { SHAFTS, shafts } from './shafts.ts'
+import { noiseTex } from './Sky.tsx'
 
 /**
  * The Realistic level. The world is drawn as always, but into a picture of its own, and then finished on the
@@ -27,6 +30,18 @@ const DISTANCE = 'float away(float d) { return near * far / (far - d * (far - ne
 
 const half = (type: THREE.TextureDataType = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false })
 const GLOWS = 5
+/** Where something in the picture is, seen from the camera, and which way it faces. For the half size passes. */
+const PLACE = `
+    vec3 place(vec2 uv, float d) { vec4 p = unproj * vec4(vec3(uv, d) * 2. - 1., 1.); return p.xyz / p.w; }
+    // The middle of a full size pixel. This picture's own lie on the corners of four, and which one is read there is down to luck
+    vec2 mid(vec2 uv) { return (floor(uv / px + .25) + .5) * px; }
+    vec3 place(vec2 uv) { uv = mid(uv); return place(uv, texture2D(tDepth, uv).r); }
+    // From the nearer neighbour on each side, so edges do not get a slanted one
+    vec3 facing(vec3 p) {
+      vec3 r = place(at + vec2(px.x, 0.)) - p, l = p - place(at - vec2(px.x, 0.));
+      vec3 u = place(at + vec2(0., px.y)) - p, b = p - place(at - vec2(0., px.y));
+      return normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
+    }`
 /** How far the moon's light in the air is followed, in metres. Its shadows end a little further on. */
 const MOONLIT = 46
 
@@ -37,19 +52,22 @@ function build() {
   ;(world as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }).isXRRenderTarget = true
   const light = half()
   const rays = half()
+  const mirror = half()
   const glows = Array.from({ length: GLOWS }, () => half())
   const seen = { tWorld: { value: world.texture }, tDepth: { value: world.depthTexture }, near: { value: 0.1 }, far: { value: 1000 } }
 
-  /** Half size: how much light gets into the corners. */
+  /**
+   * Half size: how much light gets into the corners. In a few directions it looks for the horizon on both sides and
+   * adds up the sky between them, so a corner gets as dark as it is closed in and an open surface stays clean.
+   */
+  const [CUTS, STEPS] = filming.on ? [2, 3] : [3, 6]
   const lightMat = quadMat({
     ...seen,
     proj: { value: new THREE.Matrix4() }, unproj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() },
   }, `
     uniform sampler2D tDepth; uniform mat4 proj, unproj; uniform vec2 px;
-    vec3 place(vec2 uv, float d) { vec4 p = unproj * vec4(vec3(uv, d) * 2. - 1., 1.); return p.xyz / p.w; }
-    // The middle of a full size pixel. This picture's own lie on the corners of four, and which one is read there is down to luck
-    vec2 mid(vec2 uv) { return (floor(uv / px + .25) + .5) * px; }
-    vec3 place(vec2 uv) { uv = mid(uv); return place(uv, texture2D(tDepth, uv).r); }
+    ${PLACE}
+    float corner(float x) { float r = -.156583 * abs(x) + 1.570796; r *= sqrt(max(0., 1. - abs(x))); return x >= 0. ? r : 3.141593 - r; }
     void main() {
       float d = texture2D(tDepth, mid(at)).r;
       gl_FragColor = vec4(1.);
@@ -57,23 +75,110 @@ function build() {
       vec3 p = place(mid(at), d);
       float gone = -p.z;
       if (gone > 90.) return;
-      // The nearer neighbour on each side, so edges do not get a slanted normal
-      vec3 r = place(at + vec2(px.x, 0.)) - p, l = p - place(at - vec2(px.x, 0.));
-      vec3 u = place(at + vec2(0., px.y)) - p, b = p - place(at - vec2(0., px.y));
-      vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
+      vec3 n = facing(p), eye = normalize(-p);
       float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-
-      // How much of the space just above the surface is filled
-      float full = 0., reach = .7;
-      float size = clamp(reach * proj[1][1] * .5 / gone, px.y * 3., .16);
-      for (int i = 0; i < 12; i++) {
-        float a = (float(i) + dice) * 2.399963, k = sqrt((float(i) + .5) / 12.);
-        vec3 v = place(at + vec2(cos(a) * px.x / px.y, sin(a)) * k * size) - p;
-        float len = length(v) + 1e-4;
-        full += max(0., dot(v / len, n) - .12 - .002 * gone / len) * (1. - smoothstep(reach * .5, reach * 1.6, len));
+      float dice2 = fract(dot(gl_FragCoord.xy, vec2(.7548777, .5698403)));
+      const float reach = 1.5;
+      float size = clamp(reach * proj[1][1] * .5 / gone, px.y * 4., .3), open = 0.;
+      for (int i = 0; i < ${CUTS}; i++) {
+        float a = (float(i) + dice) * 3.141593 / ${CUTS}.;
+        vec2 way = vec2(cos(a), sin(a));
+        vec3 dir = vec3(way, 0.), side = normalize(cross(dir, eye)), along = dir - eye * dot(dir, eye);
+        vec3 flat_ = n - side * dot(n, side);
+        float len = max(length(flat_), 1e-4);
+        float lean = sign(dot(along, flat_)) * corner(clamp(dot(flat_, eye) / len, -1., 1.));
+        // The first few degrees don't count, or the flat faces of round things would show their seams
+        vec2 high = vec2(cos(lean + 1.4), cos(lean - 1.4));
+        vec2 low = high;
+        for (int j = 0; j < ${STEPS}; j++) {
+          float k = (float(j) + dice2 * .9 + .1) / ${STEPS}.;
+          vec2 o = vec2(way.x * px.x / px.y, way.y) * max(k * k * size, px.y * 1.5 * float(j + 1));
+          vec3 v = place(at + o) - p, w = place(at - o) - p;
+          float lv = length(v) + 1e-4, lw = length(w) + 1e-4;
+          high.x = max(high.x, mix(dot(v / lv, eye), low.x, smoothstep(reach * .4, reach, lv)));
+          high.y = max(high.y, mix(dot(w / lw, eye), low.y, smoothstep(reach * .4, reach, lw)));
+        }
+        float h0 = -corner(high.y), h1 = corner(high.x);
+        h0 = lean + max(h0 - lean, -1.570796); h1 = lean + min(h1 - lean, 1.570796);
+        open += len * .25 * (cos(lean) * 2. + 2. * h0 * sin(lean) - cos(2. * h0 - lean) + 2. * h1 * sin(lean) - cos(2. * h1 - lean));
       }
-      float open = clamp(1. - full / 12. * 2.6, 0., 1.);
-      gl_FragColor = vec4(mix(open, 1., smoothstep(35., 80., gone)));
+      open = clamp(open / ${CUTS}. + .03, 0., 1.);
+      // Right in front of the camera, as an arm in a selfie, a seam would be a thick dark line
+      gl_FragColor = vec4(mix(1., open, smoothstep(.4, 1.6, gone) * smoothstep(80., 35., gone)));
+    }`)
+
+  /**
+   * Half size: reflections. Each point that mirrors sends a ray back into the picture and takes the color of what it
+   * meets there. What is not in the picture cannot be found, so the sky's color stands in for it.
+   */
+  const mirrorMat = quadMat({
+    ...seen, proj: lightMat.uniforms.proj, unproj: lightMat.uniforms.unproj, px: { value: new THREE.Vector2() }, world: { value: new THREE.Matrix4() }, tNoise: { value: noiseTex() }, sky: { value: new THREE.Color() }, t: { value: 0 }, dry: { value: false },
+  }, `
+    uniform sampler2D tWorld, tDepth, tNoise; uniform mat4 proj, unproj, world; uniform vec2 px; uniform vec3 sky; uniform float t, near, far; uniform bool dry;
+    ${LINEAR}${DISTANCE}${PLACE}${ROUGH}
+    void main() {
+      vec2 uv = mid(at);
+      float d = texture2D(tDepth, uv).r;
+      gl_FragColor = vec4(0.);
+      if (d >= 1.) return;
+      vec3 p = place(uv, d);
+      float gone = -p.z;
+      if (gone > 110.) return;
+      vec3 w = (world * vec4(p, 1.)).xyz;
+      bool river = !dry && abs(w.y - ${WATER.toFixed(2)}) < .03 + gone * .0015 && w.x > ${RIVER.x0.toFixed(1)} && w.x < ${RIVER.x1.toFixed(1)} && w.z > ${RIVER.z0.toFixed(1)} && w.z < ${RIVER.z1.toFixed(1)};
+      float k = (texture2D(tWorld, uv).a - 1.) / ${MIRROR_ALPHA}.;
+      if (!river && k < .07) return;
+      vec3 n = facing(p), up = normalize(mat3(world) * n);
+      if (river && up.y > .9) {
+        k = 1.;
+        // Ripples, long ones and short ones that drift over each other
+        vec2 q = w.xz;
+        vec2 a = vec2(texture2D(tNoise, q * .05 + vec2(t * .011, t * .007)).r, texture2D(tNoise, q * .053 + .5 - vec2(t * .009, -t * .008)).r) - .5;
+        vec2 b = vec2(texture2D(tNoise, q * .23 + vec2(-t * .03, t * .024)).r, texture2D(tNoise, q * .21 + .3 + vec2(t * .027, t * .02)).r) - .5;
+        up = normalize(vec3((a.x + b.x) * .1, 1., (a.y + b.y) * .1));
+      } else if (river) return;
+      else if (up.y > .8) up = normalize(vec3((texture2D(tNoise, w.xz * .4).r - .5) * .03, 1., (texture2D(tNoise, w.xz * .4 + .5).r - .5) * .03));
+      n = normalize(up * mat3(world));
+      vec3 eye = normalize(p), ray = reflect(eye, n);
+      float graze = pow(1. - max(dot(-eye, n), 0.), 4.);
+      float much = min(1., k) * smoothstep(110., 60., gone) * (k > .5 ? .1 + .72 * graze : .25 + .5 * graze);
+      if (much < .01) return;
+
+      float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+      vec3 from = p + n * (.02 + gone * .002);
+      float step_ = .035 + gone * .006, s = step_ * (.4 + .6 * dice), was = 0.;
+      vec2 hit = vec2(-1.);
+      for (int i = 0; i < 30; i++) {
+        vec3 q = from + ray * s;
+        if (q.z > -near) break;
+        vec4 c = proj * vec4(q, 1.);
+        vec2 to = c.xy / c.w * .5 + .5;
+        if (to.x < 0. || to.x > 1. || to.y < 0. || to.y > 1.) break;
+        float there = away(texture2D(tDepth, to).r), over = -q.z - there;
+        if (over > 0.) {
+          if (over < (s - was) * 1.3 + .25) {
+            float lo = was, hi = s;
+            for (int j = 0; j < 5; j++) {
+              float m = (lo + hi) * .5;
+              q = from + ray * m; c = proj * vec4(q, 1.); to = c.xy / c.w * .5 + .5;
+              if (-q.z > away(texture2D(tDepth, to).r)) hi = m; else lo = m;
+            }
+            hit = to;
+            break;
+          }
+        }
+        was = s;
+        step_ *= 1.21; s += step_;
+      }
+      // What the picture doesn't know: the woods stand dark round the river, and only straight up there is sky
+      float high = dot(ray, vec3(world[0].y, world[1].y, world[2].y));
+      vec3 got = river ? sky * mix(vec3(.13, .22, .15), vec3(.62, .74, .72), smoothstep(.3, .8, high)) : sky, else_ = got;
+      if (hit.x >= 0.) {
+        // Towards the edge of the picture less and less is known
+        vec2 e = smoothstep(0., .09, hit) * smoothstep(1., .91, hit);
+        got = mix(else_, min(linear(texture2D(tWorld, hit).rgb), vec3(1.6)), e.x * e.y);
+      }
+      gl_FragColor = vec4(got * much, much);
     }`)
 
   /**
@@ -158,8 +263,8 @@ function build() {
     void main() { vec2 h = px * .5; gl_FragColor = (texture2D(tex, at + vec2(px.x, 0.)) + texture2D(tex, at - vec2(px.x, 0.)) + texture2D(tex, at + vec2(0., px.y)) + texture2D(tex, at - vec2(0., px.y))
       + 2. * (texture2D(tex, at + h) + texture2D(tex, at - h) + texture2D(tex, at + vec2(h.x, -h.y)) + texture2D(tex, at + vec2(-h.x, h.y)))) / 12.; }`, { blending: THREE.AdditiveBlending, transparent: true })
 
-  const lastMat = quadMat({ ...seen, tLight: { value: light.texture }, tRays: { value: rays.texture }, tGlow: { value: glows[0].texture }, px: { value: new THREE.Vector2() }, corners: { value: 1 }, air: { value: 1 }, glow: { value: 1 }, film: { value: 1 } }, `${LINEAR}
-    uniform sampler2D tWorld, tDepth, tLight, tRays, tGlow; uniform vec2 px; uniform float near, far, corners, air, glow, film;
+  const lastMat = quadMat({ ...seen, tLight: { value: light.texture }, tRays: { value: rays.texture }, tMirror: { value: mirror.texture }, tGlow: { value: glows[0].texture }, px: { value: new THREE.Vector2() }, corners: { value: 1 }, air: { value: 1 }, glow: { value: 1 }, film: { value: 1 }, reflects: { value: 0 } }, `${LINEAR}
+    uniform sampler2D tWorld, tDepth, tLight, tRays, tMirror, tGlow; uniform vec2 px; uniform float near, far, corners, air, glow, film, reflects;
     ${DISTANCE}
     void main() {
       vec4 s = texture2D(tWorld, at);
@@ -167,14 +272,18 @@ function build() {
       // The half size pictures are grainy (films, made without a graphics card, look at them less closely): averaged here, over what lies at the same distance
       float d = away(texture2D(tDepth, at).r), sum = 0., l = 0.;
       vec3 rays = vec3(0.);
+      vec4 back = vec4(0.);
       for (int i = 0; i < ${filming.on ? 4 : 16}; i++) {
-        vec2 uv = at + ${filming.on ? '(vec2(float(i % 2), float(i / 2)) * 2. - 1.)' : '(vec2(float(i % 4), float(i / 4)) - 1.5)'} * px;
+        vec2 uv = at + ${filming.on ? '(vec2(float(i % 2), float(i / 2)) * 2. - 1.)' : '(vec2(float(i % 4), float(i / 4)) - 1.5) * 2.'} * px;
         float k = 1e-3 + max(0., 1. - abs(away(texture2D(tDepth, uv).r) - d) / (.03 * d + .05));
-        l += texture2D(tLight, uv).r * k; rays += texture2D(tRays, uv).rgb * k; sum += k;
+        l += texture2D(tLight, uv).r * k; rays += texture2D(tRays, uv).rgb * k; if (reflects > 0.) back += texture2D(tMirror, mix(at, uv, .8)) * k; sum += k;
       }
       l = mix(1., l / sum, corners);
-      // What shines by itself stays bright in a corner
-      c = c * mix(l, 1., smoothstep(.45, .95, max(c.r, max(c.g, c.b))));
+      // Light goes on from one wall to the next, so pale and colored corners stay lighter. What shines by itself stays bright
+      vec3 own = min(c, 1.), shade = max(vec3(l), ((l * (2.0404 * own - .3324) + (.6417 - 4.7951 * own)) * l + (2.7552 * own + .6903)) * l);
+      c = c * mix(shade, vec3(1.), smoothstep(.45, .95, max(c.r, max(c.g, c.b))));
+      back *= reflects / sum;
+      c = c * (1. - back.a) + back.rgb;
       c += rays / sum * air + texture2D(tGlow, at).rgb * .014 * glow;
       vec3 f = c * 1.02;
       f = clamp(f * (2.51 * f + .03) / (f * (2.43 * f + .59) + .14), 0., 1.);
@@ -182,9 +291,9 @@ function build() {
       vec2 q = at - .5;
       c *= 1. - .38 * film * smoothstep(.12, .62, dot(q, q));
       c = pow(c, vec3(1. / 2.2)) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
-      gl_FragColor = vec4(c, s.a);
+      gl_FragColor = vec4(c, min(s.a, 1.));
     }`)
-  return { world, light, rays, glows, seen, lightMat, raysMat, brightMat, downMat, upMat, lastMat, tap, quad: new FullScreenQuad() }
+  return { world, light, rays, mirror, glows, seen, lightMat, mirrorMat, raysMat, brightMat, downMat, upMat, lastMat, tap, quad: new FullScreenQuad() }
 }
 let kit: ReturnType<typeof build> | null = null
 
@@ -192,9 +301,9 @@ const size = new THREE.Vector2()
 function fitTo(k: NonNullable<typeof kit>, w: number, h: number) {
   if (k.world.width === w && k.world.height === h) return
   k.world.setSize(w, h)
-  for (const t of [k.light, k.rays]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+  for (const t of [k.light, k.rays, k.mirror]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
   k.glows.forEach((g, i) => g.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))))
-  for (const m of [k.lightMat, k.raysMat, k.lastMat]) m.uniforms.px.value.set(1 / w, 1 / h)
+  for (const m of [k.lightMat, k.mirrorMat, k.raysMat, k.lastMat]) m.uniforms.px.value.set(1 / w, 1 / h)
 }
 
 const seenNow = (o: THREE.Object3D | null): boolean => !o || (o.visible && seenNow(o.parent))
@@ -257,6 +366,8 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
     gl.setRenderTarget(to)
     k.quad.render(gl)
   }
+  bumps.value = get().scene.bumps / 100
+  creep.value = get().scene.creep / 100
   // In a film, where each takes long, one lasts for two pictures
   gl.shadowMap.needsUpdate = !filming.on || (odd = !odd)
   gl.setRenderTarget(k.world)
@@ -280,6 +391,17 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   last.film.value = like.film / 100
   // What is turned off costs nothing
   if (like.corners) pass(k.lightMat, k.light)
+  // Films do without: each picture would take them too long
+  last.reflects.value = filming.on ? 0 : like.reflect / 100
+  if (last.reflects.value) {
+    const m = k.mirrorMat.uniforms
+    m.world.value.copy(c.matrixWorld)
+    m.dry.value = c.position.y < WATER + 0.1
+    m.t.value = (performance.now() / 1000) % 3600
+    const f = sky.color.fog
+    m.sky.value.setRGB(f.x ** 2.2, f.y ** 2.2, f.z ** 2.2).multiplyScalar(0.9)
+    pass(k.mirrorMat, k.mirror)
+  }
   last.air.value = like.rays && lightAir(k, c) ? like.rays / 100 : 0
   if (last.air.value) pass(k.raysMat, k.rays)
 
@@ -315,9 +437,9 @@ export function RealShadows() {
       gl.shadowMap.enabled = false
       if (!kit) return
       // Some hundred megabytes on a big screen
-      for (const t of [kit.world, kit.light, kit.rays, ...kit.glows]) t.dispose()
+      for (const t of [kit.world, kit.light, kit.rays, kit.mirror, ...kit.glows]) t.dispose()
       kit.world.depthTexture?.dispose()
-      for (const m of [kit.lightMat, kit.raysMat, kit.brightMat, kit.downMat, kit.upMat, kit.lastMat]) m.dispose()
+      for (const m of [kit.lightMat, kit.mirrorMat, kit.raysMat, kit.brightMat, kit.downMat, kit.upMat, kit.lastMat]) m.dispose()
       kit.quad.dispose()
       kit = null
     }
@@ -358,7 +480,6 @@ export function aimMoon(moon: THREE.DirectionalLight, camera: THREE.Camera, from
     s.mapSize.set(MAP, MAP)
     s.bias = -0.0004
     s.normalBias = 0.03
-    s.radius = 2.2
   }
   const up = farSight() ? camera.position.y - hill(camera.position.x, camera.position.z) : 0
   // Coming back down takes a little more than going up did, so it does not flicker between two
@@ -370,6 +491,8 @@ export function aimMoon(moon: THREE.DirectionalLight, camera: THREE.Camera, from
     Object.assign(s.camera, { left: -around, right: around, top: around, bottom: -around, near: 1, far: 220 * k })
     s.camera.updateProjectionMatrix()
   }
+  // Tells the soft edges how wide the map is, see realShade.ts
+  s.radius = MAP_WIDE / (around * 2)
   s.intensity = on ? get().scene.shadows / 100 : 0
   camera.getWorldDirection(ahead).setY(0).normalize()
   spot.copy(camera.position).addScaledVector(ahead, around * 0.6)

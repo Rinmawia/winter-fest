@@ -1,5 +1,6 @@
 import type { HeadShape } from '@winter-fest/shared'
 import * as THREE from 'three'
+import { STUFF, stuffOf } from './realShade.ts'
 
 /**
  * A small kit for soft, toy-like shapes. Everything ends up as one mesh per limb, with the color and
@@ -78,6 +79,10 @@ export class Clay {
   nor: number[] = []
   col: number[] = []
   glow: number[] = []
+  /** What each corner is made of, see STUFF in realShade.ts. */
+  stuff: number[] = []
+  /** The color of this person's skin. */
+  skin = ''
   idx: number[] = []
 
   private take(g: THREE.BufferGeometry, c: Tint, { at = [0, 0, 0], rot = [0, 0, 0], scale = 1, glow = 0, mirror = false }: Opt = {}) {
@@ -90,10 +95,13 @@ export class Clay {
     const from = this.pos.length / 3
     const flip = mirror ? -1 : 1
     if (typeof c === 'string') c1.set(c)
+    const of = (hex: string) => (hex === this.skin ? STUFF.skin : stuffOf(hex))
     for (let i = 0; i < p.count; i++) {
       v3.fromBufferAttribute(p, i).applyMatrix4(m4)
       this.pos.push(v3.x * flip, v3.y, v3.z)
-      if (typeof c !== 'string') c1.set(c(v3.x * flip, v3.y, v3.z))
+      const hex = typeof c === 'string' ? c : c(v3.x * flip, v3.y, v3.z)
+      if (typeof c !== 'string') c1.set(hex)
+      this.stuff.push(of(hex))
       v3.fromBufferAttribute(n, i).applyMatrix3(n3).normalize()
       this.nor.push(v3.x * flip, v3.y, v3.z)
       // What faces down sits in its own shade
@@ -217,7 +225,10 @@ export class Clay {
     // Four sixteen-bit numbers, like everything else the baked materials draw, see cast in prims.tsx
     const n = this.col.length / 3
     const col = new Uint16Array(n * 4).fill(65535)
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.round(Math.min(1, Math.max(0, this.col[i * 3 + k])) * 65535)
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.round(Math.min(1, Math.max(0, this.col[i * 3 + k])) * 65535)
+      col[i * 4 + 3] = this.stuff[i] * 65535
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 4, true))
     g.setAttribute('glow', new THREE.Float32BufferAttribute(this.glow, 1))
     g.setIndex(this.idx)

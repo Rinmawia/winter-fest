@@ -1314,7 +1314,9 @@ function bigFeet(p: Parts, k: number) {
 const girth = (wide: number) => 0.86 + wide * 0.014
 const fit = (look: AvatarLook): Fit => {
   shape.now = look.head
-  return { p: newParts(), skin: look.skin, top: look.top, shoes: look.shoes, bottom: look.bottom, hat: look.hat, hair: look.hair, outer: look.outer, under: false, low: 9, girth: girth(look.wide), c: look.colors }
+  const p = newParts()
+  for (const l of LIMBS) p[l].skin = look.skin
+  return { p, skin: look.skin, top: look.top, shoes: look.shoes, bottom: look.bottom, hat: look.hat, hair: look.hair, outer: look.outer, under: false, low: 9, girth: girth(look.wide), c: look.colors }
 }
 const meshes = (p: Parts) => Object.fromEntries(LIMBS.map((l) => [l, p[l].build()])) as Record<Limb, THREE.BufferGeometry | null>
 
@@ -1340,7 +1342,7 @@ function whole(p: Parts): THREE.BufferGeometry {
         nor[(from + v) * 4 + k] = Math.round(c.nor[v * 3 + k] * 32767)
         col[(from + v) * 4 + k] = Math.round(Math.min(1, Math.max(0, c.col[v * 3 + k])) * 65535)
       }
-      col[(from + v) * 4 + 3] = 65535
+      col[(from + v) * 4 + 3] = c.stuff[v] * 65535
       at[(from + v) * 4] = limb
     }
     for (const x of c.idx) idx[i++] = from + x

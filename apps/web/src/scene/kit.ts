@@ -1,5 +1,6 @@
 import { hill } from '@winter-fest/shared'
 import * as THREE from 'three'
+import { shadeSmooth, stuffOf } from './realShade.ts'
 
 type V3 = [number, number, number]
 /** Shapes with just enough corners for something seen from a few metres. */
@@ -11,7 +12,7 @@ const SHAPE = {
   cone: new THREE.ConeGeometry(0.5, 1, 10),
   ball: new THREE.SphereGeometry(0.5, 10, 7),
   /** Leaves, tinsel and other lumps. */
-  lump: new THREE.IcosahedronGeometry(0.5),
+  lump: shadeSmooth(new THREE.IcosahedronGeometry(0.5)),
   /** A little bulb. */
   dot: new THREE.OctahedronGeometry(0.5),
 }
@@ -55,12 +56,13 @@ export class Kit {
     const p = g.attributes.position
     const n = g.attributes.normal
     const from = this.pos.length / 3
+    const stuff = stuffOf(color) * 65535
     for (let i = 0; i < p.count; i++) {
       this.v.fromBufferAttribute(p, i).applyMatrix4(w)
       this.pos.push(this.v.x, this.v.y, this.v.z)
       this.v.fromBufferAttribute(n, i).applyMatrix3(this.n3).normalize()
       this.nor.push(this.v.x * 127, this.v.y * 127, this.v.z * 127, 0)
-      this.col.push(this.c.r * 65535, this.c.g * 65535, this.c.b * 65535, 65535)
+      this.col.push(this.c.r * 65535, this.c.g * 65535, this.c.b * 65535, stuff)
       this.glow.push(glow)
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(from + g.index.getX(i))

@@ -15,9 +15,11 @@ import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { campOffers } from './Camps.tsx'
 import { Kit } from './kit.ts'
-import { Sign, bakedMat, fitText, glowDot, makeCanvas, useLite } from './prims.tsx'
+import { Sign, bakedMat, fitText, glowDot, makeCanvas, useFine, useLite } from './prims.tsx'
 import { showStretch, stretched } from './inView.ts'
 import { GREEN } from './Ranges.tsx'
+import { bumpy } from './groundLook.ts'
+import { REAL, creep } from './realShade.ts'
 import { birdFlock, noiseTex } from './Sky.tsx'
 
 /**
@@ -82,6 +84,7 @@ function earth(double = false, wide = false) {
       s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vUp;\nvoid main() {\nvUp = normal;')
       s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vUp;\nuniform float cloud, ripple, sunk;\nfloat noise(vec2 p) { return texture2D(tNoise, p).r; }\n${GREEN}\nvoid main() {`)
     }
+    bumpy(s, wide ? 1 : 0.7, 0.46)
     clearAir(s)
     // The morning's sea of cloud laps at the hill's feet too
     if (wide) s.fragmentShader = s.fragmentShader.replace(/}\s*$/, `
@@ -196,20 +199,27 @@ function trailShape() {
   const c = new THREE.Color()
   const s = new THREE.Color()
   const N = 16
-  pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)]
+  // The top is round at its far end, the grass as well as the bare soil
+  const END = 9
+  const last = pts[pts.length - 1]
+  const rows = [...pts.map((p) => ({ ...p, on: 0, wide: 1 })), ...Array.from({ length: END }, (_, i) => {
+    const turn = ((i + 1) / END) * Math.PI * 0.49
+    return { ...last, on: Math.sin(turn) * (last.half + SIDE), wide: Math.cos(turn) }
+  })]
+  rows.forEach((p, i) => {
+    const a = pts[Math.min(pts.length - 2, Math.max(0, i - 1))]
     const b = pts[Math.min(pts.length - 1, i + 1)]
     const l = Math.hypot(b.x - a.x, b.z - a.z)
     const nx = (b.z - a.z) / l
     const nz = -(b.x - a.x) / l
     for (let k = 0; k <= N; k++) {
       const w = (k / N) * 2 - 1
-      const off = w * (p.half + SIDE)
-      const x = p.x + nx * off
-      const z = p.z + nz * off
+      const off = w * (p.half + SIDE) * p.wide
+      const x = p.x + nx * off - nz * p.on
+      const z = p.z + nz * off + nx * p.on
       pos.push(x, hill(x, z) + 0.02, z)
       const bare = trodden(p.half)
-      const d = Math.abs(off) + (dice(i * 20 + k, 310) - 0.5) * 0.5
+      const d = Math.hypot(off, p.on) + (dice(i * 20 + k, 310) - 0.5) * 0.5
       c.copy(SOIL).lerp(DUST, dice(i * 20 + k, 311) * 0.6).lerp(GRASS, smoothstep(d, bare - 0.4, bare + 0.6)).lerp(DRY, smoothstep(d, bare, bare + 1) * dice(i * 20 + k, 312) * 0.5)
       c.lerp(s.copy(GOLD).lerp(STRAW, dice(i * 20 + k, 313) * 0.8), dry(z) * smoothstep(d, bare - 0.4, bare + 0.6) * 0.95)
       c.lerp(SNOW, (1 - smoothstep(z, 86, 97)) * smoothstep(d, bare - 0.4, bare + 0.6))
@@ -217,7 +227,6 @@ function trailShape() {
       if (i && k) { const v = i * (N + 1) + k; idx.push(v - N - 2, v - 1, v - N - 1, v - N - 1, v - 1, v) }
     }
   })
-  // The top is round at its far end
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
@@ -253,10 +262,11 @@ export function leaves(detail: number, seed: number) {
   }
   return g
 }
-/** One metre tall and as wide. A broad tree of the ridge, and a slim one for the woods. */
-export const TREES = () => {
+/** One metre tall and as wide. A broad tree of the ridge, and a slim one for the woods. Rounder in Realistic. */
+export const TREES = (real = false) => {
+  const more = real ? 1 : 0
   const trunk = new THREE.CylinderGeometry(0.018, 0.034, 0.5, 5)
-  const crown = (c: string[], fine = 1) => mergeGeometries([
+  const crown = (c: string[], fine = 1 + more) => mergeGeometries([
     tinted(trunk, '#5b4634', put(0, 0.25, 0, 1)),
     tinted(leaves(fine, 1), c[0], put(0.04, 0.62, 0.02, 0.62, 0.4, 0.6)), tinted(leaves(fine, 2), c[1], put(-0.17, 0.74, -0.06, 0.42, 0.32, 0.42)),
     tinted(leaves(fine, 3), c[2], put(0.12, 0.84, 0.05, 0.4, 0.3, 0.4)), tinted(leaves(fine, 6), c[1], put(0.24, 0.66, -0.12, 0.34, 0.26, 0.34)),
@@ -267,9 +277,9 @@ export const TREES = () => {
   const DRY = ['#a5934a', '#bba75a', '#d3bf74']
   const turned = crown(DRY)
   const turnedFar = crown(DRY, 0)
-  const slim = mergeGeometries([tinted(leaves(0, 4), '#3f6b36', put(0, 0.45, 0, 0.62, 0.66, 0.62)), tinted(leaves(0, 5), '#588544', put(0.05, 0.76, 0.03, 0.42, 0.44, 0.42))])
+  const slim = mergeGeometries([tinted(leaves(more, 4), '#3f6b36', put(0, 0.45, 0, 0.62, 0.66, 0.62)), tinted(leaves(more, 5), '#588544', put(0.05, 0.76, 0.03, 0.42, 0.44, 0.42))])
   // A dry bush, low and brown
-  const bush = mergeGeometries([tinted(leaves(1, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(0, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
+  const bush = mergeGeometries([tinted(leaves(1 + more, 9), '#b98d45', put(0, 0.32, 0, 0.9, 0.62, 0.86)), tinted(leaves(1 + more, 10), '#d3ab5c', put(0.26, 0.42, 0.12, 0.56, 0.5, 0.56)), tinted(leaves(0, 11), '#9c7338', put(-0.24, 0.26, -0.16, 0.6, 0.44, 0.56))])
   return { broad, turned, turnedFar, slim, bush }
 }
 /** A fresh wind out of the west: gusts that travel over the hill, so that neighbours bend one after the other. */
@@ -281,6 +291,9 @@ function sways<M extends THREE.Material>(m: M, far: number): M {
   m.onBeforeCompile = (s) => {
     s.uniforms.breeze = breeze
     s.uniforms.mown = mown
+    s.uniforms.creep = creep
+    // The sun shines through leaves and grass, in Realistic
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float creep;\nvoid main() {').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n#if ${REAL}\nthrough = .55 * creep;\nsoftly = vec3(.2, .26, .1) * creep;\n#endif`)
     clearAir(s)
     s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float breeze, mown;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -813,12 +826,13 @@ function Lamps() {
 
 export function Tlang() {
   const lite = useLite()
+  const real = useFine()
   const land = useMemo(() => landShapes(lite ? 2.6 : 1.6), [lite])
   const trail = useMemo(() => stretched(trailShape(), 'z', 16), [])
   const kit = useMemo(() => stretched(built(), 'z', 24), [])
   const plants = useMemo(() => {
     const { near, old, wood, grass, flowers, golden, bushes } = grow()
-    const { broad, turned, turnedFar, slim, bush } = TREES()
+    const { broad, turned, turnedFar, slim, bush } = TREES(real)
     const [t, b, s, d] = [tuft(), bloom(), stem(), straw()]
     // On Low every third plant is enough
     const some = (l: Plant[], n: number) => (lite ? l.filter((p, i) => p.solid || i % n === 0) : l)
@@ -827,7 +841,7 @@ export function Tlang() {
       wood: [...wood.map((l) => planted(slim, plantMat, some(l, 3))), ...bushes.map((l) => planted(bush, bushMat, some(l, 2)))],
       small: grass.map((l, i) => ({ z: 82 + ((i + 0.5) / STRETCHES) * (GROWS - 82), get x() { return this.z < CREST.z0 ? -88 : lerp(CREST.x0, CREST.x1, (this.z - CREST.z0) / (CREST.z1 - CREST.z0)) }, all: [planted(d, bladeMat, some(golden[i], 3)), planted(t, bladeMat, some(l, 4)), planted(b, bladeMat, some(flowers[i], 2)), planted(s, bladeMat, some(flowers[i], 2))] })),
     }
-  }, [lite])
+  }, [lite, real])
   useEffect(() => () => land.forEach((g) => g.dispose()), [land])
   // Far from the fest's lamps the hill goes dark with the sky
   useFrame(({ clock, camera }) => {
