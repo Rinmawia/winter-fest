@@ -1,5 +1,5 @@
 import {
-  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castSpot, craftAt, craftSeat, deckAt, depthAt,
+  Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castInto, craftAt, craftSeat, deckAt, depthAt,
   anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
@@ -113,9 +113,10 @@ export function useRod() {
   const seated = me.anim === Anim.sit
   if (seat.on && !seated) return
   if (me.anim === Anim.swim) return toast('Fish from the bank, the island or the jetty.')
-  const at = castSpot(me.pos.x, me.pos.z, me.ry)
+  const at = castInto(me.pos.x, me.pos.z, me.ry, serverNow())
   if (!at) return toast(get().zone === 'river' ? seated ? 'No water before you. Sit closer to the river, or turn your chair towards it.' : 'Stand at the water and look at the river to cast.' : 'Fish live in the river, down at the Riverside. The path leaves the hill road above the gate.')
   send({ t: 'cast', x: at.x, z: at.z })
+  if (at.school) toast('Right into the school of fish. Rare ones bite more often here.')
 }
 /** Where the needle was in the last picture, in ms since the bite: what one saw is what counts. */
 export const needle = { shown: 0 }
@@ -491,14 +492,15 @@ type Offer = (x: number, z: number, reach: number, key: string, label: string, r
 export function riverOffers(offer: Offer, x: number, z: number) {
   const s = get()
   if (s.zone !== 'river' || s.moving || diving()) return
+  const now = serverNow()
   // From a little ahead, so that a chair or a bucket beside you goes first
   const line = () => {
-    if (isRod(s.hold) && !s.floats[me.id] && castSpot(x, z, me.ry)) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'cast', 'Cast your line', useRod, WATER + 1.6)
+    const at = isRod(s.hold) && !s.floats[me.id] ? castInto(x, z, me.ry, now) : null
+    if (at) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, at.school ? 'castSchool' : 'cast', at.school ? 'Cast into the school of fish' : 'Cast your line', useRod, WATER + 1.6)
   }
   if (seat.on) { if (me.anim === Anim.sit && seat.on.kind !== 'craft') line(); return }
   const boats = s.crafts.filter((c) => c.kind === 'boat')
   const first = s.boatLine[0]
-  const now = serverNow()
   let free = false
   for (const c of boats) {
     if (c.until) continue

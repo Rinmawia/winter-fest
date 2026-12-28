@@ -30,6 +30,8 @@ export function valley(eye: THREE.Vector3): number {
 export const inDeep = (eye: THREE.Vector3) => eye.y < WATER - 0.02 && eye.y > WATER - 9 && inValley(eye.x, eye.z, 1.5)
 /** For everything that is drawn in the river: its clock in seconds, 1 for an eye under water, and how much sun falls into it. */
 export const river = { time: { value: 0 }, wet: { value: 0 }, sun: { value: 0 } }
+/** Where the school of big fish is, as x and z, and how far it spreads, 0 while nobody sees it: the water is clearer over it. */
+export const shoal = { value: new THREE.Vector3() }
 /** How far one sees under water, and in what color things fade there: green blue by day, nearly black by night. */
 export const DEEP_FOG = [1.5, 27] as const
 const DAY = new THREE.Color('#1c6f70')

@@ -12,13 +12,14 @@ import { playAt } from '../lib/audio.ts'
 import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
-import { inDeep, river } from '../lib/wild.ts'
+import { inDeep, river, shoal } from '../lib/wild.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, useStore } from '../lib/store.ts'
 import { show, useLook } from './Areas.tsx'
 import { STROKE } from './Avatar.tsx'
 import { Deep } from './Deep.tsx'
 import { Shallows, crabShape, shrimpShape } from './Shallows.tsx'
+import { Shoal } from './Shoal.tsx'
 import { noiseTex } from './Sky.tsx'
 import { type Plant, TREES, bladeMat, clearAir, inClearAir, leaves, planted, put, tinted, trailMat, treeMat, tuft } from './Tlang.tsx'
 import { sizeOf } from './body.ts'
@@ -114,9 +115,9 @@ function fallShape(): THREE.BufferGeometry {
 const waterMat = (() => {
   const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tNoise: { value: noiseTex() }, time, mirror, sunDir: glint.dir, sunColor: glint.color })
+    Object.assign(s.uniforms, { tNoise: { value: noiseTex() }, time, shoal, mirror, sunDir: glint.dir, sunColor: glint.color })
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 flow, deep;\nvarying vec2 vFlow, vDeep;\nvarying vec3 vAt;\nvoid main() {\nvAt = position; vFlow = flow; vDeep = deep;')
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec2 vFlow, vDeep;\nvarying vec3 vAt;\nuniform sampler2D tNoise;\nuniform float time;\nuniform vec3 mirror, sunDir, sunColor;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec2 vFlow, vDeep;\nvarying vec3 vAt;\nuniform sampler2D tNoise;\nuniform float time;\nuniform vec3 mirror, sunDir, sunColor, shoal;
       // Carried along with the water, in two turns that fade into each other, so that it never runs away with the bends
       vec2 drift(vec2 p, float scale, float pace) {
         float a = fract(time * pace), b = fract(time * pace + .5);
@@ -137,7 +138,10 @@ const waterMat = (() => {
         vec3 water = mix(vec3(.2, .44, .32), vec3(.025, .19, .15), smoothstep(.1, 2.1, vDeep.x));
         water *= .8 + .4 * wide.x;
         diffuseColor.rgb = mix(water, vec3(.86, .93, .92), white);
-        diffuseColor.a = max(smoothstep(-.02, .3, vDeep.x) * mix(mix(.5, .88, smoothstep(.1, 1.7, vDeep.x)), .96, over), white * smoothstep(-.12, .05, vDeep.x));`)
+        diffuseColor.a = max(smoothstep(-.02, .3, vDeep.x) * mix(mix(.5, .88, smoothstep(.1, 1.7, vDeep.x)), .96, over), white * smoothstep(-.12, .05, vDeep.x));
+        // Clearer over the school of big fish, see Shoal.tsx
+        float clear = shoal.z > 0. ? 1. - smoothstep(shoal.z * .55, shoal.z * 1.35, distance(vAt.xz, shoal.xy)) : 0.;
+        diffuseColor.a *= 1. - .78 * clear * (1. - white) * (1. - over);`)
       .replace('#include <opaque_fragment>', `
         float graze = pow(1. - max(dot(up, eye), 0.), 3.) * .62 + .04;
         // The woods lie dark green on the water, and the sky only further out
@@ -147,7 +151,7 @@ const waterMat = (() => {
         vec3 tilt = normalize(up + vec3(fine.y - .5, 0., fine.x - .5) * .55);
         float shine = pow(max(dot(reflect(-sunDir, tilt), eye), 0.), 220.);
         outgoingLight += sunColor * shine;
-        diffuseColor.a = min(1., diffuseColor.a + graze * .5 * step(.02, vDeep.x) + shine * .3);
+        diffuseColor.a = min(1., diffuseColor.a + graze * .5 * (1. - .6 * clear) * step(.02, vDeep.x) + shine * .3);
         #include <opaque_fragment>`)
     clearAir(s)
   }
@@ -797,6 +801,7 @@ export function River() {
       </group>
       <group ref={life}><group ref={school}><School /></group><Fleet /><Tackle /></group>
       <Shallows />
+      <Shoal />
       <mesh ref={haze} geometry={mist} material={hazeMat} renderOrder={6} />
       <Deep surface={water} />
     </>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
+  SCHOOL, SCHOOL_LAP_MS, castInto, inSchool, schoolAt, ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
   fishPrice, inZone, needleAt, pullOf, fishWorth, bucketRoom, BUCKETS_FULL, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
 } from '../src/index.ts'
 
@@ -75,6 +75,28 @@ test('the needle after a bite goes through the green middle, which is wider with
   assert.ok(all.every((n, i) => !i || n < all[i - 1]) && all[0] < 140 && all[3] > 45, `${all}`)
   const p = pullOf('rod', 'garra')
   assert.deepEqual([needleAt(p, 0), inZone(p, 0), inZone(p, p.ms / 4)], [-1, false, true])
+})
+test('a school of fish goes round the river, can be reached from the bank at every stop, and brings rarer fish', () => {
+  let was = schoolAt(0)
+  for (let t = 100; t <= SCHOOL_LAP_MS; t += 100) {
+    const p = schoolAt(t)
+    assert.ok(Math.hypot(p.x - was.x, p.z - was.z) < 0.2 && (fishy(p.x, p.z) || deckAt(p.x, p.z) !== null), `${t} ${p.x} ${p.z}`)
+    was = p
+  }
+  assert.ok(Math.hypot(was.x - schoolAt(0).x, was.z - schoolAt(0).z) < 0.01)
+  for (let i = 0; i < SCHOOL.stops; i++) {
+    const t = i * (SCHOOL.restMs + SCHOOL.swimMs) + 1000
+    const s = schoolAt(t)
+    let n = 0
+    for (let x = s.x - 12; x < s.x + 12; x++) for (let z = s.z - 12; z < s.z + 12; z++) {
+      if (!inValley(x, z) || hill(x, z) < WATER) continue
+      const c = castInto(x, z, Math.atan2(s.x - x, s.z - z), t)
+      if (c?.school) { n++; assert.ok(fishy(c.x, c.z) && inSchool(c.x, c.z, t) && Math.hypot(c.x - x, c.z - z) <= 9) }
+    }
+    assert.ok(n > 8, `stop ${i}: ${n}`)
+  }
+  const rare = (rod: RodItem, school: boolean) => { let n = 0; for (let i = 0; i < 5000; i++) n += +(FISH[luckyFish(rod, (i + 0.5) / 5000, 0.5, school).fish].rare >= 2); return n / 5000 }
+  for (const rod of ['rod', 'rod2', 'rod3'] as const) assert.ok(rare(rod, true) > rare(rod, false) * 1.8 && rare(rod, true) < 0.6)
 })
 test('a float lands in the water, from the bank, the jetty and the bridge, and nowhere else', () => {
   for (const [x, z, ry] of [[-62, 186, Math.PI / 2], [JETTY.x1 - 0.6, JETTY.z, Math.PI / 2], [-9.3, 222, 0.8]]) { const f = castSpot(x, z, ry); assert.ok(f && fishy(f.x, f.z), `${x} ${z}`) }

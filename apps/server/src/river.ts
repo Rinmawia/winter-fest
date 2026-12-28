@@ -1,5 +1,5 @@
 import {
-  BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
+  inSchool, BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
   BUCKETS_FULL, type BucketItem, bucketRoom, fishWorth, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, inZone, pullOf, type Pull, luckyScoop, scoopSpot, SCOOP, zoneAt,
   type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
@@ -26,7 +26,7 @@ interface Host {
   fishMoved(uid: string): void
 }
 /** A line in the water. `bite` is when something pulls. */
-interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; /** What is on the hook, and when they were told, from the bite on. */ on?: { fish: FishId; kg: number; pull: Pull; at: number } }
+interface Line { rod: RodItem; at: [number, number]; from: [number, number]; bite: number; /** It landed among the school of big fish, which may have swum on by the time one bites. */ school: boolean; /** What is on the hook, and when they were told, from the bite on. */ on?: { fish: FishId; kg: number; pull: Pull; at: number } }
 const r2 = (n: number) => Math.round(n * 100) / 100
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a)
 
@@ -78,7 +78,7 @@ export class River {
     if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1 || this.craftOf(me.id)) return
     const { x, z } = m
     if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - me.p[0], z - me.p[2]) > FISHING.reach + 2 || !fishy(x, z) || !castSpot(me.p[0], me.p[2], Math.atan2(x - me.p[0], z - me.p[2]))) return
-    this.lines.set(me.id, { rod: me.hold, at: [r2(x), r2(z)], from: [me.p[0], me.p[2]], bite: Date.now() + between(RODS[me.hold].wait) * 1000 })
+    this.lines.set(me.id, { rod: me.hold, at: [r2(x), r2(z)], from: [me.p[0], me.p[2]], bite: Date.now() + between(RODS[me.hold].wait) * 1000, school: inSchool(x, z, Date.now()) })
     this.h.all({ t: 'line', id: me.id, at: [r2(x), r2(z)] })
   }
   private wind(id: string) {
@@ -399,7 +399,7 @@ export class River {
       const p = this.h.players.get(id)
       if (!p || p.hold !== l.rod || Math.hypot(p.p[0] - l.from[0], p.p[2] - l.from[1]) > 1.5) this.wind(id)
       else if (!l.on && now >= l.bite) {
-        const got = luckyFish(l.rod, Math.random(), Math.random())
+        const got = luckyFish(l.rod, Math.random(), Math.random(), l.school || inSchool(...l.at, now))
         l.on = { ...got, pull: pullOf(l.rod, got.fish), at: now }
         this.h.all({ t: 'line', id, at: l.at, bite: true, pull: l.on.pull })
       }

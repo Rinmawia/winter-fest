@@ -6,6 +6,7 @@
 import type { StockItem } from './items.ts'
 import { WADE, WATER, deckAt, inValley } from './river.ts'
 import { hill } from './park.ts'
+import { SCHOOL, schoolAt } from './school.ts'
 
 export interface Rod { tier: 1 | 2 | 3; /** Seconds until something bites, from and to. */ wait: [number, number]; /** How wide the green middle of the needle's bar is, from its center to its edge, where the whole bar goes from -1 to 1. */ zone: number; /** A kind one step rarer comes so many times as often as its odds say. */ luck: number }
 export const RODS = {
@@ -59,9 +60,9 @@ export const FISH_IDS = Object.keys(FISH) as FishId[]
 /** One in somebody's bucket. */
 export interface Caught { id: number; fish: FishId; kg: number; at: number }
 
-/** What is on the hook. `a` and `b` are two throws of the dice, 0 to 1. */
-export function luckyFish(rod: RodItem, a: number, b: number): { fish: FishId; kg: number } {
-  const w = FISH_IDS.map((f) => FISH[f].odds * RODS[rod].luck ** FISH[f].rare)
+/** What is on the hook. `a` and `b` are two throws of the dice, 0 to 1. `school` is for a float among the big ones, see school.ts. */
+export function luckyFish(rod: RodItem, a: number, b: number, school = false): { fish: FishId; kg: number } {
+  const w = FISH_IDS.map((f) => FISH[f].odds * RODS[rod].luck ** FISH[f].rare * (school ? SCHOOL.odds[FISH[f].rare] : 1))
   let left = a * w.reduce((s, x) => s + x, 0)
   const fish = FISH_IDS[w.findIndex((x) => (left -= x) < 0)] ?? FISH_IDS[0]
   const [lo, hi] = FISH[fish].kg
@@ -126,4 +127,18 @@ export function castSpot(x: number, z: number, ry: number): { x: number; z: numb
     if (fishy(at.x, at.z)) return at
   }
   return null
+}
+/** The same, but into the school of fish when it is before them and near enough. */
+export function castInto(x: number, z: number, ry: number, ms: number): { x: number; z: number; school: boolean } | null {
+  const c = castSpot(x, z, ry)
+  if (!c) return null
+  const s = schoolAt(ms)
+  const [dx, dz] = [s.x - x, s.z - z]
+  const far = Math.hypot(dx, dz)
+  const turn = Math.atan2(dx, dz) - ry
+  if (far > FISHING.reach + SCHOOL.r - 2 || Math.cos(turn) < 0.7) return { ...c, school: Math.hypot(s.x - c.x, s.z - c.z) < SCHOOL.r }
+  const k = Math.max(FISHING.from, Math.min(FISHING.reach - 0.5, far)) / (far || 1)
+  const at = { x: x + dx * k, z: z + dz * k }
+  const to = fishy(at.x, at.z) && castSpot(x, z, Math.atan2(dx, dz)) ? at : c
+  return { ...to, school: Math.hypot(s.x - to.x, s.z - to.z) < SCHOOL.r }
 }
