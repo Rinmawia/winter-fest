@@ -11,7 +11,7 @@ import { arrival, drewFrame } from '../lib/loading.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
 import { hdRatio } from '../lib/video.ts'
 import { fine } from './clay.ts'
-import { crispLayer } from './crisp.ts'
+import { crispBehind, crispLayer } from './crisp.ts'
 import { Cull } from './Cull.tsx'
 import { FirstPersonGun } from './FirstPerson.tsx'
 import { LaserSight } from './Laser.tsx'
@@ -214,6 +214,7 @@ export function World() {
         </Canvas>
         {/* In here, so rice beer blurs and sways the names with the rest */}
         <div ref={crispLayer} className="crisp-names" aria-hidden />
+        <div ref={crispBehind} className="crisp-names behind" aria-hidden />
       </div>
     </div>
   )
