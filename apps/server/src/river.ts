@@ -175,20 +175,20 @@ export class River {
   }
   /** When the Store buys fish from somebody again: some time after the last ones. */
   private sellAt = (uid: string) => (this.h.sql<{ at: number | null }>`SELECT MAX(ts) AS at FROM ledger WHERE uid = ${uid} AND kind = 'fish'`[0]?.at ?? -FISHING.sellMs) + FISHING.sellMs
-  /** The Store buys fish, as many as they bring, and then not again for a while. */
+  /** The Store and the counter beside the dock buy fish, as many as they bring, and then not again for a while. */
   sell(me: Who, ids: unknown) {
     if (!Array.isArray(ids)) return
     const sold = this.bucket(me.uid).filter((f) => ids.includes(f.id))
     if (!sold.length) return
     const wait = this.sellAt(me.uid) - Date.now()
-    if (wait > 0) return this.say(me.id, `The Store buys fish from you again in ${Math.ceil(wait / 60_000)} min.`)
+    if (wait > 0) return this.say(me.id, `You can sell fish again in ${Math.ceil(wait / 60_000)} min.`)
     const coins = fishWorth(sold)
     // No two fish ever have the same number, so nothing is paid for twice
     if (!this.h.book(me.uid, coins, 'fish', `${me.uid}:${sold[0].id}`)) return
     for (const f of sold) this.h.sql`DELETE FROM fish WHERE id = ${f.id} AND uid = ${me.uid}`
     this.fishNews(me.uid)
     const what = sold.length === 1 ? `the ${FISH[sold[0].fish].name.toLowerCase()} of ${kgText(sold[0].kg)}` : `${sold.length} fish`
-    this.say(me.id, `Sold ${what} for ${coins} coins. The Store buys from you again in ${FISHING.sellMs / 60_000} minutes.`)
+    this.say(me.id, `Sold ${what} for ${coins} coins. You can sell again in ${FISHING.sellMs / 60_000} minutes.`)
   }
   private fishNews(uid: string) {
     this.h.sendAll(uid, { t: 'bucket', fish: this.bucket(uid), sellAt: this.sellAt(uid) })

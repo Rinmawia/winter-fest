@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  holderAt, fromCraft, slotAt, SCHOOL, SCHOOL_LAP_MS, castInto, inSchool, schoolAt, ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
+  FISH_STAND, atFishStand, holderAt, fromCraft, slotAt, SCHOOL, SCHOOL_LAP_MS, castInto, inSchool, schoolAt, ARM, SCOOP_IDS, deckAt, luckyScoop, railed, scoopSpot, BOULDERS, BRIDGE, CAFE_ITEMS, CRAFTS, DOCKS, FISH, FISH_IDS, GHOST, HAUNTED_BANKS, JETTY, POS_BYTES, RIVER, RIVER_FOOT, RIVER_PATH, STICKS, STREAM, WADE, WATER, ashore, campSpot, castSpot, collide, craftAt, craftSeat, dockExit,
   fishPrice, inZone, needleAt, pullOf, fishWorth, bucketRoom, BUCKETS_FULL, fishy, ghostly, groundAt, haunts, hill, homeward, inValley, inWorld, keepAfloat, launchSpot, luckyFish, onRiverside, onTlang, packPos, wayTo, metresOn, solidAt, storeShut, toStream, unpackPos, zoneAt, type Pos, type RodItem,
 } from '../src/index.ts'
 
@@ -211,4 +211,13 @@ test('a rod that stands on a craft has its holder on board, and its float keeps 
   const [left, ahead] = fromCraft(q, 5, 2)
   const back = slotAt(q, [left, 0, ahead])
   assert.ok(Math.hypot(back.x - 5, back.z - 2) < 1e-9)
+})
+
+test('one can walk to the front of the fish counter, and not through it', () => {
+  const [sx, cz] = [Math.sin(FISH_STAND.ry), Math.cos(FISH_STAND.ry)]
+  const front = { x: FISH_STAND.x + sx * 1.3, z: FISH_STAND.z + cz * 1.3 }
+  const p = { x: RIVER_FOOT.x, y: groundAt(RIVER_FOOT.x, RIVER_FOOT.z, 0), z: RIVER_FOOT.z }
+  assert.ok(walk(p, front) && atFishStand(p.x, p.z))
+  assert.ok(!walk(p, { x: FISH_STAND.x, z: FISH_STAND.z }), 'walked into the counter')
+  for (const b of BOULDERS) assert.ok(Math.hypot(b.x - FISH_STAND.x, b.z - FISH_STAND.z) > b.r + 2)
 })

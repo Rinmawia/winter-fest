@@ -77,6 +77,8 @@ export type Modal =
   | { k: 'bonfire'; id: number }
   /** The fish in your buckets, or in the one of somebody else that stands there. */
   | { k: 'bucket'; id?: number }
+  /** The counter beside the dock. */
+  | { k: 'fishStand' }
   /** What lies on the floaty you are on. */
   | { k: 'floaty' }
   /** A pot of Zupui, yours or somebody else's. */

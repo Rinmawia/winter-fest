@@ -1,6 +1,6 @@
 import {
   Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castInto, craftAt, craftSeat, deckAt, depthAt,
-  type Stood, floatOf, anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
+  FISH_STAND, type Stood, floatOf, anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
 import { hopOff, letGo, pointing, useHeld } from './actions.ts'
@@ -568,6 +568,8 @@ export function riverOffers(offer: Offer, x: number, z: number) {
     else if (isRod(s.hold) && myFloaty()) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'sitToFish', 'Sit up to fish', () => sitUp(true), WATER + 1.6)
     return
   }
+  // From its front
+  offer(FISH_STAND.x + Math.sin(FISH_STAND.ry) * 1.2, FISH_STAND.z + Math.cos(FISH_STAND.ry) * 1.2, 3, 'fishStand', 'Sell your fish', () => set({ modal: { k: 'fishStand' }, phone: null, bag: false }), hill(FISH_STAND.x, FISH_STAND.z) + 1.9)
   const boats = s.crafts.filter((c) => c.kind === 'boat')
   const first = s.boatLine[0]
   let free = false

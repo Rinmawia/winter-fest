@@ -206,7 +206,7 @@ function Mine({ g }: { g?: Gear }) {
   return (
     <>
       <p className="hint">{fish.length} of {room} fish{best ? `. The heaviest is a ${FISH[best.fish].name.toLowerCase()} of ${kgText(best.kg)}` : ''}. {!fish.length ? 'Cast a line at the Riverside, or scoop in the shallows.' : fish.length >= room ? (room < BUCKETS_FULL ? 'It is full: let some go, or get another bucket.' : 'It is full: let some go to keep new ones.') : ''}</p>
-      {fish.length > 0 && <p className="hint">Roast one over a burning bonfire from its menu, or sell it at the Store, under Riverside.</p>}
+      {fish.length > 0 && <p className="hint">Roast one over a burning bonfire from its menu, or sell it at the counter beside the dock or at the Store, under Riverside.</p>}
       {g ? <button className="btn" onClick={() => startMove(g.kind, g.id)}>Move or pick up the bucket</button>
         : camping && BUCKET_IDS.filter((b) => stock[b] > 0).map((b) => <button key={b} className="btn" onClick={() => { set({ modal: null }); setDown(b) }}>Set {b === 'bucket' ? 'it' : 'the big one'} down for all to see</button>)}
       <ul className="guns fish-list">
@@ -218,8 +218,8 @@ function Mine({ g }: { g?: Gear }) {
     </>
   )
 }
-/** In the Store, on the Riverside shelf: the fish in your buckets and what it pays for them. */
-export function FishBuyer() {
+/** In the Store, on the Riverside shelf, and at the counter beside the dock (`stand`): the fish in your buckets and what they pay for them. */
+export function FishBuyer({ stand }: { stand?: boolean }) {
   const fish = useStore((s) => s.bucket)
   const again = useStore((s) => s.fishSellAt)
   // One sale takes everything at once, so what they would rather keep is picked first
@@ -235,9 +235,9 @@ export function FishBuyer() {
   const mins = FISHING.sellMs / 60_000
   return (
     <>
-      <h3 className="desk-h">Sell your fish</h3>
-      <p className="hint">{fish.length ? `Rare and heavy ones pay more. Sell as many as you like at once, then the Store buys from you again after ${mins} minutes.` : `You have no fish to sell. Catch some at the Riverside and bring them here in your bucket. The Store buys from you every ${mins} minutes.`}</p>
-      {wait > 0 && <p>The Store buys fish from you again in {left(wait)}.</p>}
+      {!stand && <h3 className="desk-h">Sell your fish</h3>}
+      <p className="hint">{fish.length ? `Rare and heavy ones pay more. Sell as many as you like at once, then you can sell again after ${mins} minutes, here or ${stand ? 'at the Store' : 'at the counter beside the dock'}.` : `You have no fish to sell. Catch some ${stand ? 'in the river' : 'at the Riverside'} and bring them here in your bucket. You can sell every ${mins} minutes.`}</p>
+      {wait > 0 && <p>You can sell fish again in {left(wait)}.</p>}
       {fish.length > 0 && <>
         {!wait && <button className="btn primary" disabled={!sold.length} onClick={() => sellFish(sold.map((f) => f.id))}><Icon n="coin" size={16} />{sold.length ? `Sell ${sold.length === fish.length ? (fish.length > 1 ? `all ${fish.length}` : 'it') : `${sold.length} of ${fish.length}`} · ${fishWorth(sold)} coins` : 'Pick a fish to sell'}</button>}
         <ul className="guns fish-list">{fish.map((f) => {
@@ -247,7 +247,7 @@ export function FishBuyer() {
               {!wait && <button className="btn" aria-pressed={kept} aria-label={`Keep the ${FISH[f.fish].name}`} onClick={() => setKeep((k) => { const n = new Set(k); if (!n.delete(f.id)) n.add(f.id); return n })}>{kept ? 'Kept' : 'Keep'}</button>}</li>
           )
         })}</ul>
-        <h3 className="desk-h">Gear</h3>
+        {!stand && <h3 className="desk-h">Gear</h3>}
       </>}
     </>
   )

@@ -1,6 +1,6 @@
 /** What becomes of a catch, from the server's side: roasted over a bonfire, or sold to the Store. Needs `npm run dev` running with ADMIN_TOKEN=dev. SLOW=1 also waits until the fish is done (2 min). */
 import assert from 'node:assert/strict'
-import { Anim, CAMP, FISHING, type Camp, type Pos, STREAM, type StockItem, campSpot, castSpot, fireOf, fishWorth, gearFits, groundAt, toStream } from '@winter-fest/shared'
+import { Anim, CAMP, FISHING, FISH_STAND, type Camp, type Pos, STREAM, type StockItem, campSpot, castSpot, fireOf, fishWorth, gearFits, groundAt, toStream } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -112,7 +112,8 @@ if (process.env.SLOW) {
 // ---- To the Store ----
 me.send({ t: 'fishSell', ids: [fish[0].id] })
 await notice(me, /closed up here/)
-for (const p of [me, pal]) p.move(FEST)
+me.move(at(FISH_STAND.x + Math.sin(FISH_STAND.ry) * 1.5, FISH_STAND.z + Math.cos(FISH_STAND.ry) * 1.5))
+pal.move(FEST)
 await wait(400)
 pal.send({ t: 'fishSell', ids: [fish[0].id] })
 const pair = [fish[0], fish[1]]
@@ -123,7 +124,9 @@ const again30 = (at?: number) => assert.ok(Math.abs(at! - Date.now() - FISHING.s
 again30(left.sellAt)
 assert.ok(!pal.log.some((m) => m.t === 'coins' && m.why === 'fish'))
 me.log = me.log.filter((m) => m.t !== 'coins' && m.t !== 'notice')
-ok('the Store buys several at once, down at the fest and only from whom they belong to')
+ok('the counter beside the dock buys several at once, and only from whom they belong to')
+me.move(FEST)
+await wait(400)
 me.send({ t: 'fishSell', ids: left.fish.map((f) => f.id) })
 await notice(me, /again in (29|30) min/)
 assert.ok(!me.log.some((m) => m.t === 'coins' && m.why === 'fish'))
@@ -132,7 +135,7 @@ const again = new TestPlayer('Angler', FEST, token)
 await again.ready
 again30(again.welcome.sellAt)
 assert.equal(again.welcome.bucket!.length, left.fish.length)
-ok('then not again for 30 minutes, also after coming back')
+ok('then nobody buys again for 30 minutes, also after coming back')
 again.close()
 pal.close()
 process.exit(0)

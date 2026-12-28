@@ -11,7 +11,7 @@ import {
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   PICK_MAX_MIN, type SkyPick, isWeather, pickOn,
-  storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear, isTent,
+  storeShut, atFishStand, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear, isTent,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
@@ -1426,7 +1426,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'fishFree':
         return this.river.free(me, m.id)
       case 'fishSell':
-        if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: 'The Store is closed up here. Take your fish down to the fest to sell them.' })
+        if (storeShut(me.p[0], me.p[2]) && !atFishStand(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: 'The Store is closed up here. Sell your fish at the counter beside the dock, or down at the fest.' })
         return this.river.sell(me, m.ids)
       case 'craft':
         return this.river.act(me, m)

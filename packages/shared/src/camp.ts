@@ -9,7 +9,7 @@ import { dice } from './sky.ts'
 import { hill } from './park.ts'
 import type { Shelter } from './shelter.ts'
 import { POT, type PotItem, isPot } from './zupui.ts'
-import { BOULDERS, BRIDGE, JETTY, JETTY_SIGN, RIVER, RIVER_SIGN, RIVER_TREES, WATER, inValley, toRiverPath } from './river.ts'
+import { BOULDERS, BRIDGE, FISH_STAND, JETTY, JETTY_SIGN, RIVER, RIVER_SIGN, RIVER_TREES, WATER, inValley, toRiverPath } from './river.ts'
 import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_BENCHES, TLANG_GROVE, TLANG_LADDER, TLANG_LANTERNS, TLANG_MAST, TLANG_POLE, TLANG_SHELTER, TLANG_TREES, TRAIL, onTlang, toGlade, toTrail } from './tlang.ts'
 
 const MIN = 60_000
@@ -137,7 +137,7 @@ const TAKEN: { x: number; z: number; r: number }[] = [
   ...TLANG_TREES.map((p) => ({ ...p, r: 1.6 })), ...[...TLANG_GROVE, ...GLADE_TREES].map((p) => ({ ...p, r: 1.2 })),
   ...[...TLANG_LANTERNS, ...GLADE_LANTERNS].map(([x, z]) => ({ x, z, r: 1.3 })), { ...GLADE_SIGN, r: 1.8 },
   // At the river
-  ...BOULDERS.map((b) => ({ x: b.x, z: b.z, r: b.r + 0.5 })), ...RIVER_TREES.map((p) => ({ ...p, r: 1.2 })), { ...RIVER_SIGN, r: 1.6 }, { ...JETTY_SIGN, r: 1.8 },
+  ...BOULDERS.map((b) => ({ x: b.x, z: b.z, r: b.r + 0.5 })), ...RIVER_TREES.map((p) => ({ ...p, r: 1.2 })), { ...RIVER_SIGN, r: 1.6 }, { ...JETTY_SIGN, r: 1.8 }, { x: FISH_STAND.x, z: FISH_STAND.z, r: 3 },
   { x: JETTY.x0, z: JETTY.z, r: 2.6 }, { x: BRIDGE.ax, z: BRIDGE.az, r: 2.6 }, { x: BRIDGE.bx, z: BRIDGE.bz, r: 2.6 },
 ]
 /** Clear of benches, trees, signs and all else that stands there. */

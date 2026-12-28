@@ -252,8 +252,13 @@ export const RIVER_TREES = (() => {
 /** The board where the path leaves the hill road, and the one with the rules by the jetty. */
 export const RIVER_SIGN = { x: -70.2, z: 123.6, ry: -2.2 }
 export const JETTY_SIGN = { x: -66.2, z: 174.4, ry: -0.9 }
+/** The counter beside the dock where one sells fish (Rin, 2026-12-28). Its front looks to the way down. `reach` is how near one has to be. */
+export const FISH_STAND = { x: -67.4, z: 181.6, ry: -2.95, w: 2.6, reach: 6 }
+export const atFishStand = (x: number, z: number) => Math.hypot(x - FISH_STAND.x, z - FISH_STAND.z) < FISH_STAND.reach
 /** Heights count from the ground, see world.ts. */
 export const RIVER_DISCS: Disc[] = [
+  ...[-1.05, -0.35, 0.35, 1.05].map((k) => ({ x: FISH_STAND.x + Math.cos(FISH_STAND.ry) * k, z: FISH_STAND.z - Math.sin(FISH_STAND.ry) * k, r: 0.45, top: 2.4 })),
+  { x: FISH_STAND.x - Math.sin(FISH_STAND.ry) * 0.62, z: FISH_STAND.z - Math.cos(FISH_STAND.ry) * 0.62, r: 0.4, top: 2 },
   ...BOULDERS.map((b) => ({ x: b.x, z: b.z, r: b.r * 0.86, top: Math.max(b.h * 0.8, 1) })),
   ...RIVER_TREES.map((t) => ({ x: t.x, z: t.z, r: 0.2, top: 3 })),
   ...[RIVER_SIGN, JETTY_SIGN].map((s) => ({ x: s.x, z: s.z, r: 0.12, top: 2 })),

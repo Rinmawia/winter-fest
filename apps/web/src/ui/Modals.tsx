@@ -31,7 +31,7 @@ import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { PotMenu, BonfireMenu, TentMenu } from './Camp.tsx'
 import { ShelterPlan } from './Shelter.tsx'
-import { Bucket } from './River.tsx'
+import { Bucket, FishBuyer } from './River.tsx'
 import { OnBoard } from './Floaty.tsx'
 import { CafeMenu } from './Cafe.tsx'
 import { PileGame } from './Pile.tsx'
@@ -78,6 +78,7 @@ export function Modals() {
     case 'tent': return <Sheet title={modal.k === 'tent' && useStore.getState().camps.find((c) => c.id === modal.id)?.shelter ? 'Shelter' : 'Your camp'}><TentMenu id={modal.id} /></Sheet>
     case 'shelter': return <Sheet title="Your shelter"><ShelterPlan /></Sheet>
     case 'floaty': return <Sheet title="On the floaty"><OnBoard /></Sheet>
+    case 'fishStand': return <Sheet title="Sell your fish"><FishBuyer stand /></Sheet>
     case 'bucket': return <Sheet title="Fish bucket"><Bucket id={modal.id} /></Sheet>
     case 'pot': return <Sheet title="Zupui"><PotMenu id={modal.id} /></Sheet>
     case 'bonfire': return <Sheet title="Bonfire"><BonfireMenu id={modal.id} /></Sheet>
