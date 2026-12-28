@@ -23,6 +23,25 @@ export const FAR_AWAY = 'vec4 farAway(vec3 way) { vec4 p = projectionMatrix * ve
 /** The sky's colors are mixed as they look on screen, and turned into light at the end. */
 export const TO_SCREEN = 'gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.), vec3(2.2));\n#include <colorspace_fragment>\n'
 
+/** The sky without clouds, sun and moon, looking along `d`. The far mountains fade into the same color, see Ranges.tsx. */
+export const CLEAR_SKY = `
+  // How far round the horizon from the sun: 1 under it, 0 across from it
+  float roundFrom(vec3 d, vec3 sun) { return dot(normalize(d.xz + 1e-5), normalize(sun.xz + 1e-5)) * .5 + .5; }
+  float lowSun(float alt) { return smoothstep(-13., -3., alt) * (1. - smoothstep(6., 18., alt)); }
+  vec3 clearSky(vec3 d, vec3 top, vec3 mid, vec3 low, vec3 glow, vec3 sun, float alt, float lone) {
+    float h = max(d.y, 0.);
+    vec3 c = mix(low, mid, smoothstep(0., .3, h));
+    c = mix(c, top, smoothstep(.12, .85, h));
+    // On the peak, far from every lamp, the night is nearly black
+    c = mix(c, c * vec3(.42, .22, .32), lone * smoothstep(0., .3, h));
+    // Low sun: fire along the horizon under it, and a band of pink across from it
+    float near = roundFrom(d, sun), dusk = lowSun(alt);
+    c = mix(c, glow, near * near * near * exp(-h * 4.2) * (.25 + .7 * dusk));
+    c = mix(c, vec3(.86, .56, .66), .4 * dusk * (1. - near) * smoothstep(.02, .14, h) * (1. - smoothstep(.16, .42, h)));
+    float at = max(dot(d, sun), 0.);
+    return c + glow * (pow(at, 14.) * .22 + pow(at, 180.) * .35) * smoothstep(-3., 0., alt);
+  }`
+
 const CLOUDS = 256
 /** Soft, seamless noise in which every value is as common as any other, so "half covered" is just that. */
 function cloudNoise() {
@@ -122,7 +141,7 @@ export function Dome() {
     const u = {
       top: { value: sky.color.top }, mid: { value: sky.color.mid }, low: { value: sky.color.low }, glow: { value: sky.color.glow }, fog: { value: sky.color.fog },
       lit: { value: sky.color.cloudLit }, dim: { value: sky.color.cloudDark },
-      sun: { value: sky.sun }, moon: { value: sky.moon }, alt: { value: 0 }, dark: { value: 1 }, cover: { value: 0 }, mist: { value: 0 }, bolt: { value: 0 }, lone: { value: 0 },
+      sun: { value: sky.sun }, moon: { value: sky.moon }, alt: { value: 0 }, dark: { value: 1 }, cover: { value: 0 }, mist: { value: 0 }, bolt: { value: 0 }, lone: { value: 0 }, hill: { value: 0 },
       drift: { value: new THREE.Vector2() }, tNoise: { value: noiseTex() },
     }
     const m = new THREE.ShaderMaterial({
@@ -130,22 +149,14 @@ export function Dome() {
       vertexShader: `varying vec3 way;\n${FAR_AWAY}void main() { way = position; gl_Position = farAway(position); }`,
       fragmentShader: `
         varying vec3 way;
-        uniform vec3 top, mid, low, glow, fog, lit, dim, sun, moon; uniform float alt, dark, cover, mist, bolt, lone; uniform vec2 drift; uniform sampler2D tNoise;
+        uniform vec3 top, mid, low, glow, fog, lit, dim, sun, moon; uniform float alt, dark, cover, mist, bolt, lone, hill; uniform vec2 drift; uniform sampler2D tNoise;
+        ${CLEAR_SKY}
         void main() {
           vec3 d = normalize(way);
           float h = max(d.y, 0.);
-          vec3 c = mix(low, mid, smoothstep(0., .3, h));
-          c = mix(c, top, smoothstep(.12, .85, h));
-          // On the peak, far from every lamp, the night is nearly black
-          c = mix(c, c * vec3(.42, .22, .32), lone * smoothstep(0., .3, h));
-          // How far round the horizon from the sun
-          float near = dot(normalize(d.xz + 1e-5), normalize(sun.xz + 1e-5)) * .5 + .5;
-          // Low sun: fire along the horizon under it, and a band of pink across from it
-          float dusk = smoothstep(-13., -3., alt) * (1. - smoothstep(6., 18., alt));
-          c = mix(c, glow, near * near * near * exp(-h * 4.2) * (.25 + .7 * dusk));
-          c = mix(c, vec3(.86, .56, .66), .4 * dusk * (1. - near) * smoothstep(.02, .14, h) * (1. - smoothstep(.16, .42, h)));
-          float at = dot(d, sun), up = smoothstep(-3., 0., alt);
-          c += glow * (pow(max(at, 0.), 14.) * .22 + pow(max(at, 0.), 180.) * .35) * up;
+          vec3 c = clearSky(d, top, mid, low, glow, sun, alt, lone);
+          float near = roundFrom(d, sun), at = dot(d, sun), up = smoothstep(-3., 0., alt);
+          float dusk = lowSun(alt);
 
           // Clouds on a flat ceiling, thinner and smaller towards the horizon
           vec2 p = d.xz / (h + .16) * .16 + drift;
@@ -177,8 +188,8 @@ export function Dome() {
           c += vec3(.5, .55, .7) * pow(max(m, 0.), 90.) * .12 * dark;
           c = mix(c, cc, veil);
           c += vec3(.5, .52, .66) * bolt * (.25 + .75 * cloud);
-          // Down into the air at the ground
-          c = mix(c, fog, max(1. - smoothstep(-.03, .05, d.y), mist * mix(1. - smoothstep(.1, .95, h) * .75, 1. - smoothstep(0., .22, h), lone)));
+          // Down into the air at the ground. Up on the hill the mountains stand there, and fade into the sky itself
+          c = mix(c, fog, max((1. - smoothstep(-.03, .05, d.y)) * (1. - hill), mist * mix(1. - smoothstep(.1, .95, h) * .75, 1. - smoothstep(0., .22, h), lone)));
           // The sun itself outshines the haze it sets in, or it would hang there as a gray ball
           c = mix(c, mix(vec3(1., .97, .88), vec3(1., .93, .68), dusk), disc * (1. - veil) * (1. - mist * .8));
           gl_FragColor = vec4(c, 1.);
@@ -202,7 +213,10 @@ export function Dome() {
     const t = (skyNow() / 1000) % 40_000
     u.drift.value.set(t * 0.0005, t * 0.00025)
   }, -1)
-  useLook((eye) => { mesh.material.uniforms.lone.value = peakNight(eye, sky.dark, sky.rain) })
+  useLook((eye) => {
+    mesh.material.uniforms.lone.value = peakNight(eye, sky.dark, sky.rain)
+    mesh.material.uniforms.hill.value = wild(eye)
+  })
   return <primitive object={mesh} />
 }
 
