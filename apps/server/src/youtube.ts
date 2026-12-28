@@ -133,6 +133,18 @@ export async function loadStage(env: YoutubeEnv): Promise<{ stage: Stage; sure: 
  * could not be checked at all.
  */
 export interface VideoInfo { title: string; author: string; tags?: string[]; category?: string; adult: boolean; secs: number; live: boolean; embeddable: boolean; /** Only from the API: it does not play in India, where the fest is. */ away?: boolean; /** Only from the API: whether it is on right now, still to start, or neither. */ state?: 'live' | 'upcoming' | 'none'; /** When a live stream started. */ began?: number }
+/** What the API says about a video, in our words. */
+function infoOf(v: ApiVideo): VideoInfo {
+  const on = v.snippet?.liveBroadcastContent
+  const region = v.contentDetails?.regionRestriction
+  const began = Date.parse(v.liveStreamingDetails?.actualStartTime ?? '')
+  return {
+    state: on === 'live' || on === 'upcoming' ? on : 'none', ...(Number.isFinite(began) && { began }),
+    title: v.snippet?.title ?? '', author: v.snippet?.channelTitle ?? '', tags: v.snippet?.tags ?? [], category: v.snippet?.categoryId ?? '',
+    adult: v.contentDetails?.contentRating?.ytRating === 'ytAgeRestricted',
+    secs: seconds(v.contentDetails?.duration), live: on === 'live' || on === 'upcoming', embeddable: v.status?.embeddable !== false, away: region ? region.blocked?.includes('IN') === true || (region.allowed !== undefined && !region.allowed.includes('IN')) : false,
+  }
+}
 export async function videoInfo(env: YoutubeEnv, id: string): Promise<VideoInfo | 'missing' | null> {
   if (env.YOUTUBE_KEY) {
     const api = env.YOUTUBE_API || 'https://www.googleapis.com/youtube/v3'
@@ -140,15 +152,7 @@ export async function videoInfo(env: YoutubeEnv, id: string): Promise<VideoInfo 
     if (got) {
       const v = got.items?.[0]
       if (!v) return 'missing'
-      const on = v.snippet?.liveBroadcastContent
-      const region = v.contentDetails?.regionRestriction
-      const began = Date.parse(v.liveStreamingDetails?.actualStartTime ?? '')
-      return {
-        state: on === 'live' || on === 'upcoming' ? on : 'none', ...(Number.isFinite(began) && { began }),
-        title: v.snippet?.title ?? '', author: v.snippet?.channelTitle ?? '', tags: v.snippet?.tags ?? [], category: v.snippet?.categoryId ?? '',
-        adult: v.contentDetails?.contentRating?.ytRating === 'ytAgeRestricted',
-        secs: seconds(v.contentDetails?.duration), live: on === 'live' || on === 'upcoming', embeddable: v.status?.embeddable !== false, away: region ? region.blocked?.includes('IN') === true || (region.allowed !== undefined && !region.allowed.includes('IN')) : false,
-      }
+      return infoOf(v)
     }
   }
   // Without the API, oEmbed still says whether it exists, may be embedded, and what it is called
@@ -157,4 +161,30 @@ export async function videoInfo(env: YoutubeEnv, id: string): Promise<VideoInfo 
   if (r?.status === 401 || r?.status === 403) return { title: '', author: '', adult: false, secs: 0, live: false, embeddable: false }
   const o = r?.ok ? await r.json().catch(() => null) as { title?: string; author_name?: string } | null : null
   return o ? { title: o.title ?? '', author: o.author_name ?? '', adult: false, secs: 0, live: false, embeddable: true } : null
+}
+
+/**
+ * The first `most` videos of a playlist, in its order. One unit for every 50 to list them, and one more for their
+ * details. Videos that are private or gone are left out. 'missing' when there is no such public playlist, null when it could not be read.
+ */
+export async function playlistInfo(env: YoutubeEnv, list: string, most: number): Promise<(VideoInfo & { id: string })[] | 'missing' | null> {
+  if (!env.YOUTUBE_KEY) return null
+  const api = env.YOUTUBE_API || 'https://www.googleapis.com/youtube/v3'
+  const key = encodeURIComponent(env.YOUTUBE_KEY)
+  const ids: string[] = []
+  let next = ''
+  do {
+    const r = await fetch(`${api}/playlistItems?part=contentDetails&maxResults=50&playlistId=${encodeURIComponent(list)}${next && `&pageToken=${encodeURIComponent(next)}`}&key=${key}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
+    if (r?.status === 404) return 'missing'
+    if (!r?.ok) { console.error('YouTube API said', r?.status ?? 'nothing', 'about a playlist'); return null }
+    const got = await r.json().catch(() => null) as { nextPageToken?: string; items?: { contentDetails?: { videoId?: string } }[] } | null
+    if (!got) return null
+    for (const i of got.items ?? []) if (i.contentDetails?.videoId) ids.push(i.contentDetails.videoId)
+    next = got.nextPageToken ?? ''
+  } while (next && ids.length < most)
+  const pages = Array.from({ length: Math.ceil(Math.min(ids.length, most) / 50) }, (_, i) => ids.slice(i * 50, Math.min(most, i * 50 + 50)))
+  const got = await Promise.all(pages.map((p) => json<{ items?: ApiVideo[] }>(`${api}/videos?part=snippet,contentDetails,status,liveStreamingDetails&id=${[...new Set(p)].join(',')}&key=${key}`)))
+  if (got.some((g) => !g)) return null
+  const byId = new Map(got.flatMap((g) => g!.items ?? []).map((v) => [v.id, v]))
+  return ids.slice(0, most).flatMap((id) => { const v = byId.get(id); return v ? [{ id, ...infoOf(v) }] : [] })
 }

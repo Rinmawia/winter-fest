@@ -1,6 +1,6 @@
 import {
   Anim, BOATS, BOULDERS, CRAFTS, type Caught, type Craft, DOCKS, FISH, FISHING, FLOAT, type FishId, ITEMS, JETTY, SWIM_Y, type ServerMsg, TLANG, WADE, WATER, ashore, type BucketItem, bucketRoom, isBucket, castInto, craftAt, craftSeat, deckAt, depthAt,
-  anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
+  FISH_STAND, type Stood, floatOf, anchoredAt, type CargoSlot, driftAt, FLOATY, FLOATY_SLOTS, isCargo, isFloaty, isFood, type ItemId, LYING, slotAt, dockExit, hill, homeward, isKayak, isRod, keepAfloat, kgText, launchSpot, SCOOP, scoopSpot, railed,
 } from '@winter-fest/shared'
 import type * as THREE from 'three'
 import { hopOff, letGo, pointing, useHeld } from './actions.ts'
@@ -21,9 +21,9 @@ import { addLine, get, set, toast, uiBusy } from './store.ts'
 
 // ---- What the server says ----
 
-type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'bucket' | 'sellAt' | 'dives' | 'tank'>
+type River = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'crafts' | 'boatLine' | 'lines' | 'stood' | 'bucket' | 'sellAt' | 'dives' | 'tank'>
 export function riverWelcome(m: River) {
-  set({ crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishSellAt: m.sellAt ?? 0, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
+  set({ stood: Object.fromEntries(Object.entries(m.stood ?? {}).filter(([id]) => id !== me.id)), crafts: m.crafts ?? [], boatLine: m.boatLine ?? [], bucket: m.bucket ?? [], fishSellAt: m.sellAt ?? 0, floats: Object.fromEntries((m.lines ?? []).filter((l) => l.id !== me.id).map((l) => [l.id, { at: l.at, bite: 0 }])) })
   diveWelcome(m.dives, m.tank)
   // A new connection is a new place in the world: whatever one sat in went on without them
   if (seat.on?.kind === 'craft') { seat.on.exit = ashore(me.pos.x, me.pos.z); leaveSeat(true) }
@@ -53,21 +53,25 @@ export function gotLine({ id, at, bite, pull }: Extract<ServerMsg, { t: 'line' }
   if (bite) { blip('ping'); navigator.vibrate?.(120) }
 }
 /** Fish on their way out of the water to whoever caught them, for the scene. */
-export interface Catch { id: string; fish: FishId; at: number; from: [number, number] }
+export interface Catch { id: string; fish: FishId; at: number; from: [number, number]; /** Into the air over a rod that stands, and not to whoever it belongs to. */ to?: [x: number, y: number, z: number] }
 export const catches: Catch[] = []
 /** Counts the cards for what you caught, see CatchCard. */
 let shown = 0
-export function gotLanded({ id, fish, kg, kept, best }: Omit<Extract<ServerMsg, { t: 'landed' }>, 't'>, from?: [number, number]) {
+export function gotLanded({ id, fish, kg, kept, best, alone }: Omit<Extract<ServerMsg, { t: 'landed' }>, 't'>, from?: [number, number]) {
   const s = get()
   const e = id === me.id ? me : ents.get(id)
   const kind = FISH[fish]
-  if (e) {
+  const rod = alone && s.stood[id] ? stoodAt(id, s.stood[id]) : null
+  if (rod) {
+    catches.push({ id, fish, at: performance.now(), from: [rod.fx, rod.fz], to: [rod.x, rod.y, rod.z] })
+    if (near(rod.fx, rod.fz, 30)) playAt('plop', rod.fx, WATER, rod.fz, { vol: 0.7, ref: 5, pace: 0.8 })
+  } else if (e && !alone) {
     catches.push({ id, fish, at: performance.now(), from: from ?? lastAt.get(id) ?? [e.pos.x + Math.sin(e.ry) * 5, e.pos.z + Math.cos(e.ry) * 5] })
-    if (catches.length > 6) catches.shift()
   }
+  if (catches.length > 6) catches.shift()
   if (id === me.id) {
     blip(kind.rare ? 'tada' : 'good')
-    set({ landed: { key: ++shown, fish, kg, kept, best: !!best, room: bucketSpace(), small: !!from } })
+    set({ landed: { key: ++shown, fish, kg, kept, best: !!best, room: bucketSpace(), small: !!from || !!alone, alone: !!alone } })
   } else if (kind.rare >= 2) addLine({ id: '', name: '', text: `${s.players[id]?.name ?? 'Somebody'} caught a ${kind.name} at the riverside, ${kgText(kg)}!`, system: true })
 }
 /** Where each float lay last, as it is gone by the time the fish is there. */
@@ -111,10 +115,12 @@ const aimCast = () => castInto(me.pos.x, me.pos.z, seat.on?.kind === 'craft' ? m
 const angled = (c: Craft) => c.crew.some((id) => !!id && !!get().floats[id])
 /** Your buckets, those you carry and those that stand around. */
 export const myBuckets = (kind: BucketItem, s = get()) => s.stock[kind] + s.gear.filter((g) => g.kind === kind && isMine(g)).length
+export const STANDS = 'That rod stands at the water already. Take it up first.'
 /** Out with the line, or in with it. */
 export function useRod() {
   // While the stopped needle still shows, one press too many does not throw the line out again
   if (myLine() || get().hook) return reelIn()
+  if (myStood()?.rod === get().hold) return toast(STANDS)
   const afloat = seat.on?.kind === 'craft'
   if (afloat && myCraft()?.kind === 'boat') return toast('No fishing from the boats, others wait for them. A kayak or a floaty is fine.')
   if (afloat && !canSit()) return toast('Sit up first, then you can fish from your floaty.')
@@ -190,6 +196,48 @@ export function useRiverItem(item: string) {
   send({ t: 'craft', do: 'launch', kind: item, x: at.x, z: at.z, ry: at.ry })
 }
 const held = () => get().links.some((l) => l.leader === me.id || l.follower === me.id)
+
+// ---- A rod that stands ----
+
+export const myStood = (s = get()) => s.stood[s.myId]
+export function gotStood({ id, s }: Extract<ServerMsg, { t: 'stood' }>) {
+  const { [id]: was, ...rest } = get().stood
+  trails.delete(id)
+  set({ stood: s ? { ...rest, [id]: s } : rest })
+  if (id !== me.id) return
+  if (!s) return
+  blip('good')
+  if (get().hold === s.rod) set({ hold: null })
+  toast(!bucketSpace() ? 'Your rod fishes by itself now. Without a bucket it cannot keep anything, get one from the Store.' : 'Your rod fishes by itself now. Once in a while a fish stays on and goes into your bucket.')
+}
+export const standRod = () => { send({ t: 'rodStand', on: true }) }
+/** Back into the hand. */
+export function takeRod() {
+  const s = myStood()
+  if (!s) return
+  send({ t: 'rodStand', on: false })
+  if (!get().hold && me.anim !== Anim.swim) set({ hold: s.rod })
+  blip('tap')
+}
+/** Where each float on a line behind a craft was last, as it only follows slowly. */
+const trails = new Map<string, { x: number; z: number; at: number }>()
+/** Where a rod stands now, which way it leans, and where its float is. */
+export function stoodAt(id: string, s: Stood): { x: number; y: number; z: number; ry: number; fx: number; fz: number } | null {
+  const c = s.craft === undefined ? null : get().crafts.find((k) => k.id === s.craft)
+  if (c === undefined) return null
+  const q = c && craftNow(c)
+  const to = floatOf(s, q)
+  let [x, y, z] = s.p
+  if (c && q) {
+    const p = slotAt(q, s.p)
+    ;[x, y, z] = [p.x, WATER + s.p[1] + bobbing(c.id, serverNow()).y, p.z]
+    const now = performance.now()
+    const t = trails.get(id)
+    if (t && now - t.at < 1000) { const k = 1 - Math.exp((-1.6 * (now - t.at)) / 1000); to.x = t.x + (to.x - t.x) * k; to.z = t.z + (to.z - t.z) * k }
+    trails.set(id, { ...to, at: now })
+  }
+  return { x, y, z, ry: Math.atan2(to.x - x, to.z - z), fx: to.x, fz: to.z }
+}
 
 // ---- Boats and kayaks ----
 
@@ -512,11 +560,16 @@ export function riverOffers(offer: Offer, x: number, z: number) {
     const at = isRod(s.hold) && !s.floats[me.id] ? aimCast() : null
     if (at) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, at.school ? 'castSchool' : 'cast', at.school ? 'Cast into the school of fish' : 'Cast your line', useRod, WATER + 1.6)
   }
+  const mine = myStood(s)
+  // On a craft it has a button in the bar
+  if (mine && mine.craft === undefined && Math.hypot(mine.p[0] - x, mine.p[2] - z) < 4) offer(mine.p[0], mine.p[2], 2.6, 'takeRod', 'Take your rod', takeRod, mine.p[1] + 1.5)
   if (seat.on) {
     if (canSit()) line()
     else if (isRod(s.hold) && myFloaty()) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'sitToFish', 'Sit up to fish', () => sitUp(true), WATER + 1.6)
     return
   }
+  // From its front
+  offer(FISH_STAND.x + Math.sin(FISH_STAND.ry) * 1.2, FISH_STAND.z + Math.cos(FISH_STAND.ry) * 1.2, 3, 'fishStand', 'Sell your fish', () => set({ modal: { k: 'fishStand' }, phone: null, bag: false }), hill(FISH_STAND.x, FISH_STAND.z) + 1.9)
   const boats = s.crafts.filter((c) => c.kind === 'boat')
   const first = s.boatLine[0]
   let free = false

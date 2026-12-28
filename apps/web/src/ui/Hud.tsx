@@ -554,7 +554,7 @@ function MovePill({ touch }: { touch: boolean }) {
   if (!m) return null
   return (
     <div className="move-pill panel" role="toolbar" aria-label="Move it">
-      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : isPot(m.kind) ? 'Zupui' : isBucket(m.kind) ? 'bucket' : m.kind} should go.</span></p>
+      <p><ItemIcon item={m.kind} size={26} /><span>{sat ? 'Look' : 'Walk'} to where your {m.kind === 'tent' ? 'tent' : m.kind === 'campChair' ? 'chair' : m.kind === 'coffeeTable' ? 'coffee table' : isPot(m.kind) ? 'Zupui' : isBucket(m.kind) ? 'bucket' : m.kind} should go.</span></p>
       <div>
         <button className="btn primary" onClick={placeMove}>Put it here{!touch && <kbd>E</kbd>}</button>
         <button className="btn" onClick={turnMove}>Turn{!touch && <kbd>R</kbd>}</button>

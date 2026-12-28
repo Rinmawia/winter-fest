@@ -1,6 +1,6 @@
 /** Floaties on the river, from the server's side: seats, the anchor, slots for the speaker, drinks and other things. Needs `npm run dev` running with ADMIN_TOKEN=dev. About 20 seconds. */
 import assert from 'node:assert/strict'
-import { Anim, type Craft, FLOATY_SLOTS, JETTY, type Pos, type StockItem, WATER, anchoredAt, castSpot, craftSeat, groundAt, launchSpot, toStream } from '@winter-fest/shared'
+import { Anim, type Craft, FLOATY_SLOTS, JETTY, type Pos, type StockItem, WATER, anchoredAt, castSpot, craftSeat, floatOf, groundAt, launchSpot, toStream } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -147,6 +147,18 @@ for (const kind of ['floaty', 'kayak'] as const) {
   await wait(400)
   me.send({ t: 'cast', ...to })
   await pal.wait('line', (m) => m.id === me.id && !!m.at)
+  me.send({ t: 'rodStand', on: true })
+  const { s: rod } = await pal.wait('stood', (m) => m.id === me.id && !!m.s)
+  assert.equal(rod!.craft, on.id)
+  const lies = floatOf(rod!, { x: p.x, z: p.z, ry: p.ry })
+  assert.ok(Math.hypot(lies.x - to.x, lies.z - to.z) < 0.6, 'the float stays where it was')
+  pal.log = pal.log.filter((m) => m.t !== 'line' && m.t !== 'stood')
+  me.send({ t: 'cast', ...to })
+  await quiet(pal, 'line')
+  me.send({ t: 'rodStand', on: false })
+  await pal.wait('stood', (m) => m.id === me.id && !m.s)
+  me.send({ t: 'cast', ...to })
+  await pal.wait('line', (m) => m.id === me.id && !!m.at)
   const away = Math.sign(sit.x - to.x) || 1
   me.move(pose(up, away * 2))
   await quiet(pal, 'line')
@@ -155,6 +167,7 @@ for (const kind of ['floaty', 'kayak'] as const) {
   await pal.wait('craftGone', (m) => m.id === on.id)
   pal.log = pal.log.filter((m) => m.t !== 'line')
 }
+ok('a rod stands in its holder on both, and until it is taken up again that one cannot be cast')
 ok('a line goes out from a kayak and from a floaty once they sit up, drifting a little is fine, and getting off winds it in')
 
 // ---- Gone for good ----

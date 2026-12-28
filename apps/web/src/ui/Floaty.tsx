@@ -1,6 +1,6 @@
 import { type Craft, ITEMS, type ItemId, SPEAKER, canTake, isCargo, isFlower, isFood, isStock } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
-import { craftOff, dropAnchor, floatSpeaker, myFloaty, satUp, sipFrom, sitUp, stow, unstow } from '../lib/river.ts'
+import { craftOff, dropAnchor, floatSpeaker, myFloaty, myStood, satUp, sipFrom, sitUp, stow, takeRod, unstow } from '../lib/river.ts'
 import { myTag, openSpeaker, useSpeakers } from '../lib/speakers.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { useCarried } from './Bag.tsx'
@@ -12,12 +12,14 @@ export function FloatyBar({ craft }: { craft: Craft }) {
   const [up, setUp] = useState(satUp)
   // The Sit and Lie down emotes change it as well, and they live outside the store
   useEffect(() => { const t = setInterval(() => setUp(satUp()), 300); return () => clearInterval(t) }, [])
+  const rod = useStore((s) => myStood(s)?.craft === craft.id)
   const cargo = craft.cargo ?? []
   return (
     <div className="ride-seat in-tent river-bar floaty-bar" role="group" aria-label="Your floaty">
       {steers && <button className={craft.anchor ? 'btn' : 'btn primary'} onClick={() => dropAnchor(!craft.anchor)}>{craft.anchor ? 'Pull up anchor' : 'Drop anchor'}</button>}
       <button className="btn" onClick={() => set({ modal: { k: 'floaty' } })}>On board {cargo.filter(Boolean).length}/{cargo.length}</button>
       <button className="btn" onClick={() => { sitUp(!up); setUp(!up) }}>{up ? 'Lie down' : 'Sit up'}</button>
+      {rod && <button className="btn" onClick={takeRod}>Take your rod</button>}
       <button className="btn" onClick={craftOff}>Get off</button>
     </div>
   )

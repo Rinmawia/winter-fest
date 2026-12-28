@@ -2008,6 +2008,12 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .recipe { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .recipe li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: #ffffff0d; } .recipe li.now { background: #5f923855; outline: 1.5px solid #9cc46a; } .recipe li.done { opacity: .65; }
 .recipe i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #ffffff1f; font-style: normal; font-weight: 700; font-size: 13px; } .recipe li.done i { background: #5f9238; } .recipe em { display: grid; gap: 2px; font-style: normal; font-size: 13px; font-weight: 600; } .recipe em span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .camp-bar { height: 12px; border-radius: 6px; background: #00000040; overflow: hidden; } .camp-bar i { display: block; height: 100%; border-radius: 6px; transition: width .5s linear; }
+/* Making coffee by hand */
+.brew-pic { width: 100%; height: 150px; border-radius: 14px; background: #0000002e; } .brew-pic .flame { animation: flicker .5s ease-in-out infinite alternate; } @keyframes flicker { from { opacity: .65; } }
+.brew-bar { position: relative; height: 22px; border-radius: 11px; background: #00000040; overflow: hidden; } .brew-bar i { position: absolute; top: 0; bottom: 0; } .brew-bar .green { background: #35c46f8c; box-shadow: inset 0 0 0 2px #6df0a0; } .brew-bar .level { left: 0; background: #c98a4ed9; border-right: 3px solid #fff; }
+.camp-row .brew-hold { min-height: 56px; font-size: 17px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (max-height: 460px) { .brew-pic { height: 96px; } }
+@media (prefers-reduced-motion: reduce) { .brew-pic .flame { animation: none; } }
 .good-pic { flex: none; width: 40px; height: 40px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #2b7a64, #123f35); color: #fff; }
 .aisles { display: flex; min-height: 42px; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; } .aisles::-webkit-scrollbar { display: none; } .aisles .btn { flex: none; min-height: 36px; padding: 4px 13px; font-size: 14px; } .aisles .btn[aria-pressed='true'] { background: #f6f5f5; color: var(--night); }
 .jobs-foot { background: #0f332b; grid-template-columns: minmax(0, 1fr); } .jobs-foot .in-order { flex-wrap: nowrap; align-items: center; color: var(--snow); } .in-order span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .in-order small { display: block; color: var(--dim); font-size: 13px; } .in-order .btn { flex: none; min-height: 32px; padding: 2px 12px; font-size: 13px; }
@@ -2060,8 +2066,8 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .fetch-bar span:last-child { margin-right: 10px; }
 @media (orientation: portrait) { .hud.touch .fetch-bar span:last-child { margin-right: 0; } }
 /* On a floaty */
-.floaty-bar { flex-wrap: wrap; justify-content: center; padding: 4px; } .floaty-bar .btn { white-space: nowrap; }
-@media (orientation: portrait) { .hud.touch .floaty-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; } .hud.touch .floaty-bar .btn { padding: 4px 8px; font-size: 13px; } }
+.floaty-bar { flex-wrap: wrap; justify-content: center; padding: 4px; } .floaty-bar > span { padding-left: 10px; } .floaty-bar .btn { white-space: nowrap; }
+@media (orientation: portrait) { .hud.touch .floaty-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 5px; } .hud.touch .floaty-bar .btn { padding: 4px 8px; font-size: 13px; } .hud.touch .floaty-bar > span { padding-left: 2px; } }
 .floaty-list, .floaty-bag { margin-top: 8px; }
 .floaty-list li { min-height: 42px; } .floaty-list small { display: block; opacity: .7; font-weight: 400; } .floaty-list .btn { flex: none; min-height: 36px; padding: 4px 13px; font-size: 14px; } .floaty-list .dim { opacity: .55; }
 .empty-slot { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px dashed currentColor; opacity: .3; }

@@ -11,14 +11,14 @@ import {
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   PICK_MAX_MIN, type SkyPick, isWeather, pickOn,
-  storeShut, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear, isTent,
+  storeShut, atFishStand, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear, isTent,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
 import { loadStalls, owners, testStall } from './stalls.ts'
 import { type ShopEnv, forReview, handleShop, review, shopPicture } from './shop.ts'
 import { Biz, WALLET_LEN, walletId } from './biz.ts'
-import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
+import { type YoutubeEnv, loadStage, playlistInfo, videoInfo } from './youtube.ts'
 import { type WeatherEnv, WeatherDesk } from './weather.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
@@ -123,7 +123,7 @@ const LIMITS = {
   dm: [6, 0.8], dmGet: [10, 0.5], dmImg: [60, 0.1], dmRead: [20, 0.3], dmReact: [8, 0.5], dmType: [4, 1.5], dmUnsend: [8, 0.5], dmChat: [8, 1],
   feedPost: [3, 10], feedSay: [5, 3], feedTap: [20, 0.4], feedGet: [40, 0.2],
   jobAsk: [5, 4], jobTake: [6, 1], jobSign: [3, 4],
-  chat: [1, 0.95], typing: [6, 1], drone: [12, 0.15], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], potAsk: [3, 5], potLet: [6, 1], potOut: [6, 1], potPour: [6, 0.5], potFill: [3, 2], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], cut: [8, 0.5], shelter: [4, 2], build: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
+  chat: [1, 0.95], typing: [6, 1], drone: [12, 0.15], power: [4, 1], world: [3, 4], wish: [2, 15], snap: [3, 8], snapGet: [40, 0.2], hang: [2, 30], wallGet: [60, 0.1], snapReply: [4, 4], unsnap: [10, 1], super: [3, 5], music: [2, 10], buy: [4, 10], paid: [4, 5], ask: [4, 4], kiss: [3, 4], kissEnd: [4, 1], lean: [4, 1], pod: [6, 1], podSet: [8, 0.5], podInvite: [6, 2], podJoin: [4, 2], give: [5, 3], gift: [5, 3], takeGift: [6, 2], look: [4, 3], status: [3, 5], moments: [4, 5], topup: [5, 10], unlock: [4, 2], pile: [4, 2], pileBuy: [4, 2], floor: [8, 1], floorGive: [6, 0.6], speaker: [10, 0.5], speakerAdd: [4, 4], pitch: [4, 2], camp: [10, 0.5], feed: [12, 0.4], tentAsk: [3, 5], tentLet: [6, 1], tentOut: [6, 1], potAsk: [3, 5], potLet: [6, 1], potOut: [6, 1], potPour: [6, 0.5], potFill: [3, 2], coffeeSet: [8, 0.5], coffee: [8, 0.5], coffeePour: [6, 0.5], gear: [6, 1], gearUp: [6, 1], twig: [8, 0.5], cut: [8, 0.5], shelter: [4, 2], build: [8, 0.5], daily: [3, 5], festive: [3, 5], thleng: [4, 2], ruai: [6, 1], bag: [6, 2], war: [5, 2], warVote: [6, 2], warGo: [3, 5], warWait: [3, 4], warInvite: [8, 3], warHit: [60, 0.02], swing: [12, 0.25], kit: [6, 2], firework: [4, 0.8], fetch: [4, 2], fetchEnd: [4, 2], buyStock: [8, 0.5], plant: [4, 1.5], reload: [6, 0.5], spell: [4, 1], pickFirework: [10, 0.3], contact: [10, 1], outfit: [6, 2], unoutfit: [6, 2], pets: [6, 1], spin: [3, 5], carnival: [6, 3], carnivalWin: [3, 10], biz: [6, 2], bizPing: [20, 0.5], score: [8, 0.25], inv: [40, 0.05], invNew: [4, 2], invAsk: [8, 2], invJoin: [4, 2], invLeave: [6, 1], invGo: [4, 2], other: [20, 0.25],
 } as const
 /** Messages to everyone, from all players together: burst, and how many a second after that. */
 const WORLD_CHAT = [12, 5] as const
@@ -244,6 +244,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   /** Planted Bluetooth speakers and projectors, and their queues: speakers.ts. */
   speakers = new Speakers(this)
   video = (id: string) => videoInfo(this.env, id)
+  playlist = (id: string, most: number) => playlistInfo(this.env, id, most)
   camps = new Camps(this)
   river = new River(this)
   speakerOn = (me: Player, craft: number, at: { x: number; z: number; ry: number }) => this.speakers.dock(me, craft, at)
@@ -1405,6 +1406,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.camps.potPour(me, m)
       case 'potFill':
         return this.camps.potFill(me, m.id)
+      case 'coffeeSet':
+        return this.camps.coffeeSet(me, m)
+      case 'coffee':
+        return this.camps.coffee(me, m)
+      case 'coffeePour':
+        return this.camps.coffeePour(me, m)
       case 'gear':
         return this.camps.put(me, m)
       case 'gearUp':
@@ -1421,10 +1428,12 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.river.scoop(me, m)
       case 'castOff':
         return this.river.castOff(me)
+      case 'rodStand':
+        return this.river.stand(me, m.on)
       case 'fishFree':
         return this.river.free(me, m.id)
       case 'fishSell':
-        if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: 'The Store is closed up here. Take your fish down to the fest to sell them.' })
+        if (storeShut(me.p[0], me.p[2]) && !atFishStand(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: 'The Store is closed up here. Sell your fish at the counter beside the dock, or down at the fest.' })
         return this.river.sell(me, m.ids)
       case 'craft':
         return this.river.act(me, m)

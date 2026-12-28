@@ -26,9 +26,11 @@ import type { FloorTurn } from './floor.ts'
 import type { Fetch } from './clover.ts'
 import type { Speaker, SpeakerDo, SpeakerMsg, SpeakerRoom } from './speaker.ts'
 import type { Pull, Caught, FishId } from './fishing.ts'
+import type { Stood } from './stand.ts'
 import type { Craft, CraftDo, CraftMsg } from './crafts.ts'
 import type { Dive, DiveKit } from './dive.ts'
 import type { Cup } from './zupui.ts'
+import type { CoffeeGear, Method } from './coffee.ts'
 import type { Camp, Gear, GearKind, Sleepers, TentThing } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -160,7 +162,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 44
+export const PROTOCOL = 45
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -228,6 +230,13 @@ export type ClientMsg =
   /** Fill a mug or a cup from it, and fill the pot up again for coins. */
   | { t: 'potPour'; id: number; into: Cup }
   | { t: 'potFill'; id: number }
+  /** At your coffee table, see coffee.ts: gear onto it or back into the bag, a new coffee, its next step, let go at `at`, or pouring it away. */
+  | { t: 'coffeeSet'; id: number; item: CoffeeGear; on: boolean }
+  | { t: 'coffee'; id: number; do: 'start'; how: Method }
+  | { t: 'coffee'; id: number; do: 'step'; step: number; at: number }
+  | { t: 'coffee'; id: number; do: 'toss' }
+  /** A mug or a cup of it, for anybody. */
+  | { t: 'coffeePour'; id: number; into: Cup }
   /** Feed so many sticks to a fire. */
   | { t: 'feed'; id: number; n: number }
   /** Pick up the twigs at this place in STICKS. */
@@ -289,6 +298,8 @@ export type ClientMsg =
   | { t: 'cast'; x: number; z: number }
   | { t: 'reel'; /** How long after the bite the needle was stopped, in ms. */ at?: number }
   | { t: 'castOff' }
+  /** The line that is out goes on by itself from a rod that stands, see stand.ts, or that rod is taken up again. */
+  | { t: 'rodStand'; on: boolean }
   /** One sweep with the net scoop, there. */
   | { t: 'scoop'; x: number; z: number }
   | { t: 'fishFree'; id: number }
@@ -384,7 +395,7 @@ export type ClientMsg =
   | { t: 'paid'; order: string; payment: string; sig: string }
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; bucket?: Caught[]; /** When the Store buys fish from you again. */ sellAt?: number; /** Who is under water, and the seconds left in the gas tank you opened. */ dives?: Record<string, Dive>; tank?: number; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; /** When each of your flowers wilts, soonest first. */ wilts?: Wilts; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; /** Places in GROWS that were cut. */ cut?: number[]; coins: number; wallet: string; shop: ShopMode
+  | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; /** Rods that stand, by whose they are. */ stood?: Record<string, Stood>; bucket?: Caught[]; /** When the Store buys fish from you again. */ sellAt?: number; /** Who is under water, and the seconds left in the gas tank you opened. */ dives?: Record<string, Dive>; tank?: number; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; /** When each of your flowers wilts, soonest first. */ wilts?: Wilts; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; /** Places in GROWS that were cut. */ cut?: number[]; coins: number; wallet: string; shop: ShopMode
       account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** Notifications from the feed you have not seen. */ feedNews?: number; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
@@ -491,7 +502,8 @@ export type ServerMsg =
   /** Somebody's float is on the water, something pulls at it, or it is gone. */
   | { t: 'line'; id: string; at: [x: number, z: number] | null; bite?: true; /** How the needle moves for whoever has to stop it. */ pull?: Pull }
   /** Somebody landed a fish. `kept` is false without room in a bucket. `lost` is only told to the one it got away from. */
-  | { t: 'landed'; id: string; fish: FishId; kg: number; kept: boolean; best?: true }
+  | { t: 'landed'; id: string; fish: FishId; kg: number; kept: boolean; best?: true; /** By a rod that stands. */ alone?: true }
+  | { t: 'stood'; id: string; s: Stood | null }
   /** Somebody went under water, or their dive is over. `tank` is only told to the diver: the seconds left in the tank they opened. */
   | { t: 'dive'; id: string; dive: Dive | null; tank?: number }
   /** Somebody dips their net scoop in. `got` is what is in it when it comes up again. */

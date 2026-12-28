@@ -9,7 +9,7 @@ import { gotDrone } from './flyers.ts'
 import { filming } from './filming.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { gotDive } from './dive.ts'
-import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome, wireAnim } from './river.ts'
+import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, gotStood, riverWelcome, wireAnim } from './river.ts'
 import { campGone, gotCut, myShelter, gearGone, gotDrink, gotCamp, gotGear, gotIn, gotTwig, wakeIn } from './camp.ts'
 import { freshFloor, gotFloor, gotFloorGift, gotFloorOver } from './floor.ts'
 import { gotJob, gotJobAt, gotJobDone, gotJobNews, gotOffers, gotRated, gotRider, gotZone } from './jobs.ts'
@@ -314,8 +314,8 @@ function handle(m: ServerMsg) {
       if (isMaterial(m.item) && m.n > s.stock[m.item]) { blip('rustle'); toast(`${ITEMS[m.item].name}: ${m.n} of ${materialCarry(s.owned, m.item)}${myShelter() ? '' : '. Use it from your bag to build a shelter.'}`, true) }
       set({ stock: { ...s.stock, [m.item]: m.n }, ...(m.wilts && { wilts: { ...s.wilts, [m.item]: m.wilts } }) })
       haveStock(m.item, m.n)
-      // Freshly poured tea or Zupui goes right into the hand
-      if (['mugTea', 'cupTea', 'mugZupui', 'cupZupui'].includes(m.item) && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
+      // Freshly poured tea, coffee or Zupui goes right into the hand
+      if (['mugTea', 'cupTea', 'mugCoffee', 'cupCoffee', 'mugZupui', 'cupZupui'].includes(m.item) && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
       return
     case 'kiteOff':
       return kiteOff(m.id, m.no, m.left)
@@ -630,6 +630,7 @@ function handle(m: ServerMsg) {
     case 'floorGift': return gotFloorGift(m)
     case 'line': return gotLine(m)
     case 'landed': return gotLanded(m)
+    case 'stood': return gotStood(m)
     case 'lost': return gotLost(m.why)
     case 'scooped': return gotScooped(m)
     case 'dive': return gotDive(m)

@@ -9,8 +9,8 @@ import { type Zone, zoneAt } from './world.ts'
  */
 export const SPEAKER = {
   item: 'speaker' satisfies ItemId,
-  /** Songs waiting on one speaker, and how many of them one guest can have. The owner has no limit of their own. */
-  queue: 20, each: 3,
+  /** Tracks waiting on one speaker, enough for a long playlist (Rin, 2026-12-28; it was 20), and how many of them one guest can have. The owner has no limit of their own. */
+  queue: 100, each: 3,
   /** The longest video, for movies and long podcasts (Rin, 2026-12-28; it was 10 minutes). When YouTube does not say how long one is, a song plays for `guessSecs` and anything else for `longSecs`. */
   maxSecs: 6 * 3600, guessSecs: MUSIC.guessSecs, longSecs: 2 * 3600,
   /** People one owner can invite. */
@@ -94,7 +94,10 @@ export type SpeakerDo = { kind?: Planted } & (
   | { do: 'plant' }
   /** Pack it up. An admin can do it to anybody's, by `id`. */
   | { do: 'pack'; id?: string }
+  /** A video, or a playlist when `url` is a link to one without a video in it. */
   | { do: 'add'; id: string; url: string }
+  /** Takes everything off the queue. What plays goes on. */
+  | { do: 'clear' }
   | { do: 'remove'; id: string; song: number }
   | { do: 'skip' }
   | { do: 'pause'; on: boolean }

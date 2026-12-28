@@ -1,5 +1,6 @@
 import type { BizState } from './biz.ts'
 import type { Craft } from './crafts.ts'
+import type { Stood } from './stand.ts'
 import type { Dive } from './dive.ts'
 import type { Link, ServerMsg } from './protocol.ts'
 import type { Entry } from './crowd.ts'
@@ -32,7 +33,7 @@ export const MOMENT_NAMES: Record<MomentKind, string> = {
 }
 export interface MomentInfo { id: number; ts: number; ms: number; area: keyof typeof AREAS; kind: MomentKind; /** Whom it is about, and who is with them (ids in this moment only). */ who: string; with: string[]; people: number; /** How good it looked to the server. Missing from the first ones. */ score?: number }
 /** What the fest looked like then, as far as it changes by the hour. */
-export type MomentWorld = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'supers' | 'stream' | 'stage' | 'otbPaused' | 'noVehicles' | 'skyPick' | 'floor' | 'thleng' | 'ruai' | 'war' | 'music' | 'shows' | 'camps' | 'bare' | 'cut' | 'gear'> & { /** Missing while it is not known, and from the first ones. */ weather?: WeatherNow; /** On the river. Missing from the first ones. */ crafts?: Craft[]; lines?: { id: string; at: [x: number, z: number] }[]; dives?: Record<string, Dive> }
+export type MomentWorld = Pick<Extract<ServerMsg, { t: 'welcome' }>, 'supers' | 'stream' | 'stage' | 'otbPaused' | 'noVehicles' | 'skyPick' | 'floor' | 'thleng' | 'ruai' | 'war' | 'music' | 'shows' | 'camps' | 'bare' | 'cut' | 'gear'> & { /** Missing while it is not known, and from the first ones. */ weather?: WeatherNow; /** On the river. Missing from the first ones. */ crafts?: Craft[]; lines?: { id: string; at: [x: number, z: number] }[]; stood?: Record<string, Stood>; dives?: Record<string, Dive> }
 export interface MomentData {
   info: MomentInfo
   players: Entry[]

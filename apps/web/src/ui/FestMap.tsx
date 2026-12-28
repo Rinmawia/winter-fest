@@ -1,4 +1,4 @@
-import { ABOVE, ARM, BRIDGE, FALLS, JETTY, RIVER_PATH, SHORE, STREAM, GLADE, RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, toTrail } from '@winter-fest/shared'
+import { ABOVE, ARM, BRIDGE, FALLS, FISH_STAND, JETTY, RIVER_PATH, SHORE, STREAM, GLADE, RUAI_COUNTER, RUAI_TABLE, RUAI_TABLES, ARCADE, BACKYARD, BOOTHS, CAFE, CARNIVAL, CATWALK, CLEARINGS, COASTER, COSMOS, FERRIS, GAME_BOOTHS, GROUND, KIDS, PARK, PATHS, PATH_W, PHOTO, PIT, RAMP, RESTROOMS, RN, RN_LANES, RN_LAP, RN_ROAD, RN_STORES, SHOPS, STAGE, STALLS, STREETS, TREE, TREE_WALK, ZIP, inArena, TLANG, TLANG_GATE, TLANG_PEAK, TRAIL, RIDGE_Z, toTrail } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { jobPins, wayLine } from '../lib/jobs.ts'
 import { ents, me } from '../lib/runtime.ts'
@@ -16,7 +16,7 @@ const LABELS: { t: string; x: number; z: number; big?: boolean; min?: number }[]
   { t: 'Ferris wheel', x: FERRIS.x, z: FERRIS.z + 14 }, { t: 'Kids', x: (KIDS.x0 + KIDS.x1) / 2, z: (KIDS.z0 + KIDS.z1) / 2, min: 2.2 }, { t: 'Roller coaster', x: -130, z: 68 },
   { t: 'Station', x: COASTER.station.x, z: COASTER.station.z - 3, min: 3 }, { t: 'Restrooms', x: (RESTROOMS.x0 + RESTROOMS.x1) / 2, z: (RESTROOMS.z0 + RESTROOMS.z1) / 2, min: 2.2 },
   { t: 'Sakawrhmuituai Tlang', x: TLANG_PEAK.x, z: TLANG_PEAK.z - 13, big: true }, { t: 'Hill gate', x: TLANG_GATE.x, z: TLANG_GATE.z + 5, min: 2.2 },
-  { t: 'Riverside', x: -34, z: 166, big: true }, { t: 'Waterfall', x: FALLS.x, z: FALLS.z + 8 }, { t: 'Boats', x: JETTY.x0 + 2, z: JETTY.z - 5, min: 2.2 }, { t: 'Bridge', x: BRIDGE.bx + 5, z: BRIDGE.bz - 4, min: 2.2 },
+  { t: 'Riverside', x: -34, z: 166, big: true }, { t: 'Waterfall', x: FALLS.x, z: FALLS.z + 8 }, { t: 'Boats', x: JETTY.x0 + 2, z: JETTY.z - 5, min: 2.2 }, { t: 'Sell fish', x: FISH_STAND.x, z: FISH_STAND.z + 3, min: 2.2 }, { t: 'Bridge', x: BRIDGE.bx + 5, z: BRIDGE.bz - 4, min: 2.2 },
   { t: 'Cosmos garden', x: -19, z: -14 }, { t: 'Ramhlun North', x: -2, z: RN_ROAD.z, big: true }, { t: 'Zip line', x: ZIP.x, z: ZIP.z - 5 },
 ]
 export interface Spot { name: string; x: number; z: number }

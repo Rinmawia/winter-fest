@@ -3,7 +3,7 @@ import './login.ts'
 import type { Close } from '@winter-fest/shared'
 import type { Saving } from './save.ts'
 import {
-  type Dive, type FishId, type Pull, type DiveKit, type Caught, type Craft, Anim, REEL_START, teamOf, type Camp, type Gear, type GearKind, type FloorTurn, type JobKind, type JobOffer, type MyJob, NO_CARD, type RiderCard, type ToRate,
+  type Dive, type FishId, type Pull, type DiveKit, type Caught, type Craft, type Stood, Anim, REEL_START, teamOf, type Camp, type Gear, type GearKind, type FloorTurn, type JobKind, type JobOffer, type MyJob, NO_CARD, type RiderCard, type ToRate,
   type AnnounceKind, type MusicState, type Show, type Pinned, type BoothPod, type InvCrew, type CarnivalGame, type Contact, type Outfit, type PetId, type GameId, type ItemId, type Link, type LinkKind, type PlayerInfo, type SpellId, STARTER_ITEMS, type Wilts, type Scores, type WarTop, type BlastWinner, type ShopMode, type SnapMeta, type StallInfo, type StallOwner, type SuperChat, type Wish, type WallPhoto, type Zone, isItem, type Stage, type Account, type PayTo, type TopUp, type War, noWar, type SocialKind, type Gender, defaultLook, type Loadout, DEFAULT_LOADOUT, type FireworkSpot, type StockItem, STOCK_ITEMS,
   type FestiveCard, type MyThleng, type ThlengState, type RuaiPhase,
   type SkyPick, type Weather, type Wellbeing,
@@ -77,10 +77,14 @@ export type Modal =
   | { k: 'bonfire'; id: number }
   /** The fish in your buckets, or in the one of somebody else that stands there. */
   | { k: 'bucket'; id?: number }
+  /** The counter beside the dock. */
+  | { k: 'fishStand' }
   /** What lies on the floaty you are on. */
   | { k: 'floaty' }
   /** A pot of Zupui, yours or somebody else's. */
   | { k: 'pot'; id: number }
+  /** A coffee table, yours or somebody else's. */
+  | { k: 'coffee'; id: number }
 export type StoreTab = 'free' | 'flowers' | 'clothes' | 'items' | 'weapons' | 'fun' | 'camping' | 'river' | 'emotes' | 'pets' | 'skins'
 export type SettingsPage = 'you' | 'privacy' | 'sound' | 'graphics' | 'scene' | 'controls' | 'alerts' | 'wellbeing'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work' | 'drone' | 'weather' | 'speaker' | 'projector'
@@ -280,7 +284,9 @@ export interface State {
   /** The needle to stop after a bite: since when it moves (performance time), and where you stopped it, in ms after that. */
   hook: { pull: Pull; since: number; stop?: number } | null
   /** What you just caught, on its card. `room` is for how many fish you have buckets, and `small` came out of the net scoop. */
-  landed: { key: number; fish: FishId; kg: number; kept: boolean; best: boolean; room: number; small: boolean } | null
+  landed: { key: number; fish: FishId; kg: number; kept: boolean; best: boolean; room: number; small: boolean; /** By your rod that stands. */ alone: boolean } | null
+  /** Rods that stand and fish by themselves, by player. */
+  stood: Record<string, Stood>
   bucket: Caught[]
   /** When the Store buys fish from you again (server time). */
   fishSellAt: number
@@ -399,7 +405,7 @@ const level: Level = saved in GFX ? saved : 'auto'
 export const useStore = create<State>(() => ({
   phase: 'create', loading: false, editing: false, conn: 'connecting', me: null, draft: loadCharacter() ?? { name: '', look: defaultLook(gender) }, gender, login: null, myId: '', players: {}, online: 0, near: [], links: [], rider: NO_CARD, riders: 0, job: null, goal: null, dropOff: null, jobs: [], jobAsks: [], places: loadLocal('places', []), recent: loadLocal('recentPlaces', []), rate: null, jobDone: null, cart: {}, taxiTab: 'food', aisle: 'camping', lines: [], bubbles: {}, typers: {}, drunk: {}, passedOut: {}, spelled: {}, spelledUntil: 0, fly: false, spells: false, spellAt: 0, wand: null, hush: null, inHush: false, moles: {}, unreadDm: 0, dmWith: null, chatOpen: false, chatOverlay: true, chatTo: null, emotes: false, roster: false, rich: [], asks: [], pod: null, invCrew: null, invAsks: [], warInvites: [], offers: [], gifts: [], reveals: [],
   wishes: [], warTop: [], blastWinners: [], scores: { invaders: [], sled: [], stack: [], blocks: [] }, snaps: [], seenSnaps: loadLocal('seen', []), freshReplies: [], well: null, snapWho: null, snapImgs: {}, wall: [], wallImgs: {}, supers: [], stalls: [], stallOwners: {}, announce: null, coins: 0, wallet: '', shop: 'off', account: null, claim: '', owned: loadLocal<string[]>('owned', []), daily: false, festive: null, card: null, thleng: { phase: null, left: [0, 0] }, myThleng: null, ruai: null, touring: false, topups: [], payTo: null, war: noWar(), health: 0, outUntil: 0, buying: null, receipt: null, stream: null, pin: null, music: { now: null, queue: [] }, shows: [], stage: null, weather: null, skyPick: null, moments: true, otbPaused: false, noVehicles: false, streamState: 'loading', needsTap: false,
-  pile: null, floor: [], camps: [], bare: [], cut: [], gear: [], crafts: [], boatLine: [], floats: {}, hook: null, landed: null, bucket: [], fishSellAt: 0, dives: {}, tank: 0, diveWith: null, moving: null, left: loadLocal('left', []), swap: null, floorMove: Anim.cheraw, modal: null, phone: null, saving: null, droneShot: null, drone: false, droneMini: false, droneRec: false, droneHd: loadLocal('droneHd', true), droneTrack: null, droneList: false, selfie: false, pose: null, kite: false, kiteCam: false, reel: REEL_START, kiteNo: 0, fetch: null, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, wilts: {}, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
+  pile: null, floor: [], camps: [], bare: [], cut: [], gear: [], crafts: [], boatLine: [], floats: {}, stood: {}, hook: null, landed: null, bucket: [], fishSellAt: 0, dives: {}, tank: 0, diveWith: null, moving: null, left: loadLocal('left', []), swap: null, floorMove: Anim.cheraw, modal: null, phone: null, saving: null, droneShot: null, drone: false, droneMini: false, droneRec: false, droneHd: loadLocal('droneHd', true), droneTrack: null, droneList: false, selfie: false, pose: null, kite: false, kiteCam: false, reel: REEL_START, kiteNo: 0, fetch: null, light: false, bag: false, items: items.length ? items : STARTER_ITEMS, hold: null, scope: false, armed: false, slot: 'primary', loadout: loadLocal('loadout', DEFAULT_LOADOUT), ammo: {}, reload: null, stock: Object.fromEntries(STOCK_ITEMS.map((i) => [i, 0])) as Record<StockItem, number>, wilts: {}, fwSpots: [], wants: linked(), following: null, prompt: null, zone: 'plaza', toasts: [], splats: [],
   volume: loadLocal('volume', 80), stageVolume: loadLocal('stageVolume', 100), hideUi: false, fpv: loadLocal('fpv', false), mouseLook: loadLocal('mouseLook', true), mouseSpeed: loadLocal('mouseSpeed', 100), level, quality: level === 'auto' ? autoLevel() : level, scene: savedScene(), settings: null, ui: loadLocal<UiSize>('ui2', 'small') in UI_SIZES ? loadLocal<UiSize>('ui2', 'small') : 'small', touch, blocked: [],
   contacts: [], outfits: [], spinAt: 0, names: loadLocal('names', true), colorContacts: loadLocal('colorContacts', true), popups: loadLocal('popups', true), typing: false, pets: [], spun: null, won: null,
 }))

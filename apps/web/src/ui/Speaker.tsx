@@ -1,4 +1,4 @@
-import { ITEM_PRICE, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type Speaker, type SpeakerSong, plantedId, plantedKind, soundOf, speakerOk, youtubeId } from '@winter-fest/shared'
+import { ITEM_PRICE, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type Speaker, type SpeakerSong, plantedId, plantedKind, soundOf, speakerOk, ownList, youtubeId, youtubeList } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { useAdminWaiting } from '../lib/biz.ts'
 import { me } from '../lib/runtime.ts'
@@ -25,6 +25,8 @@ const SAY = {
 const unlock = (id: string) => (plantedKind(id) === 'projector' ? unlockFilm() : unlockSpeaker())
 /** One tap back or forward, in seconds. */
 const HOP = 10
+/** This much of the queue is listed until somebody wants all of it. */
+const SHOWN = 8
 
 /** The song's own video while you hear it, so a browser that wants a tap before it plays sound gets one. Its picture otherwise. */
 function Video({ s }: { s: Speaker }) {
@@ -97,25 +99,41 @@ function Volume({ vol }: { vol: number }) {
 function AddSong({ id }: { id: string }) {
   const [url, setUrl] = useState('')
   const vid = youtubeId(url)
+  const found = youtubeList(url)
+  // Next to a video, a mix nobody else can read is not worth asking about
+  const list = found && !(vid && ownList(found)) ? found : null
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!vid) return
-    tell({ do: 'add', id, url: vid })
+    // A link with both is for the playlist, unless the other button says otherwise
+    if (list) tell({ do: 'add', id, url: `https://www.youtube.com/playlist?list=${list}` })
+    else if (vid) tell({ do: 'add', id, url: vid })
+    else return
     setUrl('')
   }
   return (
     <form className="music-ask" onSubmit={submit}>
       <div className="spk-add">
-        <input value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} aria-label="YouTube link" placeholder="YouTube link" />
-        <button className="btn primary" disabled={!vid}><Icon n="plus" size={18} />Add</button>
+        <input value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} aria-label="YouTube video or playlist link" placeholder="YouTube link" />
+        <button className="btn primary" disabled={!vid && !list}><Icon n="plus" size={18} />{list ? 'Add playlist' : 'Add'}</button>
       </div>
-      {url.trim() && !vid && <p className="hint bad" role="status">That does not look like a YouTube link. Copy it from the Share button on YouTube.</p>}
+      {list && vid && <button type="button" className="btn" onClick={() => { tell({ do: 'add', id, url: vid }); setUrl('') }}>Add only this video</button>}
+      {url.trim() && !vid && !list && <p className="hint bad" role="status">That does not look like a YouTube link. Copy it from the Share button on YouTube.</p>}
     </form>
   )
 }
 
 function Song({ q, drop }: { q: SpeakerSong; drop?: () => void }) {
-  return <li className="track"><img src={thumb(q.vid)} alt="" /><span><b>{q.title || 'A video'}</b><small>{clock(q.secs)} · added by {q.name}</small></span>{drop && <button className="btn icon" aria-label={`Remove ${q.title}`} onClick={drop}><Icon n="close" size={16} /></button>}</li>
+  return <li className="track"><img src={thumb(q.vid)} alt="" loading="lazy" /><span><b>{q.title || 'A video'}</b><small>{clock(q.secs)} · added by {q.name}</small></span>{drop && <button className="btn icon" aria-label={`Remove ${q.title}`} onClick={drop}><Icon n="close" size={16} /></button>}</li>
+}
+
+function Clear({ kind }: { kind: Planted }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => {
+    if (!sure) return
+    const t = setTimeout(() => setSure(false), 4000)
+    return () => clearTimeout(t)
+  }, [sure])
+  return <button className="btn" onClick={() => { if (sure) tell({ do: 'clear', kind }); setSure(!sure) }}>{sure ? 'Clear all of it?' : 'Clear the queue'}</button>
 }
 
 function Invites({ kind, guests }: { kind: Planted; guests: { tag: string; name: string }[] }) {
@@ -198,6 +216,7 @@ function Panel({ s, mine }: { s: Speaker; mine: boolean }) {
   const tag = useStore((x) => x.players[x.myId]?.tag)
   const zone = useStore((x) => x.zone)
   const admin = useAdminWaiting() !== null
+  const [whole, setWhole] = useState(false)
   const [sure, setSure] = useState(false)
   useEffect(() => {
     if (!sure) return
@@ -226,9 +245,11 @@ function Panel({ s, mine }: { s: Speaker; mine: boolean }) {
         <h3>Up next{queue.length ? ` (${queue.length})` : ''}</h3>
         <ul className="tracks">
           {!queue.length && <li className="hint">The queue is empty.</li>}
-          {queue.map((q) => <Song key={q.id} q={q} drop={mine || q.by === tag ? () => tell({ do: 'remove', id: s.id, song: q.id }) : undefined} />)}
+          {(whole ? queue : queue.slice(0, SHOWN)).map((q) => <Song key={q.id} q={q} drop={mine || q.by === tag ? () => tell({ do: 'remove', id: s.id, song: q.id }) : undefined} />)}
         </ul>
-        <p className="hint">{say.limit}{!mine && ` You can have ${SPEAKER.each} waiting at once.`}</p>
+        {queue.length > SHOWN && <button className="btn" onClick={() => setWhole(!whole)}>{whole ? 'Show less' : `Show all ${queue.length}`}</button>}
+        {mine && queue.length > 1 && <Clear kind={kind} />}
+        <p className="hint">{say.limit} A link to a public playlist adds all of it, up to {SPEAKER.queue}.{!mine && ` You can have ${SPEAKER.each} waiting at once.`}</p>
       </> : <p className="hint">Ask {s.name} to invite you if you want to add {say.many}.</p>}
       {mine && kind === 'projector' && <Picture p={s} />}
       {mine && room && <Invites kind={kind} guests={room.guests} />}
