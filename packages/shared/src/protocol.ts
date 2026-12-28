@@ -29,6 +29,7 @@ import type { Pull, Caught, FishId } from './fishing.ts'
 import type { Craft, CraftDo, CraftMsg } from './crafts.ts'
 import type { Dive, DiveKit } from './dive.ts'
 import type { Cup } from './zupui.ts'
+import type { CoffeeGear, Method } from './coffee.ts'
 import type { Camp, Gear, GearKind, Sleepers, TentThing } from './camp.ts'
 
 /** Sent with every position. Emotes travel as an animation, so late joiners see them too. */
@@ -160,7 +161,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 44
+export const PROTOCOL = 45
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -228,6 +229,13 @@ export type ClientMsg =
   /** Fill a mug or a cup from it, and fill the pot up again for coins. */
   | { t: 'potPour'; id: number; into: Cup }
   | { t: 'potFill'; id: number }
+  /** At your coffee table, see coffee.ts: gear onto it or back into the bag, a new coffee, its next step, let go at `at`, or pouring it away. */
+  | { t: 'coffeeSet'; id: number; item: CoffeeGear; on: boolean }
+  | { t: 'coffee'; id: number; do: 'start'; how: Method }
+  | { t: 'coffee'; id: number; do: 'step'; step: number; at: number }
+  | { t: 'coffee'; id: number; do: 'toss' }
+  /** A mug or a cup of it, for anybody. */
+  | { t: 'coffeePour'; id: number; into: Cup }
   /** Feed so many sticks to a fire. */
   | { t: 'feed'; id: number; n: number }
   /** Pick up the twigs at this place in STICKS. */

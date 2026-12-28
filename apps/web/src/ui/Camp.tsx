@@ -1,4 +1,4 @@
-import { CAMP, POTS, isPotGear, potName, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
+import { CAMP, isTable, POTS, isPotGear, potName, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { CAMP_LOW, type Near, askPot, brew, decorate, freeBeds, inside, isMine, light, mayDrink, nearSeat, offFire, pour, pourPot, sleepIn, startMove } from '../lib/camp.ts'
@@ -104,7 +104,7 @@ export function TentMenu({ id }: { id: number }) {
         <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id } })}>Open the bonfire</button> : starters ? <button className="btn primary" onClick={() => { light(c); set({ modal: { k: 'bonfire', id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={toStore}>Get a bonfire starter</button>}</div>
       </section>
       <div className="camp-row"><button className="btn" onClick={() => startMove('tent', c.id)}>Move the tent</button><button className="btn danger" onClick={() => act(c, 'pack')}>Pack up the camp</button></div>
-      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns, buckets and pots and up to {carry} sticks go back into your bag. Come by your tent at least every {CAMP.checkMs / 3600_000} hours, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
+      <p className="hint">Move the tent, and its bonfire and firewood come along. Pack up, and the tent, your chairs, lanterns, coffee table, buckets and pots and up to {carry} sticks go back into your bag. Come by your tent at least every {CAMP.checkMs / 3600_000} hours, next time before {checkBy(c)}. Otherwise your whole camp is packed up for you. Leave the fest while you lie in your tent, and you wake up right there.</p>
     </div>
   )
 }
@@ -172,12 +172,13 @@ function TeaTime({ c, on, now, cook }: { c: Camp; on: boolean; now: number; cook
   const ready = teaReady(c, now)
   const wait = CAMP.boilMs - boiled(c, now)
   const cup = stock.mug || stock.paperCup
+  const away = useStore((s) => !s.stock.kettle && s.gear.some((g) => isTable(g) && isMine(g) && g.coffee.on.includes('kettle')))
   const need = !k && !stock.kettle ? 'a kettle' : !stock.teaLeaves ? 'tea leaves' : null
   return (
     <section>
       <header><ItemIcon item="kettle" size={44} /><div>
         <b>{!k ? 'No kettle on the fire' : !k.cups ? 'The kettle is empty' : ready ? 'Tea is ready' : on ? `Boiling, tea in ${clock(wait)}` : 'Not boiled yet, and the fire is out'}</b>
-        <small>{!k ? (need ? `You need ${need} to make tea.` : `One packet of tea leaves makes ${CAMP.cups} cups.`) : ready ? `${k.cups} ${k.cups === 1 ? 'cup' : 'cups'} left for anybody with a mug or a disposable cup.` : k.cups ? `Enough for ${CAMP.cups}.` : cook ? 'Add tea leaves to make more.' : 'Whose kettle it is can make more.'}</small>
+        <small>{!k ? (need ? `You need ${need} to make tea.${need === 'a kettle' && away ? ' Yours is on your coffee table.' : ''}` : `One packet of tea leaves makes ${CAMP.cups} cups.`) : ready ? `${k.cups} ${k.cups === 1 ? 'cup' : 'cups'} left for anybody with a mug or a disposable cup.` : k.cups ? `Enough for ${CAMP.cups}.` : cook ? 'Add tea leaves to make more.' : 'Whose kettle it is can make more.'}</small>
       </div></header>
       {k && k.cups > 0 && !ready && <Bar k={1 - wait / CAMP.boilMs} c="#7cc0bd" label="How far the water is" />}
       <div className="camp-row">

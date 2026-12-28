@@ -30,6 +30,7 @@ import { RuaiCounter } from './Ruai.tsx'
 import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { PotMenu, BonfireMenu, TentMenu } from './Camp.tsx'
+import { CoffeeMenu } from './Coffee.tsx'
 import { ShelterPlan } from './Shelter.tsx'
 import { Bucket } from './River.tsx'
 import { OnBoard } from './Floaty.tsx'
@@ -80,6 +81,7 @@ export function Modals() {
     case 'floaty': return <Sheet title="On the floaty"><OnBoard /></Sheet>
     case 'bucket': return <Sheet title="Fish bucket"><Bucket id={modal.id} /></Sheet>
     case 'pot': return <Sheet title="Zupui"><PotMenu id={modal.id} /></Sheet>
+    case 'coffee': return <Sheet title="Coffee table"><CoffeeMenu id={modal.id} /></Sheet>
     case 'bonfire': return <Sheet title="Bonfire"><BonfireMenu id={modal.id} /></Sheet>
     case 'floor': return <Sheet title="Dance floor"><FloorGifts /></Sheet>
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>
