@@ -32,6 +32,18 @@ export function youtubeId(input: string): string | null {
   return id && /^[\w-]{11}$/.test(id) ? id : null
 }
 
+/** The playlist in a YouTube or YouTube Music link, or null. A link to a video that was opened from a playlist has both. */
+export function youtubeList(input: string): string | null {
+  const s = input.trim()
+  let u: URL
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`) } catch { return null }
+  if (!/^((www|m|music)\.)?(youtube\.com|youtu\.be)$/.test(u.hostname)) return null
+  const list = u.searchParams.get('list')
+  return list && /^[\w-]{2,64}$/.test(list) ? list : null
+}
+/** YouTube makes these for one person, so nobody else can read them: mixes, Watch later and liked videos. */
+export const ownList = (list: string) => /^(RD|UL)/.test(list) || ['WL', 'LL', 'LM'].includes(list)
+
 /** What YouTube tells us about a requested video. `category` and `tags` only come with the Data API key. */
 export interface SongFacts { id: string; title: string; author?: string; tags?: string[]; category?: string; adult?: boolean }
 

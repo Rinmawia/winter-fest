@@ -18,7 +18,7 @@ import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
 import { loadStalls, owners, testStall } from './stalls.ts'
 import { type ShopEnv, forReview, handleShop, review, shopPicture } from './shop.ts'
 import { Biz, WALLET_LEN, walletId } from './biz.ts'
-import { type YoutubeEnv, loadStage, videoInfo } from './youtube.ts'
+import { type YoutubeEnv, loadStage, playlistInfo, videoInfo } from './youtube.ts'
 import { type WeatherEnv, WeatherDesk } from './weather.ts'
 import { type Shard, note, open } from './shard.ts'
 import { Jobs } from './jobs.ts'
@@ -244,6 +244,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   /** Planted Bluetooth speakers and projectors, and their queues: speakers.ts. */
   speakers = new Speakers(this)
   video = (id: string) => videoInfo(this.env, id)
+  playlist = (id: string, most: number) => playlistInfo(this.env, id, most)
   camps = new Camps(this)
   river = new River(this)
   speakerOn = (me: Player, craft: number, at: { x: number; z: number; ry: number }) => this.speakers.dock(me, craft, at)
