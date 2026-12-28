@@ -459,7 +459,7 @@ export function useHeld() {
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()
   if (item === KITE) return flyKite()
-  if (myFloaty() && (RIDES[item] || isPlanted(item) || isCampItem(item) || isRiverItem(item))) return toast(isCargo(item) ? 'Put it into a slot: tap On board.' : 'Not on a floaty. Get off first.')
+  if (myFloaty() && (RIDES[item] || isPlanted(item) || isCampItem(item) || (isRiverItem(item) && !isRod(item)))) return toast(isCargo(item) ? 'Put it into a slot: tap On board.' : 'Not on a floaty. Get off first.')
   if (isPlanted(item)) return plant(item)
   if (isCampItem(item)) return useCampItem(item)
   if (isRiverItem(item)) return useRiverItem(item)

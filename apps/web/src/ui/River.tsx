@@ -29,6 +29,15 @@ export function RiverPill() {
     return () => clearInterval(t)
   }, [clock])
   const now = serverNow()
+  // A bite and the line come first, also on the water. How to get off is back as soon as it is in
+  if (hook) return <Needle key={hook.since} hook={hook} />
+  if (line) return (
+    <div className="ride-seat in-tent river-bar" role="group" aria-label="Fishing">
+      <span>Waiting for a bite</span>
+      <button className="btn" onClick={reelIn}>Reel in</button>
+      {room > 0 && <button className="btn" onClick={() => openBucket()}>Bucket {fish}/{room}</button>}
+    </div>
+  )
   if (craft && isFloaty(craft.kind)) return <FloatyBar craft={craft} />
   if (craft) {
     const steers = craft.crew[0] === myId
@@ -41,14 +50,6 @@ export function RiverPill() {
       </div>
     )
   }
-  if (hook) return <Needle key={hook.since} hook={hook} />
-  if (line) return (
-    <div className="ride-seat in-tent river-bar" role="group" aria-label="Fishing">
-      <span>Waiting for a bite</span>
-      <button className="btn" onClick={reelIn}>Reel in</button>
-      {room > 0 && <button className="btn" onClick={() => openBucket()}>Bucket {fish}/{room}</button>}
-    </div>
-  )
   if (mine) return <div className="ride-seat in-tent river-bar" role="status"><span>Your turn: get in the boat within <b>{left(mine.held!.until - now)}</b></span></div>
   if (place >= 0) return (
     <div className="ride-seat in-tent river-bar" role="group" aria-label="The line for a boat">

@@ -535,7 +535,7 @@ const TIP = { side: 0.22, up: 2.29, out: 1.95 }
 const TIP_SAT = { side: 0, up: 1.66, out: 1.94 }
 const tip = new THREE.Vector3()
 function tipOf(e: Ent) {
-  const at = e.anim === Anim.sit ? TIP_SAT : TIP
+  const at = e.anim === Anim.sit || e.anim === Anim.paddle ? TIP_SAT : TIP
   const look = get().players[e.id]?.look
   const k = look ? sizeOf(tallOf(look)) : 1
   const [s, c] = [Math.sin(e.ry), Math.cos(e.ry)]
@@ -695,7 +695,9 @@ function CraftView({ craft }: { craft: Craft }) {
         m.visible = true
         m.rotation.set(0, side > 0 ? s * 0.5 : Math.PI - s * 0.5, craft.crew[0] ? -0.24 + (on ? 0.22 * Math.cos(t) : 0.12) : -0.02, 'YXZ')
       } else {
-        m.visible = !!craft.crew[i]
+        // Whoever fishes has put theirs away
+        const by = craft.crew[i]
+        m.visible = !!by && !get().floats[by]
         m.rotation.set(0, s * 0.35, on ? Math.sin(t) * 0.55 : 0.08, 'YXZ')
       }
     })

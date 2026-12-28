@@ -41,8 +41,8 @@ export function gotLine({ id, at, bite, pull }: Extract<ServerMsg, { t: 'line' }
   else setTimeout(() => { if (get().hook === hook) set({ hook: null }) }, 900)
   if (!at) { if (emote.code === Anim.fish) emote.until = 0; return }
   if (!was) {
-    // From a camping chair, or the ground, one stays seated and only the arms do something (Rin, 2026-12-27)
-    sat = me.anim === Anim.sit
+    // From a camping chair, the ground, a kayak or a floaty one stays seated and only the arms do something (Rin, 2026-12-27 and 28)
+    sat = canSit()
   }
   if (!was && !sat) {
     me.ry = Math.atan2(at[0] - me.pos.x, at[1] - me.pos.z)
@@ -103,18 +103,26 @@ const near = (x: number, z: number, d: number) => Math.hypot(me.pos.x - x, me.po
 export const myLine = () => get().floats[me.id]
 /** Whether you sat when you threw it out. */
 let sat = false
+/** Sitting where one can fish from: a chair, the ground, a kayak with the paddle put away, or a floaty once sat up. */
+const canSit = () => me.anim === Anim.sit || (me.anim === Anim.paddle && isKayak(myCraft()?.kind))
+/** Where the line goes from here. Out on the water one cannot turn on the spot, so there it goes where you look, as far as the arms reach round. */
+const aimCast = () => castInto(me.pos.x, me.pos.z, seat.on?.kind === 'craft' ? me.ry + Math.max(-1, Math.min(1, angleTo(me.ry, cam.yaw + Math.PI))) : me.ry, serverNow())
+/** Whether anybody aboard has a line out: then the craft stays about where it is. */
+const angled = (c: Craft) => c.crew.some((id) => !!id && !!get().floats[id])
 /** Your buckets, those you carry and those that stand around. */
 export const myBuckets = (kind: BucketItem, s = get()) => s.stock[kind] + s.gear.filter((g) => g.kind === kind && isMine(g)).length
 /** Out with the line, or in with it. */
 export function useRod() {
   // While the stopped needle still shows, one press too many does not throw the line out again
   if (myLine() || get().hook) return reelIn()
-  if (seat.on?.kind === 'craft') return toast('No fishing from here, it needs both hands on dry ground.')
-  const seated = me.anim === Anim.sit
+  const afloat = seat.on?.kind === 'craft'
+  if (afloat && myCraft()?.kind === 'boat') return toast('No fishing from the boats, others wait for them. A kayak or a floaty is fine.')
+  if (afloat && !canSit()) return toast('Sit up first, then you can fish from your floaty.')
+  const seated = canSit()
   if (seat.on && !seated) return
   if (me.anim === Anim.swim) return toast('Fish from the bank, the island or the jetty.')
-  const at = castInto(me.pos.x, me.pos.z, me.ry, serverNow())
-  if (!at) return toast(get().zone === 'river' ? seated ? 'No water before you. Sit closer to the river, or turn your chair towards it.' : 'Stand at the water and look at the river to cast.' : 'Fish live in the river, down at the Riverside. The path leaves the hill road above the gate.')
+  const at = aimCast()
+  if (!at) return toast(afloat ? 'No room for the line this way. Turn towards open water.' : get().zone === 'river' ? seated ? 'No water before you. Sit closer to the river, or turn your chair towards it.' : 'Stand at the water and look at the river to cast.' : 'Fish live in the river, down at the Riverside. The path leaves the hill road above the gate.')
   send({ t: 'cast', x: at.x, z: at.z })
   if (at.school) toast('Right into the school of fish. Rare ones bite more often here.')
 }
@@ -348,6 +356,9 @@ function steer(c: Craft, now: number) {
   let mag = Math.min(1, Math.hypot(x, z))
   const floats = isFloaty(c.kind)
   rest.paddles = floats && mag > 0.08 && !c.anchor
+  // Setting off again winds your own line in
+  const line = angled(c)
+  if (mag > 0.35 && !c.anchor && myLine() && !get().hook) dropLine()
   if (c.anchor) {
     if (mag > 0.35 && t - held_ > 8000) { held_ = t; toast('The anchor is down. Pull it up to move on.') }
     Object.assign(helm, anchoredAt(c, now), { v: 0 })
@@ -373,12 +384,12 @@ function steer(c: Craft, now: number) {
   if (mag > 0.08) helm.ry += Math.max(-1, Math.min(1, angleTo(helm.ry, to) * 2.2)) * k.turn * mag * dt
   // It only gets going once the bow points there
   const want = mag > 0.08 ? k.speed * mag * fast * Math.max(0.12, Math.cos(angleTo(helm.ry, to))) : 0
-  helm.v += (want - helm.v) * (1 - Math.exp(-(want > helm.v ? 1.1 : 0.55) * dt))
+  helm.v += (want - helm.v) * (1 - Math.exp(-(want > helm.v ? 1.1 : line ? 2 : 0.55) * dt))
   const p = { x: helm.x + Math.sin(helm.ry) * helm.v * dt, z: helm.z + Math.cos(helm.ry) * helm.v * dt }
   if (floats) {
     // Hands do little against a river, but while they paddle it has less of a say
     const by = driftAt(c.kind, c.id, helm.x, helm.z, now / 1000)
-    const share = rest.paddles ? 0.4 : 1
+    const share = rest.paddles ? 0.4 : line ? 0.12 : 1
     p.x += by.x * share * dt
     p.z += by.z * share * dt
     helm.ry += by.turn * share * dt
@@ -478,12 +489,15 @@ function tooDeep(text: string) {
 export function stepRiver() {
   const { floats } = get()
   for (const [id, l] of Object.entries(floats)) lastAt.set(id, l.at)
-  if (floats[me.id] && ((sat ? me.anim !== Anim.sit : emote.code !== Anim.fish || emote.until < performance.now()) || !isRod(get().hold))) {
-    const { [me.id]: _, ...rest } = floats
-    set({ floats: rest })
-    if (emote.code === Anim.fish) emote.until = 0
-    send({ t: 'castOff' })
+  if (floats[me.id] && ((sat ? !canSit() : emote.code !== Anim.fish || emote.until < performance.now()) || !isRod(get().hold))) {
+    dropLine()
   }
+}
+function dropLine() {
+  const { [me.id]: _, ...rest } = get().floats
+  set({ floats: rest })
+  if (emote.code === Anim.fish) emote.until = 0
+  send({ t: 'castOff' })
 }
 
 // ---- What is on offer nearby ----
@@ -495,10 +509,14 @@ export function riverOffers(offer: Offer, x: number, z: number) {
   const now = serverNow()
   // From a little ahead, so that a chair or a bucket beside you goes first
   const line = () => {
-    const at = isRod(s.hold) && !s.floats[me.id] ? castInto(x, z, me.ry, now) : null
+    const at = isRod(s.hold) && !s.floats[me.id] ? aimCast() : null
     if (at) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, at.school ? 'castSchool' : 'cast', at.school ? 'Cast into the school of fish' : 'Cast your line', useRod, WATER + 1.6)
   }
-  if (seat.on) { if (me.anim === Anim.sit && seat.on.kind !== 'craft') line(); return }
+  if (seat.on) {
+    if (canSit()) line()
+    else if (isRod(s.hold) && myFloaty()) offer(x + Math.sin(me.ry) * 1.05, z + Math.cos(me.ry) * 1.05, 1.4, 'sitToFish', 'Sit up to fish', () => sitUp(true), WATER + 1.6)
+    return
+  }
   const boats = s.crafts.filter((c) => c.kind === 'boat')
   const first = s.boatLine[0]
   let free = false

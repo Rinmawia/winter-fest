@@ -256,7 +256,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         : [-0.75 + k * 0.2, -0.75 - k * 0.2, 0.95 + k * 0.2, -0.95 + k * 0.2, s(t * 4) * 0.4, -s(t * 4) * 0.4, -0.62, 0, -0.08, s(t * 0.6) * 0.2, 0, 0.06, 0.1]
     } else if (a === Anim.paddle) {
       // In step with the paddles and the oars, which River.tsx draws
-      const w = pose.strokes ? s((serverNow() % 1e7) / 1000 * STROKE) : 0
+      const w = pose.strokes && !pose.angling ? s((serverNow() % 1e7) / 1000 * STROKE) : 0
       p = pose.aboard === 'boat' ? [-1.2 + w * 0.3, -1.2 + w * 0.3, 0.12, -0.12, -1.35, -1.35, -0.62, 0, 0.02, 0, 0, 0.1, 0.06 - w * 0.2]
         : [-1.12 - w * 0.4, -1.12 + w * 0.4, 0.06, -0.06, -1.45, -1.45, -0.62, w * 0.28, 0, -w * 0.2, 0, 0.08, 0.04]
     } else if (a === Anim.fish) p = [-0.95 + s(t * 0.8) * 0.02, -1.15 + s(t * 0.8) * 0.02, -0.5, 0.14, 0.05, -0.08, 0, 0.12, 0.06, -0.1 + s(t * 0.4) * 0.15, 0, 0.05, 0]
@@ -317,7 +317,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // The professional camera is what they take the picture with. The flash is still the phone's
     const pro = pose.hold === PRO_CAMERA && ph === PhoneBit.shoot && !light
     const free = a === Anim.idle || a === Anim.walk || a === Anim.run || a === Anim.sit || a === Anim.jump || a === Anim.seat
-    const busy = WORKOUT.has(a) || a === Anim.swing || a === Anim.slide || a === Anim.swim || a === Anim.paddle
+    const busy = WORKOUT.has(a) || a === Anim.swing || a === Anim.slide || a === Anim.swim || (a === Anim.paddle && !pose.angling)
     const strike = striking(pose)
     if (inHand && !busy) {
       // The phone takes the right hand, whatever else is going on
@@ -358,7 +358,7 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       // Up into the picture when it is seen through your own eyes
       else p[1] = (pose === me.pose && inEyes() ? -1.6 : -1.1) + p[1] * 0.2
     }
-    // Fishing from a chair: the arms as when standing, see Anim.fish
+    // Fishing from a chair, a kayak or a floaty: the arms as when standing, see Anim.fish
     if (pose.angling && !inHand) {
       p[0] = -0.95 + s(t * 0.8) * 0.02; p[1] = -1.15 + s(t * 0.8) * 0.02; p[2] = -0.5; p[3] = 0.14
       p[8] = 0.06; p[9] = -0.1 + s(t * 0.4) * 0.15

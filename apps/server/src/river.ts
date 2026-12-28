@@ -1,7 +1,7 @@
 import {
   inSchool, BOATS, CRAFTS, DOCKS, FISHING, RODS, type Caught, type ClientMsg, type CoinKind, type Dive, DIVES, DIVE, DIVE_ITEM, airOf, isDiveKit, depthAt, hill, type InBucket, type Craft, type FishId, type ItemId, type Pos, type RodItem, type ServerMsg, type StockItem,
   BUCKETS_FULL, type BucketItem, bucketRoom, fishWorth, kgText, FISH, castSpot, craftAt, fishy, isKayak, isRod, keepAfloat, launchSpot, luckyFish, inZone, pullOf, type Pull, luckyScoop, scoopSpot, SCOOP, zoneAt,
-  type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
+  type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, LYING, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
 
 /** A craft without whose it is, and who put what into it. */
@@ -75,7 +75,10 @@ export class River {
   // ---- Fishing ----
 
   cast(me: Who, m: Extract<ClientMsg, { t: 'cast' }>) {
-    if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1 || this.craftOf(me.id)) return
+    if (!isRod(me.hold) || this.h.stockOf(me.uid, me.hold) < 1) return
+    // Out on the water from a kayak, and from a floaty once they sit up (Rin, 2026-12-28)
+    const c = this.craftOf(me.id)
+    if (c && (c.kind === 'boat' || (isFloaty(c.kind) && LYING.has(me.p[4])))) return
     const { x, z } = m
     if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x - me.p[0], z - me.p[2]) > FISHING.reach + 2 || !fishy(x, z) || !castSpot(me.p[0], me.p[2], Math.atan2(x - me.p[0], z - me.p[2]))) return
     this.lines.set(me.id, { rod: me.hold, at: [r2(x), r2(z)], from: [me.p[0], me.p[2]], bite: Date.now() + between(RODS[me.hold].wait) * 1000, school: inSchool(x, z, Date.now()) })
@@ -350,6 +353,7 @@ export class River {
 
   /** Out of a seat. Without somebody who steers the trip is over for all. */
   private off(id: string, c: Craft) {
+    this.wind(id)
     const crew = c.crew.map((q) => (q === id ? null : q))
     if (isFloaty(c.kind)) {
       const p = this.where(c)
@@ -397,7 +401,9 @@ export class River {
     const now = Date.now()
     for (const [id, l] of this.lines) {
       const p = this.h.players.get(id)
-      if (!p || p.hold !== l.rod || Math.hypot(p.p[0] - l.from[0], p.p[2] - l.from[1]) > 1.5) this.wind(id)
+      // On foot a step or two is enough. On the water one drifts about, so there the line only has to reach
+      const [far, most] = !p ? [1, 0] : this.craftOf(id) ? [Math.hypot(p.p[0] - l.at[0], p.p[2] - l.at[1]), FISHING.reach + 3] : [Math.hypot(p.p[0] - l.from[0], p.p[2] - l.from[1]), 1.5]
+      if (p?.hold !== l.rod || far > most) this.wind(id)
       else if (!l.on && now >= l.bite) {
         const got = luckyFish(l.rod, Math.random(), Math.random(), l.school || inSchool(...l.at, now))
         l.on = { ...got, pull: pullOf(l.rod, got.fish), at: now }

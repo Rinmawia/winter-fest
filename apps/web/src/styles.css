@@ -2023,7 +2023,7 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 }
 /* On the river: fishing, boats, and the fish in the bucket */
 /* Held upright, above the round buttons on the right */
-@media (orientation: portrait) { .hud.touch .river-bar, .hud.touch .needle { margin-bottom: 58px; } }
+@media (orientation: portrait) { .hud.touch .river-bar, .hud.touch .needle { margin-bottom: 58px; } .hud.touch .needle { margin-left: calc(-28px - var(--l)); } }
 .river-bar b { font-variant-numeric: tabular-nums; } .river-bar span { white-space: nowrap; }
 .needle { display: grid; gap: 10px; justify-items: center; width: min(420px, calc(var(--vw) - 32px)); padding: 12px 16px 14px; border-radius: 24px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; animation: rise .16s ease-out; }
 .needle p { margin: 0; font-size: 15px; } .needle p b { color: #f0c24b; } .needle.hit p b { color: #7fe3a4; } .needle.miss p b { color: #ff9a8a; }

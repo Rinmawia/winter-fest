@@ -1,6 +1,6 @@
 /** Floaties on the river, from the server's side: seats, the anchor, slots for the speaker, drinks and other things. Needs `npm run dev` running with ADMIN_TOKEN=dev. About 20 seconds. */
 import assert from 'node:assert/strict'
-import { Anim, type Craft, FLOATY_SLOTS, JETTY, type Pos, type StockItem, WATER, anchoredAt, craftSeat, groundAt, launchSpot, toStream } from '@winter-fest/shared'
+import { Anim, type Craft, FLOATY_SLOTS, JETTY, type Pos, type StockItem, WATER, anchoredAt, castSpot, craftSeat, groundAt, launchSpot, toStream } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -120,7 +120,45 @@ await stock(me, 'rose', 1)
 await pal.wait('speaker', (m) => m.s.id === s.id && m.s.on === undefined)
 ok('packed up, everything is back in the bag and the speaker plays on ashore')
 
+// ---- Fishing from the water ----
+await admin({ action: 'coins', id: me.welcome.wallet, amount: 5000 })
+me.move([20, 0, 48, 0, 0])
+await wait(300)
+for (const item of ['rod3', 'kayak'] as StockItem[]) { me.send({ t: 'buyStock', item }); await stock(me, item, 1) }
+for (const kind of ['floaty', 'kayak'] as const) {
+  me.move(bank)
+  me.send({ t: 'hold', item: kind, phone: 0 })
+  await wait(400)
+  const p = launchSpot(kind, bank[0], bank[2])!
+  me.send({ t: 'craft', do: 'launch', kind, ...p })
+  const on = await craft(pal, (x) => x.kind === kind && x.crew[0] === me.id)
+  me.send({ t: 'hold', item: 'rod3', phone: 0 })
+  const sit = craftSeat(kind, p.x, p.z, p.ry, 0)
+  const pose = (a: number, dx = 0): Pos => [sit.x + dx, WATER + 0.2, sit.z, p.ry, a]
+  const to = [0, 1, 2, 3, 4, 5].map((k) => castSpot(sit.x, sit.z, k)).find(Boolean)!
+  if (kind === 'floaty') {
+    me.move(pose(Anim.lie))
+    await wait(400)
+    me.send({ t: 'cast', ...to })
+    await quiet(pal, 'line')
+  }
+  const up = kind === 'floaty' ? Anim.sit : Anim.paddle
+  me.move(pose(up))
+  await wait(400)
+  me.send({ t: 'cast', ...to })
+  await pal.wait('line', (m) => m.id === me.id && !!m.at)
+  const away = Math.sign(sit.x - to.x) || 1
+  me.move(pose(up, away * 2))
+  await quiet(pal, 'line')
+  me.send({ t: 'craft', do: 'leave' })
+  await pal.wait('line', (m) => m.id === me.id && !m.at)
+  await pal.wait('craftGone', (m) => m.id === on.id)
+  pal.log = pal.log.filter((m) => m.t !== 'line')
+}
+ok('a line goes out from a kayak and from a floaty once they sit up, drifting a little is fine, and getting off winds it in')
+
 // ---- Gone for good ----
+me.move(bank)
 me.send({ t: 'hold', item: 'floaty', phone: 0 })
 await wait(200)
 me.send({ t: 'craft', do: 'launch', kind: 'floaty', ...launchSpot('floaty', bank[0], bank[2])! })
