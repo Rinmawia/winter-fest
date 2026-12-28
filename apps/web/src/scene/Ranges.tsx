@@ -6,7 +6,7 @@ import { wild } from '../lib/wild.ts'
 import { useLook } from './Areas.tsx'
 import { lookRound } from './inView.ts'
 import { useLite } from './prims.tsx'
-import { FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
+import { CLEAR_SKY, FAR_AWAY, TO_SCREEN, noiseTex } from './Sky.tsx'
 import MAP from './ranges.bin?url'
 
 /**
@@ -113,7 +113,7 @@ export function Ranges() {
       side: THREE.DoubleSide, transparent: true, toneMapped: false,
       uniforms: {
         tNoise: { value: noiseTex() },
-        low: { value: c.low }, mid: { value: c.mid }, glow: { value: c.glow }, fog: { value: c.fog }, lit: { value: c.cloudLit }, sun: { value: sky.sun },
+        top: { value: c.top }, low: { value: c.low }, mid: { value: c.mid }, glow: { value: c.glow }, fog: { value: c.fog }, lit: { value: c.cloudLit }, sun: { value: sky.sun },
         day: { value: 0 }, dark: { value: 1 }, sunny: { value: 0 }, mist: { value: 0 }, valley: { value: 0 }, rain: { value: 0 }, alt: { value: 0 }, t: { value: 0 }, k: { value: 0 },
       },
       vertexShader: `
@@ -127,16 +127,15 @@ export function Ranges() {
         }`,
       fragmentShader: `
         varying vec3 way, at; varying vec4 facing;
-        uniform sampler2D tNoise; uniform vec3 low, mid, glow, fog, lit, sun; uniform float day, dark, sunny, mist, valley, rain, alt, t, k;
+        uniform sampler2D tNoise; uniform vec3 top, low, mid, glow, fog, lit, sun; uniform float day, dark, sunny, mist, valley, rain, alt, t, k;
         float noise(vec2 p) { return texture2D(tNoise, p).r; }
         ${GREEN}
+        ${CLEAR_SKY}
         void main() {
           float km = length(at.xy), high = at.z, y = way.y / length(way.xz);
           vec3 n = normalize(facing.xyz);
           float ridge = facing.w;
-          vec2 toSun = normalize(sun.xz + 1e-5);
-          float near = dot(normalize(way.xz), toSun) * .5 + .5;
-          float dusk = smoothstep(-13., -3., alt) * (1. - smoothstep(6., 18., alt));
+          float near = roundFrom(way, sun), dusk = lowSun(alt);
 
           vec3 c = green(vec3(at.x, high, at.y), n, ridge);
 
@@ -148,19 +147,22 @@ export function Ranges() {
           c *= mix(vec3(.11, .145, .22), mix(vec3(.80, .87, .95), vec3(.66, .76, .88), sunny), day * day) * open + warm * shine * 1.15 * sunny * max(day, dusk * .45);
 
           // Far land turns into the color of the air, and towards a low sun into fire. The air lies thicker down in the valleys
-          vec3 air = mix(mix(low, mid, .5), glow, near * near * near * dusk * .62);
+          vec3 air = mix(mix(low, mid, .5), glow, near * near * near * dusk * .45);
           float thick = 1. + .9 * smoothstep(1.1, .2, high);
           float haze = 1. - exp(-km * thick / mix(17., 13., day));
-          haze = clamp(haze + (1. - haze) * rain * .4, 0., .95);
+          haze = clamp(haze + (1. - haze) * rain * .4, 0., .9);
           c = mix(c, air, haze);
 
           // Romei: a sea of cloud lies in the valleys and laps round the ridges
           float w = noise(at.xy * .11 + vec2(t * .0006, 0.)) * .6 + noise(at.xy * .43 - vec2(0., t * .0009)) * .4;
-          float top = mix(.1, .64, valley) + (w - .5) * .28;
-          float level = (1. - smoothstep(top - .05, top + .05, high)) * smoothstep(0., .3, valley);
+          float edge = mix(.1, .64, valley) + (w - .5) * .28;
+          float level = (1. - smoothstep(edge - .05, edge + .05, high)) * smoothstep(0., .3, valley);
           c = mix(c, mix(mix(fog, vec3(1.), .35 * day), lit, .5 * day) * (.82 + .2 * w), level * .94);
 
-          c = mix(c, fog, mist * (.45 + .45 * smoothstep(0., 9., km)));
+          // The further off, the more of the very sky behind it, until the last ridges are hardly there
+          c = mix(c, clearSky(normalize(way), top, mid, low, glow, sun, alt, 0.), .93 * smoothstep(5., 36., km));
+
+          c = mix(c, fog, mist * (.45 + .53 * smoothstep(0., 12., km)));
           // Down where the hill's own slopes end, both are lost in the same air
           c = mix(c, fog, smoothstep(-.6, -1.2, y) * .5);
           gl_FragColor = vec4(c, k);
