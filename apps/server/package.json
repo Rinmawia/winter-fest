@@ -43,6 +43,7 @@
     "test:thleng": "node --experimental-strip-types --no-warnings scripts/thleng-test.ts",
     "test:ruai": "node --experimental-strip-types --no-warnings scripts/ruai-test.ts",
     "test:magic": "node --experimental-strip-types --no-warnings scripts/magic-test.ts",
+    "test:gift": "node --experimental-strip-types --no-warnings scripts/gift-test.ts",
     "test:moments": "node --experimental-strip-types --no-warnings scripts/moments-test.ts",
     "test:moment-kinds": "node --experimental-strip-types --no-warnings scripts/moment-kinds-test.ts",
     "test:studio": "node --experimental-strip-types --no-warnings scripts/studio-test.ts",

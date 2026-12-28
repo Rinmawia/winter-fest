@@ -1,10 +1,10 @@
-import { isItem, petOf, pieceOf } from '@winter-fest/shared'
+import { isItem, legendOf, petOf, pieceOf } from '@winter-fest/shared'
 import { useEffect, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { togglePet } from '../lib/fun.ts'
 import { type Reveal, get, set, useStore } from '../lib/store.ts'
 import { Icon } from './Icon.tsx'
-import { ThingIcon } from './Inventory.tsx'
+import { ThingIcon, wear } from './Inventory.tsx'
 
 /** Wrapped gifts, wheel prizes and booth wins, one at a time, big and in the middle of the screen. */
 export function Reveals() {
@@ -71,7 +71,7 @@ function RevealCard({ r }: { r: Reveal }) {
     setTimeout(open, 160)
   }
 
-  const known = r.key && (isItem(r.key) || petOf(r.key) || pieceOf(r.key))
+  const known = r.key && (isItem(r.key) || petOf(r.key) || pieceOf(r.key) || legendOf(r.key))
   const lead = r.kind === 'gift' ? 'You got' : r.kind === 'booth' ? 'You won' : r.rare ? 'Jackpot!' : 'The wheel gave you'
   return (
     <div
@@ -105,6 +105,7 @@ function RevealCard({ r }: { r: Reveal }) {
           <b>{r.coins ? `${r.coins} coins` : r.title}</b>
           {r.sub && <span>{r.sub}</span>}
           <div className="row">
+            {r.key && legendOf(r.key) && <button className="btn" onClick={() => { wear(r.key!); close() }}>Wear it now</button>}
             {pet && <button className="btn" onClick={() => { togglePet(pet); close() }}>Bring it along</button>}
             <button className="btn primary" onClick={close}>Nice!</button>
           </div>

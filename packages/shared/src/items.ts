@@ -228,6 +228,8 @@ export const nameOf = (key: string): string => {
   const pet = petOf(key)
   return pet ? PETS[pet].name : (pieceOf(key)?.piece.name ?? '')
 }
+/** Its name in the middle of a sentence. Skins are named after somebody, so they keep their capital. */
+export const saidOf = (key: string): string => (legendOf(key) ? `${nameOf(key)} skin` : nameOf(key).toLowerCase())
 
 /** Close-up weapons, the secondary slot. `range` in metres, `power` as for blasters, `every` in ms between swings. */
 export interface Melee { every: number; range: number; power: number }

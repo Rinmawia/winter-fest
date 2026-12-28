@@ -25,7 +25,10 @@ export type Modal =
   /** Hand something over: one of the two is known, the other gets picked. */
   | { k: 'give'; to?: string; item?: ItemId }
   /** Gift something bought or won, by its key in `owned`, to anyone here. */
-  | { k: 'gift'; key: string }
+  /** With `buy` it is a new skin, paid by you. `to` is set when the person was picked first. */
+  | { k: 'gift'; key: string; buy?: boolean; to?: string }
+  /** Pick a skin to buy for this player. */
+  | { k: 'skinFor'; id: string }
   | { k: 'warInvite' }
   | { k: 'arcade'; game: GameId }
   /** Create an ID or sign in. `why` is a line about what it is needed for. */
@@ -177,7 +180,7 @@ export interface State {
   rich: [string, number][]
   offers: { from: string; item: ItemId; until: number }[]
   /** Someone wants to hand over something they bought or won. `key` is as in `owned`. */
-  gifts: { from: string; key: string; wrap?: boolean; until: number }[]
+  gifts: { from: string; key: string; wrap?: boolean; buy?: boolean; until: number }[]
   /** Prizes and gifts waiting to be shown big, first one on screen. */
   reveals: Reveal[]
   /** A photo or video on its way to the device, with the sheet that helps when a phone blocks it. */

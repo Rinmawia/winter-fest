@@ -1,7 +1,9 @@
-import { BLAST, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees, ctaHref } from '@winter-fest/shared'
+import { BLAST, LEGENDS, LEGENDS_BY_PRICE, stallFee, isStore, plotFull, slotText, CARNIVAL_GAMES, AD_HEADLINE, CLOTH_COLORS, GAMES, type GameId, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, type LinkKind, SUPER_MAX, SUPER_TIERS, type TierId, WISH_MAX, keepsCopy, paiseFor, rupees, ctaHref } from '@winter-fest/shared'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { follow, give } from '../lib/actions.ts'
 import { GiftTo } from './Inventory.tsx'
+import { GiftSkinButton } from './Skins.tsx'
+import { LEGEND_LOOKS } from './Editor.tsx'
 import { WarInvite } from './WarLobby.tsx'
 import { InvadersGame } from './InvadersGame.tsx'
 import { blip } from '../lib/audio.ts'
@@ -19,7 +21,7 @@ import { CATS } from '../lib/cats.ts'
 import { catNow, feedCat, holdCat, patCat } from '../scene/Cats.tsx'
 import { CLOVER_CARD, clover, feedClover, holdClover, isBusy, patClover, startFetch, thrower } from '../lib/clover.ts'
 import { GH, GW, HOWTO, MAKE, type Game, type Pad } from './games.ts'
-import { Face } from './Face.tsx'
+import { Face, Figure } from './Face.tsx'
 import { Icon, ItemIcon } from './Icon.tsx'
 import { Donate, Social, Stats, SuperPicture } from './Biz.tsx'
 import { OutfitView } from './Outfit.tsx'
@@ -56,7 +58,8 @@ export function Modals() {
     case 'coins': return <Sheet title="Top up coins"><Coins /></Sheet>
     case 'account': return <Sheet title="Your ID"><Suspense fallback={<p>Loading…</p>}><Account why={modal.why} /></Suspense></Sheet>
     case 'daily': return <Sheet title="Daily coins"><Daily /></Sheet>
-    case 'gift': return <Sheet title="Gift to someone"><GiftTo k={modal.key} done={close} /></Sheet>
+    case 'gift': return <Sheet title={modal.buy ? 'Gift a skin' : 'Gift to someone'}><GiftTo key={modal.key} k={modal.key} buy={modal.buy} to={modal.to} done={close} /></Sheet>
+    case 'skinFor': return <SkinFor id={modal.id} />
     case 'warInvite': return <Sheet title="Invite to your match"><WarInvite /></Sheet>
     case 'store': return <Sheet title="Store" wide><Store key={modal.tab} first={modal.tab} /></Sheet>
     case 'spin': return <Sheet title="Spin the wheel"><Spin /></Sheet>
@@ -174,6 +177,7 @@ function PlayerMenu({ id }: { id: string }) {
         {p.tag && <button className="btn" onClick={() => openProfile(p.tag)}>View profile</button>}
         <button className="btn" onClick={() => set({ modal: { k: 'outfit', id } })}>View outfit</button>
         <button className="btn" onClick={() => set({ modal: { k: 'give', to: id } })}>Give an item</button>
+        <button className="btn" onClick={() => set({ modal: { k: 'skinFor', id } })}>Gift a skin</button>
         <button className="btn" disabled={busy} onClick={() => ask('dance')}>Ask to dance</button>
         <button className="btn" disabled={busy} onClick={() => ask('hands')}>Ask to hold hands</button>
         <button className="btn" disabled={busy} onClick={() => ask('carry')}>Ask to carry</button>
@@ -182,6 +186,25 @@ function PlayerMenu({ id }: { id: string }) {
         <button className="btn" onClick={() => set({ chatTo: id, phone: 'camera', modal: null })}>Send a snap</button>
         <button className="btn danger" onClick={() => { set({ modal: null, chatTo: null }); send({ t: 'unlink' }); block(tagOf(p), true, p.name) }}>Block</button>
       </div>
+    </Sheet>
+  )
+}
+
+/** The Mizo legend skins with their prices, to buy one for this player. */
+function SkinFor({ id }: { id: string }) {
+  const name = useStore((s) => s.players[id]?.name)
+  const coins = useStore((s) => s.coins)
+  if (!name) return <Sheet title="Gift a skin"><p>They have left the fest.</p></Sheet>
+  return (
+    <Sheet title={`Gift ${name} a skin`}>
+      <p className="hint">You have {coins.toLocaleString('en-IN')} coins. You only pay if {name} accepts.</p>
+      <ul className="skin-grid legends">
+        {LEGENDS_BY_PRICE.map((l) => <li key={l}>
+          <span className="show"><Figure look={LEGEND_LOOKS[l]} /></span>
+          <b>{LEGENDS[l].name}</b>
+          <GiftSkinButton id={l} to={id} label={LEGENDS[l].price.toLocaleString('en-IN')} />
+        </li>)}
+      </ul>
     </Sheet>
   )
 }

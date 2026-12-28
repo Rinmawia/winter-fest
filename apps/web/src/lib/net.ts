@@ -1,5 +1,5 @@
 import { crewNews } from './crew.ts'
-import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
+import { BUBBLE_M, type ClientMsg, GAMES, INV_ASK_MS, type ItemId, ITEMS, ITEM_PRICE, MOVE_MS, PARTY, POS_BYTES, PROTOCOL, type PlayerInfo, type Pos, ROOM, type Scores, SHOT_BYTES, SMALL_CROWD, type ServerMsg, type Shot, fromEntry, isItem, nameOf, saidOf, packLook, keepsCopy, packPos, packShot, readFrame, unpackLook, unpackPos } from '@winter-fest/shared'
 import { NO_CARD, HIKE_BAG, carryOf, STOCK_ITEMS, type StockItem, kitOf, isCounted, isMaterial, materialCarry } from '@winter-fest/shared'
 import { blockedTag, dmWelcome, gotDm } from './dm.ts'
 import { feedWelcome, gotFeed } from './feed.ts'
@@ -380,7 +380,7 @@ function handle(m: ServerMsg) {
     case 'gift':
       if (s.blocked.includes(m.from)) return send({ t: 'takeGift', from: m.from, ok: false })
       blip('ping')
-      set({ gifts: [...s.gifts.filter((a) => a.from !== m.from), { from: m.from, key: m.key, wrap: m.wrap, until: Date.now() + 18000 }].slice(-3) })
+      set({ gifts: [...s.gifts.filter((a) => a.from !== m.from), { from: m.from, key: m.key, wrap: m.wrap, buy: m.buy, until: Date.now() + 18000 }].slice(-3) })
       return
     case 'unwrap':
       reveal({ kind: 'gift', key: m.key, title: nameOf(m.key), sub: `A gift from ${m.from}` })
@@ -390,7 +390,7 @@ function handle(m: ServerMsg) {
       return
     case 'gifted':
       blip('good')
-      toast(`${s.players[m.to]?.name ?? 'They'} took your ${nameOf(m.key).toLowerCase()}. It is theirs now.`)
+      toast(m.paid ? `${s.players[m.to]?.name ?? 'They'} accepted your gift, the ${saidOf(m.key)}. You paid ${m.paid.toLocaleString('en-IN')} coins.` : `${s.players[m.to]?.name ?? 'They'} took your ${saidOf(m.key)}. It is theirs now.`)
       return
     case 'gave':
       blip('good')

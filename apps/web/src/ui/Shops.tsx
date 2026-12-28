@@ -1,5 +1,5 @@
 import { BAG, BOUQUETS, FLOWER, SINGLE_FLOWERS, CAMP, HIKE_BAG, CAMP_ITEMS, RIVER_ITEMS, THLENG, LEGENDS, LEGENDS_BY_PRICE, type LegendId, legendKey, PAID_EMOTES, type PaidEmote, emoteKey, ARENA_MAPS, BLASTERS, isWeapon, DEFAULT_LOOK, FREE_ITEMS, ITEMS, ITEM_PRICE, type ItemId, REWARDS, SLOTS, type Slot, WAR, POD_NAMES, POD_SIZES, SIDE_NAMES, seatOf, nameOf, pieceKey, piecesOf, priceOf } from '@winter-fest/shared'
-import { SkinPowers, SkinTabs } from './Skins.tsx'
+import { GiftSkinButton, SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useState } from 'react'
 import { send } from '../lib/net.ts'
 import { serverNow } from '../lib/runtime.ts'
@@ -97,9 +97,9 @@ export function Store({ first }: { first: StoreTab }) {
           <SkinTabs label="Mizo legends" all={LEGENDS_BY_PRICE.map((id) => [id, LEGENDS[id].name] as const)} tab={skin} pick={setSkin} />
           <div className="skin-page">
             <button className="show" aria-label={`Try on ${LEGENDS[skin].name}`} onClick={() => tryOn(legendKey(skin))}><Figure key={skin} look={LEGEND_LOOKS[skin]} /><em>Try on</em></button>
-            <div><b>{LEGENDS[skin].name}</b><small>{LEGENDS[skin].tag}</small><p>{LEGENDS[skin].about}</p><SkinPowers id={skin} /><Buy k={legendKey(skin)} /></div>
+            <div><b>{LEGENDS[skin].name}</b><small>{LEGENDS[skin].tag}</small><p>{LEGENDS[skin].about}</p><SkinPowers id={skin} /><div className="row"><Buy k={legendKey(skin)} /><GiftSkinButton id={skin} label="Buy as a gift" /></div></div>
           </div>
-          <p className="hint">Skins are yours for good. Wear them from Edit avatar, Skins.</p>
+          <p className="hint">Skins are yours for good. Wear them from Edit avatar, Skins. As a gift, you only pay once your friend accepts.</p>
         </section>
       ) : tab === 'pets' ? <><PetList /><p className="hint">Up to five pets can follow you at once. Bought pets glow, sparkle and do little tricks. More pets are won at the carnival games.</p></>
       : tab === 'weapons' ? <Armory />
