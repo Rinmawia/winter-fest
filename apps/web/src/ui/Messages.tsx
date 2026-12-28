@@ -26,7 +26,7 @@ const when = (ts: number) => (dayOf(ts) === dayOf(Date.now()) ? clock(ts) : dayN
 const gist = (m: { text: string; img?: number | boolean; gone?: boolean }) => (m.gone ? 'Message deleted' : m.text || (m.img ? 'Photo' : ''))
 
 /** Everyone at the fest, by tag. */
-function useHere() {
+export function useHere() {
   const players = useStore((s) => s.players)
   return useMemo(() => new Map(Object.values(players).map((p) => [tagOf(p), p])), [players])
 }

@@ -4,6 +4,7 @@ import { canvasOf, savePhoto, sharePhoto } from '../lib/photo.ts'
 import { toast } from '../lib/store.ts'
 import { GalleryVideo } from './GalleryVideo.tsx'
 import { Icon } from './Icon.tsx'
+import { SendTray, ShareTray } from './PhotoTrays.tsx'
 import { sendPhoto } from './Snap.tsx'
 
 type Show = 'all' | 'booth' | 'snap' | 'drone'
@@ -26,27 +27,28 @@ function Photo({ s }: { s: Shot }) {
 }
 
 /** What is kept on this device: photos, videos and photobooth prints, newest first. */
-export function GalleryApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNode }) {
+export function GalleryApp({ Bar }: { Bar: (p: { title: string; back?: () => void }) => React.ReactNode }) {
   const shots = useShots()
   const [show, setShow] = useState<Show>('all')
   const [open, setOpen] = useState<Shot | null>(null)
   const [sure, setSure] = useState(false)
+  const [tray, setTray] = useState<'send' | 'share' | null>(null)
   const list = (shots ?? []).filter((s) => show === 'all' || s.kind === show)
-  if (open && isVideo(open)) return <><Bar title={when(open.ts)} /><GalleryVideo shot={open} onBack={() => setOpen(null)} /></>
+  if (open && isVideo(open)) return <><Bar title={when(open.ts)} back={() => setOpen(null)} /><GalleryVideo shot={open} onBack={() => setOpen(null)} /></>
   if (open) {
+    const close = () => { setOpen(null); setSure(false); setTray(null) }
     return (
       <>
-        <Bar title={when(open.ts)} />
+        <Bar title={when(open.ts)} back={close} />
         <div className="gallery-view">
           <Photo s={open} />
           <div className="row">
-            <button className="btn" onClick={() => { setOpen(null); setSure(false) }}><Icon n="back" size={18} />All photos</button>
-            {!isVideo(open) && <button className="btn primary" onClick={() => void sendPhoto(whole(open), 'gallery', 'snap')}><Icon n="send" size={18} />Send snap</button>}
-            {!isVideo(open) && <button className="btn primary" onClick={() => void sendPhoto(whole(open), 'gallery', 'post')}><Icon n="plus" size={18} />Post</button>}
-            <button className="btn" onClick={() => void out(open, sharePhoto, open.kind === 'booth' ? 'Photobooth photo at Winter Fest' : 'Snap from Winter Fest')}><Icon n="share" size={18} />Share photo</button>
-            <button className="btn" onClick={() => void out(open, savePhoto)}><Icon n="save" size={18} />Download</button>
-            <button className="btn danger" onClick={() => { if (!sure) return setSure(true); void removeShot(open.id); setOpen(null); setSure(false) }}>{sure ? 'Sure?' : 'Delete'}</button>
+            <button className={sure ? 'btn danger' : 'btn'} aria-label={sure ? 'Tap again to delete' : 'Delete'} onClick={() => { if (!sure) return setSure(true); void removeShot(open.id); close() }}>{sure ? 'Delete?' : <Icon n="trash" size={20} />}</button>
+            <button className="btn" onClick={() => setTray('share')}><Icon n="share" size={18} />Share</button>
+            <button className="btn primary" onClick={() => setTray('send')}><Icon n="send" size={18} />Send</button>
           </div>
+          {tray === 'send' && <SendTray onPick={(as) => void sendPhoto(whole(open), 'gallery', as)} onClose={() => setTray(null)} />}
+          {tray === 'share' && <ShareTray onShare={() => void out(open, sharePhoto, open.kind === 'booth' ? 'Photobooth photo at Winter Fest' : 'Photo at Winter Fest')} onDownload={() => void out(open, savePhoto)} onClose={() => setTray(null)} />}
         </div>
       </>
     )

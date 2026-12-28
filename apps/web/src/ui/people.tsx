@@ -40,5 +40,5 @@ export function usePeople() {
     }), 3000)
     return () => clearInterval(t)
   }, [q])
-  return { list, search: online > 8 || q ? <input className="find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${online - 1} people`} aria-label="Search people" /> : null }
+  return { q, list, search: online > 8 || q ? <input className="find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${online - 1} people`} aria-label="Search people" /> : null }
 }

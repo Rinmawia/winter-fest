@@ -11,6 +11,7 @@ import { isContact, useStore } from '../lib/store.ts'
 import { FONT } from '../scene/prims.tsx'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
+import { SendTray, ShareTray } from './PhotoTrays.tsx'
 import { sendPhoto } from './Snap.tsx'
 
 /**
@@ -414,6 +415,7 @@ function Shoot({ pod, onDone }: { pod: BoothPod; onDone: (c: HTMLCanvasElement) 
 
 function Print({ done, onRetake }: { done: { c: HTMLCanvasElement; url: string }; onRetake: () => void }) {
   const [hung, setHung] = useState(false)
+  const [tray, setTray] = useState<'send' | 'share' | null>(null)
   const hang = () => {
     if (hung) return
     setHung(true)
@@ -427,13 +429,14 @@ function Print({ done, onRetake }: { done: { c: HTMLCanvasElement; url: string }
         <p className="small">Saved to your gallery.</p>
         <div className="row">
           <button className="btn" onClick={onRetake}><Icon n="back" size={18} />Another one</button>
-          <button className="btn primary" onClick={() => void sendPhoto(done.c, 'booth')}><Icon n="snaps" size={18} />Share as snap</button>
-          <button className="btn" onClick={() => void sharePhoto(done.c, 'Photobooth photo at Winter Fest')}><Icon n="share" size={18} />Share photo</button>
-          <button className="btn" onClick={() => void savePhoto(done.c)}><Icon n="save" size={18} />Download</button>
           <button className="btn" disabled={hung} onClick={hang}><Icon n="gallery" size={18} />{hung ? 'On the wall' : 'Hang on the wall'}</button>
+          <button className="btn" onClick={() => setTray('share')}><Icon n="share" size={18} />Share</button>
+          <button className="btn primary" onClick={() => setTray('send')}><Icon n="send" size={18} />Send</button>
         </div>
         <button className="btn ghost" onClick={leavePod}>Done, step out</button>
       </div>
+      {tray === 'send' && <SendTray onPick={(as) => void sendPhoto(done.c, 'booth', as)} onClose={() => setTray(null)} />}
+      {tray === 'share' && <ShareTray onShare={() => void sharePhoto(done.c, 'Photobooth photo at Winter Fest')} onDownload={() => void savePhoto(done.c)} onClose={() => setTray(null)} />}
     </div>
   )
 }

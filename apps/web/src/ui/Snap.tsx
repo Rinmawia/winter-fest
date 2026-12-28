@@ -18,6 +18,7 @@ import { Face } from './Face.tsx'
 import { Compose, FeedPages, FeedTab } from './Feed.tsx'
 import { Icon } from './Icon.tsx'
 import { usePeople } from './people.tsx'
+import { DmTo, type SendAs, SendTray, ShareTray } from './PhotoTrays.tsx'
 
 export const ago = (ts: number) => {
   const m = Math.floor((Date.now() - ts) / 60000)
@@ -39,12 +40,12 @@ function deleteSnap(s: SnapMeta) {
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
 const hearts = (n: number) => (n === 1 ? '1 heart' : `${n} hearts`)
 const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
-interface Queued { full: HTMLCanvasElement; img: string; from: 'booth' | 'gallery'; as?: 'snap' | 'post' }
+interface Queued { full: HTMLCanvasElement; img: string; from: 'booth' | 'gallery'; as?: SendAs }
 let queued: Queued | null = null
 /** Wider for its height than this, a photo is shown whole instead of filling the upright picture. */
 const WIDE = 0.8
 
-/** Opens the page a photo is sent from with one from the photobooth, or from the gallery, there to be sent as a snap or posted. */
+/** Opens the page a photo is sent from with one from the photobooth, or from the gallery, there to go out as a snap, in a private chat or as a post. */
 export async function sendPhoto(source: HTMLCanvasElement | Blob | string, from: Queued['from'], as?: Queued['as']) {
   let full: HTMLCanvasElement
   try {
@@ -569,8 +570,11 @@ function Edit({ full, img, from, as, onBack }: { full: HTMLCanvasElement; img: s
   const preset = useRef(get().chatTo).current
   const [caption, setCaption] = useState('')
   const [typing, setTyping] = useState(false)
-  const [picking, setPicking] = useState(as === 'snap')
-  const [posting, setPosting] = useState(as === 'post')
+  /** The page over the photo: who gets it, or the post. */
+  const [page, setPage] = useState<SendAs | null>(as ?? null)
+  const [tray, setTray] = useState<'send' | 'share' | null>(null)
+  // Chosen in the gallery already, so back goes there
+  const back = () => (as ? onBack() : setPage(null))
   /** Photobooth prints are kept by themselves. */
   const [kept, setKept] = useState<boolean | 'soon'>(!!from)
   const keep = async () => {
@@ -608,26 +612,25 @@ function Edit({ full, img, from, as, onBack }: { full: HTMLCanvasElement; img: s
           <button className="cam-btn tl" aria-label="Discard snap" onClick={onBack}><Icon n="close" /></button>
           <div className="cam-tools">
             <button className="cam-btn" aria-label="Add a caption" onClick={() => setTyping(true)}><Icon n="text" /></button>
-            <button className="cam-btn" aria-label="Share photo" onClick={() => void sharePhoto(full, caption || 'Photo at Winter Fest')}><Icon n="share" /></button>
-            <button className="cam-btn" aria-label="Download photo" onClick={() => void savePhoto(full, caption)}><Icon n="save" /></button>
           </div>
           {(typing || caption) && (
             <input ref={box} className="cap" aria-label="Caption" value={caption} maxLength={CAPTION_MAX} placeholder="Add a caption" enterKeyHint="done"
               onChange={(e) => setCaption(e.target.value)} onBlur={() => setTyping(false)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           )}
-          {!picking && !posting && !from && (
-            <button className="pill cam-keep" disabled={kept === 'soon'} aria-pressed={kept === true} onClick={() => void keep()}><Icon n={kept === true ? 'check' : 'gallery'} size={18} />{kept === true ? 'In your gallery' : 'Save to gallery'}</button>
-          )}
-          {!picking && !posting && (
+          {!page && (
             <div className="cam-row">
-              <button className="pill" onClick={() => setPicking(true)}><Icon n="send" size={18} />Send snap</button>
-              <button className="pill go" onClick={() => setPosting(true)}><Icon n="plus" size={18} />Post</button>
+              {!from && <button className="pill" title="Save to gallery" disabled={kept === 'soon'} aria-pressed={kept === true} onClick={() => void keep()}><Icon n={kept === true ? 'check' : 'gallery'} size={18} />{kept === true ? 'Saved' : 'Save'}</button>}
+              <button className="cam-btn" aria-label="Share or download" title="Share or download" onClick={() => setTray('share')}><Icon n="share" /></button>
+              <button className="pill go" onClick={() => (preset ? setPage('snap') : setTray('send'))}><Icon n="send" size={18} />Send</button>
             </div>
           )}
-          {posting && <Compose full={full} img={img} words={caption} onBack={() => setPosting(false)} />}
-          {picking && (
+          {tray === 'send' && <SendTray onPick={setPage} onClose={() => setTray(null)} />}
+          {tray === 'share' && <ShareTray onShare={() => void sharePhoto(full, caption || 'Photo at Winter Fest')} onDownload={() => void savePhoto(full, caption)} onClose={() => setTray(null)} />}
+          {page === 'post' && <Compose full={full} img={img} words={caption} onBack={back} />}
+          {page === 'dm' && <DmTo full={full} words={caption} onBack={back} />}
+          {page === 'snap' && (
             <section className="send-to" aria-label="Send to">
-              <header><button aria-label="Back to photo" onClick={() => setPicking(false)}><Icon n="back" /></button><h2>Send to</h2></header>
+              <header><button aria-label="Back to photo" onClick={back}><Icon n="back" /></button><h2>Send to</h2></header>
               {search}
               <ul>
                 <li><button aria-pressed={story} onClick={() => setStory(!story)}><span className="ring"><Icon n="snaps" /></span><span><b>Your story</b><small>Everyone at the fest</small></span><i /></button></li>
