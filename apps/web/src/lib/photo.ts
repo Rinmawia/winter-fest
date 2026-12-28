@@ -122,6 +122,29 @@ async function outgoing(src: string | HTMLCanvasElement): Promise<HTMLCanvasElem
   return c
 }
 
+/** A kept photo as a canvas again, still knowing whose it is. */
+export async function canvasOf(src: Blob | string): Promise<HTMLCanvasElement> {
+  const url = typeof src === 'string' ? src : URL.createObjectURL(src)
+  try {
+    const i = new Image()
+    i.src = url
+    await i.decode()
+    const c = document.createElement('canvas')
+    c.width = i.naturalWidth
+    c.height = i.naturalHeight
+    c.getContext('2d')!.drawImage(i, 0, 0)
+    const mark = await markOf(url)
+    if (mark) marks.set(c, mark)
+    return c
+  } finally { if (url !== src) URL.revokeObjectURL(url) }
+}
+
+/** A photo at its own size, for the gallery. */
+export async function photoFile(c: HTMLCanvasElement): Promise<Blob> {
+  const url = jpegOf(c, 0.88)
+  return new Blob([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (x) => x.charCodeAt(0))], { type: 'image/jpeg' })
+}
+
 /** Small enough to send, as sharp as the limit allows. */
 export function shrink(c: HTMLCanvasElement): string {
   const s = document.createElement('canvas')

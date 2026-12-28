@@ -856,6 +856,8 @@ input.cap::placeholder { color: #fffb; }
 .cam-row { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; align-items: center; justify-content: center; gap: 26px; }
 .cam.edit { pointer-events: auto !important; z-index: 30; background: #071410; }
 .cam.edit .cam-row { justify-content: space-between; gap: 8px; }
+.cam.edit .cam-keep { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); white-space: nowrap; }
+.glass > img.wide, .story-pic img.wide { object-fit: contain; }
 .shutter { width: 80px; height: 80px; border-radius: 50%; border: 6px solid #fff; background: #fff3; box-shadow: 0 1px 10px #0006; transition: transform .1s; }
 .shutter:active { transform: scale(.88); background: #fff; }
 .hud.touch .cam:not(.edit) .cam-row { bottom: max(22px, calc(166px + var(--b) - (100dvh - var(--h)) / 2)); }
@@ -885,6 +887,7 @@ input.cap::placeholder { color: #fffb; }
   .hud.touch .shutter { width: 64px; height: 64px; }
   .cam-btn { width: 42px; height: 42px; }
   .cam.edit .cam-row { bottom: 5px; left: 8px; right: 8px; }
+  .cam.edit .cam-keep { bottom: 43px; min-height: 32px; height: 32px; padding: 0 11px; font-size: 13px; }
   .glass .cam-row .pill { min-height: 32px; height: 32px; padding: 0 11px; font-size: 13px; }
   .glass .cam-row .pill svg { display: none; }
   .send-to { position: fixed; inset: 8px 0; width: 360px; margin: 0 auto; border-radius: 22px; }

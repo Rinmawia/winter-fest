@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { askKiss, strikePose, toggleLight } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
-import { addShot } from '../lib/gallery.ts'
+import { addShot, keepShot } from '../lib/gallery.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { send } from '../lib/net.ts'
 import { findMe, reelKite } from '../lib/kite.ts'
 import { cameraClosed, forChat, fromCamera, openDmWith } from '../lib/dm.ts'
 import { autoFocus, portrait } from '../lib/portrait.ts'
-import { savePhoto, sharePhoto, shrink, shrinkAny, signPhoto } from '../lib/photo.ts'
+import { canvasOf, photoFile, savePhoto, sharePhoto, shrink, shrinkAny, signPhoto } from '../lib/photo.ts'
 import { LENS, longest, setLens } from '../lib/lens.ts'
 import { cam, capture, me } from '../lib/runtime.ts'
 import { get, isContact, named, newSnap, set, toast, useStore } from '../lib/store.ts'
@@ -39,26 +39,21 @@ function deleteSnap(s: SnapMeta) {
 const people = (n: number) => (n === 1 ? '1 view' : `${n} views`)
 const hearts = (n: number) => (n === 1 ? '1 heart' : `${n} hearts`)
 const answers = (n: number) => (n === 1 ? '1 reply' : `${n} replies`)
-let queuedSnap: { full: HTMLCanvasElement; img: string } | null = null
+interface Queued { full: HTMLCanvasElement; img: string; from: 'booth' | 'gallery'; as?: 'snap' | 'post' }
+let queued: Queued | null = null
+/** Wider for its height than this, a photo is shown whole instead of filling the upright picture. */
+const WIDE = 0.8
 
-/** Open the usual snap composer with a photo from the photobooth or gallery. */
-export async function shareAsSnap(source: HTMLCanvasElement | string) {
+/** Opens the page a photo is sent from with one from the photobooth, or from the gallery, there to be sent as a snap or posted. */
+export async function sendPhoto(source: HTMLCanvasElement | Blob | string, from: Queued['from'], as?: Queued['as']) {
   let full: HTMLCanvasElement
   try {
-    if (typeof source === 'string') {
-      const image = new Image()
-      image.src = source
-      await image.decode()
-      full = document.createElement('canvas')
-      full.width = image.naturalWidth
-      full.height = image.naturalHeight
-      full.getContext('2d')!.drawImage(image, 0, 0)
-    } else full = source
+    full = source instanceof HTMLCanvasElement ? source : await canvasOf(source)
   } catch {
-    toast('Could not open this photo for snaps.')
+    toast('That photo could not be opened.')
     return
   }
-  queuedSnap = { full, img: shrinkAny(full, 540) }
+  queued = { full, img: shrinkAny(full, 540), from, as }
   set({ phone: 'camera', chatTo: null })
 }
 
@@ -174,7 +169,7 @@ function Viewer({ runs, start = 0, onClose }: { runs: SnapMeta[][]; start?: numb
   return (
     <div className={`story${paused ? ' paused' : ''}${hold ? ' holding' : ''}`} style={drag ? { transform: `translateY(${drag}px) scale(${Math.max(0.86, 1 - drag / 1400)})`, borderRadius: 18 } : undefined}>
       <div className={`story-pic in-${dir}`} key={p}>
-        {img ? <img key={snap.id} src={img} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img !== null ? 'Opening…' : once(snap) ? 'You have already opened this snap.' : 'This snap is gone.'}</p>}
+        {img ? <img key={snap.id} src={img} onLoad={(e) => { const i = e.currentTarget; i.classList.toggle('wide', i.naturalWidth / i.naturalHeight > WIDE) }} alt={snap.caption || `Snap from ${snap.from}`} /> : <p className="story-wait">{img !== null ? 'Opening…' : once(snap) ? 'You have already opened this snap.' : 'This snap is gone.'}</p>}
         {snap.caption && <p className="cap">{snap.caption}</p>}
       </div>
       <button className="tap prev" aria-label="Previous snap" {...zone(prev)} />
@@ -363,7 +358,7 @@ const STOPS = [1, 2, 5, LENS.tele]
 const stepAt = (k: number) => (k < 2 ? 0.2 : k < 5 ? 0.5 : 1)
 
 export function Camera() {
-  const [shot, setShot] = useState<{ full: HTMLCanvasElement; img: string } | null>(null)
+  const [shot, setShot] = useState<Pick<Queued, 'full' | 'img'> & Partial<Queued> | null>(null)
   const [blink, setBlink] = useState(false)
   const selfie = useStore((s) => s.selfie)
   const light = useStore((s) => s.light)
@@ -411,9 +406,9 @@ export function Camera() {
     }
   }, [])
   useEffect(() => {
-    if (!queuedSnap) return
-    setShot(queuedSnap)
-    queuedSnap = null
+    if (!queued) return
+    setShot(queued)
+    queued = null
   }, [])
   // It came down or flew away: nothing to look from. A photo you just took stays
   const up = useStore((s) => s.kite)
@@ -511,10 +506,8 @@ export function Camera() {
     setShot({ full, img })
     set({ phone: 'edit' })
     busy.current = false
-    // The gallery write can finish on its own time
-    void addShot(img, 'snap')
   }
-  if (shot) return <Edit {...shot} onBack={() => { setShot(null); set({ phone: 'camera' }) }} />
+  if (shot) return <Edit {...shot} onBack={() => { setShot(null); set({ phone: shot.from === 'gallery' ? 'gallery' : 'camera' }) }} />
   return (
     <div className={soft ? 'cam soft' : 'cam'}>
       <div className="cam-body">
@@ -569,15 +562,22 @@ export function Camera() {
   )
 }
 
-/** The photo before it goes anywhere: caption, save, then a snap to your story or to people, or a post in the feed. */
-function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onBack: () => void }) {
+/** The photo before it goes anywhere: caption, keep or save it, then a snap to your story or to people, or a post in the feed. */
+function Edit({ full, img, from, as, onBack }: { full: HTMLCanvasElement; img: string; from?: Queued['from']; as?: Queued['as']; onBack: () => void }) {
   const players = useStore((s) => s.players)
   const { list, search } = usePeople()
   const preset = useRef(get().chatTo).current
   const [caption, setCaption] = useState('')
   const [typing, setTyping] = useState(false)
-  const [picking, setPicking] = useState(false)
-  const [posting, setPosting] = useState(false)
+  const [picking, setPicking] = useState(as === 'snap')
+  const [posting, setPosting] = useState(as === 'post')
+  /** Photobooth prints are kept by themselves. */
+  const [kept, setKept] = useState<boolean | 'soon'>(!!from)
+  const keep = async () => {
+    if (kept) return
+    setKept('soon')
+    setKept(await photoFile(full).then((file) => keepShot(img, 'snap', file)))
+  }
   const [to, setTo] = useState<string[]>(preset ? [preset] : [])
   const [story, setStory] = useState(false)
   const box = useRef<HTMLInputElement>(null)
@@ -604,7 +604,7 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
     <div className="cam edit" role="dialog" aria-label="Snap preview">
       <div className="cam-body">
         <div className="glass">
-          <img src={img} alt="Your snap" onClick={() => setTyping(true)} />
+          <img src={img} alt="Your snap" className={full.width / full.height > WIDE ? 'wide' : undefined} onClick={() => setTyping(true)} />
           <button className="cam-btn tl" aria-label="Discard snap" onClick={onBack}><Icon n="close" /></button>
           <div className="cam-tools">
             <button className="cam-btn" aria-label="Add a caption" onClick={() => setTyping(true)}><Icon n="text" /></button>
@@ -614,6 +614,9 @@ function Edit({ full, img, onBack }: { full: HTMLCanvasElement; img: string; onB
           {(typing || caption) && (
             <input ref={box} className="cap" aria-label="Caption" value={caption} maxLength={CAPTION_MAX} placeholder="Add a caption" enterKeyHint="done"
               onChange={(e) => setCaption(e.target.value)} onBlur={() => setTyping(false)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          )}
+          {!picking && !posting && !from && (
+            <button className="pill cam-keep" disabled={kept === 'soon'} aria-pressed={kept === true} onClick={() => void keep()}><Icon n={kept === true ? 'check' : 'gallery'} size={18} />{kept === true ? 'In your gallery' : 'Save to gallery'}</button>
           )}
           {!picking && !posting && (
             <div className="cam-row">

@@ -2,9 +2,9 @@ import { type DmChat, type DmMsg, type DmQuote, DM_MAX, type PlayerInfo, REACTIO
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Sending, block, forget, lookOf, markRead, noteTyping, older, react, say, sayAgain, tagOf, takeTrip, toCamera, useDm, wantPhoto } from '../lib/dm.ts'
 import { toggleContact } from '../lib/fun.ts'
-import { useShots } from '../lib/gallery.ts'
+import { type Shot, isVideo, useShots } from '../lib/gallery.ts'
 import { send } from '../lib/net.ts'
-import { savePhoto, sharePhoto, shrinkAny } from '../lib/photo.ts'
+import { canvasOf, savePhoto, sharePhoto, shrinkAny } from '../lib/photo.ts'
 import { get, isContact, set, toast, useStore } from '../lib/store.ts'
 import { Face } from './Face.tsx'
 import { Icon } from './Icon.tsx'
@@ -422,19 +422,13 @@ function Composer({ tag, name, box, shot, reply, onReply }: { tag: string; name:
 
 /** The camera, then photos from the Gallery app, made small enough to send. */
 function PhotoPicker({ onPick, onCamera, onClose }: { onPick: (p: { img: string; ratio: number }) => void; onCamera: () => void; onClose: () => void }) {
-  const shots = useShots()
+  const shots = useShots()?.filter((s) => !isVideo(s))
   const busy = useRef(false)
-  const pick = async (src: string) => {
+  const pick = async (s: Shot) => {
     if (busy.current) return
     busy.current = true
     try {
-      const i = new Image()
-      i.src = src
-      await i.decode()
-      const c = document.createElement('canvas')
-      c.width = i.naturalWidth
-      c.height = i.naturalHeight
-      c.getContext('2d')!.drawImage(i, 0, 0)
+      const c = await canvasOf(s.file ?? s.img)
       onPick({ img: shrinkAny(c), ratio: Math.round((c.width / c.height) * 1000) / 1000 })
     } catch { toast('That photo could not be opened.') }
     busy.current = false
@@ -444,9 +438,9 @@ function PhotoPicker({ onPick, onCamera, onClose }: { onPick: (p: { img: string;
       <header className="phone-bar"><button type="button" aria-label="Back to the chat" onClick={onClose}><Icon n="back" /></button><h2>Send a photo</h2></header>
       <ul className="gallery-grid">
         <li><button type="button" className="dm-cam" onClick={onCamera}><Icon n="camera" size={28} />Camera</button></li>
-        {(shots ?? []).map((s) => <li key={s.id}><button type="button" aria-label={`Photo from ${dayName(s.ts)}, ${clock(s.ts)}`} onClick={() => void pick(s.img)}><img src={s.img} alt="" loading="lazy" />{s.kind === 'booth' && <em>Booth</em>}</button></li>)}
+        {(shots ?? []).map((s) => <li key={s.id}><button type="button" aria-label={`Photo from ${dayName(s.ts)}, ${clock(s.ts)}`} onClick={() => void pick(s)}><img src={s.img} alt="" loading="lazy" />{s.kind === 'booth' && <em>Booth</em>}</button></li>)}
       </ul>
-      {shots && !shots.length && <p className="dm-none">Snaps and photobooth prints you take are kept here too.</p>}
+      {shots && !shots.length && <p className="dm-none">Photos you save to your gallery, and photobooth prints, show here too.</p>}
     </div>
   )
 }
