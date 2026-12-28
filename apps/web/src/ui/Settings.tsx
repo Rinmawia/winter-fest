@@ -7,7 +7,7 @@ import { block, tagOf } from '../lib/dm.ts'
 import { GFX, LEVELS, canReal, type Level } from '../lib/gfx.ts'
 import { send } from '../lib/net.ts'
 import { type Check, checkSpeaker, testSound } from '../lib/speakerCheck.ts'
-import { SCENE, type SceneLook, setScene } from '../lib/scene.ts'
+import { MIRROR_LOOKS, SCENE, type SceneLook, setScene } from '../lib/scene.ts'
 import { type SettingsPage, UI_SIZES, type UiSize, get, set, setBare, setPopups, useStore } from '../lib/store.ts'
 import { stageSound, turnOnStageSound } from '../scene/MainScreen.tsx'
 import { Icon, type IconName } from './Icon.tsx'
@@ -127,6 +127,8 @@ function SceneLooks() {
           <h3>Realistic</h3>
           {slide('shadows', 'Shadows')}
           {slide('reflect', 'Reflections')}
+          {scene.reflect > 0 && <Pick label="Reflection quality" all={MIRROR_LOOKS} now={scene.mirrors} pick={(v) => setScene({ mirrors: v })} name={(v) => v[0].toUpperCase() + v.slice(1)} />}
+          {scene.reflect > 0 && <p className="hint">{{ low: 'Softer, and only shows what is on your screen.', medium: 'Sharp, and only shows what is on your screen.', high: 'Water also mirrors the sky and trees above your screen.', best: 'The sharpest. Heavy, for very strong graphics cards.' }[scene.mirrors]}</p>}
           {slide('bumps', 'Bumpy ground')}
           {slide('creep', 'Light through skin and leaves')}
           {slide('rays', 'Light rays in the air', 200)}

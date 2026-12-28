@@ -83,6 +83,9 @@ function hide(t: Tag) {
   if (t.faded) { t.faded = false; t.el!.style.opacity = '1' }
 }
 
+/** While the world is drawn for a mirror: names over heads are not things, so they are not in it. */
+export const inMirror = { on: false }
+
 /** Hands a label's sprite over, until the function it gives back is called. What is on it comes from `write`. */
 export function crisp(sprite: THREE.Sprite) {
   const t: Tag = { sprite, w: 1, h: 1, name: false, paint: () => {}, el: null, sharp: 0, was: 0, still: 0, exactAt: 0, query: null, asked: 0, counting: false, seen: null, seenAt: 0, on: false, shown: false, faded: false, left: 0, top: 0, z: 0, x: 0, y: 0, k: 0, depth: 0 }
@@ -104,7 +107,7 @@ export function crisp(sprite: THREE.Sprite) {
       }
     }
     // See-through and not switched off: a graphics card may skip what writes nothing, and then says it is hidden
-    sprite.material.opacity = mine && t.on ? 0 : 1
+    sprite.material.opacity = inMirror.on || (mine && t.on) ? 0 : 1
   }
   sprite.onAfterRender = () => {
     if (!t.counting) return

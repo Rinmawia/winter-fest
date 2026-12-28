@@ -81,3 +81,16 @@ export function eyesAt(out: THREE.Vector3, size: number, dt: number) {
 }
 /** The next look through the eyes starts where they are, without gliding there. */
 export const blink = () => { fresh = true }
+/** While your own view is drawn: draws you once as everybody else sees you, for a mirror. */
+export function asOthers(draw: () => void) {
+  const was = headless
+  const back = was ? [own.head].filter((o): o is THREE.Object3D => !!o && !o.visible) : []
+  const only = [...own.only].filter((o) => o.visible)
+  for (const o of back) o.visible = true
+  for (const o of only) o.visible = false
+  headless = false
+  draw()
+  headless = was
+  for (const o of back) o.visible = false
+  for (const o of only) o.visible = true
+}
