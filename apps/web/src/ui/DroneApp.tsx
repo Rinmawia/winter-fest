@@ -32,7 +32,8 @@ export function DroneApp({ Bar }: { Bar: (p: { title: string }) => React.ReactNo
           <li><b>Zoom</b> {touch ? 'Pinch' : 'Scroll'}, or use − and +.</li>
           <li><b>Effects</b> Blur what is not in focus, roll the camera, or do a dolly zoom: the drone flies in or out and the lens makes up for it, so only the background moves.</li>
           <li><b>Realistic</b> Shadows, light rays and film colors for this flight, for strong phones and computers.</li>
-          <li><b>Record</b> The video is full HD (1080p), upright or lying as your screen is. The buttons and the chat are not in it. Save it to the Gallery app or download it. It has the sounds of the fest as loud as you hear them, but not the music that comes from YouTube{Number.isFinite(minutes) && `. It can be up to ${minutes} minutes long`}.</li>
+          <li><b>HD</b> Videos in full HD: 1920x1080, or 1080x1920 upright. Off makes 720p, for slower phones and smaller files.</li>
+          <li><b>Record</b> The video is upright or lying as your screen is. The buttons and the chat are not in it. Save it to the Gallery app or download it. It has the sounds of the fest as loud as you hear them, but not the music that comes from YouTube{Number.isFinite(minutes) && `. It can be up to ${minutes} minutes long`}.</li>
         </ul>
         <p className="hint">Your avatar stays where it is, unless you minimize the drone. Others nearby see your drone with your name on it, hear its motors, and see a red light while it records. Your own motors are not in your videos.</p>
       </div>

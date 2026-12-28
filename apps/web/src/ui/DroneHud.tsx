@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DRONE_MS, DRONE_STILL_MS, type DroneAt } from '@winter-fest/shared'
-import { DRONE, type TrackMode, followMe, minimizeDrone, openDrone, setRealistic, recordMax, stopRecording, dollyZoom, drone, droneSnapshot, levelDrone, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
+import { DRONE, type TrackMode, followMe, minimizeDrone, openDrone, setHd, setRealistic, recordMax, stopRecording, dollyZoom, drone, droneSnapshot, levelDrone, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { inMatch, myEmotes, playEmote } from '../lib/actions.ts'
 import { CATS } from '../lib/cats.ts'
@@ -35,6 +35,13 @@ function NearHold({ dir, round }: { dir: 1 | -1; round?: boolean }) {
   useEffect(() => stop, [])
   const label = dir > 0 ? 'Closer' : 'Farther'
   return <button className={`${round ? 'round small' : 'btn'} drone-near`} title={round ? undefined : `Flies the drone ${dir > 0 ? 'closer' : 'farther away'}. The lens stays as it is`} aria-label={`Fly ${label.toLowerCase()}, hold`} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneNear = dir }} onPointerUp={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}>{label}</button>
+}
+
+/** Full HD, or 720p for a lighter video. It stays as it is while filming. */
+function HdSwitch({ keys, short }: { keys?: boolean; /** A plain button that lights up, where there is little room. */ short?: boolean }) {
+  const hd = useStore((s) => s.droneHd)
+  const recording = useStore((s) => s.droneRec)
+  return <button className={short ? 'btn drone-hd' : 'btn drone-real'} role="switch" aria-checked={hd} aria-label="HD" aria-disabled={recording} title={hd ? 'Full HD: 1920x1080, or 1080x1920 upright' : '720p, for slower devices and smaller files'} onClick={() => setHd(!hd)}>HD{!short && <i aria-hidden="true" />}{keys && <kbd>N</kbd>}</button>
 }
 
 /** How long the video is so far. */
@@ -243,6 +250,7 @@ export function DroneMini() {
           <p><i>Drone</i><NearHold dir={1} /><NearHold dir={-1} /></p>
           <p><i>Lens</i><Zoom /><button className="btn" aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={() => { drone.fast = !drone.fast; setFast(drone.fast) }}>{fast ? 'Fast' : 'Slow'}</button></p>
           <Lens touch />
+          <HdSwitch />
           <button className="btn drone-real" role="switch" aria-checked={real} onClick={() => setRealistic(!real)}>Realistic<i aria-hidden="true" /></button>
         </div>
       )}
@@ -279,6 +287,7 @@ export function DroneHud() {
         {recording ? <Clock /> : <b>Drone</b>}
         <button className="btn" aria-label="Snapshot" onClick={() => void droneSnapshot()}><Icon n="camera" size={18} /><span className="word">Snapshot</span>{!touch && <kbd>F</kbd>}</button>
         <button aria-label={recording ? 'Stop recording' : 'Record video'} className={recording ? 'btn danger' : 'btn'} aria-pressed={recording} onClick={toggleRecording}>{recording ? 'Stop' : 'Record'}{!touch && <kbd>R</kbd>}</button>
+        <HdSwitch keys={!touch} short={touch} />
         <button className="btn" title={`${fast ? DRONE.fast : DRONE.slow} m/s`} aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={speed}>{fast ? 'Fast' : 'Slow'}</button>
         <Zoom />
         {!touch && <span className="drone-zoom" role="group" aria-label="Turn the drone"><kbd>J</kbd><TurnHold dir={-1} /><TurnHold dir={1} /><kbd>K</kbd></span>}

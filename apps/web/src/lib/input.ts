@@ -7,7 +7,7 @@ import { castAtSpot, chooseSpell, isMagician, myPower, toggleFly, usePower } fro
 import { diving, goUnder, swimming } from './dive.ts'
 import { craftOff } from './river.ts'
 import { EXIT_ASK_MS, EXIT_RIDES, askExit, emergencyExit, exitAsk, leaveSeat, seat } from './fun.ts'
-import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setRealistic, minimizeDrone, openDrone } from './drone.ts'
+import { FILM, droneSnapshot, drone, setTrackMode, steer, stopDrone, toggleRecording, track, untrack, upright, zoomDrone, dollyZoom, levelDrone, setHd, setRealistic, minimizeDrone, openDrone } from './drone.ts'
 import { leavePod, onPod } from './pods.ts'
 import { inEyes } from './firstPerson.ts'
 import { portrait } from './portrait.ts'
@@ -104,6 +104,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         if (e.code === 'KeyX') return untrack()
         if (e.code === 'KeyB') return void (drone.soft = !drone.soft)
         if (e.code === 'KeyL') return levelDrone()
+        if (e.code === 'KeyN') return setHd(!get().droneHd)
         if (e.code === 'KeyP') return setRealistic(get().quality !== 'ultra')
         if (e.code === 'KeyI') return dollyZoom(1)
         if (e.code === 'KeyO') return dollyZoom(-1)

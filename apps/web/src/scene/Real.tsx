@@ -346,13 +346,41 @@ function lightAir(k: NonNullable<typeof kit>, c: THREE.PerspectiveCamera) {
 const LAMP_AIR = 1
 const MOON_AIR = 0.0018
 
+/** Smooth edges for a drone's video or full HD photo at the levels whose canvas has none. A canvas cannot get them later on. */
+function buildEven() {
+  const to = new THREE.WebGLRenderTarget(1, 1, { samples: 4, internalFormat: 'RGBA8', resolveDepthBuffer: false })
+  // The same encoded colors as on the canvas, as in build()
+  to.texture.colorSpace = THREE.SRGBColorSpace
+  ;(to as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }).isXRRenderTarget = true
+  return { to, quad: new FullScreenQuad(quadMat({ tex: { value: to.texture } }, 'uniform sampler2D tex; void main() { gl_FragColor = texture2D(tex, at); }')) }
+}
+let even: ReturnType<typeof buildEven> | null = null
+let jagged: boolean | null = null
+function drawEven(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  const { to, quad } = (even ??= buildEven())
+  gl.getDrawingBufferSize(size)
+  if (to.width !== size.x || to.height !== size.y) to.setSize(size.x, size.y)
+  gl.setRenderTarget(to)
+  gl.render(scene, camera)
+  gl.setRenderTarget(null)
+  quad.render(gl)
+}
+function closeEven() {
+  if (!even) return
+  even.to.dispose()
+  ;(even.quad.material as THREE.Material).dispose()
+  even.quad.dispose()
+  even = null
+}
+
 let odd = false
-/** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo. */
-export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false) {
+/** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo, `fine` one of a drone's pictures, which gets smooth edges at every level. */
+export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false, fine = false) {
   const soft = portraitOn()
   if (!lensWanted()) closeLens()
+  if (!fine && !get().droneRec) closeEven()
   if (!real()) {
-    if (!soft) return gl.render(scene, camera)
+    if (!soft) return fine && (jagged ??= !gl.getContextAttributes()?.antialias) ? drawEven(gl, scene, camera) : gl.render(scene, camera)
     const to = openLens(gl, true)
     gl.setRenderTarget(to)
     gl.render(scene, camera)

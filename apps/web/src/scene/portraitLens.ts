@@ -191,7 +191,7 @@ export const lensFrame = () => (flying() ? WHOLE : portrait.frame)
 const size = new THREE.Vector2()
 /** The picture to draw the world into: with its own distances, or without if there is one that knows them already. */
 export function openLens(gl: THREE.WebGLRenderer, depth: boolean) {
-  const smooth = GFX[get().quality].aa
+  const smooth = GFX[get().quality].aa || get().droneRec
   if (kit && kit.smooth !== smooth) closeLens()
   const k = (kit ??= build(gl, smooth))
   gl.getDrawingBufferSize(size)
