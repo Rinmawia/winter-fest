@@ -252,8 +252,8 @@ export const RIVER_TREES = (() => {
 /** The board where the path leaves the hill road, and the one with the rules by the jetty. */
 export const RIVER_SIGN = { x: -70.2, z: 123.6, ry: -2.2 }
 export const JETTY_SIGN = { x: -66.2, z: 174.4, ry: -0.9 }
-/** The counter beside the dock where one sells fish (Rin, 2026-12-28). Its front looks to the way down. `reach` is how near one has to be. */
-export const FISH_STAND = { x: -67.4, z: 181.6, ry: -2.95, w: 2.6, reach: 6 }
+/** The counter beside the dock where one sells fish (Rin, 2026-12-28). It stands at the edge of the water, clear of the way to the dock, and its front looks to the path. `reach` is how near one has to be. */
+export const FISH_STAND = { x: -61.5, z: 171.6, ry: -1.65, w: 2.6, reach: 6 }
 export const atFishStand = (x: number, z: number) => Math.hypot(x - FISH_STAND.x, z - FISH_STAND.z) < FISH_STAND.reach
 /** Heights count from the ground, see world.ts. */
 export const RIVER_DISCS: Disc[] = [
