@@ -48,7 +48,7 @@ export function checkSpeaker(): Check[] {
   if (!near.length) {
     const own = owned.includes(SPEAKER.item) && !list.some((s) => s.id === myTag())
     const fix = own ? { label: 'Open the Speaker app', run: () => openPlanted('speaker', 'mine') } : undefined
-    if (!all.length) return stop('Distance', `Nobody has planted a speaker right now.${own ? ' Plant yours to play music.' : ''}`, fix)
+    if (!all.length) return stop('Distance', `Nobody has planted a speaker right now.${own ? ' Plant yours to play something.' : ''}`, fix)
     return stop('Distance', `The closest one is ${nameOf(all[0].s)}, ${Math.round(all[0].d)} m away. Walk to within ${SPEAKER.far} m of it, and up to ${SPEAKER.near} m for full sound.`)
   }
   // The one I hear, or else the closest one that plays
@@ -58,25 +58,25 @@ export function checkSpeaker(): Check[] {
   const app = { label: 'Open the Speaker app', run: () => openSpeaker(s.id) }
   ok('Distance', `${mine ? 'Your' : `${s.name}'s`} speaker is ${Math.max(1, Math.round(d))} m away`)
 
-  if (!movie && !s.song) return stop('Music', mine ? 'Your speaker has nothing to play. Add a song.' : `No song is on. ${s.name} or a guest has to add one.`, mine ? app : undefined)
-  if (!movie && s.held !== undefined) return stop('Music', mine ? 'Your speaker is paused.' : `${s.name} paused the music.`, mine ? { label: 'Play', run: () => tell({ do: 'pause', on: false }) } : undefined)
-  if (s.vol < FAINT) return stop('Music', `${mine ? 'Your speaker' : `${s.name}'s speaker`} is turned ${s.vol ? `down to ${s.vol}%` : 'all the way down'}.${mine ? '' : ` Ask ${s.name} to turn it up.`}`, mine ? { label: 'Turn it up', run: () => tell({ do: 'volume', vol: SPEAKER.volume }) } : undefined)
+  if (!movie && !s.song) return stop('Playing', mine ? 'Your speaker has nothing to play. Add a track.' : `Nothing is on. ${s.name} or a guest has to add one.`, mine ? app : undefined)
+  if (!movie && s.held !== undefined) return stop('Playing', mine ? 'Your speaker is paused.' : `${s.name} paused it.`, mine ? { label: 'Play', run: () => tell({ do: 'pause', on: false }) } : undefined)
+  if (s.vol < FAINT) return stop('Playing', `${mine ? 'Your speaker' : `${s.name}'s speaker`} is turned ${s.vol ? `down to ${s.vol}%` : 'all the way down'}.${mine ? '' : ` Ask ${s.name} to turn it up.`}`, mine ? { label: 'Turn it up', run: () => tell({ do: 'volume', vol: SPEAKER.volume }) } : undefined)
   // On an iPhone it is either on or off, and on only up close: see stepStallMusic
   if (isIOS && hearing(s) * volume * ears.k <= 8.5) return stop('Distance', 'On an iPhone or iPad a speaker is only heard close by. Walk closer.')
-  const title = (movie ?? s).song!.title || 'A song'
-  ok('Music', movie ? `${title}, from the projector` : title)
+  const title = (movie ?? s).song!.title || 'A video'
+  ok('Playing', movie ? `${title}, from the projector` : title)
 
   if (!(window as { YT?: { Player?: unknown } }).YT?.Player) return stop('YouTube', 'YouTube does not load here. Turn off an ad blocker for this site or try another network, then load the page again.', { label: 'Load the page again', run: () => location.reload() })
   const id = movie?.id ?? s.id
   if (hear !== id) return stop('YouTube', hear ? 'It is about to start.' : 'Music from a stall beside you is louder here. Move closer to the speaker.', undefined, 'wait')
   const now = movie ? filmNow() : songNow()
-  if (!now) return stop('YouTube', 'The song is loading.', undefined, 'wait')
-  if (now.error) return stop('YouTube', `YouTube does not play this ${movie ? 'video' : 'song'} here. ${mine ? 'Skip it, or pick another one.' : `Ask ${s.name} to play another one.`}`, mine ? { label: 'Open the app', run: () => openSpeaker(id) } : undefined)
+  if (!now) return stop('YouTube', 'It is loading.', undefined, 'wait')
+  if (now.error) return stop('YouTube', `YouTube does not play this ${movie ? 'video' : 'track'} here. ${mine ? 'Skip it, or pick another one.' : `Ask ${s.name} to play another one.`}`, mine ? { label: 'Open the app', run: () => openSpeaker(id) } : undefined)
   const late = Date.now() - now.since > SLOW_MS
-  if (now.state === 3) return stop('YouTube', late ? 'The song is still loading. Your internet connection may be slow.' : 'The song is loading.', undefined, 'wait')
+  if (now.state === 3) return stop('YouTube', late ? 'It is still loading. Your internet connection may be slow.' : 'It is loading.', undefined, 'wait')
   if (blocked) return stop('Browser', 'Your browser holds the sound back until you tap.', { label: 'Turn the sound on', run: () => letThrough(id) })
-  if (now.state === 0) return stop('YouTube', 'The song just ended. The next one starts in a moment.', undefined, 'wait')
-  if (now.state !== 1 || now.muted) return stop('Browser', late ? 'The song does not start by itself in your browser.' : 'The song is about to start.', late ? { label: 'Turn the sound on', run: () => letThrough(id) } : undefined, late ? 'bad' : 'wait')
+  if (now.state === 0) return stop('YouTube', 'It just ended. The next one starts in a moment.', undefined, 'wait')
+  if (now.state !== 1 || now.muted) return stop('Browser', late ? 'It does not start by itself in your browser.' : 'It is about to start.', late ? { label: 'Turn the sound on', run: () => letThrough(id) } : undefined, late ? 'bad' : 'wait')
   ok('YouTube', 'Playing with sound')
   return done
 }

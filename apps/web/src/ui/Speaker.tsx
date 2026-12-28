@@ -19,7 +19,7 @@ const clock = (s: number) => {
 }
 /** What each one's app calls things. */
 const SAY = {
-  speaker: { title: 'Speaker', one: 'song', many: 'songs', limit: `Songs only, up to ${SPEAKER.maxSecs / 60} minutes each.`, pitch: 'Play your own music', about: `Plant a Bluetooth speaker in ${SPEAKER_WHERE}, play songs from YouTube for everyone around, and invite friends to add theirs.`, then: 'Set it down on the ground, then pick the music here.' },
+  speaker: { title: 'Speaker', one: 'track', many: 'tracks', limit: `Music, podcasts, movies, news and more, up to ${SPEAKER.maxSecs / 3600} hours each. No live streams.`, pitch: 'Play what you like', about: `Plant a Bluetooth speaker in ${SPEAKER_WHERE}, play music, podcasts and movies from YouTube for everyone around, and invite friends to add theirs.`, then: 'Set it down on the ground, then pick what to play here.' },
   projector: { title: 'Projector', one: 'video', many: 'videos', limit: `Movies, shows, short films and songs, up to ${PROJECTOR.maxSecs / 3600} hours each. Some movies on YouTube can only be watched on YouTube itself.`, pitch: 'Movie night, in the air', about: `Plant a projector in ${SPEAKER_WHERE} and show movies and music videos from YouTube to everyone around. The sound comes out of your own Bluetooth speaker beside it.`, then: 'Set it down facing where the picture should hang, then pick a video here.' },
 } as const
 const unlock = (id: string) => (plantedKind(id) === 'projector' ? unlockFilm() : unlockSpeaker())
@@ -115,7 +115,7 @@ function AddSong({ id }: { id: string }) {
 }
 
 function Song({ q, drop }: { q: SpeakerSong; drop?: () => void }) {
-  return <li className="track"><img src={thumb(q.vid)} alt="" /><span><b>{q.title || 'A song'}</b><small>{clock(q.secs)} · added by {q.name}</small></span>{drop && <button className="btn icon" aria-label={`Remove ${q.title}`} onClick={drop}><Icon n="close" size={16} /></button>}</li>
+  return <li className="track"><img src={thumb(q.vid)} alt="" /><span><b>{q.title || 'A video'}</b><small>{clock(q.secs)} · added by {q.name}</small></span>{drop && <button className="btn icon" aria-label={`Remove ${q.title}`} onClick={drop}><Icon n="close" size={16} /></button>}</li>
 }
 
 function Invites({ kind, guests }: { kind: Planted; guests: { tag: string; name: string }[] }) {
@@ -217,7 +217,7 @@ function Panel({ s, mine }: { s: Speaker; mine: boolean }) {
         <button className="btn" aria-label={`Forward ${HOP} seconds`} onClick={() => seekMine(kind, secsIn(s) + HOP)}>+{HOP} s</button>
         <button className="btn" onClick={() => tell({ do: 'skip', kind })}>{queue.length ? `Next ${say.one}` : 'Stop'}</button>
       </div>}
-      {film && <p className="hint">It is playing the sound of {mine ? 'your' : `${s.name}'s`} projector now. Songs go on after that.</p>}
+      {film && <p className="hint">It is playing the sound of {mine ? 'your' : `${s.name}'s`} projector now. Its own tracks go on after that.</p>}
       {kind === 'projector' && <Sound p={s} mine={mine} />}
       {kind === 'speaker' && s.song && !hear && !off && s.held === undefined && s.vol > 0 && <p className="hint" key={zone}>{here ? 'You are too far away to hear it. Walk closer.' : 'Speakers are not heard here at the fest. Walk over to it to listen.'}</p>}
       {mine && kind === 'speaker' && <Volume vol={s.vol} />}

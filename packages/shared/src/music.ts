@@ -65,6 +65,14 @@ export function notForProjector(v: SongFacts): string | null {
   return notASong(v) && 'Only movies, shows, short films and songs can play on a projector. Pick one of those.'
 }
 
+/** What nobody should be made to hear, whatever kind of video it is in. */
+const LOUD_OR_LEWD = /\b(nsfw|porn|nude|nudity|18\+|beheading)(?!\w)|\bear\s*rape\b/i
+/** Why a Bluetooth speaker does not play it, or null. Movies, podcasts, horror, news and the rest are all fine there (Rin, 2026-12-28; it was songs only). */
+export function notForSpeaker(v: SongFacts): string | null {
+  if (v.adult) return 'Age-restricted videos cannot play on a speaker.'
+  return LOUD_OR_LEWD.test(`${v.title} \n ${v.author ?? ''}`) ? 'That one is not for everybody around to hear. Try another one.' : null
+}
+
 /** Why a request is refused, in words for the player, or null for a song that may play. */
 export function notASong(v: SongFacts): string | null {
   const text = [v.title, v.author ?? '', ...(v.tags ?? [])].join(' \n ')

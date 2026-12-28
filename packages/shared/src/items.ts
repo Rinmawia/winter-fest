@@ -123,7 +123,7 @@ export const ITEMS = {
   ruai: { name: 'Ruai plate', use: 'Eat', hint: 'Your plate from Krismas Ruai. Go back for more as often as you like.' },
   proCamera: { name: 'Professional camera', use: 'Take photos', hint: 'A telephoto lens for your camera: zoom in up to 10x.' },
   // Planted on the ground, then run from the Speaker app, see speaker.ts
-  speaker: { name: 'Bluetooth speaker', use: 'Plant', hint: 'Plant it in the park, the carnival, the kawnchei or on the hill, and play songs from YouTube for everyone around.' },
+  speaker: { name: 'Bluetooth speaker', use: 'Plant', hint: 'Plant it in the park, the carnival, the kawnchei or on the hill, and play music, podcasts and movies from YouTube for everyone around.' },
   projector: { name: 'Projector', use: 'Plant', hint: 'Plant it where a speaker may stand, and show movies and music videos from YouTube in the air like a hologram. The sound needs a Bluetooth speaker beside it.' },
   // Flowers from the Store, see flowers.ts
   daisy: { name: 'Daisy', use: 'Hold out', hint: 'Small, white and cheerful.' },

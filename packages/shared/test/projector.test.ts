@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PROJECTOR, type Speaker, notForProjector, plantedId, plantedKind, soundOf } from '../src/index.ts'
+import { PROJECTOR, type Speaker, notForProjector, notForSpeaker, plantedId, plantedKind, soundOf } from '../src/index.ts'
 
 const v = (title: string, category?: string, more = {}) => ({ id: 'x', title, ...(category && { category }), ...more })
 test('a projector shows films, shows and songs', () => {
@@ -13,4 +13,10 @@ test('it sounds only through its own owner\'s speaker close by', () => {
   assert.deepEqual([plantedKind(p.id), plantedKind('me')], ['projector', 'speaker'])
   assert.equal(soundOf(p, [p, at('you', 1), at('me', PROJECTOR.link + 1)]), null)
   assert.equal(soundOf(p, [at('you', 1), at('me', PROJECTOR.link)])?.id, 'me')
+})
+
+test('a speaker plays any kind of video but age-restricted and lewd ones', () => {
+  const v = (title: string, more = {}) => ({ id: 'x0000000000', title, ...more })
+  for (const f of [v('Zonet News 7 PM', { category: '25' }), v('The scariest horror stories compilation'), v('Podcast episode 12'), v('Full movie', { category: '1' }), v('Funny memes'), v('Nudes of the desert'), v('Match highlights', { category: '17' })]) assert.equal(notForSpeaker(f), null, f.title)
+  for (const f of [v('NSFW clip'), v('Stories 18+ only'), v('EARRAPE remix'), v('A film', { adult: true })]) assert.ok(notForSpeaker(f), f.title)
 })
