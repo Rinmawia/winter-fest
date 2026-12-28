@@ -22,6 +22,7 @@
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",
     "test:pile": "node --experimental-strip-types --no-warnings scripts/pile-test.ts",
     "test:floor": "node --experimental-strip-types --no-warnings scripts/floor-test.ts",
+    "test:ghost": "node --experimental-strip-types --no-warnings scripts/ghost-test.ts",
     "test:kiss": "node --experimental-strip-types --no-warnings scripts/kiss-test.ts",
     "test:river": "node --experimental-strip-types --no-warnings scripts/river-test.ts",
     "test:floaty": "node --experimental-strip-types --no-warnings scripts/floaty-test.ts",

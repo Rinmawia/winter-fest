@@ -78,6 +78,8 @@ export interface Player extends PlayerInfo {
   act?: { x: number; z: number; face: number; anim: number; speed: number; until: number }
   /** Signed in with a confirmed email. */
   account: string | null
+  /** The page they play on, see `pages`. */
+  page?: string
   /** The shard that holds their connection. Bots have none. */
   at?: Connection
   budget: Map<string, { n: number; at: number }>
@@ -111,6 +113,8 @@ export interface Player extends PlayerInfo {
   bot?: Bot
 }
 
+/** Page ids are long and random, and only the server and that browser ever see them. */
+const isPageId = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{32}$/.test(x)
 const festiveRef = (uid: string, card: FestiveCard) => `${uid}:${card.id}:${card.year}`
 
 /** [burst, refill seconds per action] */
@@ -200,6 +204,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   shards = new Map<string, Connection>()
   /** Connections that said hello and have not left, so nobody appears after leaving. */
   here = new Set<string>()
+  /** The connection each open page has, by page id. */
+  pages = new Map<string, { id: string; at: Connection }>()
   held: { shard: number; at: number }[] = []
   byNumber: (Player | undefined)[] = []
   spare: number[] = []
@@ -608,6 +614,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.here.delete(id)
     const p = this.players.get(id)
     if (!p) return
+    if (p.page && this.pages.get(p.page)?.id === id) this.pages.delete(p.page)
     this.players.delete(id)
     this.keepRun(p)
     this.podLeave(id)
@@ -1900,9 +1907,22 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.all({ t: 'stage', stage })
   }
 
+  /** A page that came back, or that its browser says is closed: whoever is still here from it goes, as their connection died without a word. */
+  clearPage(page: string) {
+    const old = this.pages.get(page)
+    if (!old) return
+    this.pages.delete(page)
+    this.drop(old.id)
+    if (this.shards.has(old.at.id)) old.at.send(note('x', old.id))
+  }
+
   async hello(c: Connection, id: string, m: Extract<ClientMsg, { t: 'hello' }>, geo = '') {
     if (this.here.has(id)) return
     this.here.add(id)
+    const page = isPageId(m.page) ? m.page : undefined
+    // Before anything is awaited, so the last of several tries is the one that stays
+    for (const gone of [page, ...(Array.isArray(m.gone) ? m.gone.slice(0, 10) : [])]) if (isPageId(gone)) this.clearPage(gone)
+    if (page) this.pages.set(page, { id, at: c })
     const i = this.held.findIndex((h) => h.shard === shardOf(c))
     if (i >= 0) this.held.splice(i, 1)
     const token = typeof m.token === 'string' && m.token.length >= 16 && m.token.length <= 64 ? m.token : crypto.randomUUID()
@@ -1931,7 +1951,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const row = this.sql<{ pets: string | null; status: string | null }>`SELECT pets, status FROM people WHERE uid = ${uid}`[0]
     const pets = (JSON.parse(row?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
-      id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(kept?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(kept ? JSON.parse(kept.look) : m.look), owned), hold: null, phone: 0, plate: this.ruaiPlates.get(uid) ?? 0,
+      id, uid, device, page, tag, pets, account: who?.id ?? null, name: cleanAndCensor(kept?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(kept ? JSON.parse(kept.look) : m.look), owned), hold: null, phone: 0, plate: this.ruaiPlates.get(uid) ?? 0,
       hasId: who !== null,
       // Theirs until they change it, on every visit and signed in or not
       status: cleanAndCensor(row?.status ?? '', STATUS_MAX),
