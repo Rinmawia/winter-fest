@@ -12,6 +12,7 @@ import { playAt } from '../lib/audio.ts'
 import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
 import { sky } from '../lib/sky.ts'
+import { WAVES_GLSL, stepWaves, waves } from '../lib/waves.ts'
 import { inDeep, river, shoal } from '../lib/wild.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, useStore } from '../lib/store.ts'
@@ -115,9 +116,9 @@ function fallShape(): THREE.BufferGeometry {
 const waterMat = (() => {
   const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tNoise: { value: noiseTex() }, time, shoal, mirror, sunDir: glint.dir, sunColor: glint.color })
+    Object.assign(s.uniforms, { tNoise: { value: noiseTex() }, time, shoal, tWaves: waves.map, wavesAt: waves.at, mirror, sunDir: glint.dir, sunColor: glint.color })
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 flow, deep;\nvarying vec2 vFlow, vDeep;\nvarying vec3 vAt;\nvoid main() {\nvAt = position; vFlow = flow; vDeep = deep;')
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec2 vFlow, vDeep;\nvarying vec3 vAt;\nuniform sampler2D tNoise;\nuniform float time;\nuniform vec3 mirror, sunDir, sunColor, shoal;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec2 vFlow, vDeep;\nvarying vec3 vAt;\nuniform sampler2D tNoise;\nuniform float time;\nuniform vec3 mirror, sunDir, sunColor, shoal;${WAVES_GLSL}
       // Carried along with the water, in two turns that fade into each other, so that it never runs away with the bends
       vec2 drift(vec2 p, float scale, float pace) {
         float a = fract(time * pace), b = fract(time * pace + .5);
@@ -128,12 +129,16 @@ const waterMat = (() => {
       void main() {
       vec2 wide = drift(vAt.xz, .055, .3), fine = drift(vAt.xz, .21, .42);
       vec3 up = normalize(vec3((wide.x + fine.x - 1.) * .34, 1., (wide.y + fine.y - 1.) * .34));
+      vec3 rip = ripples(vAt.xz);
+      up = normalize(up - vec3(rip.x, 0., rip.y) * 2.2);
       vec3 eye = normalize(cameraPosition - vAt);
       // From high above one looks onto it, not into it
       float over = smoothstep(5., 16., cameraPosition.y - vAt.y);
       float white = vDeep.y > .001 ? smoothstep(1.02 - vDeep.y * .75, 1.2 - vDeep.y * .5, fine.x * .7 + wide.y * .55) * vDeep.y : 0.;
       // A thin pale seam where it laps at the stones
-      white = max(white, .5 * smoothstep(.16, .02, abs(vDeep.x - .05 - .1 * fine.y)) * smoothstep(.45, .7, wide.x));`)
+      white = max(white, .5 * smoothstep(.16, .02, abs(vDeep.x - .05 - .1 * fine.y)) * smoothstep(.45, .7, wide.x));
+      // Foam on the crests of the higher waves
+      white = max(white, .75 * smoothstep(.03, .08, rip.z + (fine.x - .5) * .05));`)
       .replace('#include <color_fragment>', `
         vec3 water = mix(vec3(.2, .44, .32), vec3(.025, .19, .15), smoothstep(.1, 2.1, vDeep.x));
         water *= .8 + .4 * wide.x;
@@ -147,6 +152,9 @@ const waterMat = (() => {
         // The woods lie dark green on the water, and the sky only further out
         vec3 shows = mix(mirror * vec3(.2, .34, .24), mirror * vec3(.62, .78, .74), smoothstep(.42, .85, wide.x * .6 + graze * .6));
         outgoingLight = mix(outgoingLight, shows, graze * (1. - white));
+        // The side of a wave that leans away shows the sky, the one towards you the dark water
+        outgoingLight *= 1. - 1.9 * clamp(dot(rip.xy, normalize(eye.xz)), -.5, .5);
+        outgoingLight += mirror * 1.5 * max(0., -dot(rip.xy, normalize(eye.xz)));
         // Many small sparks and not one white sheet, as the ripples are finer than the waves
         vec3 tilt = normalize(up + vec3(fine.y - .5, 0., fine.x - .5) * .55);
         float shine = pow(max(dot(reflect(-sunDir, tilt), eye), 0.), 220.);
@@ -768,9 +776,10 @@ export function River() {
     show(haze.current, open && d < reach(190) && over > 0)
     show(close.current, open && d < reach(12) && eye.y < reach(40))
   })
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera }, dt) => {
     hazeMat.uniforms.tNoise.value ??= noiseTex()
     time.value = clock.elapsedTime % 3600
+    stepWaves(camera, dt)
     // Realistic reflects on the water, so there the picture has to know where it is. From below one looks through it
     waterMat.depthWrite = GFX[get().quality].real && camera.position.y > WATER + 0.1
     river.sun.value = sky.sunny * (1 - 0.8 * sky.cloud)

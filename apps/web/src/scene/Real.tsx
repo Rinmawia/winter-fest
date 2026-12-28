@@ -10,6 +10,7 @@ import { GFX } from '../lib/gfx.ts'
 import { sky } from '../lib/sky.ts'
 import type { MirrorLook } from '../lib/scene.ts'
 import { get } from '../lib/store.ts'
+import { WAVES_GLSL, waves } from '../lib/waves.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
 import { inMirror } from './crisp.ts'
 import { closeLens, openLens, portraitOn, throughLens, lensWanted } from './portraitLens.ts'
@@ -137,12 +138,12 @@ function build() {
    * meets there. What is not in the picture cannot be found, so the sky's color stands in for it.
    */
   const mirrorMat = quadMat({
-    ...seen, proj: lightMat.uniforms.proj, unproj: lightMat.uniforms.unproj, px: { value: new THREE.Vector2() }, world: { value: new THREE.Matrix4() }, tNoise: { value: noiseTex() }, sky: { value: new THREE.Color() }, t: { value: 0 }, dry: { value: false },
+    ...seen, proj: lightMat.uniforms.proj, unproj: lightMat.uniforms.unproj, px: { value: new THREE.Vector2() }, world: { value: new THREE.Matrix4() }, tNoise: { value: noiseTex() }, tWaves: waves.map, wavesAt: waves.at, sky: { value: new THREE.Color() }, t: { value: 0 }, dry: { value: false },
     full: { value: false }, steps: { value: 30 }, grow: { value: 1.21 }, tUpside: { value: upside.texture }, upside: { value: new THREE.Matrix4() }, level: { value: 0 }, has: { value: false },
   }, `
     uniform sampler2D tWorld, tDepth, tNoise; uniform mat4 proj, unproj, world; uniform vec2 px; uniform vec3 sky; uniform float t, near, far, grow, level; uniform bool dry, full, has; uniform int steps;
     uniform sampler2D tUpside; uniform mat4 upside;
-    ${LINEAR}${DISTANCE}${PLACE}${ROUGH}${ON_RIVER}
+    ${LINEAR}${DISTANCE}${PLACE}${ROUGH}${ON_RIVER}${WAVES_GLSL}
     void main() {
       vec2 uv = mid(at);
       float d = texture2D(tDepth, uv).r;
@@ -162,7 +163,8 @@ function build() {
         vec2 q = w.xz;
         vec2 a = vec2(texture2D(tNoise, q * .05 + vec2(t * .011, t * .007)).r, texture2D(tNoise, q * .053 + .5 - vec2(t * .009, -t * .008)).r) - .5;
         vec2 b = vec2(texture2D(tNoise, q * .23 + vec2(-t * .03, t * .024)).r, texture2D(tNoise, q * .21 + .3 + vec2(t * .027, t * .02)).r) - .5;
-        up = normalize(vec3(a.x * .045 + b.x * .07, 1., a.y * .045 + b.y * .07));
+        vec3 rip = ripples(q);
+        up = normalize(vec3(a.x * .045 + b.x * .07 - rip.x * .6, 1., a.y * .045 + b.y * .07 - rip.y * .6));
       } else if (river) return;
       else if (up.y > .8) up = normalize(vec3((texture2D(tNoise, w.xz * .4).r - .5) * .03, 1., (texture2D(tNoise, w.xz * .4 + .5).r - .5) * .03));
       n = normalize(up * mat3(world));
