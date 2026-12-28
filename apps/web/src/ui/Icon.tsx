@@ -14,6 +14,9 @@ const P = {
   moon: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />,
   sky: <path d="M12 3l2.5 5.7 6.2.6-4.7 4.1 1.4 6.1L12 16.3l-5.4 3.2L8 13.4 3.3 9.3l6.2-.6z" />,
   coin: <><circle cx="12" cy="12" r="9.2" fill="#f2bf2f" stroke="none" /><circle cx="12" cy="12" r="6.8" fill="none" stroke="#b97a12" strokeWidth="1.3" /><path d="M12 7.8v8.4M8.4 9.9l7.2 4.2M15.6 9.9l-7.2 4.2" stroke="#fffbe8" strokeWidth="1.7" /></>,
+  turn: <><path d="M20 9.5C18.5 7.5 15.5 6.5 12 6.500c-5 0-9 2.3-9 5.500s4 5.5 9 5.5" /><path d="M9 14l3.5 3.500L9 21" /></>,
+  chevron: <path d="M6 9.500l6 6 6-6" />,
+  expand: <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />,
   shrink: <><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><rect x="12" y="11.5" width="6.5" height="5.5" rx="1" fill="currentColor" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   // A bell, with a strike through it for off (bellOff)

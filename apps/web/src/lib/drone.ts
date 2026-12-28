@@ -12,7 +12,7 @@ import { wild } from './wild.ts'
 /**
  * The drone, an app on everybody's phone: a camera that flies anywhere over the fest while the avatar stays
  * where it was, still dancing or riding. Others see and hear it fly, see lib/flyers.ts. Snapshots save a still of the view;
- * recording saves the canvas as a video. Minimized, it goes on by itself while you play, and what it sees is in a small window.
+ * recording saves the canvas as a video. Minimized, it goes on by itself while you play, with a few buttons for it in a corner.
  */
 export const drone = {
   /** You are flying it: the whole screen is its picture, and the keys and the stick are its controls. */
@@ -59,6 +59,8 @@ export const DRONE = { slow: 2.5, fast: 9, up: 1.8, upFast: 5, top: 140, topHill
 export const FILM = { ease: 2.6, look: 3.2, turn: 0.45, lean: 0.07, sway: 0.06, fov: 46, fovTall: 60, zoom: [0.7, 8], reach: 6, swing: 1.2 } as const
 /** Rolling by hand, radians a second. */
 const ROLL = { slow: 0.5, fast: 1.3 }
+/** Turning by the buttons, radians a second. */
+const TURN = { slow: 0.5, fast: 1.2 }
 /** A dolly zoom: how many times as near or far it goes, in how many seconds, and the widest and longest lens it may end on. */
 const DOLLY = { by: 2.6, slow: 6, fast: 3, lens: [0.4, 8] } as const
 
@@ -102,6 +104,7 @@ let yawV = 0
 let pitchV = 0
 let clock = 0
 let rollV = 0
+let turnV = 0
 let leveling = false
 /** The dolly zoom's way: from this distance to that one, how far along (seconds), and lens per metre, which keeps the target its size. */
 const push = { from: 1, to: 1, t: 0, per: 1 }
@@ -137,7 +140,7 @@ export function startDrone(film?: 'me') {
   Object.assign(drone, { yaw: cam.yaw, pitch: cam.pitch, roll: 0 })
   aim.set(0, 0, 0)
   vel.set(0, 5, 0)
-  yawV = pitchV = clock = rollV = 0
+  yawV = pitchV = clock = rollV = turnV = 0
   leveling = false
   yawTo.start(cam.yaw, 0)
   pitchTo.start(cam.pitch, 0)
@@ -163,7 +166,7 @@ export function stopDrone() {
 /** Nothing held down goes on in the other view. */
 function letGoKeys() {
   input.keys.clear()
-  input.droneY = input.droneRoll = 0
+  input.droneY = input.droneRoll = input.droneTurn = 0
   input.jump = input.jumpHeld = false
 }
 /** Gives the player their own view and controls back. The drone stays up, keeps recording, and films them unless it has something else to follow. */
@@ -409,6 +412,7 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
     if (drone.mini) followMe()
   }
   catchUp()
+  turnRound(dt, quick)
   const p = drone.pos
   if (drone.target && (drone.mode !== 'aim' || drone.dolly)) {
     const speed = quick ? DRONE.fast : DRONE.slow
@@ -477,9 +481,21 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
   }
 }
 
+/** What a held button asks for, or its keys, which belong to the player while the drone is minimized. */
+const held = (button: number, more: string, less: string) => clamp(button + (drone.mini ? 0 : (input.keys.has(more) ? 1 : 0) - (input.keys.has(less) ? 1 : 0)), -1, 1)
+/** Turning by the buttons: on the spot, or round what it follows, so that this stays in the picture. */
+function turnRound(dt: number, quick: boolean) {
+  turnV += (held(input.droneTurn, 'KeyK', 'KeyJ') * (quick ? TURN.fast : TURN.slow) - turnV) * (1 - Math.exp(-4 * dt))
+  if (Math.abs(turnV) < 0.001) return
+  const by = (turnV * dt) / Math.max(1, drone.lens)
+  if (!drone.target) cam.yaw -= by
+  // Going round takes no notice of the lens, see steer
+  else steer(drone.mode === 'aim' ? by : (turnV * dt) / drone.lens, 0)
+}
+
 /** Rolling by hand: gathers speed, and comes to rest at the angle it has. */
 function rollOver(dt: number, quick: boolean) {
-  const way = drone.mini ? 0 : clamp(input.droneRoll + (input.keys.has('KeyV') ? 1 : 0) - (input.keys.has('KeyZ') ? 1 : 0), -1, 1)
+  const way = held(input.droneRoll, 'KeyV', 'KeyZ')
   if (way) leveling = false
   if (leveling) {
     const to = Math.round(drone.bank / (2 * Math.PI)) * 2 * Math.PI

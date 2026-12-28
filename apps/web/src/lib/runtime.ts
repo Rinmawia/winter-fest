@@ -156,7 +156,7 @@ export const boothView = { cy: 0, h: 0, zoom: 1, pan: { x: 0, y: 0 } }
 /** Riding a skateboard or scooter: `v` is the current speed, so it glides to a stop. */
 export const ride = { on: false, v: 0 }
 /** Movement and trigger input, written by keyboard, mouse, joystick and the item button. */
-export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false, droneY: 0, droneRoll: 0, /** The Down button is held, while diving. */ down: false }
+export const input = { keys: new Set<string>(), stick: { x: 0, y: 0 }, jump: false, jumpHeld: false, sprint: false, fire: false, droneY: 0, droneRoll: 0, /** A button that turns the drone is held: 1 is to the right. */ droneTurn: 0, /** The Down button is held, while diving. */ down: false }
 export const emote = { code: Anim.idle as number, until: 0 }
 
 /** serverNow() keeps the lights, drones and screens in step for everyone. */
@@ -175,6 +175,4 @@ export const capture: {
   take: ((r: DOMRect, byDrone?: boolean) => HTMLCanvasElement) | null
   /** Set while a video is filmed: called right after the view is drawn, while the canvas can still be read. */
   frame: (() => void) | null
-  /** The small window that shows what a minimized drone sees. */
-  mini: HTMLCanvasElement | null
-} = { take: null, frame: null, mini: null }
+} = { take: null, frame: null }

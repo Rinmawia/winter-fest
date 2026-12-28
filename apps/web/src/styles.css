@@ -1394,13 +1394,17 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 .drone-rec small { font-size: 12px; opacity: .8; }
 /* The Drone app on the phone */
 .drone-mini { position: absolute; zoom: var(--ui); top: calc(70px + var(--t)); right: calc(14px + var(--r)); padding: 6px; display: grid; gap: 6px; border-radius: 20px; }
-.drone-mini.tall { grid-template-columns: auto auto; }
-.drone-mini > div { display: flex; justify-content: center; gap: 5px; } .drone-mini.tall > div { flex-direction: column; justify-content: space-between; align-items: stretch; }
-.drone-mini-view { position: relative; padding: 0; border: 0; border-radius: 15px; overflow: hidden; background: #071410; line-height: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.drone-mini-view:active { cursor: grabbing; }
-.drone-mini-view .drone-rec, .drone-mini-view > span { position: absolute; left: 5px; top: 5px; max-width: calc(100% - 10px); padding: 2px 6px; border-radius: 8px; background: #071410b8; font-size: 12px; line-height: 1.3; }
-.drone-mini-view > span { top: auto; bottom: 5px; } .drone-mini-view .drone-rec small { display: none; }
-.drone-mini .icon-btn { width: 40px; height: 40px; background: var(--raise); backdrop-filter: none; -webkit-backdrop-filter: none; } .drone-mini .icon-btn.does { flex: 1; width: auto; min-width: 58px; padding: 0 8px; border-radius: 20px; font-size: 12.5px; font-weight: 650; white-space: nowrap; } .drone-mini.tall .icon-btn { width: 100%; border-radius: 14px; } .drone-mini.tall .icon-btn.does { flex: none; }
+.drone-mini .icon-btn { width: 40px; height: 40px; background: var(--raise); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.drone-mini-main { display: flex; align-items: center; gap: 5px; }
+.drone-mini-grip { flex: 1; display: grid; place-items: center; min-width: 46px; height: 40px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .drone-mini-grip:active { cursor: grabbing; }
+.drone-mini-grip .drone-rec { font-size: 13px; white-space: nowrap; padding: 0 2px; } .drone-mini-grip .drone-rec small { display: none; }
+.drone-mini-more svg { transition: rotate .15s; } .drone-mini-more[aria-expanded=true] svg { rotate: 180deg; }
+.drone-mini-all { display: grid; gap: 7px; width: 274px; max-height: calc(var(--vh) - 190px); overflow-y: auto; scrollbar-width: none; }
+.drone-mini-all .btn { min-height: 38px; min-width: 40px; padding: 4px 10px; border-radius: 13px; font-size: 13.5px; gap: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.drone-mini-all p { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; font-size: 13.5px; } .drone-mini-all p > i { font-style: normal; font-size: 13px; color: var(--dim); }
+.drone-mini-all .drone-lens { display: grid; justify-content: stretch; gap: 7px; padding: 0; width: auto; max-width: none; border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; } .drone-mini-all .drone-lens > span { margin: 0; justify-content: space-between; gap: 5px; } .drone-mini-all .drone-lens i { padding: 0; margin-right: auto; }
+.drone-turn { touch-action: none !important; user-select: none; -webkit-user-select: none; } .drone-turn.right svg { scale: -1 1; }
+.drone-frame { position: absolute; inset: 0; margin: auto; pointer-events: none !important; box-shadow: 0 0 0 100vmax #0007; aspect-ratio: 16 / 9; width: min(100%, calc(100dvh * 16 / 9)); } @media (orientation: portrait) { .drone-frame { aspect-ratio: 9 / 16; width: min(100%, calc(100dvh * 9 / 16)); } }
 .drone-mini .rec i { width: 16px; height: 16px; border-radius: 50%; background: #ff5a5a; } .drone-mini .rec.on i { border-radius: 3px; }
 .drone-app { display: grid; gap: 10px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 4px 14px 14px; }
 .drone-hero { display: grid; justify-items: center; gap: 10px; padding: 18px 14px; border-radius: 22px; background: linear-gradient(160deg, #8fe3ff3d, #2f5bd85c); text-align: center; }
@@ -1419,17 +1423,18 @@ div.api-sold p { margin: 0; padding: 11px 14px; border-radius: 16px; background:
 /* On phones the bar is tighter, so it leaves the view free */
 /* Under the second row of menu buttons */
 @media (max-width: 560px) { .drone-mini { top: calc(122px + var(--t)); } }
-/* On a phone held sideways the buttons go beside the picture, to stay clear of the ones to jump and chat */
-@media (orientation: landscape) and (max-height: 500px) { .drone-mini { grid-template-columns: auto auto; } .drone-mini > div { display: grid; grid-template-columns: 1fr 1fr; align-content: space-between; } .drone-mini .icon-btn, .drone-mini .icon-btn.does { width: 100%; min-width: 42px; border-radius: 14px; } }
+.drone-mini:has(.drone-mini-all) { z-index: 1; }
+/* Opened on a phone held sideways it lies wide, clear of the buttons to jump and chat */
+@media (orientation: landscape) and (max-height: 500px) { .drone-mini:has(.drone-mini-all) { right: calc(250px + var(--r)); } .drone-mini-all { grid-template-columns: 1fr 1fr; align-items: start; width: 500px; max-height: calc(var(--vh) - 140px); } .drone-mini-all .drone-lens { grid-column: 2; grid-row: 1 / 5; } }
 /* And under the button that turns on the stage's sound */
 .hud:has(.tap-sound) .drone-mini { margin-top: 52px; }
 @media (max-width: 760px), (max-height: 520px) { .drone-bar { gap: 5px; padding: 6px; border-radius: 18px; } .drone-bar .btn { min-height: 36px; padding: 4px 9px; font-size: 13px; gap: 5px; border-radius: 12px; } .drone-zoom .btn { min-width: 34px; } .drone-bar .word { display: none; } .drone-bar:not(.drone-tracking) > b:not(.drone-rec) { display: none; } .drone-tracking > b { max-width: 90px; font-size: 13px; } .drone-tracking .seg button { padding: 4px 8px; font-size: 13px; } }
-.drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+.drone-updown { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; gap: 12px; } .drone-updown > :last-child { grid-column: 2; }
 .drone-updown .round { width: 62px; height: 62px; font-size: 22px; touch-action: none; }
 /* The chat over the drone's view, on a soft dark fade so it reads on snow; it only takes the mouse on the list and the box */
 .drone-hud > .drone-chat { position: absolute; left: 0; bottom: 0; zoom: var(--ui); width: min(420px, var(--vw)); padding: 60px 40px calc(56px + var(--b)) calc(16px + var(--l)); pointer-events: none; background: radial-gradient(110% 100% at 0 100%, #000000a8, #00000060 45%, #0000 88%); }
 .drone-chat > .chat { pointer-events: auto; max-height: min(380px, calc(var(--vh) * .45)); }
-.drone-hud > .drone-chat.touch { bottom: calc(174px + var(--b)); width: min(320px, calc(var(--vw) - 100px)); padding: 30px 20px 26px calc(14px + var(--l)); background: radial-gradient(78% 46% at 22% 54%, #00000098, #00000060 55%, #0000); }
+.drone-hud > .drone-chat.touch { bottom: calc(174px + var(--b)); width: min(320px, calc(var(--vw) - 178px)); padding: 30px 20px 26px calc(14px + var(--l)); background: radial-gradient(78% 46% at 22% 54%, #00000098, #00000060 55%, #0000); }
 .drone-chat.touch .chat-peek { max-height: 30dvh; overflow: hidden; align-content: end; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 28%); mask-image: linear-gradient(to bottom, transparent, #000 28%); }
 .drone-chat.touch .chat-peek li { font-size: 13px; line-height: 1.3; }
 /* A phone on its side: beside the stick instead of above it */
