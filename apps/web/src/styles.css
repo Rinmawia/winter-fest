@@ -663,6 +663,8 @@ body:has(.announce) .toasts { top: calc(150px + var(--t)); }
 .well-days small { display: flex; justify-content: flex-end; height: 22px; border-top: 1px solid #f6f5f52e; font-size: 12px; line-height: 22px; color: var(--dim); white-space: nowrap; } .well-days:not(:has(button:nth-child(8))) small { justify-content: center; }
 .settings .ranks { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; } .settings .ranks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; font-size: 14.5px; }
 .settings .ranks b { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; } .settings .ranks li > i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #3987e52e; overflow: hidden; } .settings .ranks li > i i { display: block; height: 100%; border-radius: 3px; background: #3987e5; }
+.sound-check { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .sound-check li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; padding: 10px 12px; border-radius: 14px; background: var(--raise); }
+.sound-check span { display: grid; min-width: 0; overflow-wrap: anywhere; } .sound-check small { color: var(--dim); } .sound-check svg { margin-top: 2px; color: #7fd6a4; } .sound-check [data-how='bad'] svg { color: #ff8a65; } .sound-check [data-how='wait'] svg { color: #ffd98a; } .sound-check .btn { grid-column: 1 / -1; }
 .settings > .small { margin: 0; font-size: 13.5px; color: var(--dim); }
 .face { border-radius: 34%; flex: none !important; display: grid; place-items: center; overflow: hidden; font-weight: 700; color: #fff; } .face canvas { width: 100%; height: 100%; }
 .rows li > button > span { flex: 1; }
