@@ -1,5 +1,6 @@
-import { Anim, KISS_MS, MOMENTS, MOMENT_NEWS, type MomentData, type MomentFilm, type MomentInfo, type MomentKind, type MomentWorld, type Link, type Pos, type ServerMsg, type Shot, type War, actOf, areaAt, fromEntry, momentBar, packFrame, readFrame, teamOf, toEntry, type PlayerInfo } from '@winter-fest/shared'
+import { Anim, type Craft, type Doing, KISS_MS, MOMENTS, MOMENT_NEWS, type MomentData, type MomentFilm, type MomentInfo, type MomentKind, type MomentWorld, type Link, type Pos, type ServerMsg, type Shot, type War, actOf, areaAt, fromEntry, momentBar, type Runner, chases, kiteUp, packFrame, readFrame, teamOf, toEntry, type PlayerInfo, veiled } from '@winter-fest/shared'
 import type { Host as BizHost } from './biz.ts'
+import { nameless } from './river.ts'
 
 interface Who extends PlayerInfo { uid: string; device?: string; p: Pos; active: number; bot?: unknown }
 interface Host extends Pick<BizHost, 'sql' | 'kv' | 'put'> {
@@ -8,6 +9,8 @@ interface Host extends Pick<BizHost, 'sql' | 'kv' | 'put'> {
   war: War
   momentWorld(): MomentWorld
   momentFest(): MomentFilm['fest']
+  /** What only the river, the jobs and the camps know of somebody. */
+  momentDoing(p: { id: string; uid: string; p: Pos }): Pick<Doing, 'under' | 'line' | 'trip' | 'camp' | 'aboard'>
 }
 interface Take { at: number; until: number; data: MomentData; ns: Set<number>; ids: Set<string>; /** Whose they are: [uid, device] by id. Never leaves the server. */ whose: Record<string, string[]> }
 
@@ -15,15 +18,32 @@ interface Take { at: number; until: number; data: MomentData; ns: Set<number>; i
 const OUT = 'out'
 /** How often it looks round for something good. */
 const LOOK_MS = 2000
+/** And how often at who runs where: people turn. */
+const RUN_MS = 800
 /** People this near belong to the same scene. */
 const TOGETHER = 5
 /** How long a firework or a spell makes somebody worth filming. */
 const HOT_MS = 2500
+/** A thrown snowball counts as a fight for so long, and somebody who wrote something as talking. */
+const THREW_MS = 4000
+const TALK_MS = 45_000
+/** People this near who talk do it with each other. So many lines in TALK_MS, from two or more of them, make it a hot topic. */
+const EARSHOT = 9
+const LINES = 4
 /** How many of the last ones are looked at, so that places and people take turns. */
 const TURNS = 4
 
 /** The two people news about a pair is about. */
 const pairOf = (m: ServerMsg) => (m.t === 'link' ? [m.link.leader, m.link.follower] : m.t === 'kissing' ? [m.a, m.b] : m.t === 'lean' ? [m.leader, m.follower] : [])
+/** A tent or a thing beside it, without whose it is and who may come in. */
+const unowned = <T>(x: T): T => JSON.parse(JSON.stringify(x, (k, v: unknown) => (k === 'by' || k === 'tag' || k === 'name' ? '' : v))) as T
+const withOnly = (c: Craft, stays: (id: string) => boolean): Craft => ({ ...c, crew: c.crew.map((id) => (id && stays(id) ? id : null)) })
+/** Takes everybody else off the river. */
+function keepOnly(w: MomentWorld, stays: (id: string) => boolean) {
+  w.crafts = w.crafts?.map((c) => withOnly(c, stays))
+  w.lines = w.lines?.filter((l) => stays(l.id))
+  w.dives = w.dives && Object.fromEntries(Object.entries(w.dives).filter(([id]) => stays(id)))
+}
 const b64 = (b: ArrayBuffer | Uint8Array) => {
   const u = b instanceof Uint8Array ? b : new Uint8Array(b)
   let s = ''
@@ -38,10 +58,15 @@ const unsqueeze = (s: string) => new Response(new Blob([Uint8Array.from(atob(s),
 export class Moments {
   private take: Take | null = null
   private lookedAt = 0
+  private ranAt = 0
   private last = Date.now()
   private hot = new Map<string, number>()
   /** Who began a kiss, and when. Sitting or lying it does not show in what they do. */
   private kissed = new Map<string, number>()
+  /** When everybody last threw a snowball, and when they wrote something in the open chat. Never what. */
+  private threw = new Map<number, number>()
+  private talked = new Map<string, number[]>()
+  private runs = new Map<string, Runner & { at: number; after: string | null }>()
   private lately: { uid: string; area: string; kind: MomentKind }[] = []
   /** Who does not want to be in any: their uid, and that of their device, as signing in may change it. */
   private out = new Set<string>()
@@ -86,18 +111,20 @@ export class Moments {
     if (m.t === 'firework' || m.t === 'planted') this.hot.set(m.id, Date.now())
     else if (m.t === 'power' || m.t === 'spell') this.hot.set(m.by, Date.now())
     else if (m.t === 'kissing') for (const id of [m.a, m.b]) { if (m.end) this.kissed.delete(id); else this.kissed.set(id, Date.now()) }
+    else if (m.t === 'chat') this.talked.set(m.id, [...(this.talked.get(m.id) ?? []), Date.now()].slice(-LINES))
     const t = this.take
     if (!t || !MOMENT_NEWS.has(m.t)) return
     // Somebody who is not in it, or came later
     if ('id' in m && typeof m.id === 'string' && !t.ids.has(m.id)) return
     if ('by' in m && typeof m.by === 'string' && !t.ids.has(m.by)) return
     if (!pairOf(m).every((id) => t.ids.has(id))) return
-    t.data.news.push([Date.now() - t.at, m])
+    t.data.news.push([Date.now() - t.at, m.t === 'craft' ? { t: 'craft', c: withOnly(nameless(m.c), (id) => t.ids.has(id)) } : m.t === 'camp' || m.t === 'gear' ? unowned(m) : m])
   }
 
   /** Every tick, with everything that moved in it. */
   tick(moved: ReadonlyMap<number, ArrayBuffer>, shots: readonly Shot[]) {
     const now = Date.now()
+    for (const s of shots) if (!s.gel) this.threw.set(s.n, now)
     const t = this.take
     if (t) {
       const some = [...moved].filter(([n]) => t.ns.has(n)).map(([n, b]) => ({ n, v: new DataView(b), at: 0 }))
@@ -106,10 +133,13 @@ export class Moments {
       if (now >= t.until) this.finish()
       return
     }
+    if (now - this.ranAt >= RUN_MS) { this.ranAt = now; this.watchRuns(now) }
     if (now - this.lookedAt < LOOK_MS) return
     this.lookedAt = now
     for (const [id, at] of this.hot) if (now - at > HOT_MS) this.hot.delete(id)
     for (const [id, at] of this.kissed) if (now - at > KISS_MS) this.kissed.delete(id)
+    for (const [n, at] of this.threw) if (now - at > THREW_MS) this.threw.delete(n)
+    for (const [id, at] of this.talked) if (now - at.at(-1)! > TALK_MS) this.talked.delete(id)
     const bar = momentBar(now - this.last)
     if (bar === Infinity || !this.on) return
     const best = this.best(now)
@@ -124,21 +154,52 @@ export class Moments {
     return !!best
   }
 
+  /** Who runs which way since the last look, and after whom. */
+  private watchRuns(now: number) {
+    const runs = new Map<string, Runner & { at: number; after: string | null }>()
+    for (const p of this.h.players.values()) {
+      if (p.bot || this.isOut(p)) continue
+      const was = this.runs.get(p.id)
+      const s = was ? Math.max(0.1, (now - was.at) / 1000) : 1
+      const [x, , z] = p.p
+      runs.set(p.id, { x, z, vx: was ? (x - was.x) / s : 0, vz: was ? (z - was.z) / s : 0, at: now, after: null })
+    }
+    const quick = [...runs].filter(([, r]) => Math.hypot(r.vx, r.vz) > 2.5)
+    for (const [, r] of quick) r.after = quick.find(([, o]) => o !== r && chases(r, o))?.[0] ?? null
+    this.runs = runs
+  }
+  /** How many people talk with each other round here, or 0 when it is no more than a word or two. */
+  private talk(me: Who): number {
+    if (!this.talked.has(me.id)) return 0
+    const now = Date.now()
+    let [people, lines] = [0, 0]
+    for (const [id, at] of this.talked) {
+      const p = this.h.players.get(id)
+      if (!p || p.bot || this.isOut(p) || Math.hypot(p.p[0] - me.p[0], p.p[2] - me.p[2]) > EARSHOT || Math.abs(p.p[1] - me.p[1]) > 4) continue
+      people++
+      lines += at.filter((t) => now - t < TALK_MS).length
+    }
+    return people > 1 && lines >= LINES ? people : 0
+  }
+
   /** Real players only, who do not mind; bots may walk through the picture. */
   private best(now: number) {
     const linked = new Set(this.h.links.flatMap((l) => [l.leader, l.follower]))
     const all = [...this.h.players.values()].filter((p) => !this.isOut(p)).map((p) => ({
-      p, ...actOf({ anim: now - (this.kissed.get(p.id) ?? 0) < KISS_MS ? Anim.kiss : p.p[4], still: now - p.active, linked: linked.has(p.id), fighting: this.h.war.phase === 'play' && teamOf(this.h.war, p.id) >= 0, hot: this.hot.has(p.id) }),
+      p, ...actOf({ anim: now - (this.kissed.get(p.id) ?? 0) < KISS_MS ? Anim.kiss : p.p[4], still: now - p.active, linked: linked.has(p.id), fighting: this.h.war.phase === 'play' && teamOf(this.h.war, p.id) >= 0, hot: this.hot.has(p.id),
+        // A bot is only there to walk through
+        ...(!p.bot && { ...this.h.momentDoing(p), area: areaAt(p.p[0], p.p[1], p.p[2]), kite: kiteUp(p), threw: this.threw.has(p.n), chased: [...this.runs.values()].some((r) => r.after === p.id), talk: this.talk(p) }) }),
     }))
     let best: { who: Who; with: string[]; kind: MomentKind; score: number; area: MomentInfo['area'] } | null = null
     for (const { p, kind, score } of all) {
       if (p.bot || !score) continue
       const [x, y, z] = p.p
-      const round = all.filter((o) => o.p !== p && Math.abs(o.p.p[0] - x) < TOGETHER && Math.abs(o.p.p[2] - z) < TOGETHER && Math.abs(o.p.p[1] - y) < 3)
+      const near = kind === 'chase' ? 12 : kind === 'chat' ? EARSHOT : TOGETHER
+      const round = all.filter((o) => o.p !== p && Math.abs(o.p.p[0] - x) < near && Math.abs(o.p.p[2] - z) < near && Math.abs(o.p.p[1] - y) < 3)
       const area = areaAt(x, y, z)
       let sum = score + Math.min(6, round.reduce((n, o) => n + (o.p.bot ? 0.2 : 0.5) * Math.min(3, o.score), 0))
       // Not the same people, place and doings again and again
-      for (const l of this.lately) sum *= (l.uid === p.uid ? 0.5 : 1) * (l.area === area ? 0.6 : 1) * (l.kind === kind ? 0.85 : 1)
+      for (const l of this.lately) sum *= (l.uid === p.uid ? 0.5 : 1) * (l.area === area ? 0.6 : 1) * (l.kind === kind ? 0.75 : 1)
       if (best && sum <= best.score) continue
       best = { who: p, score: sum, area, with: round.map((o) => o.p.id), kind: kind === 'calm' && round.length > 1 ? 'group' : kind }
     }
@@ -153,15 +214,18 @@ export class Moments {
     this.last = now
     this.h.put('momentAt', String(now))
     this.lately = [{ uid: b.who.uid, area: b.area, kind: b.kind }, ...this.lately].slice(0, TURNS)
+    const world = structuredClone(this.h.momentWorld())
+    Object.assign(world, { camps: unowned(world.camps), gear: unowned(world.gear) })
+    keepOnly(world, (id) => ids.has(id))
     this.take = {
       at: now, until: now + MOMENTS.ms, ids, ns: new Set(people.map((p) => p.n)),
       whose: Object.fromEntries(people.flatMap((p) => (p.bot ? [] : [[p.id, [p.uid, p.device ?? p.uid]]]))),
       data: {
         info: { id: 0, ts: now, ms: MOMENTS.ms, area: b.area, kind: b.kind, who: b.who.id, with: b.with.filter((id) => ids.has(id)).slice(0, 12), people: people.length, score: Math.round(b.score * 10) / 10 },
         // Without what would find them again, and what they wrote about themselves
-        players: people.map((p) => toEntry({ ...p, tag: '', status: '' })),
+        players: people.map((p) => toEntry({ ...p, tag: kiteUp(p) ? veiled(p.tag) : '', status: '' })),
         links: this.h.links.filter((l) => ids.has(l.leader) && ids.has(l.follower)),
-        world: structuredClone(this.h.momentWorld()), frames: [], news: [],
+        world, frames: [], news: [],
       },
     }
   }
@@ -202,7 +266,8 @@ export class Moments {
       data.players = data.players.filter((e) => stays(fromEntry(e).info.id))
       data.links = data.links.filter((l) => stays(l.leader, l.follower))
       data.info.with = data.info.with.filter((x) => stays(x))
-      data.news = data.news.filter(([, m]) => stays('id' in m && m.id, 'by' in m && m.by, ...pairOf(m)))
+      keepOnly(data.world, (x) => !gone.has(x))
+      data.news = data.news.filter(([, m]) => stays('id' in m && m.id, 'by' in m && m.by, ...pairOf(m))).map(([at, m]) => [at, m.t === 'craft' ? { t: 'craft', c: withOnly(m.c, (x) => !gone.has(x)) } : m])
       data.frames = data.frames.map(([at, f]) => {
         const shots: Shot[] = []
         const moved: { n: number; v: DataView; at: number }[] = []

@@ -16,7 +16,7 @@ import { type Shot, type Style, planOf } from './shots.ts'
 
 const FRAME = 1000 / FPS
 /** Before the first picture everybody has to be built and the lamps lit. Big steps, as nobody sees them. */
-const WARM = { steps: 26, ms: 250 }
+const WARM = { steps: 26, ms: 250, /** The last ones are drawn, for what only happens then. */ drawn: 3 }
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer
 
 /** Puts the fest back to how it was. */
@@ -29,13 +29,14 @@ function restore(m: MomentFilm) {
     players[info.id] = info
     addEnt(info.id, info.n, p)
   }
-  const { thleng, ruai, weather, ...world } = m.world
+  const { thleng, ruai, weather, crafts, lines, dives, ...world } = m.world
   useBiz.setState(m.fest.biz)
   set({
     ...world, weather: weather ? { made: m.info.ts, now: weather, hours: [], days: [], towns: [] } : null, music: world.music ?? { now: null, queue: [] }, shows: world.shows ?? [], stream: world.stream ?? null, otbPaused: world.otbPaused ?? false, noVehicles: world.noVehicles ?? false, skyPick: world.skyPick ?? null,
     players, online: m.players.length, links: m.links, near: [], stalls: m.fest.stalls, stallOwners: m.fest.stallOwners,
     bubbles: {}, typers: {}, drunk: {}, passedOut: {}, spelled: {}, toasts: [], announce: null, lines: [], splats: [], modal: null, phone: null, conn: 'online', loading: false, phase: 'play',
   })
+  set({ crafts: crafts ?? [], boatLine: [], dives: dives ?? {}, floats: Object.fromEntries((lines ?? []).map((l) => [l.id, { at: l.at, bite: 0 }])) })
   setThleng(thleng ?? { phase: null, left: [0, 0] })
   setRuai(ruai ?? null)
 }
@@ -82,15 +83,18 @@ async function open(m: MomentFilm, want: Style | undefined, stop: () => boolean,
   let n = 0
   const now = {
     plan,
+    /** What the clip came out as: not every style has room everywhere. */
+    style: plan.style,
     /** Seconds into the moment. */
     t: 0,
     /** Films with the best of these from now on. */
-    aim(shots: Shot[], begin: number, len: number) {
+    aim(shots: Shot[], begin: number, len: number): Style {
       const best = clearest(shots, begin, len)
       if (best) shot = best.shot
       crowded = !!best?.hidden
       pull = 1
       lens(shot)
+      return shot.style
     },
     /** Everything up to `t`, as it came. */
     hear() {
@@ -110,13 +114,16 @@ async function open(m: MomentFilm, want: Style | undefined, stop: () => boolean,
   const lens = (s: Shot) => {
     portrait.on = cam.photo = s.style === 'portrait'
     cam.selfie = false
+    filming.far = s.style === 'drone'
     // How long the lens is, against the view portrait mode was made for
     cam.lens = s.style === 'portrait' ? 1.8 : 1
   }
   lens(shot)
   filming.camera = (c: THREE.PerspectiveCamera) => {
     const { eye, at, fov } = shot.view(now.t)
-    if (c.fov !== fov || c.near !== 0.1 || c.far !== 400) { c.fov = fov; c.near = 0.1; c.far = 400; c.updateProjectionMatrix() }
+    const far = filming.far ? 1200 : 400
+    filming.mown = Math.hypot(at[0] - eye[0], at[2] - eye[2]) + 0.3
+    if (c.fov !== fov || c.near !== 0.1 || c.far !== far) { c.fov = fov; c.near = 0.1; c.far = far; c.updateProjectionMatrix() }
     c.position.set(...eye)
     if (crowded) {
       const face = new THREE.Vector3(...at)
@@ -134,13 +141,16 @@ async function open(m: MomentFilm, want: Style | undefined, stop: () => boolean,
   syncClock(Date.now())
   jumpSky()
   for (let i = 0; i < WARM.steps; i++) {
+    filming.blind = i < WARM.steps - WARM.drawn
     await next(WARM.ms)
-    if (stop()) return null
+    if (stop()) { filming.blind = false; return null }
   }
   // Pictures on signs and the screen come over the network, in real time
   await new Promise((r) => setTimeout(r, settle))
-  now.aim(plan.video, plan.from, plan.secs)
+  now.style = now.aim(plan.video, plan.from, plan.secs)
+  filming.blind = true
   while (now.t < plan.from) { now.hear(); await next(FRAME); now.t += FRAME / 1000 }
+  filming.blind = false
   return now
 }
 
@@ -149,7 +159,7 @@ export interface Made { style: Style; secs: number; soft: boolean; video: File; 
 export async function make(m: MomentFilm, name: string, want: Style | undefined, tell: (done: number) => void, stop: () => boolean): Promise<Made | null> {
   const now = await open(m, want, stop, 1200)
   if (!now) return null
-  const { plan, hear } = now
+  const { plan, hear, style } = now
   const canvas = document.querySelector<HTMLCanvasElement>('.world canvas')
   if (!canvas) throw new Error('This browser cannot draw the fest: it has no WebGL.')
   const cut = await film(canvas, FPS)
@@ -164,7 +174,7 @@ export async function make(m: MomentFilm, name: string, want: Style | undefined,
     tell((i + 1) / (total + 14))
     if (stop()) { await cut.cancel(); return null }
   }
-  const video = await cut.done(`${name}_${plan.style}.mp4`)
+  const video = await cut.done(`${name}_${style}.mp4`)
   now.aim(plan.still, plan.stillAt, 0)
   let still: Still | null = null
   for (let i = 0; i < 14; i++) {
@@ -175,9 +185,10 @@ export async function make(m: MomentFilm, name: string, want: Style | undefined,
     await breathe()
   }
   tell(1)
-  portrait.on = cam.photo = false
+  portrait.on = cam.photo = filming.far = false
   filming.camera = null
-  return { style: plan.style, secs: plan.secs, soft: cut.soft === true, video, still: await still!(`${name}_${plan.style}.jpg`) }
+  filming.mown = 0
+  return { style, secs: plan.secs, soft: cut.soft === true, video, still: await still!(`${name}_${style}.jpg`) }
 }
 
 /** Plays it on the screen, as it would be filmed, by the real clock. `tell` hears how far it is from the first picture on. False when `stop` said so. */

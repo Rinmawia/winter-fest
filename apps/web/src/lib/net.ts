@@ -6,6 +6,7 @@ import { feedWelcome, gotFeed } from './feed.ts'
 import { kiteOff } from './kite.ts'
 import { gotFetch } from './clover.ts'
 import { gotDrone } from './flyers.ts'
+import { filming } from './filming.ts'
 import { gotSpeaker, speakerWelcome } from './speakers.ts'
 import { gotDive } from './dive.ts'
 import { craftGone, gotCraft, gotLanded, gotLine, gotLost, gotScooped, riverWelcome, wireAnim } from './river.ts'
@@ -164,7 +165,8 @@ const quiet = new Map<string, ReturnType<typeof setTimeout>>()
 /** The dots over somebody's head. They go by themselves when nothing more is heard. */
 function typer(id: string, on: boolean) {
   clearTimeout(quiet.get(id))
-  if (on) quiet.set(id, setTimeout(() => typer(id, false), 4500))
+  // A film takes much longer to make than what is in it, and hears of the end by itself
+  if (on && !filming.on) quiet.set(id, setTimeout(() => typer(id, false), 4500))
   else quiet.delete(id)
   const { [id]: had, ...rest } = get().typers
   if (on !== !!had) set({ typers: on ? { ...rest, [id]: true } : rest })

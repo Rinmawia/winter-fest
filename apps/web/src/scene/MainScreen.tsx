@@ -691,7 +691,7 @@ export function RenderLoop() {
     return () => { capture.take = null }
   }, [gl, scene, camera, size])
   useFrame(() => {
-    if (filming.over) return
+    if (filming.over || filming.blind) return
     const now = serverNow()
     // From up on the hill the screens are only specks, so nothing is filmed for them
     const seen = wild(camera.position) < 0.9

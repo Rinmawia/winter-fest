@@ -4,6 +4,8 @@ import {
   type Cargo, type CraftKind, FLOATY, FLOATY_SLOTS, type FlowerItem, anchoredAt, canTake, isCargo, isFloaty, isFlower, isStock, isToy, ashore,
 } from '@winter-fest/shared'
 
+/** A craft without whose it is, and who put what into it. */
+export const nameless = ({ owner: _, held: __, cargo, ...c }: Craft): Craft => ({ ...c, ...(cargo && { cargo: cargo.map((x) => x && { ...x, by: '', name: '' }) }) })
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; hold: ItemId | null; bot?: unknown }
 interface Host {
   sql: <T = Record<string, string | number | null>>(q: TemplateStringsArray, ...v: (string | number | null)[]) => T[]
@@ -63,6 +65,10 @@ export class River {
   }
   welcome = (uid: string) => ({ crafts: this.list(), boatLine: this.line, lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), bucket: this.bucket(uid), sellAt: this.sellAt(uid), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])), tank: this.tank(uid) })
   list = () => [...this.crafts.values()]
+  /** The river as it looks now, for a moment to keep: without what would find somebody again. */
+  look = () => ({ crafts: this.list().map((c) => nameless({ ...c, p: this.where(c) })), lines: [...this.lines].map(([id, l]) => ({ id, at: l.at })), dives: Object.fromEntries([...this.dives].map(([id, d]) => [id, { kit: d.kit, until: d.until }])) })
+  under = (id: string) => this.dives.has(id)
+  casts = (id: string) => this.lines.has(id)
   bucket = (uid: string): Caught[] => this.h.sql<{ id: number; fish: string; kg: number; at: number }>`SELECT id, fish, kg, at FROM fish WHERE uid = ${uid} ORDER BY id DESC LIMIT ${BUCKETS_FULL}`.map((f) => ({ ...f, fish: f.fish as FishId }))
   private say = (id: string, text: string) => this.h.sendTo(id, { t: 'notice', text })
 

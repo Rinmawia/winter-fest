@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { reach } from '../lib/farSight.ts'
 import { seat, sitBench } from '../lib/fun.ts'
+import { filming } from '../lib/filming.ts'
 import { sky, skyNow } from '../lib/sky.ts'
 import { get, useStore } from '../lib/store.ts'
 import { wild, river } from '../lib/wild.ts'
@@ -273,12 +274,15 @@ export const TREES = () => {
 }
 /** A fresh wind out of the west: gusts that travel over the hill, so that neighbours bend one after the other. */
 const breeze = { value: 0 }
+/** Films lay the tall grass right in front of the camera low, see filming.mown. */
+const mown = { value: 0 }
 /** Bends a planted shape with the wind, more towards its top. `far` is how far the top of a plant one metre tall goes. */
 function sways<M extends THREE.Material>(m: M, far: number): M {
   m.onBeforeCompile = (s) => {
     s.uniforms.breeze = breeze
+    s.uniforms.mown = mown
     clearAir(s)
-    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float breeze;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float breeze, mown;\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec3 at = instanceMatrix[3].xyz;
         float along = dot(at.xz, vec2(.95, .3));
@@ -286,7 +290,10 @@ function sways<M extends THREE.Material>(m: M, far: number): M {
         float bend = gust * (.4 + .6 * sin(breeze * 1.9 - along * .5 + at.z * .7)) + .12 * sin(breeze * 4.3 + at.x * 5. + position.y * 4.);
         float tall = length(instanceMatrix[1].xyz), wide = length(instanceMatrix[0].xyz);
         // Out of the world and into the plant's own turn and size
-        vec3 push = vec3(.95, 0., .3) * bend * ${far.toFixed(3)} * tall * position.y * position.y;
+        vec3 push = vec3(.95, 0., .3) * bend * ${far.toFixed(3)} * tall * position.y * position.y;${far === SWAY.blade ? `
+        float low = mown > 0. ? mix(.2, 1., smoothstep(mown * .85, mown + .5, distance(at.xz, cameraPosition.xz))) : 1.;
+        transformed.y *= low;
+        push *= low;` : ''}
         transformed += transpose(mat3(instanceMatrix)) * push / (wide * wide);
         // Whatever leans over comes down a little too, or it would grow with every gust
         transformed.y -= dot(push, push) / (2. * tall * tall * max(position.y, .2));
@@ -825,6 +832,7 @@ export function Tlang() {
   // Far from the fest's lamps the hill goes dark with the sky
   useFrame(({ clock, camera }) => {
     breeze.value = clock.elapsedTime
+    mown.value = filming.mown
     air.clear.value = wild(camera.position) * (1 - sky.mist) * (1 - 0.5 * sky.rain)
     air.cloud.value = wild(camera.position) * sky.valley * 0.94
     const v = 1 - 0.45 * sky.dark

@@ -32,7 +32,14 @@ const kiteNoOf = (phone: number) => Math.floor(phone / PhoneBit.kiteNo) % KITE_K
 export const kiteSeed = (tag: string, no: number) => (no % KITE_KINDS ? `${tag}#${no % KITE_KINDS}` : tag)
 export const kiteSeedOf = (p: Pick<PlayerInfo, 'tag' | 'phone'>) => kiteSeed(p.tag, kiteNoOf(p.phone))
 
-const seedOf = (tag: string) => { let h = 2166136261; for (const c of tag) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
+/** Stands for a tag without telling it: the same kites come out of it. For what is kept of the fest, see moments.ts. */
+export const veiled = (tag: string) => `~${seedOf(tag).toString(36)}`
+const seedOf = (tag: string) => {
+  const [, from, rest] = /^~([0-9a-z]+)(.*)$/.exec(tag) ?? []
+  let h = from ? parseInt(from, 36) | 0 : 2166136261
+  for (const c of from ? rest : tag) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  return h >>> 0
+}
 /** Numbers from 0 to 1, always the same ones for a seed. */
 function rolls(seed: number) {
   let a = seed

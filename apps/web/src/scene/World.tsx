@@ -179,7 +179,8 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
 export function World() {
   const surface = useRef<HTMLDivElement>(null)
   // Smooth edges are fixed once the canvas exists. A new canvas would restart the stage video.
-  const [smooth] = useState(() => GFX[get().quality].aa)
+  // Films in Realistic smooth theirs before the picture gets there, and doing it twice takes long without a graphics card
+  const [smooth] = useState(() => GFX[get().quality].aa && !(filming.on && GFX[get().quality].real))
   // The canvas goes back to this whenever the window changes size, so AutoResolution sets it here and not inside
   const [dpr, setDpr] = useState(() => (filming.on ? filming.dpr : Math.min(GFX[get().quality].dpr, devicePixelRatio)))
   // A drone's video is full HD whatever the graphics level or the screen

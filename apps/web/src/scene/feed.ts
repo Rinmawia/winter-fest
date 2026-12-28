@@ -1,6 +1,7 @@
 import { Anim, BOOTH_SPOT, CAROUSEL, COASTER, type CamSpot, DANCES, DONATION_BOOTH, FERRIS, GAME_BOOTHS, type Link, STAGE, ZIP } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { type Ent, camFocus, ents, me, serverNow } from '../lib/runtime.ts'
+import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { get, notify } from '../lib/store.ts'
 import { FAR_LAYER } from './Cull.tsx'
@@ -24,6 +25,8 @@ export const feed = {
 // Whatever Low leaves out of your own view may be right in front of this one
 feed.camera.layers.enable(FAR_LAYER)
 let last = 0
+/** Films are made without a graphics card, and the stage cam costs as much again as the picture itself. */
+const FILM_MS = 500
 
 type Kind = 'pit' | 'carnival' | 'player' | 'drones' | 'spot' | 'zip'
 let shot = { slot: -1, id: null as string | null, kind: 'pit' as Kind, caption: '', spot: null as CamSpot | null }
@@ -124,7 +127,7 @@ export function currentShot(): { ent: Ent | null; name: string; slot: number; ki
 export function updateFeed(): boolean {
   if (!feed.on || !feed.seen) return false
   const now = performance.now()
-  if (now - last < (GFX[get().quality].feedMs)) return false
+  if (now - last < (filming.on ? FILM_MS : GFX[get().quality].feedMs)) return false
   last = now
   const { ent, name, slot, kind } = currentShot()
   // On Low a shot of a person leaves out the distance behind them
