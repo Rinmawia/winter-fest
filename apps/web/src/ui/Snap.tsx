@@ -419,16 +419,15 @@ export function Camera() {
   const up = useStore((s) => s.kite)
   useEffect(() => { if (kite && !up && !shot) set({ phone: null }) }, [up, shot])
   const reel = useStore((s) => s.reel)
-  const [pose, setPose] = useState<number | null>(null)
+  const pose = useStore((s) => s.pose)
   const partner = useStore((s) => s.links.some((l) => l.kind === 'hands' && (l.leader === s.myId || l.follower === s.myId)))
-  const posePick = (code: number) => { strikePose(code); setPose((v) => (v === code ? null : code)) }
   const flip = () => {
     // Flipping turns the avatar around, so the view you were framing becomes the backdrop
     cam.yaw += Math.PI
     if (!selfie) me.ry = cam.yaw + Math.PI
     cam.selfie = !selfie
     set({ selfie: !selfie })
-    if (pose !== null) { strikePose(null); setPose(null) }
+    strikePose(null)
     autoFocus()
     setRing(null)
   }
@@ -539,7 +538,7 @@ export function Camera() {
           )}
           {(selfie || kite) && (
             <div className="cam-poses" role="group" aria-label="Poses">
-              {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => posePick(p.code)}>{p.name}</button>)}
+              {POSES.map((p) => <button key={p.code} className="cam-pose" aria-pressed={pose === p.code} onClick={() => strikePose(p.code)}>{p.name}</button>)}
               {partner && !kite && <button className="cam-pose kiss" onClick={() => askKiss()}>Kiss</button>}
               {partner && !kite && <button className="cam-pose kiss" onClick={() => askKiss('hug')}>Hug</button>}
             </div>

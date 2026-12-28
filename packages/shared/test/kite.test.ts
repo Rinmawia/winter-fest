@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CREST, DIP, ITEM_PRICE, KITE, KITE_KINDS, KITE_PATTERNS, KITE_SHAPES, KITE_SNAP, PhoneBit, REELS, STOCK, isCounted, kiteSeed, kiteSeedOf, reelOf, snapAfter, TLANG_FOOT, TLANG_PEAK, hill, kiteAt, kiteDesign, kiteOk, kiteUp } from '../src/index.ts'
+import { POSES, poseBits, poseOf, CREST, DIP, ITEM_PRICE, KITE, KITE_KINDS, KITE_PATTERNS, KITE_SHAPES, KITE_SNAP, PhoneBit, REELS, STOCK, isCounted, kiteSeed, kiteSeedOf, reelOf, snapAfter, TLANG_FOOT, TLANG_PEAK, hill, kiteAt, kiteDesign, kiteOk, kiteUp } from '../src/index.ts'
 
 const tags = Array.from({ length: 400 }, (_, i) => (i * 7919).toString(16).padStart(12, '0'))
 test('a kite costs 10 coins, each', () => { assert.equal(STOCK[KITE].price, 10); assert.ok(isCounted(KITE) && !ITEM_PRICE[KITE]) })
@@ -47,4 +47,14 @@ test('the string snaps in 5 of 100 flights, and never right away', () => {
   const gone = all.filter(Number.isFinite)
   assert.equal(gone.length, 50)
   assert.ok(gone.every((ms) => ms >= KITE_SNAP.from && ms <= KITE_SNAP.to))
+})
+
+test('a selfie pose shares the number with everything else the phone does', () => {
+  for (const code of [0, ...POSES.map((p) => p.code)]) for (const no of [0, KITE_KINDS - 1]) {
+    const phone = PhoneBit.selfie + PhoneBit.light + PhoneBit.kite + 7 * PhoneBit.reel + no * PhoneBit.kiteNo + poseBits(code)
+    assert.equal(poseOf(phone), code)
+    assert.ok((phone & 3) === PhoneBit.selfie && phone & PhoneBit.light && kiteUp({ hold: KITE, phone }) && reelOf(phone) === 7)
+    assert.equal(kiteSeedOf({ tag: 'a', phone }), kiteSeed('a', no))
+  }
+  assert.equal(poseOf(PhoneBit.selfie), 0)
 })

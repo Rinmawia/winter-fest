@@ -32,7 +32,7 @@ import { canFly, PUSH_FADE, force, stepAuras, wanding } from '../lib/magic.ts'
 import { CREATURE_TOP, Creature, Magic, stepLegends } from './Magic.tsx'
 import { Pets } from './Pets.tsx'
 import { MOUTH, MOUTH_HIP, RAISE, kissBend, kissLeans, sizeOf } from './body.ts'
-import { Avatar } from './Avatar.tsx'
+import { Avatar, striking } from './Avatar.tsx'
 import { JOINT } from './wardrobe.ts'
 import { Crowd } from './Crowd.tsx'
 import { crisp } from './crisp.ts'
@@ -406,8 +406,13 @@ function besideOnRide(l: Link, a: Ent, b: Ent, k: number, kb: number) {
     a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, (left * k) / (k + kb), (a.flat ? 0.72 : 0.3) * Math.min(k, kb), a.flat ? 0.1 : 0.2)
   }
   const how = closeNow(a.id, b.id)
-  if (how) closeThere(a, b, k, kb, how)
-  else if (Math.abs(left) < 1.2) resting(l, a, b, Math.sign(left) || 1)
+  if (how) return closeThere(a, b, k, kb, how)
+  freeHand(a, b)
+  if (Math.abs(left) < 1.2) resting(l, a, b, Math.sign(left) || 1)
+}
+/** Whoever takes the selfie has the other one on their left. A pose needs that hand, so for as long as it lasts they let go. */
+function freeHand(a: Ent, b: Ent) {
+  if ([a, b].some((e) => e.pose.link === 'handL' && striking(e.pose))) a.pose.grip = b.pose.grip = null
 }
 /** One of the two rests their head on the other, `b` being on this side of `a` (1 left, -1 right). */
 function resting(l: Link, a: Ent, b: Ent, side: number) {
@@ -537,6 +542,7 @@ function Simulation() {
         const kb = sizeOf(tallOf(players[b.id]?.look))
         const share = k / (k + kb)
         a.pose.grip = b.pose.grip = meetAt(gripOf(b.id), a, gap * swap * share, (a.anim === Anim.sit ? 0.2 : 0.72) * Math.min(k, kb) + 0.08 * Math.abs(k - kb) - (a.flat ? Math.max(0, out) / 2 : 0), 0.1)
+        if (!how) freeHand(a, b)
         // The follower copies the leader's moves. Pointing at the sky is up to each of them
         const point = b.id === myId ? pointing.on : b.anim === Anim.point
         if (kissing || hugging || !posing) b.anim = a.anim === Anim.lie || a.anim === Anim.point ? (point ? Anim.point : Anim.lie) : a.anim
@@ -601,7 +607,7 @@ function Simulation() {
       const back = 1.1 * (e.flat ?? 0)
       const lens = Math.hypot(camera.position.x - e.pos.x + Math.sin(e.ry) * back, camera.position.y - e.pos.y - 1.2 + (e.flat ?? 0), camera.position.z - e.pos.z + Math.cos(e.ry) * back)
       if (e === me) feed.meShown = !gone.includes(me.id)
-      e.obj.visible = e === me ? !(cam.photo && !cam.selfie && !cam.kite) && !gone.includes(me.id) && lens > 0.9 : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
+      e.obj.visible = e === me ? !(cam.photo && !cam.selfie && !cam.kite) && !gone.includes(me.id) && lens > (IN_TENT.has(me.anim) ? 0.4 : 0.9) : !blocked.includes(e.id) && !gone.includes(e.id) && !outOfShot(e.id) && lens > 1.7
     }
     if (streetOtb.since) dancers.set('otb', { pos: streetOtb.pos, since: streetOtb.since, loud: STREET_LOUD })
     stepLegends(dt)

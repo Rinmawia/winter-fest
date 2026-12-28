@@ -1,4 +1,4 @@
-import { isMaterial, isCargo, isFloaty, KITE, isPot, isRiceBeer, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
+import { WORKOUT, poseBits, isMaterial, isCargo, isFloaty, KITE, isPot, isRiceBeer, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
 import type { Close } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { flyKite, kiteHint } from './kite.ts'
@@ -115,11 +115,18 @@ export function kiss(how: Close) {
 }
 /** Lying down, one arm goes up to a star. Everyone sees it, and the two of a pair each do it on their own. */
 export const pointing = { on: false }
-/** Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. */
+/**
+ * Holds a selfie pose until another is picked, the same one is tapped again, or the camera closes. It is not an emote:
+ * it only takes the free hand and the head, so you can go on walking, sitting, lying, riding or dancing.
+ */
 export function strikePose(code: number | null) {
-  if (code === null || (emote.code === code && performance.now() < emote.until)) { emote.until = 0; return }
-  emote.code = code
-  emote.until = Infinity
+  const next = code === get().pose ? null : code
+  set({ pose: next })
+  if (!next) return
+  pointing.on = false
+  if (me.pose.cradle) toast('Your free hand is holding your little friend. You can pose once you put them down.')
+  else if (WORKOUT.has(me.anim)) toast('Both hands are busy here. You can pose when you are done.')
+  else if (inKiss()) toast('Your pose comes back after this.')
 }
 export function hopOff() {
   // Not with somebody on the back seat
@@ -130,7 +137,7 @@ export function hopOff() {
 
 /** Hand position and flash as one number, see PhoneBit. */
 const phoneState = (s: ReturnType<typeof get>) =>
-  (!s.phone || s.phone === 'booth' || s.kiteCam ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0) + (s.kite ? PhoneBit.kite + s.reel * PhoneBit.reel : 0) + (s.hold === KITE ? s.kiteNo * PhoneBit.kiteNo : 0)
+  (!s.phone || s.phone === 'booth' || s.kiteCam ? PhoneBit.away : s.phone !== 'camera' ? PhoneBit.look : s.selfie ? PhoneBit.selfie : PhoneBit.shoot) + (s.light ? PhoneBit.light : 0) + (s.kite ? PhoneBit.kite + s.reel * PhoneBit.reel : 0) + (s.hold === KITE ? s.kiteNo * PhoneBit.kiteNo : 0) + (s.phone === 'camera' && (s.selfie || s.kiteCam) ? poseBits(s.pose) : 0)
 /** Tells everyone, and our own avatar, what is in our hands. */
 export function syncHands(force = false) {
   const s = get()
