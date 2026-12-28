@@ -111,6 +111,9 @@ function grow(o: THREE.Object3D, was: THREE.Matrix4, by: number, camera: THREE.C
   m[14] += up.z
 }
 
+/** While the world is drawn for a mirror: names over heads are not things, so they are not in it. */
+export const inMirror = { on: false }
+
 /** Hands a label's sprite over, until the function it gives back is called. What is on it comes from `write`. */
 export function crisp(sprite: THREE.Sprite) {
   const t: Tag = { sprite, w: 1, h: 1, name: false, solid: false, paint: () => {}, el: null, sharp: 0, was: 0, still: 0, exactAt: 0, query: null, asked: 0, counting: false, covered: null, coveredAt: 0, under: false, drawn: false, on: false, back: false, shown: false, left: 0, top: 0, z: 0, x: 0, y: 0, k: 0, larger: 1, depth: 0 }
@@ -130,7 +133,7 @@ export function crisp(sprite: THREE.Sprite) {
       grow(sprite, own, t.larger, camera)
     }
     const m = sprite.material
-    m.opacity = mine && t.on ? 0 : 1
+    m.opacity = inMirror.on || (mine && t.on) ? 0 : 1
     // Takes away what the canvas has there, by as much as the bubble would cover it
     m.blending = mine && t.back ? THREE.CustomBlending : THREE.NormalBlending
   }

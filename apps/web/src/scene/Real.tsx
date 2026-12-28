@@ -5,10 +5,13 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { RIVER, WATER, hill } from '@winter-fest/shared'
 import { farSight } from '../lib/farSight.ts'
 import { filming } from '../lib/filming.ts'
+import { asOthers } from '../lib/firstPerson.ts'
 import { GFX } from '../lib/gfx.ts'
 import { sky } from '../lib/sky.ts'
+import type { MirrorLook } from '../lib/scene.ts'
 import { get } from '../lib/store.ts'
 import { bodyMat, bodyDepth } from './Crowd.tsx'
+import { inMirror } from './crisp.ts'
 import { closeLens, openLens, portraitOn, throughLens, lensWanted } from './portraitLens.ts'
 import { jointDepth, jointMat } from './prims.tsx'
 import { ROUGH, bumps } from './groundLook.ts'
@@ -42,14 +45,36 @@ const PLACE = `
       vec3 u = place(at + vec2(0., px.y)) - p, b = p - place(at - vec2(0., px.y));
       return normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(b.z) ? u : b));
     }`
+/** Whether a point `w` of the world lies on the river. */
+const ON_RIVER = `
+    bool onRiver(vec3 w, float gone) { return abs(w.y - ${WATER.toFixed(2)}) < .03 + gone * .0015 && w.x > ${RIVER.x0.toFixed(1)} && w.x < ${RIVER.x1.toFixed(1)} && w.z > ${RIVER.z0.toFixed(1)} && w.z < ${RIVER.z1.toFixed(1)}; }`
+/**
+ * Reflections (Settings, Scene). `full`: worked out for every pixel and not for every fourth. `steps`: how closely each
+ * ray looks. `upside`: the world is drawn a second time as the water sees it, so that also what is above the picture is
+ * in the mirror; this is its size against the picture's, and 0 is without.
+ */
+const MIRRORS: Record<MirrorLook, { full: boolean; steps: number; grow: number; upside: number }> = {
+  low: { full: false, steps: 30, grow: 1.21, upside: 0 },
+  medium: { full: true, steps: 56, grow: 1.09, upside: 0 },
+  high: { full: true, steps: 56, grow: 1.09, upside: 0.5 },
+  best: { full: true, steps: 80, grow: 1.055, upside: 1 },
+}
+const MOST_STEPS = Math.max(...Object.values(MIRRORS).map((m) => m.steps))
 /** How far the moon's light in the air is followed, in metres. Its shadows end a little further on. */
 const MOONLIT = 46
 
-function build() {
-  const world = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) })
+/** Room for a picture of the world. */
+function canvas(more: THREE.RenderTargetOptions = {}) {
+  const t = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, ...more })
   // With this three.js writes the same encoded colors as on the canvas, so see-through things mix just as they do at the other levels
-  world.texture.colorSpace = THREE.SRGBColorSpace
-  ;(world as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }).isXRRenderTarget = true
+  t.texture.colorSpace = THREE.SRGBColorSpace
+  ;(t as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }).isXRRenderTarget = true
+  return t
+}
+
+function build() {
+  const world = canvas({ depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) })
+  const upside = canvas()
   const light = half()
   const rays = half()
   const mirror = half()
@@ -113,9 +138,11 @@ function build() {
    */
   const mirrorMat = quadMat({
     ...seen, proj: lightMat.uniforms.proj, unproj: lightMat.uniforms.unproj, px: { value: new THREE.Vector2() }, world: { value: new THREE.Matrix4() }, tNoise: { value: noiseTex() }, sky: { value: new THREE.Color() }, t: { value: 0 }, dry: { value: false },
+    full: { value: false }, steps: { value: 30 }, grow: { value: 1.21 }, tUpside: { value: upside.texture }, upside: { value: new THREE.Matrix4() }, level: { value: 0 }, has: { value: false },
   }, `
-    uniform sampler2D tWorld, tDepth, tNoise; uniform mat4 proj, unproj, world; uniform vec2 px; uniform vec3 sky; uniform float t, near, far; uniform bool dry;
-    ${LINEAR}${DISTANCE}${PLACE}${ROUGH}
+    uniform sampler2D tWorld, tDepth, tNoise; uniform mat4 proj, unproj, world; uniform vec2 px; uniform vec3 sky; uniform float t, near, far, grow, level; uniform bool dry, full, has; uniform int steps;
+    uniform sampler2D tUpside; uniform mat4 upside;
+    ${LINEAR}${DISTANCE}${PLACE}${ROUGH}${ON_RIVER}
     void main() {
       vec2 uv = mid(at);
       float d = texture2D(tDepth, uv).r;
@@ -125,7 +152,7 @@ function build() {
       float gone = -p.z;
       if (gone > 110.) return;
       vec3 w = (world * vec4(p, 1.)).xyz;
-      bool river = !dry && abs(w.y - ${WATER.toFixed(2)}) < .03 + gone * .0015 && w.x > ${RIVER.x0.toFixed(1)} && w.x < ${RIVER.x1.toFixed(1)} && w.z > ${RIVER.z0.toFixed(1)} && w.z < ${RIVER.z1.toFixed(1)};
+      bool river = !dry && onRiver(w, gone);
       float k = (texture2D(tWorld, uv).a - 1.) / ${MIRROR_ALPHA}.;
       if (!river && k < .07) return;
       vec3 n = facing(p), up = normalize(mat3(world) * n);
@@ -135,7 +162,7 @@ function build() {
         vec2 q = w.xz;
         vec2 a = vec2(texture2D(tNoise, q * .05 + vec2(t * .011, t * .007)).r, texture2D(tNoise, q * .053 + .5 - vec2(t * .009, -t * .008)).r) - .5;
         vec2 b = vec2(texture2D(tNoise, q * .23 + vec2(-t * .03, t * .024)).r, texture2D(tNoise, q * .21 + .3 + vec2(t * .027, t * .02)).r) - .5;
-        up = normalize(vec3((a.x + b.x) * .1, 1., (a.y + b.y) * .1));
+        up = normalize(vec3(a.x * .045 + b.x * .07, 1., a.y * .045 + b.y * .07));
       } else if (river) return;
       else if (up.y > .8) up = normalize(vec3((texture2D(tNoise, w.xz * .4).r - .5) * .03, 1., (texture2D(tNoise, w.xz * .4 + .5).r - .5) * .03));
       n = normalize(up * mat3(world));
@@ -144,11 +171,31 @@ function build() {
       float much = min(1., k) * smoothstep(110., 60., gone) * (k > .5 ? .1 + .72 * graze : .25 + .5 * graze);
       if (much < .01) return;
 
-      float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+      // What the second drawing saw. It is right to the hair for all that lies on its level, and near enough for the rest
+      vec4 seen = vec4(0.);
+      if (has && up.y > .8) {
+        vec3 far_ = w + mat3(world) * ray * 14.;
+        vec4 c = upside * vec4(far_, 1.);
+        vec2 to = c.xy / c.w * .5 + .5;
+        if (c.w > 0.) {
+          // The smallest ripples draw what stands at the water out into long streaks, more so further off
+          float blur = river ? .004 + .014 * smoothstep(2., 30., gone) : 0.;
+          for (int i = 0; i < 6; i++) {
+            seen.rgb += min(linear(texture2D(tUpside, clamp(to + vec2(0., (float(i) - 2.5) * blur), .001, .999)).rgb), vec3(1.6)) / 6.;
+            if (!river) { seen.rgb *= 6.; break; }
+          }
+          seen.a = 1.;
+        }
+        if (seen.a > 0. && abs(w.y - level) < .035 + gone * .0015) { gl_FragColor = vec4(seen.rgb * much, much); return; }
+      }
+
+      // Small pictures get their rays in uneven steps, which are smoothed over later
+      float dice = full ? .5 : fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
       vec3 from = p + n * (.02 + gone * .002);
       float step_ = .035 + gone * .006, s = step_ * (.4 + .6 * dice), was = 0.;
       vec2 hit = vec2(-1.);
-      for (int i = 0; i < 30; i++) {
+      for (int i = 0; i < ${MOST_STEPS}; i++) {
+        if (i >= steps) break;
         vec3 q = from + ray * s;
         if (q.z > -near) break;
         vec4 c = proj * vec4(q, 1.);
@@ -168,17 +215,32 @@ function build() {
           }
         }
         was = s;
-        step_ *= 1.21; s += step_;
+        step_ *= grow; s += step_;
       }
       // What the picture doesn't know: the woods stand dark round the river, and only straight up there is sky
       float high = dot(ray, vec3(world[0].y, world[1].y, world[2].y));
-      vec3 got = river ? sky * mix(vec3(.13, .22, .15), vec3(.62, .74, .72), smoothstep(.3, .8, high)) : sky, else_ = got;
+      vec3 got = river ? sky * mix(vec3(.13, .22, .15), vec3(.62, .74, .72), smoothstep(.3, .8, high)) : sky;
+      if (seen.a > 0.) got = seen.rgb;
+      vec3 else_ = got;
       if (hit.x >= 0.) {
         // Towards the edge of the picture less and less is known
         vec2 e = smoothstep(0., .09, hit) * smoothstep(1., .91, hit);
         got = mix(else_, min(linear(texture2D(tWorld, hit).rgb), vec3(1.6)), e.x * e.y);
       }
       gl_FragColor = vec4(got * much, much);
+    }`)
+
+  /** Draws nothing, but only where something level mirrors, so that the graphics card can tell whether there is any. */
+  const askMat = quadMat({ ...seen, unproj: lightMat.uniforms.unproj, px: mirrorMat.uniforms.px, world: mirrorMat.uniforms.world, dry: mirrorMat.uniforms.dry }, `
+    uniform sampler2D tWorld, tDepth; uniform mat4 unproj, world; uniform vec2 px; uniform bool dry;
+    ${PLACE}${ON_RIVER}
+    void main() {
+      vec2 uv = mid(at);
+      float d = texture2D(tDepth, uv).r;
+      if (d >= 1.) discard;
+      vec3 p = place(uv, d);
+      if (-p.z > 110. || texture2D(tWorld, uv).a < 1. + ${MIRROR_ALPHA}. * .45 && (dry || !onRiver((world * vec4(p, 1.)).xyz, -p.z))) discard;
+      gl_FragColor = vec4(1.);
     }`)
 
   /**
@@ -263,8 +325,8 @@ function build() {
     void main() { vec2 h = px * .5; gl_FragColor = (texture2D(tex, at + vec2(px.x, 0.)) + texture2D(tex, at - vec2(px.x, 0.)) + texture2D(tex, at + vec2(0., px.y)) + texture2D(tex, at - vec2(0., px.y))
       + 2. * (texture2D(tex, at + h) + texture2D(tex, at - h) + texture2D(tex, at + vec2(h.x, -h.y)) + texture2D(tex, at + vec2(-h.x, h.y)))) / 12.; }`, { blending: THREE.AdditiveBlending, transparent: true })
 
-  const lastMat = quadMat({ ...seen, tLight: { value: light.texture }, tRays: { value: rays.texture }, tMirror: { value: mirror.texture }, tGlow: { value: glows[0].texture }, px: { value: new THREE.Vector2() }, corners: { value: 1 }, air: { value: 1 }, glow: { value: 1 }, film: { value: 1 }, reflects: { value: 0 } }, `${LINEAR}
-    uniform sampler2D tWorld, tDepth, tLight, tRays, tMirror, tGlow; uniform vec2 px; uniform float near, far, corners, air, glow, film, reflects;
+  const lastMat = quadMat({ ...seen, tLight: { value: light.texture }, tRays: { value: rays.texture }, tMirror: { value: mirror.texture }, tGlow: { value: glows[0].texture }, px: { value: new THREE.Vector2() }, corners: { value: 1 }, air: { value: 1 }, glow: { value: 1 }, film: { value: 1 }, reflects: { value: 0 }, full: { value: false } }, `${LINEAR}
+    uniform sampler2D tWorld, tDepth, tLight, tRays, tMirror, tGlow; uniform vec2 px; uniform float near, far, corners, air, glow, film, reflects; uniform bool full;
     ${DISTANCE}
     void main() {
       vec4 s = texture2D(tWorld, at);
@@ -276,13 +338,13 @@ function build() {
       for (int i = 0; i < ${filming.on ? 4 : 16}; i++) {
         vec2 uv = at + ${filming.on ? '(vec2(float(i % 2), float(i / 2)) * 2. - 1.)' : '(vec2(float(i % 4), float(i / 4)) - 1.5) * 2.'} * px;
         float k = 1e-3 + max(0., 1. - abs(away(texture2D(tDepth, uv).r) - d) / (.03 * d + .05));
-        l += texture2D(tLight, uv).r * k; rays += texture2D(tRays, uv).rgb * k; if (reflects > 0.) back += texture2D(tMirror, mix(at, uv, .8)) * k; sum += k;
+        l += texture2D(tLight, uv).r * k; rays += texture2D(tRays, uv).rgb * k; if (reflects > 0. && !full) back += texture2D(tMirror, mix(at, uv, .8)) * k; sum += k;
       }
       l = mix(1., l / sum, corners);
       // Light goes on from one wall to the next, so pale and colored corners stay lighter. What shines by itself stays bright
       vec3 own = min(c, 1.), shade = max(vec3(l), ((l * (2.0404 * own - .3324) + (.6417 - 4.7951 * own)) * l + (2.7552 * own + .6903)) * l);
       c = c * mix(shade, vec3(1.), smoothstep(.45, .95, max(c.r, max(c.g, c.b))));
-      back *= reflects / sum;
+      back = full && reflects > 0. ? texture2D(tMirror, at) * reflects : back * reflects / sum;
       c = c * (1. - back.a) + back.rgb;
       c += rays / sum * air + texture2D(tGlow, at).rgb * .014 * glow;
       vec3 f = c * 1.02;
@@ -293,7 +355,7 @@ function build() {
       c = pow(c, vec3(1. / 2.2)) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
       gl_FragColor = vec4(c, min(s.a, 1.));
     }`)
-  return { world, light, rays, mirror, glows, seen, lightMat, mirrorMat, raysMat, brightMat, downMat, upMat, lastMat, tap, quad: new FullScreenQuad() }
+  return { world, upside, few: new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), light, rays, mirror, glows, seen, lightMat, mirrorMat, askMat, raysMat, brightMat, downMat, upMat, lastMat, tap, quad: new FullScreenQuad() }
 }
 let kit: ReturnType<typeof build> | null = null
 
@@ -301,7 +363,8 @@ const size = new THREE.Vector2()
 function fitTo(k: NonNullable<typeof kit>, w: number, h: number) {
   if (k.world.width === w && k.world.height === h) return
   k.world.setSize(w, h)
-  for (const t of [k.light, k.rays, k.mirror]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+  k.few.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
+  for (const t of [k.light, k.rays]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
   k.glows.forEach((g, i) => g.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))))
   for (const m of [k.lightMat, k.mirrorMat, k.raysMat, k.lastMat]) m.uniforms.px.value.set(1 / w, 1 / h)
 }
@@ -373,6 +436,76 @@ function closeEven() {
   even = null
 }
 
+/** The camera under the water, or under the ground, that looks up at what is mirrored there. */
+const below = new THREE.PerspectiveCamera()
+below.matrixAutoUpdate = false
+const cut = new THREE.Plane()
+const cut4 = new THREE.Vector4()
+const corner = new THREE.Vector4()
+const gaze = new THREE.Vector3()
+/** Draws the world as it is seen in a mirror that lies at the height `level`. Nothing below that is drawn. */
+function drawUpside(k: NonNullable<typeof kit>, gl: THREE.WebGLRenderer, scene: THREE.Scene, c: THREE.PerspectiveCamera, level: number) {
+  c.matrixWorld.decompose(below.position, below.quaternion, below.scale)
+  below.position.y = 2 * level - below.position.y
+  below.quaternion.set(-below.quaternion.x, below.quaternion.y, -below.quaternion.z, below.quaternion.w)
+  below.updateMatrix()
+  below.matrixWorld.copy(below.matrix)
+  below.matrixWorldInverse.copy(below.matrixWorld).invert()
+  below.layers.mask = c.layers.mask
+  below.near = c.near
+  below.far = c.far
+  below.projectionMatrix.copy(c.projectionMatrix)
+  // The near side of what it sees is laid onto the mirror (Lengyel, "Oblique view frustum")
+  cut.normal.set(0, 1, 0)
+  cut.constant = -(level + 0.012)
+  cut.applyMatrix4(below.matrixWorldInverse)
+  cut4.set(cut.normal.x, cut.normal.y, cut.normal.z, cut.constant)
+  const p = below.projectionMatrix.elements
+  corner.set((Math.sign(cut4.x) + p[8]) / p[0], (Math.sign(cut4.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14])
+  cut4.multiplyScalar(2 / cut4.dot(corner))
+  p[2] = cut4.x
+  p[6] = cut4.y
+  p[10] = cut4.z + 1
+  p[14] = cut4.w
+  below.projectionMatrixInverse.copy(below.projectionMatrix).invert()
+  k.mirrorMat.uniforms.upside.value.multiplyMatrices(below.projectionMatrix, below.matrixWorldInverse)
+  k.mirrorMat.uniforms.level.value = level
+  gl.setRenderTarget(k.upside)
+  // Everything is where it was a moment ago
+  const auto = scene.matrixWorldAutoUpdate
+  scene.matrixWorldAutoUpdate = false
+  inMirror.on = true
+  asOthers(() => gl.render(scene, below))
+  inMirror.on = false
+  scene.matrixWorldAutoUpdate = auto
+}
+/** The height of the water in view: the river's from its banks, else the ground's a few steps ahead. */
+function levelOf(c: THREE.PerspectiveCamera) {
+  const { x, y, z } = c.position
+  if (x > RIVER.x0 - 15 && x < RIVER.x1 + 15 && z > RIVER.z0 - 15 && z < RIVER.z1 + 15 && y > WATER && hill(x, z) < WATER + 7) return WATER
+  c.getWorldDirection(gaze)
+  // Where the middle of the lower half looks, not too far off
+  const ahead = Math.min(9, Math.max(1.5, (y - hill(x, z)) * 1.6))
+  const flat = Math.hypot(gaze.x, gaze.z) || 1
+  return Math.min(y - 0.05, hill(x + (gaze.x / flat) * ahead, z + (gaze.z / flat) * ahead))
+}
+/** Whether water was in view when last asked. The answer comes a frame or two later. */
+const wet = { query: null as WebGLQuery | null, asked: false, seen: false }
+function askWater(k: NonNullable<typeof kit>, gl: THREE.WebGLRenderer, pass: (m: THREE.Material, to: THREE.WebGLRenderTarget | null) => void) {
+  const ctx = gl.getContext() as WebGL2RenderingContext
+  if (wet.asked) {
+    if (!ctx.getQueryParameter(wet.query!, ctx.QUERY_RESULT_AVAILABLE)) return
+    wet.seen = !!ctx.getQueryParameter(wet.query!, ctx.QUERY_RESULT)
+    wet.asked = false
+  }
+  wet.query ??= ctx.createQuery()
+  if (!wet.query) return void (wet.seen = true)
+  ctx.beginQuery(ctx.ANY_SAMPLES_PASSED, wet.query)
+  pass(k.askMat, k.few)
+  ctx.endQuery(ctx.ANY_SAMPLES_PASSED)
+  wet.asked = true
+}
+
 let odd = false
 /** Draws your own view onto the canvas, finished if the level asks for it, and with a soft background in portrait mode. `shot` is a photo, `fine` one of a drone's pictures, which gets smooth edges at every level. */
 export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, shot = false, fine = false) {
@@ -403,15 +536,24 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   const cones = [...shafts].filter((s) => s.cone.visible)
   for (const s of cones) s.cone.visible = false
   gl.render(scene, camera)
-  for (const s of cones) s.cone.visible = true
 
   const c = camera as THREE.PerspectiveCamera
   k.seen.near.value = c.near
   k.seen.far.value = c.far
+  const like = get().scene
+  const how = MIRRORS[like.mirrors] ?? MIRRORS.high
+  // Films do without: each picture would take them too long
+  const reflects = filming.on ? 0 : like.reflect / 100
+  const upside = reflects > 0 && how.upside > 0 && wet.seen && c.position.y > WATER + 0.1
+  if (upside) {
+    const [w, h] = [Math.ceil(size.x * how.upside), Math.ceil(size.y * how.upside)]
+    if (k.upside.width !== w || k.upside.height !== h) k.upside.setSize(w, h)
+    drawUpside(k, gl, scene, c, levelOf(c))
+  }
+  for (const s of cones) s.cone.visible = true
   const u = k.lightMat.uniforms
   u.proj.value.copy(c.projectionMatrix)
   u.unproj.value.copy(c.projectionMatrixInverse)
-  const like = get().scene
   const last = k.lastMat.uniforms
   last.corners.value = like.corners / 100
   // By day everything white would shine
@@ -419,15 +561,21 @@ export function drawView(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: TH
   last.film.value = like.film / 100
   // What is turned off costs nothing
   if (like.corners) pass(k.lightMat, k.light)
-  // Films do without: each picture would take them too long
-  last.reflects.value = filming.on ? 0 : like.reflect / 100
-  if (last.reflects.value) {
+  last.reflects.value = reflects
+  if (reflects) {
+    const [w, h] = how.full ? [size.x, size.y] : [Math.ceil(size.x / 2), Math.ceil(size.y / 2)]
+    if (k.mirror.width !== w || k.mirror.height !== h) k.mirror.setSize(w, h)
     const m = k.mirrorMat.uniforms
     m.world.value.copy(c.matrixWorld)
     m.dry.value = c.position.y < WATER + 0.1
     m.t.value = (performance.now() / 1000) % 3600
     const f = sky.color.fog
     m.sky.value.setRGB(f.x ** 2.2, f.y ** 2.2, f.z ** 2.2).multiplyScalar(0.9)
+    m.full.value = last.full.value = how.full
+    m.steps.value = how.steps
+    m.grow.value = how.grow
+    m.has.value = upside
+    if (how.upside) askWater(k, gl, pass)
     pass(k.mirrorMat, k.mirror)
   }
   last.air.value = like.rays && lightAir(k, c) ? like.rays / 100 : 0
@@ -465,9 +613,9 @@ export function RealShadows() {
       gl.shadowMap.enabled = false
       if (!kit) return
       // Some hundred megabytes on a big screen
-      for (const t of [kit.world, kit.light, kit.rays, kit.mirror, ...kit.glows]) t.dispose()
+      for (const t of [kit.world, kit.upside, kit.few, kit.light, kit.rays, kit.mirror, ...kit.glows]) t.dispose()
       kit.world.depthTexture?.dispose()
-      for (const m of [kit.lightMat, kit.mirrorMat, kit.raysMat, kit.brightMat, kit.downMat, kit.upMat, kit.lastMat]) m.dispose()
+      for (const m of [kit.lightMat, kit.mirrorMat, kit.askMat, kit.raysMat, kit.brightMat, kit.downMat, kit.upMat, kit.lastMat]) m.dispose()
       kit.quad.dispose()
       kit = null
     }
