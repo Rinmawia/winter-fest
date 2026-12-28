@@ -160,7 +160,7 @@ export type DroneAt = [x: number, y: number, z: number, yaw: number, pitch: numb
 /** Most players the player list shows with their coins. */
 export const RICH_MAX = 200
 /** Goes up when older pages can no longer talk to the server. They reload. */
-export const PROTOCOL = 43
+export const PROTOCOL = 44
 
 /** What a server announcement is about, so chat and the banner can colour it. */
 export type AnnounceKind = 'fest' | 'game' | 'charity' | 'invite' | 'ride' | 'admin' | 'music'
@@ -247,8 +247,8 @@ export type ClientMsg =
   | { t: 'hold'; item: ItemId | null; phone: number }
   | { t: 'give'; to: string; item: ItemId }
   /** Hand over something owned for good: a bought or won toy, piece or pet, by its key in `owned`. */
-  /** `wrap` hides what it is until they open it. */
-  | { t: 'gift'; to: string; key: string; wrap?: boolean }
+  /** `wrap` hides what it is until they open it. With `buy` it is a new skin for them, paid with your coins once they accept. */
+  | { t: 'gift'; to: string; key: string; wrap?: boolean; buy?: boolean }
   | { t: 'takeGift'; from: string; ok: boolean }
   /** Answer to an offer. `has` means it was turned down only because they own one. */
   | { t: 'take'; from: string; ok: boolean; has?: boolean }
@@ -407,11 +407,11 @@ export type ServerMsg =
   | { t: 'offer'; from: string; item: ItemId }
   | { t: 'gave'; to: string; item: ItemId }
   /** Someone wants to give you something they own, see ClientMsg gift. */
-  | { t: 'gift'; from: string; key: string; wrap?: boolean }
+  | { t: 'gift'; from: string; key: string; wrap?: boolean; buy?: boolean }
   /** A wrapped gift you accepted is yours now: time to open it. */
   | { t: 'unwrap'; from: string; key: string }
-  /** Your gift went through. */
-  | { t: 'gifted'; to: string; key: string }
+  /** Your gift went through. `paid` is what a skin bought for them cost you. */
+  | { t: 'gifted'; to: string; key: string; paid?: number }
   | { t: 'chat'; id: string; name: string; text: string; near?: boolean }
   /** Only to people close enough to see the dots over their head. */
   | { t: 'typing'; id: string; on: boolean }

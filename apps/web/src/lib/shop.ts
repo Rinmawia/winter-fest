@@ -37,6 +37,13 @@ function toOrder(keys: string[]) {
   orderIn(keys[0].startsWith('pet.') ? 'pets' : keys[0].startsWith('legend.') ? 'skins' : keys[0].startsWith('att.') || isItem(keys[0]) ? 'weapons' : 'clothes', keys)
   toast('The Store is closed up here, so it is in your order now. A rider brings it.')
 }
+/** A new skin for somebody else. The coins are only taken when they accept. False when it could not be offered. */
+export function buyGift(to: string, key: string, wrap: boolean): boolean {
+  if (onHill()) { toast('The Store is closed up here. Buy the gift once you are back in the fest.'); return false }
+  if (!canPay(priceOf(key) ?? 0)) return false
+  send({ t: 'gift', to, key, wrap, buy: true })
+  return true
+}
 /** Something found in the secondhand pile. The server knows its price. */
 export function buyFind(key: string, price: number) {
   if (canPay(price)) send({ t: 'pileBuy', item: key })

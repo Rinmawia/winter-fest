@@ -2,7 +2,7 @@ import { type Connection, Server, type WSMessage, getServerByName, routePartykit
 import {
   type DroneAt, DRONE_LOST_MS, DRONE_SEE_M, RN, RN_LAP, Anim, FLOWER, FLOWERS, type FlowerItem, type Wilts, isFlower, CLOVER, type Fetch, fetchOk, fetchTimes, KITE, KITE_KINDS, PhoneBit, poseBits, poseOf, kiteOk, snapAfter, atCafe, type RiderSort, WORK_ITEM, LIFT_UP, MOLE_MS, POWERS, bowRing, collide, groundAt, SPELL, SPELL_SPEED, type SpellId, isSpell, ANIM_MAX, type Pinned, BOOTH_FRAMES, BUBBLE_M, BOOTH_MAX, BOOTH_PRINTS, type BoothPod, type Close, boothLength, RICH_MAX, LINK_KINDS, CAPTION_MAX, CHAT_MAX, type ClientMsg, GAMES, LIVE_SCORES, type Entry, type GameId, type Link, NAME_MAX, AFK_MS, NEAR_M, PARTY, POS_BYTES, REPLY_MAX, type Shot, SMALL_CROWD, type SnapReply, type PlayerInfo, type Pos, SNAP_IMG_MAX, SNAP_TTL_MS, WALL_IMG_MAX, WALL_MAX, WALL_TTL_MS, type WallPhoto,
   SPAWN, STATUS_MAX, SUPER_IMG_MAX, SUPER_MAX, type Donation, type SponsorEdit, SUPER_TIERS, type Score, type Scores, type WarTop, type BlastWinner, type ServerMsg, type SnapMeta, type SuperChat, TICK_MS, WISH_MAX, inWorld, TLANG, hill, type Wish,
-  type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, nameOf, wearable, PILE, type PileThing, dealPile, pileFar,
+  type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, legendOf, saidOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
   API, type BucketItem, type FishId, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, inMug, isPot, isRiceBeer, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
@@ -90,7 +90,7 @@ export interface Player extends PlayerInfo {
   invAsks?: Map<string, number>
   offers: Map<string, { item: ItemId; at: number }>
   /** Owned things someone wants to hand over, by who it is from. */
-  gifts: Map<string, { key: string; at: number; wrap: boolean }>
+  gifts: Map<string, { key: string; at: number; wrap: boolean; buy: boolean }>
   game?: { id: GameId; at: number }
   carnival?: { id: CarnivalGame; at: number }
   /** In a match: health left, when they are back in, and how much gel they may still land. */
@@ -1070,12 +1070,18 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         const to = this.players.get(String(m.to))
         const key = String(m.key)
         if (!to || to.id === me.id || to.bot || to.uid === me.uid) return
-        if (!this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That is not yours to give.' })
-        if (this.owned(to.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: `${to.name} already has a ${nameOf(key).toLowerCase()}.` })
+        const buy = m.buy === true
+        if (buy) {
+          // A new skin for somebody else. Nothing is paid before they accept, see takeGift
+          if (!legendOf(key)) return
+          if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: SHUT })
+          if (this.coins(me.uid) < priceOf(key)!) return this.sendTo(me.id, { t: 'notice', text: 'You need more coins for that.' })
+        } else if (!this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That is not yours to give.' })
+        if (this.owned(to.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: `${to.name} already has a ${saidOf(key)}.` })
         const wrap = m.wrap === true
-        to.gifts.set(me.id, { key, at: Date.now(), wrap })
+        to.gifts.set(me.id, { key, at: Date.now(), wrap, buy })
         // A wrapped gift keeps its secret until it is opened
-        return this.sendTo(to.id, wrap ? { t: 'gift', from: me.id, key: '', wrap } : { t: 'gift', from: me.id, key })
+        return this.sendTo(to.id, wrap ? { t: 'gift', from: me.id, key: '', wrap } : { t: 'gift', from: me.id, key, ...(buy && { buy }) })
       }
       case 'takeGift':
         return this.takeGift(me, String(m.from), m.ok === true)
@@ -1601,8 +1607,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     const gift = me.gifts.get(fromId)
     me.gifts.delete(fromId)
     if (!from || !gift || Date.now() - gift.at > ASK_TTL) return
-    const { key, wrap } = gift
-    if (!ok) return this.sendTo(from.id, { t: 'notice', text: `${me.name} said no thanks to the ${wrap ? 'wrapped gift' : nameOf(key).toLowerCase()}.` })
+    const { key, wrap, buy } = gift
+    if (!ok) return this.sendTo(from.id, { t: 'notice', text: `${me.name} said no thanks to the ${wrap ? 'wrapped gift' : saidOf(key)}.${buy ? ' You were not charged.' : ''}` })
+    if (buy) return this.buyFor(from, me, key, wrap)
     // Checked again now: either side may have bought, given or worn it since the offer
     if (!this.owned(from.uid).includes(key) || this.owned(me.uid).includes(key)) return this.sendTo(me.id, { t: 'notice', text: 'That gift is no longer available.' })
     this.sql`DELETE FROM owned WHERE uid = ${from.uid} AND item = ${key}`
@@ -1626,6 +1633,20 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sendAll(me.uid, { t: 'owned', items: this.owned(me.uid) })
     this.sendTo(from.id, { t: 'gifted', to: me.id, key })
     if (wrap) this.sendTo(me.id, { t: 'unwrap', from: from.name, key })
+  }
+  /** A skin bought as a gift, once `to` said yes. The buyer keeps whatever they own themselves. */
+  buyFor(from: Player, to: Player, key: string, wrap: boolean) {
+    const price = priceOf(key)!
+    const no = (mine: string, theirs: string) => { this.sendTo(from.id, { t: 'notice', text: mine }); this.sendTo(to.id, { t: 'notice', text: theirs }) }
+    // Checked again now: they may have got it, or the coins may be spent, since the offer
+    if (this.owned(to.uid).includes(key)) return no(`${to.name} already has a ${saidOf(key)}. You were not charged.`, 'You already have that one.')
+    // No await from the balance check on, so the same coins cannot be spent twice
+    if (this.coins(from.uid) < price) return no(`You no longer have enough coins for ${to.name}'s gift.`, 'That gift is no longer available.')
+    if (!this.book(from.uid, -price, 'item', `${from.uid}:${key}:${crypto.randomUUID()}`)) return
+    this.give(to.uid, key)
+    this.sql`INSERT INTO gifts (from_uid, to_uid, item, ts) VALUES (${from.uid}, ${to.uid}, ${key}, ${Date.now()})`
+    this.sendTo(from.id, { t: 'gifted', to: to.id, key, paid: price })
+    if (wrap) this.sendTo(to.id, { t: 'unwrap', from: from.name, key })
   }
   take(me: Player, fromId: string, ok: boolean, has = false) {
     const from = this.players.get(fromId)

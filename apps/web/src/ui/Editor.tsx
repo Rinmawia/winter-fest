@@ -1,5 +1,5 @@
 import { type AvatarLook, LEGENDS, LEGEND_IDS, LEGENDS_BY_PRICE, legendKey, legendOf, nameOf, BODY_STEPS, OUTFIT_SLOTS, COLORS, HEADS, type HeadShape, NAME_MAX, OTB_SKINS, OUTFIT, READY_MADE, dressIn, priceOf, SKINS, type Slot, cleanText, packLook, pieceKey, pieceOf, piecesOf, randomLook, sanitizeLook, MALE_LOOK, unpaid, wearable } from '@winter-fest/shared'
-import { SkinPowers, SkinTabs } from './Skins.tsx'
+import { GiftSkinButton, SkinPowers, SkinTabs } from './Skins.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { blip } from '../lib/audio.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from '../lib/cookies.ts'
@@ -144,6 +144,7 @@ export function Editor() {
                       <button className="show" aria-pressed={legend === id} aria-label={`Try on ${LEGENDS[id].name}`} onClick={() => { put({ legend: id }); blip('tap') }}><Figure look={LEGEND_LOOKS[id]} /></button>
                       <b>{LEGENDS[id].name}</b>
                       <em>{owned.includes(legendKey(id)) ? <><Icon n="check" size={13} />Yours</> : <><Icon n="coin" size={13} />{LEGENDS[id].price}</>}</em>
+                      {inside && <GiftSkinButton id={id} />}
                     </li>)}
                   </ul>
                 </>}
