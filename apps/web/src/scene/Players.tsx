@@ -31,7 +31,7 @@ import { get, hueOf, isBare, isContact, set, toast, uiBusy, useStore } from '../
 import { canFly, PUSH_FADE, force, stepAuras, wanding } from '../lib/magic.ts'
 import { CREATURE_TOP, Creature, Magic, stepLegends } from './Magic.tsx'
 import { Pets } from './Pets.tsx'
-import { MOUTH, MOUTH_HIP, RAISE, kissBend, kissLeans, sizeOf } from './body.ts'
+import { MIDDLE, MOUTH, MOUTH_HIP, RAISE, kissBend, kissLeans, sizeOf } from './body.ts'
 import { Avatar } from './Avatar.tsx'
 import { JOINT } from './wardrobe.ts'
 import { Crowd } from './Crowd.tsx'
@@ -59,10 +59,30 @@ let superAt = -1e9
 let soar = false
 const SOAR = { v: 26, up: 14, down: 10, fall: 15, top: 29.4, pitch: 0.8 }
 const JUMP = { v: 7.4, up: 20, cut: 40, down: 34, fall: 22, buffer: 130, coyote: 110 }
-/** Moving while sitting or lying on the ground: metres a second, and how quickly the body turns (a lying one is long, so it swings slowly). Only a jump puts you back on your feet. */
-const SCOOT: Partial<Record<number, { speed: number; turn: number }>> = { [Anim.sit]: { speed: 1.5, turn: 5 }, [Anim.lie]: { speed: 1.1, turn: 2 } }
+/** Moving while sitting or lying on the ground: metres a second, and how quickly the body turns with the camera (a lying one is long, so it swings slowly). Only a jump puts you back on your feet. */
+const SCOOT: Partial<Record<number, { speed: number; turn: number }>> = { [Anim.sit]: { speed: 1.5, turn: 10 }, [Anim.lie]: { speed: 1.1, turn: 6 } }
 /** Whether something solid is where the head of somebody lying here would be. */
 const headIn = () => solidAt(me.pos.x - Math.sin(me.ry) * 1.5, me.pos.y + 0.5, me.pos.z - Math.cos(me.ry) * 1.5)
+/**
+ * Turns whoever sits or lies on the ground round their own middle: the hips when sitting, half way up the body when
+ * lying, and between the two when hand in hand. Lying, it stops where the head or the feet would go into something or over an edge.
+ */
+function turnDown(by: number, lying: boolean) {
+  const { links, players } = get()
+  const l = links.find((x) => x.kind === 'hands' && x.leader === me.id)
+  const back = lying ? MIDDLE * sizeOf(tallOf(players[me.id]?.look)) : 0
+  const side = l ? (handGap(l) * handSwap(l)) / 2 : 0
+  const { x: x0, z: z0 } = me.pos
+  const ry0 = me.ry
+  const wasIn = lying && headIn()
+  const mx = x0 + Math.cos(ry0) * side - Math.sin(ry0) * back
+  const mz = z0 - Math.sin(ry0) * side - Math.cos(ry0) * back
+  me.ry += by
+  me.pos.x = mx - Math.cos(me.ry) * side + Math.sin(me.ry) * back
+  me.pos.z = mz + Math.sin(me.ry) * side + Math.cos(me.ry) * back
+  const { x, y, z } = me.pos
+  if ((lying && !wasIn && headIn()) || (solidAt(x, y + 0.5, z) && !solidAt(x0, y + 0.5, z0)) || Math.abs(groundAt(x, z, y) - groundAt(x0, z0, y)) > STEP) { me.pos.x = x0; me.pos.z = z0; me.ry = ry0 }
+}
 let hintAt = -1e9
 function jumpHint() {
   const now = performance.now()
@@ -206,12 +226,14 @@ function stepMe(dt: number) {
   const moving = mag > 0.08
   // Facing is spoken for while aiming or framing a selfie, so walking turns into sidestepping
   const aim = aiming()
-  const strafe = aim || (cam.photo && cam.selfie)
+  const strafe = aim || !!scoot || (cam.photo && cam.selfie)
   if (aim) me.ry += angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-22 * dt))
   me.pose.aim = aim ? -cam.pitch : 0
   // Following somebody or being called ends it, see above
   const down = now < emote.until ? scoot : undefined
   const lying = !!down && emote.code === Anim.lie
+  // Down on the ground the body faces where the camera looks, moving or not. A selfie turns it in its own way, and the drone and the booth have cameras of their own
+  if (down && !aim && !drone.on && !cam.booth && !(cam.photo && cam.selfie)) turnDown(angleTo(me.ry, cam.yaw + Math.PI) * (1 - Math.exp(-down.turn * dt)), lying)
   const top = ride.on && s.hold ? RIDES[s.hold] : undefined
   if (top) {
     // Wheels roll: they take a moment to get going, carve round corners and coast to a stop
@@ -233,7 +255,7 @@ function stepMe(dt: number) {
       const wasIn = lying && headIn()
       me.pos.x += Math.sin(dir) * speed * dt
       me.pos.z += Math.cos(dir) * speed * dt
-      if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-(down?.turn ?? 14) * dt))
+      if (!strafe) me.ry += angleTo(me.ry, dir) * (1 - Math.exp(-14 * dt))
       // The head does not go through a wall behind you
       if (lying && !wasIn && headIn()) { me.pos.x = x0; me.pos.z = z0; me.ry = ry0 }
     } else if (dk > 0) {
@@ -767,6 +789,11 @@ function Pleas({ ent, y }: { ent: Ent; y: number }) {
 /** How far a seated or kneeling body comes down, in body heights as in Avatar.tsx: what floats over the head comes down with it. Begging, a little less, to leave room for the pleas. */
 const SEATED: Partial<Record<number, number>> = { [Anim.seat]: 0.62, [Anim.swing]: 0.62, [Anim.sit]: 0.64, [Anim.slide]: 0.6, [Anim.sorry]: 0.4, [Anim.lie]: 0.5, [Anim.point]: 0.5, [Anim.sleep]: 0.5, [Anim.doze]: 0.5, [Anim.paddle]: 0.62, [Anim.swim]: 0.55 }
 
+/** How high names float over somebody on their back, in metres. */
+const OVER_FLAT = 0.65
+const uprightQ = new THREE.Quaternion()
+const headAt = new THREE.Vector3()
+
 const tiny = (look: AvatarLook) => sizeOf(tallOf(look)) < 0.6
 const PlayerView = memo(function PlayerView({ id }: { id: string }) {
   const info = useStore((s) => s.players[id])
@@ -808,9 +835,20 @@ const PlayerView = memo(function PlayerView({ id }: { id: string }) {
     const to = creature ? 0 : -(SEATED[ent.anim] ?? 0) * sizeOf(tallOf(info.look))
     // As quickly as the body itself
     low.current = low.current === null ? to : low.current + (to - low.current) * (1 - Math.exp(-16 * dt))
-    over.current.position.y = low.current
-    // Lying down, up is where the face looks
-    over.current.position.z = LYING.has(ent.anim) ? 0.75 : 0
+    const flat = creature ? 0 : (ent.pose.outUntil ?? 0) > performance.now() ? 1 : ent.flat ?? 0
+    if (!flat || !ref.current) {
+      over.current.position.set(0, low.current, 0)
+      over.current.quaternion.identity()
+      return
+    }
+    // On the back the whole body is tipped over, so this is turned upright again: straight up from the head, clear of the ground however long the bubble is
+    const k = sizeOf(tallOf(info.look))
+    const head = 1.45 * k
+    uprightQ.copy(ref.current.quaternion)
+    headAt.set(0, head, 0).applyQuaternion(uprightQ)
+    headAt.y -= head + (2.05 * k - OVER_FLAT - head) * flat
+    over.current.quaternion.copy(uprightQ.invert())
+    over.current.position.copy(headAt.applyQuaternion(uprightQ))
   })
   if (!info || !ent) return null
   const top = creature ? CREATURE_TOP[creature] : 2.05 * sizeOf(tallOf(info.look))

@@ -14,6 +14,7 @@ import { glideLook } from '../lib/input.ts'
 import { get } from '../lib/store.ts'
 import { kiteView, kites } from '../lib/kite.ts'
 import { wild } from '../lib/wild.ts'
+import { MIDDLE } from './body.ts'
 import { pickAt, stage } from '../lib/track.ts'
 
 const eye = new THREE.Vector3()
@@ -74,6 +75,8 @@ export function CameraRig() {
     return () => { drone.pick = null; stage.scene = null }
   }, [camera, scene, gl])
   const dist = useRef(cam.dist)
+  /** How much lower the view is for somebody sitting, eased. */
+  const low = useRef(0)
   const aim = useRef(0)
   const scope = useRef(0)
   const lens = useRef(1)
@@ -150,6 +153,12 @@ export function CameraRig() {
     // Under water the body lies flat, so what the camera looks at is lower
     const under = isUnder(me)
     eye.set(me.pos.x, me.pos.y + (under ? 0.95 : 1.65) * small, me.pos.z)
+    // Down on the ground the view goes round the middle of the body, not round the feet
+    const flat = me.pose.aboard || under ? 0 : me.flat ?? 0
+    low.current += ((me.anim === Anim.sit ? 0.4 : 0) - low.current) * (1 - Math.exp(-6 * dt))
+    eye.x -= Math.sin(me.ry) * MIDDLE * body * flat
+    eye.z -= Math.cos(me.ry) * MIDDLE * body * flat
+    eye.y -= (0.75 * flat + low.current * (1 - flat)) * small
     aim.current += ((aiming() && !cam.photo ? 1 : 0) - aim.current) * (1 - Math.exp(-12 * dt))
     if (cam.photo) {
       const kite = cam.kite && kites.get(me.id)
