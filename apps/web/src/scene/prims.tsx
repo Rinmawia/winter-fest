@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GFX } from '../lib/gfx.ts'
 import { useStore } from '../lib/store.ts'
 import { fit } from './texSize.ts'
+import { STUFF_LOOK, creep, stuffOf } from './realShade.ts'
 
 /** Blocking kit: every primitive shares one geometry and materials are cached by look. */
 export const GEO = {
@@ -31,8 +32,16 @@ const SMALL = 0.22
 /** Wider than this and six corners would show. */
 const WIDE = 1.4
 export const useLite = () => useStore((s) => GFX[s.quality].lite)
+/** Rounder ones for Realistic, where shadows and reflections show every corner of an outline. */
+const FINE = new Map<THREE.BufferGeometry, THREE.BufferGeometry>([
+  [GEO.cyl, new THREE.CylinderGeometry(0.5, 0.5, 1, 28)], [GEO.cone, new THREE.ConeGeometry(0.5, 1, 26)], [GEO.ball, new THREE.SphereGeometry(0.5, 26, 18)],
+])
+/** Wide enough for its corners to show. */
+const ROUND = 0.3
+export const useFine = () => useStore((s) => GFX[s.quality].real)
 /** The shape to draw for something this big. */
-function shapeFor(geo: THREE.BufferGeometry, lite: boolean, width: number, long = false): THREE.BufferGeometry {
+function shapeFor(geo: THREE.BufferGeometry, lite: boolean, width: number, long = false, fine = false): THREE.BufferGeometry {
+  if (fine && width > ROUND) return FINE.get(geo) ?? geo
   if (geo === GEO.ball && width <= SMALL) return lite ? LITE.dot : BULB
   if (!lite || width > WIDE) return geo
   if (geo === GEO.ball && width <= 0.52) return LITE.lump
@@ -96,9 +105,11 @@ const SHEEN = `
 }
 #endif`
 /** Color and glow travel with the vertices. */
-const bakedLook = (s: { vertexShader: string; fragmentShader: string }) => {
+const bakedLook = (s: THREE.WebGLProgramParametersWithUniforms) => {
+  s.uniforms.creep = creep
   s.vertexShader = s.vertexShader.replace('void main() {', 'attribute float glow;\nvarying float vGlow;\nvoid main() {\nvGlow = glow;')
-  s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nvoid main() {')
+  s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vGlow;\nuniform float creep;\nvoid main() {')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${STUFF_LOOK}`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;\nif (vGlow > .99) diffuseColor.rgb = vec3(0.);')
     // A soft edge of light, so round shapes read as round
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#ifndef LITE\nfloat rim = 1. - abs(dot(normalize(vViewPosition), normal));\nreflectedLight.indirectDiffuse += (vColor.rgb * .5 + .06) * rim * rim * rim * (1. - vGlow) * .7;\n#endif' + SHEEN)
@@ -134,15 +145,15 @@ export function setLook(lite: boolean, real: boolean) {
 }
 
 /** One primitive as a shape of its own, moved by `to`, with its color and glow in the corners. */
-export function cast(o: THREE.Mesh, to: THREE.Matrix4, lite: boolean): THREE.BufferGeometry {
+export function cast(o: THREE.Mesh, to: THREE.Matrix4, lite: boolean, fine = false): THREE.BufferGeometry {
   const e = to.elements
   const width = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10]))
-  const g = shapeFor(o.geometry as THREE.BufferGeometry, lite, width, Math.hypot(e[4], e[5], e[6]) > width * 2).clone().applyMatrix4(to)
+  const g = shapeFor(o.geometry as THREE.BufferGeometry, lite, width, Math.hypot(e[4], e[5], e[6]) > width * 2, fine).clone().applyMatrix4(to)
   const n = g.attributes.position.count
   const c = new THREE.Color(o.userData.c as string)
   // Four sixteen-bit numbers, as in clay.ts and wardrobe.ts: the baked materials have another program for three
   const col = new Uint16Array(n * 4)
-  const rgb = [c.r, c.g, c.b, 1].map((v) => Math.round(v * 65535))
+  const rgb = [c.r, c.g, c.b, stuffOf(o.userData.c as string)].map((v) => Math.round(v * 65535))
   for (let i = 0; i < n; i++) col.set(rgb, i * 4)
   g.deleteAttribute('uv')
   // Merging needs all of them to be of one kind
@@ -159,7 +170,8 @@ export function cast(o: THREE.Mesh, to: THREE.Matrix4, lite: boolean): THREE.Buf
  */
 export function Bake({ k: name = '', children }: { k?: string; children: React.ReactNode }) {
   const lite = useLite()
-  const k = lite ? `${name}~` : name
+  const fine = useFine()
+  const k = lite ? `${name}~` : fine ? `${name}+` : name
   const root = useRef<THREE.Group>(null!)
   const [done, setDone] = useState<{ k: string; geo: THREE.BufferGeometry } | null>(null)
   const ready = done?.k === k
@@ -171,7 +183,7 @@ export function Bake({ k: name = '', children }: { k?: string; children: React.R
     const visit = (o: THREE.Object3D) => {
       if (o !== root.current && o.userData.live) return
       if (o instanceof THREE.Mesh && 'c' in o.userData) {
-        const g = cast(o, o.matrixWorld.clone().premultiply(inv), lite)
+        const g = cast(o, o.matrixWorld.clone().premultiply(inv), lite, fine)
         parts.push(g)
       }
       o.children.forEach(visit)
@@ -180,7 +192,7 @@ export function Bake({ k: name = '', children }: { k?: string; children: React.R
     const geo = parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry()
     parts.forEach((p) => p.dispose())
     setDone({ k, geo })
-  }, [k, ready, lite])
+  }, [k, ready, lite, fine])
   useEffect(() => () => done?.geo.dispose(), [done])
   return (
     <group ref={root} userData={{ live: true }}>
@@ -198,11 +210,12 @@ export interface Placed { at: V3; s: V3; ry?: number; rx?: number; c?: string }
 /** Many copies of one primitive in a single draw call. On Low only every `thin`th one is drawn. `few` uses the simple shapes at every setting, for small things there are thousands of. */
 export function Many({ kind, items: all, c, glow = 0, thin = 1, few = false }: { kind: keyof typeof GEO; items: Placed[]; c: string; glow?: number; thin?: number; few?: boolean }) {
   const lite = useLite()
+  const fine = useFine()
   const mesh = useMemo(() => {
     const items = lite && thin > 1 ? all.filter((_, i) => i % thin === 0) : all
     const width = items.reduce((w, i) => Math.max(w, i.s[0], i.s[2], kind === 'ball' ? i.s[1] : 0), 0)
     const tinted = items.some((i) => i.c)
-    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite || few, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2)), tinted ? mat('#ffffff', glow, 'tinted') : mat(c, glow, 'many'), items.length)
+    const m = new THREE.InstancedMesh(shapeFor(GEO[kind], lite || few, kind === 'ball' ? width : Math.min(width, WIDE), items.every((i) => i.s[1] > i.s[0] * 2), fine && !few && items.length < 400), tinted ? mat('#ffffff', glow, 'tinted') : mat(c, glow, 'many'), items.length)
     const o = new THREE.Object3D()
     const col = new THREE.Color()
     items.forEach((it, i) => {
@@ -215,7 +228,7 @@ export function Many({ kind, items: all, c, glow = 0, thin = 1, few = false }: {
     })
     m.computeBoundingSphere()
     return m
-  }, [kind, all, c, glow, lite, thin, few])
+  }, [kind, all, c, glow, lite, thin, few, fine])
   useEffect(() => () => void mesh.dispose(), [mesh])
   return <primitive object={mesh} />
 }
