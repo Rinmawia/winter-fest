@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { Flower } from './Flowers.tsx'
 import { kiteModel } from './Kites.tsx'
-import { isFloaty, KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFlower, isFood, worn } from '@winter-fest/shared'
+import { WORKOUT, poseOf, isFloaty, KITE, kiteSeedOf, RUAI_PLATE, RUAI_TABLE, PRO_CAMERA, WORK_ITEM, COLORS, Anim, DANCES, KIT, POSES, type AvatarLook, type ItemId, PhoneBit, RIDES, bulkOf, headScale, isBlaster, isMelee, FOODS, type FoodKind, isFlower, isFood, worn } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { type Pose, cam, selfieHold, serverNow } from '../lib/runtime.ts'
@@ -27,6 +27,23 @@ const WHOLE = { whole: 1.2 }
 const ROOM = { middle: [0, 1.1, 0] as [number, number, number], reach: 2.6 }
 const DANCE_SET = new Set(DANCES)
 const POSE_SET = new Set(POSES.map((x) => x.code))
+/**
+ * Selfie poses use the free left hand; the right one stays on the phone: [armL.x, armL.z, head.x, head.yaw, head.tilt].
+ * The arm is aimed at a spot worked out from the shoulder, so the hand lands beside the head or in front of it, never inside it.
+ */
+const POSED: Record<number, readonly [number, number, number, number, number]> = {
+  [Anim.heart]: [-2.95, 0.5, -0.04, -0.1, 0.16],
+  [Anim.fingerHeart]: [-2.28, -0.06, 0.02, -0.08, 0.08],
+  [Anim.kpeace]: [-2.35, 0.1, 0.02, -0.08, 0.16],
+  [Anim.hairTouch]: [-2.62, 0.3, -0.04, 0.1, -0.2],
+}
+/** The selfie pose they strike right now, or 0 while the hand is needed for something else. */
+export function striking(pose: Pose) {
+  const code = poseOf(pose.phone)
+  const a = pose.anim
+  if (!code || pose.cradle || pose.hug || pose.kissTo || a === Anim.kiss || a === Anim.hug || WORKOUT.has(a) || ((a === Anim.swim || a === Anim.paddle) && pose.strokes)) return 0
+  return code
+}
 
 /** Where the selfie lens is, from the feet, is wherever CameraRig puts it: see selfieHold. */
 const GRIP = { side: 0.1, down: 0.2, back: 0.06 }
@@ -174,12 +191,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     else if (a === Anim.strum) p = [-0.95 + s(t * 1.3) * 0.05, -0.75 + s(t * 14) * 0.25, -0.35, 0.45, 0.05, -0.05, Math.abs(s(t * 4)) * 0.04, s(t * 2) * 0.2, 0.15 + s(t * 8) * 0.12, 0, s(t * 4) * 0.08]
     else if (a === Anim.hug) p = [-1.3, -1.3, -0.62, 0.62, 0, 0, 0, s(t * 2.4) * 0.25, 0.12, 0, s(t * 2.4) * 0.12, 0, 0.04]
     else if (a === Anim.offer) p = [0.05, -1.45, 0.08, 0.05, 0, 0, 0, 0, 0.14, 0, 0.06, 0, 0.12]
-    // Selfie poses use the free left hand; the right one stays on the phone
-    // The arm is aimed at a spot worked out from the shoulder, so the hand lands in front of or above the head, never inside it
-    else if (a === Anim.heart) p = [-2.93, -1.72, -0.33, -0.12, 0, 0, 0, 0, -0.04, -0.1, 0.16, 0, 0]
-    else if (a === Anim.fingerHeart) p = [-2.28, -1.72, -0.23, -0.12, 0, 0, 0, 0, 0.02, -0.08, 0.08, 0, 0]
-    else if (a === Anim.kpeace) p = [-2.0, -1.72, -0.39, -0.12, 0, 0, 0, 0, 0.1, -0.08, 0.18, 0, 0]
-    else if (a === Anim.hairTouch) p = [-2.83, -1.72, 0.04, -0.12, 0, 0, 0, 0, -0.04, 0.1, -0.2, 0.05, 0]
+    // In the photobooth a pose is the whole move; in a selfie it goes on top of any other, see below
+    else if (POSED[a]) { const [x, z, nod, yaw, tilt] = POSED[a]; p = [x, -1.72, z, -0.12, 0, 0, 0, 0, nod, yaw, tilt, 0, 0] }
     else if (a === Anim.kiss) {
       // Turned to the one whose hand you hold, leaning in, head tilted to one side so the two meet
       const turn = pose.link === 'handL' ? 1.15 : pose.link === 'handR' ? -1.15 : 0
@@ -303,7 +316,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // The professional camera is what they take the picture with. The flash is still the phone's
     const pro = pose.hold === PRO_CAMERA && ph === PhoneBit.shoot && !light
     const free = a === Anim.idle || a === Anim.walk || a === Anim.run || a === Anim.sit || a === Anim.jump || a === Anim.seat
-    const busy = a === Anim.pullup || a === Anim.lift || a === Anim.pushup || a === Anim.swing || a === Anim.slide || a === Anim.swim || a === Anim.paddle
+    const busy = WORKOUT.has(a) || a === Anim.swing || a === Anim.slide || a === Anim.swim || a === Anim.paddle
+    const strike = striking(pose)
     if (inHand && !busy) {
       // The phone takes the right hand, whatever else is going on
       if (ph === PhoneBit.selfie && (DANCE_SET.has(a) || a === Anim.twirl || a === Anim.dip)) {
@@ -316,6 +330,8 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       } else if (ph === PhoneBit.selfie) {
         p[0] = -2.45 + s(t * 2) * 0.06; p[1] = -1.72; p[2] = 0.35; p[3] = -0.12
         p[8] = -0.06; p[9] = -0.16; p[10] = 0.14
+        // On a board you ride side on, but look into the lens
+        if (riding) p[7] = 0
       } else if (ph === PhoneBit.shoot) { p[0] = p[1] = -1.62; p[2] = -0.42; p[3] = 0.42; p[8] = 0 }
       else if (ph === PhoneBit.look) { p[1] = -1.2; p[3] = 0.5; p[8] = 0.34 + s(t * 0.9) * 0.03; if (free || a === Anim.lie || a === Anim.point) { p[0] = -1.05; p[2] = -0.42 } }
       else if (a === Anim.wave) { p[1] = -2.85; p[3] = s(t * 2.6) * 0.5; p[10] = s(t * 2.6) * -0.08 }
@@ -393,10 +409,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     // Cradling a cat against the chest: the left arm under it and across
     else if (pose.cradle) { p[0] = -1.2; p[2] = -0.95 }
     // Holding hands: each arm reaches across to meet the other halfway, a little in front
-    else if (!hug && (pose.link === 'handL' || pose.link === 'handR')) {
+    else if (!hug && pose.grip && (pose.link === 'handL' || pose.link === 'handR')) {
       const left = pose.link === 'handL'
       const arm = left ? armL.current : armR.current
-      if (pose.grip && arm.parent) {
+      if (arm.parent) {
         // Aim the arm at the spot where the two hands meet, so they touch whatever each one's size
         arm.parent.updateWorldMatrix(true, false)
         arm.parent.worldToLocal(grip.copy(pose.grip)).sub(arm.position)
@@ -406,11 +422,10 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
         p[left ? 2 : 3] = Math.asin(Math.max(-1, Math.min(1, grip.x)))
         reachTo = Math.max(0.85, Math.min(1.35, len / -JOINT.hand))
         reachArm = left ? 'L' : 'R'
-      } else if (left) { p[0] = -0.18; p[2] = 0.42 }
-      else { p[1] = -0.18; p[3] = -0.42 }
+      }
     }
     // Pointing at a star, with a hand that is free
-    const points = a !== Anim.point ? null : pose.link !== 'handR' && !inHand ? 'R' : pose.link !== 'handL' ? 'L' : null
+    const points = a !== Anim.point || strike ? null : pose.link !== 'handR' && !inHand ? 'R' : pose.link !== 'handL' ? 'L' : null
     if (points) {
       const arm = points === 'L' ? armL.current : armR.current
       const [x, y, z] = starNow()
@@ -429,7 +444,15 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
       armR.current.parent!.worldToLocal(grip.copy(pose.kite!)).sub(armR.current.position).normalize()
       const turn = Math.atan2(grip.x, Math.max(grip.z, 0.01))
       p[1] = -1.75 + s(t * 1.9) * 0.06; p[3] = Math.max(-0.75, Math.min(0.5, turn * 0.6))
-      if (free) { p[8] = grip.z > 0 ? -0.32 : 0; p[9] = Math.max(-0.7, Math.min(0.7, turn)) }
+      if (free && !strike) { p[8] = grip.z > 0 ? -0.32 : 0; p[9] = Math.max(-0.7, Math.min(0.7, turn)) }
+    }
+    // The selfie pose: the free hand and the head, on top of whatever the rest of the body does
+    if (strike) {
+      const [x, z, nod, yaw, tilt] = POSED[strike]
+      p[0] = x; p[2] = z
+      if (busy && ph === PhoneBit.selfie) { p[1] = -1.72; p[3] = -0.12 }
+      // A head that leans on somebody stays there
+      if (!rest) { p[8] = nod; p[9] = yaw; p[10] = tilt }
     }
     finger.current.forEach((f, i) => { if (f) f.visible = points === (i ? 'R' : 'L') })
     // Winding up to throw a stick
@@ -579,8 +602,11 @@ export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, b
     if (mobile.current) mobile.current.visible = inHand && !pro && !pose.hidePhone
     if (wheels.current) wheels.current.visible = riding
     // The V shows on a plain selfie and the Korean V; the finger heart has its own little heart
-    peace.current.visible = ph === PhoneBit.selfie ? !POSE_SET.has(a) || a === Anim.kpeace : a === Anim.kpeace
-    fheart.current.visible = a === Anim.fingerHeart
+    peace.current.visible = strike ? strike === Anim.kpeace : ph === PhoneBit.selfie ? !POSE_SET.has(a) || a === Anim.kpeace : a === Anim.kpeace
+    const hearts = strike || a
+    fheart.current.visible = hearts === Anim.fingerHeart || hearts === Anim.heart
+    // The one held up beside the head is a big one
+    fheart.current.scale.setScalar(hearts === Anim.heart ? 3 : 1)
   })
 
   const torso = useRef<THREE.Group>(null)

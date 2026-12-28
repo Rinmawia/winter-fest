@@ -37,7 +37,7 @@ export const Anim = { idle: 0, walk: 1, jump: 2, wave: 3, dance: 4, cheer: 5, si
   shuffle: 16, robot: 17, disco: 18, bounce: 19, twirl: 20, dip: 21, duet: 22, salsa: 23,
   /** Using a held item: strum the guitar on its strap, hug the teddy, hold a gift out. */
   strum: 24, hug: 25, offer: 26,
-  /** Selfie poses with the free hand: a heart over the head, a finger heart, a Korean V under the chin, a hand in the hair. */
+  /** Selfie poses with the free hand: a big heart held up, a finger heart, a Korean V by the cheek, a hand in the hair. */
   heart: 27, fingerHeart: 28, kpeace: 29, hairTouch: 30,
   /** The OTB boy band's dance, from motion capture. Their stage show, and an emote you can buy. */
   otb: 31,
@@ -69,6 +69,8 @@ export const IN_TENT: ReadonlySet<number> = new Set([Anim.sleep, Anim.doze])
 export const LYING: ReadonlySet<number> = new Set([...IN_TENT, Anim.lie, Anim.point])
 /** Sitting or lying: a kiss goes on top of these, and does not change them. */
 export const RESTING: ReadonlySet<number> = new Set([Anim.sit, Anim.seat, Anim.swing, ...LYING])
+/** Both hands are on a bar or on the ground. */
+export const WORKOUT: ReadonlySet<number> = new Set([Anim.pullup, Anim.lift, Anim.pushup])
 /** The longest a kiss or a hug lasts. Either of the two can end it sooner. */
 export const KISS_MS = 30_000
 /** Emotes that keep going until you walk. */
@@ -79,8 +81,12 @@ export const POSES: readonly { code: number; name: string }[] = [
 export const DANCES: readonly number[] = [Anim.dance, Anim.shuffle, Anim.robot, Anim.disco, Anim.bounce, Anim.salsa, Anim.duet, Anim.otb, Anim.floss, Anim.pony, Anim.airGuitar,
   Anim.cheraw, Anim.running, Anim.moonwalk, Anim.twist, Anim.armWave, Anim.vogue, Anim.bodyRoll, Anim.kicks, Anim.headspin, Anim.dab]
 
-/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on, plus 8 while their kite is up, plus how much of its string is out times `reel`, plus which of their kites it is times `kiteNo`, see kite.ts. */
-export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4, kite: 8, reel: 16, kiteNo: 128 } as const
+/** What the avatar does with its phone, as one number: a hand position (0 to 3) plus 4 while the flash is on, plus 8 while their kite is up, plus how much of its string is out times `reel`, plus which of their kites it is times `kiteNo`, see kite.ts, plus their selfie pose (its place in POSES, from 1) times `pose`. */
+export const PhoneBit = { away: 0, look: 1, shoot: 2, selfie: 3, light: 4, kite: 8, reel: 16, kiteNo: 128, pose: 4096 } as const
+/** The pose they strike for a selfie, as its code in Anim, or 0. It goes on top of what the body does, so it also works walking, sitting, lying down and on rides. */
+export const poseOf = (phone: number): number => POSES[(Math.floor(phone / PhoneBit.pose) % (POSES.length + 1)) - 1]?.code ?? 0
+/** The part of the phone's number that says so. */
+export const poseBits = (code: number | null) => (POSES.findIndex((p) => p.code === code) + 1) * PhoneBit.pose
 
 /** x, y, z, heading, animation */
 export type Pos = [number, number, number, number, number]

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Anim, BOOTH_CAM, BOOTH_SPOT, TENTS, WATER, ZIP, hill, inTent, onRiverside, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
+import { Anim, IN_TENT, LYING, BOOTH_CAM, BOOTH_SPOT, TENTS, WATER, ZIP, hill, inTent, onRiverside, sizeOf, solidAt, tallOf } from '@winter-fest/shared'
 import { inBed, inside, rest } from '../lib/camp.ts'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
@@ -25,7 +25,7 @@ const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** Where the phone is held in a selfie, from the avatar's feet: along its nose, towards its right hand, and up. */
 const HAND = { out: 1.75, side: 0.5, up: 1.82 }
 const SELFIE_FOV = 98
-/** A follower faces where their partner leads, so the selfie can only swing this far round them. */
+/** A follower faces where their partner leads, so the selfie can only swing this far round them. On a seat it is WRIST. */
 const FOLLOW_SWING = 0.6
 /** The view through a lens this many times as long. */
 const zoomed = (fov: number, focal: number) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / focal) * 180) / Math.PI
@@ -204,8 +204,10 @@ export function CameraRig() {
           stepBack(at.set(mx, me.pos.y + 1.4, mz), true)
           return
         }
-        if (me.anim === Anim.lie || me.anim === Anim.point) {
-          // On your back: the phone is held up over the faces, looking down. Dragging moves it a little to the sides, and along the body
+        if (LYING.has(me.anim)) {
+          // On your back: the phone is held up over the faces, looking down. Dragging moves it a little to the sides, and along the body.
+          // In a tent it stays under the roof, which leaves little room to the sides
+          const far = IN_TENT.has(me.anim) ? 0.32 : 1
           selfieHold.reach = false
           let round = angle(cam.yaw + Math.PI - me.ry)
           if (Math.abs(round) > 0.5) { cam.yaw -= round - Math.sign(round) * 0.5; round = Math.sign(round) * 0.5 }
@@ -214,9 +216,9 @@ export function CameraRig() {
           const head = 1.3 * body
           at.set(me.pos.x - fx * head, me.pos.y + 0.3, me.pos.z - fz * head)
           if (partner) { at.x += (partner.pos.x - me.pos.x) / 2; at.z += (partner.pos.z - me.pos.z) / 2 }
-          const side = Math.sin(round) * 1.7
-          const down = cam.pitch * 1.2
-          camera.position.set(at.x + fz * side + fx * down, at.y + 1.7, at.z - fx * side + fz * down)
+          const side = Math.sin(round) * 1.7 * (far < 1 ? 0.12 : 1)
+          const down = cam.pitch * 1.2 * far
+          camera.position.set(at.x + fz * side + fx * down, at.y + 1.7 * far, at.z - fx * side + fz * down)
           // The top of the picture is where the heads point
           camera.up.set(-fx, 0, -fz)
           camera.lookAt(at)
@@ -226,9 +228,11 @@ export function CameraRig() {
         }
         selfieHold.reach = true
         let off = angle(cam.yaw + Math.PI - me.ry)
-        // Someone who follows cannot turn on their own, so the phone swings round them instead
-        if (link?.follower === s.myId) {
-          if (Math.abs(off) > FOLLOW_SWING) cam.yaw -= off - Math.sign(off) * FOLLOW_SWING
+        // Someone who follows or sits on a seat cannot turn on their own, so the phone swings round them instead
+        if (seat.on || link?.follower === s.myId) {
+          // On a seat less far to the one side, where the hand that poses would leave the picture
+          const to = seat.on ? Math.max(-WRIST, Math.min(0.02, off)) : Math.max(-FOLLOW_SWING, Math.min(FOLLOW_SWING, off))
+          cam.yaw -= off - to
           off = angle(cam.yaw + Math.PI - me.ry)
         } else if (Math.abs(off) > WRIST) me.ry += off - Math.sign(off) * WRIST
         const sin = Math.sin(me.ry)
@@ -238,7 +242,7 @@ export function CameraRig() {
         // Whoever is with you has to fit too: a carried friend is above and behind, a hand held is to the left
         const pose = me.pose.link
         Object.assign(selfieHold, HAND)
-        if (sat) Object.assign(selfieHold, { out: HAND.out * 0.8, up: HAND.up - 0.5 })
+        if (sat) Object.assign(selfieHold, { out: HAND.out * 0.8, side: HAND.side * 0.4, up: HAND.up - 0.5 })
         else if (pose === 'carrier') Object.assign(selfieHold, { out: 2.3, side: 0.3, up: 2.45 })
         else if (pose === 'carried') Object.assign(selfieHold, { out: 1.95, side: 0.35, up: 1.35 })
         else if (pose === 'handL') Object.assign(selfieHold, { out: 2, side: 0.1 })

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { Anim, WORK_ITEM, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS, sizeOf, tallOf, worn } from '@winter-fest/shared'
+import { poseOf, Anim, WORK_ITEM, type AvatarLook, type ItemId, PhoneBit, type PlayerInfo, RIDES, FOODS, FOOD_ITEMS, sizeOf, tallOf, worn } from '@winter-fest/shared'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -283,7 +283,7 @@ function place(f: Field, e: Ent, info: PlayerInfo) {
   f.who.setXYZW(e.n, e.pos.x, e.pos.y, e.pos.z, e.ry)
   const a = f.act.array as Float32Array
   // Someone on another's shoulders keeps the standing pose far away: sitting would sink them into the carrier
-  a[e.n * 4] = e.anim
+  a[e.n * 4] = (e.anim === Anim.idle && poseOf(info.phone)) || e.anim
   a[e.n * 4 + 1] = (e.n * 0.618) % 10
   a[e.n * 4 + 2] = e.anim === Anim.ride && info.hold && RIDES[info.hold] ? ITEM.board : itemOf(info)[0]
   // Legends keep their own size, so a Phung towers over the crowd from afar too

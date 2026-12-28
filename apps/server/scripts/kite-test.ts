@@ -1,6 +1,6 @@
 /** The kite: run against `wrangler dev` with COINS_DEMO and ADMIN_TOKEN=dev. */
 import assert from 'node:assert/strict'
-import { KITE, PhoneBit, type Pos, TLANG_PEAK, fromEntry, hill, kiteUp, reelOf } from '@winter-fest/shared'
+import { Anim, KITE, PhoneBit, poseBits, poseOf, type Pos, TLANG_PEAK, fromEntry, hill, kiteUp, reelOf } from '@winter-fest/shared'
 import { HOST, TestPlayer } from './client.ts'
 
 const admin = (body: object) => fetch(`http://${HOST}/parties/festival/main`, { method: 'POST', headers: { authorization: 'Bearer dev' }, body: JSON.stringify(body) })
@@ -35,6 +35,10 @@ await wait(400)
 a.send({ t: 'hold', item: KITE, phone: PhoneBit.kite + PhoneBit.light + 6 * PhoneBit.reel })
 const up = await b.wait('hold', (m) => m.id === a.id)
 assert.ok(kiteUp({ hold: up.item, phone: up.phone }) && up.phone & PhoneBit.light && reelOf(up.phone) === 6)
+a.send({ t: 'hold', item: KITE, phone: PhoneBit.kite + PhoneBit.light + 6 * PhoneBit.reel + poseBits(Anim.kpeace) })
+const posed = (await b.wait('hold', (m) => m.id === a.id && poseOf(m.phone) > 0)).phone
+assert.ok(kiteUp({ hold: KITE, phone: posed }) && poseOf(posed) === Anim.kpeace && reelOf(posed) === 6)
+ok('a selfie pose from the kite is seen by others, and changes nothing about the kite')
 const c = new TestPlayer('Late', peak)
 await c.ready
 const seen = c.welcome.players.map((e) => fromEntry(e).info).find((p) => p.id === a.id)!
