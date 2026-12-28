@@ -16,6 +16,7 @@
     "test:pay": "node --experimental-strip-types --no-warnings scripts/pay-test.ts",
     "test:login": "node --experimental-strip-types --no-warnings scripts/login-test.ts",
     "test:shop": "node --experimental-strip-types --no-warnings scripts/shop-test.ts",
+    "test:status": "node --experimental-strip-types --no-warnings scripts/status-test.ts",
     "test:accounts": "node --experimental-strip-types --no-warnings scripts/account-test.ts",
     "test:topups": "node --experimental-strip-types --no-warnings scripts/topup-test.ts",
     "test:crew": "node --experimental-strip-types --no-warnings scripts/crew-test.ts",

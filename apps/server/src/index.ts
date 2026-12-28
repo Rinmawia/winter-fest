@@ -1019,7 +1019,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'status':
         if (me.muted) return
         me.status = cleanAndCensor(m.text, STATUS_MAX)
-        this.remember(me)
+        this.sql`UPDATE people SET status = ${me.status} WHERE uid = ${me.uid}`
         return this.all({ t: 'status', id: me.id, status: me.status })
       case 'moments': {
         const changed = this.moments.want(me, m.on !== false)
@@ -1899,7 +1899,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'ban'`.length) return no({ t: 'removed', banned: true })
     if (this.humans >= this.limit()) return no({ t: 'full' })
     // Someone who signs in on a new device gets the avatar, name and items they left with
-    const saved = who && uid !== device && m.known !== who.id ? this.sql<{ name: string; look: string; items: string; status: string | null }>`SELECT name, look, items, status FROM people WHERE uid = ${uid}`[0] : undefined
+    const saved = who && uid !== device && m.known !== who.id ? this.sql<{ name: string; look: string; items: string }>`SELECT name, look, items FROM people WHERE uid = ${uid}`[0] : undefined
     // Unless the homepage already showed them: then what it sends is that, with any changes made there
     const kept = saved && m.shown !== who!.id ? saved : undefined
     const items = bagOf(saved ? JSON.parse(saved.items) : m.items)
@@ -1907,10 +1907,13 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (!this.here.has(id) || !this.shards.has(c.id)) return void this.here.delete(id)
     const owned = this.owned(uid)
     const firstJoin = !this.sql`SELECT 1 AS x FROM people WHERE uid = ${uid}`.length
-    const pets = (JSON.parse(this.sql<{ pets: string | null }>`SELECT pets FROM people WHERE uid = ${uid}`[0]?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
+    const row = this.sql<{ pets: string | null; status: string | null }>`SELECT pets, status FROM people WHERE uid = ${uid}`[0]
+    const pets = (JSON.parse(row?.pets ?? '[]') as unknown[]).filter((p): p is PetId => isPet(p) && owned.includes(petKey(p))).slice(0, PET_MAX)
     const me = this.enter({
       id, uid, device, tag, pets, account: who?.id ?? null, name: cleanAndCensor(kept?.name ?? m.name, NAME_MAX) || 'Guest', look: wearable(sanitizeLook(kept ? JSON.parse(kept.look) : m.look), owned), hold: null, phone: 0, plate: this.ruaiPlates.get(uid) ?? 0,
-      hasId: who !== null, status: cleanAndCensor(saved?.status ?? '', STATUS_MAX),
+      hasId: who !== null,
+      // Theirs until they change it, on every visit and signed in or not
+      status: cleanAndCensor(row?.status ?? '', STATUS_MAX),
       p: cleanPos(m.p) ?? [SPAWN.x, 0, SPAWN.z, Math.PI, 0], at: c, active: Date.now(), budget: new Map(), asks: new Map(), offers: new Map(), gifts: new Map(),
       muted: this.sql`SELECT 1 AS x FROM bans WHERE uid = ${uid} AND kind = 'mute'`.length > 0,
     })
@@ -2644,7 +2647,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.sql`INSERT INTO people (uid, name, look, items, seen) VALUES (${p.uid}, ${p.name}, ${JSON.stringify(p.look)}, ${JSON.stringify(items ?? STARTER_ITEMS)}, ${now})
       ON CONFLICT (uid) DO UPDATE SET name = excluded.name, look = excluded.look, seen = excluded.seen`
     if (items) this.sql`UPDATE people SET items = ${JSON.stringify(items)} WHERE uid = ${p.uid}`
-    this.sql`UPDATE people SET status = ${p.status}, tag = ${p.tag} WHERE uid = ${p.uid}`
+    this.sql`UPDATE people SET tag = ${p.tag} WHERE uid = ${p.uid}`
   }
   /** People from before tags were kept get theirs, so a contact who is away can be written to. */
   async tagPeople() {
