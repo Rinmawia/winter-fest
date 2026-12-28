@@ -18,6 +18,7 @@ import { FAR_LAYER } from './Cull.tsx'
 import { feed, updateFeed } from './feed.ts'
 import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
+import { throughEyes } from '../lib/firstPerson.ts'
 import { closeCrisp, openCrisp } from './crisp.ts'
 import { droneView } from './droneCam.ts'
 import { drawView } from './Real.tsx'
@@ -728,7 +729,7 @@ export function RenderLoop() {
     else {
       // Not while a video is filmed or portrait mode softens the picture: those need the names in it
       openCrisp(camera, size.width, size.height, (!capture.frame || drone.mini) && !portraitOn())
-      drawView(gl, scene, camera)
+      throughEyes(() => drawView(gl, scene, camera))
       closeCrisp()
     }
     if (!drone.mini) capture.frame?.()

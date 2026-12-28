@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { isBlaster } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { gunUp } from '../lib/firstPerson.ts'
 import { aiming, inMatch, muzzle, myLoadout, target } from '../lib/actions.ts'
 import { get, useStore } from '../lib/store.ts'
 
@@ -36,7 +37,7 @@ export function LaserSight() {
     if (!beam.current) return
     const s = get()
     const ok = aiming() && !s.reload
-    beam.current.visible = ok && !inMatch(s)
+    beam.current.visible = ok && !inMatch(s) && !gunUp(s)
     dot.current.visible = ok
     if (!ok) return
     const to = target(camera)
