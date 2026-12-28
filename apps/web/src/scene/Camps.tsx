@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber'
-import { CAMP, type Camp, FISH, type FishId, isBucket, GEAR_KINDS, POTS, type Pot, type PotItem, isPotGear, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted, GROWS, isBuilt, livable, materialCarry } from '@winter-fest/shared'
+import { CAMP, type Camp, FISH, type FishId, isBucket, GEAR_KINDS, POTS, type Pot, type PotItem, isPotGear, isTable, coffeeReady, type Gear, carryOf, teaReady, type GearKind, STICKS, type Sleepers, TENTS, type TentDeco, TLANG, burning, dice, fireOf, hill, inTent, pileOf, roasted, GROWS, isBuilt, livable, materialCarry } from '@winter-fest/shared'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { farSight, reach } from '../lib/farSight.ts'
-import { addTo, askIn, canBuild, mayDrink, openPot, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
+import { addTo, askIn, canBuild, mayDrink, openPot, openTable, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { openBucket } from '../lib/river.ts'
@@ -14,9 +14,10 @@ import { show, useLook } from './Areas.tsx'
 import type { Offer } from './Park.tsx'
 import { Label } from './Players.tsx'
 import { fishMat, fishShape } from './River.tsx'
+import { SPARKS, kettleBody, once, sparkShape, steamMat, time } from './campShapes.ts'
+import { OnTable, tableShape } from './Coffee.tsx'
 import { Growing, shelterShape, shelterTop, stepName } from './Shelter.tsx'
 import { Zzz } from './Zzz.tsx'
-import { Kit } from './kit.ts'
 import { bakedMat, glowDot } from './prims.tsx'
 
 /**
@@ -28,6 +29,15 @@ type V3 = [number, number, number]
 const { smoothstep } = THREE.MathUtils
 
 const wordFor = (c: Camp) => (c.shelter ? 'shelter' : 'tent')
+/** The coffee tables around, also for whoever sits in a chair. */
+function tableOffers(offer: Offer, x: number, z: number) {
+  if (seat.on && (!sitting() || matchMedia('(pointer: coarse)').matches)) return
+  for (const g of get().gear) {
+    if (!isTable(g) || Math.hypot(g.x - x, g.z - z) > 5) continue
+    const word = `${isMine(g) ? 'Your' : `${g.name}'s`} ${coffeeReady(g.coffee.brew, serverNow()) ? 'fresh coffee' : 'coffee table'}`
+    offer(g.x, g.z, seat.on ? SAT_REACH : 1.6, `table${g.id}${word}`, word, () => openTable(g.id), hill(g.x, g.z) + 1.45)
+  }
+}
 const CUT = { bamboo: 'Cut bamboo', leaves: 'Cut broad leaves', vine: 'Pull down a vine' } as const
 /** The pots of Zupui around, also for whoever sits in a chair. */
 function potOffers(offer: Offer, x: number, z: number) {
@@ -55,6 +65,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
     return
   }
   potOffers(offer, x, z)
+  tableOffers(offer, x, z)
   if (seat.on) {
     // One cannot step closer from a chair, so the tent and the fires are on offer from further away, for the E key.
     // On a phone these labels would lie under the bar with all of it, see NearBar
@@ -91,7 +102,7 @@ export function campOffers(offer: Offer, x: number, z: number) {
     else if (mine || s.stock.fireStarter) offer(f.x, f.z, 1.6, `fire${c.id}`, mine ? 'Light a bonfire here' : `Light a bonfire for ${c.name}`, () => light(c), hill(f.x, f.z) + 1.4)
   }
   for (const g of s.gear) {
-    if (isPotGear(g) || Math.hypot(g.x - x, g.z - z) > 4) continue
+    if (isPotGear(g) || isTable(g) || Math.hypot(g.x - x, g.z - z) > 4) continue
     const mine = isMine(g)
     const y = hill(g.x, g.z)
     if (g.kind === 'lantern') { if (mine) offer(g.x, g.z, 1.2, `gear${g.id}`, 'Move or pick up your lantern', () => startMove(g.kind, g.id), y + 0.95) }
@@ -135,12 +146,6 @@ const sizeOf = (c: Camp, now: number) => { const left = (c.ends - now) / 60_000;
 
 // ---- Shapes, each made once ----
 
-const kept = new Map<string, THREE.BufferGeometry>()
-const once = (key: string, make: (kit: Kit) => void) => {
-  let g = kept.get(key)
-  if (!g) { const kit = new Kit(); make(kit); kept.set(key, (g = kit.done())) }
-  return g
-}
 const TINTS = [['#e0692e', '#f3a45c'], ['#2f7f86', '#7cc0bd'], ['#d9a62e', '#f4d37c'], ['#a8443c', '#dd8a72'], ['#5a7d3a', '#a3c072'], ['#5566a8', '#9fb0e0']]
 /** A ridge tent: two slopes of canvas, its flaps at the front tied back, or closed, mats and a lantern inside. The biggest has upright walls. */
 const tentShape = (tint: number, size: Sleepers, shut: boolean) => once(`tent${tint}:${size}${shut}`, (kit) => {
@@ -325,14 +330,8 @@ const hearth = (on: boolean) => once(`hearth${on}`, (kit) => {
 })
 /** The kettle on two flat stones at the edge of the fire. */
 const kettleShape = () => once('kettle', (kit) => {
-  const [c, dark, metal] = ['#2f7f86', '#2f3a46', '#9aa6b2']
   for (const k of [-1, 1]) kit.put('lump', [0.2, 0.2, 0.3], [k * 0.1, 0.08, 0], '#5b5f68', 0, { ry: k })
-  kit.put('cyl', [0.3, 0.16, 0.3], [0, 0.26, 0], c)
-  kit.put('ball', [0.3, 0.17, 0.3], [0, 0.34, 0], c)
-  kit.put('dot', [0.06, 0.06, 0.06], [0, 0.44, 0], dark)
-  kit.bar([0.12, 0.27, 0], [0.26, 0.4, 0], 0.045, c, 0, true)
-  for (const k of [-1, 1]) kit.bar([k * 0.13, 0.34, 0], [k * 0.1, 0.53, 0], 0.016, metal, 0, true)
-  kit.bar([-0.1, 0.53, 0], [0.1, 0.53, 0], 0.035, dark, 0, true)
+  kettleBody(kit)
 })
 /** How the skin changes over the fire: from raw through golden to black. */
 const SKIN = ['#f0b9a4', '#eab183', '#dd9a55', '#c9822e', '#b96f22', '#6d3d1c', '#2b211d']
@@ -402,7 +401,6 @@ const flameShape = (() => {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.2)
   return g
 })()
-const time = { value: 0 }
 const flameMat = new THREE.ShaderMaterial({
   uniforms: { t: time }, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   vertexShader: `uniform float t; attribute float phase; varying vec3 vC; varying float vY;
@@ -415,14 +413,6 @@ const flameMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: 'varying vec3 vC; varying float vY; void main() { gl_FragColor = vec4(vC, .92 - .35 * vY);\n#include <colorspace_fragment>\n}',
 })
-const SPARKS = 9
-const sparkShape = (() => {
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPARKS * 3), 3))
-  g.setAttribute('i', new THREE.Float32BufferAttribute(Array.from({ length: SPARKS }, (_, i) => i), 1))
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 2)
-  return g
-})()
 const sparkMat = new THREE.ShaderMaterial({
   uniforms: { t: time }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: `uniform float t; attribute float i; varying float k;
@@ -432,17 +422,6 @@ const sparkMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * p; gl_PointSize = clamp(38. * k / -p.z, 1., 7.);
     }`,
   fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(1., .72, .32, k * step(length(gl_PointCoord - .5), .5)); }',
-})
-/** Soft puffs from the spout while the tea is hot. */
-const steamMat = new THREE.ShaderMaterial({
-  uniforms: { t: time }, transparent: true, depthWrite: false,
-  vertexShader: `uniform float t; attribute float i; varying float k;
-    void main() {
-      float u = fract(t * .28 + i / ${SPARKS}.); k = u;
-      vec4 p = modelViewMatrix * vec4(.27 + sin(i * 2.4 + t) * .05 * u + .12 * u, .42 + u * .75, cos(i * 1.9 + t) * .06 * u, 1.);
-      gl_Position = projectionMatrix * p; gl_PointSize = clamp((60. + 160. * u) / -p.z, 1., 60.);
-    }`,
-  fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(vec3(.93), .3 * (1. - k) * smoothstep(0., .12, k) * smoothstep(.5, .1, length(gl_PointCoord - .5))); }',
 })
 const poolMat = new THREE.MeshBasicMaterial({ map: glowDot, color: '#ff8a3a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
 const lampPool = poolMat.clone()
@@ -620,7 +599,7 @@ function Stood() {
   const all = useMemo(() => {
     const chairs = many(chairShape(), bakedMat)
     chairs.castShadow = true
-    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), bucket: many(bucketShape(), bakedMat), bigBucket: many(bigBucketShape(), bakedMat), zupui5: many(potShape('zupui5'), bakedMat), zupui10: many(potShape('zupui10'), bakedMat), fish: many(fishShape('plain'), fishMat, 0, FISH_MAX), pools: many(poolShape, lampPool, 1) }
+    return { campChair: chairs, lantern: many(lanternShape(), bakedMat), bucket: many(bucketShape(), bakedMat), bigBucket: many(bigBucketShape(), bakedMat), zupui5: many(potShape('zupui5'), bakedMat), zupui10: many(potShape('zupui10'), bakedMat), coffeeTable: many(tableShape(), bakedMat), fish: many(fishShape('plain'), fishMat, 0, FISH_MAX), pools: many(poolShape, lampPool, 1) }
   }, [])
   useEffect(() => () => Object.values(all).forEach((m) => m.dispose()), [all])
   const seen = useRef('')
@@ -686,7 +665,7 @@ function Stood() {
     all.pools.count = n
     if (n) all.pools.instanceMatrix.needsUpdate = true
   })
-  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}{gear.map((g) => isBucket(g.kind) ? <BucketName key={g.id} g={g} /> : isPotGear(g) && <PotName key={g.id} g={g} />)}</>
+  return <>{Object.entries(all).map(([k, m]) => <primitive key={k} object={m} />)}{gear.map((g) => isBucket(g.kind) ? <BucketName key={g.id} g={g} /> : isPotGear(g) ? <PotName key={g.id} g={g} /> : isTable(g) && <OnTable key={g.id} g={g} />)}</>
 }
 
 /** The twigs and branches near you, all in one draw. */
@@ -721,7 +700,7 @@ function Twigs() {
 }
 
 const ghostMats = ['#e5533b', '#5ff0b0'].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false, fog: false }))
-const GEAR_SHAPES: Record<GearKind, () => THREE.BufferGeometry> = { campChair: chairShape, lantern: lanternShape, bucket: bucketShape, bigBucket: bigBucketShape, zupui5: () => potShape('zupui5'), zupui10: () => potShape('zupui10') }
+const GEAR_SHAPES: Record<GearKind, () => THREE.BufferGeometry> = { campChair: chairShape, lantern: lanternShape, bucket: bucketShape, bigBucket: bigBucketShape, zupui5: () => potShape('zupui5'), zupui10: () => potShape('zupui10'), coffeeTable: tableShape }
 /** What you are putting somewhere else, where it would stand now: green where there is room, red where not. */
 function Ghost() {
   const root = useRef<THREE.Group>(null!)

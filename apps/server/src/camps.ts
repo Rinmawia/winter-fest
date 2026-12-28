@@ -1,4 +1,4 @@
-import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, BUCKETS, type BucketItem, isBucket, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
+import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, BUCKETS, type BucketItem, isBucket, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, COFFEE_GEAR, COFFEE_IN, METHODS, coffeeReady, freshBrew, isCoffeeGear, isMethod, isTable, needsFor, stepOf, stepped, type Brew, type CoffeeSet, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -153,6 +153,7 @@ export class Camps {
       this.h.sql`DELETE FROM camp_gear WHERE id = ${g.id}`
       this.h.addStock(g.uid, g.kind, 1)
       if (isPot(g.kind)) this.packPot(g.uid, g.kind, g.cups ?? 0)
+      for (const item of g.coffee?.on ?? []) this.h.addStock(g.uid, item, 1)
     }
     this.h.all({ t: 'gearGone', ids: list.map((g) => g.id) })
     for (const uid of new Set(list.map((g) => g.uid))) this.showFish(uid)
@@ -487,12 +488,12 @@ export class Camps {
     const kind: GearKind = m.kind
     if (this.h.stockOf(me.uid, kind) < 1) return this.h.sendTo(me.id, { t: 'stock', item: kind, n: 0 })
     const most = gearOf(this.h.owned(me.uid), kind)
-    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${{ campChair: 'chairs', lantern: 'lanterns', bucket: 'fish buckets', bigBucket: 'big fish bucket', zupui5: '5 litre pots', zupui10: '10 litre pots' }[kind]} standing at most. Pick one up first.`)
-    if ([...this.stood.values()].filter((g) => campArea(g) === campArea(at)).length >= CAMP.gearMost) return no(`${AREA_NAMES[campArea(at)]} is full of chairs, lanterns, buckets and pots right now. Try again a little later.`)
+    if ([...this.stood.values()].filter((g) => g.uid === me.uid && g.kind === kind).length >= most) return no(`You can have ${most} ${{ campChair: 'chairs', lantern: 'lanterns', bucket: 'fish buckets', bigBucket: 'big fish bucket', zupui5: '5 litre pots', zupui10: '10 litre pots', coffeeTable: 'coffee table' }[kind]} standing at most. Pick one up first.`)
+    if ([...this.stood.values()].filter((g) => campArea(g) === campArea(at)).length >= CAMP.gearMost) return no(`${AREA_NAMES[campArea(at)]} is full of chairs, lanterns, tables, buckets and pots right now. Try again a little later.`)
     if (!gearFits(kind, at.x, at.z, this.list(), this.gear())) return no('No room for it there. Try a step further.')
     const pot = isPot(kind) && { cups: this.unpackPot(me.uid, kind), guests: [], let: [] }
     this.h.addStock(me.uid, kind, -1)
-    const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at, ...pot }
+    const g: Stood = { id: ++this.next, uid: me.uid, kind, by: me.tag, name: me.name, ...at, ...pot, ...(kind === 'coffeeTable' && { coffee: { on: [], brew: null } }) }
     this.stand(g)
   }
   private stand(g: Stood) {
@@ -519,6 +520,7 @@ export class Camps {
     if (g.uid !== me.uid) return this.h.sendTo(me.id, { t: 'notice', text: `That is ${g.name}'s.` })
     this.takeUp([g])
     if (isPot(g.kind)) this.h.sendTo(me.id, { t: 'notice', text: `Your Zupui is back in your bag, with ${g.cups} of ${POTS[g.kind].cups} cups in it.` })
+    if (g.coffee?.on.length) this.h.sendTo(me.id, { t: 'notice', text: 'Your coffee table and all that was on it are back in your bag.' })
   }
 
   // ---- Zupui: pots of rice beer ----
@@ -538,7 +540,7 @@ export class Camps {
     const g = typeof id === 'number' ? this.stood.get(id) : undefined
     return g && isPot(g.kind) && Math.hypot(g.x - me.p[0], g.z - me.p[2]) < CAMP.reach + 1.5 ? { g, kind: g.kind, cups: g.cups ?? 0, let: g.let ?? [], guests: g.guests ?? [] } : undefined
   }
-  private potChanged(g: Stood) {
+  private standsChanged(g: Stood) {
     this.stood.set(g.id, g)
     this.h.sql`UPDATE camp_gear SET data = ${JSON.stringify(g)} WHERE id = ${g.id}`
     this.h.all({ t: 'gear', gear: this.shown(g) })
@@ -564,7 +566,7 @@ export class Camps {
     if (Date.now() - at > 60_000) return
     const ok = m.ok === true
     // The first ones make room when there are too many
-    if (ok && !g.let?.includes(who.uid)) this.potChanged({ ...g, let: [...(g.let ?? []), who.uid].slice(-POT.guests), guests: [...(g.guests ?? []), { tag: who.tag, name: who.name }].slice(-POT.guests) })
+    if (ok && !g.let?.includes(who.uid)) this.standsChanged({ ...g, let: [...(g.let ?? []), who.uid].slice(-POT.guests), guests: [...(g.guests ?? []), { tag: who.tag, name: who.name }].slice(-POT.guests) })
     this.h.sendTo(who.id, { t: 'potIn', id: g.id, ok })
   }
   /** The owner takes their yes back. */
@@ -572,7 +574,7 @@ export class Camps {
     const g = typeof m.id === 'number' ? this.stood.get(m.id) : undefined
     const i = g?.guests?.findIndex((x) => x.tag === m.tag) ?? -1
     if (!g || g.uid !== me.uid || i < 0) return
-    this.potChanged({ ...g, let: g.let?.filter((_, k) => k !== i), guests: g.guests?.filter((_, k) => k !== i) })
+    this.standsChanged({ ...g, let: g.let?.filter((_, k) => k !== i), guests: g.guests?.filter((_, k) => k !== i) })
   }
   potPour(me: Who, m: Extract<ClientMsg, { t: 'potPour' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
@@ -583,7 +585,7 @@ export class Camps {
     if (this.h.stockOf(me.uid, m.into) < 1) return no('You need a mug or a disposable cup. Order one in Taxi & food.')
     this.h.addStock(me.uid, m.into, -1)
     this.h.addStock(me.uid, ZUPUI_IN[m.into], 1)
-    this.potChanged({ ...pot.g, cups: pot.cups - 1 })
+    this.standsChanged({ ...pot.g, cups: pot.cups - 1 })
   }
   /** Anybody may pay to fill a pot up to the brim again (Rin, 2026-12-27). */
   potFill(me: Who, id: unknown) {
@@ -594,9 +596,76 @@ export class Camps {
     if (pot.cups >= cups) return no('The pot is full already.')
     if (this.h.coins(me.uid) < refill) return no('You need more coins for that.')
     if (!this.h.book(me.uid, -refill, 'item', `${me.uid}:refill:${pot.kind}:${crypto.randomUUID()}`)) return
-    this.potChanged({ ...pot.g, cups })
+    this.standsChanged({ ...pot.g, cups })
     no('The pot is full again.')
     if (pot.g.uid !== me.uid) for (const p of this.h.players.values()) if (p.uid === pot.g.uid) this.h.sendTo(p.id, { t: 'notice', text: `${me.name} filled up your Zupui.` })
+  }
+
+  // ---- Coffee made by hand, see coffee.ts ----
+
+  private tableBy(me: Who, id: unknown) {
+    const g = typeof id === 'number' ? this.stood.get(id) : undefined
+    return g && isTable(g) && Math.hypot(g.x - me.p[0], g.z - me.p[2]) < CAMP.reach + 1.5 ? (g as Stood & { coffee: CoffeeSet }) : undefined
+  }
+  private brewed(g: Stood & { coffee: CoffeeSet }, brew: Brew | null) { this.standsChanged({ ...g, coffee: { ...g.coffee, brew } }) }
+  /** Gear out of the owner's bag onto their table, or back. */
+  coffeeSet(me: Who, m: Extract<ClientMsg, { t: 'coffeeSet' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const g = this.tableBy(me, m.id)
+    if (!g || !isCoffeeGear(m.item)) return
+    const { item } = m
+    if (g.uid !== me.uid) return no(`This is ${g.name}'s coffee table.`)
+    const { on, brew } = g.coffee
+    if (m.on === true) {
+      if (on.includes(item)) return
+      if (this.h.stockOf(me.uid, item) < 1) return this.h.sendTo(me.id, { t: 'stock', item, n: 0 })
+      this.h.addStock(me.uid, item, -1)
+      return this.standsChanged({ ...g, coffee: { on: COFFEE_GEAR.filter((x) => x === item || on.includes(x)), brew } })
+    }
+    if (!on.includes(item)) return
+    if (brew && needsFor(brew.how).includes(item)) return no('There is coffee in the making with it. Finish it or pour it away first.')
+    this.h.addStock(me.uid, item, 1)
+    this.standsChanged({ ...g, coffee: { on: on.filter((x) => x !== item), brew } })
+  }
+  /** Only whose table it is makes coffee there, step by step. */
+  coffee(me: Who, m: Extract<ClientMsg, { t: 'coffee' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const g = this.tableBy(me, m.id)
+    if (!g) return
+    if (g.uid !== me.uid) return no(`This is ${g.name}'s coffee table.`)
+    const { on, brew } = g.coffee
+    switch (m.do) {
+      case 'start':
+        if (!isMethod(m.how) || brew) return
+        if (!needsFor(m.how).every((x) => on.includes(x))) return no(`${METHODS[m.how]} takes more than what is on your table.`)
+        if (this.h.stockOf(me.uid, 'coffeeBeans') < 1) return no('You need coffee beans. Order some in Taxi & food.')
+        return this.brewed(g, freshBrew(m.how))
+      case 'step': {
+        if (!brew || brew.step !== m.step) return
+        // The beans are used up once they are ground
+        const grind = stepOf(brew)?.key === 'grind'
+        if (grind && this.h.stockOf(me.uid, 'coffeeBeans') < 1) return no('You need coffee beans. Order some in Taxi & food.')
+        const after = stepped(brew, typeof m.at === 'number' ? m.at : 0, Date.now())
+        if (!after) return
+        if (grind) this.h.addStock(me.uid, 'coffeeBeans', -1)
+        return this.brewed(g, after)
+      }
+      case 'toss':
+        if (brew) this.brewed(g, null)
+    }
+  }
+  /** Coffee is for everybody who has something to drink it from, like the tea. */
+  coffeePour(me: Who, m: Extract<ClientMsg, { t: 'coffeePour' }>) {
+    const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })
+    const g = this.tableBy(me, m.id)
+    if (!g || !isCup(m.into)) return
+    const { brew } = g.coffee
+    if (!coffeeReady(brew, Date.now())) return no('There is no coffee ready here.')
+    if (this.h.stockOf(me.uid, m.into) < 1) return no('You need a mug or a disposable cup. Order one in Taxi & food.')
+    this.h.addStock(me.uid, m.into, -1)
+    this.h.addStock(me.uid, COFFEE_IN[m.into], 1)
+    // The last cup leaves the gear clean for the next one
+    this.brewed(g, brew.cups > 1 ? { ...brew, cups: brew.cups - 1 } : null)
   }
 
   /** Anybody may keep a fire going with their own firewood. The pile by the tent is only for its owner to use. */

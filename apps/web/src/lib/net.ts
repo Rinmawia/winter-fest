@@ -314,8 +314,8 @@ function handle(m: ServerMsg) {
       if (isMaterial(m.item) && m.n > s.stock[m.item]) { blip('rustle'); toast(`${ITEMS[m.item].name}: ${m.n} of ${materialCarry(s.owned, m.item)}${myShelter() ? '' : '. Use it from your bag to build a shelter.'}`, true) }
       set({ stock: { ...s.stock, [m.item]: m.n }, ...(m.wilts && { wilts: { ...s.wilts, [m.item]: m.wilts } }) })
       haveStock(m.item, m.n)
-      // Freshly poured tea or Zupui goes right into the hand
-      if (['mugTea', 'cupTea', 'mugZupui', 'cupZupui'].includes(m.item) && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
+      // Freshly poured tea, coffee or Zupui goes right into the hand
+      if (['mugTea', 'cupTea', 'mugCoffee', 'cupCoffee', 'mugZupui', 'cupZupui'].includes(m.item) && m.n > s.stock[m.item] && (!s.hold || ['mug', 'paperCup', 'kettle', 'teaLeaves'].includes(s.hold))) set({ hold: m.item })
       return
     case 'kiteOff':
       return kiteOff(m.id, m.no, m.left)

@@ -83,6 +83,8 @@ export type Modal =
   | { k: 'floaty' }
   /** A pot of Zupui, yours or somebody else's. */
   | { k: 'pot'; id: number }
+  /** A coffee table, yours or somebody else's. */
+  | { k: 'coffee'; id: number }
 export type StoreTab = 'free' | 'flowers' | 'clothes' | 'items' | 'weapons' | 'fun' | 'camping' | 'river' | 'emotes' | 'pets' | 'skins'
 export type SettingsPage = 'you' | 'privacy' | 'sound' | 'graphics' | 'scene' | 'controls' | 'alerts' | 'wellbeing'
 export type PhoneApp = 'home' | 'bag' | 'poses' | 'shop' | 'admin' | 'snaps' | 'camera' | 'edit' | 'messages' | 'map' | 'settings' | 'contacts' | 'pets' | 'booth' | 'gallery' | 'arms' | 'music' | 'taxi' | 'work' | 'drone' | 'weather' | 'speaker' | 'projector'

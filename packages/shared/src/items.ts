@@ -46,10 +46,17 @@ export const ITEMS = {
   rawChicken: { name: 'Raw whole chicken', use: 'Roast', hint: 'Roast it over a bonfire on the hill, then eat it hot.' },
   campChair: { name: 'Camping chair', use: 'Set down', hint: 'Put it by the fire or at the sunset, and sit down. Friends can sit on it too.' },
   lantern: { name: 'Camping lantern', use: 'Set down', hint: 'Carry it to light your way up the hill, or stand it on the ground.' },
-  kettle: { name: 'Camping kettle', use: 'Boil', hint: 'Put it on a bonfire and make tea for up to four.' },
+  kettle: { name: 'Camping kettle', use: 'Boil', hint: 'Put it on a bonfire and make tea for up to four, or on a coffee table to make coffee.' },
   teaLeaves: { name: 'Packet of tea leaves', use: 'Brew', hint: 'Makes four cups of tea in a kettle.' },
-  mug: { name: 'Camping mug', use: 'Fill', hint: 'Fill it with tea at a bonfire, or with rice beer from a Zupui. It is yours again once you drank up.' },
-  paperCup: { name: 'Disposable cup', use: 'Fill', hint: 'For one cup of tea or Zupui. Handy for friends without a mug.' },
+  mug: { name: 'Camping mug', use: 'Fill', hint: 'Fill it with tea at a bonfire, coffee at a coffee table, or rice beer from a Zupui. It is yours again once you drank up.' },
+  paperCup: { name: 'Disposable cup', use: 'Fill', hint: 'For one cup of tea, coffee or Zupui. Handy for friends without a mug.' },
+  // Coffee made by hand, see coffee.ts (Rin, 2026-12-28)
+  coffeeTable: { name: 'Coffee table', use: 'Set down', hint: 'A folding table with a little gas stove. Set it down beside your tent and put your coffee gear on it.' },
+  grinder: { name: 'Coffee grinder', use: 'Set out', hint: 'A hand grinder with a crank. Every coffee starts with it.' },
+  pourOver: { name: 'Pour over set', use: 'Set out', hint: 'A dripper with paper filters on a glass jug. For a clear, light coffee.' },
+  frenchPress: { name: 'French press', use: 'Set out', hint: 'A glass pot with a plunger. For a strong, full coffee.' },
+  mokaPot: { name: 'Moka pot', use: 'Set out', hint: 'A little steel pot that makes its coffee right on the stove. For a short, bold one. No kettle needed.' },
+  coffeeBeans: { name: 'Bag of coffee beans', use: 'Make coffee', hint: 'Makes four cups of coffee at your coffee table.' },
   // Rice beer by the pot, see zupui.ts (Rin, 2026-12-27)
   zupui5: { name: '5 litre Zupui', use: 'Set down', hint: 'A clay pot of rice beer, 20 cups. Set it down beside your tent.' },
   zupui10: { name: '10 litre Zupui', use: 'Set down', hint: 'A big clay pot of rice beer, 40 cups. Set it down beside your tent.' },
@@ -112,6 +119,9 @@ export const ITEMS = {
   // Tea from a kettle over a bonfire, see camp.ts
   mugTea: { name: 'Mug of bonfire tea', use: 'Sip', hint: 'Hot tea with a little smoke in it.' },
   cupTea: { name: 'Cup of bonfire tea', use: 'Sip', hint: 'Hot tea with a little smoke in it.' },
+  // Made by hand at a coffee table, see coffee.ts
+  mugCoffee: { name: 'Mug of coffee', use: 'Sip', hint: 'Freshly ground and made by hand.' },
+  cupCoffee: { name: 'Cup of coffee', use: 'Sip', hint: 'Freshly ground and made by hand.' },
   // Out of a pot, see zupui.ts
   mugZupui: { name: 'Mug of Zupui', use: 'Sip', hint: 'Rice beer fresh from the pot.' },
   cupZupui: { name: 'Cup of Zupui', use: 'Sip', hint: 'Rice beer fresh from the pot.' },
@@ -291,6 +301,12 @@ export const STOCK = {
   teaLeaves: { price: 15, fuse: 0, burn: 0, odds: 0 },
   mug: { price: 30, fuse: 0, burn: 0, odds: 0 },
   paperCup: { price: 3, fuse: 0, burn: 0, odds: 0 },
+  coffeeTable: { price: 100, fuse: 0, burn: 0, odds: 0 },
+  grinder: { price: 40, fuse: 0, burn: 0, odds: 0 },
+  pourOver: { price: 70, fuse: 0, burn: 0, odds: 0 },
+  frenchPress: { price: 80, fuse: 0, burn: 0, odds: 0 },
+  mokaPot: { price: 75, fuse: 0, burn: 0, odds: 0 },
+  coffeeBeans: { price: 20, fuse: 0, burn: 0, odds: 0 },
   // As Rin asked, 2026-12-27
   zupui5: { price: 200, fuse: 0, burn: 0, odds: 0 },
   zupui10: { price: 340, fuse: 0, burn: 0, odds: 0 },
@@ -350,6 +366,8 @@ export const STOCK = {
   roastFish: { price: 0, fuse: 0, burn: 0, odds: 0 },
   mugTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
   cupTea: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  mugCoffee: { price: 0, fuse: 0, burn: 0, odds: 0 },
+  cupCoffee: { price: 0, fuse: 0, burn: 0, odds: 0 },
   // Only filled from a pot
   mugZupui: { price: 0, fuse: 0, burn: 0, odds: 0 },
   cupZupui: { price: 0, fuse: 0, burn: 0, odds: 0 },
@@ -375,7 +393,7 @@ export type StockItem = keyof typeof STOCK
 export const STOCK_ITEMS = Object.keys(STOCK) as StockItem[]
 export const isStock = (x: unknown): x is StockItem => typeof x === 'string' && Object.hasOwn(STOCK, x)
 /** For camping: what the Store sells, and the firewood. Counts on the server like food, and as good to hand to a friend. */
-export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'zupui5', 'zupui10', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
+export const CAMP_ITEMS = ['tent', 'tent2', 'tent4', 'fireStarter', 'rawChicken', 'campChair', 'lantern', 'kettle', 'teaLeaves', 'mug', 'paperCup', 'coffeeTable', 'grinder', 'pourOver', 'frenchPress', 'mokaPot', 'coffeeBeans', 'zupui5', 'zupui10', 'sleepingBag', 'fairyLights', 'bunting', 'tentStar', 'puanThrow', 'doorRug', 'flowerPots'] as const satisfies readonly StockItem[]
 /** What one picks up or cuts while camping. Never sold, and it takes no room in the bag. */
 export const FOUND = ['sticks', 'bamboo', 'leaves', 'vine'] as const satisfies readonly StockItem[]
 export const isFound = (x: unknown): x is (typeof FOUND)[number] => (FOUND as readonly unknown[]).includes(x)
@@ -419,13 +437,15 @@ export const FOODS = {
   tandoori: { kind: 'leg', c: '#c8401e', d: '#f4efe0' },
   mugTea: { kind: 'cup', c: '#a9602c', d: '#2f7f86' },
   cupTea: { kind: 'paper', c: '#a9602c', d: '#f4efe4' },
+  mugCoffee: { kind: 'cup', c: '#4a2a18', d: '#2f7f86' },
+  cupCoffee: { kind: 'paper', c: '#4a2a18', d: '#f4efe4' },
   mugZupui: { kind: 'cup', c: '#efe6c8', d: '#2f7f86' },
   cupZupui: { kind: 'paper', c: '#efe6c8', d: '#f4efe4' },
   apiIce: { kind: 'cone', c: '#fff3f6', d: '#8ed12f' },
 } as const satisfies Record<string, { kind: FoodKind; c: string; d: string }>
 export type FoodItem = keyof typeof FOODS
 export const FOOD_ITEMS = Object.keys(FOODS) as FoodItem[]
-/** What Thingpui Dawr itself sells: everything but Api's ice cream, what is made at a bonfire and what comes out of a pot. */
+/** What Thingpui Dawr itself sells: everything but Api's ice cream, what is made at a bonfire or a coffee table and what comes out of a pot. */
 export const CAFE_ITEMS = FOOD_ITEMS.filter((f) => f !== 'apiIce' && STOCK[f].price > 0)
 /** Smoked, so not allowed in the stage pit. */
 export const SMOKES: readonly FoodItem[] = ['zozial']

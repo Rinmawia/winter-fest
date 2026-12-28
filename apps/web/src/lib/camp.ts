@@ -1,4 +1,4 @@
-import { Anim, BUCKET_IDS, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, POTS, isTent, pileOf, sleepersOf, type isCampItem, type Material, BUILD, SHELTER, canAdd, isBuilt, isMaterial, livable } from '@winter-fest/shared'
+import { Anim, BUCKET_IDS, CAMP, IN_TENT, type TentThing, decoFits, isTentThing, type Camp, type Gear, type GearKind, type ItemId, PLAYER_R, SPEAKER, PROJECTOR, TENTS, TLANG, bedOf, burning, campFits, campSpot, fireOf, gearFits, teaReady, hill, inTent, roastOf, roasted, isGear, type Cup, type Pot, isCup, isPotGear, isTable, type Table, isCoffeeGear, type CoffeeGear, coffeeReady, readyAt, stepOf, COFFEE, COFFEE_TABLE, POTS, isTent, pileOf, sleepersOf, type isCampItem, type Material, BUILD, SHELTER, canAdd, isBuilt, isMaterial, livable } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { held } from './bench.ts'
 import { leaveSeat, seat, take } from './fun.ts'
@@ -89,7 +89,7 @@ export const gotGear = (gear: Gear) => {
 }
 export const gearGone = (ids: number[]) => {
   const { modal, gear } = get()
-  set({ gear: gear.filter((g) => !ids.includes(g.id)), ...(modal?.k === 'pot' && ids.includes(modal.id) && { modal: null }) })
+  set({ gear: gear.filter((g) => !ids.includes(g.id)), ...((modal?.k === 'pot' || modal?.k === 'coffee') && ids.includes(modal.id) && { modal: null }) })
 }
 export const gotTwig = (i: number, up: boolean) => set({ bare: up ? get().bare.filter((k) => k !== i) : [...get().bare, i] })
 
@@ -115,13 +115,22 @@ export function useCampItem(item: CampItem) {
   if (isTentThing(item)) return decorate(item)
   if (item === 'fireStarter') return light()
   const c = fireBy()
+  // The kettle goes onto a fire that is there, or else onto your coffee table
+  if (item === 'coffeeBeans' || (isCoffeeGear(item) && !(item === 'kettle' && (c || !tableNear(isMine))))) {
+    const t = tableNear(isMine)
+    if (!t) return toast('Stand beside your coffee table. If you have none yet, order one in Taxi & food.')
+    if (isCoffeeGear(item)) setOut(t, item)
+    return openTable(t.id)
+  }
   if (isCup(item)) {
+    const t = tableNear((g) => coffeeReady(g.coffee.brew, serverNow()))
+    if (t && (!c || !teaReady(c, serverNow()) || far(t) < far(fireOf(c))) && !(potNear() && far(potNear()) < far(t))) return pourCoffee(t, item)
     // Tea that is ready goes first, unless you stand closer to a pot of Zupui
     const pot = potNear()
     if (pot && (!c || !teaReady(c, serverNow()) || far(pot) < far(fireOf(c)))) return mayDrink(pot) ? pourPot(pot, item) : askPot(pot)
   }
   if (item === 'kettle' || item === 'teaLeaves' || item === 'mug' || item === 'paperCup') {
-    if (!c) return toast(item === 'kettle' || item === 'teaLeaves' ? 'Stand beside a burning bonfire to make tea.' : 'Stand beside a kettle of tea or a pot of Zupui to fill it.')
+    if (!c) return toast(item === 'kettle' || item === 'teaLeaves' ? 'Stand beside a burning bonfire to make tea.' : 'Stand beside a kettle of tea, a coffee table with fresh coffee or a pot of Zupui to fill it.')
     return item === 'kettle' || item === 'teaLeaves' ? brew(c) : pour(c, item)
   }
   if (!c || !burning(c, serverNow())) return toast(item === 'rawChicken' ? 'Stand beside a burning bonfire to roast it.' : 'Stand beside a burning bonfire to add wood, or stack it at your tent.')
@@ -206,6 +215,27 @@ export function gotDrink(id: number, ok: boolean) {
   if (far(g) < CAMP.reach + 1 && !get().modal) openPot(id)
 }
 
+// ---- Coffee made by hand, see shared/coffee.ts ----
+
+const tableNear = (which: (g: Table) => boolean) => get().gear.filter(isTable).filter((g) => which(g) && far(g) < (sitting() ? SAT_REACH : CAMP.reach)).sort((a, b) => far(a) - far(b))[0] as Table | undefined
+export function openTable(id: number) { set({ modal: { k: 'coffee', id }, phone: null, bag: false }) }
+/** Gear out of your bag onto your table. */
+export function setOut(g: Table, item: CoffeeGear) {
+  const { stock, hold } = get()
+  if (g.coffee.on.includes(item)) return toast('That is on your table already.')
+  if (stock[item] < 1) return
+  if (stock[item] === 1 && hold === item) set({ hold: null })
+  send({ t: 'coffeeSet', id: g.id, item, on: true })
+  blip('tap')
+}
+/** Coffee into what you say. */
+export function pourCoffee(g: Table, into: Cup) {
+  if (!coffeeReady(g.coffee.brew, serverNow())) return toast('There is no coffee ready here.')
+  if (!get().stock[into]) return toast('You need a mug or a disposable cup. Order one in Taxi & food.')
+  send({ t: 'coffeePour', id: g.id, into })
+  blip('pop')
+}
+
 // ---- Putting your tent, a chair, a lantern, a bucket or a pot somewhere else ----
 
 export const movingIt = () => {
@@ -230,7 +260,7 @@ export function moveSpot(): { x: number; z: number; ry: number; ok: boolean } | 
   const near = tent ? TENTS[tent.size].l + 2.9 : 1.1
   const far = !sat ? near : tent ? Math.max(near - 0.25, Math.min(8.8, near + (0.25 - cam.pitch) * 5)) : Math.max(0.9, Math.min(3.8, 2.6 - cam.pitch * 2))
   const to = sat ? cam.yaw : me.ry
-  const at = { x: me.pos.x + Math.sin(to) * far, z: me.pos.z + Math.cos(to) * far, ry: to + (tent ? Math.PI : 0) + (moving.turn * Math.PI) / 4 }
+  const at = { x: me.pos.x + Math.sin(to) * far, z: me.pos.z + Math.cos(to) * far, ry: to + (tent || (it as Gear).kind === COFFEE_TABLE ? Math.PI : 0) + (moving.turn * Math.PI) / 4 }
   const ok = tent ? campFits({ size: tent.size, ...at }, camps.filter((c) => c !== tent), gear) : gearFits((it as Gear).kind, at.x, at.z, camps, gear.filter((g) => g !== it))
   return { ...at, ok }
 }
@@ -250,13 +280,13 @@ export function placeMove() {
   set({ moving: null })
   blip('good')
 }
-/** Puts a chair, a lantern, a bucket or a pot on the ground before you, a chair facing the way you look. */
+/** Puts a chair, a lantern, a bucket, a pot or a table on the ground before you, a chair facing the way you look and a table facing you. */
 export function setDown(kind: GearKind) {
   const { camps, gear } = get()
   for (const far of [1, 1.4, 0.7, 1.9])
     for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7]) {
       const [x, z] = [me.pos.x + Math.sin(me.ry + turn) * far, me.pos.z + Math.cos(me.ry + turn) * far]
-      if (gearFits(kind, x, z, camps, gear)) return send({ t: 'gear', kind, x, z, ry: me.ry })
+      if (gearFits(kind, x, z, camps, gear)) return send({ t: 'gear', kind, x, z, ry: me.ry + (kind === COFFEE_TABLE ? Math.PI : 0) })
     }
   toast('No room for it here. Step off the trail, onto the grass.')
 }
@@ -274,6 +304,8 @@ export function nearSeat(): Near[] {
   if (fire) out.push({ key: `fire${fire.id}`, item: 'fireStarter', label: isMine(fire) ? 'Bonfire' : `${fire.name}'s bonfire`, run: () => set({ modal: { k: 'bonfire', id: fire.id } }) })
   // Both sizes may stand side by side, so all of these
   for (const g of gear.filter(isPotGear).filter((g) => far(g) < SAT_REACH).sort((a, b) => far(a) - far(b)).slice(0, 3)) out.push({ key: `pot${g.id}`, item: g.kind, label: isMine(g) ? `Zupui ${POTS[g.kind].litres} L` : `${g.name}'s Zupui`, run: () => openPot(g.id) })
+  const table = pick(gear.filter(isTable).filter((g) => isMine(g) || g.coffee.brew?.cups), (g) => g)
+  if (table) out.push({ key: `table${table.id}`, item: COFFEE_TABLE, label: isMine(table) ? 'Coffee' : `${table.name}'s coffee`, run: () => openTable(table.id) })
   const lantern = own('lantern')
   if (lantern) out.push({ key: `lantern${lantern.id}`, item: 'lantern', label: 'Lantern', run: () => startMove('lantern', lantern.id) })
   for (const kind of BUCKET_IDS) {
@@ -418,9 +450,17 @@ export function wakeIn({ id, bed }: { id: number; bed: number }) {
   if (seat.on) toast(`You are still in ${isMine(c) ? 'your' : `${c.name}'s`} ${c.shelter ? 'shelter' : 'tent'}, right where you fell asleep.`)
 }
 
-/** Keeps you from walking through tents and fires. */
+/** Keeps you from walking through tents, fires and coffee tables. */
 export function roundCamps(p: { x: number; z: number }) {
   if (p.z < TLANG.z0) return
+  for (const g of get().gear) {
+    if (!isTable(g)) continue
+    const d = Math.hypot(p.x - g.x, p.z - g.z)
+    const out = 0.3 + PLAYER_R
+    if (d >= out || d < 0.001) continue
+    p.x += ((p.x - g.x) / d) * (out - d)
+    p.z += ((p.z - g.z) / d) * (out - d)
+  }
   for (const c of get().camps) {
     if (Math.abs(c.x - p.x) > 5 || Math.abs(c.z - p.z) > 5) continue
     // The tent is a box that stands turned: out through its nearest side
@@ -445,7 +485,7 @@ export function roundCamps(p: { x: number; z: number }) {
 export const CAMP_LOW = 2 * 60_000
 let at = 0
 /** What has been said already: by camp, for its fire and its chicken as they were then. */
-const told = { low: '', out: '', done: '', burnt: '', check: '', tea: '', old: '' }
+const told = { low: '', out: '', done: '', burnt: '', check: '', tea: '', old: '', coffee: '' }
 /** Now and then: tells you when your fire burns low, and when your chicken is done. */
 export function stepCamps() {
   const real = performance.now()
@@ -455,6 +495,13 @@ export function stepCamps() {
   // Off the hill, or it is gone meanwhile
   if (get().moving && (me.pos.z < TLANG.z0 || !movingIt() || (seat.on && !sitting()))) set({ moving: null })
   const say = (what: keyof typeof told, key: string, text: string) => { if (told[what] !== key) { told[what] = key; blip('ping'); toast(text) } }
+  for (const g of get().gear) {
+    // Once the water is hot, or the coffee has bloomed, steeped or dripped through, and you are not at the table
+    const brew = isTable(g) && isMine(g) ? g.coffee.brew : null
+    if (!brew || (brew.cups && brew.cups < COFFEE.cups) || get().modal?.k === 'coffee' || far(g) > 60) continue
+    const at = readyAt(brew)
+    if (at && now >= at && now - at < 30_000) say('coffee', `${g.id}:${brew.step}:${at}`, stepOf(brew) ? `Your coffee waits for the next step: ${stepOf(brew)!.name.toLowerCase()}.` : 'Your coffee is ready. Pour yourself a cup.')
+  }
   for (const c of get().camps) {
     const fire = `${c.id}:${c.ends}`
     const hours = CAMP.checkMs / 3600_000
