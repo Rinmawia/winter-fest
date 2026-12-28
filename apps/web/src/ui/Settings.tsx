@@ -1,5 +1,5 @@
 import { STATUS_MAX } from '@winter-fest/shared'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { setMaster, setStageVolume } from '../lib/audio.ts'
 import { loadLocal, saveLocal } from '../lib/cookies.ts'
 import { autoLevel } from '../lib/crash.ts'
@@ -80,11 +80,18 @@ function Switch({ name, about, on, to }: { name: string; about?: string; on: boo
 
 function You() {
   const mine = useStore((s) => s.players[s.myId]?.status ?? '')
-  const [status, setStatus] = useState(mine)
+  // What is typed and not kept yet. Without it the field follows the server, which may still be on its way
+  const [typed, setTyped] = useState<string | null>(null)
+  useEffect(() => setTyped(null), [mine])
+  const keep = useRef(() => {})
+  keep.current = () => { const v = typed?.trim(); if (v !== undefined && v !== mine) send({ t: 'status', text: v }) }
+  // Closing the phone while still in the field keeps it too
+  useEffect(() => () => keep.current(), [])
   return (
     <>
       <label className="field"><span>Status line</span>
-        <input maxLength={STATUS_MAX} value={status} placeholder="Shown under your name tag" onChange={(e) => setStatus(e.target.value)} onBlur={() => { const v = status.trim(); if (v !== mine) send({ t: 'status', text: v }) }} />
+        <input maxLength={STATUS_MAX} value={typed ?? mine} placeholder="Shown under your name tag" onChange={(e) => setTyped(e.target.value)} onBlur={() => keep.current()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+        <small className="hint">It stays until you change it.</small>
       </label>
       <button className="btn" onClick={() => set({ editing: true, phone: null })}><Icon n="hanger" size={18} />Edit avatar</button>
     </>
