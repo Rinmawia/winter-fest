@@ -1,6 +1,6 @@
 import {
   ashore, WATER, Anim, type ItemId, type Pos, PROJECTOR, type Planted, SPEAKER, SPEAKER_WHERE, type ServerMsg, type Speaker, type SpeakerDo, type SpeakerRoom, type SpeakerSong,
-  cleanAndCensor, collide, groundAt, notASong, notForProjector, plantedId, plantedKind, soundOf, speakerOk, youtubeId,
+  cleanAndCensor, collide, groundAt, notASong, notForProjector, notForSpeaker, plantedId, plantedKind, soundOf, speakerOk, youtubeId,
 } from '@winter-fest/shared'
 import { type VideoInfo } from './youtube.ts'
 
@@ -30,8 +30,8 @@ interface Kept {
 }
 /** What each is called, and what plays on it. */
 const SAY = {
-  speaker: { item: SPEAKER.item, full: 'Bluetooth speaker', name: 'speaker', one: 'song', many: 'songs', apart: SPEAKER.apart, maxSecs: SPEAKER.maxSecs, guessSecs: SPEAKER.guessSecs, max: `${SPEAKER.maxSecs / 60} minutes`, live: 'Pick a song.' },
-  projector: { item: PROJECTOR.item, full: 'projector', name: 'projector', one: 'video', many: 'videos', apart: PROJECTOR.apart, maxSecs: PROJECTOR.maxSecs, guessSecs: PROJECTOR.guessSecs, max: `${PROJECTOR.maxSecs / 3600} hours`, live: 'Pick a movie or a song.' },
+  speaker: { item: SPEAKER.item, full: 'Bluetooth speaker', name: 'speaker', one: 'track', many: 'tracks', apart: SPEAKER.apart, maxSecs: SPEAKER.maxSecs, max: `${SPEAKER.maxSecs / 3600} hours`, live: 'Pick a video that is not live.' },
+  projector: { item: PROJECTOR.item, full: 'projector', name: 'projector', one: 'video', many: 'videos', apart: PROJECTOR.apart, maxSecs: PROJECTOR.maxSecs, max: `${PROJECTOR.maxSecs / 3600} hours`, live: 'Pick a movie or a song.' },
 } as const
 const KINDS = ['speaker', 'projector'] as const
 /** On a ride, a swing or a gym bar there is no ground to put it on. */
@@ -300,12 +300,12 @@ export class Speakers {
     if (info.live) return tell(`Live streams cannot play on a ${what.name}. ${what.live}`)
     if (info.away) return tell('That video does not play in India. Try another one.')
     if (info.secs > what.maxSecs) return tell(`Pick something under ${what.max} long.`)
-    // Songs only, like everything else other people hear, and movies too on a projector (Rin)
-    const why = what.name === 'projector' ? notForProjector({ id: vid, ...info }) : notASong({ id: vid, ...info })?.replace('on the big screen', 'on a speaker')
+    const facts = { id: vid, ...info }
+    const why = what.name === 'projector' ? notForProjector(facts) : notForSpeaker(facts)
     if (why) return tell(why)
     const s = open()
     if (!s) return
-    s.queue.push({ id: ++this.songs, vid, title: cleanAndCensor(info.title, 80), secs: info.secs || what.guessSecs, by: me.tag, name: me.name })
+    s.queue.push({ id: ++this.songs, vid, title: cleanAndCensor(info.title, 80), secs: info.secs || (what.name === 'projector' ? PROJECTOR.guessSecs : notASong(facts) ? SPEAKER.longSecs : SPEAKER.guessSecs), by: me.tag, name: me.name })
     if (s.pub.song || s.lent) this.roomNews(s)
     else this.next(s)
   }

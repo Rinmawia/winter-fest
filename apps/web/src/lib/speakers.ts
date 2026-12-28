@@ -162,7 +162,7 @@ export function speakerOffers(offer: (x: number, z: number, reach: number, key: 
     const [x, y, z] = speakerAt(s, me.pos.x)
     if (Math.abs(y - me.pos.y) > 3) continue
     const kind = plantedKind(s.id)
-    const label = s.id === plantedId(kind, tag) ? `Your ${kind}` : rooms.some((r) => r.id === s.id) ? `Add a ${kind === 'speaker' ? 'song' : 'video'} to ${s.name}'s ${kind}` : `${s.name}'s ${kind}`
+    const label = s.id === plantedId(kind, tag) ? `Your ${kind}` : rooms.some((r) => r.id === s.id) ? `Add a ${kind === 'speaker' ? 'track' : 'video'} to ${s.name}'s ${kind}` : `${s.name}'s ${kind}`
     offer(x, z, 2.4, `speaker${s.id}${label}`, label, () => openSpeaker(s.id), y + 1.7)
   }
 }

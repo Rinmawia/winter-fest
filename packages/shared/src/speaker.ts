@@ -3,7 +3,7 @@ import type { ItemId } from './items.ts'
 import { type Zone, zoneAt } from './world.ts'
 
 /**
- * The Bluetooth speaker (Rin, 2026-12-26): its owner plants it on the ground, plays songs from YouTube on it
+ * The Bluetooth speaker (Rin, 2026-12-26): its owner plants it on the ground, plays anything from YouTube on it
  * from the Speaker app, sets the volume, and can invite others to add songs to the queue. The server keeps
  * the queue and the clock (speakers.ts there), so everybody near it is at the same point of the same song.
  */
@@ -11,8 +11,8 @@ export const SPEAKER = {
   item: 'speaker' satisfies ItemId,
   /** Songs waiting on one speaker, and how many of them one guest can have. The owner has no limit of their own. */
   queue: 20, each: 3,
-  /** The longest song, and how long one plays when YouTube does not say how long it is. */
-  maxSecs: MUSIC.maxSecs, guessSecs: MUSIC.guessSecs,
+  /** The longest video, for movies and long podcasts (Rin, 2026-12-28; it was 10 minutes). When YouTube does not say how long one is, a song plays for `guessSecs` and anything else for `longSecs`. */
+  maxSecs: 6 * 3600, guessSecs: MUSIC.guessSecs, longSecs: 2 * 3600,
   /** People one owner can invite. */
   guests: 20,
   /** How loud a fresh one is, 0 to 100. */
