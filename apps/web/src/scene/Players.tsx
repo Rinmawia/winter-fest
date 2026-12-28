@@ -774,7 +774,7 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); if (player) people.add(l); l.visible = labelShown(l); return () => void labels.delete(l) }, [])
   useEffect(() => (ref.current ? crisp(ref.current) : undefined), [])
-  useEffect(() => { if (ref.current) write(ref.current, w, h, small, paint) }, [w, h, small, paint])
+  useEffect(() => { if (ref.current) write(ref.current, w, h, small, !!bubble, paint) }, [w, h, small, bubble, paint])
   // Films have the players' names, and none of the other floating words
   if (filming.on && !filmed) return null
   return (

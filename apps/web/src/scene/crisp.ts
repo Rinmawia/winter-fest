@@ -2,16 +2,23 @@ import * as THREE from 'three'
 
 /**
  * The world is drawn with fewer pixels than the screen has, on Low far fewer, and the names over heads went
- * soft with it. So the names lie on the page itself, over the canvas, with every pixel the screen has. The world still "draws" each one, wholly
- * see-through, only to hear from the graphics card whether anything is in front of it. Photos, videos and the stage
- * cam read the canvas, so for those the names are drawn in the world.
+ * soft with it. So a label that nothing stands in front of lies on the page itself, over the canvas, with every
+ * pixel the screen has. As soon as somebody or something covers a part of it, it has its place in the world:
+ * - a speech bubble goes behind the canvas, which gets a hole in its shape, as for the video on the stage. What is
+ *   nearer is drawn over the hole, and the words stay as sharp;
+ * - a name has no ground of its own to cut out, so it is drawn in the world, a little softer.
+ * A second sprite, which leaves no mark, asks the graphics card for that: it only passes where something is in front
+ * of the letters. Photos, videos and the stage cam read the canvas, so for those all is drawn in the world.
  */
 interface Tag {
   sprite: THREE.Sprite
+  probe?: THREE.Sprite
   w: number
   h: number
   /** A person's name, see READ. */
   name: boolean
+  /** A speech bubble, see above. */
+  solid: boolean
   paint: (g: CanvasRenderingContext2D) => void
   el: HTMLCanvasElement | null
   /** Pixels in `el` for each unit of w and h, 0 while it is empty. */
@@ -24,14 +31,17 @@ interface Tag {
   query: WebGLQuery | null
   asked: number
   counting: boolean
-  /** Whether any of it could be seen by the last answer, null before the first. */
-  seen: boolean | null
-  /** When any of it last could. */
-  seenAt: number
-  /** Drawn on the page this frame. */
+  /** Whether anything is in front of it by the last answer, null before the first, and when something last was. */
+  covered: boolean | null
+  coveredAt: number
+  /** A label in the world is nearer and overlaps it: on the page it would lie over that one. */
+  under: boolean
+  /** Drawn at all this frame, on the page or not. */
+  drawn: boolean
+  /** On the page this frame, over the canvas or behind it. */
   on: boolean
+  back: boolean
   shown: boolean
-  faded: boolean
   /** Its corner on the page in screen pixels, and its place in front of the others. */
   left: number
   top: number
@@ -39,11 +49,15 @@ interface Tag {
   x: number
   y: number
   k: number
+  /** How much larger it is than its sprite, see READ. */
+  larger: number
   depth: number
 }
 
 const tags = new Map<THREE.Sprite, Tag>()
 let host: HTMLDivElement | null = null
+/** The same behind the canvas. */
+let behind: HTMLDivElement | null = null
 /** The picture being drawn right now, null for all the others: photos, the stage cam. */
 let live: { camera: THREE.Camera; width: number; height: number; ratio: number } | null = null
 
@@ -67,8 +81,8 @@ const SAME = 0.004
 /** While it moves: how far it may be stretched or shrunk before it is painted anew. */
 const STRETCH = 1.2
 const SHRINK = 0.45
-/** Behind something it stays this long, and fades. Else it would blink when heads and hands pass in front of it. */
-const LINGER_MS = 350
+/** It goes back on the page when nothing has covered it for this long, so it does not change to and fro as hands and heads pass. */
+const CLEAR_MS = 250
 
 const MOST = SHARP[SHARP.length - 1]
 
@@ -76,45 +90,88 @@ const at = new THREE.Vector3()
 const pixels = () => Math.min(3, devicePixelRatio)
 
 export const crispLayer = (el: HTMLDivElement | null) => { host = el }
+export const crispBehind = (el: HTMLDivElement | null) => { behind = el }
 
 function hide(t: Tag) {
   if (t.shown) t.el!.style.display = 'none'
   t.shown = false
-  if (t.faded) { t.faded = false; t.el!.style.opacity = '1' }
+}
+
+const up = new THREE.Vector3()
+/** Makes a sprite as large in the world as it is on the page, for this one drawing. */
+function grow(o: THREE.Object3D, was: THREE.Matrix4, by: number, camera: THREE.Camera) {
+  was.copy(o.matrixWorld)
+  if (by === 1) return
+  const m = o.matrixWorld.elements
+  // Upwards, so it does not cover the face
+  up.setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar((Math.hypot(m[4], m[5], m[6]) * (by - 1)) / 2)
+  for (let i = 0; i < 8; i++) m[i] *= by
+  m[12] += up.x
+  m[13] += up.y
+  m[14] += up.z
 }
 
 /** Hands a label's sprite over, until the function it gives back is called. What is on it comes from `write`. */
 export function crisp(sprite: THREE.Sprite) {
-  const t: Tag = { sprite, w: 1, h: 1, name: false, paint: () => {}, el: null, sharp: 0, was: 0, still: 0, exactAt: 0, query: null, asked: 0, counting: false, seen: null, seenAt: 0, on: false, shown: false, faded: false, left: 0, top: 0, z: 0, x: 0, y: 0, k: 0, depth: 0 }
+  const t: Tag = { sprite, w: 1, h: 1, name: false, solid: false, paint: () => {}, el: null, sharp: 0, was: 0, still: 0, exactAt: 0, query: null, asked: 0, counting: false, covered: null, coveredAt: 0, under: false, drawn: false, on: false, back: false, shown: false, left: 0, top: 0, z: 0, x: 0, y: 0, k: 0, larger: 1, depth: 0 }
   let ctx: WebGL2RenderingContext | null = null
   tags.set(sprite, t)
+  const own = new THREE.Matrix4()
   sprite.onBeforeRender = (gl, _scene, camera) => {
     const mine = live?.camera === camera
+    own.copy(sprite.matrixWorld)
     if (mine) {
       ctx = gl.getContext() as WebGL2RenderingContext
       listen(ctx, t)
-      t.on = place(t, live!)
-      if (!t.asked) {
-        t.query ??= ctx.createQuery()
-        if (t.query) {
-          ctx.beginQuery(ctx.ANY_SAMPLES_PASSED, t.query)
-          t.counting = true
-          t.asked = performance.now()
-        }
-      }
+      const fits = place(t, live!)
+      t.drawn = true
+      t.on = fits && t.covered === false && !t.under && performance.now() - t.coveredAt > CLEAR_MS
+      t.back = fits && t.solid && !t.on
+      grow(sprite, own, t.larger, camera)
     }
-    // See-through and not switched off: a graphics card may skip what writes nothing, and then says it is hidden
-    sprite.material.opacity = mine && t.on ? 0 : 1
+    const m = sprite.material
+    m.opacity = mine && t.on ? 0 : 1
+    // Takes away what the canvas has there, by as much as the bubble would cover it
+    m.blending = mine && t.back ? THREE.CustomBlending : THREE.NormalBlending
   }
-  sprite.onAfterRender = () => {
+  sprite.onAfterRender = () => { sprite.matrixWorld.copy(own) }
+
+  // Passes only behind something, and only where there are letters. It paints nothing, but does not say so: a graphics card may skip what is switched off, and then counts nothing
+  const probe = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, alphaTest: 0.5, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }))
+  probe.renderOrder = sprite.renderOrder
+  probe.raycast = () => {}
+  probe.visible = false
+  const probed = new THREE.Matrix4()
+  probe.onBeforeRender = (gl, _scene, camera) => {
+    probed.copy(probe.matrixWorld)
+    if (live?.camera !== camera) return
+    ctx = gl.getContext() as WebGL2RenderingContext
+    listen(ctx, t)
+    place(t, live)
+    grow(probe, probed, t.larger, camera)
+    if (t.asked) return
+    t.query ??= ctx.createQuery()
+    if (!t.query) return
+    ctx.beginQuery(ctx.ANY_SAMPLES_PASSED, t.query)
+    t.counting = true
+    t.asked = performance.now()
+  }
+  probe.onAfterRender = () => {
+    probe.matrixWorld.copy(probed)
     if (!t.counting) return
     ctx!.endQuery(ctx!.ANY_SAMPLES_PASSED)
     t.counting = false
   }
+  t.probe = probe
+  sprite.add(probe)
+  Object.assign(sprite.material, { blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor })
   return () => {
     tags.delete(sprite)
+    sprite.remove(probe)
+    probe.material.dispose()
     sprite.onBeforeRender = sprite.onAfterRender = () => {}
     sprite.material.opacity = 1
+    sprite.material.blending = THREE.NormalBlending
     if (t.query) ctx?.deleteQuery(t.query)
     if (!t.el) return
     t.el.remove()
@@ -123,22 +180,23 @@ export function crisp(sprite: THREE.Sprite) {
   }
 }
 /** What is on a label: `paint` draws it w by h. The old words stay on the page until the new ones are painted. */
-export function write(sprite: THREE.Sprite, w: number, h: number, name: boolean, paint: Tag['paint']) {
+export function write(sprite: THREE.Sprite, w: number, h: number, name: boolean, solid: boolean, paint: Tag['paint']) {
   const t = tags.get(sprite)
-  if (t) Object.assign(t, { w, h, name, paint, sharp: 0 })
+  if (t) Object.assign(t, { w, h, name, solid, paint, sharp: 0 })
 }
 
 function listen(ctx: WebGL2RenderingContext, t: Tag) {
   if (!t.asked) return
   if (ctx.getQueryParameter(t.query!, ctx.QUERY_RESULT_AVAILABLE)) {
-    t.seen = !!ctx.getQueryParameter(t.query!, ctx.QUERY_RESULT)
+    t.covered = !!ctx.getQueryParameter(t.query!, ctx.QUERY_RESULT)
+    if (t.covered) t.coveredAt = performance.now()
     t.asked = 0
   } else if (performance.now() - t.asked > LATE_MS) {
     ctx.deleteQuery(t.query)
     t.query = null
     t.asked = 0
-    // Better a name too many than none at all
-    t.seen = true
+    // In the world it is right in any case
+    t.covered = null
   }
 }
 
@@ -153,12 +211,12 @@ function place(t: Tag, v: NonNullable<typeof live>) {
   at.applyMatrix4(v.camera.projectionMatrix)
   t.x = ((at.x + 1) / 2) * v.width
   t.y = ((1 - at.y) / 2) * v.height
+  t.larger = 1
   if (t.name) {
     const read = v.ratio < 1.5 ? READ.coarse : READ.fine
-    const larger = Math.min(read.most, Math.max(1, read.at / t.k))
-    // Upwards, so it does not cover the face
-    t.y -= (t.h * t.k * (larger - 1)) / 2
-    t.k *= larger
+    t.larger = Math.min(read.most, Math.max(1, read.at / t.k))
+    t.y -= (t.h * t.k * (t.larger - 1)) / 2
+    t.k *= t.larger
   }
   return t.k * v.ratio > LEAST
 }
@@ -178,8 +236,18 @@ function paintAt(t: Tag, sharp: number) {
 
 /** Before your own view is drawn. */
 export function openCrisp(camera: THREE.Camera, width: number, height: number, on: boolean) {
-  for (const t of tags.values()) t.on = false
-  live = on && host ? { camera, width, height, ratio: pixels() } : null
+  live = on && host && behind ? { camera, width, height, ratio: pixels() } : null
+  for (const t of tags.values()) {
+    t.on = t.back = t.drawn = false
+    const probe = t.probe!
+    probe.visible = !!live
+    const { map } = t.sprite.material
+    if (probe.material.map !== map) {
+      // The first picture changes how the material is drawn, later ones do not
+      if (!probe.material.map) probe.material.needsUpdate = true
+      probe.material.map = map
+    }
+  }
   if (live && live.ratio !== ratioWas) {
     ratioWas = live.ratio
     for (const t of tags.values()) t.sharp = 0
@@ -192,12 +260,11 @@ export function closeCrisp() {
   live = null
   const now = performance.now()
   for (const t of tags.values()) {
-    if (t.seen) t.seenAt = now
-    const fading = !t.seen
-    if (!v || !t.on || (fading && (!t.shown || now - t.seenAt > LINGER_MS))) {
+    t.probe!.visible = false
+    if (!v || !(t.on || t.back)) {
       hide(t)
       // Out of the picture, so nothing is known when it comes back
-      if (!t.on && !t.asked) t.seen = null
+      if (!t.drawn && !t.asked) t.covered = null
       continue
     }
     const need = t.k * v.ratio
@@ -206,8 +273,9 @@ export function closeCrisp() {
     if (!t.el) {
       t.el = document.createElement('canvas')
       t.el.style.display = 'none'
-      host!.append(t.el)
     }
+    const at = t.back ? behind! : host!
+    if (t.el.parentNode !== at) at.append(t.el)
     let exact = Math.abs(need / t.sharp - 1) < SAME * 2
     if (!exact && t.still >= STILL && need <= MOST && now - t.exactAt > EXACT_MS) {
       paintAt(t, need)
@@ -234,8 +302,10 @@ export function closeCrisp() {
     // Two at about the same distance keep their order
     const z = Math.max(0, 9999 - t.depth * 4)
     if (!t.shown || Math.abs(z - t.z) > 1.5) s.zIndex = String(Math.round((t.z = z)))
-    if (t.faded !== fading) { t.faded = fading; s.opacity = fading ? '0' : '1' }
     if (!t.shown) s.display = ''
     t.shown = true
   }
+  // For the next picture
+  const drawn = v ? [...tags.values()].filter((t) => t.drawn) : []
+  for (const t of drawn) t.under = drawn.some((o) => o !== t && o.depth < t.depth && !o.on && Math.abs(o.x - t.x) < (o.w * o.k + t.w * t.k) / 2 && Math.abs(o.y - t.y) < (o.h * o.k + t.h * t.k) / 2)
 }

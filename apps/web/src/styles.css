@@ -49,11 +49,15 @@ a { color: var(--lamp); }
 .world, .css-layer, .gl-layer { position: fixed; inset: 0; overflow: hidden; }
 .world, .css-layer, .gl-layer, .hud, .drone-hud, .scrim, .reveal, .festive, .tour, .loading { width: var(--full-w, auto); height: var(--full-h, auto); }
 .css-layer { pointer-events: none; background: var(--night); }
-.gl-layer { touch-action: none; cursor: grab; }
+/* Its own stack, for the bubbles behind its canvas */
+.gl-layer { isolation: isolate; touch-action: none; cursor: grab; }
 .gl-layer:active { cursor: grabbing; }
 /* Names over heads, see crisp.ts */
 .crisp-names { position: absolute; inset: 0; overflow: hidden; isolation: isolate; pointer-events: none; }
-.crisp-names canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transition: opacity .2s; }
+.crisp-names canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+/* Behind the canvas and seen through a hole in it. A little larger than that hole, so no gap shows at its edge */
+.crisp-names.behind { z-index: -1; }
+.crisp-names.behind canvas { background: #f6f5f5; box-shadow: 0 0 0 2px #f6f5f5; }
 
 /* Building bricks */
 .panel, .glass-bg { background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
