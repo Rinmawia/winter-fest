@@ -6,6 +6,7 @@ import { autoLevel } from '../lib/crash.ts'
 import { block, tagOf } from '../lib/dm.ts'
 import { GFX, LEVELS, canReal, type Level } from '../lib/gfx.ts'
 import { send } from '../lib/net.ts'
+import { type Check, checkSpeaker, testSound } from '../lib/speakerCheck.ts'
 import { SCENE, type SceneLook, setScene } from '../lib/scene.ts'
 import { type SettingsPage, UI_SIZES, type UiSize, get, set, setBare, setPopups, useStore } from '../lib/store.ts'
 import { stageSound, turnOnStageSound } from '../scene/MainScreen.tsx'
@@ -138,6 +139,37 @@ function Sound() {
       <Slide name="Volume" now={volume} step={1} to={(v) => { set({ volume: v }); setMaster(v); saveLocal('volume', v) }} />
       <Slide name="Stage sound" now={stageVolume} step={1} to={(v) => { set({ stageVolume: v }); setStageVolume(v); saveLocal('stageVolume', v) }} />
       <StageSoundButton />
+      <SpeakerCheck />
+    </>
+  )
+}
+/** For players who do not hear a Bluetooth speaker: finds what is in the way and offers to put it right. It looks again every second, so a fix shows at once. */
+function SpeakerCheck() {
+  const [found, setFound] = useState<Check[] | null>(null)
+  const on = found !== null
+  useEffect(() => {
+    if (!on) return
+    const t = setInterval(() => setFound(checkSpeaker()), 1000)
+    return () => clearInterval(t)
+  }, [on])
+  const last = found?.at(-1)
+  return (
+    <>
+      <h3>Bluetooth speaker</h3>
+      {!found ? <>
+        <p className="hint">Can't hear a speaker or projector? This finds out why.</p>
+        <button className="btn" onClick={() => setFound(checkSpeaker())}><Icon n="check" size={18} />Check speaker sound</button>
+      </> : <>
+        <ul className="sound-check" role="status">
+          {found.map((c) => <li key={c.name} data-how={c.how}><Icon n={c.how === 'ok' ? 'check' : c.how === 'bad' ? 'close' : 'clock'} size={18} /><span><b>{c.name}</b><small>{c.say}</small></span>
+            {c.fix && <button className="btn primary" onClick={() => { c.fix!.run(); setFound(checkSpeaker()) }}>{c.fix.label}</button>}
+          </li>)}
+        </ul>
+        {last?.how === 'ok' && <>
+          <p className="hint">Everything is right in the game. If you still hear nothing, play the test sound. When that is silent too, turn up your device, switch off silent mode, and check that this browser tab is not muted and which headphones or speaker your device is connected to.</p>
+          <button className="btn" onClick={testSound}><Icon n="music" size={18} />Play a test sound</button>
+        </>}
+      </>}
     </>
   )
 }

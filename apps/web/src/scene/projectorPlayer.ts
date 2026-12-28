@@ -6,6 +6,7 @@ import { filming } from '../lib/filming.ts'
 import { me, serverNow } from '../lib/runtime.ts'
 import { myTag, speakerAt, useSpeakers } from '../lib/speakers.ts'
 import { film, hold, isIOS, jumps } from '../lib/stallMusic.ts'
+import type { PlayerNow } from '../lib/speakerCheck.ts'
 import { get, toast } from '../lib/store.ts'
 import { type YTPlayer, backToStage, cssScene, faceVideo, frameHome, isFacing, loadApi } from './MainScreen.tsx'
 
@@ -102,6 +103,13 @@ function make(p: Speaker) {
       },
     })
   }, () => { failed.add(loaded) })
+}
+/** How the video of the projector I hear is doing, null while it has no player yet. */
+export function filmNow(): PlayerNow | null {
+  const p = film.id && useSpeakers.getState().list.find((x) => x.id === film.id)
+  // One that does not play here makes way for another projector
+  if (p && failed.has(keyOf(p))) return { state: -1, muted: true, since: loadedAt, error: 1 }
+  return p && player && loaded === keyOf(p) ? { state: player.getPlayerState(), muted: player.isMuted(), since: loadedAt, error: 0 } : null
 }
 /** Goes on without sound until a tap. */
 function refuse() {

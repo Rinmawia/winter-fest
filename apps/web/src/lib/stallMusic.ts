@@ -3,6 +3,7 @@ import { ears } from './audio.ts'
 import { me, serverNow } from './runtime.ts'
 import { plantedKind } from '@winter-fest/shared'
 import { hearing, hearingFilm, useSpeakers } from './speakers.ts'
+import type { PlayerNow } from './speakerCheck.ts'
 import { get } from './store.ts'
 
 /**
@@ -76,6 +77,8 @@ let loadedAt = 0
 let soughtAt = 0
 let applied = -1
 let playing: Source | null = null
+/** The song YouTube would not play here, and its number for why. */
+let broken = { key: '', code: 0 }
 /** Where the song was a moment ago. Anywhere else than just after that, and its owner went to another place in it. */
 const jump = jumps()
 
@@ -99,6 +102,7 @@ function make(s: Source) {
     playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, disablekb: 1, iv_load_policy: 3, origin: location.origin, ...(s.at && { start: Math.floor(s.at) }) },
     events: {
       onReady: (e: { target: Player }) => { player = e.target; ready = true; applied = -1; loadedAt = Date.now(); player.playVideo() },
+      onError: (e: { data: number }) => { broken = { key: loaded, code: e.data || 1 } },
       // Round and round: a stall's song starts over when it ends. A speaker waits for the next one in its queue
       onStateChange: (e: { data: number }) => { if (e.data === 0 && !playing?.speaker) { player?.seekTo(0, true); player?.playVideo() } },
     },
@@ -121,6 +125,9 @@ export function unlockSpeaker() {
   player.unMute()
   player.playVideo()
 }
+
+/** How the song of the speaker I hear is doing, null before there is a player or while it plays something else. */
+export const songNow = (): PlayerNow | null => (player && ready && playing?.speaker && loaded === playing.key ? { state: player.getPlayerState(), muted: player.isMuted(), since: loadedAt, error: broken.key === loaded ? broken.code : 0 } : null)
 
 function sources(): { all: Source[]; open: boolean } {
   const s = get()
@@ -193,7 +200,7 @@ export function stepStallMusic() {
   const v = Math.round(want.v * (s.volume / 100) * ears.k)
   // iOS ignores the volume, so there a stall only plays when it is open, and a speaker when it is close
   const loud = isIOS ? (want.speaker ? v > 8 : open) : v > 0
-  if (want.speaker) hold(loud && Date.now() - loadedAt > BLOCKED_MS && state !== 0 && (player.isMuted() || (state !== 1 && state !== 3)))
+  if (want.speaker) hold(loud && broken.key !== loaded && Date.now() - loadedAt > BLOCKED_MS && state !== 0 && (player.isMuted() || (state !== 1 && state !== 3)))
   else hold(false)
   if (v === applied) return
   applied = v
