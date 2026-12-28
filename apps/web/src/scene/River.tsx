@@ -7,7 +7,7 @@ import {
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { farSight, reach } from '../lib/farSight.ts'
+import { reach } from '../lib/farSight.ts'
 import { playAt } from '../lib/audio.ts'
 import { WET_BOULDERS, bobbing, catches, craftNow } from '../lib/river.ts'
 import { type Ent, ents, me, serverNow } from '../lib/runtime.ts'
@@ -756,10 +756,9 @@ export function River() {
     show(life.current, open && d < reach(45, 130))
     // Those under water have their own fish, see Deep.tsx
     show(school.current, !deep)
-    // The air stays clear for the drone with Realistic on, see farSight.ts
-    const over = farSight() ? 0 : smoothstep(eye.y, 3, 14)
+    const over = smoothstep(eye.y, 3, 14)
     hazeMat.uniforms.k.value = over
-    show(haze.current, open && d < 190 && over > 0)
+    show(haze.current, open && d < reach(190) && over > 0)
     show(close.current, open && d < reach(12) && eye.y < reach(40))
   })
   useFrame(({ clock }) => {

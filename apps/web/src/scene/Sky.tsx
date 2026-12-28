@@ -441,12 +441,12 @@ export function Rain() {
     feed.hide.add(lines)
     return () => { feed.hide.delete(lines); lines.geometry.dispose(); lines.material.dispose() }
   }, [lines])
-  useFrame(({ clock, camera }) => {
+  useLook((eye) => void lines.material.uniforms.eye.value.copy(eye))
+  useFrame(({ clock }) => {
     // Nothing to draw without rain. Not `visible`, which the stage cam sets
     lines.geometry.setDrawRange(0, sky.rain > 0.02 ? Math.round(n * Math.min(1, 0.25 + sky.rain * 0.75)) * 2 : 0)
     const u = lines.material.uniforms
     u.t.value = clock.elapsedTime % 1000
-    u.eye.value.copy(camera.position)
     u.slant.value = Math.min(0.35, sky.wind * 0.012)
     u.k.value = 0.32 + 0.3 * sky.rain
     u.c.value.copy(sky.color.low).lerp(ONE, 0.55)

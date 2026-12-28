@@ -8,6 +8,7 @@ import { cssLayer } from './scene/MainScreen.tsx'
 import { Editor } from './ui/Editor.tsx'
 import { Home } from './ui/Home.tsx'
 import { DroneHud, DroneLink } from './ui/DroneHud.tsx'
+import { DroneShot } from './ui/DroneShot.tsx'
 import { Festive } from './ui/Festive.tsx'
 import { RuaiNews } from './ui/Ruai.tsx'
 import { ThlengNews } from './ui/Thleng.tsx'
@@ -48,6 +49,7 @@ export function App() {
       <ThlengNews />
       <RuaiNews />
       <Reveals />
+      {phase === 'play' && !editing && <DroneShot />}
       <SaveSheet />
       <Toasts />
       {phase === 'play' && <Loading onShown={covered} />}

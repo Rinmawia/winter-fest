@@ -117,6 +117,7 @@ export async function encode(world: HTMLCanvasElement, width: number, height: nu
   }
   return {
     at,
+    page,
     async stop() {
       capture.frame = null
       await Promise.all([adding, track?.stop()])

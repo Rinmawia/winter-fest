@@ -6,7 +6,8 @@ import { soundTrack } from './sound.ts'
  * own encoder does the work, so nothing is uploaded and there is no waiting afterwards. Browsers that do
  * not offer it to pages (Firefox on Android, old ones) film with MediaRecorder: MP4 if they can, or else WebM.
  */
-export interface Film { at: number; stop: () => Promise<Blob | null> }
+/** `page` holds the newest picture of the film, also after it has ended. */
+export interface Film { at: number; page: HTMLCanvasElement; stop: () => Promise<Blob | null> }
 
 export const FPS = 30
 export const BITRATE = 12_000_000
@@ -78,6 +79,7 @@ function record(world: HTMLCanvasElement, width: number, height: number): Film |
   capture.frame = draw
   return {
     at: Date.now(),
+    page,
     async stop() {
       capture.frame = null
       if (r.state !== 'inactive') r.stop()

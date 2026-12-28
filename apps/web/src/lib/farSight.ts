@@ -3,7 +3,7 @@ import { get } from './store.ts'
 
 /**
  * Flying the drone with Realistic on, everything is drawn as far as one can see (Rin, 2026-12-28): nothing goes
- * for being small or far away, and the air stays clear. Everybody else keeps the short distances, which are what
+ * for being small or far away. Mist, haze, rain and snow stay as they are for everybody (Rin, same day). Everybody else keeps the short distances, which are what
  * keeps the game quick.
  */
 export const farSight = () => drone.on && get().quality === 'ultra'

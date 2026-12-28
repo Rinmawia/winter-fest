@@ -2,7 +2,8 @@ import { CREST, hill, solidAt, teamOf } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { loadLocal } from './cookies.ts'
 import { capture, cam, input, me } from './runtime.ts'
-import { saveFile } from './save.ts'
+import { keepShot } from './gallery.ts'
+import { shrinkAny } from './photo.ts'
 import { type Quality, canReal } from './gfx.ts'
 import { get, set, toast } from './store.ts'
 import { type Target, player, where } from './track.ts'
@@ -166,7 +167,7 @@ export function stopDrone() {
 /** Nothing held down goes on in the other view. */
 function letGoKeys() {
   input.keys.clear()
-  input.droneY = input.droneRoll = input.droneTurn = 0
+  input.droneY = input.droneRoll = input.droneTurn = input.droneNear = 0
   input.jump = input.jumpHeld = false
 }
 /** Gives the player their own view and controls back. The drone stays up, keeps recording, and films them unless it has something else to follow. */
@@ -389,13 +390,22 @@ function keepNear(p: THREE.Vector3) {
   p.z = cz + ((p.z - cz) / d) * DRONE.round
 }
 
-/** Flying by hand. Forward is where the camera looks, along the ground; same turn as walking. Diagonals are no faster. */
-function free(x: number, z: number, y: number, dt: number, quick: boolean) {
+/** Flying by hand. Forward is where the camera looks, along the ground; same turn as walking. Diagonals are no faster.
+ * `near` flies straight at what is in the middle of the picture (1) or back from it (-1), but not into what it tracks. */
+function free(x: number, z: number, y: number, near: number, dt: number, quick: boolean) {
   const sin = Math.sin(drone.yaw)
   const cos = Math.cos(drone.yaw)
   const k = 1 - Math.exp(-FILM.ease * dt)
   const n = (quick ? DRONE.fast : DRONE.slow) / Math.max(1, Math.hypot(x, z))
   want.set((x * cos + z * sin) * n, y * (quick ? DRONE.upFast : DRONE.up), (-x * sin + z * cos) * n)
+  const t = drone.target
+  if (near && !(near > 0 && t && drone.pos.distanceTo(goal) < Math.max(1.8, t.r * 1.2) + vel.length() * 0.5)) {
+    const by = near * (quick ? DRONE.fast : DRONE.slow)
+    const flat = Math.cos(drone.pitch) * by
+    want.x -= sin * flat
+    want.y -= Math.sin(drone.pitch) * by
+    want.z -= cos * flat
+  }
   aim.lerp(want, k)
   vel.lerp(aim, k)
   drone.pos.addScaledVector(vel, dt)
@@ -405,6 +415,9 @@ function free(x: number, z: number, y: number, dt: number, quick: boolean) {
 export function flyDrone(x: number, z: number, y: number, dt: number, boost = false) {
   if (!drone.dolly) drone.lens *= Math.pow(drone.zoom / drone.lens, 1 - Math.exp(-3 * dt))
   const quick = drone.fast || boost
+  // The drone itself comes closer or moves away. The lens stays as it is
+  const near = held(input.droneNear, 'KeyY', 'KeyH')
+  if (near) endDolly()
   if (drone.target && !where(drone.target, goal)) {
     toast(`Lost ${drone.target.name}.`)
     untrack()
@@ -416,6 +429,7 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
   const p = drone.pos
   if (drone.target && (drone.mode !== 'aim' || drone.dolly)) {
     const speed = quick ? DRONE.fast : DRONE.slow
+    z = clamp(z - near, -1, 1)
     // Sideways goes round it (in an orbit it picks the direction), forward and back come closer or move away
     const round = Math.min(quick ? 0.6 : 0.25, speed / rig.dist)
     if (drone.mode === 'orbit' && Math.abs(x) > 0.5 && Math.sign(x) !== drone.dir) {
@@ -447,7 +461,7 @@ export function flyDrone(x: number, z: number, y: number, dt: number, boost = fa
     const share = (off > FILM.reach ? FILM.reach / off : 1) * go * go * (3 - 2 * go)
     posTo.forEach((c, i) => p.setComponent(i, c.step(p.getComponent(i), want.getComponent(i), FILM.look, dt, share)))
     vel.set(posTo[0].v, posTo[1].v, posTo[2].v)
-  } else free(x, z, y, dt, quick)
+  } else free(x, z, y, near, dt, quick)
   keepNear(p)
   p.y = clamp(p.y, hill(p.x, p.z) + DRONE.floor, DRONE.top + (DRONE.topHill - DRONE.top) * wild(p))
 
@@ -521,6 +535,13 @@ function float(dt: number, sin: number, cos: number) {
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
 
+/** Asks where a new photo or video goes. One that nobody has decided about yet goes to the gallery, so that it is never lost. */
+function offer(img: string, file: File) {
+  const old = get().droneShot
+  set({ droneShot: { img, file } })
+  if (old) void keepShot(old.img, 'drone', old.file)
+}
+
 /** A still of the whole view, without any buttons, at photo size. */
 export async function droneSnapshot() {
   const canvas = document.querySelector('canvas')
@@ -528,7 +549,7 @@ export async function droneSnapshot() {
   const shot = capture.take(canvas.getBoundingClientRect(), drone.mini)
   const blob = await new Promise<Blob | null>((r) => shot.toBlob(r, 'image/jpeg', 0.93))
   if (!blob) return toast('That snapshot did not work. Try again.')
-  await saveFile(new File([blob], `winter-fest-drone-${stamp()}.jpg`, { type: 'image/jpeg' }))
+  offer(shrinkAny(shot, 540), new File([blob], `winter-fest-drone-${stamp()}.jpg`, { type: 'image/jpeg' }))
 }
 
 /** Everything recorded waits in memory until it is saved, and phones have little, so players' videos stop by themselves. */
@@ -563,7 +584,7 @@ export function stopRecording() {
   void done.stop().then((video) => {
     if (!video) return toast('Nothing was recorded.')
     if (!video.type.includes('mp4')) toast('This browser can only save WebM video. For MP4, record in Chrome or Safari.')
-    return saveFile(new File([video], `winter-fest-drone-${stamp()}.${video.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: video.type }))
+    offer(shrinkAny(done.page, 540), new File([video], `winter-fest-drone-${stamp()}.${video.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: video.type }))
   }).finally(() => { busy = false })
 }
 export const toggleRecording = () => (rec ? stopRecording() : void startRecording())
