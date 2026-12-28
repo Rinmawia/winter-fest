@@ -35,7 +35,7 @@ import { MIDDLE, MOUTH, MOUTH_HIP, RAISE, kissBend, kissLeans, sizeOf } from './
 import { Avatar, striking } from './Avatar.tsx'
 import { JOINT } from './wardrobe.ts'
 import { Crowd } from './Crowd.tsx'
-import { crisp } from './crisp.ts'
+import { crisp, write } from './crisp.ts'
 import { feed, shotOf } from './feed.ts'
 import { FONT, blobMat, makeCanvas, wrap } from './prims.tsx'
 /** Who is doing the OTB dance this frame, for its music. */
@@ -747,7 +747,8 @@ export function Label({ text, y, bubble, color, star, subtitle, badge, filmed, p
   const down = ((h - badgeH) * (LABEL_K - k)) / 2
   const ref = useRef<THREE.Sprite>(null)
   useEffect(() => { const l = ref.current; if (!l) return; labels.add(l); if (player) people.add(l); l.visible = labelShown(l); return () => void labels.delete(l) }, [])
-  useEffect(() => (ref.current ? crisp(ref.current, w, h, small, paint) : undefined), [w, h, small, paint])
+  useEffect(() => (ref.current ? crisp(ref.current) : undefined), [])
+  useEffect(() => { if (ref.current) write(ref.current, w, h, small, paint) }, [w, h, small, paint])
   // Films have the players' names, and none of the other floating words
   if (filming.on && !filmed) return null
   return (
