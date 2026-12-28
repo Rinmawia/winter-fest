@@ -70,7 +70,7 @@ function laySound(tap: Tap, source: AudioSampleSource) {
  * `onBroken` is told when the encoder does not work here, `onFail` when that ended the film.
  */
 export async function encode(world: HTMLCanvasElement, width: number, height: number, profile: string, onBroken: () => void, onFail: () => void): Promise<Film> {
-  const { page, draw } = pageOf(world, width, height)
+  const { page, draw } = pageOf(world, width, height, true)
   // Written out as it goes: a blob may be kept on disk, and phones have little memory
   let file = new Blob()
   const target = new StreamTarget(new WritableStream<{ data: Uint8Array<ArrayBuffer>; position: number }>({

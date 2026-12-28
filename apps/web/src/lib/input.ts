@@ -105,7 +105,7 @@ export function useControls(surface: React.RefObject<HTMLElement | null>) {
         if (e.code === 'KeyI') return dollyZoom(1)
         if (e.code === 'KeyO') return dollyZoom(-1)
         if (drone.target && /^Digit[123]$/.test(e.code)) return setTrackMode((['aim', 'follow', 'orbit'] as const)[Number(e.code[5]) - 1])
-        if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC', 'KeyZ', 'KeyV'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }
+        if (MOVE.has(e.code) || ['KeyE', 'KeyQ', 'KeyC', 'KeyZ', 'KeyV', 'KeyJ', 'KeyK'].includes(e.code)) { input.keys.add(e.code); e.preventDefault() }
         return
       }
       if (e.key === 'Escape') {

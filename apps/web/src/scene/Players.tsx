@@ -109,7 +109,7 @@ function stepMe(dt: number) {
     const boost = k.has('ShiftLeft') || k.has('ShiftRight') || input.sprint
     flyDrone(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, z)), Math.max(-1, Math.min(1, y)), dt, boost)
     x = z = 0
-  } else if (drone.mini) flyDrone(0, 0, 0, dt)
+  } else if (drone.mini) flyDrone(0, 0, input.droneY, dt)
   // Either of the two moving is the end of a kiss or a hug, also while sitting, lying or on a ride
   if (Math.hypot(x, z) > 0.2 && inKiss()) endKiss()
   const led = s.links.find((l) => l.follower === me.id)

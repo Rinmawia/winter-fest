@@ -20,7 +20,7 @@ import { FONT, makeCanvas } from './prims.tsx'
 import { area, look, lookOwn } from './Areas.tsx'
 import { closeCrisp, openCrisp } from './crisp.ts'
 import { droneView } from './droneCam.ts'
-import { drawView, real } from './Real.tsx'
+import { drawView } from './Real.tsx'
 import { lensFrame, portraitOn, softness } from './portraitLens.ts'
 
 /**
@@ -642,25 +642,16 @@ function softenVideo(camera: THREE.Camera, height: number) {
 /** Output size of a photo, before it is shrunk for sending. */
 const SHOT_W = 1080
 
-/** Milliseconds between the pictures of a minimized drone: for a video, for its window, and for its window with Realistic or blur, which take a whole picture. */
-const DRONE_EVERY = { video: 1000 / FPS - 5, window: 66, fine: 110 }
+/** Milliseconds between the pictures of a minimized drone, a little early rather than a frame late. */
+const DRONE_EVERY = 1000 / FPS - 5
 let filmed = 0
-/** What a minimized drone sees, drawn on the canvas and copied from there into the video and the small window. */
+/** What a minimized drone sees, drawn on the canvas and copied from there into the video. Nothing is drawn while it does not record. */
 function filmDrone(gl: THREE.WebGLRenderer, scene: THREE.Scene, width: number, height: number) {
-  const { frame, mini } = capture
-  if (!frame && !mini) return
-  const whole = !!frame || real() || drone.soft
   const now = performance.now()
-  if (now - filmed < (frame ? DRONE_EVERY.video : whole ? DRONE_EVERY.fine : DRONE_EVERY.window)) return
+  if (!capture.frame || now - filmed < DRONE_EVERY) return
   filmed = now
-  const src = gl.domElement
-  // Only as many pixels as the window has, in the lower left corner
-  const k = whole || !mini ? 1 : Math.min(1, mini.width / src.width)
-  if (k < 1) gl.setViewport(0, 0, width * k, height * k)
   droneView(scene, width, height, (c) => withStill(() => drawView(gl, scene, c)))
-  if (k < 1) gl.setViewport(0, 0, width, height)
-  frame?.()
-  mini?.getContext('2d', { alpha: false })!.drawImage(src, 0, src.height * (1 - k), src.width * k, src.height * k, 0, 0, mini.width, mini.height)
+  capture.frame()
 }
 
 /** Owns the frame: stage cam feed, then the WebGL scene, then the CSS layer behind it. */
@@ -761,6 +752,8 @@ export function AutoResolution({ max, setDpr }: { max: number; setDpr: (dpr: num
     const s = t.current
     // A long gap is a hidden tab or a loading hitch, not a slow device
     if (s.off || dt > 0.25) return
+    // A video keeps its sharpness and its graphics level to the end
+    if (get().droneRec) return void (s.frames = s.ms = 0)
     s.frames++
     s.ms += dt * 1000
     if (s.ms < 1500) return

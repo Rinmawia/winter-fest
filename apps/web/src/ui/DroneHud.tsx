@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DRONE_MS, DRONE_STILL_MS, type DroneAt } from '@winter-fest/shared'
-import * as THREE from 'three'
 import { DRONE, type TrackMode, followMe, minimizeDrone, openDrone, setRealistic, recordMax, stopRecording, dollyZoom, drone, droneSnapshot, levelDrone, recordingSince, setTrackMode, stopDrone, toggleRecording, track, untrack, zoomDrone } from '../lib/drone.ts'
 import { saveLocal } from '../lib/cookies.ts'
 import { inMatch, myEmotes, playEmote } from '../lib/actions.ts'
 import { CATS } from '../lib/cats.ts'
-import { capture, ents, input, me } from '../lib/runtime.ts'
+import { ents, input, me } from '../lib/runtime.ts'
 import { get, set, useStore } from '../lib/store.ts'
 import { LANDMARKS, type Target, bulldog, cat, landmark, player } from '../lib/track.ts'
 import { Chat, TouchChat } from './Chat.tsx'
@@ -16,10 +15,18 @@ import { Icon } from './Icon.tsx'
 import { MoveStick } from './Joysticks.tsx'
 
 /** A button that flies up or down while it is held. */
-function Hold({ dir, label }: { dir: 1 | -1; label: string }) {
+function Hold({ dir, label, small }: { dir: 1 | -1; label: string; small?: boolean }) {
   const stop = () => { if (input.droneY === dir) input.droneY = 0 }
   useEffect(() => stop, [])
-  return <button className="round small" aria-label={label} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneY = dir }} onPointerUp={stop} onPointerCancel={stop}><span aria-hidden="true">{dir > 0 ? '▲' : '▼'}</span></button>
+  return <button className={small ? 'btn' : 'round small'} aria-label={`${label}, hold`} onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneY = dir }} onPointerUp={stop} onPointerCancel={stop}><span aria-hidden="true">{dir > 0 ? '▲' : '▼'}</span></button>
+}
+
+/** A button that turns the drone while it is held: -1 is to the left. Round on touch screens. */
+function TurnHold({ dir, round }: { dir: 1 | -1; round?: boolean }) {
+  const stop = () => { if (input.droneTurn === dir) input.droneTurn = 0 }
+  useEffect(() => stop, [])
+  const label = dir > 0 ? 'Turn right' : 'Turn left'
+  return <button className={`${round ? 'round small' : 'btn'} drone-turn${dir > 0 ? ' right' : ''}`} title={round ? undefined : `${label}, hold`} aria-label={`${label}, hold`} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); input.droneTurn = dir }} onPointerUp={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}><Icon n="turn" size={round ? 26 : 18} /></button>
 }
 
 /** How long the video is so far. */
@@ -171,75 +178,65 @@ export function DroneLink() {
   return null
 }
 
-const DOES: Record<TrackMode, string> = { aim: 'Stay', follow: 'Follow', orbit: 'Orbit' }
-/** The longest side of the small window's picture. */
-const MINI = 190
-
-/** The minimized drone, over your own view: what it sees, and the few buttons it needs. Drag it anywhere; a tap on the picture opens it again. */
+/** The minimized drone, over your own view: a small bar with the few buttons it needs, and the rest under More. Drag it anywhere by its left end. */
 export function DroneMini() {
-  const touch = useStore((s) => s.touch)
   const recording = useStore((s) => s.droneRec)
   const on = useStore((s) => s.droneTrack)
+  const real = useStore((s) => s.quality === 'ultra')
+  const [more, setMore] = useState(false)
+  const [fast, setFast] = useState(drone.fast)
   const box = useRef<HTMLElement>(null)
-  const drag = useRef({ x: 0, y: 0, from: null as { x: number; y: number; box: DOMRect; was: { x: number; y: number } } | null, moved: false })
-  const [[w, h], setSize] = useState([MINI, MINI * 0.6])
-  useEffect(() => {
-    const world = document.querySelector('canvas')
-    if (!world) return
-    // The same shape as the screen, as that is the shape of the video
-    const fit = () => {
-      const { clientWidth: a, clientHeight: b } = world
-      if (!a || !b) return
-      const k = MINI / Math.max(a, b)
-      setSize([Math.round(a * k), Math.round(b * k)])
-      Object.assign(drag.current, { x: 0, y: 0 })
-      if (box.current) box.current.style.translate = ''
-    }
-    fit()
-    const seen = new ResizeObserver(fit)
-    seen.observe(world)
-    return () => seen.disconnect()
-  }, [])
-  const down = (e: React.PointerEvent) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
-    const d = drag.current
-    d.from = { x: e.clientX, y: e.clientY, box: rectOf(box.current!), was: { x: d.x, y: d.y } }
-    d.moved = false
-  }
-  const move = (e: React.PointerEvent) => {
-    const d = drag.current
-    if (!d.from) return
-    const { box: r, was } = d.from
-    const x = e.clientX - d.from.x
-    const y = e.clientY - d.from.y
-    if (!d.moved && Math.hypot(x, y) < 6) return
-    d.moved = true
-    const { clamp } = THREE.MathUtils
-    d.x = was.x + clamp(x, 6 - r.left, innerWidth - 6 - r.right)
-    d.y = was.y + clamp(y, 6 - r.top, innerHeight - 6 - r.bottom)
+  const at = useRef({ x: 0, y: 0, from: null as { x: number; y: number } | null })
+  /** Moves it by this much, but never off the screen. */
+  const move = (x: number, y: number) => {
+    const el = box.current
+    if (!el) return
+    const p = at.current
+    const r = rectOf(el)
+    p.x += Math.max(6 - r.left, Math.min(innerWidth - 6 - r.right, x))
+    p.y += Math.max(6 - r.top, Math.min(innerHeight - 6 - r.bottom, y))
     const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1
-    box.current!.style.translate = `${d.x / ui}px ${d.y / ui}px`
+    el.style.translate = `${p.x / ui}px ${p.y / ui}px`
   }
-  const up = () => { drag.current.from = null }
-  // Follow, then Orbit, then staying where it is and only turning
-  const next = () => setTrackMode(on?.mode === 'follow' ? 'orbit' : on?.mode === 'orbit' ? 'aim' : 'follow')
+  // Opening it, or turning the phone, may take it past an edge
+  useLayoutEffect(() => { move(0, 0) }, [more])
+  useEffect(() => {
+    const fit = () => {
+      Object.assign(at.current, { x: 0, y: 0 })
+      if (box.current) box.current.style.translate = ''
+      move(0, 0)
+    }
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  }, [])
+  const drag = (e: React.PointerEvent) => {
+    const { from } = at.current
+    if (!from) return
+    move(e.clientX - from.x, e.clientY - from.y)
+    at.current.from = { x: e.clientX, y: e.clientY }
+  }
+  const drop = () => { at.current.from = null }
   const self = drone.target?.kind === 'player' && drone.target.id === me.id
-  const dpr = Math.min(2, devicePixelRatio)
   return (
-    <section ref={box} className={`drone-mini panel${h > w ? ' tall' : ''}`} aria-label="Drone" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
-      <button className="drone-mini-view" aria-label="Open the drone" title={touch ? undefined : 'Click to fly it again (0), drag to move'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => { if (!drag.current.moved) openDrone(); drag.current.moved = false }}>
-        <canvas ref={(c) => { capture.mini = c }} width={Math.round(w * dpr)} height={Math.round(h * dpr)} style={{ width: w, height: h }} />
-        {recording && <Clock />}
-        {on && !self && <span className="cut">{on.name}</span>}
-      </button>
-      <div>
+    <section ref={box} className="drone-mini panel" aria-label="Drone" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
+      <div className="drone-mini-main">
+        <div className="drone-mini-grip" title="Drag to move" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); at.current.from = { x: e.clientX, y: e.clientY } }} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>{recording ? <Clock /> : <Icon n="drone" size={22} />}</div>
         <button className={recording ? 'icon-btn rec on' : 'icon-btn rec'} aria-label={recording ? 'Stop recording' : 'Record video'} title={recording ? 'Stop recording' : 'Record video'} aria-pressed={recording} onClick={toggleRecording}><i aria-hidden="true" /></button>
-        {self
-          ? <button className="icon-btn does" aria-label={`Now: ${DOES[on?.mode ?? 'follow']}. Change`} title="Follow you, circle you, or stay in one place" onClick={next}>{DOES[on?.mode ?? 'follow']}</button>
-          : <button className="icon-btn does" title="Film yourself" onClick={followMe}>Film me</button>}
         <button className="icon-btn" aria-label="Snapshot" title="Snapshot" onClick={() => void droneSnapshot()}><Icon n="camera" size={18} /></button>
+        <button className="icon-btn" aria-label="Fly it again" title="Fly it again (0)" onClick={openDrone}><Icon n="expand" size={18} /></button>
         <button className="icon-btn" aria-label="Land the drone" title="Land the drone" onClick={stopDrone}><Icon n="close" size={18} /></button>
+        <button className="icon-btn drone-mini-more" aria-label={more ? 'Fewer controls' : 'More controls'} title={more ? 'Fewer controls' : 'More controls'} aria-expanded={more} onClick={() => setMore(!more)}><Icon n="chevron" size={18} /></button>
       </div>
+      {more && (
+        <div className="drone-mini-all">
+          {!self && <p><span className="cut">Filming {on?.name}</span><button className="btn" onClick={followMe}>Film me</button></p>}
+          <div className="seg" role="group" aria-label="How it films">{MODES.map(([m, label, title]) => <button key={m} title={m === 'aim' ? 'Stay in one place and turn to it' : title} aria-pressed={on?.mode === m} onClick={() => setTrackMode(m)}>{m === 'aim' ? 'Stay' : label}{m === 'orbit' && on?.mode === m && (on.dir > 0 ? ' ↺' : ' ↻')}</button>)}</div>
+          <p><i>Turn</i><TurnHold dir={-1} /><TurnHold dir={1} /><i>Height</i><Hold dir={1} label="Fly up" small /><Hold dir={-1} label="Fly down" small /></p>
+          <p><Zoom /><button className="btn" aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={() => { drone.fast = !drone.fast; setFast(drone.fast) }}>{fast ? 'Fast' : 'Slow'}</button></p>
+          <Lens touch />
+          <button className="btn drone-real" role="switch" aria-checked={real} onClick={() => setRealistic(!real)}>Realistic<i aria-hidden="true" /></button>
+        </div>
+      )}
     </section>
   )
 }
@@ -266,6 +263,8 @@ export function DroneHud() {
   return (
     <div className="drone-hud">
       {on && <Marker name={on.name} />}
+      {/* What is outside this is not in the video */}
+      {recording && <div className="drone-frame" aria-hidden="true" />}
       <div className="drone-top">
       <div className="drone-bar panel" role="toolbar" aria-label="Drone" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur() }}>
         {recording ? <Clock /> : <b>Drone</b>}
@@ -273,11 +272,12 @@ export function DroneHud() {
         <button aria-label={recording ? 'Stop recording' : 'Record video'} className={recording ? 'btn danger' : 'btn'} aria-pressed={recording} onClick={toggleRecording}>{recording ? 'Stop' : 'Record'}{!touch && <kbd>R</kbd>}</button>
         <button className="btn" title={`${fast ? DRONE.fast : DRONE.slow} m/s`} aria-label={`Speed: ${fast ? 'fast' : 'slow'}`} aria-pressed={fast} onClick={speed}>{fast ? 'Fast' : 'Slow'}</button>
         <Zoom />
+        {!touch && <span className="drone-zoom" role="group" aria-label="Turn the drone"><kbd>J</kbd><TurnHold dir={-1} /><TurnHold dir={1} /><kbd>K</kbd></span>}
         <button className="btn" aria-expanded={list} onClick={() => set({ droneList: !list })}><Icon n="target" size={18} />Track{!touch && <kbd>G</kbd>}</button>
         <button className="btn" title="Blur, roll and dolly zoom" aria-pressed={lens} aria-expanded={lens} onClick={() => setLens(!lens)}><Icon n="portrait" size={18} />Effects</button>
         <button className="btn drone-real" role="switch" aria-checked={real} title="Shadows, light rays and film colors for this flight" onClick={() => setRealistic(!real)}>Realistic<i aria-hidden="true" />{!touch && <kbd>P</kbd>}</button>
         <button className="btn" aria-label="Chat" aria-pressed={chat} onClick={() => set({ chatOverlay: !chat, typing: false })}><Icon n="chat" size={18} /><span className="word">{chat ? 'Hide chat' : 'Chat'}</span></button>
-        <button className="btn" title="Play on while the drone films you in a small window" aria-label="Minimize" onClick={minimizeDrone}><Icon n="shrink" size={18} /><span className="word">Minimize</span>{!touch && <kbd>M</kbd>}</button>
+        <button className="btn" title="Play on while the drone films you" aria-label="Minimize" onClick={minimizeDrone}><Icon n="shrink" size={18} /><span className="word">Minimize</span>{!touch && <kbd>M</kbd>}</button>
         <button className="btn primary" onClick={stopDrone}><Icon n="close" size={18} />Land{!touch && <kbd>Esc</kbd>}</button>
       </div>
       {lens && <Lens touch={touch} />}
@@ -297,7 +297,7 @@ export function DroneHud() {
       {touch && (
         <>
           {!typing && <MoveStick />}
-          {!typing && <div className="drone-updown"><Hold dir={1} label="Fly up" /><Hold dir={-1} label="Fly down" /><button className="round small" aria-label="Chat" onClick={() => set({ typing: true })}><Icon n="chat" size={22} /></button></div>}
+          {!typing && <div className="drone-updown"><TurnHold dir={-1} round /><TurnHold dir={1} round /><Hold dir={1} label="Fly up" /><Hold dir={-1} label="Fly down" /><button className="round small" aria-label="Chat" onClick={() => set({ typing: true })}><Icon n="chat" size={22} /></button></div>}
           <TouchChat />
         </>
       )}

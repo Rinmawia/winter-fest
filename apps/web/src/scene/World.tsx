@@ -9,6 +9,7 @@ import { filming } from '../lib/filming.ts'
 import { GFX } from '../lib/gfx.ts'
 import { arrival, drewFrame } from '../lib/loading.ts'
 import { get, toast, uiBusy, useStore } from '../lib/store.ts'
+import { hdRatio } from '../lib/video.ts'
 import { fine } from './clay.ts'
 import { crispLayer } from './crisp.ts'
 import { Cull } from './Cull.tsx'
@@ -181,13 +182,25 @@ export function World() {
   const [smooth] = useState(() => GFX[get().quality].aa)
   // The canvas goes back to this whenever the window changes size, so AutoResolution sets it here and not inside
   const [dpr, setDpr] = useState(() => (filming.on ? filming.dpr : Math.min(GFX[get().quality].dpr, devicePixelRatio)))
+  // A drone's video is full HD whatever the graphics level or the screen
+  const recording = useStore((s) => s.droneRec)
+  const [hd, setHd] = useState(0)
+  useEffect(() => {
+    const el = surface.current
+    if (!recording || !el) return setHd(0)
+    const fit = () => { if (el.clientWidth && el.clientHeight) setHd(hdRatio(el.clientWidth, el.clientHeight)) }
+    fit()
+    const seen = new ResizeObserver(fit)
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [recording])
   useControls(surface)
   return (
     <div className="world">
       <div ref={surface} className="gl-layer">
         <Canvas
           flat
-          dpr={dpr}
+          dpr={Math.max(dpr, hd)}
           gl={{ alpha: true, antialias: smooth, powerPreference: 'high-performance' }}
           // Asking after every program whether it came out well makes the page wait for the graphics card
           onCreated={({ gl }) => { gl.debug.checkShaderErrors = import.meta.env.DEV }}

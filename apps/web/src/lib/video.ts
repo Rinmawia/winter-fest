@@ -9,23 +9,27 @@ import { soundTrack } from './sound.ts'
 export interface Film { at: number; stop: () => Promise<Blob | null> }
 
 export const FPS = 30
-export const BITRATE = 8_000_000
-/** Longest side. Phones do not all encode, or play, anything larger in H.264. */
-const LONGEST = 1920
+export const BITRATE = 12_000_000
+/** Videos are full HD, lying or upright as the screen is. Phones do not all encode, or play, anything larger in H.264. */
+const HD = [1920, 1080] as const
+/** How sharp the world has to be drawn for a full HD video of a window this size, in pixels for each of the page's. */
+export const hdRatio = (width: number, height: number) => Math.ceil(Math.max(HD[0] / Math.max(width, height), HD[1] / Math.min(width, height)) * 100) / 100
 /** High, Main and Baseline, all at level 4, enough for 1920 by 1080 at 30 frames. Some Androids only have the last. */
 const PROFILES = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']
 
 /**
  * A copy of the view that keeps its size. The world's canvas changes size when a phone is turned or the
  * graphics level drops, which a video cannot do: MediaRecorder's MP4 breaks from there on.
+ * `fill` leaves out what sticks out at the sides instead of adding black bars, unless the screen was turned since.
  */
-export function pageOf(world: HTMLCanvasElement, width: number, height: number) {
+export function pageOf(world: HTMLCanvasElement, width: number, height: number, fill = false) {
   const page = document.createElement('canvas')
   page.width = width
   page.height = height
   const g = page.getContext('2d', { alpha: false })!
   const draw = () => {
-    const s = Math.min(width / world.width, height / world.height)
+    const fit = fill && world.width > world.height === width > height ? Math.max : Math.min
+    const s = fit(width / world.width, height / world.height)
     const w = world.width * s
     const h = world.height * s
     g.fillRect(0, 0, width, height)
@@ -51,10 +55,7 @@ export async function profileFor(width: number, height: number, bitrate = BITRAT
 
 /** `onFail` is called if filming stops by itself; what was filmed so far still comes out of `stop`. */
 export async function film(canvas: HTMLCanvasElement, onFail: () => void): Promise<Film | null> {
-  // H.264 needs even sides
-  const k = Math.min(1, LONGEST / Math.max(canvas.width, canvas.height))
-  const width = Math.floor((canvas.width * k) / 2) * 2
-  const height = Math.floor((canvas.height * k) / 2) * 2
+  const [width, height] = canvas.width > canvas.height ? HD : [HD[1], HD[0]]
   const profile = await profileFor(width, height)
   const muxer = profile && (await loadMuxer().catch(() => null))
   return muxer ? muxer.encode(canvas, width, height, profile, () => { broken = true }, onFail) : record(canvas, width, height)
@@ -64,7 +65,7 @@ export async function film(canvas: HTMLCanvasElement, onFail: () => void): Promi
 const RECORDER_TYPES = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
 function record(world: HTMLCanvasElement, width: number, height: number): Film | null {
   if (typeof MediaRecorder === 'undefined' || !world.captureStream) return null
-  const { page, draw } = pageOf(world, width, height)
+  const { page, draw } = pageOf(world, width, height, true)
   const type = RECORDER_TYPES.find((t) => MediaRecorder.isTypeSupported(t))
   const stream = page.captureStream(FPS)
   const sound = soundTrack()
