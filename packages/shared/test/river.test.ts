@@ -150,12 +150,13 @@ test('three small buckets and a big one keep fish', () => {
 })
 test('the Store pays more for rare and heavy fish, for as many as one brings', () => {
   const [small, big] = [0, 1].map((k) => (['garra', 'labeo', 'goonch', 'goldenMahseer'] as const).map((fish) => fishPrice({ fish, kg: FISH[fish].kg[k] })))
-  assert.deepEqual([small, big], [[2, 6, 20, 120], [5, 15, 50, 300]])
-  assert.equal(fishWorth(Array.from({ length: 30 }, () => ({ fish: 'goonch' as const, kg: 40 }))), 1500)
-  // Thirty fish with the first rod are worth about 200 coins, so fishing is no gold mine
+  assert.deepEqual([small, big], [[1, 2, 4, 6], [3, 5, 10, 15]])
+  assert.equal(fishWorth(Array.from({ length: BUCKETS_FULL }, () => ({ fish: 'goldenMahseer' as const, kg: FISH.goldenMahseer.kg[1] }))), 900)
+  // Even a full bucket of the heaviest legendaries stays under 1,000 coins
+  assert.ok(fishWorth(Array.from({ length: BUCKETS_FULL }, () => ({ fish: 'goldenMahseer' as const, kg: FISH.goldenMahseer.kg[1] }))) <= 1000)
   let all = 0
   for (let i = 0; i < 20000; i++) all += fishPrice(luckyFish('rod', (i + 0.5) / 20000, (i * 0.618) % 1))
-  assert.ok(all / 20000 > 4 && all / 20000 < 9, `${all / 20000} coins a fish`)
+  assert.ok(all / 20000 > 1 && all / 20000 < 4, `${all / 20000} coins a fish`)
   assert.ok(!(CAFE_ITEMS as string[]).includes('roastFish'))
 })
 test('nobody falls off the bridge: walking, running, jumping, or let go beside it', () => {
