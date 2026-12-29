@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { farSight, reach } from '../lib/farSight.ts'
 import { addTo, askIn, canBuild, mayDrink, openPot, openTable, dozing, freeBeds, inside, isMine, light, mayEnter, moveSpot, movingIt, placeMove, startMove, SAT_REACH, sitChair, sitterOn, sitting, sleepIn, onMat } from '../lib/camp.ts'
+import { useAdminWaiting } from '../lib/biz.ts'
 import { seat } from '../lib/fun.ts'
 import { send } from '../lib/net.ts'
 import { openBucket } from '../lib/river.ts'
@@ -85,13 +86,15 @@ export function campOffers(offer: Offer, x: number, z: number) {
     const { w, h, l } = TENTS[c.size]
     // From the nearest point along the tent, so that whoever lies in it does not go first
     const t = inTent(c, 0, Math.max(-l, Math.min(l, (x - c.x) * Math.sin(c.ry) + (z - c.z) * Math.cos(c.ry))))
+    const admin = !!useAdminWaiting.getState()
     if (c.shelter && !isBuilt(c.shelter)) {
       const y = hill(c.x, c.z) + shelterTop(c.shelter) + 0.55
-      if (canBuild(c)) offer(t.x, t.z, w + 1.4, `build${c.id}`, `Build: ${stepName(c.shelter).toLowerCase()}`, () => addTo(c), y)
-      else offer(t.x, t.z, w + 1.4, `site${c.id}`, `See what ${mine ? 'your' : `${c.name}'s`} shelter needs`, () => set({ modal: { k: 'tent', id: c.id } }), y)
+      if (canBuild(c) && !(admin && !mine)) offer(t.x, t.z, w + 1.4, `build${c.id}`, `Build: ${stepName(c.shelter).toLowerCase()}`, () => addTo(c), y)
+      else offer(t.x, t.z, w + 1.4, `site${c.id}`, admin && !mine ? `${c.name}'s shelter` : `See what ${mine ? 'your' : `${c.name}'s`} shelter needs`, () => set({ modal: { k: 'tent', id: c.id } }), y)
       continue
     }
     if (mine) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `Your ${wordFor(c)}`, () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
+    else if (admin) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `${c.name}'s ${wordFor(c)}`, () => set({ modal: { k: 'tent', id: c.id } }), hill(c.x, c.z) + h + 0.55)
     else if (!mayEnter(c)) offer(t.x, t.z, w + 1.2, `tent${c.id}`, c.shut ? `${c.name}'s ${wordFor(c)} is closed` : `Ask ${c.name} to let you in`, () => askIn(c), hill(c.x, c.z) + h + 0.55)
     else if (freeBeds(c).length) offer(t.x, t.z, w + 1.2, `tent${c.id}`, `Lie down in ${c.name}'s ${wordFor(c)}`, () => sleepIn(c), hill(c.x, c.z) + h + 0.55)
     if (mine && s.stock.sticks && c.wood < CAMP.stack) {

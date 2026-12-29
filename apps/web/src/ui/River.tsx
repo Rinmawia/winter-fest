@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { bucketSpace, craftOff, joinBoatLine, letFree, myCraft, needle, openBucket, myStood, reelIn, sellFish, setOff, standRod, takeRod } from '../lib/river.ts'
 import { airWith, diveState, goUnder, goUp, isRising, kitNow, restLeft } from '../lib/dive.ts'
 import { isMine, setDown, startMove } from '../lib/camp.ts'
+import { useAdminWaiting } from '../lib/biz.ts'
+import { blip } from '../lib/audio.ts'
+import { send } from '../lib/net.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { serverNow } from '../lib/runtime.ts'
 import { type State, set, useStore } from '../lib/store.ts'
@@ -189,9 +192,18 @@ export function Bucket({ id }: { id?: number }) {
 }
 function Theirs({ g }: { g: Gear }) {
   const fish = g.fish ?? []
+  const admin = useAdminWaiting((s) => !!s)
+  const [sure, setSure] = useState(false)
+  const pick = () => {
+    if (!sure) return setSure(true)
+    send({ t: 'gearUp', id: g.id })
+    blip('tap')
+    set({ modal: null })
+  }
   return (
     <>
       <p className="hint">{fish.length ? `${g.name} caught ${fish.length === 1 ? 'this one' : `these ${fish.length}`}.` : `${g.name}'s bucket is still empty.`}</p>
+      {admin && <button className="btn danger" onClick={pick}>{sure ? 'Tap again to pick it up' : `Pick up ${g.name}'s bucket`}</button>}
       <ul className="guns fish-list">{fish.map((f) => <li key={f.id}><Fish f={f} /></li>)}</ul>
     </>
   )

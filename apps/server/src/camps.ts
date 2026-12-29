@@ -1,6 +1,6 @@
 import { AREA_MOST, AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, BUCKETS, type BucketItem, isBucket, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, COFFEE_GEAR, COFFEE_IN, METHODS, coffeeReady, freshBrew, isCoffeeGear, isMethod, isTable, needsFor, stepOf, stepped, type Brew, type CoffeeSet, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
 
-interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
+interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown; admin?: boolean }
 interface Host {
   sql: <T = Record<string, string | number | null>>(q: TemplateStringsArray, ...v: (string | number | null)[]) => T[]
   players: Map<string, Who>
@@ -314,17 +314,19 @@ export class Camps {
     const mine = c.uid === me.uid
     // Anybody may light the fire with their own starter (Rin, 2026-12-27), and whoever hung a chicken or a kettle up takes
     // it off again. All else is up to whose camp it is
-    if (!mine && !['light', 'cook', 'serve', 'brew', 'kettleOff'].includes(m.do)) return no(`This is ${c.name}'s camp.`)
+    if (!mine && !(me.admin && m.do === 'pack') && !['light', 'cook', 'serve', 'brew', 'kettleOff'].includes(m.do)) return no(`This is ${c.name}'s camp.`)
     if (!livable(c) && m.do !== 'pack') return no('Finish the shelter first.')
     switch (m.do) {
       case 'pack':
         if (c.shelter) {
           const built = isBuilt(c.shelter)
           this.clear(c)
-          return no(built ? 'Your shelter is taken down.' : 'Your shelter is taken down. You have back what you can carry of it.')
+          if (!mine) for (const p of this.h.players.values()) if (p.uid === c.uid) this.h.sendTo(p.id, { t: 'notice', text: 'An admin took down your shelter.' })
+          return no(mine ? (built ? 'Your shelter is taken down.' : 'Your shelter is taken down. You have back what you can carry of it.') : `Took down ${c.name}'s shelter.`)
         }
         this.strike(c.uid)
-        return no('Your camp is packed up and back in your bag.')
+        if (!mine) for (const p of this.h.players.values()) if (p.uid === c.uid) this.h.sendTo(p.id, { t: 'notice', text: 'An admin packed up your camp. Your things are back in your bag.' })
+        return no(mine ? 'Your camp is packed up and back in your bag.' : `Packed up ${c.name}'s camp.`)
       case 'shut':
       case 'open':
         if (c.shut === (m.do === 'shut')) return
@@ -518,8 +520,13 @@ export class Camps {
   pick(me: Who, id: unknown) {
     const g = typeof id === 'number' ? this.stood.get(id) : undefined
     if (!g || Math.hypot(g.x - me.p[0], g.z - me.p[2]) > CAMP.reach + 1.5) return
-    if (g.uid !== me.uid) return this.h.sendTo(me.id, { t: 'notice', text: `That is ${g.name}'s.` })
+    const mine = g.uid === me.uid
+    if (!mine && !(me.admin && isBucket(g.kind))) return this.h.sendTo(me.id, { t: 'notice', text: `That is ${g.name}'s.` })
     this.takeUp([g])
+    if (!mine) {
+      for (const p of this.h.players.values()) if (p.uid === g.uid) this.h.sendTo(p.id, { t: 'notice', text: 'An admin picked up your fish bucket. It is back in your bag.' })
+      return this.h.sendTo(me.id, { t: 'notice', text: `Put ${g.name}'s fish bucket back in their bag.` })
+    }
     if (isPot(g.kind)) this.h.sendTo(me.id, { t: 'notice', text: `Your Zupui is back in your bag, with ${g.cups} of ${POTS[g.kind].cups} cups in it.` })
     if (g.coffee?.on.length) this.h.sendTo(me.id, { t: 'notice', text: 'Your coffee table and all that was on it are back in your bag.' })
   }

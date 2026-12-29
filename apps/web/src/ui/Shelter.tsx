@@ -1,7 +1,8 @@
 import { BUILD, CAMP, type Camp, ITEMS, MATERIALS, type Material, SHELTER, burning, canAdd, carryOf, isBuilt, materialCarry, missing, wearDay } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { addTo, freeBeds, inside, isMine, light, markOut, myShelter, sleepIn } from '../lib/camp.ts'
+import { addTo, askIn, freeBeds, inside, isMine, light, markOut, mayEnter, myShelter, sleepIn } from '../lib/camp.ts'
+import { useAdminWaiting } from '../lib/biz.ts'
 import { leaveSeat } from '../lib/fun.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -57,12 +58,13 @@ export function ShelterMenu({ c }: { c: Camp }) {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [])
   const stock = useStore((s) => s.stock)
   const carry = useStore((s) => carryOf(s.owned))
+  const admin = useAdminWaiting((s) => !!s)
   const [sure, setSure] = useState(false)
   const s = c.shelter
   if (!s) return null
   const mine = isMine(c)
   const act = (what: 'pack' | 'stack' | 'unstack') => { send({ t: 'camp', id: c.id, do: what }); blip('tap') }
-  const down = mine && <div className="camp-row"><button className="btn danger" onClick={() => (sure ? act('pack') : setSure(true))}>{sure ? 'Tap again to take it down' : 'Take down the shelter'}</button></div>
+  const down = (mine || admin) && <div className="camp-row"><button className="btn danger" onClick={() => (sure ? act('pack') : setSure(true))}>{sure ? 'Tap again to take it down' : mine ? 'Take down the shelter' : `Take down ${c.name}'s shelter`}</button></div>
   if (!isBuilt(s)) {
     const some = Object.keys(canAdd(s, (m) => stock[m])).length > 0
     const need = missing(s)
@@ -88,25 +90,28 @@ export function ShelterMenu({ c }: { c: Camp }) {
       <section>
         <header><ItemIcon item="bamboo" size={44} /><div><b>Day {day + 1} of {SHELTER.days}</b><small>{WEAR[day]} It stands for another {left(s.until - now)}.</small></div></header>
         <div className="camp-bar" role="progressbar" aria-label="How long the shelter still stands" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((s.until - now) / SHELTER.lastMs) * 100)}><i style={{ width: `${Math.max(0, Math.min(1, (s.until - now) / SHELTER.lastMs)) * 100}%`, background: ['#5f9238', '#79963c', '#a3a043', '#b58f3f', '#b57a3a', '#a86236', '#e5533b'][day] }} /></div>
-        <div className="camp-row">{inside(c) ? <button className="btn primary" onClick={() => { leaveSeat(true); set({ modal: null }) }}>Get up</button> : <button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button>}</div>
-        {c.guests.length > 0 && <>
+        <div className="camp-row">{inside(c) ? <button className="btn primary" onClick={() => { leaveSeat(true); set({ modal: null }) }}>Get up</button> : !mine && !mayEnter(c) ? <button className="btn" onClick={() => { askIn(c); set({ modal: null }) }}>{`Ask ${c.name} to let you in`}</button> : <button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button>}</div>
+        {mine && c.guests.length > 0 && <>
           <p className="hint">You let these people in. They may come back until you change your mind.</p>
           <ul className="camp-guests">{c.guests.map((g) => <li key={g.tag}><span>{g.name}</span><button className="btn" aria-label={`Do not let ${g.name} in any more`} onClick={() => { send({ t: 'tentOut', id: c.id, tag: g.tag }); blip('tap') }}>Remove</button></li>)}</ul>
         </>}
       </section>
-      <section>
-        <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside it</b><small>{c.wood} of {CAMP.stack} sticks. You carry {stock.sticks} of {carry}.</small></div></header>
-        <div className="camp-row">
-          <button className="btn primary" disabled={!stock.sticks || c.wood >= CAMP.stack} onClick={() => act('stack')}>{stock.sticks ? 'Stack your firewood' : 'Nothing to stack'}</button>
-          <button className="btn" disabled={!c.wood || stock.sticks >= carry} onClick={() => act('unstack')}>Take some</button>
-        </div>
-      </section>
-      <section>
-        <header><ItemIcon item="fireStarter" size={44} /><div><b>Bonfire</b><small>{on ? 'It is burning.' : stock.fireStarter ? `You have ${stock.fireStarter} bonfire ${stock.fireStarter === 1 ? 'starter' : 'starters'}.` : 'It takes a bonfire starter. Order one and it is brought up to you.'}</small></div></header>
-        <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id: c.id } })}>Open the bonfire</button> : stock.fireStarter ? <button className="btn primary" onClick={() => { light(c); set({ modal: { k: 'bonfire', id: c.id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={() => orderIn('camping')}>Get a bonfire starter</button>}</div>
-      </section>
+      {mine && <>
+        <section>
+          <header><ItemIcon item="sticks" size={44} /><div><b>Firewood beside it</b><small>{c.wood} of {CAMP.stack} sticks. You carry {stock.sticks} of {carry}.</small></div></header>
+          <div className="camp-row">
+            <button className="btn primary" disabled={!stock.sticks || c.wood >= CAMP.stack} onClick={() => act('stack')}>{stock.sticks ? 'Stack your firewood' : 'Nothing to stack'}</button>
+            <button className="btn" disabled={!c.wood || stock.sticks >= carry} onClick={() => act('unstack')}>Take some</button>
+          </div>
+        </section>
+        <section>
+          <header><ItemIcon item="fireStarter" size={44} /><div><b>Bonfire</b><small>{on ? 'It is burning.' : stock.fireStarter ? `You have ${stock.fireStarter} bonfire ${stock.fireStarter === 1 ? 'starter' : 'starters'}.` : 'It takes a bonfire starter. Order one and it is brought up to you.'}</small></div></header>
+          <div className="camp-row">{on ? <button className="btn" onClick={() => set({ modal: { k: 'bonfire', id: c.id } })}>Open the bonfire</button> : stock.fireStarter ? <button className="btn primary" onClick={() => { light(c); set({ modal: { k: 'bonfire', id: c.id } }) }}>Light the bonfire</button> : <button className="btn primary" onClick={() => orderIn('camping')}>Get a bonfire starter</button>}</div>
+        </section>
+      </>}
       {down}
-      <p className="hint">Nobody has to check on a finished shelter. When it falls apart, your firewood and kettle go back into your bag, and you can build a new one.</p>
+      {mine ? <p className="hint">Nobody has to check on a finished shelter. When it falls apart, your firewood and kettle go back into your bag, and you can build a new one.</p>
+        : admin && <p className="hint">Admin: takes down {c.name}'s shelter.</p>}
     </div>
   )
 }

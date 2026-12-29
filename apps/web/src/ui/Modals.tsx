@@ -30,6 +30,7 @@ import { RuaiCounter } from './Ruai.tsx'
 import { ThlengTable } from './Thleng.tsx'
 import { Hnaruak } from './Jobs.tsx'
 import { PotMenu, BonfireMenu, TentMenu } from './Camp.tsx'
+import { isMine } from '../lib/camp.ts'
 import { CoffeeMenu } from './Coffee.tsx'
 import { ShelterPlan } from './Shelter.tsx'
 import { Bucket, FishBuyer } from './River.tsx'
@@ -76,7 +77,10 @@ export function Modals() {
     case 'outfit': return <Sheet title={`${useStore.getState().players[modal.id]?.name ?? 'Their'}'s outfit`} wide><OutfitView id={modal.id} /></Sheet>
     case 'donate': return <Sheet title="Support tlangmi.co"><Donate /></Sheet>
     case 'jobs': return <Sheet title="Hnaruak"><Hnaruak /></Sheet>
-    case 'tent': return <Sheet title={modal.k === 'tent' && useStore.getState().camps.find((c) => c.id === modal.id)?.shelter ? 'Shelter' : 'Your camp'}><TentMenu id={modal.id} /></Sheet>
+    case 'tent': {
+      const c = useStore.getState().camps.find((x) => x.id === modal.id)
+      return <Sheet title={c?.shelter ? 'Shelter' : c && !isMine(c) ? `${c.name}'s camp` : 'Your camp'}><TentMenu id={modal.id} /></Sheet>
+    }
     case 'shelter': return <Sheet title="Your shelter"><ShelterPlan /></Sheet>
     case 'floaty': return <Sheet title="On the floaty"><OnBoard /></Sheet>
     case 'fishStand': return <Sheet title="Sell your fish"><FishBuyer stand /></Sheet>

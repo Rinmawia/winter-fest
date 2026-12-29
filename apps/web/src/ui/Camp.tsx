@@ -1,7 +1,8 @@
 import { CAMP, isTable, POTS, isPotGear, potName, FISH, ITEMS, kgText, TENT_DECO, type TentThing, decoFits, type Camp, TENTS, boiled, burning, carryOf, teaReady, roastOf, roasted, roomFor } from '@winter-fest/shared'
 import { useEffect, useState } from 'react'
 import { blip } from '../lib/audio.ts'
-import { CAMP_LOW, type Near, askPot, brew, decorate, freeBeds, inside, isMine, light, mayDrink, nearSeat, offFire, pour, pourPot, sleepIn, startMove } from '../lib/camp.ts'
+import { CAMP_LOW, type Near, askIn, askPot, brew, decorate, freeBeds, inside, isMine, light, mayDrink, mayEnter, nearSeat, offFire, pour, pourPot, sleepIn, startMove } from '../lib/camp.ts'
+import { useAdminWaiting } from '../lib/biz.ts'
 import { leaveSeat } from '../lib/fun.ts'
 import { orderIn } from '../lib/jobs.ts'
 import { send } from '../lib/net.ts'
@@ -76,8 +77,27 @@ export function TentMenu({ id }: { id: number }) {
   const sticks = useStore((s) => s.stock.sticks)
   const starters = useStore((s) => s.stock.fireStarter)
   const carry = useStore((s) => carryOf(s.owned))
+  const admin = useAdminWaiting((s) => !!s)
+  const [sure, setSure] = useState(false)
   if (!c) return null
   if (c.shelter) return <ShelterMenu c={c} />
+  if (!isMine(c)) {
+    const free = freeBeds(c).length
+    const enter = mayEnter(c)
+    return (
+      <div className="camp">
+        <section>
+          <header><ItemIcon item={TENTS[c.size].item} size={44} /><div><b>{c.name}'s {c.size} sleeper tent</b><small>{c.shut ? 'The tent is closed.' : 'The tent is open.'} {wood(c.wood)} beside it.</small></div></header>
+          <div className="camp-row">
+            {!enter ? <button className="btn" onClick={() => { askIn(c); set({ modal: null }) }}>{c.shut ? 'Tent is closed' : `Ask ${c.name} to let you in`}</button>
+              : <button className="btn primary" disabled={!free} onClick={() => sleepIn(c)}>{free ? 'Lie down inside' : 'Every place is taken'}</button>}
+          </div>
+        </section>
+        {admin && <div className="camp-row"><button className="btn danger" onClick={() => (sure ? act(c, 'pack') : setSure(true))}>{sure ? `Tap again to pack up ${c.name}'s camp` : `Pack up ${c.name}'s camp`}</button></div>}
+        {admin && <p className="hint">Admin: packs up the tent and standing gear back into {c.name}'s bag.</p>}
+      </div>
+    )
+  }
   const on = burning(c, serverNow())
   const free = freeBeds(c).length
   return (
