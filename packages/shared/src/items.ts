@@ -22,6 +22,12 @@ export const ITEMS = {
   gelComet: { name: 'Comet launcher', use: 'Shoot', hint: 'One slow, huge splat.' },
   skateboard: { name: 'Skateboard', use: 'Ride', hint: 'The fastest way around.' },
   scooter: { name: 'Mini scooter', use: 'Ride', hint: 'Quick, and easy to steer.' },
+  miniCar: { name: 'Mini car', use: 'Drive', hint: 'A compact four seater for the mountain road.' },
+  car: { name: 'Touring car', use: 'Drive', hint: 'A roomy four seater for the mountain road.' },
+  sedan: { name: 'Hill sedan', use: 'Drive', hint: 'A comfortable four seater for the mountain road.' },
+  convertible: { name: 'Open top', use: 'Drive', hint: 'A two seater with the hills all around you.' },
+  suv: { name: 'Hill SUV', use: 'Drive', hint: 'A six seater built for the mountain road.' },
+  cityBike: { name: 'City bike', use: 'Ride', hint: 'A two seat motorbike for the mountain road.' },
   // Only for riders who signed up at Hnaruak. A yellow helmet comes with it (Rin, 2026-12-23)
   bike: { name: 'Work scooter', use: 'Ride', hint: 'For riders at work. The yellow helmet goes on by itself.' },
   balloon: { name: 'Heart balloon', use: 'Wave', hint: 'Won at the carnival.' },
@@ -177,7 +183,7 @@ export const BLASTERS: Partial<Record<ItemId, Blaster>> = {
 export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. The speaker is ₹250 (Rin, 2026-12-26), the projector 4,000 coins (Rin, 2026-12-27). */
-export const ITEM_PRICE: Partial<Record<ItemId, number>> = { gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
+export const ITEM_PRICE: Partial<Record<ItemId, number>> = { scooter: 1250, cityBike: 1600, miniCar: 2150, car: 3400, sedan: 4300, convertible: 6150, suv: 4500, gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
 /** Everyone gets their own at the counter, so it is never given away or kept for another visit. */
@@ -185,12 +191,12 @@ export const RUAI_PLATE = 'ruai' satisfies ItemId
 /** Whoever owns it zooms their phone camera much further, see lens.ts on the page. */
 export const PRO_CAMERA = 'proCamera' satisfies ItemId
 /** The store hands these out for nothing, once each. */
-export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'scooter', 'sparkler', 'foamHand']
+export const FREE_ITEMS: ItemId[] = ['glowstick', 'cocoa', 'popcorn', 'skateboard', 'sparkler', 'foamHand']
 /** What the carnival games and the wheel can give, besides pets. */
 export const PRIZE_ITEMS: ItemId[] = ['balloon', 'plush', 'cottonCandy', 'pinwheel']
 
 /** Top speed in metres per second for things you ride. Running is 8.5. */
-export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15, bike: 12 }
+export const RIDES: Partial<Record<ItemId, number>> = { skateboard: 13, scooter: 11, skates: 11.5, hoverboard: 15, bike: 12, cityBike: 12, miniCar: 16, car: 17, sedan: 18, convertible: 19, suv: 15 }
 /** Comes with a job and goes with it, so it is never found, given or bought. */
 export const WORK_ITEM: ItemId = 'bike'
 /** You never run out of these: giving one away hands over a copy. */

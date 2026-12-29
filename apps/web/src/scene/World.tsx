@@ -39,6 +39,7 @@ import { PeakPlane } from './PeakPlane.tsx'
 import { Torch } from './Torch.tsx'
 import { Airplane, Birds, Dome, Rain, ShootingStars, SkyLight, Stars } from './Sky.tsx'
 import { Ranges } from './Ranges.tsx'
+import { Driveway } from './Driveway.tsx'
 import { Ghosts } from './Ghosts.tsx'
 import { Tlang } from './Tlang.tsx'
 import { Skyline } from './Skyline.tsx'
@@ -150,6 +151,7 @@ const Scene = memo(function Scene({ setDpr }: { setDpr: (dpr: number) => void })
       </Fest>
       <Tlang />
       <River />
+      <Driveway />
       <Speakers />
       <Projectors />
       <Camps />

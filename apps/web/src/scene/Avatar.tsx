@@ -929,6 +929,7 @@ function Mobile({ light, glow }: { light: boolean; glow: boolean }) {
 
 /** Wheels on the ground, pointing along +z. */
 function Vehicle({ item }: { item: ItemId }) {
+  if (item === 'miniCar' || item === 'car' || item === 'sedan' || item === 'convertible' || item === 'suv') return <RoadCar item={item} />
   if (item === 'hoverboard')
     return (
       <>
@@ -948,7 +949,7 @@ function Vehicle({ item }: { item: ItemId }) {
         {[-0.11, 0.11].flatMap((x) => [-0.28, 0.28].map((z) => wheel(x, z, 0.1, 0.06)))}
       </>
     )
-  if (item === 'bike') return <Bike />
+  if (item === 'bike' || item === 'cityBike') return <Bike />
   return (
     <>
       <Box s={[0.2, 0.05, 0.85]} at={[0, 0.11, -0.05]} c="#2f6fed" />
@@ -960,6 +961,23 @@ function Vehicle({ item }: { item: ItemId }) {
       {wheel(0, 0.46, 0.18, 0.05)}{wheel(0, -0.45, 0.18, 0.05)}
     </>
   )
+}
+
+/** Small, readable road vehicles, sized to sit around the rider while they drive. */
+function RoadCar({ item }: { item: Extract<ItemId, 'miniCar' | 'car' | 'sedan' | 'convertible' | 'suv'> }) {
+  const color = item === 'miniCar' ? '#f2b544' : item === 'sedan' ? '#5d87b8' : item === 'convertible' ? '#d65355' : item === 'suv' ? '#397c68' : '#d6e0e7'
+  const long = item === 'miniCar' ? 1.45 : item === 'suv' ? 1.9 : 1.72
+  const wide = item === 'suv' ? 1.12 : 0.98
+  const wheel = (x: number, z: number) => <Cyl key={`${x}:${z}`} s={[0.36, 0.15, 0.36]} at={[x, 0.25, z]} rotation-z={Math.PI / 2} c="#20252b" />
+  const open = item === 'convertible'
+  return <group>
+    <Box s={[wide, 0.34, long]} at={[0, 0.49, 0]} c={color} />
+    <Box s={[wide * 0.74, open ? 0.12 : 0.42, long * 0.48]} at={[0, open ? 0.7 : 0.82, -0.06]} c={open ? '#1b2b36' : '#83bfd0'} />
+    <Box s={[wide * 0.72, 0.08, 0.12]} at={[0, 0.53, long * 0.48]} c="#f7e6a5" glow={0.12} />
+    <Box s={[wide * 0.72, 0.08, 0.12]} at={[0, 0.53, -long * 0.48]} c="#ed6871" />
+    {[-1, 1].flatMap((x) => [-1, 1].map((z) => wheel(x * (wide / 2), z * (long * 0.32))))}
+    {item !== 'convertible' && <Box s={[wide * 0.52, 0.035, long * 0.38]} at={[0, 1.05, -0.03]} c="#dcecf0" />}
+  </group>
 }
 
 /** How far the body comes down to sit on the work scooter. */

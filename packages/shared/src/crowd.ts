@@ -8,7 +8,7 @@ import type { PlayerInfo, Pos, Shot } from './protocol.ts'
 /**
  * Positions and throws travel as binary, because they are nearly all of the traffic.
  *
- * A position is 6 bytes: x in 2.7 cm steps (-160 to 61, for the park and carnival in the west), z in 5 cm steps (-106 to 303, the arena at the north end and Sakawrhmuituai Tlang at the south end), y in 3 cm steps, heading in 2.8 degree steps and
+ * A position is 6 bytes: x in 5.9 cm steps (-180 to 302, including the Aizawl Peak drive-in), z in 5 cm steps (-106 to 303, the arena at the north end and Sakawrhmuituai Tlang at the south end), y in 3 cm steps, heading in 2.8 degree steps and
  * the animation (6 bits). Height takes 9 bits: 3 cm steps up to 11 m, then 17 cm steps up to 29.8 m for rides. It is counted from the ground on Sakawrhmuituai Tlang, and from zero everywhere else. In a frame each one follows the player's number, 8 bytes in all. A frame is one
  * byte with the number of throws, the throws, then the positions.
  */
@@ -18,8 +18,8 @@ export const MOVE_BYTES = 8
 export const SHOT_BYTES = 13
 
 const TURN = Math.PI * 2
-const X_OFF = 160
-const X_K = 37
+const X_OFF = 180
+const X_K = 17
 const Z_OFF = 106
 const Z_K = 20
 const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)))

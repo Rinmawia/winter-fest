@@ -1,7 +1,7 @@
 /**
  * The festival ground, in metres, drawn from the layout plan: one unit there is 5.5 cm here. +z is
  * south, where players arrive, and the front edge of the stage is at z = 4. Positions travel as
- * small numbers, so x has to stay between -160 and 61 and z between -106 and 303, see packPos. The park
+ * small numbers, so x has to stay between -180 and 302 and z between -106 and 303, see packPos. The park
  * and the carnival are west of the festival, see park.ts.
  */
 import { ARENA, arenaCovers } from './arena.ts'
@@ -16,6 +16,8 @@ export interface Rect { x0: number; x1: number; z0: number; z1: number }
 export const FEST: Rect = { x0: -58, x1: 58, z0: -8.5, z1: 81 }
 /** Festival, park and carnival together. */
 export const GROUND: Rect = { x0: -156, x1: 58, z0: -8.5, z1: 81 }
+/** The Aizawl Peak drive-in extension east of the festival. */
+export const DRIVE_IN: Rect = { x0: 57, x1: 165, z0: -31, z1: 43 }
 /**
  * The back yard: a strip behind the stage, the width of the festival, with the restrooms, the cosmos
  * fields and the zip line landings. Ramhlun North starts behind it, see ramhlun.ts, and the arena further back.
@@ -29,7 +31,7 @@ export const COSMOS: Rect[] = [{ x0: -40, x1: 2.5, z0: -18.4, z1: -14.4 }, { x0:
 export const inside = (r: Rect, x: number, z: number, slack = 0) => x > r.x0 - slack && x < r.x1 + slack && z > r.z0 - slack && z < r.z1 + slack
 export const inArena = (z: number) => z < -60
 /** Anywhere a player can be. Rides lift people off the ground, so height is not checked here. */
-export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1) || onTlang(x, z, 1) || onRiverside(x, z, 1)
+export const inWorld = (x: number, z: number) => inside(GROUND, x, z, 1) || inside(DRIVE_IN, x, z, 1) || inside(BACKYARD, x, z, 1) || inside(RN, x, z, 1) || inside(RN_WEST, x, z, 1) || inside(ARENA, x, z, 1) || onTlang(x, z, 1) || onRiverside(x, z, 1)
 
 export const PLAYER_R = 0.4
 export const PLAYER_H = 1.8
@@ -135,12 +137,13 @@ export const CABINETS = [8.2, 12.9, 17.6, 22.3].map((x) => at(x, 75.2, Math.PI))
 /** Where players sign up for Gel Blaster War. */
 export const TICKETS = at(30.4, 75.4, Math.PI)
 
-export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun' | 'tlang' | 'river'
-export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North', tlang: 'Sakawrhmuituai Tlang', river: 'Riverside' }
+export type Zone = 'pit' | 'stalls' | 'arcade' | 'christmas' | 'photo' | 'rewards' | 'arena' | 'plaza' | 'park' | 'carnival' | 'backyard' | 'ramhlun' | 'tlang' | 'river' | 'drive'
+export const ZONE_NAMES: Record<Zone, string> = { pit: 'Fan pit', stalls: 'Market street', arcade: 'Arcade', christmas: 'Wishing tree', photo: 'Photobooth', rewards: 'Rewards and recharge', arena: 'Gel Blaster War', plaza: 'Festival ground', park: 'Ngei Ngei Park', carnival: 'Carnival', backyard: 'Cosmos garden', ramhlun: 'Ramhlun North', tlang: 'Sakawrhmuituai Tlang', river: 'Riverside', drive: 'Aizawl Peak drive-in' }
 /** South of the park: at the river or on the way down to it, and no longer on the hill road? */
 const toRiverside = (x: number, z: number) => onRiverside(x, z, 1) && (toShore(x, z).out < 1 || toRiverPath(x, z).out < 1 && toTrail(x, z).out > 0)
 export function zoneAt(x: number, z: number): Zone {
   if (inArena(z)) return 'arena'
+  if (inside(DRIVE_IN, x, z, 1)) return 'drive'
   if (inside(RN, x, z) || z < GROUND.z0 - 1 && x < BACKYARD.x0) return 'ramhlun'
   if (z > TLANG.z0 + 1) return toRiverside(x, z) ? 'river' : 'tlang'
   if (x < CARNIVAL.x1) return 'carnival'
@@ -370,7 +373,8 @@ export function collide(p: Body, r = PLAYER_R, open = false): void {
   }
   if (keepOnTrail(p, r)) return
   // The ground, back to the far side of Ramhlun North. Its fences are among the boxes
-  if (!open || !onRoad(p.z)) p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
+  if (inside(DRIVE_IN, p.x, p.z, 0)) p.x = Math.max(DRIVE_IN.x0 + r, Math.min(p.x, DRIVE_IN.x1 - r))
+  else if (!open || !onRoad(p.z)) p.x = Math.max(GROUND.x0 + r, Math.min(p.x, GROUND.x1 - r))
   p.z = Math.max(RN.z0 + r, Math.min(p.z, GROUND.z1 - r))
 }
 
