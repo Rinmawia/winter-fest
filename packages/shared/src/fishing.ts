@@ -22,7 +22,7 @@ export const FISHING = {
   /** How far out the float lands. */
   from: 2.5, reach: 9,
   /** So long after buying fish from a player the Store buys from them again. There is no limit on how many, or on a day (Rin, 2026-12-28). */
-  sellMs: 60 * 60_000,
+  sellMs: 120 * 60_000,
 } as const
 
 /** What each bucket holds, and more than `most` of a kind are no use. */
