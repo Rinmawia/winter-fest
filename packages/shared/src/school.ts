@@ -10,7 +10,7 @@ export const SCHOOL = {
   r: 4,
   stops: 10, restMs: 56_000, swimMs: 24_000,
   /** So many times as often as elsewhere each rarity is on the hook there, against the others. */
-  odds: [0.7, 1, 2.5, 3],
+  odds: [0.7, 1, 2.5] as readonly number[],
 } as const
 const STOP_MS = SCHOOL.restMs + SCHOOL.swimMs
 export const SCHOOL_LAP_MS = SCHOOL.stops * STOP_MS

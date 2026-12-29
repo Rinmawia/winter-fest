@@ -24,7 +24,7 @@ export const FISHING = {
   /** So long after buying fish from a player the Store buys from them again. There is no limit on how many, or on a day (Rin, 2026-12-28). */
   sellMs: 60 * 60_000,
 } as const
-
+x
 /** What each bucket holds, and more than `most` of a kind are no use. */
 export const BUCKETS = { bucket: { holds: 10, most: 3 }, bigBucket: { holds: 30, most: 1 } } as const satisfies Partial<Record<StockItem, { holds: number; most: number }>>
 export type BucketItem = keyof typeof BUCKETS
@@ -62,7 +62,7 @@ export interface Caught { id: number; fish: FishId; kg: number; at: number }
 
 /** What is on the hook. `a` and `b` are two throws of the dice, 0 to 1. `school` is for a float among the big ones, see school.ts. */
 export function luckyFish(rod: RodItem, a: number, b: number, school = false): { fish: FishId; kg: number } {
-  const w = FISH_IDS.map((f) => FISH[f].odds * RODS[rod].luck ** FISH[f].rare * (school ? SCHOOL.odds[FISH[f].rare] : 1))
+  const w = FISH_IDS.map((f) => FISH[f].odds * RODS[rod].luck ** FISH[f].rare * (school ? (SCHOOL.odds[FISH[f].rare] ?? 1) : 1))
   let left = a * w.reduce((s, x) => s + x, 0)
   const fish = FISH_IDS[w.findIndex((x) => (left -= x) < 0)] ?? FISH_IDS[0]
   const [lo, hi] = FISH[fish].kg
@@ -91,7 +91,7 @@ export function luckyScoop(a: number, b: number): { fish: FishId; kg: number } {
   return { fish, kg: Math.round((lo + (hi - lo) * b ** 1.6) * 1000) / 1000 }
 }
 /** What the Store pays for one by how rare it is, and up to two and a half times that for the heaviest of its kind. */
-const WORTH = [2, 6, 20, 120] as const
+const WORTH = [2, 6, 20, 60] as const
 export function fishPrice({ fish, kg }: Pick<Caught, 'fish' | 'kg'>): number {
   const f: FishKind = FISH[fish]
   const big = Math.max(0, Math.min(1, (kg - f.kg[0]) / (f.kg[1] - f.kg[0])))
