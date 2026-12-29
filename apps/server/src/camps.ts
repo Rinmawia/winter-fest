@@ -1,4 +1,4 @@
-import { AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, BUCKETS, type BucketItem, isBucket, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, COFFEE_GEAR, COFFEE_IN, METHODS, coffeeReady, freshBrew, isCoffeeGear, isMethod, isTable, needsFor, stepOf, stepped, type Brew, type CoffeeSet, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
+import { AREA_MOST, AREA_NAMES, Anim, CAMP, campArea, IN_TENT, decoFits, isTentThing, BUCKETS, type BucketItem, isBucket, type Camp, type Caught, type ClientMsg, type CoinKind, type InBucket, type Gear, type GearKind, type Pos, SLEEPERS, STICKS, type ServerMsg, type StockItem, type TentItem, TENTS, bedOf, burning, campFits, fireOf, gearFits, isGear, pileOf, BUILD, GROWS, MATERIALS, type Material, SHELTER, added, canAdd, isBuilt, livable, materialCarry, missing, spent, roastOf, roasted, roomFor, boiled, carryOf, gearOf, teaReady, POT, POTS, COFFEE_GEAR, COFFEE_IN, METHODS, coffeeReady, freshBrew, isCoffeeGear, isMethod, isTable, needsFor, stepOf, stepped, type Brew, type CoffeeSet, type PotItem, ZUPUI_IN, isCup, isPot } from '@winter-fest/shared'
 
 interface Who { id: string; uid: string; tag: string; name: string; p: Pos; bot?: unknown }
 interface Host {
@@ -204,12 +204,13 @@ export class Camps {
   private around = (at: { x: number; z: number }, shelters = false) => [...this.camps.values()].filter((c) => campArea(c) === campArea(at) && !!c.shelter === shelters)
   /** Whether one more tent may stand there. When it is full, the one nobody checked the longest makes room. */
   private makeRoom(at: { x: number; z: number }): boolean {
+    const most = AREA_MOST[campArea(at)]
     const there = this.around(at)
-    if (there.length < CAMP.most) return true
+    if (there.length < most) return true
     const since = (c: Kept) => this.checked.get(c.uid) ?? 0
     const old = there.sort((a, b) => since(a) - since(b))[0]
     if (Date.now() - since(old) > CAMP.roomMs) this.lapse(old.uid)
-    return this.around(at).length < CAMP.most
+    return this.around(at).length < most
   }
   pitch(me: Who, m: Extract<ClientMsg, { t: 'pitch' }>) {
     const no = (text: string) => this.h.sendTo(me.id, { t: 'notice', text })

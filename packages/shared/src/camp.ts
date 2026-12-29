@@ -15,8 +15,8 @@ import { CREST, GLADE, GLADE_LANTERNS, GLADE_SIGN, GLADE_TREES, RIDGE_Z, TLANG_B
 
 const MIN = 60_000
 export const CAMP = {
-  /** Tents on the hill at once, and as many again by the river, see `campArea`. And the room between two of them. */
-  most: 40, apart: 2.9,
+  /** Tents on the hill at once, and by the river, see `campArea`. And the room between two of them. */
+  most: 40, riverMost: 60, apart: 2.9,
   /** How near one has to be to do anything there. */
   reach: 3,
   /** The ring of stones round the fire is solid, like the tent. */
@@ -150,6 +150,7 @@ const onBank = (x: number, z: number, slack: number) => inValley(x, z, slack) &&
 /** The hill and the riverside have room for so many each: one that is full leaves the other open (Rin, 2026-12-27). */
 export const campArea = (p: { x: number; z: number }) => (inValley(p.x, p.z) ? 'river' : 'hill')
 export const AREA_NAMES = { hill: 'The hill', river: 'The riverside' } as const
+export const AREA_MOST = { hill: CAMP.most, river: CAMP.riverMost } as const
 /** Clear of a tent, its fire and its firewood. */
 const besideCamp = (c: Spot, x: number, z: number, more = 0) => {
   const [f, p] = [fireOf(c), pileOf(c)]

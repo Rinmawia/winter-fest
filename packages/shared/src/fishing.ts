@@ -24,7 +24,7 @@ export const FISHING = {
   /** So long after buying fish from a player the Store buys from them again. There is no limit on how many, or on a day (Rin, 2026-12-28). */
   sellMs: 60 * 60_000,
 } as const
-x
+
 /** What each bucket holds, and more than `most` of a kind are no use. */
 export const BUCKETS = { bucket: { holds: 10, most: 3 }, bigBucket: { holds: 30, most: 1 } } as const satisfies Partial<Record<StockItem, { holds: number; most: number }>>
 export type BucketItem = keyof typeof BUCKETS
