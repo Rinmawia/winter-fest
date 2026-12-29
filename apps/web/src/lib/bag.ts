@@ -1,4 +1,4 @@
-import { BAG, HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, RUAI_PLATE, WORK_ITEM, isFound, isStock, isWeapon } from '@winter-fest/shared'
+import { BAG, HIKE_BAG, ITEMS, ITEM_PRICE, type ItemId, RUAI_PLATE, WORK_ITEM, isDisabledItem, isFound, isStock, isWeapon } from '@winter-fest/shared'
 import { blip } from './audio.ts'
 import { saveLocal } from './cookies.ts'
 import { type State, get, set, toast, useStore } from './store.ts'
@@ -15,11 +15,11 @@ export const bagSlots = (s: Pick<State, 'owned'>) => (s.owned.includes(HIKE_BAG)
 export function carried(s: Has): ItemId[] {
   const wanted = s.items.filter((i) => canLeave(i) && !s.left.includes(i))
   const packed = new Set(wanted.map((i, at) => ({ i, at, rank: ITEM_PRICE[i] ? 0 : isStock(i) ? 1 : 2 })).sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, bagSlots(s)).map((x) => x.i))
-  return s.items.filter((i) => !isWeapon(i) && (loose(i) || packed.has(i)))
+  return s.items.filter((i) => !isWeapon(i) && !isDisabledItem(i) && (loose(i) || packed.has(i)))
 }
 /** How many slots are taken. */
 export const bagFill = (s: Has) => carried(s).filter((i) => !loose(i)).length
-export const canLeave = (i: ItemId) => !isWeapon(i) && !loose(i)
+export const canLeave = (i: ItemId) => !isWeapon(i) && !isDisabledItem(i) && !loose(i)
 /** How many things are only in the inventory. */
 export const outside = (s: Has) => s.items.filter(canLeave).length - bagFill(s)
 /** Everything in `keep` is in the bag from now on, and all the rest only in the inventory. */

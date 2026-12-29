@@ -1,4 +1,4 @@
-import { isCoffeeGear, WORKOUT, poseBits, isMaterial, isCargo, isFloaty, KITE, isPot, isRiceBeer, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
+import { isCoffeeGear, WORKOUT, poseBits, isMaterial, isCargo, isFloaty, KITE, isPot, isRiceBeer, isFlower, isTentThing, KISS_MS, LYING, RESTING, PROJECTOR, SPEAKER, SPEAKER_WHERE, sleepersOf, RUAI_PLATE, ARENA, Anim, PRO_CAMERA, PAID_EMOTES, type PaidEmote, emoteKey, BLASTERS, DANCES, FIREWORK, MELEE, type Loadout, cleanLoadout, isDisabledItem, isMelee, isWeapon, kitOf, magOf, setArenaMap, ITEMS, type ServerMsg, TEAMS, SIDE_NAMES, TICKETS, WAR, type War, inArena, hill, inWorld, teamOf, type ItemId, PhoneBit, RIDES, solidAt, PLANTED, type StockItem, isFood, isCampItem, isRiverItem, isRod, isKayak, SMOKES } from '@winter-fest/shared'
 import type { Close } from '@winter-fest/shared'
 import { useCampItem } from './camp.ts'
 import { flyKite, kiteHint } from './kite.ts'
@@ -166,6 +166,7 @@ export function equip(item: ItemId | null) {
   if (seated()) return
   // It stands somewhere already, so there is none to hold
   if ((item === SPEAKER.item || item === PROJECTOR.item) && myPlanted(item)) return openPlanted(item, 'mine')
+  if (item && isDisabledItem(item)) return
   if (item && isWeapon(item)) return armWith(MELEE[item] ? 'secondary' : 'primary')
   if (item && item !== get().hold && myStood()?.rod === item) return toast(STANDS)
   hopOff()
@@ -455,7 +456,7 @@ function throwSnowball() {
 let lastBite = -1e9
 export function useHeld() {
   const item = get().hold
-  if (!item || get().spelled[get().myId]) return
+  if (!item || isDisabledItem(item) || get().spelled[get().myId]) return
   // The blaster has a trigger instead, see input.fire
   if (isWeapon(item) || item === 'firework') return
   if (item === 'snowball') return throwSnowball()

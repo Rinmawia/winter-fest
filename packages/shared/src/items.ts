@@ -184,6 +184,9 @@ export const FREE_GUNS: ItemId[] = ['gelPistol', 'gelBlaster', 'gelLongshot']
 export const isBlaster = (i: ItemId | null): boolean => i !== null && i in BLASTERS
 /** Only for coins. They stay with the wallet that bought them, so they cannot be given away. The speaker is ₹250 (Rin, 2026-12-26), the projector 4,000 coins (Rin, 2026-12-27). */
 export const ITEM_PRICE: Partial<Record<ItemId, number>> = { scooter: 1250, cityBike: 1600, miniCar: 2150, car: 3400, sedan: 4300, convertible: 6150, suv: 4500, gelViper: 525, gelScatter: 600, gelRepeater: 900, gelComet: 1350, gelFrost: 1650, proCamera: 500, speaker: 2500, projector: 4000, skates: 375, hoverboard: 1150, bat: 450, sword: 975, zopaChem: 1150, thleng: 10 }
+/** Temporarily disabled items: kept in `ITEM_PRICE` so DB ownership stays intact, hidden from the Store/orders/gifts and blocked from buying or use. */
+export const DISABLED_ITEMS: readonly ItemId[] = ['miniCar', 'car', 'sedan', 'convertible', 'suv', 'cityBike']
+export const isDisabledItem = (x: unknown): boolean => typeof x === 'string' && (DISABLED_ITEMS as readonly string[]).includes(x)
 /** The plate for Dawhthlak Zan. One for each player, and only sold on 24 December, see thleng.ts. */
 export const THLENG = 'thleng' satisfies ItemId
 /** Everyone gets their own at the counter, so it is never given away or kept for another visit. */

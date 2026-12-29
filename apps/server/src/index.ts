@@ -5,7 +5,7 @@ import {
   type Stage, BOT_MODES, type BotMode, MAX_BOTS, PLOTS, slotText, stallOk, type StallInfo, type StallOwner, randomLook, priceOf, legendOf, saidOf, wearable, PILE, type PileThing, dealPile, pileFar,
   packFrame, packLook, packPos, readFrame, toEntry, unpackPos,
   CLOTH_COLORS, COIN_PACKS, ITEMS, type ItemId, ROOM, type ShopMode, cleanAndCensor, isItem, paiseFor, sanitizeLook,
-  API, type BucketItem, type FishId, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, inMug, isPot, isRiceBeer, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
+  API, type BucketItem, type FishId, type AnnounceKind, type CamSpot, type CoinKind, ITEM_PRICE, isDisabledItem, type PayTo, REWARDS, STARTER_ITEMS, type TopUp, UPI, indiaDay, inMug, isPot, isRiceBeer, BLAST, FEST, MELEE, FIREWORK, BEER, STOCK, STOCK_ITEMS, isStock, isFood, isCounted, PLANTED, type StockItem, KIT, type FireworkSpot, solidAt, inArena, WAR, noWar, teamOf, BLASTERS, POD_SIZES, POD_NAMES, SIDE_NAMES, seatOf, lobbyCrew, lobbyReady, noLobby, roundWinner, mvpOf, ARENA_MAPS, pickMap,
   CARNIVAL_GAMES, type CarnivalGame, type Contact, CONTACTS_MAX, type Outfit, OUTFIT_SLOTS, PET_MAX, type PetId, PRIZE_ITEMS, PRIZE_PETS, SPIN_MS, SPIN_PRIZES, isPet, petKey, petOf, PET_IDS, PETS, SLOTS, piecesOf, pieceKey,
   PROJECTOR, SPEAKER, MUSIC, type MusicState, youtubeId, notASong, type BizAction, SHOWS, type Show, showNow, showsNext, showClash,
   VISIT_RANGES, FESTIVE_COINS, FESTIVE_LATE_MS, type FestiveCard, festiveOn,
@@ -1035,7 +1035,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
         return this.sendAll(me.uid, { t: 'moments', on: !this.moments.isOut(me) })
       }
       case 'hold':
-        me.hold = isItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) && (!(m.item === KITE || isFlower(m.item)) || this.stockOf(me.uid, m.item) > 0) ? m.item : null
+        me.hold = isItem(m.item) && !isDisabledItem(m.item) && this.has(me.uid, m.item) && (m.item !== WORK_ITEM || this.jobs.signed(me.uid)) && (m.item !== RUAI_PLATE || !!me.plate) && (!(m.item === KITE || isFlower(m.item)) || this.stockOf(me.uid, m.item) > 0) ? m.item : null
         me.phone = Number.isInteger(m.phone) && m.phone >= 0 ? m.phone % PhoneBit.kiteNo : 0
         const posed = Number.isInteger(m.phone) && m.phone >= 0 ? poseBits(poseOf(m.phone)) : 0
         // A kite needs the wind on the peak. A little leeway, as they may be a step further than was last heard
@@ -1360,7 +1360,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       case 'unlock': {
         const key = String(m.item)
         const price = priceOf(key)
-        if (!price || this.owned(me.uid).includes(key)) return
+        if (!price || isDisabledItem(key) || this.owned(me.uid).includes(key)) return
         if (storeShut(me.p[0], me.p[2])) return this.sendTo(me.id, { t: 'notice', text: SHUT })
         if (key === THLENG) {
           if (thlengPhase(this.festiveNow()) !== 'place') return this.sendTo(me.id, { t: 'notice', text: 'The Thleng is only sold on 24 December.' })

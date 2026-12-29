@@ -1,4 +1,4 @@
-import { type Wilts, freshFor, isFlower, PROJECTOR, SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, LEGENDS, legendOf, nameOf, petOf, pieceOf, priceOf, RIDES, saidOf } from '@winter-fest/shared'
+import { type Wilts, freshFor, isFlower, PROJECTOR, SPEAKER, PRO_CAMERA, ITEMS, RUAI_PLATE, ITEM_PRICE, type ItemId, isDisabledItem, PETS, isWeapon, type PetId, type PetKind, type Slot, isBlaster, keepsCopy, LEGENDS, legendOf, nameOf, petOf, pieceOf, priceOf, RIDES, saidOf } from '@winter-fest/shared'
 import { useState } from 'react'
 import { equip, useHeld } from '../lib/actions.ts'
 import { blip } from '../lib/audio.ts'
@@ -28,7 +28,7 @@ interface Thing { key: string; kind: Kind; name: string; sub: string; giftable: 
 /** "Wilts in 3 days", for the first of these flowers. */
 const wilting = (id: ItemId, wilts: Wilts) => { const at = isFlower(id) && wilts[id]?.[0]; return at ? `Wilts in ${freshFor(at - serverNow())}` : null }
 function listThings(items: ItemId[], owned: string[], wilts: Wilts): Thing[] {
-  const toys: Thing[] = items.filter((id) => !isWeapon(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: wilting(id, wilts) ?? (ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'You never run out' : 'Found'), giftable: owned.includes(id) }))
+  const toys: Thing[] = items.filter((id) => !isWeapon(id) && !isDisabledItem(id)).map((id) => ({ key: id, kind: 'toy', name: ITEMS[id].name, sub: wilting(id, wilts) ?? (ITEM_PRICE[id] ? 'Bought' : keepsCopy(id) ? 'You never run out' : 'Found'), giftable: owned.includes(id) }))
   const pieces: Thing[] = owned.flatMap((k) => {
     const p = pieceOf(k)
     return p ? [{ key: k, kind: 'piece' as const, name: p.piece.name, sub: SLOT_NAMES[p.slot], giftable: true }] : []

@@ -2,7 +2,7 @@
  * Rider jobs (Rin, 2026-12-23): people sign up at Hnaruak and bring food from Thingpui Dawr and anything from the Store, or take
  * people somewhere on the back of their scooter. The server keeps every job, see apps/server/src/jobs.ts.
  */
-import { CAFE_ITEMS, FIREWORK, FREE_ITEMS, STOCK, STORE_STOCK, THLENG, isFood, isStock, priceOf } from './items.ts'
+import { CAFE_ITEMS, FIREWORK, FREE_ITEMS, STOCK, STORE_STOCK, THLENG, isDisabledItem, isFood, isStock, priceOf } from './items.ts'
 import { isTent } from './camp.ts'
 import { hill } from './park.ts'
 import { RN, RN_LANES, RN_LAP, onRoad } from './ramhlun.ts'
@@ -122,7 +122,7 @@ export const isStars = (x: unknown): x is number => Number.isInteger(x) && (x as
 export const isTip = (x: unknown): x is number => x === 0 || (JOBS.tips as readonly unknown[]).includes(x)
 /** What a thing costs in an order, 0 for what the Store hands out for free. Null for what no rider brings. */
 export function goodPrice(key: unknown): number | null {
-  if (typeof key !== 'string' || key === THLENG) return null
+  if (typeof key !== 'string' || key === THLENG || isDisabledItem(key)) return null
   if (isStock(key)) return (CAFE_ITEMS as readonly string[]).includes(key) || (STORE_STOCK as readonly string[]).includes(key) ? STOCK[key].price : null
   return (FREE_ITEMS as readonly string[]).includes(key) ? 0 : (priceOf(key) ?? null)
 }

@@ -13,7 +13,7 @@ import { GEAR, GROUPS, PAID } from './Shops.tsx'
 const AISLES: { id: StoreTab; name: string; goods: readonly string[] }[] = [
   { id: 'camping', name: 'Camping', goods: [...CAMP_ITEMS, HIKE_BAG] },
   { id: 'river', name: 'Riverside', goods: RIVER_ITEMS },
-  { id: 'fun', name: 'Rides & fun', goods: [...STORE_STOCK.filter((i) => !(CAMP_ITEMS as readonly string[]).includes(i) && !isRiverItem(i) && !isFlower(i)), 'cityBike', 'miniCar', 'car', 'sedan', 'convertible', 'suv', ...GEAR] },
+  { id: 'fun', name: 'Rides & fun', goods: [...STORE_STOCK.filter((i) => !(CAMP_ITEMS as readonly string[]).includes(i) && !isRiverItem(i) && !isFlower(i)), ...GEAR] },
   { id: 'flowers', name: 'Flowers', goods: FLOWERS },
   { id: 'free', name: 'Free', goods: FREE_ITEMS },
   { id: 'clothes', name: 'Clothes', goods: GROUPS.flatMap((g) => PAID.filter((p) => g.slots.includes(p.slot)).map((p) => p.key)) },

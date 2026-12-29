@@ -4,7 +4,7 @@
  * day. All by the date in India.
  */
 import { SLOTS, pieceKey, piecesOf } from './avatar.ts'
-import { ITEM_PRICE, PAID_EMOTES, THLENG, type PaidEmote, emoteKey, priceOf } from './items.ts'
+import { ITEM_PRICE, PAID_EMOTES, THLENG, type PaidEmote, emoteKey, isDisabledItem, priceOf } from './items.ts'
 import { PET_IDS, petKey } from './pets.ts'
 import { BOXES, SIDE_SCREEN } from './world.ts'
 
@@ -37,7 +37,7 @@ const STORE = {
   piece: () => SLOTS.flatMap((slot) => Object.keys(piecesOf(slot)).map((id) => pieceKey(slot, id))),
   pet: () => PET_IDS.map((p) => petKey(p)),
   emote: () => (Object.keys(PAID_EMOTES) as PaidEmote[]).map(emoteKey),
-  item: () => Object.keys(ITEM_PRICE).filter((i) => i !== THLENG),
+  item: () => Object.keys(ITEM_PRICE).filter((i) => i !== THLENG && !isDisabledItem(i)),
 }
 /** Something from the store that `owned` does not have yet, or coins. */
 export function thlengGift(owned: readonly string[], rnd: () => number = Math.random): ThlengGift {
