@@ -17,7 +17,7 @@ test('the New Year show runs midnight to 1 AM in India on 1 January 2027', () =>
 })
 
 test('every show site stands clear, all round the map', () => {
-  assert.deepEqual(NEW_YEAR_SITES.map((s) => s.id), ['stage', 'divide', 'peak', 'cliff', 'hill', 'ring', 'park', 'carnival', 'ramhlun', 'river', 'drive', 'corners'])
+  assert.deepEqual(NEW_YEAR_SITES.map((s) => s.id), ['stage', 'divide', 'peak', 'west', 'cliff', 'hill', 'ring', 'park', 'carnival', 'ramhlun', 'river', 'drive', 'corners'])
   for (const site of NEW_YEAR_SITES) {
     assert.ok(site.spots.length >= 5, site.id)
     for (const s of site.spots) assert.equal(solidAt(s.x, s.y, s.z), false, `${site.id} ${s.x},${s.y},${s.z}`)
@@ -26,6 +26,9 @@ test('every show site stands clear, all round the map', () => {
   assert.ok(by('stage').every((s) => s.z < -11 && Math.abs(s.x) <= 16 && s.y < 1), 'stage spots are behind the stage')
   assert.ok(by('divide').every((s) => Math.abs(s.x + 104) < 0.01 && s.z > -8.5 && s.z < 81 && s.y > 5 && s.y < 7), 'divide spots are over the park-carnival hedge')
   assert.ok(by('peak').every((s) => Math.hypot(s.x - TLANG_PEAK.x, s.z - TLANG_PEAK.z) <= 4.01 && s.y > 40), 'peak spots ring the peak')
+  // The west side of the peak: a fan from the ridge just west of it down its west face
+  assert.ok(by('west').every((s) => s.x >= -108 && s.x <= -95 && s.z > 180 && s.z < 212), 'west spots are west of the peak')
+  assert.ok(by('west').some((s) => s.y > 35) && by('west').some((s) => s.y < 15), 'west spots run from the top down the west face')
   // The west cliff runs down the west side of the ridge, and the hillside follows the trail below the crest
   assert.ok(by('cliff').every((s) => s.z > 145 && s.z < 275 && s.x < -70), 'cliff spots are west of the ridge')
   assert.ok(by('cliff').some((s) => s.y < 12) && by('cliff').some((s) => s.y > 20), 'cliff spots run from the cliff top down the face')
@@ -45,10 +48,10 @@ test('every show site stands clear, all round the map', () => {
 test('the beats are the same for everybody, fire all round the map and mostly at the hill station, and go high', () => {
   const last = Math.floor((NEW_YEAR_SHOW.ms - 1) / NEW_YEAR_SHOW.beatMs)
   assert.deepEqual(newYearBeat(1234), newYearBeat(1234))
-  assert.equal(newYearBeat(0).length, 15) // opening salvo from all sites, plus the hill trio
-  assert.equal(newYearBeat(7).length, 12) // a volley across the map on every 8th beat, plus the hill trio
-  assert.equal(newYearBeat(6).length, 6) // 3 from the beat's site + 3 at the hill station
-  assert.equal(newYearBeat(last).length, 11) // the finale, every beat of the last minute
+  assert.equal(newYearBeat(0).length, 16) // opening salvo from all sites, plus the hill quad
+  assert.equal(newYearBeat(7).length, 13) // a volley across the map on every 8th beat, plus the hill quad
+  assert.equal(newYearBeat(6).length, 7) // 3 from the beat's site + 4 at the hill station
+  assert.equal(newYearBeat(last).length, 12) // the finale, every beat of the last minute
   // Which site a shell came from: the nearest of the sites' launch spots (the scatter is only a few metres)
   const siteOf = (x: number, z: number) => {
     let best = ''
@@ -86,10 +89,10 @@ test('the beats are the same for everybody, fire all round the map and mostly at
   }
   assert.ok(maxBurst - minBurst > 25, `burst heights only vary from ${minBurst.toFixed(1)} to ${maxBurst.toFixed(1)}`)
   for (const site of NEW_YEAR_SITES) assert.ok((count[site.id] ?? 0) > 800, `${site.id} only got ${count[site.id] ?? 0} shells`)
-  for (const id of ['peak', 'cliff', 'hill', 'ring']) assert.ok((count[id] ?? 0) > 4000, `hill station ${id} only got ${count[id] ?? 0} shells`)
-  const hill = (count.peak ?? 0) + (count.cliff ?? 0) + (count.hill ?? 0) + (count.ring ?? 0)
+  for (const id of ['peak', 'west', 'cliff', 'hill', 'ring']) assert.ok((count[id] ?? 0) > 4000, `hill station ${id} only got ${count[id] ?? 0} shells`)
+  const hill = (count.peak ?? 0) + (count.west ?? 0) + (count.cliff ?? 0) + (count.hill ?? 0) + (count.ring ?? 0)
   assert.ok(hill > total * 0.4, `the hill station is only ${Math.round((100 * hill) / total)}% of the show`)
-  assert.ok(total > 40000 && total < 60000, `total ${total}`)
+  assert.ok(total > 45000 && total < 70000, `total ${total}`)
 })
 
 function seeded(seed: number) {

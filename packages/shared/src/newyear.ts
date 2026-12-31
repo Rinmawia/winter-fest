@@ -31,7 +31,7 @@ export interface ShowSpot {
 }
 
 export interface ShowSite {
-  id: 'stage' | 'divide' | 'peak' | 'cliff' | 'hill' | 'ring' | 'park' | 'carnival' | 'ramhlun' | 'river' | 'drive' | 'corners'
+  id: 'stage' | 'divide' | 'peak' | 'west' | 'cliff' | 'hill' | 'ring' | 'park' | 'carnival' | 'ramhlun' | 'river' | 'drive' | 'corners'
   name: string
   spots: ShowSpot[]
   /** Upward speed of the shells, m/s. With the fuse below the shell bursts about 28 to 65 m above its launch. */
@@ -64,6 +64,13 @@ const PEAK_SPOTS: ShowSpot[] = Array.from({ length: 12 }, (_, i) => {
   const z = round2(TLANG_PEAK.z + Math.sin(a) * 4)
   return { x, y: round2(hill(x, z) + 0.5), z }
 })
+
+/** The west side of the peak: a fan from the ridge just west of it down the west face, from about 41 m high to 7 m. */
+const WEST_PEAK_SPOTS = spotsOn([
+  [-96, 188], [-96, 194], [-96, 200], [-96, 206], [-98, 184], [-98, 196], [-98, 204],
+  [-100, 190], [-100, 198], [-100, 204], [-102, 184], [-102, 192], [-102, 200], [-102, 206],
+  [-104, 190], [-104, 196], [-106, 186], [-106, 194],
+])
 
 /** The west cliff of the hill station: along the ridge where the land drops away west of the trail, from the top edge down the face. */
 const CLIFF_SPOTS = spotsOn([
@@ -105,6 +112,7 @@ export const NEW_YEAR_SITES: ShowSite[] = [
   { id: 'stage', name: 'Behind the stage', spots: STAGE_SPOTS, up: [31, 35], lean: 3.5 },
   { id: 'divide', name: 'Between the park and the carnival', spots: DIVIDE_SPOTS, up: [30, 34], lean: 4 },
   { id: 'peak', name: 'Around the Tlang peak', spots: PEAK_SPOTS, up: [31, 36], lean: 3 },
+  { id: 'west', name: 'The west side of the peak', spots: WEST_PEAK_SPOTS, up: [31, 36], lean: 3.5 },
   { id: 'cliff', name: 'The west cliff of Tlang', spots: CLIFF_SPOTS, up: [31, 36], lean: 3.5 },
   { id: 'hill', name: 'The Tlang hillside', spots: HILL_SPOTS, up: [30, 35], lean: 4 },
   { id: 'ring', name: 'Around the hill station', spots: RING_SPOTS, up: [30, 35], lean: 4 },
@@ -116,8 +124,8 @@ export const NEW_YEAR_SITES: ShowSite[] = [
   { id: 'corners', name: 'Corners of the fest', spots: CORNER_SPOTS, up: [31, 35], lean: 4 },
 ]
 
-/** The hill station's four sites: the peak, the west cliff, the hillside below and the ring round its corners. They fire extra on every beat. */
-export const NEW_YEAR_HILL_SITES: ShowSite[] = NEW_YEAR_SITES.filter((s) => s.id === 'peak' || s.id === 'cliff' || s.id === 'hill' || s.id === 'ring')
+/** The hill station's five sites: the peak, the west side of the peak, the west cliff, the hillside below and the ring round its corners. They fire extra on every beat. */
+export const NEW_YEAR_HILL_SITES: ShowSite[] = NEW_YEAR_SITES.filter((s) => s.id === 'peak' || s.id === 'west' || s.id === 'cliff' || s.id === 'hill' || s.id === 'ring')
 
 export interface ShowRocket {
   /** Where the shell leaves from, and how fast it goes (m/s), as the firework message carries them. */
@@ -159,9 +167,9 @@ const VOLLEY_EVERY = 8
 /**
  * The rockets of beat `i` of the show, 0 being the first beat at midnight: three shells from the beat's site,
  * nine from site after site all round the map on every 8th beat, twelve on each of the first six beats, and
- * eight from all over on every beat of the last minute. On every beat three more go up from the hill station
- * (its peak, west cliff, hillside and the ring round it in turn). Every client works out the same rockets at
- * the same time.
+ * eight from all over on every beat of the last minute. On every beat four more go up from the hill station
+ * (its peak, the west side of the peak, the west cliff, the hillside and the ring round it in turn). Every
+ * client works out the same rockets at the same time.
  */
 export function newYearBeat(i: number): ShowRocket[] {
   const site = NEW_YEAR_SITES[i % NEW_YEAR_SITES.length]
@@ -177,8 +185,8 @@ export function newYearBeat(i: number): ShowRocket[] {
     const from = opening || finale || volley ? NEW_YEAR_SITES[(round * 5 + i * 3 + j) % NEW_YEAR_SITES.length] : site
     out.push(showRocket(from, i, j))
   }
-  // The hill station always gets its own three on top: peak, west cliff, hillside and the ring round it take turns.
-  for (let j = 0; j < 3; j++) out.push(showRocket(NEW_YEAR_HILL_SITES[(i + j) % NEW_YEAR_HILL_SITES.length], i, n + j))
+  // The hill station always gets its own four on top: peak, west side of the peak, west cliff, hillside and ring take turns.
+  for (let j = 0; j < 4; j++) out.push(showRocket(NEW_YEAR_HILL_SITES[(i + j) % NEW_YEAR_HILL_SITES.length], i, n + j))
   return out
 }
 
