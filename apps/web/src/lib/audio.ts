@@ -418,30 +418,15 @@ export function floorMusic(on: boolean, pos: THREE.Vector3, listener: THREE.Vect
   p.positionZ.value = pos.z
 }
 
-/** A firework going up from somewhere: a rising whistle. */
-export function whistleAt(x: number, y: number, z: number, len: number) {
-  if (ctx?.state !== 'running') return
-  const t = ctx.currentTime
-  const o = ctx.createOscillator()
-  const g = ctx.createGain()
-  o.type = 'sine'
-  o.frequency.setValueAtTime(900, t)
-  o.frequency.exponentialRampToValueAtTime(2600, t + len)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.linearRampToValueAtTime(0.05, t + 0.05)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  o.connect(g).connect(panner(x, y, z, 10))
-  o.start(t)
-  o.stop(t + len + 0.05)
-}
-/** Its burst: a deep boom, then crackle. */
+/** Its burst: a deep boom with a long rolling tail, then crackle. Loud, and carried far across the fest. */
 export function boomAt(x: number, y: number, z: number, crackle: boolean) {
   if (ctx?.state !== 'running') return
-  const out = panner(x, y, z, 18)
+  const out = panner(x, y, z, 38)
   const t = ctx.currentTime
-  burst(out, t, 0.7, 140, 1.4)
-  burst(out, t, 0.25, 700, 0.6)
-  if (crackle) for (let i = 0; i < 14; i++) burst(out, t + 0.5 + Math.random() * 0.9, 0.03, 2500 + Math.random() * 2500, 0.25)
+  burst(out, t, 2.4, 110, 2.3)
+  burst(out, t, 2.0, 46, 1.5)
+  burst(out, t, 0.7, 600, 1.0)
+  if (crackle) for (let i = 0; i < 16; i++) burst(out, t + 0.6 + Math.random() * 0.9, 0.03, 2500 + Math.random() * 2500, 0.4)
 }
 
 /** OTB's track from the stage speakers, while their show is on the big screen. Loud in the pit, like the stream. */

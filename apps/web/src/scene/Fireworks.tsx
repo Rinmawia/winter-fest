@@ -9,7 +9,7 @@ import { send } from '../lib/net.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 
-const MAX = 5000
+const MAX = 8000
 /** A short camera shake after a bomb goes off nearby. */
 const shake = { until: 0, k: 0, oy: 0, op: 0 }
 /** One glowing speck. `tw` makes it twinkle, `trail` leaves a few fading sparks behind. */
@@ -61,33 +61,57 @@ export function Fireworks() {
     const at = r.p
     const v = new THREE.Vector3()
     const main = hsl(r.hue)
-    const n = r.style === 1 ? 110 : r.style === 2 ? 150 : 170
+    // The New Year show's shells break bigger: more sparks over a wider break
+    const wide = r.big ? 1.16 : 1
+    const n = Math.round((r.style === 1 ? 110 : r.style === 2 ? 150 : 170) * (r.big ? 1.35 : 1))
     if (r.style === 0) {
       // Peony: a full ball of one colour, the tips fading to white
-      for (let i = 0; i < n; i++) add(at, onSphere(v).multiplyScalar(9 + Math.random() * 2.5).clone(), Math.random() < 0.15 ? new THREE.Color('#fff4d6') : main.clone(), 1.6 + Math.random() * 0.7, { trail: 0.25 })
+      for (let i = 0; i < n; i++) add(at, onSphere(v).multiplyScalar((9 + Math.random() * 2.5) * wide).clone(), Math.random() < 0.15 ? new THREE.Color('#fff4d6') : main.clone(), 1.6 + Math.random() * 0.7, { trail: 0.25 })
     } else if (r.style === 1) {
       // Ring, on a tilted plane, with a few sparkles in the middle
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 1.2 - 0.6, Math.random() * Math.PI, Math.random() * 1.2 - 0.6))
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2
-        add(at, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q).multiplyScalar(11 + Math.random() * 0.6), main.clone(), 1.7 + Math.random() * 0.4)
+        add(at, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q).multiplyScalar((11 + Math.random() * 0.6) * wide), main.clone(), 1.7 + Math.random() * 0.4)
       }
-      for (let i = 0; i < 40; i++) add(at, onSphere(v).multiplyScalar(3 + Math.random() * 2).clone(), new THREE.Color('#ffffff'), 1.2, { tw: true })
+      for (let i = 0; i < Math.round(40 * (r.big ? 1.35 : 1)); i++) add(at, onSphere(v).multiplyScalar((3 + Math.random() * 2) * wide).clone(), new THREE.Color('#ffffff'), 1.2, { tw: true })
     } else if (r.style === 2) {
       // Willow: slow gold that hangs and droops, trailing sparks all the way down
       const gold = new THREE.Color().setHSL(0.11, 0.95, 0.55)
-      for (let i = 0; i < n; i++) add(at, onSphere(v).multiplyScalar(6 + Math.random() * 2).clone(), gold.clone(), 2.8 + Math.random() * 0.8, { drag: 2.2, fall: 1.6, trail: 0.7 })
+      for (let i = 0; i < n; i++) add(at, onSphere(v).multiplyScalar((6 + Math.random() * 2) * wide).clone(), gold.clone(), 2.8 + Math.random() * 0.8, { drag: 2.2, fall: 1.6, trail: 0.7 })
+    } else if (r.style === 4) {
+      // Gold crackle: a wide chrysanthemum of gold and champagne that twinkles and trails all the way down
+      const gold = new THREE.Color().setHSL(0.115 + Math.random() * 0.02, 0.95, 0.58)
+      for (let i = 0; i < n; i++) {
+        const white = i % 4 === 0
+        add(at, onSphere(v).multiplyScalar((7 + Math.random() * 5) * wide).clone(), (white ? new THREE.Color('#fff6dc') : gold).clone(), 2.2 + Math.random() * 1.2, { drag: 1.9, fall: 2.2, tw: !white && Math.random() < 0.6, trail: Math.random() < 0.45 ? 0.5 : 0 })
+      }
+    } else if (r.style === 5) {
+      // Saturn: two rings in two colours, one inside the other, with silver glitter in the middle
+      const inner = hsl(r.hue + 165)
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 1.4 - 0.7, Math.random() * Math.PI, Math.random() * 1.4 - 0.7))
+      const outer = Math.round(n * 0.62)
+      const mid = Math.round(n * 0.42)
+      for (let i = 0; i < outer; i++) {
+        const a = (i / outer) * Math.PI * 2
+        add(at, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q).multiplyScalar((12.5 + Math.random() * 0.6) * wide), main.clone(), 1.9 + Math.random() * 0.4, { trail: 0.2 })
+      }
+      for (let i = 0; i < mid; i++) {
+        const a = (i / mid) * Math.PI * 2
+        add(at, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).applyQuaternion(q).multiplyScalar((7 + Math.random() * 0.5) * wide), inner.clone(), 1.7 + Math.random() * 0.4)
+      }
+      for (let i = 0; i < 36; i++) add(at, onSphere(v).multiplyScalar((2.5 + Math.random() * 2.5) * wide).clone(), new THREE.Color('#ffffff'), 1.4, { tw: true })
     } else {
       // Two colours, inner and outer, with glitter that twinkles as it falls
       const inner = hsl(r.hue + 150)
       for (let i = 0; i < n; i++) {
         const out = i % 3 !== 0
-        add(at, onSphere(v).multiplyScalar(out ? 10.5 + Math.random() * 1.5 : 4.5 + Math.random()).clone(), (out ? main : inner).clone(), 1.8 + Math.random() * 0.6, { tw: out })
+        add(at, onSphere(v).multiplyScalar((out ? 10.5 + Math.random() * 1.5 : 4.5 + Math.random()) * wide).clone(), (out ? main : inner).clone(), 1.8 + Math.random() * 0.6, { tw: out })
       }
     }
     boomAt(at.x, at.y, at.z, r.style !== 1)
-    flash.current = 1
-    spare.flashColor.copy(main)
+    flash.current = r.big ? 1.35 : 1
+    spare.flashColor.copy(r.style === 4 ? new THREE.Color().setHSL(0.12, 0.95, 0.6) : main)
     spare.flashAt.copy(at)
   }
 
@@ -174,8 +198,10 @@ export function Fireworks() {
       if (s.trail && Math.random() < s.trail * dt * 20 && sparks.length < MAX - 50) add(s.p, new THREE.Vector3(0, -0.3, 0), s.c.clone().multiplyScalar(0.55), 0.45, { fall: 1 })
       if (n >= MAX) continue
       const k = s.life / s.max
-      // Bright at first, then a long fade; twinklers flicker
-      const b = Math.min(1, k * 1.8) * (s.tw ? (Math.random() < 0.5 ? 1.4 : 0.25) : 1)
+      // Bright at first, then a long smooth fade to nothing; twinklers settle to a steady glow near the end, so they never pop out
+      const fade = k * k * (3 - 2 * k)
+      const tw = s.tw ? (Math.random() < 0.5 ? 1.4 : 0.25) : 1
+      const b = fade * (1 + (tw - 1) * Math.min(1, k * 2.4))
       pos[n * 3] = s.p.x
       pos[n * 3 + 1] = s.p.y
       pos[n * 3 + 2] = s.p.z

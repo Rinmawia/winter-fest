@@ -1,9 +1,9 @@
 import { FIREWORK, STOCK, type ServerMsg, type ShowRocket, type StockItem } from '@winter-fest/shared'
 import * as THREE from 'three'
-import { fizzAt, whistleAt } from './audio.ts'
+import { fizzAt } from './audio.ts'
 
 /** A firework on its way up. It bursts once its fuse runs out, or when it hits something. */
-export interface Rocket { p: THREE.Vector3; v: THREE.Vector3; born: number; fuse: number; hue: number; style: number }
+export interface Rocket { p: THREE.Vector3; v: THREE.Vector3; born: number; fuse: number; hue: number; style: number; /** The New Year show's shells break bigger. */ big?: boolean }
 export const rockets: Rocket[] = []
 
 /** Somebody lit one, maybe us: the server says where, which way, and what it will look like. */
@@ -11,14 +11,12 @@ export function launch(m: Extract<ServerMsg, { t: 'firework' }>) {
   const p = new THREE.Vector3(...m.p)
   const fuse = (FIREWORK.range / FIREWORK.speed) * (0.85 + Math.random() * 0.3)
   rockets.push({ p, v: new THREE.Vector3(...m.v), born: performance.now(), fuse, hue: m.hue, style: m.style })
-  whistleAt(p.x, p.y, p.z, fuse)
 }
 
 /** A rocket of the New Year show: every screen works the same ones out at the same time (see newyear.ts). Its own fuse lets it climb higher than a hand-lit one. */
 export function launchShow(r: ShowRocket) {
   const p = new THREE.Vector3(...r.p)
-  rockets.push({ p, v: new THREE.Vector3(...r.v), born: performance.now(), fuse: r.fuse, hue: r.hue, style: r.style })
-  whistleAt(p.x, p.y, p.z, r.fuse)
+  rockets.push({ p, v: new THREE.Vector3(...r.v), born: performance.now(), fuse: r.fuse, hue: r.hue, style: r.style, big: true })
 }
 
 /** A fountain cracker or bomb sitting on the ground. `lit` is when its fuse runs out, `done` when it is all over. */
