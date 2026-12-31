@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  NEW_YEAR_PLACES, NEW_YEAR_SHOW, NEW_YEAR_SITES, TLANG_PEAK, fireworkSpotAt, hill, inArena, newYearBeat, newYearShow, solidAt, zoneAt,
+  DRONE_FRAME_MS, NEW_YEAR_DRONE_FRAMES, NEW_YEAR_PLACES, NEW_YEAR_SHOW, NEW_YEAR_SITES, TLANG_PEAK, fireworkSpotAt, hill, inArena, newYearBeat, newYearDroneFrame, newYearShow, solidAt, zoneAt,
 } from '../src/index.ts'
 
 test('the New Year show runs midnight to 1 AM in India on 1 January 2027', () => {
@@ -16,8 +16,17 @@ test('the New Year show runs midnight to 1 AM in India on 1 January 2027', () =>
   assert.equal(newYearShow(Date.parse('2028-01-01T00:30:00+05:30')), false)
 })
 
+test('during the New Year hour the drones fly only the greetings, one after another', () => {
+  assert.deepEqual(NEW_YEAR_DRONE_FRAMES.map((f) => (f.kind === 'text' ? f.text : '')), ['Happy New Year', '2027', 'Thank you for playing tlangmi.co'])
+  const at = NEW_YEAR_SHOW.at
+  assert.equal(newYearDroneFrame(at), 0)
+  assert.equal(newYearDroneFrame(at + DRONE_FRAME_MS), 1)
+  assert.equal(newYearDroneFrame(at + 2 * DRONE_FRAME_MS), 2)
+  assert.equal(newYearDroneFrame(at + 3 * DRONE_FRAME_MS), 0)
+})
+
 test('every show site stands clear, all round the map', () => {
-  assert.deepEqual(NEW_YEAR_SITES.map((s) => s.id), ['stage', 'divide', 'peak', 'west', 'cliff', 'hill', 'ring', 'park', 'carnival', 'ramhlun', 'river', 'drive', 'corners'])
+  assert.deepEqual(NEW_YEAR_SITES.map((s) => s.id), ['stage', 'divide', 'drones', 'peak', 'west', 'cliff', 'hill', 'ring', 'park', 'carnival', 'ramhlun', 'river', 'drive', 'corners'])
   for (const site of NEW_YEAR_SITES) {
     assert.ok(site.spots.length >= 5, site.id)
     for (const s of site.spots) assert.equal(solidAt(s.x, s.y, s.z), false, `${site.id} ${s.x},${s.y},${s.z}`)
@@ -25,6 +34,8 @@ test('every show site stands clear, all round the map', () => {
   const by = (id: string) => NEW_YEAR_SITES.find((s) => s.id === id)!.spots
   assert.ok(by('stage').every((s) => s.z < -11 && Math.abs(s.x) <= 16 && s.y < 1), 'stage spots are behind the stage')
   assert.ok(by('divide').every((s) => Math.abs(s.x + 104) < 0.01 && s.z > -8.5 && s.z < 81 && s.y > 5 && s.y < 7), 'divide spots are over the park-carnival hedge')
+  // The drone-side spots ring the drone show at (-46, 24), so bursts break beside and above its words
+  assert.ok(by('drones').every((s) => { const d = Math.hypot(s.x + 46, s.z - 24); return d >= 14 && d <= 28 }), 'drone-side spots ring the drone show')
   assert.ok(by('peak').every((s) => Math.hypot(s.x - TLANG_PEAK.x, s.z - TLANG_PEAK.z) <= 4.01 && s.y > 40), 'peak spots ring the peak')
   // The west side of the peak: a fan from the ridge just west of it down its west face
   assert.ok(by('west').every((s) => s.x >= -108 && s.x <= -95 && s.z > 180 && s.z < 212), 'west spots are west of the peak')
@@ -48,10 +59,10 @@ test('every show site stands clear, all round the map', () => {
 test('the beats are the same for everybody, fire all round the map and mostly at the hill station, and go high', () => {
   const last = Math.floor((NEW_YEAR_SHOW.ms - 1) / NEW_YEAR_SHOW.beatMs)
   assert.deepEqual(newYearBeat(1234), newYearBeat(1234))
-  assert.equal(newYearBeat(0).length, 16) // opening salvo from all sites, plus the hill quad
-  assert.equal(newYearBeat(7).length, 13) // a volley across the map on every 8th beat, plus the hill quad
-  assert.equal(newYearBeat(6).length, 7) // 3 from the beat's site + 4 at the hill station
-  assert.equal(newYearBeat(last).length, 12) // the finale, every beat of the last minute
+  assert.equal(newYearBeat(0).length, 19) // opening salvo from all sites, the hill quad and 3 beside the drone show
+  assert.equal(newYearBeat(7).length, 15) // a volley across the map on every 8th beat, the hill quad and 2 beside the drones
+  assert.equal(newYearBeat(6).length, 8) // 3 from the beat's site, 4 at the hill station and 1 beside the drone show
+  assert.equal(newYearBeat(last).length, 15) // the finale, every beat of the last minute
   // Which site a shell came from: the nearest of the sites' launch spots (the scatter is only a few metres)
   const siteOf = (x: number, z: number) => {
     let best = ''
@@ -74,9 +85,9 @@ test('the beats are the same for everybody, fire all round the map and mostly at
       const [vx, vy, vz] = r.v
       assert.ok(vy > 28 && vy < 38, `up speed ${vy}`)
       assert.ok(Math.hypot(vx, vy, vz) < 40, `speed ${Math.hypot(vx, vy, vz)}`)
-      assert.ok(r.fuse >= 1.0 && r.fuse <= 2.0, `fuse ${r.fuse}`)
+      assert.ok(r.fuse >= 0.8 && r.fuse <= 2.0, `fuse ${r.fuse}`)
       const burst = vy * r.fuse - 1.25 * r.fuse * r.fuse
-      assert.ok(burst > 26 && burst < 70, `bursts at ${burst.toFixed(1)} m`)
+      assert.ok(burst > 25 && burst < 70, `bursts at ${burst.toFixed(1)} m`)
       minBurst = Math.min(minBurst, burst)
       maxBurst = Math.max(maxBurst, burst)
       assert.ok(Number.isInteger(r.hue) && r.hue >= 0 && r.hue < 360, `hue ${r.hue}`)
@@ -92,7 +103,7 @@ test('the beats are the same for everybody, fire all round the map and mostly at
   for (const id of ['peak', 'west', 'cliff', 'hill', 'ring']) assert.ok((count[id] ?? 0) > 4000, `hill station ${id} only got ${count[id] ?? 0} shells`)
   const hill = (count.peak ?? 0) + (count.west ?? 0) + (count.cliff ?? 0) + (count.hill ?? 0) + (count.ring ?? 0)
   assert.ok(hill > total * 0.4, `the hill station is only ${Math.round((100 * hill) / total)}% of the show`)
-  assert.ok(total > 45000 && total < 70000, `total ${total}`)
+  assert.ok(total > 55000 && total < 80000, `total ${total}`)
 })
 
 function seeded(seed: number) {

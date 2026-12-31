@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, type DroneFrame, SUPER_TIERS, droneSlot, sponsorLogo, sponsorSky } from '@winter-fest/shared'
+import { AD_TIERS, DRONE_FRAME_MS, DRONE_SEQUENCE, NEW_YEAR_DRONE_FRAMES, type DroneFrame, SUPER_TIERS, droneSlot, newYearDroneFrame, newYearShow, sponsorLogo, sponsorSky } from '@winter-fest/shared'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useBiz } from '../lib/biz.ts'
@@ -212,6 +212,11 @@ function sponsorFrame(color: string): { key: string; frame: Frame } {
 
 /** A paid super chat wins; otherwise the show loops, with pro ads in between. Same clock, same show for everyone. */
 export function currentFrame(now: number): { key: string; frame: Frame; voice?: { id: number; text: string } } {
+  // The New Year hour: the drones fly only the greetings, one after another. Super chats, ads, the sponsor and the usual show wait outside.
+  if (newYearShow(now)) {
+    const i = newYearDroneFrame(now)
+    return { key: `ny${i}`, frame: NEW_YEAR_DRONE_FRAMES[i] }
+  }
   const sc = get().supers.find((x) => now >= x.startAt && now < x.startAt + x.seconds * 1000)
   if (sc) {
     const tier = SUPER_TIERS.find((t) => t.id === sc.tier)!

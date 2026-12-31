@@ -3,7 +3,7 @@ import {
   paiseFor, rupees as inr,
   type ApiSales, AD_MS, AD_TEXT_MAX, AD_TIERS, type Ad, type AdTier, type BizAction, type BizState, type CoinKind, DECOR, DONATION_DEFAULT, OLD_DONATION_WORDS, type DecorId, type Donation, type DonationClaim, DONATE_MAX, DONATE_MIN, DONATE_OPEN, donationCoins, type FestStats, type ServerMsg,
   SOCIAL_KINDS, SOCIAL_REWARD, type SocialKind, isSocial, stallFee, type StallRequest, cleanAndCensor, discordOk, indiaDay, isDecor, stallOk, plotFull, slotText,
-  DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd,
+  DRONE_FRAME_MS, DRONE_SEQUENCE, SUPER_TIERS, camAd, droneSlot, screenAd, newYearShow,
 } from '@winter-fest/shared'
 import { bizAt, owners } from './stalls.ts'
 import type { TelegramAction } from './notify.ts'
@@ -25,6 +25,7 @@ export interface Host {
   sendAll(uid: string, m: ServerMsg): void
   notify(text: string, action?: TelegramAction): void
   humans: number
+  festiveNow(): number
 }
 export interface Who { id: string; uid: string; account: string | null; device?: string }
 
@@ -247,7 +248,8 @@ export class Biz {
     const running = this.live.ads.filter((a) => now >= a.from && now < a.until)
     const sky = now < this.live.superUntil
     const pro = running.filter((a) => AD_TIERS.some((t) => t.id === a.tier && t.drones))
-    const drone = sky ? null : droneSlot(now, DRONE_FRAME_MS, DRONE_SEQUENCE.length, pro.length)
+    // In the New Year hour the drones fly only the year's greetings, so no ad is on the sky then (see newyear.ts)
+    const drone = sky || newYearShow(this.h.festiveNow()) ? null : droneSlot(now, DRONE_FRAME_MS, DRONE_SEQUENCE.length, pro.length)
     const screen = sky ? null : screenAd(now, running.length)
     const cam = camAd(now, running.length)
     const on = {

@@ -5,6 +5,7 @@
  * the fest ground. Everybody works the show out from the server's clock, like the drones and the rides, so all
  * see the same one. Fireworks lie around every place on the map to pick up as well. All by the clock in India.
  */
+import { DRONE_FRAME_MS, type DroneFrame } from './constants.ts'
 import { hill } from './park.ts'
 import { RN, RN_ROAD } from './ramhlun.ts'
 import { RIVER_PATH, WATER } from './river.ts'
@@ -30,14 +31,28 @@ export interface ShowSpot {
   z: number
 }
 
+/** What the drones fly during the New Year hour, in place of the usual show, the sponsor, super chats and ads. */
+export const NEW_YEAR_DRONE_FRAMES: DroneFrame[] = [
+  { kind: 'text', text: 'Happy New Year', color: '#ffd166' },
+  { kind: 'text', text: '2027', color: '#7fd6ff' },
+  { kind: 'text', text: 'Thank you for playing tlangmi.co', color: '#5ff0b0' },
+]
+/** Which of the New Year frames the drones fly at `now`, one every DRONE_FRAME_MS. */
+export const newYearDroneFrame = (now: number) => Math.floor((now - NEW_YEAR_SHOW.at) / DRONE_FRAME_MS) % NEW_YEAR_DRONE_FRAMES.length
+
+/** How long the shells of a site climb before they burst, in seconds: 28 to 65 m up at the usual speeds. */
+const SHELL_FUSE: [number, number] = [1.05, 1.95]
+
 export interface ShowSite {
-  id: 'stage' | 'divide' | 'peak' | 'west' | 'cliff' | 'hill' | 'ring' | 'park' | 'carnival' | 'ramhlun' | 'river' | 'drive' | 'corners'
+  id: 'stage' | 'divide' | 'drones' | 'peak' | 'west' | 'cliff' | 'hill' | 'ring' | 'park' | 'carnival' | 'ramhlun' | 'river' | 'drive' | 'corners'
   name: string
   spots: ShowSpot[]
   /** Upward speed of the shells, m/s. With the fuse below the shell bursts about 28 to 65 m above its launch. */
   up: [number, number]
   /** How far a shell may lean to the side, m/s. */
   lean: number
+  /** How long these shells climb before bursting, in seconds. Usual: 1.05 to 1.95 (see SHELL_FUSE). */
+  fuse?: [number, number]
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100
@@ -83,6 +98,12 @@ const HILL_SPOTS = spotsOn([
   [-66.5, 101], [-72, 107.5], [-79.5, 112], [-75, 119], [-74, 125.5], [-82, 130.5], [-91, 135], [-95.5, 142], [-96.5, 151], [-96.6, 159],
 ])
 
+/** Beside the drone show (it stands at x -46, z 24, 26 m up): a ring on the ground all round it, so fireworks break beside and above the words. */
+const DRONE_SIDE_SPOTS = spotsOn([
+  [-22, 24], [-26.7, 29.2], [-31.9, 38.1], [-46, 48], [-60.1, 38.1], [-66, 24],
+  [-63.3, 14], [-60.1, 9.9], [-46, 4], [-34, 3.2], [-25.2, 12], [-29, 7],
+])
+
 /** Round the hill station from its corners: the north-west above the gate, the west flank, the east side of the crest and camp, and the south end. */
 const RING_SPOTS = spotsOn([
   [-112, 91], [-106, 98], [-113, 105], [-106, 112], [-100, 100], [-110, 120], [-120, 130],
@@ -111,6 +132,8 @@ const CORNER_SPOTS = spotsOn([[-48, 4], [48, 4], [-48, 76], [-20, 6], [20, 6]])
 export const NEW_YEAR_SITES: ShowSite[] = [
   { id: 'stage', name: 'Behind the stage', spots: STAGE_SPOTS, up: [31, 35], lean: 3.5 },
   { id: 'divide', name: 'Between the park and the carnival', spots: DIVIDE_SPOTS, up: [30, 34], lean: 4 },
+  // Lower bursts (around 25 to 43 m) so they break beside the drone show, which flies at 15 to 37 m
+  { id: 'drones', name: 'Beside the drone show', spots: DRONE_SIDE_SPOTS, up: [31, 36], lean: 5, fuse: [0.85, 1.25] },
   { id: 'peak', name: 'Around the Tlang peak', spots: PEAK_SPOTS, up: [31, 36], lean: 3 },
   { id: 'west', name: 'The west side of the peak', spots: WEST_PEAK_SPOTS, up: [31, 36], lean: 3.5 },
   { id: 'cliff', name: 'The west cliff of Tlang', spots: CLIFF_SPOTS, up: [31, 36], lean: 3.5 },
@@ -126,6 +149,8 @@ export const NEW_YEAR_SITES: ShowSite[] = [
 
 /** The hill station's five sites: the peak, the west side of the peak, the west cliff, the hillside below and the ring round its corners. They fire extra on every beat. */
 export const NEW_YEAR_HILL_SITES: ShowSite[] = NEW_YEAR_SITES.filter((s) => s.id === 'peak' || s.id === 'west' || s.id === 'cliff' || s.id === 'hill' || s.id === 'ring')
+/** The site beside the drone show, which fires on every beat while the drones fly the New Year greeting. */
+const DRONE_SITE = NEW_YEAR_SITES.find((s) => s.id === 'drones')!
 
 export interface ShowRocket {
   /** Where the shell leaves from, and how fast it goes (m/s), as the firework message carries them. */
@@ -150,13 +175,14 @@ function showRocket(site: ShowSite, beat: number, j: number): ShowRocket {
   const up = site.up[0] + r(2) * (site.up[1] - site.up[0])
   const a = r(3) * Math.PI * 2
   const lean = site.lean * r(4)
+  const [f0, f1] = site.fuse ?? SHELL_FUSE
   return {
     p,
     v: [round2(Math.cos(a) * lean), round2(up), round2(Math.sin(a) * lean)],
     hue: Math.floor(r(7) * 360),
     style: Math.floor(r(8) * 6),
-    // Every shell climbs a different time, so they burst at heights from about 28 to 65 m above where they left
-    fuse: round2(1.05 + r(9) * 0.9),
+    // Every shell climbs a different time, so they burst at different heights above where they left
+    fuse: round2(f0 + r(9) * (f1 - f0)),
   }
 }
 
@@ -168,8 +194,9 @@ const VOLLEY_EVERY = 8
  * The rockets of beat `i` of the show, 0 being the first beat at midnight: three shells from the beat's site,
  * nine from site after site all round the map on every 8th beat, twelve on each of the first six beats, and
  * eight from all over on every beat of the last minute. On every beat four more go up from the hill station
- * (its peak, the west side of the peak, the west cliff, the hillside and the ring round it in turn). Every
- * client works out the same rockets at the same time.
+ * (its peak, the west side of the peak, the west cliff, the hillside and the ring round it in turn), and one
+ * or more beside the drone show, whose shells burst lower so they break beside the words. Every client works
+ * out the same rockets at the same time.
  */
 export function newYearBeat(i: number): ShowRocket[] {
   const site = NEW_YEAR_SITES[i % NEW_YEAR_SITES.length]
@@ -187,6 +214,9 @@ export function newYearBeat(i: number): ShowRocket[] {
   }
   // The hill station always gets its own four on top: peak, west side of the peak, west cliff, hillside and ring take turns.
   for (let j = 0; j < 4; j++) out.push(showRocket(NEW_YEAR_HILL_SITES[(i + j) % NEW_YEAR_HILL_SITES.length], i, n + j))
+  // Beside the drone show there is always at least one going up, and more in the opening, on volleys and in the finale.
+  const side = opening || finale ? 3 : volley ? 2 : 1
+  for (let j = 0; j < side; j++) out.push(showRocket(DRONE_SITE, i, n + 4 + j))
   return out
 }
 
