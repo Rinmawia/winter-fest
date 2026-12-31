@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run db:local && wrangler dev --port 8790 --infer-origin-from-routes=false --var COINS_DEMO:true --var ADMIN_TOKEN:dev --var SITE_URL:http://localhost:5180 --var AUTH_SECRET:only-for-this-computer-0123456789",
+    "dev:nye": "npm run db:local && wrangler dev --port 8790 --infer-origin-from-routes=false --var COINS_DEMO:true --var ADMIN_TOKEN:dev --var SITE_URL:http://localhost:5180 --var AUTH_SECRET:only-for-this-computer-0123456789 --var FESTIVE_AT:2027-01-01T00:00:30+05:30",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:samples": "npm run db:local && wrangler d1 execute DB --local --file scripts/samples.sql",
     "copy": "node --experimental-strip-types --no-warnings scripts/from-supabase.ts",
@@ -55,7 +56,8 @@
     "test:flowers": "node --experimental-strip-types --no-warnings scripts/flower-test.ts",
     "test:tlang": "node --experimental-strip-types --no-warnings scripts/tlang-test.ts",
     "test:weather": "node --experimental-strip-types --no-warnings scripts/weather-test.ts",
-    "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts"
+    "test:live": "node --experimental-strip-types --no-warnings scripts/live-test.ts",
+    "test:nye": "node --experimental-strip-types --no-warnings scripts/newyear-test.ts"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^3.0.0",

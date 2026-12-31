@@ -1,4 +1,4 @@
-import { FIREWORK, STOCK, type ServerMsg, type StockItem } from '@winter-fest/shared'
+import { FIREWORK, STOCK, type ServerMsg, type ShowRocket, type StockItem } from '@winter-fest/shared'
 import * as THREE from 'three'
 import { fizzAt, whistleAt } from './audio.ts'
 
@@ -12,6 +12,11 @@ export function launch(m: Extract<ServerMsg, { t: 'firework' }>) {
   const fuse = (FIREWORK.range / FIREWORK.speed) * (0.85 + Math.random() * 0.3)
   rockets.push({ p, v: new THREE.Vector3(...m.v), born: performance.now(), fuse, hue: m.hue, style: m.style })
   whistleAt(p.x, p.y, p.z, fuse)
+}
+
+/** A rocket of the New Year show: every screen works the same ones out at the same time (see newyear.ts). */
+export function launchShow(r: ShowRocket) {
+  launch({ t: 'firework', id: 'show', p: r.p, v: r.v, hue: r.hue, style: r.style })
 }
 
 /** A fountain cracker or bomb sitting on the ground. `lit` is when its fuse runs out, `done` when it is all over. */

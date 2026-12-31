@@ -130,7 +130,8 @@ export type Close = 'kiss' | 'hug'
 export interface Wish { id: number; name: string; text: string; color: string }
 export interface Score { name: string; score: number }
 /** The winner of one hour of the Block Blast challenge. `hour` is BLAST.hourOf the time it was played. */
-export interface FireworkSpot { id: number; x: number; z: number; item?: StockItem }
+/** A firework lying around to pick up. `y` is the ground it lies on; missing on the flat fest ground. */
+export interface FireworkSpot { id: number; x: number; z: number; y?: number; item?: StockItem }
 export interface BlastWinner { hour: number; name: string; score: number; streak: number }
 /** One line of the Gel Blaster War top scorers: splats, matches won and MVPs, all time. */
 export interface WarTop { name: string; splats: number; wins: number; mvps: number }

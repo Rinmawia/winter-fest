@@ -1,12 +1,12 @@
 import { useFrame } from '@react-three/fiber'
-import { STOCK, type StockItem, solidAt } from '@winter-fest/shared'
+import { NEW_YEAR_SHOW, STOCK, type StockItem, newYearBeat, newYearShow, solidAt } from '@winter-fest/shared'
 import { useEffect, useMemo, useReducer, useRef } from 'react'
 import * as THREE from 'three'
 import { spare } from './spareLamp.ts'
 import { bangAt, boomAt } from '../lib/audio.ts'
-import { type Plant, type Rocket, onPlants, plants, rockets } from '../lib/fireworks.ts'
+import { type Plant, type Rocket, launchShow, onPlants, plants, rockets } from '../lib/fireworks.ts'
 import { send } from '../lib/net.ts'
-import { cam, ents, me } from '../lib/runtime.ts'
+import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 
 const MAX = 5000
@@ -197,22 +197,40 @@ export function Fireworks() {
   useFrame(() => {
     const now = performance.now()
     for (const s of spots) {
-      if (Math.hypot(me.pos.x - s.x, me.pos.z - s.z) > 1.6 || now - (picked.current.get(s.id) ?? 0) < 2500) continue
+      if (Math.hypot(me.pos.x - s.x, me.pos.z - s.z) > 1.6 || Math.abs(me.pos.y - (s.y ?? 0)) > 2.5 || now - (picked.current.get(s.id) ?? 0) < 2500) continue
       picked.current.set(s.id, now)
       send({ t: 'pickFirework', id: s.id })
     }
   })
+  // The New Year show goes up on the server's clock, the same beats for everybody: behind the stage,
+  // between the park and the carnival, and around the Tlang peak (see newyear.ts)
+  const nyBeat = useRef(-1)
+  useFrame(() => {
+    const now = serverNow()
+    if (!newYearShow(now)) {
+      nyBeat.current = -1
+      return
+    }
+    const beat = Math.floor((now - NEW_YEAR_SHOW.at) / NEW_YEAR_SHOW.beatMs)
+    // Joining mid-show starts with the beat at hand instead of replaying the hour
+    if (nyBeat.current < 0) nyBeat.current = beat - 1
+    if (beat <= nyBeat.current) return
+    // After a stall, skip what was missed rather than firing it all at once
+    const from = Math.max(nyBeat.current + 1, beat - 4)
+    for (let i = from; i <= beat; i++) for (const r of newYearBeat(i)) launchShow(r)
+    nyBeat.current = beat
+  })
   return (
     <>
       <primitive object={points} />
-      {spots.map((s) => <Lying key={s.id} x={s.x} z={s.z} seed={s.id} item={s.item ?? 'firework'} />)}
+      {spots.map((s) => <Lying key={s.id} x={s.x} y={s.y ?? 0} z={s.z} seed={s.id} item={s.item ?? 'firework'} />)}
       <Planted />
     </>
   )
 }
 
 /** A firework on the ground, bobbing and sparkling so it is easy to spot. */
-function Lying({ x, z, seed, item }: { x: number; z: number; seed: number; item: StockItem }) {
+function Lying({ x, z, y = 0, seed, item }: { x: number; z: number; y?: number; seed: number; item: StockItem }) {
   const g = useRef<THREE.Group>(null!)
   const hue = (seed * 67) % 360
   useFrame(({ clock }) => {
@@ -221,7 +239,7 @@ function Lying({ x, z, seed, item }: { x: number; z: number; seed: number; item:
     g.current.rotation.y = t * 1.2
   })
   return (
-    <group position={[x, 0, z]}>
+    <group position={[x, y, z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.02}><circleGeometry args={[0.8, 24]} /><meshBasicMaterial color={hsl(hue, 1, 0.6)} transparent opacity={0.28} depthWrite={false} /></mesh>
       <group ref={g}>{item === 'firework' ? <>
         <mesh><cylinderGeometry args={[0.11, 0.11, 0.55, 12]} /><meshStandardMaterial color={hsl(hue, 0.85, 0.5)} emissive={hsl(hue, 0.9, 0.35)} /></mesh>

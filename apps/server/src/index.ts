@@ -12,6 +12,7 @@ import {
   RUAI_PLATE, type RuaiPhase, atRuaiCounter, isRuaiPlate, nextBite, ruaiPhase, setRuaiTables,
   PICK_MAX_MIN, type SkyPick, isWeather, pickOn,
   storeShut, atFishStand, THLENG, type MyThleng, type ThlengState, setThlengTables, thlengGift, thlengPhase, thlengYear, isTent,
+  NEW_YEAR_PLACES, fireworkSpotAt, newYearShow,
 } from '@winter-fest/shared'
 import { BOT_LINES, BOT_NAMES, type Bot, newBot, rnd, stepBot } from './bots.ts'
 import { type Login, isAdmin, isSession, whoIs } from './accounts.ts'
@@ -665,6 +666,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepFestive()
     this.stepThleng()
     this.stepRuai()
+    this.stepNewYear()
     this.stepShows()
     this.stepMusic()
     this.crews.tick()
@@ -940,6 +942,15 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     if (ruaiPhase(this.festiveNow()) !== 'open') return say('The Krismas Ruai counters are open on 26 December, from 4 PM until midnight.')
     if (!atRuaiCounter(me.p[0], me.p[2], 6)) return say('Come to a Krismas Ruai counter first.')
     if (isRuaiPlate(plate)) this.plateNow(me, plate)
+  }
+
+  /** Once when the New Year hour begins, and once when it is over. The show itself is worked out on every screen from the clock (newyear.ts). */
+  nyOn = false
+  stepNewYear() {
+    const on = newYearShow(this.festiveNow())
+    if (on === this.nyOn) return
+    this.nyOn = on
+    this.all({ t: 'announce', kind: 'fest', text: on ? 'Happy New Year! Fireworks all hour: look up behind the stage, between the park and the carnival, and around the Tlang peak. Fireworks also lie around every place to pick up.' : 'The New Year fireworks are over. Happy New Year!' })
   }
 
   stepFestPromo() {
@@ -1563,7 +1574,7 @@ export class Festival extends Server<Env & Cloudflare.Env> {
       }
       case 'pickFirework': {
         const spot = this.fwSpots.find((s) => s.id === m.id)
-        if (!spot || Math.hypot(me.p[0] - spot.x, me.p[2] - spot.z) > 4) return
+        if (!spot || Math.hypot(me.p[0] - spot.x, me.p[2] - spot.z) > 4 || Math.abs(me.p[1] - (spot.y ?? 0)) > 3) return
         const item = spot.item ?? 'firework'
         this.fwSpots = this.fwSpots.filter((s) => s !== spot)
         this.all({ t: 'fireworkSpots', spots: this.fwSpots })
@@ -2302,21 +2313,44 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   fwSpots: FireworkSpot[] = []
   fwId = 0
   fwAt = 0
-  /** Now and then a firework, fountain or bomb turns up somewhere around the fest, never more than a few at once. */
+  /** The place that gets the next New Year firework, in turn (NEW_YEAR_PLACES). */
+  nyPlace = 0
+  /**
+   * Now and then a firework, fountain or bomb turns up somewhere around the fest, never more than a few at
+   * once. On the New Year hour they lie all over the map instead: one place after another, more of them and
+   * sooner (see newyear.ts).
+   */
   stepFireworks() {
     const now = Date.now()
-    if (now < this.fwAt || this.fwSpots.length >= FIREWORK.spawns || !this.humans) return
-    this.fwAt = now + FIREWORK.everyMs * (0.5 + Math.random())
+    if (now < this.fwAt || !this.humans) return
+    const nye = newYearShow(this.festiveNow())
+    if (this.fwSpots.length >= (nye ? FIREWORK.nyeSpawns : FIREWORK.spawns)) return
+    this.fwAt = now + (nye ? FIREWORK.nyeEveryMs : FIREWORK.everyMs) * (0.5 + Math.random())
+    const at = nye ? this.nyeFireworkSpot() : this.festFireworkSpot()
+    if (!at) return
+    let roll = Math.random()
+    const item = STOCK_ITEMS.find((i) => (roll -= STOCK[i].odds) < 0) ?? 'firework'
+    this.fwSpots.push({ id: ++this.fwId, ...at, item })
+    this.all({ t: 'fireworkSpots', spots: this.fwSpots })
+  }
+  /** A clear patch on the flat fest ground, where the usual one turns up. */
+  festFireworkSpot(): { x: number; z: number } | null {
     for (let i = 0; i < 20; i++) {
       const x = FEST.x0 + 4 + Math.random() * (FEST.x1 - FEST.x0 - 8)
       const z = 6 + Math.random() * (FEST.z1 - 10)
       if (inArena(z) || solidAt(x, 0.4, z) || solidAt(x, 1.2, z)) continue
-      let roll = Math.random()
-      const item = STOCK_ITEMS.find((i) => (roll -= STOCK[i].odds) < 0) ?? 'firework'
-      this.fwSpots.push({ id: ++this.fwId, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, item })
-      this.all({ t: 'fireworkSpots', spots: this.fwSpots })
-      return
+      return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }
     }
+    return null
+  }
+  /** The New Year hour: the next place in turn, all over the map, clear of things and of the fireworks already lying there. */
+  nyeFireworkSpot(): { x: number; y: number; z: number } | null {
+    for (let i = 0; i < NEW_YEAR_PLACES.length; i++) {
+      const place = NEW_YEAR_PLACES[this.nyPlace++ % NEW_YEAR_PLACES.length]
+      const at = fireworkSpotAt(place, Math.random)
+      if (at && !this.fwSpots.some((s) => Math.hypot(s.x - at.x, s.z - at.z) < 2.5 && Math.abs((s.y ?? 0) - at.y) < 3)) return at
+    }
+    return null
   }
 
   /** The last stick thrown for Clover, until the wait for the next one is over. */
