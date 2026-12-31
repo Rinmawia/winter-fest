@@ -151,6 +151,17 @@ const FEST_PROMOS: { text: string; kind: AnnounceKind; cam?: CamSpot }[] = [
 /** Rin, 2026-12-20: invite players to the Discord, with a Join button. Every 4th promo slot (once an hour), when an admin has set the link. */
 const DISCORD_PROMO = { kind: 'invite' as const, discord: true, text: 'Join the Winter Fest Discord! Chat with everyone, hear about events first and find friends to play with.' }
 const DISCORD_EVERY = 4
+/** What turns up around the fest the rest of the year, rolled from the odds in STOCK. */
+function stockItem(): StockItem {
+  let roll = Math.random()
+  return STOCK_ITEMS.find((i) => (roll -= STOCK[i].odds) < 0) ?? 'firework'
+}
+/** On the New Year hour mostly fireworks, so there is always one to pick up and light (a few fountains and bombs for colour). */
+function nyeFireworkItem(): StockItem {
+  const roll = Math.random()
+  return roll < 0.7 ? 'firework' : roll < 0.85 ? 'fountain' : 'bomb'
+}
+
 /** A place kept for someone who was sent to a shard and has not said hello yet. */
 const HELD_MS = 10_000
 /** Up on the hill nothing is sold, only brought (Rin, 2026-12-26). */
@@ -851,7 +862,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
     this.stepMusic(true)
   }
 
-  festiveNow = () => (this.env.FESTIVE_AT ? Date.parse(this.env.FESTIVE_AT) : Date.now())
+  /** A local dev server follows the `?now=` of a screen that says hello: the seasonal clock is moved by this many ms. */
+  devShift = 0
+  festiveNow = () => (this.env.FESTIVE_AT ? Date.parse(this.env.FESTIVE_AT) : Date.now() + this.devShift)
   /** Today's card, if this wallet has not had its coins yet. */
   festiveFor(uid: string): FestiveCard | null {
     const card = festiveOn(this.festiveNow())
@@ -1939,6 +1952,9 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   async hello(c: Connection, id: string, m: Extract<ClientMsg, { t: 'hello' }>, geo = '') {
     if (this.here.has(id)) return
     this.here.add(id)
+    // On a local dev server the clock follows the `?now=` of the screen that said hello, so the New Year hour can be tried before it comes.
+    // `FESTIVE_AT` still wins when it is set, and production (`COINS_DEMO` unset) never listens to a screen.
+    if (this.env.COINS_DEMO === 'true' && typeof m.now === 'number' && Number.isFinite(m.now)) this.devShift = m.now - Date.now()
     const page = isPageId(m.page) ? m.page : undefined
     // Before anything is awaited, so the last of several tries is the one that stays
     for (const gone of [page, ...(Array.isArray(m.gone) ? m.gone.slice(0, 10) : [])]) if (isPageId(gone)) this.clearPage(gone)
@@ -2313,23 +2329,29 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   fwSpots: FireworkSpot[] = []
   fwId = 0
   fwAt = 0
+  /** Whether the last spawn was in the New Year hour, so a change of mode does not wait out the old timer. */
+  fwNye = false
   /** The place that gets the next New Year firework, in turn (NEW_YEAR_PLACES). */
   nyPlace = 0
   /**
-   * Now and then a firework, fountain or bomb turns up somewhere around the fest, never more than a few at
-   * once. On the New Year hour they lie all over the map instead: one place after another, more of them and
-   * sooner (see newyear.ts).
+   * Now and then a firework, fountain, bomb or rice beer turns up somewhere around the fest, never more than a
+   * few at once. On the New Year hour fireworks lie all over the map instead: one place after another, more of
+   * them and sooner, mostly fireworks so every player can pick one up and light it (see newyear.ts).
    */
   stepFireworks() {
     const now = Date.now()
-    if (now < this.fwAt || !this.humans) return
     const nye = newYearShow(this.festiveNow())
+    // When the New Year hour begins or ends, don't wait out the old timer: the next one comes at once.
+    if (nye !== this.fwNye) {
+      this.fwNye = nye
+      this.fwAt = 0
+    }
+    if (now < this.fwAt || !this.humans) return
     if (this.fwSpots.length >= (nye ? FIREWORK.nyeSpawns : FIREWORK.spawns)) return
     this.fwAt = now + (nye ? FIREWORK.nyeEveryMs : FIREWORK.everyMs) * (0.5 + Math.random())
     const at = nye ? this.nyeFireworkSpot() : this.festFireworkSpot()
     if (!at) return
-    let roll = Math.random()
-    const item = STOCK_ITEMS.find((i) => (roll -= STOCK[i].odds) < 0) ?? 'firework'
+    const item = nye ? nyeFireworkItem() : stockItem()
     this.fwSpots.push({ id: ++this.fwId, ...at, item })
     this.all({ t: 'fireworkSpots', spots: this.fwSpots })
   }

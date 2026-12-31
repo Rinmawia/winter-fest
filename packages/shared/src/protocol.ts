@@ -188,7 +188,7 @@ export interface RideWith { ride: 'ferris' | 'coaster' | 'carousel' | 'bench'; p
 
 export type ClientMsg =
   /** `auth` is the access token of a signed-in player. `known` is the account this browser already took its avatar from. */
-  | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos; items?: ItemId[]; auth?: string; known?: string; /** The account whose saved name and avatar the homepage showed, so what was changed there counts. */ shown?: string; /** For the visit numbers, see visits.ts. */ from?: CameFrom; /** This page, the same each time it connects, and pages of this browser that are closed. Whoever they still have here goes. */ page?: string; gone?: string[] }
+  | { t: 'hello'; v: number; token: string; name: string; look: AvatarLook; p: Pos; items?: ItemId[]; auth?: string; known?: string; /** The account whose saved name and avatar the homepage showed, so what was changed there counts. */ shown?: string; /** For the visit numbers, see visits.ts. */ from?: CameFrom; /** This page, the same each time it connects, and pages of this browser that are closed. Whoever they still have here goes. */ page?: string; gone?: string[]; /** Local dev servers only: the moment this screen thinks it is (`?now=` in the link), so a dev server can follow it and try the New Year hour before it comes. */ now?: number }
   /** What is in the bag, so it is there on another device too. */
   | { t: 'bag'; items: ItemId[] }
   | { t: 'daily' }

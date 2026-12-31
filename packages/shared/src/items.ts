@@ -293,7 +293,7 @@ export const magOf = (gun: Blaster, mag = 0) => Math.max(1, Math.round(gun.mag *
 /** Fireworks: bought one at a time, or picked up where they lie around the fest. On the New Year hour they lie all over the map instead: up to `nyeSpawns`, one about every `nyeEveryMs` (see newyear.ts). */
 /** Rice beer: more than `max` glasses, each within `rowMs` of the last, and you pass out for `outMs` unless someone saves you. */
 export const BEER = { max: 5, rowMs: 60_000, outMs: 60_000, reach: 4 } as const
-export const FIREWORK = { price: 40, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000, nyeSpawns: 28, nyeEveryMs: 1200 } as const
+export const FIREWORK = { price: 40, most: 99, range: 22, speed: 26, spawns: 6, everyMs: 90_000, nyeSpawns: 40, nyeEveryMs: 900 } as const
 /** One-time things kept as a count on the server: bought, or picked up around the fest. `fuse` is how long a planted one waits, in ms. */
 export const STOCK = {
   firework: { price: 40, fuse: 0, burn: 0, odds: 0.4 },

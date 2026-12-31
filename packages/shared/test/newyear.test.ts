@@ -16,47 +16,63 @@ test('the New Year show runs midnight to 1 AM in India on 1 January 2027', () =>
   assert.equal(newYearShow(Date.parse('2028-01-01T00:30:00+05:30')), false)
 })
 
-test('the three show sites stand clear and in their places', () => {
-  assert.deepEqual(NEW_YEAR_SITES.map((s) => s.id), ['stage', 'divide', 'peak'])
+test('every show site stands clear, all round the map', () => {
+  assert.deepEqual(NEW_YEAR_SITES.map((s) => s.id), ['stage', 'divide', 'peak', 'park', 'carnival', 'ramhlun', 'river', 'drive', 'corners'])
   for (const site of NEW_YEAR_SITES) {
-    assert.ok(site.spots.length >= 7, site.id)
+    assert.ok(site.spots.length >= 5, site.id)
     for (const s of site.spots) assert.equal(solidAt(s.x, s.y, s.z), false, `${site.id} ${s.x},${s.y},${s.z}`)
   }
-  const [stage, divide, peak] = NEW_YEAR_SITES
-  assert.ok(stage.spots.every((s) => s.z < -11 && Math.abs(s.x) <= 16 && s.y < 1), 'stage spots are behind the stage')
-  assert.ok(divide.spots.every((s) => Math.abs(s.x + 104) < 0.01 && s.z > -8.5 && s.z < 81 && s.y > 5 && s.y < 7), 'divide spots are over the park-carnival hedge')
-  assert.ok(peak.spots.every((s) => Math.hypot(s.x - TLANG_PEAK.x, s.z - TLANG_PEAK.z) <= 4.01 && s.y > 40), 'peak spots ring the peak')
+  const by = (id: string) => NEW_YEAR_SITES.find((s) => s.id === id)!.spots
+  assert.ok(by('stage').every((s) => s.z < -11 && Math.abs(s.x) <= 16 && s.y < 1), 'stage spots are behind the stage')
+  assert.ok(by('divide').every((s) => Math.abs(s.x + 104) < 0.01 && s.z > -8.5 && s.z < 81 && s.y > 5 && s.y < 7), 'divide spots are over the park-carnival hedge')
+  assert.ok(by('peak').every((s) => Math.hypot(s.x - TLANG_PEAK.x, s.z - TLANG_PEAK.z) <= 4.01 && s.y > 40), 'peak spots ring the peak')
+  // Every corner of the world: drive-in east, carnival and Ramhlun west, Ramhlun north, river and peak south, fest corners
+  assert.ok(by('drive').some((s) => s.x > 100), 'east')
+  assert.ok(by('carnival').some((s) => s.x < -140) && by('ramhlun').some((s) => s.x < -140), 'west')
+  assert.ok(by('ramhlun').every((s) => s.z < -30), 'north')
+  assert.ok(by('river').some((s) => s.z > 200), 'south')
+  assert.ok(by('corners').some((s) => s.x < -40 && s.z > 60) && by('corners').some((s) => s.x > 40 && s.z < 10), 'fest corners')
 })
 
-test('the beats are the same for everybody, and the hour fires from all three sites', () => {
+test('the beats are the same for everybody, fire all round the map, and go high', () => {
   const last = Math.floor((NEW_YEAR_SHOW.ms - 1) / NEW_YEAR_SHOW.beatMs)
   assert.deepEqual(newYearBeat(1234), newYearBeat(1234))
-  assert.equal(newYearBeat(0).length, 6) // opening salvo from all three sites
-  assert.equal(newYearBeat(15).length, 5) // a volley on every 16th beat
-  assert.equal(newYearBeat(5).length, 1)
-  assert.equal(newYearBeat(last).length, 4) // the finale, every beat of the last minute
-  const count = { stage: 0, divide: 0, peak: 0 }
+  assert.equal(newYearBeat(0).length, 10) // opening salvo from all sites
+  assert.equal(newYearBeat(7).length, 7) // a volley across the map on every 8th beat
+  assert.equal(newYearBeat(6).length, 2)
+  assert.equal(newYearBeat(last).length, 6) // the finale, every beat of the last minute
+  const area = (x: number, y: number, z: number) =>
+    y > 40 ? 'peak'
+      : z < -19 ? 'ramhlun'
+        : Math.abs(x + 104) < 0.8 && y > 5 && y < 8 ? 'divide'
+          : x <= -104 ? 'carnival'
+            : x > 60 ? 'drive'
+              : z > 130 ? 'river'
+                : Math.abs(x) < 16 && z < -10 ? 'stage'
+                  : x > -104 && x < -58 ? 'park'
+                    : 'corners'
+  const count: Record<string, number> = {}
   let total = 0
   for (let i = 0; i <= last; i++) {
     for (const r of newYearBeat(i)) {
       const [x, y, z] = r.p
       const [vx, vy, vz] = r.v
-      assert.ok(vy > 20 && vy < 30, `up speed ${vy}`)
-      assert.ok(Math.hypot(vx, vy, vz) < 30, `speed ${Math.hypot(vx, vy, vz)}`)
+      assert.ok(vy > 28 && vy < 38, `up speed ${vy}`)
+      assert.ok(Math.hypot(vx, vy, vz) < 40, `speed ${Math.hypot(vx, vy, vz)}`)
+      assert.ok(r.fuse >= 1.3 && r.fuse <= 1.8, `fuse ${r.fuse}`)
+      const burst = vy * r.fuse - 1.25 * r.fuse * r.fuse
+      assert.ok(burst > 32, `bursts at ${burst.toFixed(1)} m is not high enough`)
       assert.ok(Number.isInteger(r.hue) && r.hue >= 0 && r.hue < 360, `hue ${r.hue}`)
       assert.ok(Number.isInteger(r.style) && r.style >= 0 && r.style < 4, `style ${r.style}`)
       assert.equal(solidAt(x, y, z), false, `solid at ${x},${y},${z}`)
-      if (y > 40) count.peak++
-      else if (y > 5) count.divide++
-      else {
-        count.stage++
-        assert.ok(z < -10, `stage shell not behind the stage: z=${z}`)
-      }
+      const where = area(x, y, z)
+      count[where] = (count[where] ?? 0) + 1
       total++
     }
   }
-  assert.ok(count.stage > 500 && count.divide > 500 && count.peak > 500, JSON.stringify(count))
-  assert.ok(total > 3000 && total < 9000, `total ${total}`)
+  for (const where of ['stage', 'divide', 'peak', 'park', 'carnival', 'ramhlun', 'river', 'drive', 'corners'])
+    assert.ok((count[where] ?? 0) > 500, `${where} only got ${count[where] ?? 0} shells`)
+  assert.ok(total > 12000 && total < 30000, `total ${total}`)
 })
 
 function seeded(seed: number) {

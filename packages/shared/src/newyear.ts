@@ -1,9 +1,9 @@
 /**
- * New Year fireworks (Rin, 2026-12-30): for the first hour of 1 January 2027 a show goes up across the fest,
- * from behind the stage, along the hedge between the park and the carnival, and from the crest around the
- * peak of Sakawrhmuituai Tlang. Everybody works the show out from the server's clock, like the drones and
- * the rides, so all see the same one. Fireworks lie around every place on the map to pick up as well.
- * All by the clock in India.
+ * New Year fireworks (Rin, 2026-12-30): for the first hour of 1 January 2027 a show goes up across the whole map,
+ * from behind the stage, the hedge between the park and the carnival, the crest around the peak of Sakawrhmuituai
+ * Tlang, Ngei Ngei Park, the carnival, Ramhlun North, the riverside, the Aizawl Peak drive-in and the corners of
+ * the fest ground. Everybody works the show out from the server's clock, like the drones and the rides, so all
+ * see the same one. Fireworks lie around every place on the map to pick up as well. All by the clock in India.
  */
 import { hill } from './park.ts'
 import { RN, RN_ROAD } from './ramhlun.ts'
@@ -16,8 +16,8 @@ import { inArena, solidAt } from './world.ts'
 export const NEW_YEAR_SHOW = {
   at: Date.UTC(2027, 0, 1) - IST,
   ms: HOUR,
-  /** A beat is one step of the show: one shell, a volley now and then, and every last beat in the last minute. */
-  beatMs: 700,
+  /** A beat is one step of the show: two shells from one site, a volley all round the map every 8th beat, and six on every beat of the last minute. */
+  beatMs: 500,
   /** The last minute goes out with a volley on every beat. */
   finaleMs: 60_000,
 } as const
@@ -31,10 +31,10 @@ export interface ShowSpot {
 }
 
 export interface ShowSite {
-  id: 'stage' | 'divide' | 'peak'
+  id: 'stage' | 'divide' | 'peak' | 'park' | 'carnival' | 'ramhlun' | 'river' | 'drive' | 'corners'
   name: string
   spots: ShowSpot[]
-  /** Upward speed of the shells, m/s. The shell bursts where the client's fuse runs out, about 0.7 to 1 s up. */
+  /** Upward speed of the shells, m/s. With the fuse below the shell bursts about 38 to 56 m above its launch. */
   up: [number, number]
   /** How far a shell may lean to the side, m/s. */
   lean: number
@@ -42,6 +42,9 @@ export interface ShowSite {
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 const round1 = (x: number) => Math.round(x * 10) / 10
+/** Spots on the ground at each x, z, half a metre up. */
+const spotsOn = (pts: [number, number][], lift = 0.5): ShowSpot[] =>
+  pts.map(([x, z]) => ({ x, z, y: round2(hill(x, z) + lift) }))
 
 /** Behind the stage: a line across the back yard, clear of the zip line landing and the back fence. */
 const STAGE_SPOTS: ShowSpot[] = [
@@ -62,10 +65,34 @@ const PEAK_SPOTS: ShowSpot[] = Array.from({ length: 12 }, (_, i) => {
   return { x, y: round2(hill(x, z) + 0.5), z }
 })
 
+/** Ngei Ngei Park, spread over its clearings and paths. */
+const PARK_SPOTS = spotsOn([[-80, 45], [-74, 40], [-86, 50], [-90, 30], [-78, 60], [-70, 30], [-92, 60], [-88, 72]])
+
+/** The carnival, between the rides and the open walks. */
+const CARNIVAL_SPOTS = spotsOn([[-130, 30], [-136, 40], [-148, 15], [-150, 45], [-110, 40], [-152, 30], [-120, 45]])
+
+/** Ramhlun North: along the middle of the road, clear of the houses and the rails. */
+const RAMHLUN_SPOTS = spotsOn([[-148, -38.9], [-130, -38.9], [-110, -38.9], [-75, -38.9], [-35, -38.9], [5, -38.9], [45, -38.9], [54, -38.9]])
+
+/** Riverside: down the valley, along the path and the banks. */
+const RIVER_SPOTS = spotsOn([[-67, 140], [-70, 160], [-55, 145], [-60, 185], [-40, 205], [-25, 215], [-10, 225], [10, 250]])
+
+/** The Aizawl Peak drive-in: the open east side of the map. */
+const DRIVE_SPOTS = spotsOn([[80, 0], [90, 15], [100, -10], [110, 5], [120, 20], [125, 35], [95, 30], [70, 0]])
+
+/** The corners of the festival ground: market ends, the entrance plaza and the photo corner. */
+const CORNER_SPOTS = spotsOn([[-48, 4], [48, 4], [-48, 76], [-20, 6], [20, 6]])
+
 export const NEW_YEAR_SITES: ShowSite[] = [
-  { id: 'stage', name: 'Behind the stage', spots: STAGE_SPOTS, up: [24, 26.5], lean: 3 },
-  { id: 'divide', name: 'Between the park and the carnival', spots: DIVIDE_SPOTS, up: [23, 25.5], lean: 3.5 },
-  { id: 'peak', name: 'Around the Tlang peak', spots: PEAK_SPOTS, up: [25, 28], lean: 2.5 },
+  { id: 'stage', name: 'Behind the stage', spots: STAGE_SPOTS, up: [31, 35], lean: 3.5 },
+  { id: 'divide', name: 'Between the park and the carnival', spots: DIVIDE_SPOTS, up: [30, 34], lean: 4 },
+  { id: 'peak', name: 'Around the Tlang peak', spots: PEAK_SPOTS, up: [31, 36], lean: 3 },
+  { id: 'park', name: 'Ngei Ngei Park', spots: PARK_SPOTS, up: [30, 34.5], lean: 4 },
+  { id: 'carnival', name: 'The carnival', spots: CARNIVAL_SPOTS, up: [30, 35], lean: 4 },
+  { id: 'ramhlun', name: 'Ramhlun North', spots: RAMHLUN_SPOTS, up: [30, 34], lean: 4.5 },
+  { id: 'river', name: 'Riverside', spots: RIVER_SPOTS, up: [31, 35], lean: 3.5 },
+  { id: 'drive', name: 'Aizawl Peak drive-in', spots: DRIVE_SPOTS, up: [30, 35], lean: 4 },
+  { id: 'corners', name: 'Corners of the fest', spots: CORNER_SPOTS, up: [31, 35], lean: 4 },
 ]
 
 export interface ShowRocket {
@@ -74,14 +101,16 @@ export interface ShowRocket {
   v: [number, number, number]
   hue: number
   style: number
+  /** How long it climbs before it bursts, in seconds. */
+  fuse: number
 }
 
 function showRocket(site: ShowSite, beat: number, j: number): ShowRocket {
   const r = (salt: number) => dice(beat * 31 + j, salt)
   const spot = site.spots[Math.min(site.spots.length - 1, Math.floor(r(1) * site.spots.length))]
   // A little scatter round the spot, unless that would put the shell in something solid or into a slope; it leaves from the spot itself then
-  const jx = round2(spot.x + (r(5) - 0.5) * 0.6)
-  const jz = round2(spot.z + (r(6) - 0.5) * 0.6)
+  const jx = round2(spot.x + (r(5) - 0.5) * 0.8)
+  const jz = round2(spot.z + (r(6) - 0.5) * 0.8)
   const jy = round2(Math.max(spot.y, hill(jx, jz) + 0.5))
   const clear = !solidAt(jx, jy, jz)
   const up = site.up[0] + r(2) * (site.up[1] - site.up[0])
@@ -92,26 +121,29 @@ function showRocket(site: ShowSite, beat: number, j: number): ShowRocket {
     v: [round2(Math.cos(a) * lean), round2(up), round2(Math.sin(a) * lean)],
     hue: Math.floor(r(7) * 360),
     style: Math.floor(r(8) * 4),
+    fuse: round2(1.35 + r(9) * 0.35),
   }
 }
 
 const FINALE_BEAT = Math.ceil((NEW_YEAR_SHOW.ms - NEW_YEAR_SHOW.finaleMs) / NEW_YEAR_SHOW.beatMs)
-const OPENING_BEATS = 4
+const OPENING_BEATS = 6
+const VOLLEY_EVERY = 8
 
 /**
- * The rockets of beat `i` of the show, 0 being the first beat at midnight: one shell from the beat's site,
- * five on every 16th beat, six from all three sites on each of the first four beats, and four from all
- * three sites on every beat of the last minute. Every client works out the same rockets at the same time.
+ * The rockets of beat `i` of the show, 0 being the first beat at midnight: two shells from the beat's site,
+ * seven from site after site all round the map on every 8th beat, ten on each of the first six beats, and six
+ * from all over on every beat of the last minute. Every client works out the same rockets at the same time.
  */
 export function newYearBeat(i: number): ShowRocket[] {
   const site = NEW_YEAR_SITES[i % NEW_YEAR_SITES.length]
   const opening = i < OPENING_BEATS
   const finale = i >= FINALE_BEAT
-  const n = opening ? 6 : finale ? 4 : i % 16 === 15 ? 5 : 1
+  const volley = i % VOLLEY_EVERY === VOLLEY_EVERY - 1
+  const n = opening ? 10 : finale ? 6 : volley ? 7 : 2
   const out: ShowRocket[] = []
   for (let j = 0; j < n; j++) {
-    // The opening and the finale fire from all three sites in turn; other beats keep to the beat's own site.
-    const from = opening || finale ? NEW_YEAR_SITES[(i + j) % NEW_YEAR_SITES.length] : site
+    // Opening, volleys and the finale fire from site after site all round the map; other beats keep to the beat's own site.
+    const from = opening || finale || volley ? NEW_YEAR_SITES[(i * 3 + j) % NEW_YEAR_SITES.length] : site
     out.push(showRocket(from, i, j))
   }
   return out

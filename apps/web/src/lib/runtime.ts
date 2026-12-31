@@ -167,8 +167,9 @@ export const emote = { code: Anim.idle as number, until: 0 }
 let offset = 0
 export const syncClock = (serverNow: number) => { offset = serverNow - Date.now() }
 /**
- * On your own computer only: `?now=2026-12-31T18:30:05Z` puts your screen at that moment and the clock runs
- * on from there (the New Year show is the hour from 2026-12-31T18:30:00Z). It changes nothing on the server.
+ * On your own computer only: `?now=2026-12-31T18:30:05Z` puts your screen at that moment and the clock runs on
+ * from there (the New Year show is the hour from 2026-12-31T18:30:00Z). A local dev server follows it too, from
+ * the `now` hello carries, so pickups and announcements line up; production ignores it.
  */
 const askedNow = (() => {
   if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return 0
@@ -177,6 +178,8 @@ const askedNow = (() => {
   return Number.isFinite(t) ? t - Date.now() : 0
 })()
 export const serverNow = () => Date.now() + offset + askedNow
+/** True while this screen follows a `?now=` link; hello then tells a local dev server to follow that clock too. */
+export const devClock = askedNow !== 0
 
 /** `from` is the thrower's id: their own body never stops their shots. */
 export interface Ball { p: THREE.Vector3; v: THREE.Vector3; born: number; mine: boolean; gel: ItemId | null; by: string; from: string }

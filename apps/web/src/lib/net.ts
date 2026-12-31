@@ -27,7 +27,7 @@ import { cameFrom, wentIn } from './visit.ts'
 import { forgetPages, gonePages, pageId } from './pages.ts'
 import { tellApp, watchApps } from './apps.ts'
 import { getToken, loadLocal, saveCharacter, saveLocal } from './cookies.ts'
-import { addEnt, balls, byNumber, camFocus, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
+import { addEnt, balls, byNumber, camFocus, devClock, dropEnt, ents, heard, me, serverNow, syncClock } from './runtime.ts'
 import { buyFailed, gotCoins, openCheckout } from './shop.ts'
 import { gotThleng, setThleng } from './thleng.ts'
 import { gotPlate, setRuai } from './ruai.ts'
@@ -95,7 +95,7 @@ export function connect() {
     const [auth, gone] = await Promise.all([authToken(), gonePages()])
     if (opened !== opens || on.readyState !== WebSocket.OPEN) return
     const { me: who, items } = get()
-    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', ''), shown: shownFor(), from: cameFrom(), page: pageId, gone } satisfies ClientMsg))
+    on.send(JSON.stringify({ t: 'hello', v: PROTOCOL, token: getToken(), name: who!.name, look: who!.look, p: myPos(), items: items.filter((i) => !ITEM_PRICE[i]), auth, known: loadLocal('known', ''), shown: shownFor(), from: cameFrom(), page: pageId, gone, ...(devClock && { now: serverNow() }) } satisfies ClientMsg))
     told = gone
   })
   ws.addEventListener('close', () => {

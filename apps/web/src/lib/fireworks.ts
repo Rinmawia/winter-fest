@@ -14,9 +14,11 @@ export function launch(m: Extract<ServerMsg, { t: 'firework' }>) {
   whistleAt(p.x, p.y, p.z, fuse)
 }
 
-/** A rocket of the New Year show: every screen works the same ones out at the same time (see newyear.ts). */
+/** A rocket of the New Year show: every screen works the same ones out at the same time (see newyear.ts). Its own fuse lets it climb higher than a hand-lit one. */
 export function launchShow(r: ShowRocket) {
-  launch({ t: 'firework', id: 'show', p: r.p, v: r.v, hue: r.hue, style: r.style })
+  const p = new THREE.Vector3(...r.p)
+  rockets.push({ p, v: new THREE.Vector3(...r.v), born: performance.now(), fuse: r.fuse, hue: r.hue, style: r.style })
+  whistleAt(p.x, p.y, p.z, r.fuse)
 }
 
 /** A fountain cracker or bomb sitting on the ground. `lit` is when its fuse runs out, `done` when it is all over. */

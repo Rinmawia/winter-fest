@@ -41,7 +41,10 @@ for (const s of spots) {
   assert.equal(typeof s.y, 'number', `no height on spot ${s.id}`)
   assert.ok(Math.abs(s.y! - hill(s.x, s.z)) < 0.02, `height at ${s.x},${s.z}`)
   assert.equal(solidAt(s.x, s.y! + 0.6, s.z), false, `solid at ${s.x},${s.z}`)
+  assert.ok(['firework', 'fountain', 'bomb'].includes(s.item!), `spot ${s.id} is a ${s.item}`)
 }
+const fireworks = spots.filter((s) => s.item === 'firework').length
+assert.ok(fireworks >= 4, `only ${fireworks} of 15 New Year spots were fireworks`)
 const zones = new Set(spots.map((s) => zoneAt(s.x, s.z)))
 for (const z of ['pit', 'plaza', 'stalls', 'christmas', 'photo', 'rewards', 'backyard', 'park', 'carnival', 'ramhlun', 'drive'])
   assert.ok(zones.has(z), 'no New Year firework in the ' + z + ' zone')
@@ -57,5 +60,17 @@ assert.match(found.text, /found a/i)
 const stock = await a.wait('stock', (m) => m.n >= 1 && ['firework', 'fountain', 'bomb'].includes(m.item), 3000)
 assert.ok(stock.n >= 1)
 ok(`a ${stock.item} lying on the new ground is picked up`)
+
+// Light it (when it is a firework or bomb; a fountain is planted).
+if (stock.item !== 'fountain') {
+  a.send({ t: 'firework', p: [spot.x, spot.y! + 1.4, spot.z], v: [0, 22, 0] })
+  const lit = await a.wait('firework', (m) => m.id === a.id, 4000)
+  assert.ok(Math.hypot(...lit.v) <= 26 * 1.2)
+  ok('and lit: the firework goes up for everyone')
+} else {
+  a.send({ t: 'plant', item: 'fountain', p: [spot.x, spot.y!, spot.z] })
+  await a.wait('planted', (m) => m.id === a.id, 4000)
+  ok('and planted: the fountain goes off for everyone')
+}
 
 stop()
