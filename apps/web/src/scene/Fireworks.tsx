@@ -9,7 +9,7 @@ import { send } from '../lib/net.ts'
 import { cam, ents, me, serverNow } from '../lib/runtime.ts'
 import { useStore } from '../lib/store.ts'
 
-const MAX = 8000
+const MAX = 16000
 /** A short camera shake after a bomb goes off nearby. */
 const shake = { until: 0, k: 0, oy: 0, op: 0 }
 /** One glowing speck. `tw` makes it twinkle, `trail` leaves a few fading sparks behind. */
@@ -53,16 +53,21 @@ export function Fireworks() {
   }, [])
   const flash = useRef(0)
 
+  /** Show shells hold their sparks longer, for a slow fading tail. */
+  let hold = 1
   const add = (p: THREE.Vector3, v: THREE.Vector3, c: THREE.Color, life: number, o: Partial<Pick<Spark, 'drag' | 'fall' | 'tw' | 'trail'>> = {}) => {
-    if (sparks.length >= MAX) sparks.shift()
-    sparks.push({ p: p.clone(), v, life, max: life, c, drag: o.drag ?? 1.6, fall: o.fall ?? 3, tw: o.tw ?? false, trail: o.trail ?? 0 })
+    // At the cap, skip the new spark: a living one is never cut short, so every spark fades out in its own time
+    if (sparks.length >= MAX) return
+    const l = life * hold
+    sparks.push({ p: p.clone(), v, life: l, max: l, c, drag: o.drag ?? 1.6, fall: o.fall ?? 3, tw: o.tw ?? false, trail: o.trail ?? 0 })
   }
   const burst = (r: Rocket) => {
     const at = r.p
     const v = new THREE.Vector3()
     const main = hsl(r.hue)
-    // The New Year show's shells break bigger: more sparks over a wider break
+    // The New Year show's shells break bigger, over a wider break, and hang longer as they fade
     const wide = r.big ? 1.16 : 1
+    hold = r.big ? 1.6 : 1
     const n = Math.round((r.style === 1 ? 110 : r.style === 2 ? 150 : 170) * (r.big ? 1.35 : 1))
     if (r.style === 0) {
       // Peony: a full ball of one colour, the tips fading to white
@@ -109,6 +114,7 @@ export function Fireworks() {
         add(at, onSphere(v).multiplyScalar((out ? 10.5 + Math.random() * 1.5 : 4.5 + Math.random()) * wide).clone(), (out ? main : inner).clone(), 1.8 + Math.random() * 0.6, { tw: out })
       }
     }
+    hold = 1
     boomAt(at.x, at.y, at.z, r.style !== 1)
     flash.current = r.big ? 1.35 : 1
     spare.flashColor.copy(r.style === 4 ? new THREE.Color().setHSL(0.12, 0.95, 0.6) : main)

@@ -418,15 +418,15 @@ export function floorMusic(on: boolean, pos: THREE.Vector3, listener: THREE.Vect
   p.positionZ.value = pos.z
 }
 
-/** Its burst: a deep boom with a long rolling tail, then crackle. Loud, and carried far across the fest. */
+/** Its burst: a deep boom with a long rolling tail, and a soft crackle. Loud, and carried far across the fest. No whistle. */
 export function boomAt(x: number, y: number, z: number, crackle: boolean) {
   if (ctx?.state !== 'running') return
   const out = panner(x, y, z, 38)
   const t = ctx.currentTime
-  burst(out, t, 2.4, 110, 2.3)
-  burst(out, t, 2.0, 46, 1.5)
-  burst(out, t, 0.7, 600, 1.0)
-  if (crackle) for (let i = 0; i < 16; i++) burst(out, t + 0.6 + Math.random() * 0.9, 0.03, 2500 + Math.random() * 2500, 0.4)
+  burst(out, t, 2.4, 105, 2.3)
+  burst(out, t, 2.0, 46, 1.6)
+  burst(out, t, 1.2, 250, 0.9)
+  if (crackle) for (let i = 0; i < 16; i++) burst(out, t + 0.6 + Math.random() * 0.9, 0.04, 1400 + Math.random() * 1500, 0.32)
 }
 
 /** OTB's track from the stage speakers, while their show is on the big screen. Loud in the pit, like the stream. */
