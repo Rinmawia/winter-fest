@@ -25,7 +25,7 @@ export const RUAI_MENU: readonly { name: string; hint: string; kind: FoodKind; c
   { name: 'Vawksa chhum', hint: 'Boiled pork', kind: 'plate', c: '#d9a08a', d: '#f4f2ec' },
   { name: 'Bawngsa kan', hint: 'Fried beef', kind: 'plate', c: '#6a3420', d: '#f4f2ec' },
   { name: 'Arsa kan', hint: 'Fried chicken', kind: 'plate', c: '#c8862f', d: '#f4f2ec' },
-  { name: 'Bai', hint: 'Vegetable stew', kind: 'bowl', c: '#7fae5a', d: '#d8d2c4' },
+  { name: 'Vawk lu bai', hint: 'Pork and vegetable stew', kind: 'bowl', c: '#7fae5a', d: '#d8d2c4' },
   { name: 'Hmarcha rawt', hint: 'Pounded chilli', kind: 'bowl', c: '#c8321e', d: '#f4f2ec' },
   { name: 'Sachek', hint: 'Beef innards', kind: 'bowl', c: '#a8623c', d: '#e8e0cc' },
   { name: 'Artui chhum', hint: 'Boiled egg', kind: 'plate', c: '#fff8e6', d: '#d8d2c4' },

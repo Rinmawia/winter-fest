@@ -149,7 +149,7 @@ function Counter({ side, open }: { side: number; open: boolean }) {
                   const at: [number, number, number] = [((k % 3) - 1) * w * 0.27, 0.155, (Math.floor(k / 3) - 1.5) * 0.29]
                   if (d.name === 'Artui chhum') return <Ball key={k} s={[0.13, 0.11, 0.17]} at={at} c={d.c} />
                   return d.kind === 'bowl'
-                    ? <Ball key={k} s={[0.27, 0.12, 0.33]} at={at} c={d.name === 'Salad' && k % 3 === 1 ? '#e8503a' : d.name === 'Bai' && k % 4 === 1 ? '#5f8f3f' : d.c} />
+                    ? <Ball key={k} s={[0.27, 0.12, 0.33]} at={at} c={d.name === 'Salad' && k % 3 === 1 ? '#e8503a' : d.name === 'Vawk lu bai' && k % 4 === 1 ? '#5f8f3f' : d.c} />
                     : <Box key={k} s={[0.17, 0.08, 0.13]} at={[at[0], at[1] + 0.02 * (k % 2), at[2]]} rotation-y={k * 1.3} c={d.c} />
                 })}
               </> : <><Box s={[w, 0.05, 1.3]} at={[0, 0.17, 0]} c="#d5dce2" /><Box s={[w - 0.14, 0.05, 1.12]} at={[0, 0.21, 0]} c="#e4e9ed" /><Cyl s={[0.08, 0.06, 0.08]} at={[0, 0.26, 0]} c={WOOD} /></>}
