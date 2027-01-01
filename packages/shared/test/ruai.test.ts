@@ -2,15 +2,17 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BENCHES, BOXES, DISCS, PIT, PLAYER_R, RUAI_ALL, RUAI_COUNTER, RUAI_FIRST, RUAI_MENU, RUAI_SEATS, RUAI_TABLE, RUAI_TABLES, atRuaiCounter, atRuaiTable, collide, fromEntry, isRuaiPlate, nextBite, onPlate, routeMetres, ruaiPhase, setRuaiTables, toEntry, DEFAULT_LOOK } from '../src/index.ts'
 
-test('Krismas Ruai is on 26 December, with food from 4 PM to midnight in India', () => {
+test('Kumthar Ruai is on 2 January, with food from 4 PM to midnight in India', () => {
   const at = (s: string) => ruaiPhase(Date.parse(s))
-  assert.equal(at('2026-12-25T23:59:59+05:30'), null)
-  assert.equal(at('2026-12-26T00:00:00+05:30'), 'set')
-  assert.equal(at('2026-12-26T15:59:59+05:30'), 'set')
-  assert.equal(at('2026-12-26T16:00:00+05:30'), 'open')
-  assert.equal(at('2026-12-26T23:59:59+05:30'), 'open')
-  assert.equal(at('2026-12-27T00:00:00+05:30'), null)
-  assert.equal(at('2026-11-26T18:00:00+05:30'), null)
+  assert.equal(at('2027-01-01T23:59:59+05:30'), null)
+  assert.equal(at('2027-01-02T00:00:00+05:30'), 'set')
+  assert.equal(at('2027-01-02T15:59:59+05:30'), 'set')
+  assert.equal(at('2027-01-02T16:00:00+05:30'), 'open')
+  assert.equal(at('2027-01-02T23:59:59+05:30'), 'open')
+  assert.equal(at('2027-01-03T00:00:00+05:30'), null)
+  assert.equal(at('2026-12-26T18:00:00+05:30'), null)
+  assert.equal(at('2027-12-02T18:00:00+05:30'), null)
+  assert.equal(at('2028-01-02T16:00:00+05:30'), 'open')
 })
 test('the layout: twelve tables with eight benches each, in the pit and clear of everything', () => {
   assert.deepEqual([RUAI_TABLES.length, RUAI_SEATS.length], [12, 96])

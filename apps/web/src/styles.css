@@ -1904,7 +1904,7 @@ body:has(.floor-bar) .toasts { top: calc(236px + var(--t, 0px)); }
 .floor-tip { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: #1a0f2b; border: 1px solid #ff6fb080; } .floor-tip .gift-row .btn { flex: 1; }
 .night { display: flex; gap: 8px; align-items: center; font-size: 13.5px; line-height: 1.4; color: var(--dim); } .night svg, .late svg { flex: none; } .night.on { padding: 10px 14px; border-radius: 14px; background: #7a8cff2e; border: 1px solid #a9b5ff66; color: var(--snow); }
 .late { display: flex; gap: 6px; align-items: center; color: #c3ccff !important; font-size: 13.5px; }
-/* Krismas Ruai: the dishes at the counter */
+/* Kumthar Ruai: the dishes at the counter */
 .ruai-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .ruai-menu li { display: grid; min-width: 0; }
 .ruai-menu button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 10px 6px; border-radius: 16px; border: 1px solid transparent; background: var(--raise); color: inherit; text-align: center; min-width: 0; }

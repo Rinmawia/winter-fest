@@ -4,7 +4,7 @@ import { Ball, Box, Cyl } from './prims.tsx'
 /** Round the rice, which has the middle to itself. */
 const ring = (i: number, r: number): [number, number] => [Math.cos((i / 9) * Math.PI * 2) * r, Math.sin((i / 9) * Math.PI * 2) * r]
 const DRINK = RUAI_MENU.length - 1
-/** A Krismas Ruai plate with whatever is still on it, see RUAI_MENU. */
+/** A Kumthar Ruai plate with whatever is still on it, see RUAI_MENU. */
 export function RuaiPlate({ plate }: { plate: number }) {
   return (
     <>

@@ -60,7 +60,7 @@ export type Modal =
   | { k: 'api' }
   /** The tables of Dawhthlak Zan. */
   | { k: 'thleng' }
-  /** A food and plate counter of Krismas Ruai. */
+  /** A food and plate counter of Kumthar Ruai. */
   | { k: 'ruai' }
   /** Someone's outfit, with prices, and a button to copy it. */
   | { k: 'outfit'; id: string }

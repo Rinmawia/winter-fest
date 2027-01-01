@@ -952,8 +952,8 @@ export class Festival extends Server<Env & Cloudflare.Env> {
   }
   takePlate(me: Player, plate: unknown) {
     const say = (text: string) => this.sendTo(me.id, { t: 'notice', text })
-    if (ruaiPhase(this.festiveNow()) !== 'open') return say('The Krismas Ruai counters are open on 26 December, from 4 PM until midnight.')
-    if (!atRuaiCounter(me.p[0], me.p[2], 6)) return say('Come to a Krismas Ruai counter first.')
+    if (ruaiPhase(this.festiveNow()) !== 'open') return say('The Kumthar Ruai counters are open on 2 January, from 4 PM until midnight.')
+    if (!atRuaiCounter(me.p[0], me.p[2], 6)) return say('Come to a Kumthar Ruai counter first.')
     if (isRuaiPlate(plate)) this.plateNow(me, plate)
   }
 

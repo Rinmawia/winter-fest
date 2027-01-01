@@ -3,7 +3,7 @@ import { blip } from './audio.ts'
 import { me } from './runtime.ts'
 import { collect, dropItem, get, set, toast } from './store.ts'
 
-/** Krismas Ruai, see ruai.ts in shared. The tables are solid while they stand there. */
+/** Kumthar Ruai, see ruai.ts in shared. The tables are solid while they stand there. */
 export function setRuai(ruai: RuaiPhase) {
   setRuaiTables(ruai !== null)
   if (ruai !== get().ruai) set((s) => ({ ruai, modal: !ruai && s.modal?.k === 'ruai' ? null : s.modal }))

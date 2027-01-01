@@ -104,7 +104,7 @@ export interface PlayerInfo { n: number; id: string; name: string; look: AvatarL
   status: string
   /** What others can see on their gun, see KIT. */
   kit?: number
-  /** What is left on their Krismas Ruai plate, see RUAI_MENU. 0 without one. */
+  /** What is left on their Kumthar Ruai plate, see RUAI_MENU. 0 without one. */
   plate?: number
 }
 /** The avatar a stall owner keeps, shown in their tent. */
@@ -196,7 +196,7 @@ export type ClientMsg =
   | { t: 'festive' }
   /** Dawhthlak Zan: puts your plate on the table, or takes it back with the gift on it. */
   | { t: 'thleng'; do: 'place' | 'open' }
-  /** Krismas Ruai: fill a plate at a counter, `plate` as in RUAI_MENU, or eat the next thing on it. */
+  /** Kumthar Ruai: fill a plate at a counter, `plate` as in RUAI_MENU, or eat the next thing on it. */
   | { t: 'ruai'; do: 'take'; plate: number }
   | { t: 'ruai'; do: 'eat' }
   /** A toy, or a piece to wear as slot.piece. */
@@ -397,7 +397,7 @@ export type ClientMsg =
 
 export type ServerMsg =
   | { t: 'welcome'; id: string; now: number; kiteNo?: number; /** What is on the river, who waits for a boat, whose floats are out, and the fish in your buckets. */ crafts?: Craft[]; boatLine?: string[]; lines?: { id: string; at: [x: number, z: number] }[]; /** Rods that stand, by whose they are. */ stood?: Record<string, Stood>; bucket?: Caught[]; /** When the Store buys fish from you again. */ sellAt?: number; /** Who is under water, and the seconds left in the gas tank you opened. */ dives?: Record<string, Dive>; tank?: number; /** The game of fetch going on. */ fetch?: Fetch | null; players: Entry[]; links: Link[]; wishes: Wish[]; scores: Scores; warTop: WarTop[]; blastWinners: BlastWinner[]; stock?: Partial<Record<StockItem, number>>; /** When each of your flowers wilts, soonest first. */ wilts?: Wilts; fireworkSpots?: FireworkSpot[]; snaps: SnapMeta[]; supers: SuperChat[]; stalls: StallInfo[]; stream: string | null; stage: Stage | null; otbPaused?: boolean; /** Ramhlun North is closed to everything on wheels. */ noVehicles?: boolean; /** Weather an admin picked. */ skyPick?: SkyPick | null; floor: FloorTurn[]; /** The tent and the mat they were asleep on when they left. */ nap?: { id: number; bed: number }; camps?: Camp[]; gear?: Gear[]; /** Places in STICKS where nothing lies right now. */ bare?: number[]; /** Places in GROWS that were cut. */ cut?: number[]; coins: number; wallet: string; shop: ShopMode
-      account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Krismas Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
+      account: Account | null; claim: string; items: ItemId[]; owned: string[]; daily: boolean; /** Today's card, until its coins are taken. */ festive?: FestiveCard | null; /** Dawhthlak Zan. */ thleng?: ThlengState; myThleng?: MyThleng; /** Kumthar Ruai. */ ruai?: RuaiPhase; topups: TopUp[]; payTo: PayTo | null; war: War
       contacts: Contact[]; outfits: Outfit[]; pets: PetId[]; spinAt: number; wall?: WallPhoto[]; pod?: BoothPod | null; biz?: Partial<BizState>; stallOwners?: Record<number, StallOwner>; music?: MusicState; /** Every planted speaker, and the queues of those you own or were invited to. */ speakers?: Speaker[]; speakerRooms?: SpeakerRoom[]; shows?: Show[]; pin?: Pinned | null; rider?: RiderCard; riders?: number; job?: MyJob | null; jobs?: JobOffer[]; rate?: ToRate | null; dms?: DmChat[]; /** Notifications from the feed you have not seen. */ feedNews?: number; /** You asked to stay out of the daily moments. */ noMoments?: boolean }
   /** v is set when the real reason is a page and server from different updates. */
   | { t: 'full'; v?: number }
@@ -413,7 +413,7 @@ export type ServerMsg =
   | { t: 'status'; id: string; status: string }
   | { t: 'leave'; id: string }
   | { t: 'hold'; id: string; item: ItemId | null; phone: number }
-  /** What is on somebody's Krismas Ruai plate now, and the feast itself starting, opening or ending. */
+  /** What is on somebody's Kumthar Ruai plate now, and the feast itself starting, opening or ending. */
   | { t: 'plate'; id: string; plate: number }
   | { t: 'ruai'; phase: RuaiPhase }
   | { t: 'offer'; from: string; item: ItemId }

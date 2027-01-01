@@ -92,7 +92,7 @@ export function Modals() {
     case 'pile': return <Sheet title="Secondhand sale"><PileGame /></Sheet>
     case 'cafe': return <Sheet title="Thingpui Dawr"><CafeMenu /></Sheet>
     case 'api': return <Sheet title="Api Sipisial Ice Cream"><ApiStand /></Sheet>
-    case 'ruai': return <Sheet title="Krismas Ruai"><RuaiCounter /></Sheet>
+    case 'ruai': return <Sheet title="Kumthar Ruai"><RuaiCounter /></Sheet>
     case 'thleng': return <Sheet title="Dawhthlak Zan"><ThlengTable /></Sheet>
     case 'wall': return <Sheet title="Photo wall" wide><WallPhotos /></Sheet>
     case 'cat': return <Sheet title={CATS[modal.i].name}><CatMenu i={modal.i} /></Sheet>

@@ -135,8 +135,8 @@ export const ITEMS = {
   apiIce: { name: 'Api Sipisial Ice Cream', use: 'Eat', hint: 'Two scoops in a cone, made by Api herself.' },
   // For Dawhthlak Zan, see thleng.ts
   thleng: { name: 'Thleng', use: 'Show', hint: 'Your plate for Dawhthlak Zan. Put it on the table by the stage.' },
-  // Taken at the counters of Krismas Ruai, see ruai.ts. What is on it is PlayerInfo.plate
-  ruai: { name: 'Ruai plate', use: 'Eat', hint: 'Your plate from Krismas Ruai. Go back for more as often as you like.' },
+  // Taken at the counters of Kumthar Ruai, see ruai.ts. What is on it is PlayerInfo.plate
+  ruai: { name: 'Ruai plate', use: 'Eat', hint: 'Your plate from Kumthar Ruai. Go back for more as often as you like.' },
   proCamera: { name: 'Professional camera', use: 'Take photos', hint: 'A telephoto lens for your camera: zoom in up to 10x.' },
   // Planted on the ground, then run from the Speaker app, see speaker.ts
   speaker: { name: 'Bluetooth speaker', use: 'Plant', hint: 'Plant it in the park, the carnival, the kawnchei or on the hill, and play music, podcasts and movies from YouTube for everyone around.' },

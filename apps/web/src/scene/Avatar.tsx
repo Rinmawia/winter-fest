@@ -57,7 +57,7 @@ const spin = new THREE.Quaternion()
 const bent = new THREE.Euler()
 
 /** Toy-like figure, about 1.8 m tall, feet at the origin, facing +z. */
-export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, beam = true, mole = false, tag = '', pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; /** What is on their Krismas Ruai plate. */ plate?: number; beam?: boolean; /** Whose kite it is, as in PlayerInfo.tag. */ tag?: string }) {
+export function Avatar({ look: own, pose, hold, phone = 0, kit = 0, plate = 0, beam = true, mole = false, tag = '', pace = 1, helmet = hold === WORK_ITEM }: { /** How quickly they move, for people who only stroll. */ pace?: number; /** The rider's yellow helmet, on whenever the work scooter is out. */ helmet?: boolean; mole?: boolean; look: AvatarLook; pose: Pose; hold: ItemId | null; phone?: number; kit?: number; /** What is on their Kumthar Ruai plate. */ plate?: number; beam?: boolean; /** Whose kite it is, as in PlayerInfo.tag. */ tag?: string }) {
   const look = worn(own)
   const body = useRef<THREE.Group>(null!)
   const head = useRef<THREE.Group>(null!)

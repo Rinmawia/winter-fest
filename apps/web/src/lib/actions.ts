@@ -493,7 +493,7 @@ export function useHeld() {
   const USE: Partial<Record<ItemId, number>> = { cocoa: Anim.sip, popcorn: Anim.sip, cottonCandy: Anim.sip, pinwheel: Anim.sip, foamHand: Anim.cheer, plush: Anim.hug, gift: Anim.offer, thleng: Anim.offer }
   playEmote(USE[item] ?? Anim.wave, 2400)
 }
-/** One dish off your Krismas Ruai plate. Sitting at a table you eat anyway, see Avatar.tsx. */
+/** One dish off your Kumthar Ruai plate. Sitting at a table you eat anyway, see Avatar.tsx. */
 function eatRuai() {
   if (performance.now() < lastBite + 1800) return
   lastBite = performance.now()

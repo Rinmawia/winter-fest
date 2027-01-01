@@ -1,5 +1,5 @@
 /**
- * Krismas Ruai: the counters' hours, filling a plate, eating it and what others see of it. Starts its own server
+ * Kumthar Ruai: the counters' hours, filling a plate, eating it and what others see of it. Starts its own server
  * with an empty database, at different times. Run with `npm run test:ruai`.
  */
 import assert from 'node:assert/strict'
@@ -34,21 +34,21 @@ let n = 0
 const ok = (s: string) => console.log(`ok ${++n} ${s}`)
 const A = 'a'.repeat(32)
 
-await on('2026-12-25T23:00+05:30')
+await on('2027-01-01T23:00+05:30')
 let a = await come('Ada', A, 28)
 assert.equal(a.welcome.ruai, null)
 a.send({ t: 'ruai', do: 'take', plate: 3 })
-assert.match((await a.wait('notice')).text, /26 December/)
-ok('nothing on the 25th')
+assert.match((await a.wait('notice')).text, /2 January/)
+ok('nothing on the 1st')
 
-await on('2026-12-26T15:00+05:30')
+await on('2027-01-02T15:00+05:30')
 a = await come('Ada', A, 28)
 assert.equal(a.welcome.ruai, 'set')
 a.send({ t: 'ruai', do: 'take', plate: 3 })
 assert.match((await a.wait('notice')).text, /from 4 PM/)
 ok('tables but no food before 4 PM')
 
-await on('2026-12-26T16:00+05:30')
+await on('2027-01-02T16:00+05:30')
 a = await come('Ada', A, 28)
 const b = await come('Bea', 'b'.repeat(32), 0)
 assert.equal(a.welcome.ruai, 'open')

@@ -50,7 +50,7 @@ export function RuaiNews() {
     if (!ruai || !free || told.current === ruai) return
     const t = setTimeout(() => {
       told.current = ruai
-      announce(ruai === 'open' ? 'Krismas Ruai is open! Fill a plate at the counters beside the stage and sit down with friends. It is free, until midnight.' : `Krismas Ruai is today! The tables are ready in the pit, and the food counters open at ${FROM} India time.`)
+      announce(ruai === 'open' ? 'Kumthar Ruai is open! Fill a plate at the counters beside the stage and sit down with friends. It is free, until midnight.' : `Kumthar Ruai is today! The tables are ready in the pit, and the food counters open at ${FROM} India time.`)
     }, 2500)
     return () => clearTimeout(t)
   }, [ruai, free])

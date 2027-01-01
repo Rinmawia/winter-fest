@@ -19,7 +19,7 @@ const MID = (K.z0 + K.z1) / 2
 const TRAY = (LONG - 1.3) / RUAI_MENU.length
 const trayAt = (i: number) => -LONG / 2 + 1.2 + (i + 0.5) * TRAY
 
-/** Krismas Ruai: long tables and two food counters in the pit on 26 December. */
+/** Kumthar Ruai: long tables and two food counters in the pit on 2 January. */
 export function Ruai() {
   const phase = useStore((s) => s.ruai)
   return phase ? <><Tables />{[-1, 1].map((s) => <Counter key={s} side={s} open={phase === 'open'} />)}</> : null
@@ -92,7 +92,7 @@ function Counter({ side, open }: { side: number; open: boolean }) {
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.font = `900 112px ${FONT}`
-    g.fillText('Krismas Ruai', open ? 1024 : 640, 106)
+    g.fillText('Kumthar Ruai', open ? 1024 : 640, 106)
     if (!open) {
       g.fillStyle = GOLD
       g.font = `700 64px ${FONT}`
@@ -177,6 +177,6 @@ export function ruaiOffers(offer: Offer, x: number, z: number) {
     return
   }
   const side = x < 0 ? -1 : 1
-  offer(side * (K.x - K.half), Math.max(K.z0, Math.min(K.z1, z)), 2.8, `ruai${s.ruai}`, s.ruai === 'open' ? 'Krismas Ruai: fill a plate' : `Krismas Ruai: food from ${RUAI_FROM - 12} PM`, () => set({ modal: { k: 'ruai' } }), 2)
+  offer(side * (K.x - K.half), Math.max(K.z0, Math.min(K.z1, z)), 2.8, `ruai${s.ruai}`, s.ruai === 'open' ? 'Kumthar Ruai: fill a plate' : `Kumthar Ruai: food from ${RUAI_FROM - 12} PM`, () => set({ modal: { k: 'ruai' } }), 2)
   RUAI_SEATS.forEach((b, i) => offer(b.x, b.z, 1.5, `bench${RUAI_FIRST + i}`, 'Sit at the table', () => sitBench(RUAI_FIRST + i), 1.6))
 }

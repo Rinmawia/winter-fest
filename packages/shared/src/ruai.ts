@@ -1,5 +1,5 @@
 /**
- * Krismas Ruai (Rin, 2026-12-25): the community feast of 26 December, in the pit. The tables stand there all
+ * Kumthar Ruai (Rin, 2026-12-31): the New Year feast of 2 January, in the pit. The tables stand there all
  * day, and the two food and plate counters serve from 4 PM until midnight. Drawn from Rin's layout in Figma,
  * where one unit is 5.5 cm. All by the clock in India.
  */
@@ -10,11 +10,11 @@ import { BENCHES, BOXES, type Box } from './world.ts'
 
 /** `set`: the tables are there and the counters still closed. `open`: food is served. Null: nothing there. */
 export type RuaiPhase = 'set' | 'open' | null
-/** The hour the counters open, on the 26th. They close when the day ends. */
+/** The hour the counters open, on the 2nd. They close when the day ends. */
 export const RUAI_FROM = 16
 export function ruaiPhase(now: number): RuaiPhase {
   const d = new Date(now + 5.5 * 3_600_000)
-  if (d.getUTCMonth() !== 11 || d.getUTCDate() !== 26) return null
+  if (d.getUTCMonth() !== 0 || d.getUTCDate() !== 2) return null
   return d.getUTCHours() >= RUAI_FROM ? 'open' : 'set'
 }
 
